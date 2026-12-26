@@ -29,7 +29,7 @@ import { GuideLink } from '../components/recruitment/GuideLink';
 import {
   ChipFace,
   Dotted,
-  EventBand,
+  EventLine,
   ResultTags,
   ScopeLabel,
   StackChange,
@@ -726,7 +726,7 @@ function ChosenBanner({
         <span className="rr-pick-name" title={name}>
           {name}
         </span>
-        <EventBand banner={banner} />
+        <EventLine banner={banner} />
         <span className="rr-pick-meta">
           <Dotted
             parts={[
@@ -1739,7 +1739,7 @@ function Summary({
           <span className="rr-pick-name" title={name}>
             {name}
           </span>
-          <EventBand banner={banner} small />
+          <EventLine banner={banner} />
           <span className="rr-pick-meta rr-nowrap">
             {periodText(banner.startsAt, banner.endsAt)}
           </span>

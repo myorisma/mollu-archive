@@ -486,6 +486,51 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
     ]);
   });
 
+  // The head shows the event's banner, never the key art; a card and the form show neither (63.0).
+  const BANNER_ART = '/images/events/banner/5.webp';
+  const KEY_ART = '/images/events/key-art/5.webp';
+  const pictured = (art: { bannerUrl?: string; keyArtUrl?: string }) => ({
+    ...SAVED.banner,
+    event: { id: 5, name: '시험 이벤트', ...art },
+  });
+  const openPictured = (art: { bannerUrl?: string; keyArtUrl?: string }, path: string) => {
+    const shown = record({ banner: pictured(art) });
+    serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(list({ periods: [{ ...list().periods[0], records: [shown] }] })),
+      'GET /api/v1/me/recruitment/records/1': () =>
+        Response.json(recordPage({ banner: shown.banner, record: shown })),
+    });
+    return open(path);
+  };
+  const eventArt = () =>
+    [...document.querySelectorAll('img')].filter((img) =>
+      [BANNER_ART, KEY_ART].includes(img.getAttribute('src') ?? ''),
+    );
+
+  it('shows the event banner once in the group head, and none on a card', async () => {
+    await openPictured({ bannerUrl: BANNER_ART, keyArtUrl: KEY_ART }, '/me/recruitment');
+    expect(eventArt().map((img) => img.getAttribute('src'))).toEqual([BANNER_ART]);
+    const head = document.querySelector('.rr-event-head') as HTMLElement;
+    expect(head.contains(eventArt()[0])).toBe(true);
+    expect(eventArt()[0].getAttribute('alt')).toBe('');
+    expect(head.textContent).toBe('시험 이벤트');
+    fireEvent.error(eventArt()[0]);
+    expect(head.querySelector('img')).toBeNull();
+  });
+
+  it('leaves the head as text with no event banner, key art or not', async () => {
+    await openPictured({ keyArtUrl: KEY_ART }, '/me/recruitment');
+    expect(document.querySelector('.rr-event-head')?.textContent).toBe('시험 이벤트');
+    expect(eventArt()).toEqual([]);
+  });
+
+  it('shows no event picture on the form, only the line', async () => {
+    await openPictured({ bannerUrl: BANNER_ART, keyArtUrl: KEY_ART }, '/me/recruitment/1');
+    expect(document.querySelector('.rr-event-line')?.textContent).toBe('시험 이벤트 픽업');
+    expect(eventArt()).toEqual([]);
+  });
+
   it('shows the kinds, the scopes and the results as shared tags with no glyph, and no 복각', async () => {
     serveCards();
     await open('/me/recruitment');

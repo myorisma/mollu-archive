@@ -154,9 +154,8 @@ describe('the type', () => {
       '.nav-badge: 11px',
       // The record card's text stand-in for the Pick Up! picture, the picture's size (63.4).
       '.rr-pu.is-text: 18px',
-      // 내 모집 기록's event line and the name on the event band, 13px Bold (direction.md 63.0).
+      // 내 모집 기록's event line, 13px Bold (direction.md 63.0).
       '.rr-event-line: 13px',
-      '.rr-band-tab: 13px',
       // 통계 layout b: the summary values 17px, a card's name 15px, its rates 19px and the result
       // counts 18px, all Bold (direction.md 63.3).
       '.rr-stat-sum dd: 17px',

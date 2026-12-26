@@ -53,7 +53,7 @@ const banner = (id: number, name: string, over: Record<string, unknown> = {}) =>
   ...PERIOD,
   pickups: [{ id: 90_000 + id, name, collectionUrl: ART }],
   recorded: true,
-  event: { id: 5, name: LONG_EVENT, keyArtUrl: ART },
+  event: { id: 5, name: LONG_EVENT, bannerUrl: ART },
   ...over,
 });
 
@@ -239,13 +239,13 @@ async function serve(
 }
 
 /**
- * A cut event name ends in "…" (63.0): every band and line wider than its box draws the ellipsis,
+ * A cut event name ends in "…" (63.0): every name and line wider than its box draws the ellipsis,
  * which only a block box with nowrap, hidden overflow and text-overflow does (a flex box cuts bare).
  * Returns how many were cut, so a caller can make sure the check saw some.
  */
 async function expectEllipsis(page: Page, what: string): Promise<number> {
   const cut = await page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('.rr-band-tab, .rr-event-line, .rr-event-name')]
+    [...document.querySelectorAll<HTMLElement>('.rr-event-line, .rr-event-name')]
       .filter((element) => element.scrollWidth > element.clientWidth)
       .map((element) => {
         const style = getComputedStyle(element);
@@ -300,7 +300,7 @@ async function expectOneLine(page: Page, what: string): Promise<void> {
   const broken = await page.evaluate(() =>
     [
       ...document.querySelectorAll<HTMLElement>(
-        '.rr-name, .rr-pick-name, .rr-event-line, .rr-band-tab, .rr-event-name, .rr-stars .portrait-base, .rr-stars .portrait-costume',
+        '.rr-name, .rr-pick-name, .rr-event-line, .rr-event-name, .rr-stars .portrait-base, .rr-stars .portrait-costume',
       ),
     ]
       .filter((element) => {
@@ -367,6 +367,11 @@ test('the list shows the stacks, 통계, the setting and the cards, names on one
     // From 40rem to under 64rem of content, 모집 스택 and 통계 share the first row, half each, as
     // one surface (63.3); the records and the setting follow.
     const content = await main.locator('.rr-page').evaluate((page) => page.clientWidth / 16);
+    // The head's banner (63.0): 192×90, 256×120 from 100rem of content, 128×60 under 30rem.
+    const art = await heads.first().locator('.rr-event-art').boundingBox();
+    expect
+      .soft(art && [Math.round(art.width), Math.round(art.height)], `list ${width}: the banner`)
+      .toEqual(content >= 100 ? [256, 120] : content < 30 ? [128, 60] : [192, 90]);
     if (content >= 40 && content < 64) {
       const [stack, stats] = await Promise.all(
         ['.rr-stacks', '.rr-stats'].map(async (part) => await main.locator(part).boundingBox()),

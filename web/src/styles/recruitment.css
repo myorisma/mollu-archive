@@ -520,7 +520,7 @@
   }
 }
 
-/* The records of one event (63.4 rework): the head with the key art and the name, the cards under
+/* The records of one event (63.4 rework): the head with the event's banner and name, the cards under
    it behind a line. */
 .rr-event-group {
   display: grid;
@@ -545,12 +545,13 @@
 
 .rr-event-art {
   flex: none;
-  width: 136px;
+  width: 192px;
   aspect-ratio: 612 / 288;
   box-sizing: border-box;
   border: 1px solid var(--line);
-  border-radius: 6px;
-  object-fit: contain;
+  border-radius: var(--radius-m);
+  /* Whole, and never enlarged past its own size. */
+  object-fit: scale-down;
   background: var(--fog);
 }
 
@@ -571,12 +572,18 @@
 
 @container rr (inline-size < 30rem) {
   .rr-event-art {
-    width: 96px;
+    width: 128px;
   }
 
   .rr-event-group > .rr-cards {
     margin-inline-start: 4px;
     padding-inline-start: 10px;
+  }
+}
+
+@container rr (inline-size >= 100rem) {
+  .rr-event-art {
+    width: 256px;
   }
 }
 
@@ -733,62 +740,9 @@
   font-size: var(--size-xs);
 }
 
-/* The event (63.0): the text line, or the band with the key art and the name on a slanted tab. */
+/* The event on the form (63.0): a text line. */
 .rr-event-line {
   overflow: hidden;
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.rr-band {
-  position: relative;
-  display: flex;
-  align-items: stretch;
-  height: 30px;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-}
-
-.rr-band.is-small {
-  height: 26px;
-}
-
-.rr-band.is-small .rr-band-tab {
-  line-height: 24px;
-}
-
-.rr-band-art {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 35%;
-}
-
-/* The 30% veil over the picture. */
-.rr-band::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: color-mix(in srgb, var(--surface) 30%, transparent);
-}
-
-/* A block, not a flex box: only a block draws the "…" of a cut name (63.0). */
-.rr-band-tab {
-  position: relative;
-  z-index: 1;
-  display: block;
-  min-width: 0;
-  line-height: 28px;
-  padding: 0 18px 0 10px;
-  overflow: hidden;
-  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
-  background: color-mix(in srgb, var(--surface) 90%, transparent);
   color: var(--ink);
   font-size: 13px;
   font-weight: 700;
