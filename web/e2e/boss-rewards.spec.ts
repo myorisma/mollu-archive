@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { expectFits } from './editor';
-import { serve } from './raids-data';
+import { SEASONS, serve } from './raids-data';
 import { applyDarkTheme } from './theme-attribute';
 
 // 순위 보상 and 점수 보상 on the boss page (spec 4.1; direction.md 88.8 to 88.10), in Chromium and
@@ -216,3 +216,68 @@ test('nothing moves when the pictures arrive late', async ({ page }) => {
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(null))));
   expect(await boxes()).toEqual(before);
 });
+
+// The widest picker value: a three-digit season whose run crosses a year (made up, past, 대결전).
+const WIDE_SEASON = {
+  id: 203,
+  bossKey: 'kaiten',
+  content: 'grand_assault',
+  terrain: 'street',
+  armorTypes: [],
+  jp: null,
+  global: { display: '100', startsAt: '2025-12-30T02:00:00Z', endsAt: '2026-01-05T19:00:00Z' },
+};
+
+for (const width of [320, 390]) {
+  test(`at ${width} the season picker's box and open list hold every value`, async ({ page }) => {
+    // Known: at 320 the widest value runs past its room (about 251px in 191px); design picks the
+    // short form. Remove this line with that fix.
+    test.fail(width === 320, 'the widest picker value spills at 320');
+    await serveRewards(page);
+    await page.route('**/api/v1/seasons', (route) =>
+      route.fulfill({ json: { seasons: [...SEASONS, WIDE_SEASON] } }),
+    );
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/raids/kaiten');
+    const box = section(page).getByRole('combobox', { name: '시즌' });
+    await box.click();
+    await expect(page.getByRole('option').first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const measured = await box.evaluate((element) => {
+      const picker = element.closest('.raid-score-picker') as HTMLElement;
+      const style = getComputedStyle(element);
+      // The text room of the widest box: the picker's width less the box's side padding.
+      const room =
+        picker.clientWidth -
+        Number.parseFloat(style.paddingInlineStart) -
+        Number.parseFloat(style.paddingInlineEnd);
+      const range = document.createRange();
+      const options = [...document.querySelectorAll<HTMLElement>('[role="option"]')].map(
+        (option) => {
+          range.selectNodeContents(option);
+          const rect = option.getBoundingClientRect();
+          return {
+            text: option.textContent,
+            words: Math.ceil(range.getBoundingClientRect().width),
+            cut: option.scrollWidth > option.clientWidth + 1,
+            outside: rect.right > document.documentElement.clientWidth + 0.5,
+          };
+        },
+      );
+      return {
+        room: Math.floor(room),
+        // The box's own words against the room (its scrollWidth counts the leaned plate drawn past it).
+        boxCut: (() => {
+          range.selectNodeContents(element);
+          return range.getBoundingClientRect().width > room + 0.5;
+        })(),
+        widest: Math.max(...options.map((each) => each.words)),
+        options: options.filter((each) => each.cut || each.outside || each.words > room),
+      };
+    });
+    expect(
+      measured,
+      `picker at ${width}: text room ${measured.room}px, widest value ${measured.widest}px`,
+    ).toMatchObject({ boxCut: false, options: [] });
+  });
+}
