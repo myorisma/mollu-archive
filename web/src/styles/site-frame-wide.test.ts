@@ -5,7 +5,7 @@ describe('the frame, the home and 제안/문의 after the 2026-12-24 drift pass'
   it('places the rail name label 8px past the 72px rail, never over it (I2)', () => {
     const at = RULES.filter((rule) =>
       rule.selector.endsWith('> :is(.frame-word, .rail-tip, .theme-toggle-label)'),
-    ).map((rule) => rule.declarations.get('inset-inline-start'));
+    ).flatMap((rule) => rule.declarations.get('inset-inline-start') ?? []);
     expect(at).toEqual(['calc(4.5rem + 8px)']);
   });
 });
@@ -67,6 +67,14 @@ describe('the sidebar account place and the menu list cue', () => {
   });
 });
 
+describe("the rail flyout's hover ground", () => {
+  it('leaves the current item its sky plate', () => {
+    const item = '.frame-side[data-collapsed] .frame-nav-group > ul a:not([aria-current="page"])';
+    const rule = onlyRule(`${item}:hover::before`, ['@media (width >= 64rem)']);
+    expect(rule.get('background')).toBe('var(--fog)');
+  });
+});
+
 describe('the sidebar panel in forced colors', () => {
   it('drops the drawn ground, light and dark, for the plain Canvas', () => {
     const both = '.frame-side.panel, :root[data-theme="dark"] .frame-side.panel';
@@ -95,11 +103,14 @@ describe("the sidebar's current mark and edge in forced colors", () => {
     expect([rule.get('background'), rule.get('color')]).toEqual(['canvas', 'canvastext']);
   });
 
-  it("keeps the rail's name label CanvasText on Canvas", () => {
-    const at = '.frame-side.panel[data-collapsed]';
-    const labels = `${at} .frame-nav a[aria-current="page"] .frame-word, ${head} .frame-word`;
-    const rule = onlyRule(labels, forced);
-    expect([rule.get('background'), rule.get('color')]).toEqual(['canvas', 'canvastext']);
+  it('outlines every shown rail name label, CanvasText on Canvas', () => {
+    const labels =
+      '.frame-side.panel[data-collapsed] :not([data-open]) > [data-tip]:is(:hover, :focus-visible) > :is(.frame-word, .rail-tip, .theme-toggle-label)';
+    expect([...onlyRule(labels, forced)]).toEqual([
+      ['border', '1px solid canvastext'],
+      ['background', 'canvas'],
+      ['color', 'canvastext'],
+    ]);
   });
 
   it('draws the edge the lost shadow drew, inside the width of the sidebar', () => {
