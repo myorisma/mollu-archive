@@ -278,6 +278,30 @@ class EventStageApiTest {
         }
     }
 
+    @Test
+    fun `a stage in both runs with differing rerun values lists them as rerun, every other stage null`() {
+        mockMvc.get("/api/v1/events/844").andExpect {
+            status { isOk() }
+            jsonPath("$.stages[0].rerun") { value(null) }
+            jsonPath("$.stages[1].stageId") { value(9010201) }
+            jsonPath("$.stages[1].rerun.level") { value(60) }
+            jsonPath("$.stages[1].rerun.terrain") { value("indoor") }
+            jsonPath("$.stages[1].rerun.armorTypes[0]") { value("special") }
+            jsonPath("$.stages[1].rerun.armorTypes[1]") { value("light") }
+            jsonPath("$.stages[1].rerun.seconds") { value(70) }
+            jsonPath("$.stages[1].rerun.turns") { value(null) }
+            jsonPath("$.stages[1].rerun.starSeconds") { value(140) }
+            // In the rerun only: its own values are the stage's.
+            jsonPath("$.stages[2].rerun") { value(null) }
+        }
+        // A rerun row with the first run's values differs in nothing.
+        dsl.execute(
+            "update event_stage_reruns set level = 50, armor_types = '{special}', star_condition = '{150,1}', " +
+                "challenge_seconds = 75",
+        )
+        mockMvc.get("/api/v1/events/844").andExpect { jsonPath("$.stages[1].rerun") { value(null) } }
+    }
+
     private fun rerunDiffers(expected: Boolean) =
         mockMvc.get("/api/v1/events/844").andExpect {
             status { isOk() }

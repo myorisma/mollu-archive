@@ -217,7 +217,7 @@ export function EventPage({ eventId }: { eventId: string }) {
           ))
         )}
       </section>
-      <EventStages stages={event.stages} />
+      <EventStages event={event} />
     </div>
   );
 }

@@ -1739,6 +1739,19 @@ export interface components {
             /** Format: int32 */
             stageId: number;
         };
+        EventStageRerunResponse: {
+            armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite" | "normal")[];
+            /** Format: int32 */
+            level: number;
+            /** Format: int32 */
+            seconds?: number | null;
+            /** Format: int32 */
+            starSeconds?: number | null;
+            /** @enum {string} */
+            terrain: "street" | "outdoor" | "indoor";
+            /** Format: int32 */
+            turns?: number | null;
+        };
         EventStageResponse: {
             armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite" | "normal")[];
             /** @enum {string} */
@@ -1750,6 +1763,7 @@ export interface components {
             name?: string | null;
             /** Format: int32 */
             number: number;
+            rerun?: components["schemas"]["EventStageRerunResponse"] | null;
             runs: ("first" | "rerun" | "permanent")[];
             /** Format: int32 */
             seconds?: number | null;
