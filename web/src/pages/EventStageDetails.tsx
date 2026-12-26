@@ -1,7 +1,8 @@
-import { useEffect, useId, useState } from 'react';
+import { type CSSProperties, useEffect, useId, useState } from 'react';
 import { type EventStageDetail, fetchEventStage, type StageReward, type StageRun } from '../api';
 import { useGameButton } from '../components/GameButton';
 import { TerrainIcon, useIcons } from '../components/GameIcons';
+import { usePicture } from '../components/StudentFace';
 import { Tag } from '../components/Tag';
 import {
   chanceText,
@@ -24,8 +25,8 @@ import { StageArmors } from './EventPageBlocks';
 import { TypeBadge } from './StudentDetailPage';
 
 // The details of one chosen stage (direction.md 90.9; spec 7 "Stage details"). The stage details
-// carry no names or pictures of rewards and enemies yet, so every tile is the text fallback of
-// rules §13: a reward's kind word, an enemy's place in the list.
+// carry no names of rewards and enemies yet, nor reward pictures, so those tiles are the text
+// fallback of rules §13: a reward's kind word, and an enemy's place in the list where it has no picture.
 
 export type StageAnswer =
   | { stageId: number; status: 'loading' }
@@ -267,9 +268,7 @@ function RunDetails({ run, state }: { run: StageRun | null; state: StageDetailSt
                 aria-controls={`${id}-pop`}
                 onClick={() => press('enemy', index)}
               >
-                <span className="ev-tile" aria-hidden="true">
-                  {index + 1}
-                </span>
+                <EnemyTile url={enemy.iconUrl} place={index + 1} />
                 <span className="ev-enemy-line">Lv.{enemy.level}</span>{' '}
                 <span className="ev-enemy-line">적 {index + 1}</span>
               </button>
@@ -344,6 +343,19 @@ function RunDetails({ run, state }: { run: StageRun | null; state: StageDetailSt
 }
 
 const STAT = new Intl.NumberFormat('ko-KR');
+
+/** An enemy's tile (90.9): its picture whole, or its place in the list when it has none or it fails. */
+function EnemyTile({ url, place }: { url: string | null | undefined; place: number }) {
+  const src = usePicture(url);
+  const picture = src
+    ? ({ '--enemy-icon': `url(${JSON.stringify(src)})` } as CSSProperties)
+    : undefined;
+  return (
+    <span className={src ? 'ev-tile has-picture' : 'ev-tile'} style={picture} aria-hidden="true">
+      {src ? null : place}
+    </span>
+  );
+}
 
 /** 「초회」 on a first clear reward (90.9); 「★3」 on a three-star one (AI pick), read in words. */
 function RewardTags({ reward }: { reward: StageReward }) {

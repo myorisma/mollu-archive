@@ -3072,6 +3072,7 @@ export interface components {
             grade: number;
             /** Format: int64 */
             hp?: number | null;
+            iconUrl?: string | null;
             /** Format: int32 */
             level: number;
             /** @enum {string|null} */

@@ -104,6 +104,7 @@ class EnemyStatsImportTest : BaseDataDbTest() {
             "the fixture has no other stat: the defaults",
         )
         assertEquals("가짜 적 하나", row.name)
+        assertEquals("fake_icon-1", row.icon, "the picture code, in lower case (V85)")
         assertEquals(0, dsl.fetchCount(RAID_ENEMIES, RAID_ENEMIES.TERRAIN.isNotNull), "no difficulty of alternatives")
 
         dsl.execute(
@@ -112,6 +113,8 @@ class EnemyStatsImportTest : BaseDataDbTest() {
         )
         run()
         assertEquals(0, dsl.fetchCount(e, e.NAME.isNotNull), "cleared, and none written")
+        // The picture code is not game text: the name takedown keeps it (pictures go by their prefix).
+        assertEquals(1, dsl.fetchCount(e, e.ICON.isNotNull))
     }
 
     @Test

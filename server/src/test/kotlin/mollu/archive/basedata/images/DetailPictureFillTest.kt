@@ -7,6 +7,7 @@ import mollu.archive.assets.ClassImageUpload
 import mollu.archive.assets.DetailPicture
 import mollu.archive.assets.DetailPictureKind
 import mollu.archive.assets.DetailPictureUpload
+import mollu.archive.assets.EnemyPictureHashes
 import mollu.archive.assets.LocalFolderAssetStore
 import mollu.archive.assets.TestPng
 import mollu.archive.basedata.BaseDataCli
@@ -63,6 +64,7 @@ class DetailPictureFillTest : BaseDataDbTest() {
             DetailPictureKind.REWARD_FURNITURE to "99005",
             DetailPictureKind.RAID_GRADE to "gold",
             DetailPictureKind.BOSS_SKILL to "fake_boss_skill_01",
+            DetailPictureKind.ENEMY to "fake_enemy-01",
         )
 
     @BeforeEach
@@ -305,6 +307,7 @@ class DetailPictureFillTest : BaseDataDbTest() {
                 "items/reward/furniture/",
                 "ui/raid-grade/",
                 "bosses/skill-icon/",
+                "enemies/icon/",
             ),
             DetailPictureKind.entries.map { it.prefix },
         )
@@ -338,6 +341,11 @@ class DetailPictureFillTest : BaseDataDbTest() {
         assertFalse(emblem.isFile(key.replace("/fakeschool-", "/fakeschools-")))
         assertEquals("fakeschool", DetailPicture.nameOf(DetailPictureKind.SCHOOL, key))
         assertNull(DetailPicture.nameOf(DetailPictureKind.WEAPON, key))
+        // An enemy code may hold a hyphen: the name is all before the hash.
+        assertEquals(
+            "enemyinfo_fake_pan-pan",
+            DetailPicture.nameOf(DetailPictureKind.ENEMY, "enemies/icon/enemyinfo_fake_pan-pan-0123456789ab.png"),
+        )
         for ((kind, bad) in listOf(
             DetailPictureKind.EQUIPMENT to "Hat_T11",
             DetailPictureKind.EQUIPMENT to "Hat1",
@@ -346,6 +354,7 @@ class DetailPictureFillTest : BaseDataDbTest() {
             DetailPictureKind.SCHOOL to "Fake_School",
             DetailPictureKind.SKILL to "fake-icon",
             DetailPictureKind.BOSS_SKILL to "Fake_Boss_Skill",
+            DetailPictureKind.ENEMY to "EnemyInfo_Fake",
         )) {
             assertThrows<IllegalArgumentException>("$kind $bad") { DetailPicture(kind, bad, "0".repeat(64)) }
         }
@@ -378,5 +387,10 @@ class DetailPictureFillTest : BaseDataDbTest() {
         assertEquals(109, bossSkills.size)
         assertTrue(bossSkills.keys.none { it.startsWith("skillicon_en0023") })
         assertEquals(bossSkills["skillicon_en0022_1p_exskill03"], bossSkills["skillicon_en0022_2p_exskill01"])
+        // The enemy pictures are the upload's 325 pins, by the code in lower case.
+        assertEquals(
+            EnemyPictureHashes.ICON.mapKeys { it.key.lowercase() },
+            DetailPictureKind.ENEMY.pictures.associate { it.code to it.sha256 },
+        )
     }
 }

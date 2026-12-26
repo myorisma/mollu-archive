@@ -60,6 +60,12 @@ enum class DetailPictureKind(
 
     /** A 보스 스킬 icon by the skill's `Icon` in lower case (V84). */
     BOSS_SKILL("boss_skill", AssetPrefixes.BOSS_SKILL_ICON, "Boss skill icon", Regex("[a-z0-9_]{1,100}")),
+
+    /**
+     * An event stage enemy's picture by its `Icon` in lower case (V85), some with a hyphen. Uploaded by
+     * [EnemyPictureUpload], which keeps SchaleDB's spelling for the file name; filled here.
+     */
+    ENEMY("enemy", AssetPrefixes.ENEMY_ICON, "Enemy picture", Regex("[a-z0-9_-]{1,100}")),
     ;
 
     /** Every picture of this kind the code knows ([DetailPictureHashes]). */
@@ -78,6 +84,7 @@ enum class DetailPictureKind(
                 REWARD_FURNITURE -> RewardPictureHashes.FURNITURE
                 RAID_GRADE -> RewardPictureHashes.RAID_GRADE
                 BOSS_SKILL -> BossSkillPictureHashes.ICON
+                ENEMY -> EnemyPictureHashes.ICON.mapKeys { it.key.lowercase() }
             }.map { (code, sha256) -> DetailPicture(this, code, sha256) }
 
     companion object {
@@ -114,7 +121,7 @@ data class DetailPicture(
     override fun toString(): String = "${kind.value} $code"
 
     companion object {
-        private val KEY_NAME = Regex("^([a-z0-9_]{1,100})-[0-9a-f]{12}\\.png$")
+        private val KEY_NAME = Regex("^([a-z0-9_-]{1,100})-[0-9a-f]{12}\\.png$")
 
         /** The lower case code a key under [kind]'s prefix carries, or null for any other key. */
         fun nameOf(

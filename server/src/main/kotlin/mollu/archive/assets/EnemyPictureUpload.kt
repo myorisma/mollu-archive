@@ -12,7 +12,8 @@ import kotlin.system.exitProcess
  * folder, must have its SHA-256, be a PNG of at most 1 MB and hold no chunk but the picture and its
  * colour information. A bad or missing file stops before anything is written. The key is
  * `enemies/icon/<icon code in lower case>-<first 12 hex digits of SHA-256>.png`. Other files in the
- * folder are not read. Nothing is ever removed here.
+ * folder are not read. Nothing is ever removed here. The server half is the `enemy` kind of
+ * `fill-detail-pictures` ([DetailPictureKind.ENEMY]), which records the keys.
  */
 object EnemyPictureUpload {
     /** The largest picture accepted (spec 11.1: each file at most 1 MB). */
@@ -41,7 +42,7 @@ object EnemyPictureUpload {
             folder,
             store,
             out,
-            "No database row is written.",
+            "Now run fill-detail-pictures on the server (mollu detail-pictures-fill here).",
         )
 }
 

@@ -35,6 +35,9 @@ class EventStageApiTest {
         dsl.execute(
             "truncate table game_events, event_stages, reward_group_items, enemy_stats restart identity cascade",
         )
+        // Neither table is in the truncate above: no test sees another's enemy picture rows or flag.
+        dsl.execute("delete from detail_pictures where kind = 'enemy'")
+        dsl.execute("delete from operation_flags where flag = 'assets_taken_down'")
         dsl.execute(
             "insert into game_events (event_id, run_type, jp_starts_at, jp_ends_at, name, created_at, updated_at) " +
                 "values " +
@@ -104,6 +107,7 @@ class EventStageApiTest {
         types: Triple<BossAttackType?, EventStageArmor?, EnemySize?>,
         stats: Triple<Long, Long, Long>?,
         grade: Int = 1,
+        iconUrl: String? = null,
     ) = StageEnemyResponse(
         id,
         formation,
@@ -115,6 +119,7 @@ class EventStageApiTest {
         stats?.first,
         stats?.second,
         stats?.third,
+        iconUrl,
     )
 
     @Test
@@ -320,6 +325,49 @@ class EventStageApiTest {
 
         dsl.execute("delete from event_stage_reruns")
         rerunDiffers(false)
+    }
+
+    private fun iconUrls() =
+        stages
+            .detail(844, 9010201, now)
+            .runs[0]
+            .enemies
+            .map { it.iconUrl }
+
+    @Test
+    fun `an enemy gives its filled picture's address, none while its row or the prefix is taken down`() {
+        dsl.execute("update enemy_stats set icon = 'fake_enemy_' || enemy_id where enemy_id in (1, 2, 3)")
+        assertEquals(listOf(null, null, null, null), iconUrls(), "no picture before the fill")
+
+        dsl.execute(
+            "insert into detail_pictures (kind, code, storage_key, taken_down, created_at, updated_at) values " +
+                "('enemy', 'fake_enemy_1', 'enemies/icon/fake_enemy_1-000000000000.png', false, now(), now()), " +
+                "('enemy', 'fake_enemy_2', null, true, now(), now())",
+        )
+        assertEquals(listOf("/images/enemies/icon/fake_enemy_1-000000000000.png", null, null, null), iconUrls())
+        mockMvc.get("/api/v1/events/844/stages/9010201").andExpect {
+            jsonPath("$.runs[0].enemies[0].iconUrl") { value("/images/enemies/icon/fake_enemy_1-000000000000.png") }
+            jsonPath("$.runs[0].enemies[1].iconUrl") { value(null) }
+        }
+
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) " +
+                "values ('assets_taken_down', 'enemies/icon/', 'test', now())",
+        )
+        assertEquals(listOf(null, null, null, null), iconUrls(), "the prefix taken down")
+    }
+
+    @Test
+    fun `V85 keeps an enemy picture's key under enemies icon`() {
+        val error =
+            kotlin
+                .runCatching {
+                    dsl.execute(
+                        "insert into detail_pictures (kind, code, storage_key, created_at, updated_at) " +
+                            "values ('enemy', 'x', 'bosses/skill-icon/x-000000000000.png', now(), now())",
+                    )
+                }.exceptionOrNull()
+        assertEquals(true, error?.message?.contains("detail_pictures_key_check"), error?.message)
     }
 
     @Test

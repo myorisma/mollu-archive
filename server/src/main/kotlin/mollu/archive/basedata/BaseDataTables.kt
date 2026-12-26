@@ -461,6 +461,7 @@ internal class BaseDataTables(
                 e.SIZE to { it.size },
                 e.ATTACK_GRADE_BP to { it.attackGradeBp?.map<Int, Int?> { bp -> bp }?.toTypedArray() },
                 e.HP_GRADE_BP to { it.hpGradeBp?.map<Int, Int?> { bp -> bp }?.toTypedArray() },
+                e.ICON to { it.icon },
             )
         for (chunk in stats.enemies.chunked(ROWS_PER_INSERT)) {
             val insert = dsl.insertInto(e, columns.map { it.first })
