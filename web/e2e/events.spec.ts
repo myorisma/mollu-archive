@@ -186,11 +186,16 @@ for (const theme of THEMES) {
       expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
       expect.soft(await seriousViolations(page), `${what}: axe`).toEqual([]);
       await expectNamesOneLine(page, what);
-      // Every picture box is 16:9.
+      // Every card's picture box has the banner's shape, 612:288, all the same height.
       for (const box of await page.locator('.ev-art').all()) {
         const size = await box.boundingBox();
-        if (size) expect.soft(Math.abs(size.width / size.height - 16 / 9), what).toBeLessThan(0.02);
+        if (size)
+          expect.soft(Math.abs(size.width / size.height - 612 / 288), what).toBeLessThan(0.02);
       }
+      const heights = await page
+        .locator('.ev-grid:not(.is-lone) .ev-art')
+        .evaluateAll((boxes) => boxes.map((box) => Math.round(box.getBoundingClientRect().height)));
+      expect.soft(new Set(heights).size, `${what}: equal picture boxes`).toBe(1);
       if (width !== 320) {
         // 19rem (304px) tracks with 16px gaps: 3 need 944px, under the 1280 list box with the
         // sidebar and the 15px gutter; 1440 cannot hold 4 (1264); the 1600px frame at 1920 would
@@ -259,6 +264,25 @@ for (const theme of THEMES) {
       expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
       expect.soft(await seriousViolations(page), `${what}: axe`).toEqual([]);
       await expectNamesOneLine(page, what);
+      // Key art at its own size (the test's is 640×360) or smaller to fit, centred on a band the
+      // head's width: never enlarged, never cropped.
+      const art = await main(page)
+        .locator('.ev-head > .ev-art > img')
+        .evaluate((img) => {
+          const box = img.getBoundingClientRect();
+          const band = (img.parentElement as HTMLElement).getBoundingClientRect();
+          const head = (img.closest('.ev-head') as HTMLElement).getBoundingClientRect();
+          return {
+            width: box.width,
+            ratio: box.width / box.height,
+            offCentre: Math.abs(box.left - band.left - (band.right - box.right)),
+            short: head.width - band.width,
+          };
+        });
+      expect.soft(art.width, `${what}: key art width`).toBeLessThanOrEqual(640);
+      expect.soft(Math.abs(art.ratio - 16 / 9), `${what}: key art whole`).toBeLessThan(0.02);
+      expect.soft(art.offCentre, `${what}: key art centred`).toBeLessThan(1);
+      expect.soft(art.short, `${what}: band full width`).toBeLessThan(1);
     }
   });
 

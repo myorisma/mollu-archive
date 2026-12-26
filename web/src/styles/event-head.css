@@ -1,0 +1,98 @@
+/* The event page's head (direction.md 90.2, 90.8; rework plan 7.3). After events.css, whose
+   .ev-art it sizes for the head. */
+
+/* The event page (90.2): the picture, then the h1 and one line per run. Without key art the
+   picture is at most 40rem. */
+.ev-head {
+  display: grid;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+.ev-head > .ev-art {
+  max-width: 40rem;
+  border-radius: var(--radius-m);
+}
+
+.ev-head-text,
+.ev-head-words {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* Key art (rework plan 7.3): at its own size, at most 780×440, centred on a band the full width
+   of the head; the words under it, never over it. */
+.ev-head > .ev-art.is-keyArt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: none;
+  /* The height is held while the picture loads. */
+  min-height: min(440px, 100cqw * 440 / 780);
+  aspect-ratio: auto;
+  border: 1px solid var(--line);
+}
+
+.ev-head > .ev-art.is-keyArt > img {
+  position: static;
+  width: auto;
+  height: auto;
+  max-width: min(100%, 780px);
+  max-height: 440px;
+}
+
+.ev-head .ev-title {
+  flex-wrap: nowrap;
+  margin-bottom: 0;
+}
+
+.page .ev-head h1.ev-line {
+  flex: 0 1 auto;
+}
+
+.ev-head p.ev-line {
+  margin: calc(-1 * var(--space-2)) 0 0;
+}
+
+/* From 60rem of content the head is two columns (90.8): the picture at the left, the name, runs,
+   보물찾기 and 픽업 학생 at the right; under it one column in the same order. */
+@container events (inline-size >= 60rem) {
+  .ev-head {
+    grid-template-columns: minmax(0, 40rem) minmax(0, 1fr);
+    column-gap: var(--space-5);
+    align-items: start;
+  }
+
+  /* Under the key art band: the words and 픽업 학생 side by side. */
+  .ev-head:has(> .ev-art.is-keyArt) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ev-head:has(> .ev-art.is-keyArt) > .ev-head-text {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--space-5);
+    align-items: start;
+  }
+}
+
+@container events (inline-size >= 40rem) {
+  .ev-head > .ev-art.is-keyArt {
+    padding: var(--space-4);
+  }
+
+  .ev-head > .ev-art.is-keyArt > img {
+    border-radius: var(--radius-s);
+  }
+}
+
+/* In the head a banner is never enlarged past its own 612×288 (rework plan 7.3). */
+.ev-head > .ev-art.is-banner > img {
+  inset: var(--space-3);
+  width: auto;
+  height: auto;
+  max-width: min(612px, calc(100% - 2 * var(--space-3)));
+  max-height: min(288px, calc(100% - 2 * var(--space-3)));
+  margin: auto;
+}
