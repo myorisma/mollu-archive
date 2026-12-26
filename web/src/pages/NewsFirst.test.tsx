@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
+import { NEWS } from '../news';
 import { notLoggedIn, openAt } from '../testing/fakeServer';
 import { sampleForecast } from '../testing/forecastFixtures';
 
@@ -49,14 +50,17 @@ describe('the first 몰루 아카이브 소식 entry (2026-12-23)', () => {
     expect(within(entry).getByText('2026년 12월 23일')).toBeTruthy();
   });
 
-  it('shows its title on the home 소식 line', async () => {
+  it('links the three newest bundled entries on the home 소식 line', async () => {
     stubFetch();
     openAt('/');
     render(<App />);
     const block = await screen.findByRole('region', { name: '몰루 아카이브 소식' });
-    expect(within(block).getByRole('link', { name: TITLE }).getAttribute('href')).toBe(
-      '/news#2026-12-23-guide',
-    );
+    // Newer entries push this first one off the three home lines, so follow NEWS, not its title.
+    expect(
+      within(within(block).getByRole('list'))
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(NEWS.slice(0, 3).map((entry) => `/news#${entry.id}`));
     // The fixture answers as `GET /home` does, so 캠페인 is not left on 불러오는 중.
     const campaigns = screen.getByRole('region', { name: '캠페인' });
     expect(await within(campaigns).findByText('일정 없음')).toBeTruthy();

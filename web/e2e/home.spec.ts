@@ -36,7 +36,7 @@ test('the screen comes up with the home and the notices', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: '로그인' })).toBeVisible();
 });
 
-test('the first 몰루 아카이브 소식 entry is a line on the home and a headed notice on /news', async ({
+test('the home links the three newest 몰루 아카이브 소식 entries, and the first one is a headed notice on /news', async ({
   page,
 }) => {
   const title = '몰루 아카이브에서 할 수 있는 것';
@@ -44,11 +44,17 @@ test('the first 몰루 아카이브 소식 entry is a line on the home and a hea
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('몰루 아카이브');
-    const panel = page.getByRole('region', { name: '몰루 아카이브 소식' });
-    await expect(panel.getByRole('link', { name: title })).toHaveAttribute(
-      'href',
-      '/news#2026-12-23-guide',
-    );
+    // Newer entries push the first one off the three home lines, so check the lines' shape only.
+    const lines = page
+      .getByRole('region', { name: '몰루 아카이브 소식' })
+      .getByRole('list')
+      .getByRole('link');
+    await expect(lines).toHaveCount(3);
+    for (const href of await lines.evaluateAll((links) =>
+      links.map((link) => link.getAttribute('href')),
+    )) {
+      expect(href).toMatch(/^\/news#\d{4}-\d{2}-\d{2}-/);
+    }
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
