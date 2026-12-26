@@ -217,67 +217,88 @@ test('nothing moves when the pictures arrive late', async ({ page }) => {
   expect(await boxes()).toEqual(before);
 });
 
-// The widest picker value: a three-digit season whose run crosses a year (made up, past, 대결전).
-const WIDE_SEASON = {
-  id: 203,
+// Picker values: an everyday one on now, and the widest, a three-digit season whose run crosses a
+// year (made up, past, 대결전).
+const season = (
+  id: number,
+  content: string,
+  display: string,
+  startsAt: string,
+  endsAt: string,
+) => ({
+  id,
   bossKey: 'kaiten',
-  content: 'grand_assault',
+  content,
   terrain: 'street',
   armorTypes: [],
   jp: null,
-  global: { display: '100', startsAt: '2025-12-30T02:00:00Z', endsAt: '2026-01-05T19:00:00Z' },
-};
+  global: { display, startsAt, endsAt },
+});
+const PICKER_SEASONS = [
+  ...SEASONS,
+  season(203, 'grand_assault', '100', '2025-12-30T02:00:00Z', '2026-01-05T19:00:00Z'),
+  season(204, 'total_assault', '89', '2026-12-15T02:00:00Z', '2026-12-21T10:00:00Z'),
+];
+
+/** The box's shown words and whether they fit its room, and the options that spill. */
+async function pickerFit(page: Page) {
+  return section(page)
+    .getByRole('combobox', { name: '시즌' })
+    .evaluate((box: HTMLElement) => {
+      const range = document.createRange();
+      const room = (element: HTMLElement) => {
+        const style = getComputedStyle(element);
+        return (
+          element.clientWidth -
+          Number.parseFloat(style.paddingInlineStart) -
+          Number.parseFloat(style.paddingInlineEnd)
+        );
+      };
+      // Words only: the box's scrollWidth counts the leaned plate drawn past it.
+      const width = (element: HTMLElement) => {
+        range.selectNodeContents(element);
+        return Math.ceil(range.getBoundingClientRect().width);
+      };
+      const spills = [...document.querySelectorAll<HTMLElement>('[role="option"]')].filter(
+        (option) => {
+          const lines = [...option.querySelectorAll<HTMLElement>('.dropdown-line')].filter(
+            (line) => line.getClientRects().length > 0,
+          );
+          return (
+            width(option) > room(option) + 0.5 ||
+            lines.some((line) => line.getClientRects().length !== 1) ||
+            option.getBoundingClientRect().right > document.documentElement.clientWidth + 0.5
+          );
+        },
+      );
+      return {
+        text: box.innerText,
+        fits: width(box) <= room(box) + 0.5,
+        spills: spills.map((option) => option.getAttribute('aria-label') ?? option.textContent),
+      };
+    });
+}
 
 for (const width of [320, 390]) {
-  test(`at ${width} the season picker's box and open list hold every value`, async ({ page }) => {
-    // Known: at 320 the widest value runs past its room (about 251px in 191px); design picks the
-    // short form. Remove this line with that fix.
-    test.fail(width === 320, 'the widest picker value spills at 320');
+  test(`at ${width} the season picker's box and open list hold an everyday and the widest value`, async ({
+    page,
+  }) => {
     await serveRewards(page);
     await page.route('**/api/v1/seasons', (route) =>
-      route.fulfill({ json: { seasons: [...SEASONS, WIDE_SEASON] } }),
+      route.fulfill({ json: { seasons: PICKER_SEASONS } }),
     );
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/raids/kaiten');
     const box = section(page).getByRole('combobox', { name: '시즌' });
-    await box.click();
-    await expect(page.getByRole('option').first()).toBeVisible();
+    await expect(box).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
-    const measured = await box.evaluate((element) => {
-      const picker = element.closest('.raid-score-picker') as HTMLElement;
-      const style = getComputedStyle(element);
-      // The text room of the widest box: the picker's width less the box's side padding.
-      const room =
-        picker.clientWidth -
-        Number.parseFloat(style.paddingInlineStart) -
-        Number.parseFloat(style.paddingInlineEnd);
-      const range = document.createRange();
-      const options = [...document.querySelectorAll<HTMLElement>('[role="option"]')].map(
-        (option) => {
-          range.selectNodeContents(option);
-          const rect = option.getBoundingClientRect();
-          return {
-            text: option.textContent,
-            words: Math.ceil(range.getBoundingClientRect().width),
-            cut: option.scrollWidth > option.clientWidth + 1,
-            outside: rect.right > document.documentElement.clientWidth + 0.5,
-          };
-        },
-      );
-      return {
-        room: Math.floor(room),
-        // The box's own words against the room (its scrollWidth counts the leaned plate drawn past it).
-        boxCut: (() => {
-          range.selectNodeContents(element);
-          return range.getBoundingClientRect().width > room + 0.5;
-        })(),
-        widest: Math.max(...options.map((each) => each.words)),
-        options: options.filter((each) => each.cut || each.outside || each.words > room),
-      };
-    });
-    expect(
-      measured,
-      `picker at ${width}: text room ${measured.room}px, widest value ${measured.widest}px`,
-    ).toMatchObject({ boxCut: false, options: [] });
+    // Under 19rem of picker (320) the box holds the kind and 시즌 N; from 390 the whole value.
+    const everyday = width === 320 ? '총력전 시즌 89' : '총력전 시즌 89 2026.12.15 ~ 12.21';
+    expect(await pickerFit(page)).toEqual({ text: everyday, fits: true, spills: [] });
+    await box.click();
+    expect((await pickerFit(page)).spills, 'every option fits').toEqual([]);
+    await page.getByRole('option', { name: '대결전 시즌 100 2025.12.30 ~ 2026.01.06' }).click();
+    const widest = width === 320 ? '대결전 시즌 100' : '대결전 시즌 100 2025.12.30 ~ 2026.01.06';
+    expect(await pickerFit(page)).toMatchObject({ text: widest, fits: true });
   });
 }

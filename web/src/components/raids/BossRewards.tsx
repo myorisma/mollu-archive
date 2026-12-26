@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useId, useState } from 'react';
+import { type CSSProperties, useEffect, useId, useRef, useState } from 'react';
 import {
   ApiError,
   type Boss,
@@ -42,6 +42,14 @@ export function BossRewards({
   const [rewards, setRewards] = useState<Rewards | 'failed' | null>(null);
   const [reloads, setReloads] = useState(0);
   const [retrying, setRetrying] = useState(false);
+  // A retry pressed from the keyboard's place: once the panel goes, the focus goes to the first h2.
+  const refocus = useRef(false);
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!refocus.current || rewards === null || rewards === 'failed') return;
+    refocus.current = false;
+    section.current?.querySelector<HTMLElement>('h2')?.focus();
+  }, [rewards]);
   // [reloads] is in the list to ask again after a failure.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useEffect(() => {
@@ -79,8 +87,9 @@ export function BossRewards({
             <button
               type="button"
               className="text-action"
-              onClick={() => {
+              onClick={(event) => {
                 if (retrying) return;
+                refocus.current = document.activeElement === event.currentTarget;
                 setRetrying(true);
                 setReloads((n) => n + 1);
               }}
@@ -101,7 +110,7 @@ export function BossRewards({
   const hasScores = ordered.some((row) => tiersOf.has(row.season.id));
   if (rewards.rankRewards.length === 0 && !hasScores) return null;
   return (
-    <section className="surface raid-rewards">
+    <section ref={section} className="surface raid-rewards">
       {rewards.rankRewards.length > 0 && (
         <RankRewards boss={boss} rewards={rewards} open={openKinds(ordered)} />
       )}
@@ -133,7 +142,7 @@ function RankRewards({
   const both = korean.length > 1;
   return (
     <>
-      <h2>순위 보상</h2>
+      <h2 tabIndex={-1}>순위 보상</h2>
       <p className="raid-muted raid-rewards-note">모든 시즌 같음 · 트로피는 이 보스</p>
       {korean.map((table) => (
         <RankKind
@@ -336,11 +345,14 @@ function ScoreRewards({
   const row = rows.find((each) => each.season.id === picked);
   const name = (each: RaidRow) =>
     `${CONTENT_LABELS[each.season.content]}${each.display ? ` 시즌 ${each.display}` : ''}`;
+  const dates = (each: RaidRow) => spanText(each.startsAt, each.endsAt, now, true);
   const tiers = (row && tiersOf.get(row.season.id)) ?? [];
   const shown = all ? tiers : tiers.slice(0, FIRST_TIERS);
   return (
     <>
-      <h2 className="raid-score-title">점수 보상</h2>
+      <h2 className="raid-score-title" tabIndex={-1}>
+        점수 보상
+      </h2>
       <div className="raid-score-picker">
         <Dropdown
           label="시즌"
@@ -348,7 +360,10 @@ function ScoreRewards({
           options={rows.map((each) => ({
             value: each.season.id,
             // 「예상」 after a forecast, as the season list (88.6).
-            label: `${name(each)} ${spanText(each.startsAt, each.endsAt, now, true)}${each.forecast ? ' 예상' : ''}`,
+            label: `${name(each)} ${dates(each)}${each.forecast ? ' 예상' : ''}`,
+            // Narrow (320, 88.8): the kind and 시즌 N, 예상 kept; the dates with the year on line 2.
+            short: `${name(each)}${each.forecast ? ' 예상' : ''}`,
+            detail: dates(each),
           }))}
           onChange={(value) => {
             setPicked(value);

@@ -133,6 +133,8 @@ async function open() {
 
 const rankList = (kind: string) => screen.getByRole('list', { name: `${kind} 순위 보상` });
 const rows = (list: HTMLElement) => within(list).getAllByRole('listitem');
+/** The picker's whole value (the box also holds the narrow form, shown under 19rem by CSS). */
+const shownValue = (box: HTMLElement) => box.querySelector('.is-full')?.textContent;
 /** A row's rewards as "name ×amount" (and 「기한 있음」), each with or without its picture. */
 const rewardsOf = (row: HTMLElement) =>
   [...row.querySelectorAll('.raid-reward')].map((each) => ({
@@ -220,7 +222,9 @@ describe('점수 보상', () => {
     await open();
     expect(screen.getByRole('heading', { level: 2, name: '점수 보상' })).toBeTruthy();
     const picker = screen.getByRole('combobox', { name: '시즌' });
-    expect(picker.textContent).toBe('총력전 시즌 89 2026.12.15 ~ 12.21');
+    expect(shownValue(picker)).toBe('총력전 시즌 89 2026.12.15 ~ 12.21');
+    // The narrow form for a box under 19rem (88.8): the kind and 시즌 N.
+    expect(picker.querySelector('.is-short')?.textContent).toBe('총력전 시즌 89');
     const list = () => screen.getByRole('list', { name: '총력전 시즌 89 점수 보상' });
     expect(rows(list())).toHaveLength(12);
     const [first, second, third] = rows(list());
@@ -251,7 +255,7 @@ describe('점수 보상', () => {
     await open();
     const picker = screen.getByRole('combobox', { name: '시즌' });
     fireEvent.click(picker);
-    const options = screen.getAllByRole('option').map((each) => each.textContent);
+    const options = screen.getAllByRole('option').map((each) => each.getAttribute('aria-label'));
     expect(options).toEqual([
       '총력전 시즌 89 2026.12.15 ~ 12.21',
       '대결전 시즌 2 2025.06.01 ~ 06.07',
@@ -326,7 +330,7 @@ describe('which kind opens and which season the picker shows', () => {
       season(400, { global: run('88', '2026-11-01T02:00:00Z') }),
     ]);
     await open();
-    expect(screen.getByRole('combobox', { name: '시즌' }).textContent).toBe(
+    expect(shownValue(screen.getByRole('combobox', { name: '시즌' }))).toBe(
       '대결전 시즌 2 2025.06.01 ~ 06.07',
     );
   });
@@ -347,7 +351,12 @@ describe('which kind opens and which season the picker shows', () => {
     );
     await open();
     fireEvent.click(screen.getByRole('combobox', { name: '시즌' }));
-    expect(screen.getAllByRole('option')[0]?.textContent).toBe('대결전 2027.01.21 ~ 01.27 예상');
+    const [forecast] = screen.getAllByRole('option');
+    expect(forecast?.getAttribute('aria-label')).toBe('대결전 2027.01.21 ~ 01.27 예상');
+    // Narrow: 예상 stays on line 1, the dates with the year on line 2.
+    expect(
+      [...(forecast?.querySelectorAll('.dropdown-two > *') ?? [])].map((line) => line.textContent),
+    ).toEqual(['대결전 예상', '2027.01.21 ~ 01.27']);
   });
 });
 
@@ -404,6 +413,22 @@ describe('다시 불러오기', () => {
     expect(document.activeElement).toBe(button);
     answer(Response.json(REWARDS));
     await act(() => settle());
+    // The panel is gone: the focus goes to the section's first heading.
+    expect(document.activeElement).toBe(
+      screen.getByRole('heading', { level: 2, name: '순위 보상' }),
+    );
+  });
+
+  it('moves no focus when the retry button did not have it', async () => {
+    let calls = 0;
+    serve(() => {
+      calls += 1;
+      return calls === 1 ? problem(500) : Response.json(REWARDS);
+    });
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
+    await act(() => settle());
     expect(screen.getByRole('heading', { level: 2, name: '순위 보상' })).toBeTruthy();
+    expect(document.activeElement).toBe(document.body);
   });
 });
