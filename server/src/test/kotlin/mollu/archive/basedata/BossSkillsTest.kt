@@ -4,6 +4,7 @@ import mollu.archive.basedata.schaledb.SchaleDbFixtures
 import mollu.archive.basedata.schaledb.SchaleDbSource
 import mollu.archive.basedata.schaledb.copy
 import mollu.archive.jooq.tables.references.BOSS_SKILLS
+import mollu.archive.jooq.tables.references.BOSS_SKILL_DESCRIPTIONS
 import org.junit.jupiter.api.Test
 import org.postgresql.util.PSQLException
 import org.springframework.beans.factory.annotation.Autowired
@@ -72,11 +73,14 @@ class BossSkillsTest : BaseDataDbTest() {
     }
 
     @Test
-    fun `the API gives the skills in order, an empty list without any, and 404 for an unknown boss`() {
+    fun `the API gives the skills in order with kind and texts, an empty list without any, 404 for an unknown boss`() {
         runImport()
         assertEquals(
-            """{"skills":[{"name":"가짜 스킬","description":"가짜 설명"},""" +
-                """{"name":"가짜 스킬 둘","description":"<b:가짜 능력치>이 오르는 가짜 설명!"}]}""",
+            """{"skills":[{"name":"가짜 스킬","description":"가짜 설명","kind":"ex","descriptions":[""" +
+                """{"difficulty":"normal","description":"가짜 설명"},{"difficulty":"hard","description":"가짜 설명"}]},""" +
+                """{"name":"가짜 스킬 둘","description":"<b:가짜 능력치>이 오르는 가짜 설명!","kind":"passive",""" +
+                """"descriptions":[{"difficulty":"normal","description":"약한 가짜 설명"},""" +
+                """{"difficulty":"hard","description":"<b:가짜 능력치>이 오르는 가짜 설명!"}]}]}""",
             skillsJson("alpha"),
         )
         assertEquals("""{"skills":[]}""", skillsJson("bravo"))
@@ -92,6 +96,7 @@ class BossSkillsTest : BaseDataDbTest() {
 
         runImport()
         assertEquals(emptyList(), stored())
+        assertEquals(0, dsl.fetchCount(BOSS_SKILL_DESCRIPTIONS), "the texts per difficulty go with them")
         assertEquals("""{"skills":null}""", skillsJson("alpha"))
 
         dsl.execute("delete from operation_flags")

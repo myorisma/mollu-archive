@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.BOSS_SKILLS
+import mollu.archive.jooq.tables.references.BOSS_SKILL_DESCRIPTIONS
 import org.jooq.DSLContext
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
@@ -25,7 +26,19 @@ data class BossSkillListResponse(
 /** A boss skill's name and description, game text under spec 11.1 "Exception: boss skill text". */
 data class BossSkillResponse(
     val name: String,
-    /** SchaleDB's `Desc` with the marks named and its formatting tags dropped (SchaleDbParser). */
+    /**
+     * SchaleDB's `Desc` with the marks named and its formatting tags dropped (SchaleDbParser), on the
+     * highest difficulty that has the skill.
+     */
+    val description: String,
+    /** EX or 강화 (`SkillType`); null when unknown or before the next import. */
+    val kind: BossSkillKind?,
+    /** The text on each difficulty that has the skill, NORMAL first; empty before the next import. */
+    val descriptions: List<BossSkillDifficultyText>,
+)
+
+data class BossSkillDifficultyText(
+    val difficulty: Difficulty,
     val description: String,
 )
 
@@ -60,12 +73,30 @@ class BossSkillController(
             throw ResponseStatusException(HttpStatus.NOT_FOUND, "No such boss.")
         }
         if (BaseDataTables(dsl).bossSkillsHidden()) return BossSkillListResponse(null)
+        val d = BOSS_SKILL_DESCRIPTIONS
+        val texts =
+            dsl
+                .selectFrom(d)
+                .where(d.BOSS_KEY.eq(key))
+                .orderBy(d.POSITION, d.DIFFICULTY)
+                .fetch()
+                .mapNotNull { row ->
+                    val difficulty = Difficulty.fromSchaleDb(row.difficulty!!.toInt()) ?: return@mapNotNull null
+                    row.position!! to BossSkillDifficultyText(difficulty, row.description!!)
+                }.groupBy({ it.first }, { it.second })
         return BossSkillListResponse(
             dsl
                 .selectFrom(BOSS_SKILLS)
                 .where(BOSS_SKILLS.BOSS_KEY.eq(key))
                 .orderBy(BOSS_SKILLS.POSITION.asc())
-                .fetch { BossSkillResponse(it.name!!, it.description!!) },
+                .fetch {
+                    BossSkillResponse(
+                        it.name!!,
+                        it.description!!,
+                        it.kind?.let(BossSkillKind::fromCode),
+                        texts[it.position!!].orEmpty(),
+                    )
+                },
         )
     }
 }

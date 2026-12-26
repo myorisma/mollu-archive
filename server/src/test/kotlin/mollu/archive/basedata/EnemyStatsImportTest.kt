@@ -88,4 +88,26 @@ class EnemyStatsImportTest : BaseDataDbTest() {
         assertEquals(after, stored(), "the stored rows are kept")
         assertTrue(output.all.lines().any { " ERROR " in it && "enemies" in it && "refused" in it })
     }
+
+    @Test
+    fun `the import stores the other stats, the names and the terrain, and no name while they are taken down`() {
+        run()
+
+        val e = ENEMY_STATS
+        val row = dsl.selectFrom(e).where(e.ENEMY_ID.eq(1)).fetchSingle()
+        assertEquals(
+            listOf<Long?>(100, 5000, 10000, 0),
+            listOf(row.criticalResist, row.criticalDamageResistRate, row.damagedRatio, row.groggyTime),
+            "the fixture has no other stat: the defaults",
+        )
+        assertEquals("가짜 적 하나", row.name)
+        assertEquals(0, dsl.fetchCount(RAID_ENEMIES, RAID_ENEMIES.TERRAIN.isNotNull), "no difficulty of alternatives")
+
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) " +
+                "values ('game_text_hidden', 'enemy_names', 'test', now())",
+        )
+        run()
+        assertEquals(0, dsl.fetchCount(e, e.NAME.isNotNull), "cleared, and none written")
+    }
 }

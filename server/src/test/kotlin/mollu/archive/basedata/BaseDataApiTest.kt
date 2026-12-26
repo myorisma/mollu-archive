@@ -64,6 +64,7 @@ import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import mollu.archive.account.Role as AccountRole
 
@@ -633,14 +634,114 @@ class BaseDataApiTest : BaseDataDbTest() {
         val expected =
             """
             [{"difficulty": "normal", "level": 17, "enemies": [
-               {"hp": 300, "attack": 30, "defense": 3},
-               {"hp": 117, "attack": 12, "defense": 2}]},
+               {"name": null, "terrain": null, "hp": 300, "attack": 30, "defense": 3, "hpBars": null, "details": null},
+               {"name": null, "terrain": null, "hp": 117, "attack": 12, "defense": 2, "hpBars": null, "details": null}]},
              {"difficulty": "lunatic", "level": 90, "enemies": [
-               {"hp": 4000000000, "attack": 70, "defense": 7}]}]
+               {"name": null, "terrain": null, "hp": 4000000000, "attack": 70, "defense": 7,
+                "hpBars": {"count": 20000, "source": "computed"}, "details": null}]}]
             """.trimIndent()
         assertEquals(jacksonMapperBuilder().build().readTree(expected), bosses.getValue("bravo").get("stats"))
         assertEquals(0, bosses.getValue("charlie").get("stats").size(), "a raid with no rows")
         assertEquals(0, bosses.getValue("aaa").get("stats").size(), "a manual boss has no raid")
+    }
+
+    @Test
+    fun `a boss enemy carries its other stats at the level, its terrain where stored, and its name`() {
+        // Made-up rows: enemy 21 has every other stat (V81), 22 is a row from before V81.
+        dsl.execute("delete from enemy_stats")
+        dsl.execute("delete from raid_enemies")
+        dsl.execute(
+            """
+            insert into enemy_stats values
+              (21, 'Boss', null, 100, 100, 10, 10, 1, 1, '가짜 적 이름', 100, 199, 0, 99,
+               5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17)
+            """.trimIndent(),
+        )
+        dsl.execute("insert into enemy_stats values (22, 'Boss', null, 300, 300, 30, 30, 3, 3)")
+        dsl.execute("insert into raid_enemies values (802, 5, 0, 21, 'indoor'), (802, 5, 1, 22, 'outdoor')")
+
+        val bosses = getJson("/api/v1/bosses").get("bosses").values().associateBy { it.get("key").stringValue() }
+
+        // INSANE is level 80: 100 + 99 * 79 / 99 = 179, and 0 + 99 * 79 / 99 = 79.
+        val expected =
+            """
+            [{"difficulty": "insane", "level": 80, "enemies": [
+               {"name": "가짜 적 이름", "terrain": "indoor", "hp": 100, "attack": 10, "defense": 1, "hpBars": null, "details": {
+                 "healPower": 179, "defensePenetration": 79, "accuracy": 5, "dodge": 6, "critical": 7,
+                 "criticalResist": 8, "criticalDamageRate": 9, "criticalDamageResistRate": 10, "stability": 11,
+                 "range": 12, "damagedRatio": 13, "oppressionPower": 14, "oppressionResist": 15,
+                 "groggyGauge": 16, "groggyTime": 17}},
+               {"name": null, "terrain": "outdoor", "hp": 300, "attack": 30, "defense": 3, "hpBars": null, "details": null}]}]
+            """.trimIndent()
+        assertEquals(jacksonMapperBuilder().build().readTree(expected), bosses.getValue("bravo").get("stats"))
+    }
+
+    @Test
+    fun `HP bars are typed or worked out on TORMENT and LUNATIC, and names show where a boss has several`() {
+        // Made-up rows. bravo (802): two enemies on LUNATIC, one on TORMENT and HARD; charlie (803): one.
+        dsl.execute("delete from enemy_stats")
+        dsl.execute("delete from raid_enemies")
+        dsl.execute(
+            """
+            insert into enemy_stats (enemy_id, rank, hp_lv1, hp_lv100, attack_lv1, attack_lv100, defense_lv1,
+              defense_lv100, name) values
+              (31, 'Boss', 400000, 400000, 1, 1, 1, 1, '가짜 적 갑'),
+              (32, 'Boss', 300000, 300000, 1, 1, 1, 1, '가짜 적 을'),
+              (33, 'Boss', 600000, 600000, 1, 1, 1, 1, '가짜 적 병'),
+              (34, 'Boss', 400000, 400000, 1, 1, 1, 1, '가짜 적 정')
+            """.trimIndent(),
+        )
+        dsl.execute(
+            "insert into raid_enemies (raid_id, difficulty, position, enemy_id) values " +
+                "(802, 1, 0, 31), (802, 6, 0, 33), (802, 7, 0, 31), (802, 7, 1, 32), (803, 7, 0, 34)",
+        )
+        // A typed count for bravo LUNATIC's second enemy, whose HP does not divide by 200,000.
+        dsl.execute("insert into boss_hp_bars values ('bravo', 7, 1, 5, 'a made-up video')")
+
+        fun enemies(key: String) =
+            getJson("/api/v1/bosses")
+                .get("bosses")
+                .values()
+                .first { it.get("key").stringValue() == key }
+                .get("stats")
+                .values()
+                .associate { stats ->
+                    stats.get("difficulty").stringValue() to
+                        stats.get("enemies").values().map { "${it.get("name")} ${it.get("hpBars")}" }
+                }
+
+        assertEquals(
+            mapOf(
+                "hard" to listOf(""""가짜 적 갑" null"""),
+                "torment" to listOf(""""가짜 적 병" {"count":3,"source":"computed"}"""),
+                "lunatic" to
+                    listOf(
+                        """"가짜 적 갑" {"count":2,"source":"computed"}""",
+                        """"가짜 적 을" {"count":5,"source":"typed"}""",
+                    ),
+            ),
+            enemies("bravo"),
+        )
+        assertEquals(
+            mapOf("lunatic" to listOf("""null {"count":2,"source":"computed"}""")),
+            enemies("charlie"),
+            "one enemy: no name",
+        )
+
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) " +
+                "values ('game_text_hidden', 'enemy_names', 'test', now())",
+        )
+        assertTrue(enemies("bravo").values.flatten().all { it.startsWith("null ") }, "taken down: no names at once")
+    }
+
+    @Test
+    fun `the four bosses that count per part are not worked out until checked, but a typed count shows`() {
+        assertNull(bossHpBars(null, "kaiten", Difficulty.LUNATIC, 400_000))
+        assertNull(bossHpBars(null, "shirokuro", Difficulty.TORMENT, 400_000))
+        assertEquals(BossHpBars(2, HpBarSource.COMPUTED), bossHpBars(null, "shirokuro", Difficulty.LUNATIC, 400_000))
+        assertEquals(BossHpBars(7, HpBarSource.TYPED), bossHpBars(7, "yesod", Difficulty.TORMENT, 400_000))
+        assertNull(bossHpBars(null, "alpha", Difficulty.INSANE, 400_000), "below TORMENT")
     }
 
     @Test
@@ -972,6 +1073,9 @@ class BaseDataApiTest : BaseDataDbTest() {
                     EventStageKind.entries,
                     EventStageArmor.entries,
                     EventStageMark.entries,
+                    // 보스 정보 (boss info plan 6).
+                    BossSkillKind.entries,
+                    HpBarSource.entries,
                 ).map { entries -> entries.map { it.code } }
         val enums = enums(document)
         assertTrue(enums.isNotEmpty())

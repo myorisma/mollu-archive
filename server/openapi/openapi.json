@@ -4913,6 +4913,72 @@
         },
         "required" : [ "difficulty", "enemies", "level" ]
       },
+      "BossEnemyDetails" : {
+        "type" : "object",
+        "properties" : {
+          "accuracy" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "critical" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "criticalDamageRate" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "criticalDamageResistRate" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "criticalResist" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "damagedRatio" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "defensePenetration" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "dodge" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "groggyGauge" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "groggyTime" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "healPower" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "oppressionPower" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "oppressionResist" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "range" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "stability" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "accuracy", "critical", "criticalDamageRate", "criticalDamageResistRate", "criticalResist", "damagedRatio", "defensePenetration", "dodge", "groggyGauge", "groggyTime", "healPower", "oppressionPower", "oppressionResist", "range", "stability" ]
+      },
       "BossEnemyStats" : {
         "type" : "object",
         "properties" : {
@@ -4924,12 +4990,47 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "details" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/BossEnemyDetails"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "hp" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "hpBars" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/BossHpBars"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "terrain" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "street", "outdoor", "indoor", null ]
           }
         },
         "required" : [ "attack", "defense", "hp" ]
+      },
+      "BossHpBars" : {
+        "type" : "object",
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "source" : {
+            "type" : "string",
+            "enum" : [ "typed", "computed" ]
+          }
+        },
+        "required" : [ "count", "source" ]
       },
       "BossListResponse" : {
         "type" : "object",
@@ -5036,6 +5137,19 @@
         },
         "required" : [ "armorType", "bannerFace", "battleSeconds", "insaneFace", "key", "lobbyBackgrounds", "name", "stats", "supportsGrandAssault", "supportsTotalAssault", "terrains" ]
       },
+      "BossSkillDifficultyText" : {
+        "type" : "object",
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "difficulty" : {
+            "type" : "string",
+            "enum" : [ "normal", "hard", "very_hard", "hardcore", "extreme", "insane", "torment", "lunatic" ]
+          }
+        },
+        "required" : [ "description", "difficulty" ]
+      },
       "BossSkillListResponse" : {
         "type" : "object",
         "properties" : {
@@ -5053,11 +5167,21 @@
           "description" : {
             "type" : "string"
           },
+          "descriptions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BossSkillDifficultyText"
+            }
+          },
+          "kind" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "ex", "passive", null ]
+          },
           "name" : {
             "type" : "string"
           }
         },
-        "required" : [ "description", "name" ]
+        "required" : [ "description", "descriptions", "name" ]
       },
       "BossTarget" : {
         "type" : "object",
