@@ -61,10 +61,18 @@ export function EventPage({ eventId }: { eventId: string }) {
   useArrivalFocusOnData(heading, answer?.status === 'loaded');
   const [reloads, setReloads] = useState(0);
   const treasureButton = useGameButton('sub', { small: true });
-  const { account } = useAccount();
+  const { account, setSessionEnded } = useAccount();
   const member = account.status === 'loading' ? null : account.status === 'member';
   // After 다시 불러오기 the focus waits on the h1 and moves to the event's own h1 once it is drawn.
   const retried = useRef(false);
+  // The check's own read of 내 학생 (readMine), stopped with the page's read so a late answer
+  // never lands on a page that changed hands (a logout) or went away.
+  const mineRead = useRef<AbortController | null>(null);
+  // A 401 from 내 학생 is a session that ended (as on the other pages), not a failed read.
+  const mineFailed = (error: unknown) => {
+    if (error instanceof ApiError && error.status === 401) setSessionEnded();
+    return 'failed' as const;
+  };
   useEffect(() => {
     if (answer?.status !== 'loaded' || !retried.current) return;
     retried.current = false;
@@ -85,10 +93,7 @@ export function EventPage({ eventId }: { eventId: string }) {
       member
         ? tableSaved()
             .then(() => fetchMyStudents(controller.signal))
-            .then(
-              (mine) => ownedMap(mine.students),
-              () => 'failed' as const,
-            )
+            .then((mine) => ownedMap(mine.students), mineFailed)
         : null,
     ])
       .then(([event, students, owned]) => {
@@ -108,7 +113,10 @@ export function EventPage({ eventId }: { eventId: string }) {
           status: error instanceof ApiError && error.status === 404 ? 'missing' : 'failed',
         });
       });
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      mineRead.current?.abort();
+    };
   }, [id, reloads, member]);
 
   if (id === null || answer?.status === 'missing') return <GoHome notice="missing" />;
@@ -145,22 +153,32 @@ export function EventPage({ eventId }: { eventId: string }) {
   const currencies = drawnCurrencies(event.currencies);
   // The check's 다시 불러오기 reads 내 학생 alone; the page stays as it is meanwhile.
   const readMine = () => {
-    const update = (changes: Partial<Extract<Answer, { status: 'loaded' }>>) =>
+    mineRead.current?.abort();
+    const controller = new AbortController();
+    mineRead.current = controller;
+    const update = (changes: Partial<Extract<Answer, { status: 'loaded' }>>) => {
+      if (controller.signal.aborted) return;
       setAnswer((now) => (now?.status === 'loaded' ? { ...now, ...changes } : now));
+    };
     update({ mine: 'loading' });
-    fetchMyStudents().then(
+    fetchMyStudents(controller.signal).then(
       (list) => update({ owned: ownedMap(list.students), mine: 'ready' }),
-      () => update({ mine: 'failed' }),
+      (error) => update({ mine: mineFailed(error) }),
     );
   };
   const bonus: StageBonus | null =
-    currencies.length === 0
+    // Without the student list no student has a role, so no rate could be worked out.
+    currencies.length === 0 || students.length === 0
       ? null
       : {
           currencies,
           mine,
           rates: mine === 'ready' ? bonusRates(currencies, students, owned) : null,
           guest: mine === 'ready' && owned === null,
+          // A forecast list until a run has started in Korea (90.3); `jp` alone is no forecast.
+          forecast: !event.runs.some(
+            (run) => run.global && Date.parse(run.global.startsAt) <= Date.now(),
+          ),
           retry: readMine,
         };
   return (

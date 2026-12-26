@@ -2,7 +2,14 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import type { EventDetail, EventItem } from '../api';
-import { member, notLoggedIn, openAt, problem } from '../testing/fakeServer';
+import {
+  clearCsrfCookie,
+  member,
+  notLoggedIn,
+  openAt,
+  problem,
+  setCsrfCookie,
+} from '../testing/fakeServer';
 
 // 이벤트 스토리 on screen (direction.md 90.1–90.3, 90.5), with made-up events and students.
 
@@ -1134,13 +1141,79 @@ describe('the stage details (90.9)', () => {
       expect(within(details).queryByRole('button', { name: /로그인하면/ })).toBeNull();
     });
 
-    it('marks a forecast list 「예상」', async () => {
+    // `jp` on a list means only that the item has no Global list (90.3): no forecast by itself.
+    const jpLists = currencies.map((each) => ({ ...each, region: 'jp' }));
+
+    it('gives a jp list no 「예상」 once a Korean run has started', async () => {
+      const details = await openStage({}, { currencies: jpLists });
+      fireEvent.click(check(details));
+      expect(rateLine(details)).toBe('최대 배율 기준가짜 재화 A +65%가짜 재화 B +10%');
+    });
+
+    it('marks 「예상」 while no run has started in Korea', async () => {
       const details = await openStage(
         {},
-        { currencies: currencies.map((each) => ({ ...each, region: 'jp' })) },
+        {
+          currencies: jpLists,
+          runs: [{ runType: 'first', global: null, jp: span('2026-10-01T02:00:00Z') }],
+        },
       );
       fireEvent.click(check(details));
       expect(rateLine(details)).toBe('예상최대 배율 기준가짜 재화 A +65%가짜 재화 B +10%');
+    });
+
+    it('has no check when the student list cannot be read', async () => {
+      const details = await openStage({ '/api/v1/students': () => problem(500, 'internal') });
+      expect(within(details).queryByRole('checkbox')).toBeNull();
+    });
+
+    it('treats a 401 from 내 학생 as a session that ended: the guest check works', async () => {
+      const details = await openStage({
+        '/api/v1/me': () => Response.json(member()),
+        '/api/v1/me/students': () => problem(401, 'unauthenticated'),
+      });
+      await vi.waitFor(() => expect(check(details).getAttribute('aria-disabled')).toBeNull());
+      fireEvent.click(check(details));
+      expect(rateLine(details)).toBe('최대 배율 기준가짜 재화 A +65%가짜 재화 B +10%');
+      expect(
+        within(details).getByRole('button', { name: '로그인하면 내 균형 파티로 계산해요' }),
+      ).toBeTruthy();
+    });
+
+    it('drops a late 내 학생 answer after a logout', async () => {
+      let calls = 0;
+      let answer: (response: Response) => void = () => {};
+      let signedIn = true;
+      setCsrfCookie('test-token');
+      const details = await openStage({
+        '/api/v1/me': () => (signedIn ? Response.json(member()) : problem(401, 'unauthenticated')),
+        '/logout': () => {
+          signedIn = false;
+          return new Response(null, { status: 204 });
+        },
+        '/api/v1/me/students': () => {
+          calls += 1;
+          if (calls === 1) return problem(500, 'internal');
+          return new Promise<Response>((resolve) => {
+            answer = resolve;
+          });
+        },
+      });
+      fireEvent.click(check(details));
+      fireEvent.click(within(details).getByRole('button', { name: '다시 불러오기' }));
+      const sidebar = document.querySelector('.frame-side') as HTMLElement;
+      await act(async () => {
+        fireEvent.click(within(sidebar).getByRole('button', { name: '로그아웃' }));
+      });
+      const region = () => screen.getByRole('region', { name: '스테이지' });
+      await vi.waitFor(() =>
+        expect(check(under(region())).getAttribute('aria-disabled')).toBeNull(),
+      );
+      // The former member's answer comes late: the guest's page keeps no 내 학생.
+      await act(async () => answer(Response.json(mine(2, 3))));
+      fireEvent.click(check(under(region())));
+      expect(rateLine(under(region()))).toBe('최대 배율 기준가짜 재화 A +65%가짜 재화 B +10%');
+      clearCsrfCookie();
     });
 
     it('has no check on a stage where no reward can get a bonus', async () => {
@@ -1176,6 +1249,8 @@ describe('the stage details (90.9)', () => {
       expect(within(details).getByRole('status').textContent).toBe('내 학생을 불러오지 못했어요');
       // The retry reads 내 학생 again: loading, still off, with its own reason.
       fireEvent.click(within(details).getByRole('button', { name: '다시 불러오기' }));
+      // The press removed itself: the focus waits on the check box.
+      expect(document.activeElement).toBe(check(details));
       expect(check(details).getAttribute('aria-disabled')).toBe('true');
       fireEvent.click(check(details));
       expect(check(details).checked).toBe(false);

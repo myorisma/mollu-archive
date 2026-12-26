@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   type EventCurrency,
   type EventStageDetail,
@@ -93,6 +93,8 @@ export type StageBonus = {
   mine: 'ready' | 'loading' | 'failed';
   rates: BonusRates | null;
   guest: boolean;
+  /** No run has started in Korea yet: the list is the forecast one (「예상」). */
+  forecast: boolean;
   retry: () => void;
 };
 
@@ -167,6 +169,7 @@ function RunDetails({
   const more = useGameButton('sub', { small: true });
   const icons = useIcons();
   const openLogin = useLoginPopup();
+  const bonusBox = useRef<HTMLInputElement>(null);
   // A panel opens after the whole list: bring it into view when the press left it below (90.9).
   useEffect(() => {
     if (state.open) document.getElementById(`${id}-pop`)?.scrollIntoView?.({ block: 'nearest' });
@@ -238,6 +241,7 @@ function RunDetails({
         {hasCheck && (
           <label className="check">
             <input
+              ref={bonusBox}
               type="checkbox"
               checked={bonusOn}
               aria-disabled={rates === null || undefined}
@@ -261,7 +265,15 @@ function RunDetails({
                 : '내 학생을 불러오지 못했어요'}
           </p>
           {state.bonusAsked && bonus.mine === 'failed' && (
-            <button type="button" className="text-action" onClick={bonus.retry}>
+            <button
+              type="button"
+              className="text-action"
+              onClick={() => {
+                // 다시 불러오기 removes itself: the focus waits on the check box.
+                bonusBox.current?.focus();
+                bonus.retry();
+              }}
+            >
               다시 불러오기
             </button>
           )}
@@ -271,7 +283,7 @@ function RunDetails({
         <>
           <p className="ev-rates">
             <span className="ev-rates-basis">
-              {bonus.currencies.some((currency) => currency.region === 'jp') && (
+              {bonus.forecast && (
                 <Tag tone="muted" look="soft" size="s">
                   예상
                 </Tag>

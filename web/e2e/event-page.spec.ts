@@ -717,6 +717,15 @@ for (const theme of THEMES) {
         sameLine: true,
         inside: true,
       });
+      // The login link's words start where the rate line does; its padding stays its press area.
+      const link = await stages.locator('.ev-detail-place:visible').evaluate((place) => {
+        const rates = (place.querySelector('.ev-rates') as HTMLElement).getBoundingClientRect();
+        const button = place.querySelector('.ev-bonus-login button') as HTMLElement;
+        const box = button.getBoundingClientRect();
+        const pad = Number.parseFloat(getComputedStyle(button).paddingLeft);
+        return { offset: Math.round(box.left + pad - rates.left), padded: pad >= 12 };
+      });
+      expect.soft(link, `${what}: login link lined up`).toEqual({ offset: 0, padded: true });
       if (width !== 320)
         await stages.screenshot({ path: test.info().outputPath(`bonus-${width}-${theme}.png`) });
     }
@@ -725,6 +734,7 @@ for (const theme of THEMES) {
 
 test('while 내 학생 failed or is loading the check stays off on a click and on Space, and says why', async ({
   page,
+  browserName,
 }) => {
   await serveBonus(page);
   await page.route('**/api/v1/me', (route) =>
@@ -784,6 +794,17 @@ test('while 내 학생 failed or is loading the check stays off on a click and o
   }
 
   await staysOff('내 학생을 불러오지 못했어요');
+  // Forced colours give the browser's own box back: the off state keeps a dashed edge around the
+  // whole check, which the forced palette cannot take away (Chromium emulates the mode).
+  if (browserName === 'chromium') {
+    await page.emulateMedia({ forcedColors: 'active' });
+    expect(
+      await details
+        .locator('.ev-reward-head .check')
+        .evaluate((label) => getComputedStyle(label).borderTopStyle),
+    ).toBe('dashed');
+    await page.emulateMedia({ forcedColors: 'none' });
+  }
   await details.getByRole('button', { name: '다시 불러오기' }).click();
   await expect.poll(() => waiting !== null).toBe(true);
   await staysOff('내 학생을 불러오는 중이에요');

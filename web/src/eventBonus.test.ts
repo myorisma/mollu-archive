@@ -74,6 +74,9 @@ describe('isBonusReward (spec 7, 3)', () => {
     expect(isBonusReward(reward({ rewardType: 'three_star' }), ids)).toBe(false);
     expect(isBonusReward(reward({ amountMin: 10, amountMax: 30 }), ids)).toBe(false);
     expect(isBonusReward(reward({ kind: 'group', itemId: 1 }), ids)).toBe(false);
+    // Only an item: another kind with the same ID is not the event currency.
+    expect(isBonusReward(reward({ kind: 'currency', itemId: 1 }), ids)).toBe(false);
+    expect(isBonusReward(reward({ kind: 'equipment', itemId: 1 }), ids)).toBe(false);
   });
 
   it('adds nothing to a reward it leaves out', () => {
