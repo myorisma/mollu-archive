@@ -325,7 +325,7 @@
   font-weight: 700;
 }
 
-.ev-rates-tags {
+.ev-rates-basis {
   display: inline-flex;
   gap: 6px;
 }
@@ -380,7 +380,7 @@
 
 /* On a phone the tags take their own line. */
 @container events (inline-size < 40rem) {
-  .ev-rates-tags {
+  .ev-rates-basis {
     flex-basis: 100%;
   }
 }

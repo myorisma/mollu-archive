@@ -270,7 +270,7 @@ function RunDetails({
       {bonus && rates && hasCheck && bonusOn && (
         <>
           <p className="ev-rates">
-            <span className="ev-rates-tags">
+            <span className="ev-rates-basis">
               {bonus.currencies.some((currency) => currency.region === 'jp') && (
                 <Tag tone="muted" look="soft" size="s">
                   예상
