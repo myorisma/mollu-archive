@@ -1153,6 +1153,126 @@ describe('the stage details (90.9)', () => {
       expect(within(details).queryByRole('checkbox')).toBeNull();
     });
 
+    describe('균형 파티 (90.4)', () => {
+      const asMember = (list: object): Record<string, Answer> => ({
+        '/api/v1/me': () => Response.json(member()),
+        '/api/v1/me/students': () => Response.json(list),
+      });
+      async function openBonus(more: Record<string, Answer> = {}, event: object = {}) {
+        serveStages({ currencies, ...event }, undefined, {
+          '/api/v1/students': () => Response.json(students),
+          ...more,
+        });
+        render(<App />);
+        await screen.findByRole('region', { name: '스테이지' });
+        return screen.getByRole('region', { name: '보너스 학생' });
+      }
+      const slots = (party: HTMLElement, name: string) =>
+        within(within(party).getByRole('list', { name }))
+          .getAllByRole('listitem')
+          .map((li) => li.textContent);
+      const rates = (root: Element, selector: string) =>
+        [...root.querySelectorAll(selector)].map((each) => each.textContent);
+
+      it('shows a member the party after the currencies, its totals the check’s rates', async () => {
+        const details = await openStage(asMember(mine(2, 3)));
+        const bonus = screen.getByRole('region', { name: '보너스 학생' });
+        const party = within(bonus).getByRole('region', { name: '균형 파티' });
+        expect(
+          within(bonus)
+            .getAllByRole('heading', { level: 3 })
+            .map((h) => h.textContent),
+        ).toEqual(['가짜 재화 A', '가짜 재화 B', '균형 파티']);
+        expect(party.querySelector('.ev-party-total')?.textContent).toBe(
+          '가짜 재화 A +35%, 가짜 재화 B +10%',
+        );
+        // Face and name only; empty slots read 빈 자리.
+        expect(slots(party, '스트라이커')).toEqual(['두리', '빈 자리', '빈 자리', '빈 자리']);
+        expect(slots(party, '스페셜')).toEqual(['세리', '빈 자리']);
+        expect(party.textContent).toContain('내 학생에 기록된 학생만 씁니다.');
+        expect(party.textContent).not.toContain('SchaleDB');
+        // The same numbers as 「균형 파티 기준」 on the stage's check.
+        fireEvent.click(check(details));
+        expect(rateLine(details)).toContain('균형 파티 기준');
+        expect(rates(party, '.ev-party-rate')).toEqual(rates(details, '.ev-rate'));
+      });
+
+      it('marks a forecast list 「예상」 at the head of the totals', async () => {
+        const bonus = await openBonus(asMember(mine(2, 3)), {
+          currencies: currencies.map((each) => ({ ...each, region: 'jp' })),
+        });
+        const party = within(bonus).getByRole('region', { name: '균형 파티' });
+        expect(party.querySelector('.ev-party-total')?.textContent).toBe(
+          '예상가짜 재화 A +35%, 가짜 재화 B +10%',
+        );
+      });
+
+      it('gives a guest the login notice above the first currency, and no party', async () => {
+        const bonus = await openBonus();
+        const notice = within(bonus).getByRole('note');
+        expect(notice.textContent).toBe(
+          '로그인하면 내 학생으로 가장 높은 배율의 파티를 추천해 드려요. 로그인',
+        );
+        const first = within(bonus).getByRole('heading', { level: 3, name: '가짜 재화 A' });
+        expect(
+          notice.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+        expect(within(bonus).queryByRole('region', { name: '균형 파티' })).toBeNull();
+        fireEvent.click(within(notice).getByRole('button', { name: '로그인' }));
+        expect(await screen.findByRole('dialog', { name: '로그인' })).toBeTruthy();
+      });
+
+      it('tells a member with no 내 학생 once, above the first currency', async () => {
+        const bonus = await openBonus(asMember(mine()));
+        const empty = bonus.querySelector('.list-empty') as HTMLElement;
+        expect(empty.textContent).toBe(
+          '내 학생에 기록한 학생이 없습니다.기록한 학생으로 재화마다 가장 높은 배율의 파티를 추천합니다.내 학생 기록하기',
+        );
+        expect(
+          within(empty).getByRole('link', { name: '내 학생 기록하기' }).getAttribute('href'),
+        ).toBe('/me/students');
+        expect(bonus.querySelectorAll('.list-empty')).toHaveLength(1);
+        expect(within(bonus).queryByRole('region', { name: '균형 파티' })).toBeNull();
+        expect(within(bonus).queryByRole('note')).toBeNull();
+      });
+
+      it('tells a member who owns none of the bonus students', async () => {
+        const bonus = await openBonus(asMember(mine(42)));
+        expect(bonus.querySelector('.list-empty')?.textContent).toBe(
+          '이 이벤트의 보너스 학생이 내 학생에 없습니다.내 학생 기록하기',
+        );
+        expect(within(bonus).queryByRole('region', { name: '균형 파티' })).toBeNull();
+      });
+
+      it('says so when 내 학생 failed, and draws the party once it is read again', async () => {
+        let calls = 0;
+        const bonus = await openBonus({
+          '/api/v1/me': () => Response.json(member()),
+          '/api/v1/me/students': () => {
+            calls += 1;
+            return calls === 1 ? problem(500, 'internal') : Response.json(mine(2, 3));
+          },
+        });
+        expect(within(bonus).getByRole('alert').textContent).toBe(
+          '내 학생을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.',
+        );
+        expect(within(bonus).queryByRole('region', { name: '균형 파티' })).toBeNull();
+        await act(async () => {
+          fireEvent.click(within(bonus).getByRole('button', { name: '다시 불러오기' }));
+        });
+        expect(await within(bonus).findByRole('region', { name: '균형 파티' })).toBeTruthy();
+        expect(within(bonus).queryByRole('alert')).toBeNull();
+      });
+
+      it('draws neither the notice nor the party on an event with no currency list', async () => {
+        const guest = await openBonus({}, { currencies: [] });
+        expect(guest.textContent).toBe('보너스 학생이 이벤트는 보너스 학생 정보가 없습니다.');
+        cleanup();
+        const mineBonus = await openBonus(asMember(mine(2, 3)), { currencies: [] });
+        expect(mineBonus.textContent).toBe('보너스 학생이 이벤트는 보너스 학생 정보가 없습니다.');
+      });
+    });
+
     it('keeps the check off while 내 학생 failed or is loading, and says why on a press', async () => {
       let calls = 0;
       let answer: (response: Response) => void = () => {};

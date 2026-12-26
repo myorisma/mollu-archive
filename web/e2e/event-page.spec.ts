@@ -723,6 +723,101 @@ for (const theme of THEMES) {
   });
 }
 
+// 균형 파티 (direction.md 90.4): owned strikers 10, 11, 12 and special 14, the longest names, so
+// one striker slot and one special slot stay empty.
+async function serveMember(page: Page) {
+  await page.route('**/api/v1/me', (route) =>
+    route.fulfill({
+      json: {
+        displayName: '테스트선생',
+        role: 'member',
+        joinedAt: '2026-11-27T01:00:00Z',
+        identities: [{ provider: 'google' }],
+        namecardBackground: 'sky',
+        namecardLineMode: 'official',
+      },
+    }),
+  );
+  await page.route('**/api/v1/me/students', (route) =>
+    route.fulfill({
+      json: {
+        students: [10, 11, 12, 14].map((studentId) => ({
+          studentId,
+          spec: {},
+          updatedAt: '2026-12-01T00:00:00Z',
+        })),
+      },
+    }),
+  );
+}
+
+for (const theme of THEMES) {
+  test(`a member's 균형 파티 fits at each width, its totals the check's rates (${theme})`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await serveBonus(page);
+    await serveMember(page);
+    if (theme === 'dark') await applyDarkTheme(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const { details, check } = await openBonusStage(page);
+    const bonus = page.getByRole('region', { name: '보너스 학생', exact: true });
+    const party = bonus.getByRole('region', { name: '균형 파티', exact: true });
+    // 50 + 30 + 25 + 15 = 120%, the same as the check's 「균형 파티 기준」.
+    await expect(party.locator('.ev-party-total')).toHaveText(`${LONG_CURRENCY} +120%`);
+    await check.click();
+    await expect(details.locator('.ev-rates')).toHaveText(`균형 파티 기준${LONG_CURRENCY} +120%`);
+    await expect(party.getByRole('list', { name: '스트라이커' }).getByRole('listitem')).toHaveText([
+      '쇼쿠호 미사키',
+      '미사카 미코토',
+      '스나오오카미 시로코(라이딩)',
+      '빈 자리',
+    ]);
+    await expect(party.getByRole('list', { name: '스페셜' }).getByRole('listitem')).toHaveText([
+      '가짜 학생',
+      '빈 자리',
+    ]);
+
+    for (const width of [320, 390, 1280, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      const what = `party ${theme} ${width}`;
+      expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
+      expect.soft(await seriousViolations(page), `${what}: axe`).toEqual([]);
+      await expectNamesOneLine(page, what);
+      // 4 + 2 at every width, all six the same size; one row from 52rem of content.
+      const layout = await party.evaluate((root) => {
+        const boxes = (role: string) =>
+          [...root.querySelectorAll(`.ev-slots.is-${role} > li`)].map((li) =>
+            li.getBoundingClientRect(),
+          );
+        const strikers = boxes('striker');
+        const specials = boxes('special');
+        const all = [...strikers, ...specials];
+        const content = (root.closest('.ev-page') as HTMLElement).clientWidth;
+        return {
+          strikersOneRow: strikers.every((box) => Math.abs(box.top - strikers[0].top) < 1),
+          specialsOneRow: specials.every((box) => Math.abs(box.top - specials[0].top) < 1),
+          sameSize: all.every(
+            (box) =>
+              Math.abs(box.width - all[0].width) < 1 && Math.abs(box.height - all[0].height) < 1,
+          ),
+          oneRow: Math.abs(strikers[0].top - specials[0].top) < 1,
+          wide: content >= 52 * 16,
+        };
+      });
+      expect.soft(layout, `${what}: slots`).toEqual({
+        strikersOneRow: true,
+        specialsOneRow: true,
+        sameSize: true,
+        oneRow: layout.wide,
+        wide: layout.wide,
+      });
+      if (width === 390 || width === 1280 || width === 1920)
+        await bonus.screenshot({ path: test.info().outputPath(`party-${width}-${theme}.png`) });
+    }
+  });
+}
+
 test('while 내 학생 failed or is loading the check stays off on a click and on Space, and says why', async ({
   page,
 }) => {

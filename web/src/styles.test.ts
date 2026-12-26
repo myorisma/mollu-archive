@@ -244,6 +244,8 @@ describe('the type', () => {
       '.tr-pct small: var(--size-2xs)',
       '.tr-top-word: var(--size-2xs)',
       '@container (width < 2.5rem) .tr-pct, .tr-cell.is-hit .tr-face, .tr-cell.is-item .tr-face: var(--size-2xs)',
+      // A 균형 파티 slot's name on one line in its 7rem slot (direction.md 90.4).
+      '.ev-slot .student-name: var(--size-2xs)',
       '.ev-detail-facts dt, .ev-stats dt: var(--size-2xs)',
       '.ev-tiles.is-small .ev-tile: var(--size-2xs)',
       '.ev-chance: var(--size-2xs)',

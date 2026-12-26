@@ -29,7 +29,7 @@ import { splitEventName } from '../forecast';
 import { ownedMap } from '../myStudents';
 import { presetOf } from '../treasurePresets';
 import { useArrivalFocusOnData } from '../useArrivalFocus';
-import { BonusTag, EventPickups, EventStages } from './EventPageBlocks';
+import { BalancedParty, BonusTag, EventPickups, EventStages, PartyNotice } from './EventPageBlocks';
 import type { StageBonus } from './EventStageDetails';
 import { EventArt, EventsFailed } from './EventsPage';
 
@@ -48,7 +48,8 @@ type Answer =
 
 /**
  * `/stories/events/{eventId}`, one event (direction.md 90.2, 90.3; beta): the picture, the name and
- * a line per run, 픽업 학생 (90.8), then 보너스 학생 with one section per currency, then 스테이지. An unknown or unreadable
+ * a line per run, 픽업 학생 (90.8), then 보너스 학생 with one section per currency and a member's
+ * 균형 파티 (90.4), then 스테이지. An unknown or unreadable
  * ID is the site's not-found answer (home with its notice). The student list gives the names and
  * pictures; without it each student is "학생 {ID}" with the drawn shape. An event with a 보물찾기
  * preset links its simulator under the head. For a member, 내 학생 marks the not-owned students
@@ -211,9 +212,10 @@ export function EventPage({ eventId }: { eventId: string }) {
           <EventPickups event={event} students={students} />
         </div>
       </div>
-      {/* One h2, a currency per h3 (90.8). */}
+      {/* One h2, a currency per h3 (90.8), then the 균형 파티 (90.4). */}
       <section className="ev-block is-first" aria-labelledby="ev-bonus-head">
         <h2 id="ev-bonus-head">보너스 학생</h2>
+        {bonus && <PartyNotice bonus={bonus} ownsAny={(owned?.size ?? 0) > 0} />}
         {currencies.length === 0 ? (
           <p className="ev-none">이 이벤트는 보너스 학생 정보가 없습니다.</p>
         ) : (
@@ -248,6 +250,7 @@ export function EventPage({ eventId }: { eventId: string }) {
             </section>
           ))
         )}
+        {bonus && <BalancedParty bonus={bonus} students={students} />}
       </section>
       <EventStages event={event} bonus={bonus} />
     </div>

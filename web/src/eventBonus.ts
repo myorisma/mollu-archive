@@ -4,8 +4,15 @@ import { sameStudentOf } from './tactic/editor/rules';
 // 「이벤트 보너스 적용」 on a stage's rewards (spec 7; direction.md 90.9) and the 이벤트 스토리 party
 // rule it stands on (spec 7, rules 1–8). Pure, so the tests check it by hand.
 
-/** Rate per currency, per 10,000, by item ID; [basis] names the tag over them. */
-export type BonusRates = { basis: 'party' | 'max'; rates: Map<number, number> };
+/**
+ * Rate per currency, per 10,000, by item ID; [basis] names the tag over them; [party] is the
+ * 균형 파티's student IDs in its order (direction.md 90.4), empty for the highest rates.
+ */
+export type BonusRates = {
+  basis: 'party' | 'max';
+  rates: Map<number, number>;
+  party: readonly number[];
+};
 
 // Only default rewards for now: add 'first_clear' once the game fact F10 (spec 14 item 84) says so.
 const BONUS_REWARD_TYPES: readonly StageReward['rewardType'][] = ['default'];
@@ -108,10 +115,12 @@ export function bonusRates(
     return {
       basis: 'party',
       rates: new Map(currencies.map((c) => [c.itemId, sum(balanced, c.itemId)])),
+      party: balanced.map((each) => each.id),
     };
   }
   return {
     basis: 'max',
+    party: [],
     rates: new Map(
       currencies.map((c) => {
         const best = party(
@@ -124,4 +133,18 @@ export function bonusRates(
       }),
     ),
   };
+}
+
+/** The 균형 파티's six slots (90.4): 4 strikers, then 2 specials, null for an empty one. */
+export function partySlots<S extends Pick<Student, 'id' | 'role'>>(
+  party: readonly number[],
+  students: readonly S[],
+) {
+  const byId = new Map(students.map((student) => [student.id, student]));
+  const members = party.flatMap((id) => byId.get(id) ?? []);
+  const slots = (role: Student['role'], size: number) => {
+    const placed = members.filter((each) => each.role === role);
+    return Array.from({ length: size }, (_, index) => placed[index] ?? null);
+  };
+  return { strikers: slots('striker', 4), specials: slots('special', 2) };
 }

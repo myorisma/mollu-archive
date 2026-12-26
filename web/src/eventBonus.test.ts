@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EventCurrency, MyStudent, StageReward, Student } from './api';
-import { bonusAdded, bonusRates, isBonusReward } from './eventBonus';
+import { bonusAdded, bonusRates, isBonusReward, partySlots } from './eventBonus';
 
 // 「이벤트 보너스 적용」 (spec 7; direction.md 90.9), on made-up currencies and students.
 
@@ -119,6 +119,13 @@ describe('bonusRates (spec 7, 1)', () => {
     expect(Object.fromEntries(rates)).toEqual({ 101: 3000 + 1000 + 500 + 1000 + 500, 102: 8000 });
   });
 
+  it('names the 균형 파티 by score for a member, and none for the highest rates', () => {
+    expect(bonusRates(currencies, students, mine([1], [5], [6], [8], [9])).party).toEqual([
+      5, 6, 1, 9, 8,
+    ]);
+    expect(bonusRates(currencies, students, null).party).toEqual([]);
+  });
+
   it('takes the 균형 파티 by score, ties by star, then level, then lower ID', () => {
     // Three specials of score 10% for two slots; which two shows in how the totals split.
     const tied = [currency(101, 1, { 7: 1000, 9: 500 }), currency(102, 2, { 8: 1000, 9: 500 })];
@@ -145,6 +152,17 @@ describe('bonusRates (spec 7, 1)', () => {
     const linked = [striker(1), striker(2, 1), striker(3)];
     expect(bonusRates(forms, linked, null).rates.get(101)).toBe(3100);
     expect(bonusRates(forms, linked, mine([1], [2], [3])).rates.get(101)).toBe(3100);
+  });
+
+  it('puts the 균형 파티 in its slots: 4 strikers, then 2 specials, an empty slot null', () => {
+    const { party } = bonusRates(currencies, students, mine([1], [5], [6], [8], [9]));
+    const slots = partySlots(party, students);
+    expect(slots.strikers.map((each) => each?.id ?? null)).toEqual([5, 6, 1, null]);
+    expect(slots.specials.map((each) => each?.id ?? null)).toEqual([9, 8]);
+    expect(partySlots([], students)).toEqual({
+      strikers: [null, null, null, null],
+      specials: [null, null],
+    });
   });
 
   it('skips a list student the student list lacks', () => {
