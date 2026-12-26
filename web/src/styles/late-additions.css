@@ -38,3 +38,19 @@
 .future-help p + p {
   margin-top: 6px;
 }
+
+/* The home slots at a 320px window (20rem): one space step less at the sides, so the longest date
+   line with the year, "2026.12.22 04:00까지 23시간 남음", stays inside (direction.md 102, design). */
+@media (width <= 20rem) {
+  .home-slot {
+    padding-inline: var(--space-2);
+  }
+}
+
+/* The home news and update dates stack in a column: tabular figures (direction.md 102). Here
+   because home.css is at its line cap (2.6). */
+.home-updates-lines > li > time,
+.home-note-head time,
+.home-news-lines time {
+  font-variant-numeric: tabular-nums;
+}
