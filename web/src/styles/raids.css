@@ -302,6 +302,17 @@
   margin: 0;
 }
 
+/* Forced colors turn a boss card's words CanvasText and drop the navy fade, a gradient, which
+   leaves them on the boss picture, here, on the home and on the 미래시: a Canvas plate
+   as wide as the words, its edge an outline so nothing moves. */
+@media (forced-colors: active) {
+  .future-card .ig-text {
+    width: fit-content;
+    background: Canvas;
+    outline: 4px solid Canvas;
+  }
+}
+
 .raid-facts {
   margin-top: var(--space-3);
 }

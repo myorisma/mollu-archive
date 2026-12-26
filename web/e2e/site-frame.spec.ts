@@ -1434,6 +1434,10 @@ for (const scheme of ['light', 'dark'] as const) {
     await footOf(page).getByRole('button', { name: '로그인' }).click();
     const popup = page.getByRole('dialog').locator('.dialog-head-logo');
     await expect(popup.locator('.dialog-logo-paper')).toBeVisible();
+    await expect(popup.locator('.dialog-logo-paper')).toHaveCSS(
+      'background-color',
+      'rgb(255, 255, 255)',
+    );
     await expect(popup.locator('.dialog-logo-night')).toBeHidden();
     await page.keyboard.press('Escape');
 
@@ -1442,6 +1446,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(sideOf(page)).toHaveAttribute('data-collapsed');
     await paint(sideOf(page), 10);
     await expect(sideOf(page).locator('.frame-mark-light')).toBeVisible();
+    await expect(sideOf(page).locator('.frame-mark-dark')).toBeHidden();
 
     // The top bar and the drawer.
     await page.setViewportSize({ width: 390, height: 800 });

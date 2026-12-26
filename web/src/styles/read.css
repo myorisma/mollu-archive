@@ -309,6 +309,18 @@
   background-size: contain;
 }
 
+/* Forced colors: the popup's drawn heart takes the text color, as its count does, and is an outline
+   when not liked. The game picture keeps its pink or gray. */
+@media (forced-colors: active) {
+  :root .read-strip .read-like-mark .react-icon {
+    color: CanvasText;
+  }
+
+  .read-like-mark:not(.is-liked) .react-icon path {
+    fill: none;
+  }
+}
+
 .react-count {
   font-variant-numeric: tabular-nums;
 }

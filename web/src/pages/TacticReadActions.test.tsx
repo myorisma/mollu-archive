@@ -733,6 +733,19 @@ describe('the popup window', () => {
     expect(document.title).toBe('시험 택틱 · 몰루 아카이브');
   });
 
+  it('says in the like mark that the viewer liked it', async () => {
+    fakeServer({
+      [TACTIC]: () =>
+        Response.json(tacticResponse({ likeCount: 3, liked: true, ...withVideoTactic() })),
+    });
+    openAt(`/tactics/${ID}/popup`);
+
+    await screen.findByRole('heading', { level: 1 });
+    expect(document.querySelector('.read-strip .read-like-mark')?.textContent).toBe(
+      '좋아요 3, 내가 누름',
+    );
+  });
+
   it('says when the tactic is not there', async () => {
     fakeServer({ [TACTIC]: () => problem(404, 'tacticNotFound') });
     openAt(`/tactics/${ID}/popup`);
