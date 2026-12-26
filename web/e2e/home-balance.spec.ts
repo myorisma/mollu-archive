@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { ForecastItem, Home } from '../src/api';
 import { item, sampleForecast } from '../src/testing/forecastFixtures';
+import { hideAriaReflection } from './editor';
 import { applyDarkTheme } from './theme-attribute';
 
 // The home of direction.md 71 (Chromium): both columns of the battle row end at the same pixel,
@@ -418,7 +419,7 @@ for (const [width, side] of [
       expect(Math.abs(items[0].under - items[1].under)).toBeLessThanOrEqual(0.5);
       expect(Math.abs(items[0].date - items[1].date)).toBeLessThanOrEqual(0.5);
     } else if (width === 1440) {
-      // The 21rem edge: the words may sit beside the picture (WebKit), where it sets the height.
+      // The 21rem edge: the words may sit beside the picture (Firefox, WebKit), where it sets the height.
       expect(items[1].height).toBeLessThanOrEqual(items[0].height + 0.5);
     } else {
       // The words under the picture: the Japanese item is a subtitle line shorter, no hole.
@@ -433,8 +434,8 @@ for (const [width, side] of [
 for (const [width, form] of [
   [1920, 'tiles'],
   // The story panel sits at the 21rem edge here (71.4): Chromium puts the name under the picture,
-  // WebKit (a few px wider) beside it. Pinned per engine so a flip in either is still caught.
-  [1440, 'rows-under|webkit:rows'],
+  // Firefox and WebKit (a few px wider) beside it. Pinned per engine so a flip in any is still caught.
+  [1440, 'rows-under|firefox:rows|webkit:rows'],
   [1366, 'rows-under'],
   [1280, 'rows-under'],
   [1000, 'tiles'],
@@ -443,9 +444,12 @@ for (const [width, form] of [
 ] as const) {
   test(`71.4 and 71.5 at ${width}: ${form}, a plate per server, update lines one line each`, async ({
     page,
-  }, testInfo) => {
+    browserName,
+  }) => {
     await page.setViewportSize({ width, height: 1000 });
     await open(page, home(8, 'none'), tactical(true));
+    // Firefox crashes on the reads below without it (e2e/editor.ts).
+    await hideAriaReflection(page);
     const story = page.getByRole('region', { name: '메인 스토리' });
     // No chapter key art yet: a 16:9 plate per row, never the old volume banner.
     await expect(story.locator('img')).toHaveCount(0);
@@ -456,7 +460,7 @@ for (const [width, form] of [
       .evaluateAll((each) => each.map((row) => Math.round(row.getBoundingClientRect().height)));
     const [own, ...engines] = form.split('|');
     const expected =
-      engines.find((each) => each.startsWith(`${testInfo.project.name}:`))?.split(':')[1] ?? own;
+      engines.find((each) => each.startsWith(`${browserName}:`))?.split(':')[1] ?? own;
     expect((await storyForm(page)).form).toBe(expected);
     // Both items the same height (the 16:9 box sets it).
     expect(Math.abs(rows[0] - rows[1])).toBeLessThanOrEqual(1);
