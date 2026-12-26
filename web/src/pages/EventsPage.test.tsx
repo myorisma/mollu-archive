@@ -690,3 +690,278 @@ describe('owned and not owned in the bonus lists (90.3, from 2026-12-24)', () =>
     expect(fetchMock.mock.calls.map(([url]) => String(url))).not.toContain('/api/v1/me/students');
   });
 });
+
+describe('the stage details (90.9)', () => {
+  const stage = (kind: string, number: number, name: string | null, more = {}) => ({
+    stageId: (kind === 'quest' ? 100 : 200) + number,
+    kind,
+    mark: null,
+    number,
+    name,
+    level: 23,
+    terrain: 'outdoor',
+    armorTypes: ['light'],
+    seconds: 75,
+    turns: null,
+    starSeconds: null,
+    runs: ['first'],
+    ...more,
+  });
+  const enemy = (enemyId: number, more = {}) => ({
+    enemyId,
+    formation: 0,
+    level: 6,
+    grade: 1,
+    attackType: 'explosion',
+    armorType: 'light',
+    size: 'medium',
+    hp: 42858,
+    attack: 300,
+    defense: 20,
+    ...more,
+  });
+  const run = (runType: string, more = {}) => ({
+    runType,
+    level: 23,
+    terrain: 'outdoor',
+    armorTypes: ['light'],
+    seconds: 75,
+    turns: null,
+    starSeconds: 120,
+    entryCost: { kind: 'currency', itemId: 5, amount: 20 },
+    rewards: [
+      { kind: 'item', itemId: 1, amount: 1200, rewardType: 'default' },
+      { kind: 'currency', itemId: 2, amount: 40, rewardType: 'first_clear' },
+      { kind: 'equipment', itemId: 3, amount: 1, chanceBp: 3000, rewardType: 'default' },
+      {
+        kind: 'group',
+        itemId: 500,
+        amount: 1,
+        rewardType: 'default',
+        groupItems: [
+          { kind: 'item', itemId: 7, amountMin: 1, amountMax: 3, chanceBp: 1250 },
+          { kind: 'furniture', itemId: 8, amountMin: 1, amountMax: 1, chanceBp: null },
+        ],
+      },
+      { kind: 'group', itemId: 501, amount: 1, rewardType: 'default', groupItems: null },
+    ],
+    // 14 enemies, one of them twice: 13 kinds.
+    enemies: [
+      ...Array.from({ length: 13 }, (_, index) => enemy(index + 1, { level: 6 + index })),
+      enemy(1),
+    ],
+    ...more,
+  });
+
+  function serveStages(event = {}, detail: Answer = () => Response.json({})) {
+    openAt('/stories/events/801');
+    return stubFetch({
+      '/api/v1/events/801': () =>
+        Response.json({
+          ...DETAIL,
+          stages: [stage('quest', 1, '가짜 퀘스트 하나'), stage('challenge', 1, null)],
+          ...event,
+        }),
+      '/api/v1/students': () => Response.json(STUDENTS),
+      '/api/v1/events/801/stages/101': detail,
+    });
+  }
+
+  /** The details under the chosen row (both places are drawn; the stylesheet shows one). */
+  const under = (region: HTMLElement) =>
+    region.querySelector('.ev-detail-place.is-under') as HTMLElement;
+
+  it('opens a stage on its press: the facts, the ★ conditions, rewards and enemies', async () => {
+    const fetchMock = serveStages({}, () => Response.json({ stageId: 101, runs: [run('first')] }));
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '스테이지' });
+    // Nothing is chosen at first; beside the list a line says what to do.
+    expect(region.querySelector('.ev-detail')).toBeNull();
+    expect(region.textContent).toContain('스테이지를 고르면 자세한 정보가 여기에 나와요.');
+    const press = within(region).getByRole('button', { name: '가짜 퀘스트 하나' });
+    expect(press.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(press);
+    expect(press.getAttribute('aria-pressed')).toBe('true');
+    expect(press.closest('li')?.classList.contains('is-chosen')).toBe(true);
+    const details = under(region);
+    expect(await within(details).findByText('모든 적 격파')).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/events/801/stages/101', expect.anything());
+    // Drawn in both places: beside the list and under the row.
+    expect(region.querySelectorAll('.ev-detail').length).toBe(2);
+    expect(within(details).getByRole('heading', { level: 4 }).textContent).toBe(
+      '퀘스트 1 가짜 퀘스트 하나',
+    );
+    expect(
+      [...details.querySelectorAll('.ev-detail-facts > div')].map((each) => each.textContent),
+    ).toEqual(['추천 레벨Lv.23', '지형야외', '입장 비용AP 20']);
+    expect([...details.querySelectorAll('.ev-stars > li')].map((li) => li.textContent)).toEqual([
+      '모든 적 격파',
+      '모든 학생 생존',
+      '120초 안에 클리어',
+    ]);
+    expect(details.querySelector('.ev-detail-goal')?.textContent).toBe(
+      '도전과제: 도전과제\u00a075초',
+    );
+    // The facts line leaves the goal to the ★ part.
+    expect(details.querySelector('.ev-facts .ev-goal')).toBeNull();
+    expect(
+      within(details)
+        .getAllByRole('heading', { level: 5 })
+        .map((h) => h.textContent),
+    ).toEqual(['★ 조건', '보상 5개', '적 정보 13종']);
+    const rewards = [...details.querySelectorAll('.ev-tiles:not(.is-enemies) > li')];
+    expect(rewards.map((li) => li.textContent)).toEqual([
+      '아이템1,200',
+      '재화40초회',
+      '장비130%',
+      '?랜덤 보상',
+      '?랜덤 보상',
+    ]);
+    // The first 12 enemies, then 「1종 더 보기」.
+    const enemies = () => details.querySelectorAll('.is-enemies > li');
+    expect(enemies().length).toBe(12);
+    expect(enemies()[0].textContent).toBe('1Lv.6 적 1');
+    fireEvent.click(within(details).getByRole('button', { name: '1종 더 보기' }));
+    expect(enemies().length).toBe(13);
+    expect(within(details).queryByRole('button', { name: '1종 더 보기' })).toBeNull();
+  });
+
+  it('opens one enemy or random reward at a time; a second press closes it', async () => {
+    serveStages({}, () => Response.json({ stageId: 101, runs: [run('first')] }));
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '스테이지' });
+    fireEvent.click(within(region).getByRole('button', { name: '가짜 퀘스트 하나' }));
+    const details = under(region);
+    await within(details).findByText('모든 적 격파');
+    const first = within(details).getByRole('button', { name: 'Lv.6 적 1' });
+    fireEvent.click(first);
+    expect(first.getAttribute('aria-expanded')).toBe('true');
+    const pop = () => details.querySelector('.ev-pop') as HTMLElement;
+    expect(pop().querySelector('.ev-pop-name')?.textContent).toBe('적 1');
+    expect([...pop().querySelectorAll('.sd-badge')].map((each) => each.textContent)).toEqual([
+      '공격 타입 폭발',
+      '방어 타입 경장',
+    ]);
+    expect(pop().textContent).toContain('크기 중형');
+    expect([...pop().querySelectorAll('.ev-stats > div')].map((each) => each.textContent)).toEqual([
+      '체력42,858',
+      '공격력300',
+      '방어력20',
+    ]);
+    // A random reward closes the enemy and opens its items, with a chance only where one is known.
+    const [random, unknown] = within(details).getAllByRole('button', { name: '랜덤 보상' });
+    fireEvent.click(random);
+    expect(first.getAttribute('aria-expanded')).toBe('false');
+    expect(details.querySelectorAll('.ev-pop').length).toBe(1);
+    expect([...pop().querySelectorAll('li')].map((li) => li.textContent)).toEqual([
+      '아이템1~312.5%',
+      '가구1',
+    ]);
+    fireEvent.click(unknown);
+    expect(pop().textContent).toBe('어떤 보상이 나오는지 아직 정보가 없어요.');
+    fireEvent.click(unknown);
+    expect(details.querySelector('.ev-pop')).toBeNull();
+    // A second press on the row closes the details.
+    fireEvent.click(within(region).getByRole('button', { name: '가짜 퀘스트 하나' }));
+    expect(region.querySelector('.ev-detail')).toBeNull();
+  });
+
+  it('leaves out the ★ part of a map stage but keeps its 도전과제; unknown stats read 없음', async () => {
+    serveStages({}, () =>
+      Response.json({
+        stageId: 101,
+        runs: [
+          run('first', {
+            starSeconds: null,
+            entryCost: null,
+            rewards: [],
+            enemies: [enemy(1, { hp: null, attackType: null, armorType: null, size: null })],
+          }),
+        ],
+      }),
+    );
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '스테이지' });
+    fireEvent.click(within(region).getByRole('button', { name: '가짜 퀘스트 하나' }));
+    const details = under(region);
+    await within(details).findByText('보상 정보가 없어요.');
+    expect(
+      within(details)
+        .getAllByRole('heading', { level: 5 })
+        .map((h) => h.textContent),
+    ).toEqual(['보상 0개', '적 정보 1종']);
+    expect(details.querySelector('.ev-detail-goal')?.textContent).toContain('75초');
+    expect(details.querySelector('.ev-detail-facts > div:last-child')?.textContent).toBe(
+      '입장 비용—없음',
+    );
+    fireEvent.click(within(details).getByRole('button', { name: 'Lv.6 적 1' }));
+    const pop = details.querySelector('.ev-pop') as HTMLElement;
+    expect(pop.querySelector('.ev-pop-types')).toBeNull();
+    expect(pop.querySelector('.ev-stats > div')?.textContent).toBe('체력—없음');
+  });
+
+  it('switches 원본 | 복각 on an event whose rerun differs, opening on the latest Korean run', async () => {
+    serveStages(
+      {
+        rerunDiffers: true,
+        runs: [
+          { runType: 'first', global: span('2024-03-05T02:00:00Z', '2024-03-19T02:00:00Z') },
+          { runType: 'rerun', global: span('2025-08-01T02:00:00Z', '2025-08-15T02:00:00Z') },
+        ],
+        stages: [
+          stage('quest', 1, '가짜 퀘스트 하나', { runs: ['first', 'rerun'] }),
+          stage('quest', 2, '가짜 원본 퀘스트'),
+          stage('quest', 3, '가짜 복각 퀘스트', { runs: ['rerun'] }),
+        ],
+      },
+      () =>
+        Response.json({
+          stageId: 101,
+          runs: [run('first'), run('rerun', { level: 70, starSeconds: 90 })],
+        }),
+    );
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '스테이지' });
+    const plate = within(region).getByRole('group', { name: '회차' });
+    expect(within(plate).getByRole('button', { name: '복각' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    const names = () =>
+      [...region.querySelectorAll('.ev-stage-name')].map((each) => each.textContent);
+    expect(names()).toEqual(['가짜 퀘스트 하나', '가짜 복각 퀘스트']);
+    fireEvent.click(within(region).getByRole('button', { name: '가짜 퀘스트 하나' }));
+    const details = under(region);
+    expect(await within(details).findByText('90초 안에 클리어')).toBeTruthy();
+    expect(details.querySelector('.ev-detail-facts dd')?.textContent).toBe('Lv.70');
+    // 원본: its own list, and nothing chosen.
+    fireEvent.click(within(plate).getByRole('button', { name: '원본' }));
+    expect(names()).toEqual(['가짜 퀘스트 하나', '가짜 원본 퀘스트']);
+    expect(region.querySelector('.ev-detail')).toBeNull();
+  });
+
+  it('shows no 원본 | 복각 when the rerun is the same', async () => {
+    serveStages();
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '스테이지' });
+    expect(within(region).queryByRole('group', { name: '회차' })).toBeNull();
+  });
+
+  it('says so when the details cannot be read, and reads them again on 다시 불러오기', async () => {
+    let calls = 0;
+    serveStages({}, () => {
+      calls += 1;
+      return calls === 1
+        ? problem(500, 'internal')
+        : Response.json({ stageId: 101, runs: [run('first')] });
+    });
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '스테이지' });
+    fireEvent.click(within(region).getByRole('button', { name: '가짜 퀘스트 하나' }));
+    const details = under(region);
+    expect((await within(details).findByRole('alert')).textContent).toBe(
+      '스테이지 정보를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.',
+    );
+    fireEvent.click(within(details).getByRole('button', { name: '다시 불러오기' }));
+    expect(await within(under(region)).findByText('모든 적 격파')).toBeTruthy();
+  });
+});

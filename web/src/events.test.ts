@@ -4,12 +4,16 @@ import {
   bonusLabel,
   bonusRows,
   bonusStudents,
+  chanceText,
   currencyTitle,
   drawnCurrencies,
   eventCards,
   eventTitle,
   fullPeriodLabel,
+  rewardAmount,
+  stageEnemies,
   stageNumberName,
+  stageStartRun,
 } from './events';
 
 // 이벤트 스토리's rules (direction.md 90.1–90.3, 90.5), on made-up events.
@@ -303,5 +307,53 @@ describe('stageNumberName (spec 11.1, 90.8)', () => {
     expect(stageNumberName({ kind: 'quest', mark: 'ex', number: 13 })).toBe('퀘스트 Ex');
     expect(stageNumberName({ kind: 'challenge', mark: 'field', number: 2 })).toBe('필드 2');
     expect(stageNumberName({ kind: 'quest', mark: null, number: 3 })).toBe('퀘스트 3');
+  });
+});
+
+describe('the stage details (90.9)', () => {
+  it('opens on the latest run started in Korea, and on 원본 when none has', () => {
+    const run = (runType: 'first' | 'rerun' | 'permanent', startsAt: string | null) => ({
+      runType,
+      global: startsAt ? span(startsAt) : null,
+    });
+    expect(
+      stageStartRun({
+        runs: [run('first', '2024-03-05T02:00:00Z'), run('rerun', '2025-08-01T02:00:00Z')],
+      }),
+    ).toBe('rerun');
+    // A rerun only in Japan, and a later 상시 run, do not move it off 원본.
+    expect(
+      stageStartRun({
+        runs: [
+          run('first', '2024-03-05T02:00:00Z'),
+          run('permanent', '2026-01-01T02:00:00Z'),
+          run('rerun', null),
+        ],
+      }),
+    ).toBe('first');
+    expect(stageStartRun({ runs: [run('first', null)] })).toBe('first');
+  });
+
+  it('writes an amount or a range, and a chance per 10,000 as a percent', () => {
+    expect(rewardAmount({ amount: 1200 })).toBe('1,200');
+    expect(rewardAmount({ amount: 3, amountMin: 3, amountMax: 5 })).toBe('3~5');
+    expect(rewardAmount({ amount: 4, amountMin: 4, amountMax: 4 })).toBe('4');
+    expect(chanceText(3000)).toBe('30%');
+    expect(chanceText(1250)).toBe('12.5%');
+    expect(chanceText(5)).toBe('0.05%');
+  });
+
+  it('keeps one of each enemy, level and ★ in formation order', () => {
+    const enemy = (enemyId: number, level = 10, grade = 1) => ({
+      enemyId,
+      formation: 0,
+      level,
+      grade,
+    });
+    expect(
+      stageEnemies([enemy(1), enemy(2), enemy(1), enemy(1, 12), enemy(2, 10, 2)]).map(
+        (each) => `${each.enemyId}-${each.level}-${each.grade}`,
+      ),
+    ).toEqual(['1-10-1', '2-10-1', '1-12-1', '2-10-2']);
   });
 });

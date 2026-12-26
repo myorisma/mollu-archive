@@ -4,7 +4,7 @@ import { applyDarkTheme } from './theme-attribute';
 
 // The 이벤트 스토리 event page's 픽업 학생, rate steps and 스테이지 (spec 7; direction.md 90.8), at
 // 390, 1280, 1440 and 1920 in both themes: no sideways scroll, no axe finding, no name wrapped, the
-// head and the stage halves two columns from 60rem of content. Everything is made up and served by
+// head, and the stage picker with its details, two columns from 60rem of content. Everything is made up and served by
 // the test; the clock is 2026-12-10 (KST).
 
 const THEMES = ['light', 'dark'] as const;
@@ -169,7 +169,9 @@ for (const theme of THEMES) {
       // Two columns from 60rem of content (1280 with the sidebar), one under it.
       const wide = width >= 1280 ? 2 : 1;
       expect.soft(await columns(page, '.ev-head-text'), `${what}: head columns`).toBe(wide);
-      expect.soft(await columns(page, '.ev-halves'), `${what}: stage halves`).toBe(wide);
+      // 90.9: 퀘스트 over 챌린지 in the picker; the picker and the details side by side.
+      expect.soft(await columns(page, '.ev-halves'), `${what}: stage halves`).toBe(1);
+      expect.soft(await columns(page, '.ev-stages-body'), `${what}: picker and details`).toBe(wide);
       // A long stage name keeps one line with "…" and its title.
       await expect.soft(main.locator('.ev-stage-name').nth(3)).toHaveAttribute('title', LONG_STAGE);
       // The ★ sits on the long 챌린지 name line, in one line, inside the card.
@@ -211,7 +213,8 @@ test('the Ex card keeps its ★ at the head end with the name cut before it; a �
     expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
     const head = await exCard.evaluate((card) => {
       const star = card.querySelector('.ev-head-star') as HTMLElement;
-      const name = card.querySelector('.ev-stage-title') as HTMLElement;
+      // The name's press holds the cut (90.9): it fills the h4.
+      const name = card.querySelector('.ev-stage-title .ev-pick') as HTMLElement;
       const s = star.getBoundingClientRect();
       const n = name.getBoundingClientRect();
       return {
@@ -318,3 +321,198 @@ function goalOwnLine(page: Page, selector: string) {
     return g.top >= f.bottom - 1 && Math.abs(g.left - f.left) < 2;
   }, selector);
 }
+
+// The stage details (direction.md 90.9): made up, with the most rewards and enemies a stage has
+// (17 and 47), random rewards with and without their items, and a 원본 | 복각 switch.
+const ARMORS = ['light', 'heavy', 'special', 'elastic', 'normal'] as const;
+const STAGE_DETAIL = {
+  stageId: 101,
+  runs: [
+    {
+      runType: 'first',
+      level: 24,
+      terrain: 'outdoor',
+      armorTypes: ['light'],
+      seconds: 75,
+      turns: null,
+      starSeconds: 120,
+      entryCost: { kind: 'currency', itemId: 5, amount: 20 },
+      rewards: [
+        ...Array.from({ length: 14 }, (_, index) => ({
+          kind: ['item', 'equipment', 'currency', 'furniture'][index % 4],
+          itemId: index + 1,
+          amount: index === 0 ? 123456 : index + 1,
+          ...(index === 5 && { amountMin: 10, amountMax: 120 }),
+          ...(index === 6 && { chanceBp: 1250 }),
+          rewardType: index === 1 ? 'first_clear' : index === 2 ? 'three_star' : 'default',
+        })),
+        {
+          kind: 'group',
+          itemId: 500,
+          amount: 1,
+          rewardType: 'default',
+          groupItems: Array.from({ length: 9 }, (_, index) => ({
+            kind: 'item',
+            itemId: 60 + index,
+            amountMin: 1,
+            amountMax: index + 1,
+            chanceBp: index % 2 ? null : 1111,
+          })),
+        },
+        { kind: 'group', itemId: 501, amount: 1, rewardType: 'default', groupItems: null },
+        { kind: 'character', itemId: 9, amount: 1, rewardType: 'first_clear' },
+      ],
+      enemies: Array.from({ length: 47 }, (_, index) => ({
+        enemyId: 1000 + index,
+        formation: Math.floor(index / 6),
+        level: 6 + index,
+        grade: 1 + (index % 5),
+        attackType: index % 2 ? 'pierce' : 'explosion',
+        armorType: ARMORS[index % 5],
+        size: 'large',
+        hp: 1234567 + index,
+        attack: 98765,
+        defense: 1234,
+      })),
+    },
+  ],
+};
+
+async function serveDetails(page: Page) {
+  await serve(page);
+  await page.route('**/api/v1/events/801/stages/*', (route) =>
+    route.fulfill({ json: STAGE_DETAIL }),
+  );
+}
+
+/** The details place the stylesheet shows: beside the picker, or under the chosen row. */
+const shownPlace = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('.ev-detail-place')]
+      .filter((each) => each.checkVisibility())
+      .map((each) => (each.classList.contains('is-side') ? 'side' : 'under')),
+  );
+
+for (const theme of THEMES) {
+  test(`a chosen stage's details fit at each width, beside the picker from 60rem (${theme})`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await serveDetails(page);
+    if (theme === 'dark') await applyDarkTheme(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/stories/events/801');
+    const main = page.getByRole('main');
+    const stages = main.getByRole('region', { name: '스테이지' });
+    await expect(stages.locator('.ev-detail-hint')).toBeVisible();
+    const press = stages.getByRole('button', { name: '가짜 퀘스트 1', exact: true });
+    await press.click();
+    await expect(press).toHaveAttribute('aria-pressed', 'true');
+    const details = stages.locator('.ev-detail-place:visible');
+    await expect(details.getByText('120초 안에 클리어')).toBeVisible();
+    await expect(details.getByRole('heading', { level: 5 })).toHaveText([
+      '★ 조건',
+      '보상 17개',
+      '적 정보 47종',
+    ]);
+    // The first 12 enemies, then the rest on 「35종 더 보기」; one panel at a time.
+    await expect(details.locator('.is-enemies > li')).toHaveCount(12);
+    await details.getByRole('button', { name: '35종 더 보기' }).click();
+    await expect(details.locator('.is-enemies > li')).toHaveCount(47);
+    await details.getByRole('button', { name: 'Lv.52 적 47' }).click();
+    await expect(details.locator('.ev-pop .ev-stats > div')).toHaveText([
+      '체력1,234,613',
+      '공격력98,765',
+      '방어력1,234',
+    ]);
+    await details.getByRole('button', { name: '랜덤 보상' }).first().click();
+    await expect(details.locator('.ev-pop')).toHaveCount(1);
+    await expect(details.locator('.ev-pop li')).toHaveCount(9);
+
+    for (const width of [320, 390, 768, 1280, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      const what = `stage details ${theme} ${width}`;
+      expect
+        .soft(await shownPlace(page), `${what}: place`)
+        .toEqual([width >= 1280 ? 'side' : 'under']);
+      expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
+      expect.soft(await seriousViolations(page), `${what}: axe`).toEqual([]);
+      await expectNamesOneLine(page, what);
+      // Every tile and enemy line stays inside the card.
+      const out = await stages.locator('.ev-detail-place:visible .ev-detail').evaluate((card) => {
+        const box = card.getBoundingClientRect();
+        return [...card.querySelectorAll<HTMLElement>('.ev-tile, .ev-enemy-line, .ev-stats dd')]
+          .map((each) => each.getBoundingClientRect())
+          .filter((r) => r.left < box.left - 0.5 || r.right > box.right + 0.5).length;
+      });
+      expect.soft(out, `${what}: nothing outside the card`).toBe(0);
+      if (width === 390 || width === 1280)
+        await stages.screenshot({ path: test.info().outputPath(`stages-${width}-${theme}.png`) });
+    }
+  });
+}
+
+test('원본 | 복각 shows only when the rerun differs and opens on the latest Korean run', async ({
+  page,
+}) => {
+  await serveDetails(page);
+  const runs = [
+    { runType: 'first', global: span('2024-03-05T02:00:00Z', '2024-03-19T02:00:00Z') },
+    { runType: 'rerun', global: span('2025-08-01T02:00:00Z', '2025-08-15T02:00:00Z') },
+  ];
+  await page.route('**/api/v1/events/801', (route) =>
+    route.fulfill({
+      json: {
+        ...DETAIL,
+        runs,
+        rerunDiffers: true,
+        stages: [
+          { ...DETAIL.stages[0], runs: ['first', 'rerun'] },
+          { ...DETAIL.stages[1], runs: ['first'] },
+          { ...DETAIL.stages[2], runs: ['rerun'] },
+        ],
+      },
+    }),
+  );
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/stories/events/801');
+  const stages = page.getByRole('region', { name: '스테이지' });
+  const plate = stages.getByRole('group', { name: '회차' });
+  await expect(plate.getByRole('button', { name: '복각' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(stages.locator('.ev-stage-name')).toHaveText(['가짜 퀘스트 1', '가짜 퀘스트 3']);
+  await plate.getByRole('button', { name: '원본' }).click();
+  await expect(stages.locator('.ev-stage-name')).toHaveText(['가짜 퀘스트 1', '가짜 퀘스트 2']);
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect.soft(await sideways(page), `switch ${width}: no sideways scroll`).toBe(0);
+  }
+});
+
+test('in forced colours the chosen row keeps a 2px edge and the details their border', async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await serveDetails(page);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/stories/events/801');
+  const stages = page.getByRole('region', { name: '스테이지' });
+  await stages.getByRole('button', { name: '가짜 퀘스트 1', exact: true }).click();
+  const details = stages.locator('.ev-detail-place:visible');
+  await details.getByRole('button', { name: 'Lv.6 적 1' }).click();
+  const row = stages.locator('.ev-stage.is-chosen');
+  expect(
+    await row.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return [style.outlineStyle, style.outlineWidth];
+    }),
+  ).toEqual(['solid', '2px']);
+  for (const selector of ['.ev-detail', '.ev-pop', '.ev-tile']) {
+    expect(
+      await details
+        .locator(selector)
+        .first()
+        .evaluate((element) => getComputedStyle(element).borderTopStyle),
+      selector,
+    ).toBe('solid');
+  }
+});

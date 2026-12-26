@@ -7,6 +7,8 @@ import type {
   RecollectMode,
   ScheduleKind,
   Season,
+  StageEnemy,
+  StageReward,
   Student,
   TacticContent,
   TacticSeason,
@@ -131,6 +133,26 @@ export const ARMOR_TYPE_LABELS: Record<ArmorType, string> = {
 export const STAGE_ARMOR_LABELS: Record<EventStageArmor, string> = {
   ...ARMOR_TYPE_LABELS,
   normal: '일반',
+};
+
+/**
+ * A reward's kind (spec 7 "A reward"): the stand-in name while the reward names and pictures are
+ * not in the stage details yet (90.9; AI pick).
+ */
+export const REWARD_KIND_LABELS: Record<StageReward['kind'], string> = {
+  item: '아이템',
+  equipment: '장비',
+  currency: '재화',
+  furniture: '가구',
+  character: '학생',
+  group: '랜덤',
+};
+
+/** A stage enemy's size (spec 7 "An enemy"; AI pick of the words). */
+export const ENEMY_SIZE_LABELS: Record<NonNullable<StageEnemy['size']>, string> = {
+  small: '소형',
+  medium: '중형',
+  large: '대형',
 };
 
 /** A boss's 공격 타입 (spec 5 "공격 타입 (boss)", direction.md 64.2); SchaleDB `Normal` is 일반. */
