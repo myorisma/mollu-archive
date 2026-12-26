@@ -147,6 +147,22 @@ class BossSkillsTest : BaseDataDbTest() {
     }
 
     @Test
+    fun `the API takes only a boss_skill row with a key, not another kind's row of the same code`() {
+        dsl.execute("delete from detail_pictures where code in ('skillicon_fake_ex01', 'skillicon_fake_passive02')")
+        runImport()
+        dsl.execute(
+            "insert into detail_pictures (kind, code, storage_key, created_at, updated_at) values " +
+                "('skill', 'skillicon_fake_ex01', 'students/skill-icon/skillicon_fake_ex01-000000000000.png', now(), now()), " +
+                "('boss_skill', 'skillicon_fake_passive02', null, now(), now())",
+        )
+        try {
+            assertEquals(listOf(null, null), iconUrls("alpha"))
+        } finally {
+            dsl.execute("delete from detail_pictures where kind = 'skill' and code = 'skillicon_fake_ex01'")
+        }
+    }
+
+    @Test
     fun `with the takedown flag the API gives null at once, and the import clears and writes none`() {
         runImport()
         hide()
