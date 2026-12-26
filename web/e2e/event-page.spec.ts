@@ -763,8 +763,10 @@ test('while 내 학생 failed or is loading the check stays off on a click and o
 
   async function staysOff(message: string) {
     await expect(check).toHaveAttribute('aria-disabled', 'true');
-    await expect(check).toBeEnabled();
-    await check.click();
+    // Never the `disabled` property; Playwright counts aria-disabled as disabled, so the mouse
+    // press skips its wait for an enabled box (still a real click at the box).
+    expect(await check.evaluate((box) => (box as HTMLInputElement).disabled)).toBe(false);
+    await check.click({ force: true });
     await expect(check).not.toBeChecked();
     await expect(reason).toHaveText(message);
     await check.focus();
