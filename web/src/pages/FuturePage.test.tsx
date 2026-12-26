@@ -69,7 +69,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(help.closest('.future-title')?.querySelector('h1')?.textContent).toBe('미래시');
     expect(
       await within(main).findByText(
-        '마지막 갱신 12월 4일 06:10 · 일본 기록을 모으는 중(11월 30일부터)',
+        '마지막 갱신 2026년 12월 4일 06:10 · 일본 기록을 모으는 중(2026년 11월 30일부터)',
       ),
     ).toBeTruthy();
     expect(document.title).toBe('미래시 · 몰루 아카이브');
@@ -198,21 +198,21 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
       '2027년 1월',
     ]);
     expect(rows('진행 중')).toEqual([
-      '11/24 ~ 12/84일 남음이벤트확정복각시험 이벤트 하나Pick Up!시험학생가복각시험학생나(아르바이트)복각 한정',
-      '12/1 ~ 12/84일 남음제약해제결전확정시험보스가야외 방어 타입 경장',
-      '11/24부터메인 스토리확정1부 Vol.5 3장',
+      '2026.11.24 ~ 12.084일 남음이벤트확정복각시험 이벤트 하나Pick Up!시험학생가복각시험학생나(아르바이트)복각 한정',
+      '2026.12.01 ~ 12.084일 남음제약해제결전확정시험보스가야외 방어 타입 경장',
+      '2026.11.24부터메인 스토리확정1부 Vol.5 3장',
     ]);
     expect(rows('2026년 12월')).toEqual([
-      '12/1 ~ 12/8예상보다 늦어지고 있습니다일본 9/2총력전예상다음 총력전시험보스나시가지 방어 타입 특수부 방어 타입 경장이 보스 택틱 보기',
-      '12/8 ~ 12/22D-4점검 후이벤트확정시험 이벤트 둘픽업 ~12월 15일Pick Up!학생 91004신규시험학생다아카이브',
-      '12/8 ~ 12/22D-4점검 후픽업확정Pick Up!시험학생라복각',
-      '12/10 ~ 12/24D-6점검 후대결전확정다음 대결전시험보스다시가지 방어 타입 경장방어 타입 중장이 보스 택틱 보기',
-      '12/18 ~ 1/1D-14일본 9/23이벤트예상이벤트 9003Pick Up!시험학생마신규',
+      '12.01 ~ 12.08예상보다 늦어지고 있습니다일본 09.02총력전예상다음 총력전시험보스나시가지 방어 타입 특수부 방어 타입 경장이 보스 택틱 보기',
+      '12.08 ~ 12.22D-4점검 후이벤트확정시험 이벤트 둘픽업 ~12.15Pick Up!학생 91004신규시험학생다아카이브',
+      '12.08 ~ 12.22D-4점검 후픽업확정Pick Up!시험학생라복각',
+      '12.10 ~ 12.24D-6점검 후대결전확정다음 대결전시험보스다시가지 방어 타입 경장방어 타입 중장이 보스 택틱 보기',
+      '12.18 ~ 2027.01.01D-14일본 09.23이벤트예상이벤트 9003Pick Up!시험학생마신규',
     ]);
     expect(rows('2027년 1월')).toEqual([
-      '1/5 ~ 1/19D-32일본 9/30픽업예상Pick Up!시험학생바신규',
-      '2027년 1월 21일까지종합전술시험예상호위 시험 · 사격 시험일본에만 나와 한국 날짜를 아직 계산하지 못했습니다.',
-      '2027년 1월 21일까지픽업예상Pick Up!시험학생사신규시험학생아신규일본에만 나와 한국 날짜를 아직 계산하지 못했습니다.',
+      '01.05 ~ 01.19D-32일본 2026.09.30픽업예상Pick Up!시험학생바신규',
+      '01.21까지종합전술시험예상호위 시험 · 사격 시험일본에만 나와 한국 날짜를 아직 계산하지 못했습니다.',
+      '01.21까지픽업예상Pick Up!시험학생사신규시험학생아신규일본에만 나와 한국 날짜를 아직 계산하지 못했습니다.',
     ]);
     expect(screen.getByText('종합전술시험: 일정 확인 중')).toBeTruthy();
     // No 날짜 미정 group any more (plan 4.3).
@@ -689,7 +689,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     const { container } = render(<App />);
 
     const band = await screen.findByRole('region', { name: '8주 일정' });
-    expect(container.querySelector('.future-tl-span')?.textContent).toBe('11월 30일 ~ 1월 24일');
+    expect(container.querySelector('.future-tl-span')?.textContent).toBe('2026.11.30 ~ 2027.01.24');
     // Before the list, and the only timeline: no panel.
     const list = container.querySelector('.future-rows') as HTMLElement;
     expect(band.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -697,16 +697,29 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(container.querySelector('.future-panel')).toBeNull();
     expect(
       [...band.querySelectorAll('.future-week-heads > span')].map((head) => head.textContent),
-    ).toEqual(['11월11/30', '12월12/7', '12/14', '12/21', '12/28', '1월1/4', '1/11', '1/18']);
+    ).toEqual([
+      '11월11.30',
+      '12월12.07',
+      '12.14',
+      '12.21',
+      '12.28',
+      '2027년01.04',
+      '01.11',
+      '01.18',
+    ]);
     expect(band.tabIndex).toBe(0);
     // Each bar says its kind and dates in text, so the colour is not the only carrier.
     const bars = [...band.querySelectorAll('.future-bar')];
     expect(bars.length).toBeGreaterThan(0);
     for (const bar of bars) {
-      expect(bar.textContent).toMatch(/\([^,()]+, \d+\/\d+( ~ \d+\/\d+|부터)\)$/);
+      expect(bar.textContent).toMatch(
+        /\([^,()]+, \d{4}년 \d+월 \d+일( ~ (\d{4}년 )?\d+월 \d+일|부터)\)$/,
+      );
     }
     // It began before the span: drawn from the first day, a hidden "‹" first, the real dates kept.
-    expect(bars[0].textContent).toBe('‹ 시험 이벤트 하나 (이벤트 복각, 11/24 ~ 12/8)');
+    expect(bars[0].textContent).toBe(
+      '‹ 시험 이벤트 하나 (이벤트 복각, 2026년 11월 24일 ~ 12월 8일)',
+    );
     expect(bars[0].className).toContain('is-before');
     expect(bars[0].querySelector('.future-bar-label > [aria-hidden="true"]')?.textContent).toBe(
       '‹ ',
@@ -796,7 +809,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(band.querySelector('.future-bar.k-other')?.textContent ?? '').not.toContain('Vol.');
     const [mark] = marks;
     expect(mark.querySelector('.visually-hidden')?.textContent).toBe(
-      '2부 Vol.9 시험 편 3장 후반, 1월 8일 공개',
+      '2부 Vol.9 시험 편 3장 후반, 2027년 1월 8일 공개',
     );
     const name = mark.querySelector('.future-mark-label');
     expect(name?.getAttribute('aria-hidden')).toBe('true');

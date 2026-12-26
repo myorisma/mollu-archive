@@ -962,7 +962,7 @@
 
 .home-updates-lines > li {
   display: grid;
-  grid-template-columns: 4.5em minmax(0, 1fr);
+  grid-template-columns: 5.25em minmax(0, 1fr);
   gap: var(--space-2);
   align-items: center;
   border-top: 1px solid var(--line);
@@ -1015,7 +1015,7 @@
 
 .home-note-head {
   display: grid;
-  grid-template-columns: 4.5em minmax(0, 1fr) auto;
+  grid-template-columns: 5.25em minmax(0, 1fr) auto;
   gap: var(--space-2);
   align-items: center;
   min-height: 44px;
@@ -1236,7 +1236,7 @@
   background: var(--mist);
 }
 
-/* 몰루 아카이브 소식 (50.5): one line an entry, the date in 4.5em, the kind tag, then the link,
+/* 몰루 아카이브 소식 (50.5): one line an entry, the date in 5.25em (102), the kind tag, then the link,
    cut with "…" (the whole in its title), never wrapped. Each line is a 44px press row. */
 .home-news-lines {
   margin: 0;
@@ -1246,7 +1246,7 @@
 
 .home-news-lines li {
   display: grid;
-  grid-template-columns: 4.5em auto minmax(0, 1fr);
+  grid-template-columns: 5.25em auto minmax(0, 1fr);
   gap: var(--space-2);
   align-items: center;
 }

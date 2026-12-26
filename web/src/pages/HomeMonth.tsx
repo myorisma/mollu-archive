@@ -6,7 +6,8 @@ import { useFace } from '../components/StudentFace';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
 import { ServerTag, Tag, type TagTone } from '../components/Tag';
 import { homeBirthdays, mainStoryLines } from '../forecast';
-import { KIND_LABEL, KIND_TAG, NEWS, NEWS_PATH, NEWS_TITLE, newsDay, newsLine } from '../news';
+import { KIND_LABEL, KIND_TAG, NEWS, NEWS_PATH, NEWS_TITLE, newsLine } from '../news';
+import { dateText } from '../tactic/format';
 import { type NoteRow, noteBody, type UpdateNewsItem } from '../updateNote';
 import { HomePanel } from './HomeOngoing';
 
@@ -60,12 +61,6 @@ export const UPDATE_SERVERS = [
   { key: 'jp', label: '일본', board: 'https://bluearchive.jp/news/newsJump', lang: 'ja' },
 ] as const;
 
-/** "M월 D일" of a `YYYY-MM-DD` day, read from the text itself. */
-function monthDay(date: string): string {
-  const [, month, day] = date.split('-').map(Number);
-  return `${month}월 ${day}일`;
-}
-
 /** The server tag (design 69, size s). */
 function ServerName({ server }: { server: 'kr' | 'jp' }) {
   return (
@@ -118,7 +113,7 @@ export function HomeUpdates({ news, now }: { news: Home['updateNews']; now: Date
                       </li>
                     ) : (
                       <li key={notice.sourceUrl}>
-                        <time dateTime={notice.noticeDate}>{monthDay(notice.noticeDate)}</time>
+                        <time dateTime={notice.noticeDate}>{dateText(notice.noticeDate)}</time>
                         <a
                           href={notice.sourceUrl}
                           target="_blank"
@@ -157,7 +152,7 @@ function UpdateNote({ notice, now }: { notice: UpdateNewsItem; now: Date }) {
   return (
     <div className="home-note">
       <div className="home-note-head">
-        <time dateTime={notice.noticeDate}>{monthDay(notice.noticeDate)}</time>
+        <time dateTime={notice.noticeDate}>{dateText(notice.noticeDate)}</time>
         <a
           className="home-note-title"
           href={notice.sourceUrl}
@@ -529,7 +524,7 @@ export function HomeNews() {
           const line = newsLine(entry);
           return (
             <li key={entry.id}>
-              <time dateTime={entry.date}>{newsDay(entry.date)}</time>
+              <time dateTime={entry.date}>{dateText(entry.date)}</time>
               <Tag look="soft" size="s" {...KIND_TAG[entry.kind]}>
                 {KIND_LABEL[entry.kind]}
               </Tag>

@@ -89,7 +89,7 @@ describe('the home 전투 콘텐츠 and 전술 대회 (direction.md 62.5, 62.7)'
       '/tactics?boss=test&content=grand_assault&terrain=indoor',
     );
     expect(said(total.closest('li') as HTMLElement)).toMatch(
-      /^12월 22일 04:00까지 6일 남음 총력전 시험보스.* 택틱 보기$/,
+      /^2026\.12\.22 04:00까지 6일 남음 총력전 시험보스.* 택틱 보기$/,
     );
   });
 
@@ -135,7 +135,7 @@ describe('the home 전투 콘텐츠 and 전술 대회 (direction.md 62.5, 62.7)'
     const slots = within(battle).getAllByRole('listitem');
     expect(slots.map((slot) => said(slot).replace(/ 시험보스.*$/, ''))).toEqual([
       '총력전 일정 없음',
-      '12월 29일부터 D-13 대결전 예상',
+      '2026.12.29부터 D-13 대결전 예상',
       '종합전술시험 일정 없음',
       '제약해제결전 일정 없음',
     ]);
@@ -172,7 +172,7 @@ describe('the home 전투 콘텐츠 and 전술 대회 (direction.md 62.5, 62.7)'
 
     const battle = await panel('전투 콘텐츠');
     const slots = within(battle).getAllByRole('listitem');
-    expect(said(slots[0])).toBe('12월 29일부터 D-13 총력전 보스 미정');
+    expect(said(slots[0])).toBe('2026.12.29부터 D-13 총력전 보스 미정');
     expect(said(slots[1])).toBe('대결전 예상 보스 미정 한국 날짜 계산 전');
     expect(within(slots[0]).queryByRole('link')).toBeNull();
     expect(said(slots[3])).toBe('제약해제결전 일정 없음');
@@ -219,7 +219,7 @@ describe('the home 전투 콘텐츠 and 전술 대회 (direction.md 62.5, 62.7)'
         .getAllByRole('listitem')
         .map(said);
       expect(slots).toHaveLength(1);
-      expect(slots[0]).toMatch(/^9월 8일부터 다음 시즌까지 전술 대회 /);
+      expect(slots[0]).toMatch(/^2026\.09\.08부터 다음 시즌까지 전술 대회 /);
       expect(slots[0]).toContain('시즌 11');
       expect(slots[0]).not.toMatch(/남음|오늘|늦어지고|예상|12월/);
       cleanup();
@@ -266,7 +266,9 @@ describe('the home 전투 콘텐츠 and 전술 대회 (direction.md 62.5, 62.7)'
       stubFetch([running({}, '2026-12-08T15:00:00Z')]);
       render(<App />);
       const li = await slot();
-      expect(li.querySelector('.home-slot-date b')?.textContent).toBe('12월 9일부터 다음 시즌까지');
+      expect(li.querySelector('.home-slot-date b')?.textContent).toBe(
+        '2026.12.09부터 다음 시즌까지',
+      );
       expect(li.querySelector('.future-kind')?.textContent).toBe('전술 대회');
     });
 
@@ -274,7 +276,9 @@ describe('the home 전투 콘텐츠 and 전술 대회 (direction.md 62.5, 62.7)'
       stubFetch([running({ mapKey: 'm1', mapUrl: '/map.png' }, '2026-12-08T15:00:00Z')]);
       render(<App />);
       const li = await slot();
-      expect(li.querySelector('.home-slot-date b')?.textContent).toBe('12월 9일부터 다음 시즌까지');
+      expect(li.querySelector('.home-slot-date b')?.textContent).toBe(
+        '2026.12.09부터 다음 시즌까지',
+      );
       expect(li.querySelector('.future-kind')?.textContent).toBe('전술 대회');
     });
 
@@ -369,7 +373,7 @@ describe('the home 캠페인 (direction.md 81.3)', () => {
     );
     render(<App />);
     const rows = within(await panel('캠페인')).getAllByRole('listitem');
-    expect(rows.map(said)).toEqual(['3배 현상수배 · 학원교류회 12월 13일 ~ 12월 20일 4일 남음']);
+    expect(rows.map(said)).toEqual(['3배 현상수배 · 학원교류회 2026.12.13 ~ 12.20 4일 남음']);
     expect(rows[0].querySelector('.home-camp-area')?.getAttribute('title')).toBe(
       '현상수배 · 학원교류회',
     );
@@ -393,9 +397,9 @@ describe('the home 캠페인 (direction.md 81.3)', () => {
         .getAllByRole('listitem')
         .map(said),
     ).toEqual([
-      '2배 임무(Hard) 12월 14일 ~ 12월 16일 12시간 남음',
-      '2배 계정 경험치 12월 13일 ~ 12월 21일 5일 남음',
-      '3배 임무(Normal) 12월 22일 ~ 12월 27일 D-6',
+      '2배 임무(Hard) 2026.12.14 ~ 12.16 12시간 남음',
+      '2배 계정 경험치 2026.12.13 ~ 12.21 5일 남음',
+      '3배 임무(Normal) 2026.12.22 ~ 12.27 D-6',
     ]);
   });
 
@@ -460,7 +464,7 @@ describe('the home event hero (direction.md 62.2)', () => {
     expect(hero.querySelector('.home-hero-art img')?.getAttribute('src')).toBe(
       '/images/events/key-art/900.webp',
     );
-    expect(said(hero)).toBe('이벤트 시험이벤트 12월 8일 ~ 12월 22일 6일 남음');
+    expect(said(hero)).toBe('이벤트 시험이벤트 2026.12.08 ~ 12.22 6일 남음');
     expect(hero.querySelector('.home-hero-tag .plate-tag')?.className).toBe(
       'plate-tag is-info is-soft is-s is-plain',
     );
@@ -488,7 +492,7 @@ describe('the home event hero (direction.md 62.2)', () => {
       '/images/events/logo/900.png',
     );
     // direction.md 77: the run as a small tag after 이벤트, not in the name.
-    expect(said(scene)).toBe('이벤트 복각 가 12월 22일까지 6일 남음');
+    expect(said(scene)).toBe('이벤트 복각 가 2026.12.22까지 6일 남음');
     expect(scene.querySelector('.home-hero-name')?.textContent).toBe('가');
     const tags = (hero: Element) =>
       [...hero.querySelectorAll('.home-hero-tag .plate-tag')].map((each) => each.className);
@@ -521,11 +525,11 @@ describe('the home event hero (direction.md 62.2)', () => {
 
     const block = await screen.findByRole('region', { name: /지금 진행 중/ });
     expect(within(block).getByRole('heading', { level: 2 }).textContent).toBe(
-      '지금 진행 중 12월 16일 기준',
+      '지금 진행 중 2026.12.16 기준',
     );
     const line = block.querySelector('.home-maintenance') as HTMLElement;
     expect(said(line)).toBe(
-      '점검 D-2 12월 18일 03:00 ~ 08:00 게임에 접속할 수 없습니다 공식 공지 (새 탭)',
+      '점검 D-2 2026.12.18 03:00 ~ 08:00 게임에 접속할 수 없습니다 공식 공지 (새 탭)',
     );
     expect(
       within(block)
@@ -545,7 +549,7 @@ describe('the home event hero (direction.md 62.2)', () => {
     render(<App />);
     const block = await screen.findByRole('region', { name: /지금 진행 중/ });
     expect(said(block.querySelector('.home-maintenance') as HTMLElement)).toBe(
-      '점검 D-2 12월 18일 03:00 ~ 08:00 게임에 접속할 수 없습니다',
+      '점검 D-2 2026.12.18 03:00 ~ 08:00 게임에 접속할 수 없습니다',
     );
   });
 });
@@ -583,15 +587,15 @@ describe('the home 픽업 학생 (direction.md 62.7)', () => {
     const groups = [...pickups.querySelectorAll('.home-pickups-now .home-pickup-line')].map(said);
     // By end, soonest first, whatever the forecast's order (spec 4.1).
     expect(groups).toEqual([
-      '12월 15일 ~ 12월 17일 · 1일 남음',
-      '시험이벤트 픽업 12월 8일 ~ 12월 22일 · 6일 남음',
+      '2026.12.15 ~ 12.17 · 1일 남음',
+      '시험이벤트 픽업 2026.12.08 ~ 12.22 · 6일 남음',
     ]);
     const scroller = screen.getByRole('group', { name: '현재 픽업 목록' });
     expect(scroller.className).toBe('home-pickups-scroll');
     const next = pickups.querySelector('details') as HTMLDetailsElement;
     expect(next.open).toBe(false);
     expect(said(next.querySelector('summary') as HTMLElement)).toBe(
-      '다음 모집 예정 예상 시험이벤트 픽업 12월 22일부터 · D-6 다라 (수영복)',
+      '다음 모집 예정 예상 시험이벤트 픽업 2026.12.22부터 · D-6 다라 (수영복)',
     );
   });
 

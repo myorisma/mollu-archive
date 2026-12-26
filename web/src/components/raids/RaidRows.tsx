@@ -11,9 +11,9 @@ import {
   type RunSpan,
   rowArmors,
   seasonDates,
-  spanText,
 } from '../../raids';
 import { bossPictures } from '../../tactic/editor/preview';
+import { dateRangeText } from '../../tactic/format';
 import { useGameButton } from '../GameButton';
 import { BossArmorIcon } from '../GameIcons';
 import { KindWord } from '../KindWord';
@@ -30,7 +30,7 @@ const GROUPS = [
  * a month-head style heading; a group with no row is not drawn; a lone 진행 중 row is the hero
  * card. 지난 시즌 shows 20 rows, then "더 보기" adds 20.
  */
-export function RaidGroups({ rows, now }: { rows: readonly RaidRow[]; now: Date }) {
+export function RaidGroups({ rows }: { rows: readonly RaidRow[] }) {
   const [shown, setShown] = useState(PAGE_SIZE);
   const more = useGameButton('sub');
   const groups = groupRows(rows);
@@ -45,7 +45,7 @@ export function RaidGroups({ rows, now }: { rows: readonly RaidRow[]; now: Date 
             <h2 className="future-month">{title}</h2>
             <ul className={`raid-list${state === 'now' && list.length === 1 ? ' is-single' : ''}`}>
               {list.map((row) => (
-                <RaidRowView key={row.season.id} row={row} now={now} />
+                <RaidRowView key={row.season.id} row={row} />
               ))}
             </ul>
             {list.length < all.length && (
@@ -70,13 +70,13 @@ export function RaidGroups({ rows, now }: { rows: readonly RaidRow[]; now: Date 
   );
 }
 
-function RaidRowView({ row, now }: { row: RaidRow; now: Date }) {
+function RaidRowView({ row }: { row: RaidRow }) {
   const { season, boss } = row;
   const grand = season.content === 'grand_assault';
   const pictures = bossPictures(boss, 'normal', season.terrain);
   const classes = ['raid-row', grand ? 'k-grand' : 'k-total', row.forecast && 'is-forecast'];
   const { jp, kr } = seasonDates(row);
-  const text = (run: RunSpan) => spanText(run.startsAt, run.endsAt, now);
+  const text = (run: RunSpan) => dateRangeText(run.startsAt, run.endsAt);
   return (
     <li className={classes.filter(Boolean).join(' ')}>
       <p className="raid-kind">

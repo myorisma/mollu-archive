@@ -14,6 +14,7 @@ import type {
   TacticSeason,
   TacticStudent,
 } from './api';
+import { dateRangeText } from './tactic/format';
 
 // The Korean words for the codes of the API (plan step 7, section 3.4). Each table takes its keys
 // from the generated types, so a code the server adds and the screen has no word for fails the
@@ -234,31 +235,13 @@ export function seasonLabel(season: SeasonNumbers): string {
   return `${seasonNumber(global)} (일본 ${seasonNumber(jp)})`;
 }
 
-const SEOUL_DAY = new Intl.DateTimeFormat('en-US', {
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  timeZone: 'Asia/Seoul',
-});
-
-function seoulDay(iso: string): { year: string; month: string; day: string } {
-  const parts = Object.fromEntries(
-    SEOUL_DAY.formatToParts(new Date(iso)).map((each) => [each.type, each.value]),
-  );
-  return { year: parts.year, month: parts.month, day: parts.day };
-}
-
 /**
  * A season run's days in Korea's time (direction.md 27 "Season picker"): "2026.06.30 ~ 07.07",
  * the end with its year only when the year changes, "2024.12.31 ~ 2025.01.07". A run without an end
  * yet (null) shows the start only, "2026.06.30 ~".
  */
 export function seasonDates(run: { startsAt: string; endsAt?: string | null }): string {
-  const start = seoulDay(run.startsAt);
-  if (!run.endsAt) return `${start.year}.${start.month}.${start.day} ~`;
-  const end = seoulDay(run.endsAt);
-  const endYear = end.year === start.year ? '' : `${end.year}.`;
-  return `${start.year}.${start.month}.${start.day} ~ ${endYear}${end.month}.${end.day}`;
+  return dateRangeText(run.startsAt, run.endsAt ?? null);
 }
 
 /**

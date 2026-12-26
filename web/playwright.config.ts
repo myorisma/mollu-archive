@@ -174,6 +174,9 @@ const BOSS_SKILLS = /[\\/]raid-skills\.spec\.ts$/;
 /** 시즌·보스 정보's season dates (direction.md 88.6): the date lines at 390, where Safari is the phone. */
 const RAID_DATES = /[\\/]raid-dates\.spec\.ts$/;
 
+/** A year on every date, one line each (direction.md 102): home, /raids and 미래시. */
+const YEAR_DATES = /[\\/]year-dates\.spec\.ts$/;
+
 export default defineConfig({
   testDir: './e2e',
   // Browser tests only: e2e/*.test.ts are Vitest's unit tests of the helpers here.
@@ -237,6 +240,7 @@ export default defineConfig({
         EVENTS,
         BOSS_SKILLS,
         RAID_DATES,
+        YEAR_DATES,
       ],
     },
     {

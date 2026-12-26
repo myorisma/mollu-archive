@@ -1,6 +1,7 @@
 import zlib from 'node:zlib';
 import { expect, type Page, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
+import { expectDatesOneLine } from './dates';
 import { expectFits } from './editor';
 import { applyDarkTheme } from './theme-attribute';
 
@@ -345,6 +346,12 @@ test('the list shows the stacks, 통계, the setting and the cards, names on one
     await expectFits(page, width, `list ${width}`);
     await expectOneLine(page, `list ${width}`);
     await expectNoTrailingDot(page, `list ${width}`);
+    // Each date with its year, on one line (direction.md 102).
+    for (const date of await expectDatesOneLine(
+      main.locator('.rr-period-days, .rr-card-meta > span:last-child'),
+      `list ${width} dates`,
+    ))
+      expect.soft(date).toMatch(/^\d{4}\.\d{2}\.\d{2}( ~ (\d{4}\.)?\d{2}\.\d{2}| 기록)$/);
     // The page title keeps one line; 기록하기 drops below it instead (QA 12-23: two lines at 320 on Chromium).
     const titleLines = await main.getByRole('heading', { level: 1 }).evaluate((h) => {
       const range = document.createRange();
@@ -2463,7 +2470,7 @@ for (const scheme of ['light', 'dark'] as const) {
     // gutter, under the browser's modal cap (100% − 6px − 2em), so not exactly clientWidth − 32.
     await page.setViewportSize({ width: 390, height: 800 });
     await fix.click();
-    const dialog = page.getByRole('dialog', { name: '12월 8일 ~ 12월 22일 청휘석 고치기' });
+    const dialog = page.getByRole('dialog', { name: '2026.12.08 ~ 12.22 청휘석 고치기' });
     await expect(dialog).toBeVisible();
     const narrow = await dialog.evaluate((box) => {
       const rect = box.getBoundingClientRect();

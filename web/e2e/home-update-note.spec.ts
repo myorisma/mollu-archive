@@ -209,7 +209,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(toggles.nth(1)).toHaveAttribute('aria-expanded', 'false');
       // The head is the date, the whole title and the count.
       await expect(notes.nth(0).locator('.home-note-head')).toHaveText(
-        /12월 21일\s*12\/22\(화\) 가짜 업데이트 상세 안내\s*\(새 탭\)\s*8개$/,
+        /2026\.12\.21\s*12\/22\(화\) 가짜 업데이트 상세 안내\s*\(새 탭\)\s*8개$/,
       );
       await expect(notes.nth(0).locator('.home-note-maint')).toHaveText(
         '점검12월 22일 11:00 ~ 15:00',

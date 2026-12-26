@@ -61,9 +61,9 @@ describe('몰루 아카이브 소식 (spec 7, design 50.5)', () => {
     const block = await screen.findByRole('region', { name: '몰루 아카이브 소식' });
     const items = within(block).getAllByRole('listitem');
     expect(items.map((each) => each.textContent)).toEqual([
-      '12월 20일패치 노트새로 생긴 것 1 · 바뀐 것 2',
-      '12월 19일공지열었습니다',
-      '12월 10일업데이트셋째',
+      '2026.12.20패치 노트새로 생긴 것 1 · 바뀐 것 2',
+      '2026.12.19공지열었습니다',
+      '2026.12.10업데이트셋째',
     ]);
     // The kind is the shared tag, soft s (direction.md 69): muted, but 업데이트 info with the up glyph.
     expect(items.map((each) => each.querySelector('.plate-tag')?.className)).toEqual([
@@ -93,7 +93,7 @@ describe('몰루 아카이브 소식 (spec 7, design 50.5)', () => {
       '넷째',
     ]);
     const open = screen.getByRole('region', { name: '열었습니다' });
-    expect(within(open).getByText('2026년 12월 19일').getAttribute('dateTime')).toBe('2026-12-19');
+    expect(within(open).getByText('2026.12.19').getAttribute('dateTime')).toBe('2026-12-19');
     expect(within(open).getByText('공지')).toBeTruthy();
     expect(within(open).getByText('둘째 줄')).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: '열었습니다' }));

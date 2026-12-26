@@ -279,7 +279,7 @@ function BossView({
               </div>
             )}
             {seasons.length > 0 ? (
-              <BossSeasons key={content ?? ''} rows={seasons} now={now} />
+              <BossSeasons key={content ?? ''} rows={seasons} />
             ) : (
               <p className="raid-muted">이 보스의 한국 시즌이 아직 없습니다.</p>
             )}

@@ -13,6 +13,7 @@ import type { Rim } from './components/StudentPortrait';
 import type { BandBoss } from './components/tactic/ArtBand';
 import { DRILL_NAMES, KIND_LABELS, RECOLLECT_MODE_LABELS, RECRUIT_KIND_LABELS } from './labels';
 import { type ChapterName, mainStoryLabel, mainStoryOriginal } from './scheduleText';
+import { dateRangeText, dateText } from './tactic/format';
 import { armorTypesOf, EMPTY_FILTER, filterQuery } from './tactic/listFilter';
 
 // The words and the dates of the 미래시 screen (docs/design/direction.md 5.14; plan section 5).
@@ -139,18 +140,26 @@ export function daysLeft(time: string, now: Date): string {
   return days > 0 ? `${days}일 남음` : '오늘까지';
 }
 
+/** Whether two times fall in different Korean years. */
+function otherYear(a: string, b: string): boolean {
+  return dateText(a).slice(0, 4) !== dateText(b).slice(0, 4);
+}
+
 export function dateCell(item: ForecastItem, now: Date): DateCell {
-  const year = seoulYear(now);
-  // A fallback line (43.4): "M월 D일까지", or once passed "M월 D일" over "예상이 지났음".
+  // Under a month head the year is said there; 진행 중 has none, so its rows write it (102).
+  const withYear = item.group === 'ongoing';
+  // A fallback line (43.4): "12.21까지", or once passed "12.21" over "예상이 지났음".
   if (item.startsBy) {
-    const main = { text: dayLabel(item.startsBy, year), time: item.startsBy };
+    const main = { text: dateText(item.startsBy, withYear), time: item.startsBy };
     return item.late
       ? { main: [main], lines: [{ text: FALLBACK_LATE }] }
       : { main: [{ ...main, after: '까지' }], lines: [] };
   }
   if (!item.startsAt) return { main: [], lines: [] };
-  const main: DatePart[] = [{ text: shortDay(item.startsAt), time: item.startsAt }];
-  if (item.endsAt) main.push({ text: shortDay(item.endsAt), time: item.endsAt });
+  const start = item.startsAt;
+  const main: DatePart[] = [{ text: dateText(start, withYear), time: start }];
+  if (item.endsAt)
+    main.push({ text: dateText(item.endsAt, otherYear(start, item.endsAt)), time: item.endsAt });
   else main[0].after = '부터';
   const lines: DatePart[] = [];
   if (item.group === 'ongoing') {
@@ -161,7 +170,11 @@ export function dateCell(item: ForecastItem, now: Date): DateCell {
   else lines.push({ text: dDay(item.startsAt, now) });
   if (item.state === 'confirmed' && item.afterMaintenance) lines.push({ text: '점검 후' });
   if (item.state === 'forecast' && item.jpStartsAt)
-    lines.push({ text: shortDay(item.jpStartsAt), time: item.jpStartsAt, before: '일본 ' });
+    lines.push({
+      text: dateText(item.jpStartsAt, otherYear(start, item.jpStartsAt)),
+      time: item.jpStartsAt,
+      before: '일본 ',
+    });
   return { main, lines };
 }
 
@@ -186,17 +199,22 @@ export function byMonth(items: ForecastItem[]): { head: string; items: ForecastI
 /**
  * The head line of an event's pickup sub-row, after its "픽업" tag (direction.md 5.14 "Event
  * pickups"): "이벤트와 같이 시작", or the pickup's own dates when they differ from the event's,
- * and " · 예상" when its state differs.
+ * and " · 예상" when its state differs. [withYear]: the row has no month head (102).
  */
-export function pickupHeadLine(event: ForecastItem, pickup: ForecastPickup, year: number): string {
-  const day = (time: string) => dayLabel(time, year);
+export function pickupHeadLine(
+  event: ForecastItem,
+  pickup: ForecastPickup,
+  withYear: boolean,
+): string {
+  // A day in another year than the row's head writes its year there too.
+  const day = (time: string) => dateText(time, withYear || otherYear(event.startsAt ?? time, time));
   const startDiffers = !sameDay(pickup.startsAt, event.startsAt);
   const endDiffers = !sameDay(pickup.endsAt, event.endsAt);
   let text: string;
   if (!startDiffers && !endDiffers) text = WITH_EVENT;
   else if (startDiffers && endDiffers)
     text = pickup.endsAt
-      ? `${day(pickup.startsAt)} ~ ${day(pickup.endsAt)}`
+      ? dateRangeText(pickup.startsAt, pickup.endsAt, withYear)
       : `${day(pickup.startsAt)}부터`;
   else if (startDiffers || !pickup.endsAt) text = `${day(pickup.startsAt)}부터`;
   else text = `~${day(pickup.endsAt)}`;
@@ -204,13 +222,14 @@ export function pickupHeadLine(event: ForecastItem, pickup: ForecastPickup, year
 }
 
 /** The status line under the intro, or null before any import applied the schedule (5.14). */
-export function statusLine(forecast: Forecast, year: number): string | null {
+export function statusLine(forecast: Forecast): string | null {
   if (!forecast.lastImportAt) return null;
   const at = seoul(forecast.lastImportAt);
   const time = `${String(at.hour).padStart(2, '0')}:${String(at.minute).padStart(2, '0')}`;
-  const updated = `마지막 갱신 ${dayLabel(forecast.lastImportAt, year)} ${time}`;
+  // A sentence: the Korean form with the year (102); year 0 is no date's, so it is always written.
+  const updated = `마지막 갱신 ${dayLabel(forecast.lastImportAt, 0)} ${time}`;
   if (!forecast.collectingSince) return updated;
-  return `${updated} · 일본 기록을 모으는 중(${dayLabel(forecast.collectingSince, year)}부터)`;
+  return `${updated} · 일본 기록을 모으는 중(${dayLabel(forecast.collectingSince, 0)}부터)`;
 }
 
 export type ForecastGroups = {
@@ -480,11 +499,12 @@ export type Bar = {
 export type Mark = { item: ForecastItem; at: number; flip: boolean; row: number; room: number };
 
 /**
- * The 8 weeks from this week's Monday in Korea (AI pick): each week's Monday ("12/15") with the
- * month written at the first week of each month, the span's first and last days ("12월 8일",
- * "2월 1일"), and each lane's bars in start order. A row with no end lasts 14 days,
- * as the list keeps it; a fallback line has no start and no bar (43.4). A pickup has no bar. A
- * 총력전 and a 대결전 that run at once stack in sub-rows of their lane (placeInRows). A main story
+ * The 8 weeks from this week's Monday in Korea (AI pick): each week's Monday ("12.15") with the
+ * month written at the first week of each month (the year, "2027년", where a year starts), the
+ * span ("2026.12.08 ~ 2027.02.01", 102), and each lane's bars in start order. A row with no
+ * end lasts 14 days, as the list keeps it; a fallback line has no start and no bar (43.4). A
+ * pickup has no bar. A 총력전 and a 대결전 that run at once stack in sub-rows of their lane
+ * (placeInRows). A main story
  * is a mark in its lane on its release day, none when that day is outside the 8 weeks; [markSpan] is a
  * mark's drawn width (tick and whole name) as a share of the 8 weeks, measured on the screen (0
  * before the first measure), which places its name (placeMarks).
@@ -499,15 +519,13 @@ export function timeline(
   const place = (day: number) => Math.min(Math.max((day - first) / (WEEKS * 7), 0), 1);
   const weeks = Array.from({ length: WEEKS }, (_, index) => {
     const day = new Date((first + index * 7) * 86_400_000);
-    const month = day.getUTCMonth() + 1;
     const startsMonth = index === 0 || day.getUTCDate() <= 7;
-    return { month: startsMonth ? `${month}월` : null, monday: `${month}/${day.getUTCDate()}` };
+    // The week a year starts in says the year in place of the month (102).
+    const startsYear = index > 0 && day.getUTCMonth() === 0 && day.getUTCDate() <= 7;
+    const head = startsYear ? `${day.getUTCFullYear()}년` : `${day.getUTCMonth() + 1}월`;
+    return { month: startsMonth ? head : null, monday: dateText(day.getTime(), false) };
   });
-  const dayText = (day: number) => {
-    const date = new Date(day * 86_400_000);
-    return `${date.getUTCMonth() + 1}월 ${date.getUTCDate()}일`;
-  };
-  const span = { from: dayText(first), to: dayText(first + WEEKS * 7 - 1) };
+  const span = dateRangeText(first * 86_400_000, (first + WEEKS * 7 - 1) * 86_400_000);
   const lanes = LANES.map((lane) => {
     const bars = items
       .filter((item) => item.startsAt && lane.kinds.includes(item.kind))
@@ -593,13 +611,13 @@ export function placeMarks(
 }
 
 /**
- * "2부 Vol.1 4장, 1월 8일 공개": a mark read aloud, the whole name and its release day; "공개 예상"
+ * "2부 Vol.1 4장, 2027년 1월 8일 공개": a mark read aloud, the whole name and its release day; "공개 예상"
  * for a forecast (direction.md 43.6).
  */
 export function markLabel(item: ForecastItem): string {
-  const day = seoul(item.startsAt as string);
   const end = item.state === 'forecast' ? '공개 예상' : '공개';
-  return `${shortName(item)}${runWord(item)}, ${day.month}월 ${day.day}일 ${end}`;
+  // Read aloud: the Korean form with the year (102 "Hidden screen-reader text").
+  return `${shortName(item)}${runWord(item)}, ${dayLabel(item.startsAt as string, 0)} ${end}`;
 }
 
 /** An event's run, read aloud only: the bar shows it nowhere (direction.md 77). */
@@ -655,8 +673,13 @@ export function recollectTitle(mode: RecollectMode): string {
 
 /** What a bar says to a screen reader besides its name: the kind and the dates (colour is not the only carrier). */
 export function barLabel(item: ForecastItem): string {
-  const start = shortDay(item.startsAt as string);
-  return `${KIND_LABELS[item.kind]}${runWord(item)}, ${item.endsAt ? `${start} ~ ${shortDay(item.endsAt)}` : `${start}부터`}`;
+  const startsAt = item.startsAt as string;
+  // Read aloud (102): the start with its year, the end's only when it is another one.
+  const start = dayLabel(startsAt, 0);
+  const days = item.endsAt
+    ? `${start} ~ ${dayLabel(item.endsAt, seoul(startsAt).year)}`
+    : `${start}부터`;
+  return `${KIND_LABELS[item.kind]}${runWord(item)}, ${days}`;
 }
 
 /**
@@ -708,10 +731,9 @@ export function pickupOrder<T extends ForecastStudent>(students: readonly T[]): 
   return [...students.filter(isNewPickup), ...students.filter((each) => !isNewPickup(each))];
 }
 
-/** "12월 16일 기준": the home's 지금 진행 중 date (direction.md 50.1). */
+/** "2026.12.16 기준": the home's 지금 진행 중 date (direction.md 50.1, 102). */
 export function asOfLabel(now: Date): string {
-  const day = seoul(now);
-  return `${day.month}월 ${day.day}일 기준`;
+  return `${dateText(now.getTime())} 기준`;
 }
 
 export function clock(time: string): string {
@@ -719,19 +741,14 @@ export function clock(time: string): string {
   return `${String(at.hour).padStart(2, '0')}:${String(at.minute).padStart(2, '0')}`;
 }
 
-/** "12월 22일까지" (the event, 50.3). */
-export function untilLabel(time: string, now: Date): string {
-  return `${dayLabel(time, seoulYear(now))}까지`;
+/** "2026.12.22까지" (the event, 50.3, 102). */
+export function untilLabel(time: string): string {
+  return `${dateText(time)}까지`;
 }
 
-/** A home slot's day never says the year: with it the line is too long for a 320px phone. */
-function slotDay(time: string): string {
-  return dayLabel(time, seoul(time).year);
-}
-
-/** "12월 22일 04:00까지" (a home slot, design 62.5). */
+/** "2026.12.22 04:00까지" (a home slot, design 62.5, 102). */
 export function slotUntilLabel(time: string, withClock = true): string {
-  return withClock ? `${slotDay(time)} ${clock(time)}까지` : `${slotDay(time)}까지`;
+  return withClock ? `${dateText(time)} ${clock(time)}까지` : `${dateText(time)}까지`;
 }
 
 /** The kinds of the home's 전투 콘텐츠 slots, in the user's order (spec 4.1, design 62.7). */
@@ -898,23 +915,22 @@ export function timeLeft(end: string, now: Date): string {
   return `${Math.max(1, Math.ceil((new Date(end).getTime() - now.getTime()) / 3_600_000))}시간 남음`;
 }
 
-/** "12월 29일부터" (a home slot, design 62.5). */
+/** "2026.12.29부터" (a home slot, design 62.5, 102). */
 export function slotFromLabel(time: string): string {
-  return `${slotDay(time)}부터`;
+  return `${dateText(time)}부터`;
 }
 
 /**
- * A pickup group's run once (design 62.7): "12월 8일 ~ 12월 22일 · 4일 남음", or "…부터 · D-4"; a
+ * A pickup group's run once (design 62.7): "2026.12.08 ~ 12.22 · 4일 남음", or "…부터 · D-4"; a
  * late forecast the 미래시's late line (direction.md 5.14), never a count into the past.
  */
 export function pickupRunLine(group: PickupGroup, now: Date): string {
-  const year = seoulYear(now);
   if (!group.startsAt) return '';
   if (group.late) return LATE_LINE;
   if (new Date(group.startsAt) > now)
-    return `${dayLabel(group.startsAt, year)}부터 · ${dDay(group.startsAt, now)}`;
-  if (!group.endsAt) return `${dayLabel(group.startsAt, year)}부터`;
-  return `${dayLabel(group.startsAt, year)} ~ ${dayLabel(group.endsAt, year)} · ${timeLeft(group.endsAt, now)}`;
+    return `${dateText(group.startsAt)}부터 · ${dDay(group.startsAt, now)}`;
+  if (!group.endsAt) return `${dateText(group.startsAt)}부터`;
+  return `${dateRangeText(group.startsAt, group.endsAt)} · ${timeLeft(group.endsAt, now)}`;
 }
 
 /** How many days before its start a maintenance shows on the home (50.2). */
@@ -923,7 +939,7 @@ const MAINTENANCE_AHEAD_DAYS = 3;
 export type MaintenanceLine = {
   /** "점검 D-2" before, "점검 중" during. */
   head: string;
-  /** "12월 18일 03:00 ~ 08:00" before, "08:00까지" during. */
+  /** "2026.12.18 03:00 ~ 08:00" before, "08:00까지" during. */
   when: string;
   during: boolean;
   /** The notice of the maintenance entry, for the "공식 공지" link. */
@@ -935,7 +951,6 @@ export type MaintenanceLine = {
  * starts within 3 Korean days. The end keeps its day when it is not the start's.
  */
 export function maintenanceLine(items: readonly ForecastItem[], now: Date): MaintenanceLine | null {
-  const year = seoulYear(now);
   for (const item of items) {
     if (item.kind !== 'maintenance' || item.state !== 'confirmed') continue;
     if (!item.startsAt || !item.endsAt || new Date(item.endsAt) <= now) continue;
@@ -943,13 +958,13 @@ export function maintenanceLine(items: readonly ForecastItem[], now: Date): Main
     if (!during && seoulDay(item.startsAt) - seoulDay(now) > MAINTENANCE_AHEAD_DAYS) continue;
     const end = sameDay(item.startsAt, item.endsAt)
       ? clock(item.endsAt)
-      : `${dayLabel(item.endsAt, year)} ${clock(item.endsAt)}`;
+      : `${dateText(item.endsAt, otherYear(item.startsAt, item.endsAt))} ${clock(item.endsAt)}`;
     const sourceUrl = item.sourceUrl ?? null;
     return during
       ? { head: '점검 중', when: `${end}까지`, during, sourceUrl }
       : {
           head: `점검 ${dDay(item.startsAt, now)}`,
-          when: `${dayLabel(item.startsAt, year)} ${clock(item.startsAt)} ~ ${end}`,
+          when: `${dateText(item.startsAt)} ${clock(item.startsAt)} ~ ${end}`,
           during,
           sourceUrl,
         };
@@ -1033,7 +1048,7 @@ export function mainStoryLines(
       name: mainStoryLabel(chapter),
       title: chapter.chapterTitle ?? null,
       original: mainStoryOriginal(chapter),
-      date: `${dayLabel(chapter.startsAt, seoulYear(now))} 업데이트`,
+      date: `${dateText(chapter.startsAt)} 업데이트`,
       ago: days > 0 ? `${days}일 전` : '오늘',
     };
   };

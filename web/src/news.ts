@@ -53,12 +53,6 @@ export const KIND_TAG = {
   update: { tone: 'info', glyph: 'up' },
 } as const;
 
-/** "12월 19일" from "2026-12-19". */
-export function newsDay(date: string): string {
-  const [, month, day] = date.split('-').map(Number);
-  return `${month}월 ${day}일`;
-}
-
 /** The files by path, newest date first; on the same date the later file name first. */
 export function sortNews(files: Record<string, NewsFile>): NewsEntry[] {
   return Object.entries(files)
