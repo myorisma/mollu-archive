@@ -808,15 +808,15 @@ for (const theme of THEMES) {
       expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
       expect.soft(await seriousViolations(page), `${what}: axe`).toEqual([]);
       await expectNamesOneLine(page, what);
-      // Two lines, base then costume, neither cut from 1280; under that the longest base name may
-      // end in "…" (whole in the title, checked above).
+      // Two lines, base then costume, neither cut at any width (90.4).
       const cut = await party.evaluate((root) =>
         [...root.querySelectorAll<HTMLElement>('.portrait-base, .portrait-costume')]
           .filter((line) => line.scrollWidth > line.clientWidth + 1)
           .map((line) => line.textContent),
       );
-      if (width >= 1280) expect.soft(cut, `${what}: no slot name cut`).toEqual([]);
-      // 4 + 2 at every width, all six the same size; one row from 52rem of content.
+      expect.soft(cut, `${what}: no slot name cut`).toEqual([]);
+      // All six the same size: two columns (2 + 2, then 2) under 28rem of content, 4 + 2 from
+      // there, one row from 52rem.
       const layout = await party.evaluate((root) => {
         const boxes = (role: string) =>
           [...root.querySelectorAll(`.ev-slots.is-${role} > li`)].map((li) =>
@@ -826,7 +826,9 @@ for (const theme of THEMES) {
         const specials = boxes('special');
         const all = [...strikers, ...specials];
         const content = (root.closest('.ev-page') as HTMLElement).clientWidth;
+        const columns = new Set(all.map((box) => Math.round(box.left))).size;
         return {
+          columns,
           strikersOneRow: strikers.every((box) => Math.abs(box.top - strikers[0].top) < 1),
           specialsOneRow: specials.every((box) => Math.abs(box.top - specials[0].top) < 1),
           sameSize: all.every(
@@ -834,17 +836,20 @@ for (const theme of THEMES) {
               Math.abs(box.width - all[0].width) < 1 && Math.abs(box.height - all[0].height) < 1,
           ),
           oneRow: Math.abs(strikers[0].top - specials[0].top) < 1,
+          narrow: content < 28 * 16,
           wide: content >= 52 * 16,
         };
       });
       expect.soft(layout, `${what}: slots`).toEqual({
-        strikersOneRow: true,
+        columns: layout.narrow ? 2 : layout.wide ? 6 : 4,
+        strikersOneRow: !layout.narrow,
         specialsOneRow: true,
         sameSize: true,
         oneRow: layout.wide,
+        narrow: layout.narrow,
         wide: layout.wide,
       });
-      if (width === 390 || width === 1280 || width === 1920)
+      if (width !== 1440)
         await bonus.screenshot({ path: test.info().outputPath(`party-${width}-${theme}.png`) });
     }
   });

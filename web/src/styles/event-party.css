@@ -33,8 +33,10 @@
   color: var(--link);
 }
 
-/* Six slots on 7rem tracks: 4 + 2, the specials under the strikers; from 52rem of content one row.
-   One grid (subgrid), so the special slots are the strikers' size at every width. */
+/* Six slots on 7rem tracks: 4 + 2, the specials under the strikers; from 52rem of content one row;
+   under 28rem two columns (2 + 2, then 2): a 4-column slot holds 「스나오오카미 시로코」 (93px at
+   2xs Bold) only from 436px of content. One grid (subgrid), so
+   the special slots are the strikers' size at every width. */
 .ev-party-slots {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 7rem));
@@ -64,6 +66,16 @@
 
 .ev-party-group.is-special {
   grid-column: span 2;
+}
+
+@container events (inline-size < 28rem) {
+  .ev-party-slots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ev-party-group.is-striker {
+    grid-column: span 2;
+  }
 }
 
 .ev-party-role,
