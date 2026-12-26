@@ -66,3 +66,48 @@ describe('the sidebar account place and the menu list cue', () => {
     ).toBe('thin');
   });
 });
+
+describe('the sidebar panel in forced colors', () => {
+  it('drops the drawn ground, light and dark, for the plain Canvas', () => {
+    const both = '.frame-side.panel, :root[data-theme="dark"] .frame-side.panel';
+    const rule = onlyRule(both, ['@media (width >= 64rem)', '@media (forced-colors: active)']);
+    expect([...rule]).toEqual([['background-image', 'none']]);
+  });
+});
+
+describe("the sidebar's current mark and edge in forced colors", () => {
+  const forced = ['@media (width >= 64rem)', '@media (forced-colors: active)'];
+  const item = '.frame-side.panel .frame-nav a[aria-current="page"]';
+  const head = '.frame-side.panel[data-collapsed] .frame-nav-group[data-current] > .frame-nav-head';
+
+  it("is the pressed toggle's Highlight plate, on the item and on the rail's group icon", () => {
+    expect([...onlyRule(`${item}, ${head}`, forced)]).toEqual([
+      ['forced-color-adjust', 'none'],
+      ['color', 'highlighttext'],
+    ]);
+    // Hovered too: the rail's hover grounds are more specific than the plain plate.
+    const plates = `${item}::before, ${head}::before, ${item}:hover::before, ${head}:hover::before`;
+    expect(onlyRule(plates, forced).get('background')).toBe('highlight');
+  });
+
+  it('keeps the beta tag and the badge CanvasText on Canvas', () => {
+    const rule = onlyRule(`${item} :is(.plate-tag, .nav-badge)`, forced);
+    expect([rule.get('background'), rule.get('color')]).toEqual(['canvas', 'canvastext']);
+  });
+
+  it("keeps the rail's name label CanvasText on Canvas", () => {
+    const at = '.frame-side.panel[data-collapsed]';
+    const labels = `${at} .frame-nav a[aria-current="page"] .frame-word, ${head} .frame-word`;
+    const rule = onlyRule(labels, forced);
+    expect([rule.get('background'), rule.get('color')]).toEqual(['canvas', 'canvastext']);
+  });
+
+  it('draws the edge the lost shadow drew, inside the width of the sidebar', () => {
+    expect([...onlyRule('.frame-side.panel', forced)]).toEqual([
+      ['border-inline-end', '1px solid canvastext'],
+    ]);
+    expect(onlyRule('.site-frame > .frame-side', [forced[0] ?? '']).get('box-sizing')).toBe(
+      'border-box',
+    );
+  });
+});

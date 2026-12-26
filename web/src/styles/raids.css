@@ -523,14 +523,16 @@
   height: 24px;
 }
 
-/* The boss page's 콘텐츠 toggle on a phone: as wide as its words, 12px beside each, not equal
-   columns. */
+/* The 콘텐츠 toggle on a phone, /raids' and the boss page's: as wide as its words, 12px beside each,
+   not equal columns. */
 @media (width < 40rem) {
+  .raid-filters .segments.is-plate,
   .raid-seasons .segments.is-plate {
     display: inline-flex;
     align-self: flex-start;
   }
 
+  .raid-filters .segments.is-plate > .segment,
   .raid-seasons .segments.is-plate > .segment {
     padding-inline: var(--space-3);
   }

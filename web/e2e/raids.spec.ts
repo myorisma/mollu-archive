@@ -351,3 +351,41 @@ test("the boss page's 콘텐츠 toggles keep 12px beside each word at 320, on on
     expect(word.right).toBeLessThanOrEqual(13);
   }
 });
+
+for (const width of [320, 390]) {
+  test(`the list's 콘텐츠 toggles keep 12px beside each word at ${width}, on one line`, async ({
+    page,
+  }) => {
+    await serve(page);
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/raids?content=total_assault');
+    const toggles = main(page).getByRole('group', { name: '콘텐츠' }).getByRole('button');
+    await expect(toggles).toHaveCount(2);
+    await page.evaluate(() => document.fonts.ready);
+    const words = await toggles.evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const range = document.createRange();
+        range.selectNodeContents(button);
+        const word = range.getBoundingClientRect();
+        const box = button.getBoundingClientRect();
+        return {
+          lines: range.getClientRects().length,
+          padding: [getComputedStyle(button).paddingLeft, getComputedStyle(button).paddingRight],
+          left: word.left - box.left,
+          right: box.right - word.right,
+        };
+      }),
+    );
+    for (const word of words) {
+      expect(word.lines).toBe(1);
+      expect(word.padding).toEqual(['12px', '12px']);
+      expect(word.left).toBeGreaterThanOrEqual(11.9);
+      expect(word.right).toBeGreaterThanOrEqual(11.9);
+    }
+    const sideways = await page.evaluate(() => {
+      window.scrollTo(9999, 0);
+      return window.scrollX;
+    });
+    expect(sideways).toBe(0);
+  });
+}

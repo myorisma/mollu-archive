@@ -171,6 +171,69 @@
       linear-gradient(to bottom, var(--panel-top), var(--panel-bottom));
   }
 
+  /*
+   * Forced colors keep a background image: the drawn ground goes, for the plain Canvas. The shadow
+   * and the current page's sky do not survive: a line for the edge (inside the border-box width),
+   * and the pressed toggle's Highlight for the current page, on its group's icon too in the rail.
+   * forced-color-adjust: none, so that the repaint leaves the Highlight.
+   */
+  @media (forced-colors: active) {
+    .frame-side.panel,
+    :root[data-theme="dark"] .frame-side.panel {
+      background-image: none;
+    }
+
+    .frame-side.panel {
+      border-inline-end: 1px solid CanvasText;
+    }
+
+    .frame-side.panel .frame-nav a[aria-current="page"],
+    .frame-side.panel[data-collapsed] .frame-nav-group[data-current] > .frame-nav-head {
+      forced-color-adjust: none;
+      color: HighlightText;
+    }
+
+    .frame-side.panel .frame-nav a[aria-current="page"]::before,
+    .frame-side.panel[data-collapsed] .frame-nav-group[data-current] > .frame-nav-head::before,
+    .frame-side.panel .frame-nav a[aria-current="page"]:hover::before,
+    .frame-side.panel[data-collapsed]
+      .frame-nav-group[data-current]
+      > .frame-nav-head:hover::before {
+      border-color: Highlight;
+      background: Highlight;
+      box-shadow: none;
+    }
+
+    .frame-side.panel .frame-nav a[aria-current="page"] .frame-nav-icon,
+    .frame-side.panel[data-collapsed]
+      .frame-nav-group[data-current]
+      > .frame-nav-head
+      .frame-nav-icon {
+      color: HighlightText;
+    }
+
+    /* The focus ring would keep the theme's color under none. */
+    .frame-side.panel .frame-nav a[aria-current="page"]:focus-visible,
+    .frame-side.panel .frame-nav a[aria-current="page"]:focus-visible::before,
+    .frame-side.panel[data-collapsed]
+      .frame-nav-group[data-current]
+      > .frame-nav-head:focus-visible {
+      outline-color: CanvasText;
+    }
+
+    .frame-side.panel .frame-nav a[aria-current="page"] :is(.plate-tag, .nav-badge) {
+      background: Canvas;
+      color: CanvasText;
+    }
+
+    /* The rail's name label, under none with its row: the colors of every other label. */
+    .frame-side.panel[data-collapsed] .frame-nav a[aria-current="page"] .frame-word,
+    .frame-side.panel[data-collapsed] .frame-nav-group[data-current] > .frame-nav-head .frame-word {
+      background: Canvas;
+      color: CanvasText;
+    }
+  }
+
   .frame-side.panel .frame-foot {
     background: var(--panel-foot);
     box-shadow: 0 -1px 0 var(--panel-foot-line);
