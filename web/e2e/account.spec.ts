@@ -309,7 +309,7 @@ test('the admin signs up while sign-up is closed, renames, logs out and logs in 
 
     // What is pressed here is 44px high or more (V14).
     const targets = [
-      ["the name's ✎", page.getByRole('button', { name: '닉네임 수정' })],
+      ['the name field', page.getByRole('textbox', { name: '닉네임' })],
       ["the page's logout", page.getByRole('main').getByRole('button', { name: '로그아웃' })],
     ] as const;
     for (const [what, target] of targets) {
@@ -321,12 +321,10 @@ test('the admin signs up while sign-up is closed, renames, logs out and logs in 
     const patch = page.waitForRequest(
       (request) => request.method() === 'PATCH' && new URL(request.url()).pathname === '/api/v1/me',
     );
-    // The ✎ swaps the name for the field, its text selected (direction.md 5.10b "Inline edit").
-    await page.getByRole('button', { name: '닉네임 수정' }).click();
+    // 기본 정보's always-open name field (direction.md 97.2).
     const field = page.getByRole('textbox', { name: '닉네임' });
-    await expect(field).toBeFocused();
     await field.fill(NEW_ADMIN_NAME);
-    // A text action on the field's line, never off (direction.md 51.3, 51.4).
+    // A text action inside the field once it changed, never off (direction.md 51.3, 51.4, 97.2).
     const rename = page.getByRole('button', { name: '저장' });
     await expect(rename).toHaveClass('text-action');
     await expect(rename).not.toHaveAttribute('aria-disabled');
@@ -336,7 +334,7 @@ test('the admin signs up while sign-up is closed, renames, logs out and logs in 
     await rename.click();
     // The result is a toast at the top (direction.md 65.4); the pointer over it holds it.
     const done = page.locator('.toast', { hasText: '닉네임을 수정했습니다.' });
-    await expect(page.getByRole('button', { name: '닉네임 수정' })).toBeFocused();
+    await expect(field).toBeFocused();
     await expect(done).toBeVisible();
     await done.hover();
     // It slides in from the top; for those who asked for less motion it only fades (V15).
@@ -518,17 +516,16 @@ test('a member with a 16-letter name fits a 320px wide screen', async ({ page })
   await page.goto('/me');
   await expect(cardName(page)).toHaveText(`${LONG_NAME} 선생님`);
   // The name fits its card at 320 too (direction.md 5.10b "Name fit"): e2e/account-name.spec.ts
-  // measures every long name; here the field opened in its place, with another name as long.
-  await page.getByRole('button', { name: '닉네임 수정' }).click();
+  // measures every long name; here 기본 정보's name field (97.2) with another name as long.
   const otherLongName = '다른'.repeat(8);
   expect([...otherLongName].length).toBe(16);
   await page.getByRole('textbox', { name: '닉네임' }).fill(otherLongName);
-  // 저장 and 취소 stay on the field's line, never off (direction.md 5.10b, 51.4).
+  // 저장 stays inside the field, never off (direction.md 51.4, 97.2).
   const send = page.getByRole('button', { name: '저장' });
   await expect(send).not.toHaveAttribute('aria-disabled');
   const fieldBox = await page.getByRole('textbox', { name: '닉네임' }).boundingBox();
-  const cancelBox = await page.getByRole('button', { name: '취소' }).boundingBox();
-  expect(Math.abs((cancelBox?.y ?? 0) - (fieldBox?.y ?? 0)), '취소 on the line').toBeLessThan(8);
+  const sendBox = await send.boundingBox();
+  expect(Math.abs((sendBox?.y ?? 0) - (fieldBox?.y ?? 0)), '저장 on the line').toBeLessThan(8);
   widths = await widthsOf(page);
   expect(widths.scrollWidth, 'my info with the name field').toBeLessThanOrEqual(widths.pageWidth);
   await page.keyboard.press('Escape');

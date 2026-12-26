@@ -120,7 +120,7 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
       // The editor's phone cards, a quarter of their board's own width (never zoomed; F9).
       '.party-setup :where(.fgroup, .fcard, .fcard-empty) --fc-w: clamp(3.75rem, calc((100cqi - 38px) / 4), 5.9rem)',
       // The 명함's name, a share of its card's content box (direction.md 5.10b "Name fit").
-      '.namecard-name font-size: min(var(--size-lg), (100cqi - 32px) / 17)',
+      '.namecard-name font-size: min(var(--size-lg), 100cqi / 17)',
       // The home's hero, shares of the home's content width (direction.md 62.2).
       '.home-hero-name font-size: clamp(1.25rem, 2.2cqi, 2rem)',
       '.home-hero-left font-size: clamp(1.25rem, 2cqi, 1.75rem)',

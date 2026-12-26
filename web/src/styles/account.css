@@ -234,14 +234,203 @@
   margin-block: var(--space-2) 0;
 }
 
-/* 내 정보 is one column up to 40rem (direction.md 5.10b): the 명함, then 로그인 방법, 24px apart,
-   then 회원 탈퇴 on the ground. */
+/*
+ * 내 정보, the A form (direction.md 97.2). Under 80rem one column of 40rem: the 명함 card with
+ * 기본 정보 inside it under a dotted line, 인증 및 보안 a card of its own 24px under it, and the
+ * 계정 row on the ground. From 80rem one surface card of at most 64rem: the 명함 in a 22rem cell
+ * at the left, the settings in one column of at most 40rem at the right, parted by 24px, a rule
+ * and 24px.
+ */
 .me {
   max-width: 40rem;
 }
 
-.me > section + section {
+.me-namecard {
+  --surface-pad-x: 24px;
+
+  overflow: hidden;
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--radius-surface);
+  background: var(--surface);
+  box-shadow: var(--shadow-surface);
+}
+
+@media (width < 40rem) {
+  .me-namecard {
+    --surface-pad-x: var(--space-4);
+  }
+}
+
+.me-security {
   margin-top: var(--space-5);
+}
+
+/* 기본 정보 inside the 명함: 2px dotted over the fields, no heading shown (design's phone form). */
+.me-basic {
+  display: grid;
+  row-gap: var(--control-stack-gap);
+  margin: 0 var(--surface-pad-x);
+  padding: var(--space-3) 0 calc(var(--space-4) - var(--plate-inset));
+  border-top: 2px dotted var(--line);
+}
+
+.me-basic > h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A field of 기본 정보: the xs Bold label above it, beside it from 64rem (97.2). */
+.me-field {
+  display: grid;
+  margin: 0;
+}
+
+.me-field > label {
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.me-field-plate.ig-field {
+  max-width: 22rem;
+}
+
+.me-field-plate.is-code > .ig-field-input {
+  letter-spacing: 0.06em;
+}
+
+.me-field-plate.is-code > .ig-field-input::placeholder {
+  letter-spacing: normal;
+}
+
+/* The copy icon inside the plate, which stays light in dark: fixed colours, as the 지우기 ×. */
+.ig-field > .copy-button {
+  margin-inline-end: -10px;
+  color: var(--sub-ink);
+}
+
+.ig-field > .copy-button:hover > .copy-face {
+  background: rgb(45 70 100 / 0.08);
+}
+
+.ig-field > .copy-button:focus-visible {
+  outline: none;
+}
+
+.ig-field > .copy-button:focus-visible > .copy-face {
+  box-shadow: inset 0 0 0 2px #0b6fd6;
+}
+
+@media (width >= 64rem) {
+  .me-field {
+    grid-template-columns: 6rem minmax(0, 1fr);
+    column-gap: var(--space-4);
+    align-items: center;
+  }
+
+  .me-field > :not(label) {
+    grid-column: 2;
+  }
+}
+
+/* The 계정 row: the join date, 로그아웃, and 회원 탈퇴 (or the admin's reason) at the far end. */
+.me-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-3);
+  margin-top: var(--space-3);
+  padding-inline: var(--space-4);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.me-account > .me-leave {
+  margin-inline-start: auto;
+}
+
+.me-account > span.me-leave:has(> .quiet-action) {
+  margin-inline-end: -8px;
+}
+
+@media (width >= 80rem) {
+  .me {
+    max-width: 64rem;
+  }
+
+  .me-card {
+    display: grid;
+    grid-template-columns: 22rem minmax(0, 1fr);
+    column-gap: var(--space-6);
+    align-items: start;
+    padding: var(--space-5);
+    border: 1px solid var(--surface-edge);
+    border-radius: var(--radius-surface);
+    background: var(--surface);
+    box-shadow: var(--shadow-surface);
+  }
+
+  /* The wrapper leaves the layout: the 명함 and 기본 정보 become the card's own cells. */
+  .me-namecard {
+    display: contents;
+  }
+
+  /* The 명함 stays its own object, a ring like a card's, not raised again inside the surface. */
+  .me-card .namecard {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    overflow: hidden;
+    border: 1px solid var(--surface-edge);
+    border-radius: var(--radius-m);
+    box-shadow: var(--shadow-surface);
+  }
+
+  .me-card > :not(.me-namecard),
+  .me-basic {
+    grid-column: 2;
+    max-width: 40rem;
+  }
+
+  .me-basic {
+    grid-row: 1;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .me-basic > h2 {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    margin: 0 0 var(--space-3);
+  }
+
+  .me-card > .me-security {
+    grid-row: 2;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .me-card > .me-account {
+    grid-row: 3;
+    padding-inline: 0;
+  }
+
+  .me-card > :is(.me-security, .me-account) {
+    margin-top: var(--space-5);
+    padding-top: var(--space-5);
+    border-top: 1px solid var(--line);
+  }
 }
 
 /* A small text action (로그아웃, 회원 탈퇴; 5.10b): xs Medium muted, a 44px target, 8px sides. */
@@ -271,23 +460,11 @@
   outline-offset: 0;
 }
 
-.me-leave {
-  margin: var(--space-3) 0 0;
-}
-
-p.hint.me-leave {
-  padding-inline: 8px;
-}
-
 /*
- * The 명함 (direction.md 5.10b "The 명함 restructure"): a raised surface whose 112px cover band
- * (the background; the default 맑은 하늘) runs to its edges, the 당번's face pulled up over the
- * band's edge, the name line, the 대표 대사, the codes and the foot.
+ * The 명함 (direction.md 5.10b "The 명함 restructure", 97.2): a 112px cover band (the background;
+ * the default 맑은 하늘) run to its edges, the 당번's face pulled up over the band's edge, the name
+ * line and the 대표 대사. Its card is .me-namecard under 80rem, its own ring from 80rem.
  */
-.surface.namecard {
-  overflow: hidden;
-  padding: 0;
-}
 
 .namecard-cover {
   position: relative;
@@ -339,7 +516,7 @@ p.hint.me-leave {
 }
 
 /*
- * 명함 꾸미기 (5.10b): the pill is 36px of look inside a 44px target, at the band's top left at
+ * 명함 꾸미기 (5.10b): a 36px rounded rectangle (8px, rules §3: no pill) inside a 44px target, at the band's top left at
  * every width and background. The same colours
  * in both themes, so it reads on every background.
  */
@@ -364,7 +541,7 @@ p.hint.me-leave {
   box-sizing: border-box;
   height: 36px;
   padding: 0 14px;
-  border-radius: 18px;
+  border-radius: var(--radius-m);
   background: rgb(255 255 255 / 0.82);
   color: #2d4664;
   font-size: 13px;
@@ -472,9 +649,10 @@ p.hint.me-leave {
   outline-offset: 2px;
 }
 
+/* 24px under the 명함's line (97.2, the user's "프로필 영역 아래 여백"): the 대표 대사, or the name. */
 .namecard-body {
   container-type: inline-size;
-  padding: 0 var(--surface-pad-x);
+  padding: 0 var(--surface-pad-x) var(--space-5);
 }
 
 @media (width < 22.5rem) {
@@ -556,20 +734,16 @@ p.hint.me-leave {
 }
 
 /* The name line (5.10b "Name fit"): the size follows the card's width so the longest 16-letter
-   name stays on one line beside its ✎, which takes 32px (its 44px target hangs 12px out). */
-.namecard-name-line {
-  margin-top: var(--space-3);
-}
-
+   name stays on one line; the name is edited in 기본 정보 (97.2), so no ✎ beside it. */
 .namecard-name-row {
   display: flex;
   align-items: center;
-  margin: 0;
+  margin: var(--space-3) 0 0;
 }
 
 .namecard-name {
   min-width: 0;
-  font-size: min(var(--size-lg), (100cqi - 32px) / 17);
+  font-size: min(var(--size-lg), 100cqi / 17);
   white-space: nowrap;
 }
 
@@ -614,10 +788,6 @@ p.hint.me-leave {
   outline-offset: 0;
 }
 
-.namecard-name-row > .edit-button {
-  margin-inline-end: -12px;
-}
-
 /* The field of an inline edit and its 저장 and 취소 on one line, down to 320px. */
 .inline-form {
   display: flex;
@@ -658,94 +828,6 @@ p.hint.me-leave {
   margin-top: var(--space-1);
   color: var(--ink-muted);
   font-size: var(--size-xs);
-}
-
-/* The codes: two columns from 40rem, one below, 20px under the name line or the 대표 대사 (65.3). */
-.namecard-codes {
-  display: grid;
-  gap: var(--space-3) var(--space-5);
-  margin-top: 20px;
-}
-
-@media (width >= 40rem) {
-  .namecard-codes {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
-.namecard-code {
-  min-width: 0;
-}
-
-.namecard-code .namecard-code-label {
-  display: flex;
-  align-items: center;
-  min-height: 2.75rem;
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-  font-weight: 700;
-}
-
-.namecard-code.field > .namecard-code-label {
-  min-height: 0;
-}
-
-/*
- * An empty or opened code (65.1): a field of the input family, at most 22rem, with "저장" inside its
- * end once the value differs from the saved one (the field keeps 7rem for it, as wide as "저장하는 중").
- */
-.code-field {
-  position: relative;
-  max-width: 22rem;
-}
-
-.field .code-field > input {
-  max-width: none;
-  padding-inline-end: 7rem;
-  letter-spacing: 0.06em;
-}
-
-.field .code-field > input::placeholder {
-  letter-spacing: normal;
-}
-
-.code-field > .text-action {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: 0;
-  padding-inline: 12px;
-}
-
-.namecard-code-value {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--space-1);
-}
-
-.namecard-code-text {
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.06em;
-}
-
-/* The foot (65.3): a --field band across the card's bottom, inside its rounded corners. */
-.namecard-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin: 20px 0 0;
-  padding: 12px 20px;
-  background: var(--field);
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-}
-
-/* 로그아웃 keeps its 44px target inside the band's padding. */
-.namecard-foot > .quiet-action {
-  margin-block: -12px;
-  margin-inline-end: -8px;
 }
 
 .passkey-name-line,

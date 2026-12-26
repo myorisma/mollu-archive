@@ -25,10 +25,12 @@ import {
   unlinkProvider,
   withdraw,
 } from '../api';
+import { BasicInfo } from '../components/BasicInfo';
 import { Dialog } from '../components/Dialog';
 import { useGameButton } from '../components/GameButton';
 import { VisitorGuide } from '../components/Guards';
 import { DiscordMark, GoogleMark } from '../components/LoginMarks';
+import { LogoutButton } from '../components/LogoutButton';
 import { Namecard } from '../components/Namecard';
 import { PasskeySection } from '../components/PasskeySection';
 import { SuspensionNotice } from '../components/SuspensionNotice';
@@ -42,10 +44,13 @@ import { useArrivalFocus } from '../useArrivalFocus';
 /** The social rows, in the login popup's button order (direction.md 5.10b). */
 const SOCIAL: readonly Provider[] = ['google', 'discord'];
 
+/** The service is for the Korean players: the join date is the date in Korea. */
+const joinDate = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long', timeZone: 'Asia/Seoul' });
+
 /**
- * `/me`, 내 정보: the account settings of spec 7 (step 13; direction.md 5.10b "The 명함
- * restructure", 51.3, 65). One column: the 명함 (the member's own card, with 로그아웃 at its foot),
- * 인증 및 보안 (연결된 계정 and 패스키), and 회원 탈퇴 as small text under them.
+ * `/me`, 내 정보: the account settings of spec 7 (step 13; direction.md 5.10b, 65, 97). The A form:
+ * the 명함, 기본 정보 (닉네임 and the codes), 인증 및 보안 (연결된 계정 and 패스키), and the 계정
+ * row (the join date, 로그아웃, 회원 탈퇴).
  */
 export function MePage() {
   const { account } = useAccount();
@@ -77,9 +82,22 @@ function MemberInfo({ me }: { me: Me }) {
         내 정보
       </h1>
       <SuspensionNotice />
-      <Namecard me={me} />
-      <SignInSecurity me={me} />
-      <Leave me={me} />
+      {/* The A form (direction.md 97.2): one card from 80rem, the 명함 left and the settings right;
+          under it one column, 기본 정보 inside the 명함 and 인증 및 보안 a card of its own. */}
+      <div className="me-card">
+        <div className="me-namecard">
+          <Namecard me={me} />
+          <BasicInfo me={me} />
+        </div>
+        <SignInSecurity me={me} />
+        <div className="me-account">
+          <span>
+            <time dateTime={me.joinedAt}>{joinDate.format(new Date(me.joinedAt))}</time> 가입
+          </span>
+          <LogoutButton className="quiet-action" />
+          <Leave me={me} />
+        </div>
+      </div>
     </div>
   );
 }
@@ -252,7 +270,7 @@ function SignInSecurity({ me }: { me: Me }) {
   const guideBoth = lone !== undefined && isOn(otherProvider(lone));
 
   return (
-    <section aria-labelledby={titleId} className="surface">
+    <section aria-labelledby={titleId} className="surface me-security">
       <h2 id={titleId}>인증 및 보안</h2>
       <section aria-labelledby={accountsId} className="me-area">
         <div className="me-area-head">
@@ -410,30 +428,29 @@ function UnlinkDialog({
 }
 
 /**
- * 회원 탈퇴 (spec 6.6, direction.md 5.10b): a small text action on the ground under the last
- * surface, danger colours only under the pointer and the focus; the admin gets the reason instead.
+ * 회원 탈퇴 (spec 6.6, direction.md 5.10b, 97.2): a small text action at the 계정 row's far end,
+ * danger colours only under the pointer and the focus; the admin gets the reason instead.
  */
 function Leave({ me }: { me: Me }) {
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
 
-  if (me.role === 'admin') return <p className="hint me-leave">{ADMIN_CANNOT_WITHDRAW_LINE}</p>;
+  if (me.role === 'admin')
+    return <span className="hint me-leave">{ADMIN_CANNOT_WITHDRAW_LINE}</span>;
   return (
-    <>
-      <p className="me-leave">
-        <button
-          ref={opener}
-          type="button"
-          className="quiet-action text-action-danger"
-          aria-haspopup="dialog"
-          onClick={() => setOpen(true)}
-        >
-          회원 탈퇴
-        </button>
-      </p>
+    <span className="me-leave">
+      <button
+        ref={opener}
+        type="button"
+        className="quiet-action text-action-danger"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        회원 탈퇴
+      </button>
       {open && (
         <WithdrawDialog leave={withdraw} onClose={() => setOpen(false)} returnFocus={opener} />
       )}
-    </>
+    </span>
   );
 }

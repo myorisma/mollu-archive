@@ -62,9 +62,19 @@ function serveMember(
   });
 }
 
-/** The 명함 (direction.md 5.10b). */
+/** The 명함 (direction.md 5.10b, 97.2). */
 function card(): HTMLElement {
   return screen.getByRole('region', { name: '명함' });
+}
+
+/** 기본 정보: 닉네임 and the two codes (direction.md 97.2). */
+function basic(): HTMLElement {
+  return screen.getByRole('region', { name: '기본 정보' });
+}
+
+/** The 계정 row: the join date, 로그아웃 and 회원 탈퇴 (direction.md 97.2). */
+function accountRow(): HTMLElement {
+  return document.querySelector('.me-account') as HTMLElement;
 }
 
 async function openCard() {
@@ -78,10 +88,10 @@ function pencil(name: string): HTMLButtonElement {
 }
 
 function field(name: string): HTMLInputElement {
-  return within(card()).getByRole('textbox', { name }) as HTMLInputElement;
+  return within(basic()).getByRole('textbox', { name }) as HTMLInputElement;
 }
 
-const save = () => within(card()).getByRole('button', { name: /^저장/ }) as HTMLButtonElement;
+const save = () => within(basic()).getByRole('button', { name: /^저장/ }) as HTMLButtonElement;
 
 /** The sidebar, whose foot holds the account row (direction.md 31.1). */
 function accountPlace(): HTMLElement {
@@ -95,24 +105,71 @@ async function landedHome() {
   expect(screen.queryByText('로그인하면 볼 수 있는 페이지예요')).toBeNull();
 }
 
-describe('MePage', () => {
-  it('shows the 명함: the name line, no role, the join date and 로그아웃 at the foot', async () => {
+describe('MePage, the A form (direction.md 97.2)', () => {
+  it('is one card: the 명함 and 기본 정보 together, then 인증 및 보안, then the 계정 row', async () => {
+    serveMember(member());
+    await openCard();
+
+    const one = document.querySelector('.me-card') as HTMLElement;
+    expect(one).not.toBeNull();
+    // The 명함 and 기본 정보 share a wrapper: one card under 80rem, two cells from 80rem.
+    const pair = one.querySelector(':scope > .me-namecard') as HTMLElement;
+    expect([...pair.children]).toEqual([card(), basic()]);
+    const security = screen.getByRole('region', { name: '인증 및 보안' });
+    expect([...one.children]).toEqual([pair, security, accountRow()]);
+    // 기본 정보 in this order, each an always-open field.
+    expect(
+      within(basic())
+        .getAllByRole('textbox')
+        .map((input) => (input as HTMLInputElement).labels?.[0]?.textContent),
+    ).toEqual(['닉네임', '친구 코드', '회원 코드']);
+    expect(basic().querySelectorAll('.ig-field')).toHaveLength(3);
+    // The settings carry no card frame of their own inside the one card.
+    expect(basic().closest('.surface')).toBeNull();
+  });
+
+  it('shows the 명함: the name with no ✎, no role, and 명함 꾸미기 on the band', async () => {
     serveMember(member());
     await openCard();
 
     expect(card().querySelector('.namecard-name')?.textContent).toBe('테스트선생 선생님');
+    expect(within(card()).queryByRole('button', { name: '닉네임 수정' })).toBeNull();
     expect(card().textContent).not.toContain('역할');
-    const foot = card().querySelector('.namecard-foot') as HTMLElement;
-    // 01:00 UTC is 10:00 in Korea, the same day.
-    expect(foot.textContent).toContain('2026년 11월 27일 가입');
-    expect(within(foot).getByRole('button', { name: '로그아웃' }).className).toBe('quiet-action');
+    expect(card().querySelector('.namecard-cover .namecard-decorate')).not.toBeNull();
+    // The join date and 로그아웃 left the 명함 for the 계정 row.
+    expect(card().querySelector('.namecard-foot')).toBeNull();
     // No 당번 yet: the empty tile and "당번 학생 선택".
     expect(card().querySelector('.namecard-face.is-empty')?.textContent).toBe('+');
     expect(pencil('당번 학생 선택')).toBeTruthy();
-    // No codes yet: each is an inline field with its format as the placeholder (65.1).
+  });
+
+  it('opens 기본 정보 as fields: the name filled, the empty codes with their format', async () => {
+    serveMember(member());
+    await openCard();
+
+    expect(field('닉네임').value).toBe('테스트선생');
+    const hint = document.getElementById(field('닉네임').getAttribute('aria-describedby') ?? '');
+    expect(hint?.textContent).toBe(
+      '화면에는 "이름 선생님"으로 보입니다. 앞뒤 공백을 뺀 1~16자입니다. (5/16자)',
+    );
     expect(field('친구 코드').placeholder).toBe('영문 8자');
     expect(field('회원 코드').placeholder).toBe('영문·숫자 13자');
-    expect(within(card()).queryByRole('button', { name: '저장' })).toBeNull();
+    expect(within(basic()).queryByRole('button', { name: '저장' })).toBeNull();
+  });
+
+  it('puts the join date, 로그아웃 and 회원 탈퇴 in the 계정 row', async () => {
+    serveMember(member());
+    await openCard();
+
+    const row = accountRow();
+    // 01:00 UTC is 10:00 in Korea, the same day.
+    expect(row.textContent).toContain('2026년 11월 27일 가입');
+    expect(within(row).getByRole('button', { name: '로그아웃' }).className).toBe('quiet-action');
+    const leave = within(row).getByRole('button', { name: '회원 탈퇴' });
+    expect(leave.classList).toContain('text-action-danger');
+    // 회원 탈퇴 last, at the row's far end.
+    expect(row.lastElementChild?.contains(leave)).toBe(true);
+    expect(screen.queryByRole('heading', { name: '계정' })).toBeNull();
   });
 
   it('gives the join date as the date in Korea', async () => {
@@ -120,45 +177,31 @@ describe('MePage', () => {
     serveMember(member({ joinedAt: '2026-11-26T15:30:00Z' }));
     await openCard();
 
-    expect(card().textContent).toContain('2026년 11월 27일 가입');
+    expect(accountRow().textContent).toContain('2026년 11월 27일 가입');
   });
 
-  it('draws 회원 탈퇴 as small text on the ground, and the admin gets the reason instead', async () => {
-    serveMember(member());
-    await openCard();
-    const leave = within(screen.getByRole('main')).getByRole('button', { name: '회원 탈퇴' });
-    expect(leave.classList).toContain('text-action-danger');
-    expect(leave.closest('.surface')).toBeNull();
-    expect(screen.queryByRole('heading', { name: '계정' })).toBeNull();
-    cleanup();
-
+  it('gives the admin the reason in place of 회원 탈퇴, in the 계정 row', async () => {
     serveMember(member({ role: 'admin' }));
     await openCard();
     expect(screen.queryByRole('button', { name: '회원 탈퇴' })).toBeNull();
-    expect(screen.getByText('관리자 계정은 탈퇴할 수 없습니다.')).toBeTruthy();
+    expect(within(accountRow()).getByText('관리자 계정은 탈퇴할 수 없습니다.')).toBeTruthy();
   });
 
-  it('renames in place with the CSRF token, and gives the focus back to the ✎', async () => {
+  it('renames from its field with the CSRF token, the focus staying in the field', async () => {
     const server = serveMember(member());
     await openCard();
 
-    fireEvent.click(pencil('닉네임 수정'));
-    await act(() => settle());
     const name = field('닉네임');
-    expect(document.activeElement).toBe(name);
-    expect([name.selectionStart, name.selectionEnd]).toEqual([0, 5]);
-    const hint = document.getElementById(name.getAttribute('aria-describedby') ?? '');
-    expect(hint?.textContent).toBe(
-      '화면에는 "이름 선생님"으로 보입니다. 앞뒤 공백을 뺀 1~16자입니다. (5/16자)',
-    );
-
     fireEvent.change(name, { target: { value: '  새이름 ' } });
+    expect(save()).toBeTruthy();
     fireEvent.click(save());
     await act(() => settle());
 
     expect(doneToast()).toBe('닉네임을 수정했습니다.');
     expect(card().querySelector('.namecard-name')?.textContent).toBe('새이름 선생님');
-    expect(document.activeElement).toBe(pencil('닉네임 수정'));
+    expect(field('닉네임').value).toBe('새이름');
+    expect(document.activeElement).toBe(field('닉네임'));
+    expect(within(basic()).queryByRole('button', { name: '저장' })).toBeNull();
     // The account place shows the new name at once.
     expect(within(accountPlace()).getByText('새이름 선생님')).toBeTruthy();
 
@@ -172,7 +215,6 @@ describe('MePage', () => {
     const held = heldAnswer();
     const server = serveMember(member(), held.answer);
     await openCard();
-    fireEvent.click(pencil('닉네임 수정'));
     fireEvent.change(field('닉네임'), { target: { value: '새이름' } });
 
     const send = save();
@@ -192,59 +234,55 @@ describe('MePage', () => {
   it('sends nothing for an empty name or one too long, and keeps the field with the reason', async () => {
     const server = serveMember(member());
     await openCard();
-    fireEvent.click(pencil('닉네임 수정'));
 
     for (const value of ['', '가'.repeat(17)]) {
       fireEvent.change(field('닉네임'), { target: { value } });
       fireEvent.click(save());
       await act(() => settle());
-      const reason = within(card()).getByRole('alert');
+      const reason = within(basic()).getByRole('alert');
       expect(reason.textContent).toBe('앞뒤 공백을 뺀 1~16자로 입력해 주세요.');
       expect(field('닉네임').getAttribute('aria-describedby')).toContain(reason.id);
       expect(document.activeElement).toBe(field('닉네임'));
     }
     expect(server.requests()).not.toContain('PATCH /api/v1/me');
 
-    // The same name closes the field without a request.
+    // The same name puts the saved one back without a request.
     fireEvent.change(field('닉네임'), { target: { value: ' 테스트선생 ' } });
-    fireEvent.click(save());
+    fireEvent.submit(field('닉네임').closest('form') as HTMLFormElement);
     await act(() => settle());
-    expect(within(card()).queryByRole('textbox', { name: '닉네임' })).toBeNull();
+    expect(field('닉네임').value).toBe('테스트선생');
+    expect(within(basic()).queryByRole('button', { name: '저장' })).toBeNull();
     expect(server.requests()).not.toContain('PATCH /api/v1/me');
 
     // 16 Hangul syllables as 32 jamo (NFD): the server counts them after NFC.
-    fireEvent.click(pencil('닉네임 수정'));
     fireEvent.change(field('닉네임'), { target: { value: '가'.normalize('NFD').repeat(16) } });
     fireEvent.click(save());
     expect(server.requests()).toContain('PATCH /api/v1/me');
   });
 
-  it('cancels with 취소 and Escape, the focus back on the ✎', async () => {
+  it('puts the saved name back with Escape', async () => {
     serveMember(member());
     await openCard();
 
-    fireEvent.click(pencil('닉네임 수정'));
-    fireEvent.click(within(card()).getByRole('button', { name: '취소' }));
-    await act(() => settle());
-    expect(within(card()).queryByRole('textbox', { name: '닉네임' })).toBeNull();
-    expect(document.activeElement).toBe(pencil('닉네임 수정'));
-
-    fireEvent.click(pencil('닉네임 수정'));
+    fireEvent.change(field('닉네임'), { target: { value: '다른이름' } });
+    expect(
+      document.getElementById(
+        (field('닉네임').getAttribute('aria-describedby') ?? '').split(' ').at(-1) ?? '',
+      )?.textContent,
+    ).toBe('Enter로 저장 · Esc로 취소');
     fireEvent.keyDown(field('닉네임'), { key: 'Escape' });
-    await act(() => settle());
-    expect(within(card()).queryByRole('textbox', { name: '닉네임' })).toBeNull();
-    expect(document.activeElement).toBe(pencil('닉네임 수정'));
+    expect(field('닉네임').value).toBe('테스트선생');
+    expect(within(basic()).queryByRole('button', { name: '저장' })).toBeNull();
   });
 
   it("shows the server's reason when the name is refused, and keeps the old one", async () => {
     serveMember(member(), () => problem(400, 'invalidDisplayName'));
     await openCard();
-    fireEvent.click(pencil('닉네임 수정'));
     fireEvent.change(field('닉네임'), { target: { value: 'admin' } });
     fireEvent.click(save());
     await act(() => settle());
 
-    expect(within(card()).getByRole('alert').textContent).toMatch(/쓸 수 없는 닉네임입니다/);
+    expect(within(basic()).getByRole('alert').textContent).toMatch(/쓸 수 없는 닉네임입니다/);
     expect(field('닉네임').value).toBe('admin');
     expect(within(accountPlace()).getByText('테스트선생 선생님')).toBeTruthy();
   });
@@ -252,7 +290,6 @@ describe('MePage', () => {
   it('goes home with the login notice when the session ended meanwhile', async () => {
     serveMember(member(), notLoggedIn);
     await openCard();
-    fireEvent.click(pencil('닉네임 수정'));
     fireEvent.change(field('닉네임'), { target: { value: '새이름' } });
     fireEvent.click(save());
 
@@ -267,11 +304,11 @@ describe('MePage', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
-  it('logs out from the foot', async () => {
+  it('logs out from the 계정 row', async () => {
     const server = serveMember(member());
     await openCard();
 
-    fireEvent.click(within(card()).getByRole('button', { name: '로그아웃' }));
+    fireEvent.click(within(accountRow()).getByRole('button', { name: '로그아웃' }));
 
     await landedHome();
     // Logging out is no surprise: no alert.
@@ -283,10 +320,9 @@ describe('MePage', () => {
     const held = heldAnswer();
     serveMember(member(), held.answer);
     await openCard();
-    fireEvent.click(pencil('닉네임 수정'));
     fireEvent.change(field('닉네임'), { target: { value: '새이름' } });
     fireEvent.click(save());
-    fireEvent.click(within(card()).getByRole('button', { name: '로그아웃' }));
+    fireEvent.click(within(accountRow()).getByRole('button', { name: '로그아웃' }));
     await landedHome();
 
     await act(async () => {
@@ -307,7 +343,7 @@ describe('MePage', () => {
   });
 });
 
-describe('the 명함 codes', () => {
+describe('the codes in 기본 정보', () => {
   it('turns letters uppercase as typed, keeping the caret, and saves the code', async () => {
     const server = serveMember(member(), () => Response.json(member({ friendCode: 'ABCDEFGH' })));
     await openCard();
@@ -332,8 +368,10 @@ describe('the 명함 codes', () => {
       friendCode: 'ABXDEFGH',
     });
     expect(doneToast()).toBe('친구 코드를 수정했습니다.');
-    expect(card().querySelector('.namecard-code-text')?.textContent).toBe('ABCDEFGH');
-    expect(document.activeElement).toBe(pencil('친구 코드 수정'));
+    // Saved: the field shows the stored code, and the copy icon takes 저장's place.
+    expect(field('친구 코드').value).toBe('ABCDEFGH');
+    expect(document.activeElement).toBe(field('친구 코드'));
+    expect(within(basic()).getByRole('button', { name: '친구 코드 복사' })).toBeTruthy();
   });
 
   it('shows 저장 and the keys once the value differs, and Escape puts the saved value back', async () => {
@@ -343,24 +381,24 @@ describe('the 명함 codes', () => {
     // Empty: typing shows 저장 inside the field and the hint; Escape empties it again.
     const friend = field('친구 코드');
     fireEvent.change(friend, { target: { value: 'ABC' } });
-    expect(save()).toBeTruthy();
+    expect(save().closest('.ig-field')).toBe(friend.closest('.ig-field'));
     const hint = document.getElementById(friend.getAttribute('aria-describedby') ?? '');
     expect(hint?.textContent).toBe('Enter로 저장 · Esc로 취소');
     fireEvent.keyDown(friend, { key: 'Escape' });
     expect(friend.value).toBe('');
-    expect(within(card()).queryByRole('button', { name: '저장' })).toBeNull();
+    expect(within(basic()).queryByRole('button', { name: '저장' })).toBeNull();
 
-    // Set: the ✎ turns it into the same field, filled and selected, with no 저장 until it changes.
-    fireEvent.click(pencil('회원 코드 수정'));
-    await act(() => settle());
+    // Set: the field holds the code with its copy icon, 저장 in its place once it changes.
     const member13 = field('회원 코드');
-    expect(document.activeElement).toBe(member13);
-    expect([member13.selectionStart, member13.selectionEnd]).toEqual([0, 13]);
-    expect(within(card()).queryByRole('button', { name: '저장' })).toBeNull();
+    expect(member13.value).toBe('A1B2C3D4E5F6G');
+    const copy = within(basic()).getByRole('button', { name: '회원 코드 복사' });
+    expect(copy.closest('.ig-field')).toBe(member13.closest('.ig-field'));
+    fireEvent.change(member13, { target: { value: 'A1B2C3D4E5F6H' } });
+    expect(within(basic()).queryByRole('button', { name: '회원 코드 복사' })).toBeNull();
+    expect(save().closest('.ig-field')).toBe(member13.closest('.ig-field'));
     fireEvent.keyDown(member13, { key: 'Escape' });
-    await act(() => settle());
-    expect(within(card()).queryByRole('textbox', { name: '회원 코드' })).toBeNull();
-    expect(document.activeElement).toBe(pencil('회원 코드 수정'));
+    expect(member13.value).toBe('A1B2C3D4E5F6G');
+    expect(within(basic()).getByRole('button', { name: '회원 코드 복사' })).toBeTruthy();
     expect(server.requests()).not.toContain('PATCH /api/v1/me');
   });
 
@@ -381,14 +419,13 @@ describe('the 명함 codes', () => {
       Response.json(member({ friendCode: null })),
     );
     await openCard();
-    fireEvent.click(pencil('친구 코드 수정'));
 
     // A stored code of an older rule shows as it is; a new save needs exactly eight letters.
     for (const value of ['AB1', 'ABCDEFGHI']) {
       fireEvent.change(field('친구 코드'), { target: { value } });
       fireEvent.click(save());
       await act(() => settle());
-      expect(within(card()).getByRole('alert').textContent).toBe(
+      expect(within(basic()).getByRole('alert').textContent).toBe(
         '친구 코드는 영문 대문자 8자입니다.',
       );
     }
@@ -402,9 +439,10 @@ describe('the 명함 codes', () => {
       friendCode: '',
     });
     expect(doneToast()).toBe('친구 코드를 삭제했습니다.');
-    // Cleared: the code's place is the empty field again, with the focus, as 저장 has gone.
+    // Cleared: the empty field again, with the focus, as 저장 has gone; no copy icon.
     expect(field('친구 코드').value).toBe('');
     expect(document.activeElement).toBe(field('친구 코드'));
+    expect(within(basic()).queryByRole('button', { name: '친구 코드 복사' })).toBeNull();
   });
 
   it('takes a 회원 코드 of exactly 13 capitals and digits', async () => {
@@ -417,7 +455,7 @@ describe('the 명함 codes', () => {
       fireEvent.change(field('회원 코드'), { target: { value } });
       fireEvent.click(save());
       await act(() => settle());
-      expect(within(card()).getByRole('alert').textContent).toBe(
+      expect(within(basic()).getByRole('alert').textContent).toBe(
         '회원 코드는 영문 대문자와 숫자 13자입니다.',
       );
     }
@@ -437,7 +475,7 @@ describe('the 명함 codes', () => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
     await openCard();
 
-    const icon = within(card()).getByRole('button', { name: '회원 코드 복사' });
+    const icon = within(basic()).getByRole('button', { name: '회원 코드 복사' });
     expect(icon.textContent).toBe('');
     expect(icon.title).toBe('회원 코드 복사');
     fireEvent.click(icon);
@@ -445,7 +483,6 @@ describe('the 명함 codes', () => {
     expect(writeText).toHaveBeenCalledWith('AB12CD34EF');
     expect(doneToast()).toBe('회원 코드를 복사했습니다.');
     expect(icon.querySelector('.copy-check')).not.toBeNull();
-    expect(card().querySelector('.namecard-copied')).toBeNull();
 
     writeText.mockImplementation(() => Promise.reject(new DOMException('no', 'NotAllowedError')));
     fireEvent.click(icon);
@@ -453,7 +490,10 @@ describe('the 명함 codes', () => {
     expect(document.querySelector('.toast.is-error [role="alert"]')?.textContent).toBe(
       '복사하지 못했습니다. 길게 눌러 복사해 주세요.',
     );
-    expect(window.getSelection()?.toString()).toBe('AB12CD34EF');
+    // Refused: the code is selected in its field for the person to copy.
+    const code = field('회원 코드');
+    expect(document.activeElement).toBe(code);
+    expect([code.selectionStart, code.selectionEnd]).toEqual([0, 10]);
   });
 });
 
