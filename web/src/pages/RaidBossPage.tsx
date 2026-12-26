@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { ApiError, type Boss, type BossSkill, type Difficulty, fetchBossSkills } from '../api';
 import { difficultyOptions, skillsFor, skillText } from '../bossStats';
@@ -8,6 +8,7 @@ import { Toggles } from '../components/list/FilterPanel';
 import { BossSeasons } from '../components/raids/BossSeasons';
 import { BossStats, DifficultyWord } from '../components/raids/BossStats';
 import { DifficultyPicker } from '../components/raids/DifficultyPicker';
+import { usePicture } from '../components/StudentFace';
 import { Tag } from '../components/Tag';
 import { ARMOR_TYPE_LABELS, CONTENT_LABELS, TERRAIN_LABELS, TYPE_COLORS } from '../labels';
 import {
@@ -233,8 +234,7 @@ function BossView({
                 {shownSkills.map((skill) => (
                   // Two skills may share a name, never a name and a text (the import drops twins).
                   <li key={`${skill.name}\n${skill.description}`}>
-                    {/* The 48px picture column, empty while the icons are not served (88.12). */}
-                    <span className="raid-skill-icon" aria-hidden="true" />
+                    <SkillIcon url={skill.iconUrl} />
                     <div className="raid-skill-body">
                       <div className="raid-skill-name">
                         <h3 title={skill.name}>{skill.name}</h3>
@@ -287,5 +287,23 @@ function BossView({
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * The 48px picture column (88.12): the icon whole, with its own colours (a background, not a mask),
+ * or empty without one or once it fails to load.
+ */
+function SkillIcon({ url }: { url: string | null | undefined }) {
+  const src = usePicture(url);
+  const picture = src
+    ? ({ '--skill-icon': `url(${JSON.stringify(src)})` } as CSSProperties)
+    : undefined;
+  return (
+    <span
+      className={src ? 'raid-skill-icon has-picture' : 'raid-skill-icon'}
+      style={picture}
+      aria-hidden="true"
+    />
   );
 }

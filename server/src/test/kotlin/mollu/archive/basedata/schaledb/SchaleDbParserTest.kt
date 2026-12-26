@@ -300,6 +300,16 @@ class SchaleDbParserTest {
             data.schedule.problems.filter { it.source == SchaleDbParser.BOSS_SKILLS },
         )
         assertEquals(true, this.data.bossSkillsRead)
+
+        // An Icon that cannot be a picture code is none; the skill still comes.
+        val odd = raids.replace("SKILLICON_FAKE_EX01", "fake icon!")
+        check(odd != raids)
+        val oddAlpha =
+            parser
+                .parse(SchaleDbFixtures.files().copy(raids = odd.toByteArray()))
+                .bosses.items
+                .first { it.pathName == "alpha" }
+        assertEquals(listOf(null, "skillicon_fake_passive02"), oddAlpha.skills.map { it.icon })
     }
 
     @Test
@@ -552,13 +562,20 @@ class SchaleDbParserTest {
         /** The fixture's made-up skills of alpha, the mark named from the localization's BuffName. */
         val ALPHA_SKILLS =
             listOf(
-                BossSkillText("가짜 스킬", "가짜 설명", BossSkillKind.EX, mapOf(0 to "가짜 설명", 1 to "가짜 설명")),
-                // "FakeKind" is no kind; the highest difficulty's Passive wins.
+                BossSkillText(
+                    "가짜 스킬",
+                    "가짜 설명",
+                    BossSkillKind.EX,
+                    mapOf(0 to "가짜 설명", 1 to "가짜 설명"),
+                    "skillicon_fake_ex01",
+                ),
+                // "FakeKind" is no kind; the highest difficulty's Passive and Icon win, the icon in lower case.
                 BossSkillText(
                     "가짜 스킬 둘",
                     "<b:가짜 능력치>이 오르는 가짜 설명!",
                     BossSkillKind.PASSIVE,
                     mapOf(0 to "약한 가짜 설명", 1 to "<b:가짜 능력치>이 오르는 가짜 설명!"),
+                    "skillicon_fake_passive02",
                 ),
             )
     }
