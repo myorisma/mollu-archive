@@ -37,7 +37,7 @@ const KIND_TONES: Record<BannerType, Rim> = {
 const SCOPE_TONES: Record<Scope, TagTone> = { regular: 'info', special: 'limited' };
 
 /**
- * An event's records under one head (63.4 rework): the key art and the event's name on one line,
+ * An event's records under one head (63.4 rework): the event's banner and name on one line,
  * "…" when narrow with the whole name in `title`; "이벤트 없는 모집" for the records with no event.
  */
 export function EventRecords({
@@ -54,7 +54,7 @@ export function EventRecords({
         <h3 className="rr-event-head is-none">이벤트 없는 모집</h3>
       ) : (
         <h3 className="rr-event-head" title={name}>
-          <EventArt url={group.event?.keyArtUrl} />
+          <EventArt url={group.event?.bannerUrl} />
           <span className="rr-event-name">{name}</span>
         </h3>
       )}
@@ -67,7 +67,7 @@ export function EventRecords({
   );
 }
 
-/** The event's key art (the home hero's, 63.0), gone when missing or failed. alt="": the name follows. */
+/** The event's banner (63.0), gone when missing or failed. alt="": the name follows. */
 function EventArt({ url }: { url: string | null | undefined }) {
   const art = useFace(url);
   if (art.src === null) return null;

@@ -35,32 +35,13 @@ export function ScopeLabel({ scope }: { scope: Scope | null }) {
   return <span className={`rr-scope is-${scope}`}>{SCOPE_LABELS[scope]}</span>;
 }
 
-/**
- * The banner's event (63.0): the key art band with "{event} 픽업" on its tab, or the text line
- * when the picture is missing or fails; nothing for a banner with no event. One line, cut with
- * "…", the whole line in `title`.
- */
-export function EventBand({
-  banner,
-  small = false,
-}: {
-  banner: RecruitmentBanner;
-  small?: boolean;
-}) {
+/** The banner's event (63.0): "{event} 픽업" on one line; nothing for a banner with no event. */
+export function EventLine({ banner }: { banner: RecruitmentBanner }) {
   const line = eventLine(banner);
-  const art = useFace(banner.event?.keyArtUrl);
   if (line === null) return null;
-  if (art.src === null) {
-    return (
-      <span className="rr-event-line" title={line}>
-        {line}
-      </span>
-    );
-  }
   return (
-    <span className={small ? 'rr-band is-small' : 'rr-band'} title={line}>
-      <img className="rr-band-art" src={art.src} alt="" loading="lazy" onError={art.fail} />
-      <span className="rr-band-tab">{line}</span>
+    <span className="rr-event-line" title={line}>
+      {line}
     </span>
   );
 }
