@@ -152,7 +152,8 @@ class BossSkillsTest : BaseDataDbTest() {
         runImport()
         dsl.execute(
             "insert into detail_pictures (kind, code, storage_key, created_at, updated_at) values " +
-                "('skill', 'skillicon_fake_ex01', 'students/skill-icon/skillicon_fake_ex01-000000000000.png', now(), now()), " +
+                "('skill', 'skillicon_fake_ex01', 'students/skill-icon/skillicon_fake_ex01-000000000000.png', " +
+                "now(), now()), " +
                 "('boss_skill', 'skillicon_fake_passive02', null, now(), now())",
         )
         try {
