@@ -60,6 +60,12 @@ enum class DetailPictureKind(
 
     /** A 보스 스킬 icon by the skill's `Icon` in lower case (V84). */
     BOSS_SKILL("boss_skill", AssetPrefixes.BOSS_SKILL_ICON, "Boss skill icon", Regex("[a-z0-9_]{1,100}")),
+
+    /**
+     * An event stage enemy's picture by its `Icon` in lower case (V85), some with a hyphen. Uploaded by
+     * [EnemyPictureUpload], which keeps SchaleDB's spelling for the file name; filled here.
+     */
+    ENEMY("enemy", AssetPrefixes.ENEMY_ICON, "Enemy picture", Regex("[a-z0-9_-]{1,100}")),
     ;
 
     /** Every picture of this kind the code knows ([DetailPictureHashes]). */
@@ -78,6 +84,7 @@ enum class DetailPictureKind(
                 REWARD_FURNITURE -> RewardPictureHashes.FURNITURE
                 RAID_GRADE -> RewardPictureHashes.RAID_GRADE
                 BOSS_SKILL -> BossSkillPictureHashes.ICON
+                ENEMY -> EnemyPictureHashes.ICON.mapKeys { it.key.lowercase() }
             }.map { (code, sha256) -> DetailPicture(this, code, sha256) }
 
     companion object {
@@ -114,7 +121,7 @@ data class DetailPicture(
     override fun toString(): String = "${kind.value} $code"
 
     companion object {
-        private val KEY_NAME = Regex("^([a-z0-9_]{1,100})-[0-9a-f]{12}\\.png$")
+        private val KEY_NAME = Regex("^([a-z0-9_-]{1,100})-[0-9a-f]{12}\\.png$")
 
         /** The lower case code a key under [kind]'s prefix carries, or null for any other key. */
         fun nameOf(
@@ -146,8 +153,13 @@ object DetailPictureUpload {
         store: AssetStore,
         out: (String) -> Unit = ::println,
         pictures: List<DetailPicture> = kind.pictures,
-    ): Int =
-        PictureUpload.run(
+    ): Int {
+        // The enemy files keep SchaleDB's spelling (EnemyInfo_….png); this upload would read them in lower case.
+        if (kind == DetailPictureKind.ENEMY) {
+            out("${kind.label} upload failed: upload the enemy pictures with mollu enemy-pictures <folder> [store]")
+            return PictureUpload.EXIT_FAILED
+        }
+        return PictureUpload.run(
             "${kind.label} upload",
             kind.prefix,
             DetailPictureKind.MAX_BYTES,
@@ -157,6 +169,7 @@ object DetailPictureUpload {
             out,
             "Now run fill-detail-pictures on the server (mollu detail-pictures-fill here).",
         )
+    }
 }
 
 /**
@@ -166,11 +179,14 @@ object DetailPictureUpload {
 fun main(args: Array<String>) {
     val options = PictureUpload.options(args)
     val unknown = options.keys - setOf("kind", "source", "store", "region")
+    // enemy is not listed in the usage, but run() refuses it with a pointer to enemy-pictures.
     val kind = options["kind"]?.let { DetailPictureKind.of(it) }
     val source = options["source"]?.takeIf { it.isNotBlank() && it != "file:" }
     if (unknown.isNotEmpty() || kind == null || source == null) {
         System.err.println(
-            "Usage: --kind=${DetailPictureKind.entries.joinToString("|") { it.value }} --source=<local folder with " +
+            "Usage: --kind=${(DetailPictureKind.entries - DetailPictureKind.ENEMY).joinToString(
+                "|",
+            ) { it.value }} --source=<local folder with " +
                 "<code>.png files> [--store=file:storage/assets/|s3://<bucket>/] [--region=ap-northeast-2]",
         )
         exitProcess(PictureUpload.EXIT_FAILED)
