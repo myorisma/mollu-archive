@@ -317,26 +317,37 @@ describe('the stage details (90.9)', () => {
       global: startsAt ? span(startsAt) : null,
     });
     expect(
-      stageStartRun({
-        runs: [run('first', '2024-03-05T02:00:00Z'), run('rerun', '2025-08-01T02:00:00Z')],
-      }),
+      stageStartRun(
+        { runs: [run('first', '2024-03-05T02:00:00Z'), run('rerun', '2025-08-01T02:00:00Z')] },
+        NOW,
+      ),
     ).toBe('rerun');
     // A rerun only in Japan, and a later 상시 run, do not move it off 원본.
     expect(
-      stageStartRun({
-        runs: [
-          run('first', '2024-03-05T02:00:00Z'),
-          run('permanent', '2026-01-01T02:00:00Z'),
-          run('rerun', null),
-        ],
-      }),
+      stageStartRun(
+        {
+          runs: [
+            run('first', '2024-03-05T02:00:00Z'),
+            run('permanent', '2026-01-01T02:00:00Z'),
+            run('rerun', null),
+          ],
+        },
+        NOW,
+      ),
     ).toBe('first');
-    expect(stageStartRun({ runs: [run('first', null)] })).toBe('first');
+    expect(stageStartRun({ runs: [run('first', null)] }, NOW)).toBe('first');
+    // A rerun dated in Korea but not started yet keeps 원본 (review r1).
+    expect(
+      stageStartRun(
+        { runs: [run('first', '2024-03-05T02:00:00Z'), run('rerun', '2027-01-05T02:00:00Z')] },
+        NOW,
+      ),
+    ).toBe('first');
   });
 
   it('writes an amount or a range, and a chance per 10,000 as a percent', () => {
     expect(rewardAmount({ amount: 1200 })).toBe('1,200');
-    expect(rewardAmount({ amount: 3, amountMin: 3, amountMax: 5 })).toBe('3~5');
+    expect(rewardAmount({ amount: 3, amountMin: 3, amountMax: 5 })).toBe('3~\u200b5');
     expect(rewardAmount({ amount: 4, amountMin: 4, amountMax: 4 })).toBe('4');
     expect(chanceText(3000)).toBe('30%');
     expect(chanceText(1250)).toBe('12.5%');

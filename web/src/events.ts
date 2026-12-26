@@ -315,22 +315,30 @@ export function stageGoal(stage: Pick<EventStage, 'seconds' | 'turns'>): string 
  * The run the stage picker opens on (90.9 원본 | 복각; plan 8.3): the latest run started in Korea,
  * as the bonus list does; 원본 when no 원본 or 복각 run has started there.
  */
-export function stageStartRun(event: Pick<EventDetail, 'runs'>): 'first' | 'rerun' {
+export function stageStartRun(event: Pick<EventDetail, 'runs'>, now: Date): 'first' | 'rerun' {
   const started = event.runs
-    .filter((run) => run.global && (run.runType === 'first' || run.runType === 'rerun'))
+    .filter(
+      (run) =>
+        run.global &&
+        new Date(run.global.startsAt) <= now &&
+        (run.runType === 'first' || run.runType === 'rerun'),
+    )
     .sort((a, b) => (b.global?.startsAt ?? '').localeCompare(a.global?.startsAt ?? ''));
   return started[0]?.runType === 'rerun' ? 'rerun' : 'first';
 }
 
 const AMOUNT = new Intl.NumberFormat('ko-KR');
 
-/** A reward's amount under its tile (90.9): 「1,200」, or 「3~5」 for a range. */
+/**
+ * A reward's amount under its tile (90.9): 「1,200」, or 「3~5」 for a range, which may break after
+ * the 「~」 (a zero-width space) in a narrow tile.
+ */
 export function rewardAmount(
   reward: Pick<StageReward, 'amount' | 'amountMin' | 'amountMax'>,
 ): string {
   const { amountMin: min, amountMax: max } = reward;
   if (min != null && max != null && min !== max)
-    return `${AMOUNT.format(min)}~${AMOUNT.format(max)}`;
+    return `${AMOUNT.format(min)}~\u200b${AMOUNT.format(max)}`;
   return AMOUNT.format(reward.amount);
 }
 

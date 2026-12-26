@@ -342,7 +342,7 @@ const STAGE_DETAIL = {
           kind: ['item', 'equipment', 'currency', 'furniture'][index % 4],
           itemId: index + 1,
           amount: index === 0 ? 123456 : index + 1,
-          ...(index === 5 && { amountMin: 10, amountMax: 120 }),
+          ...(index === 5 && { amountMin: 400, amountMax: 1600 }),
           ...(index === 6 && { chanceBp: 1250 }),
           rewardType: index === 1 ? 'first_clear' : index === 2 ? 'three_star' : 'default',
         })),
@@ -441,7 +441,11 @@ for (const theme of THEMES) {
       // Every tile and enemy line stays inside the card.
       const out = await stages.locator('.ev-detail-place:visible .ev-detail').evaluate((card) => {
         const box = card.getBoundingClientRect();
-        return [...card.querySelectorAll<HTMLElement>('.ev-tile, .ev-enemy-line, .ev-stats dd')]
+        return [
+          ...card.querySelectorAll<HTMLElement>(
+            '.ev-tile, .ev-amount, .ev-enemy-line, .ev-stats dd',
+          ),
+        ]
           .map((each) => each.getBoundingClientRect())
           .filter((r) => r.left < box.left - 0.5 || r.right > box.right + 0.5).length;
       });
@@ -449,6 +453,11 @@ for (const theme of THEMES) {
       if (width === 390 || width === 1280)
         await stages.screenshot({ path: test.info().outputPath(`stages-${width}-${theme}.png`) });
     }
+    // A chosen 챌린지 with its name taken down: its quiet words read on the chosen fill (axe).
+    await page.setViewportSize({ width: 390, height: 900 });
+    await stages.getByRole('button', { name: '챌린지 3', exact: true }).click();
+    await expect(stages.locator('.ev-challenge.is-chosen')).toHaveCount(1);
+    expect.soft(await seriousViolations(page), `chosen 챌린지 ${theme}: axe`).toEqual([]);
   });
 }
 
@@ -515,4 +524,92 @@ test('in forced colours the chosen row keeps a 2px edge and the details their bo
       selector,
     ).toBe('solid');
   }
+});
+
+test('the presses that remove themselves hand the focus on, by keyboard', async ({ page }) => {
+  await serve(page);
+  let calls = 0;
+  await page.route('**/api/v1/events/801/stages/*', (route) => {
+    calls += 1;
+    return calls === 1
+      ? route.fulfill({ status: 500, json: { code: 'internal' } })
+      : route.fulfill({ json: STAGE_DETAIL });
+  });
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/stories/events/801');
+  const stages = page.getByRole('region', { name: '스테이지' });
+  const press = stages.getByRole('button', { name: '가짜 퀘스트 1', exact: true });
+  await press.focus();
+  await page.keyboard.press('Enter');
+  const details = stages.locator('.ev-detail-place:visible');
+  await details.getByRole('button', { name: '다시 불러오기' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(details.getByRole('heading', { level: 4 })).toBeFocused();
+  await details.getByRole('button', { name: '35종 더 보기' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(details.getByRole('button', { name: 'Lv.18 적 13' })).toBeFocused();
+});
+
+test('under 60rem, choosing a lower row while an upper one is open keeps the pressed row in place', async ({
+  page,
+}) => {
+  await serveDetails(page);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/stories/events/801');
+  const stages = page.getByRole('region', { name: '스테이지' });
+  await stages.getByRole('button', { name: '가짜 퀘스트 1', exact: true }).click();
+  await expect(stages.locator('.ev-detail-place:visible').getByText('모든 적 격파')).toBeVisible();
+  const lower = stages.getByRole('button', { name: '가짜 퀘스트 5', exact: true });
+  await lower.scrollIntoViewIfNeeded();
+  const row = stages.locator('.ev-stage').nth(4);
+  const before = await row.evaluate((element) => element.getBoundingClientRect().top);
+  await lower.click();
+  await expect(row).toHaveClass(/is-chosen/);
+  const after = await row.evaluate((element) => element.getBoundingClientRect().top);
+  expect(Math.abs(after - before)).toBeLessThan(2);
+});
+
+test('from 60rem a panel taller than the window scrolls inside, by wheel and keyboard, and starts at the top for a new stage', async ({
+  page,
+}) => {
+  await serveDetails(page);
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto('/stories/events/801');
+  const stages = page.getByRole('region', { name: '스테이지' });
+  await stages.getByRole('button', { name: '가짜 퀘스트 1', exact: true }).click();
+  const panel = stages.locator('.ev-detail-side');
+  await panel.getByRole('button', { name: '35종 더 보기' }).click();
+  await expect(panel.locator('.is-enemies > li')).toHaveCount(47);
+  // Overflowing: a named region in the tab order.
+  await expect(panel).toHaveAttribute('role', 'region');
+  await expect(panel).toHaveAttribute('tabindex', '0');
+  await expect(panel).toHaveAttribute('aria-label', '가짜 퀘스트 1');
+  const box = await panel.evaluate((element) => ({
+    scroll: element.scrollHeight,
+    client: element.clientHeight,
+    height: element.getBoundingClientRect().height,
+  }));
+  expect(box.scroll).toBeGreaterThan(box.client);
+  expect(box.height).toBeLessThanOrEqual(600 - 32 + 1);
+  const last = panel.getByRole('button', { name: 'Lv.52 적 47' });
+  // The wheel over the panel scrolls it to its end.
+  await panel.evaluate((element) => element.scrollTo(0, 0));
+  await panel.hover();
+  for (let i = 0; i < 30; i += 1) await page.mouse.wheel(0, 400);
+  await expect(last).toBeInViewport();
+  // The keyboard: focus the panel, then End.
+  await panel.evaluate((element) => element.scrollTo(0, 0));
+  await panel.focus();
+  await page.keyboard.press('End');
+  await expect(last).toBeInViewport();
+  expect(await sideways(page)).toBe(0);
+  // Another stage starts at the top of the panel, still overflowing at this height.
+  expect(await panel.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await stages.getByRole('button', { name: '가짜 퀘스트 2', exact: true }).click();
+  await expect(panel.getByText('모든 적 격파')).toBeVisible();
+  expect(await panel.evaluate((element) => element.scrollTop)).toBe(0);
+  // In a window it fits, it is a plain box again.
+  await page.setViewportSize({ width: 1280, height: 1600 });
+  await expect(panel).not.toHaveAttribute('tabindex');
+  await expect(panel).not.toHaveAttribute('role');
 });

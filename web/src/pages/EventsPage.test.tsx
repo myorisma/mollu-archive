@@ -736,7 +736,8 @@ describe('the stage details (90.9)', () => {
       {
         kind: 'group',
         itemId: 500,
-        amount: 1,
+        amount: 2,
+        chanceBp: 5000,
         rewardType: 'default',
         groupItems: [
           { kind: 'item', itemId: 7, amountMin: 1, amountMax: 3, chanceBp: 1250 },
@@ -802,8 +803,8 @@ describe('the stage details (90.9)', () => {
     expect(details.querySelector('.ev-detail-goal')?.textContent).toBe(
       '도전과제: 도전과제\u00a075초',
     );
-    // The facts line leaves the goal to the ★ part.
-    expect(details.querySelector('.ev-facts .ev-goal')).toBeNull();
+    // Under the h4 the facts line keeps only the enemies' armour (docs 726); level, terrain and goal are below.
+    expect(details.querySelector('.ev-facts')?.textContent).toBe('적 방어 타입 경장');
     expect(
       within(details)
         .getAllByRole('heading', { level: 5 })
@@ -823,6 +824,8 @@ describe('the stage details (90.9)', () => {
     expect(enemies()[0].textContent).toBe('1Lv.6 적 1');
     fireEvent.click(within(details).getByRole('button', { name: '1종 더 보기' }));
     expect(enemies().length).toBe(13);
+    // The press removes itself: the focus goes to the first enemy it brought.
+    expect(document.activeElement).toBe(enemies()[12].querySelector('button'));
     expect(within(details).queryByRole('button', { name: '1종 더 보기' })).toBeNull();
   });
 
@@ -853,11 +856,14 @@ describe('the stage details (90.9)', () => {
     fireEvent.click(random);
     expect(first.getAttribute('aria-expanded')).toBe('false');
     expect(details.querySelectorAll('.ev-pop').length).toBe(1);
+    // The reward's own amount (not 1) and chance head its panel.
+    expect(pop().querySelector('.ev-pop-line')?.textContent).toBe('2개, 50%');
     expect([...pop().querySelectorAll('li')].map((li) => li.textContent)).toEqual([
-      '아이템1~312.5%',
+      '아이템1~\u200b312.5%',
       '가구1',
     ]);
     fireEvent.click(unknown);
+    // Amount 1 and no chance: no head line.
     expect(pop().textContent).toBe('어떤 보상이 나오는지 아직 정보가 없어요.');
     fireEvent.click(unknown);
     expect(details.querySelector('.ev-pop')).toBeNull();
@@ -909,7 +915,17 @@ describe('the stage details (90.9)', () => {
           { runType: 'rerun', global: span('2025-08-01T02:00:00Z', '2025-08-15T02:00:00Z') },
         ],
         stages: [
-          stage('quest', 1, '가짜 퀘스트 하나', { runs: ['first', 'rerun'] }),
+          stage('quest', 1, '가짜 퀘스트 하나', {
+            runs: ['first', 'rerun'],
+            rerun: {
+              level: 70,
+              terrain: 'street',
+              armorTypes: ['heavy'],
+              seconds: 90,
+              turns: 2,
+              starSeconds: null,
+            },
+          }),
           stage('quest', 2, '가짜 원본 퀘스트'),
           stage('quest', 3, '가짜 복각 퀘스트', { runs: ['rerun'] }),
         ],
@@ -929,13 +945,22 @@ describe('the stage details (90.9)', () => {
     const names = () =>
       [...region.querySelectorAll('.ev-stage-name')].map((each) => each.textContent);
     expect(names()).toEqual(['가짜 퀘스트 하나', '가짜 복각 퀘스트']);
+    // On 복각 a row shows the rerun's own values (spec 7, docs 726).
+    const firstFacts = () => region.querySelector('.ev-stage .ev-facts')?.textContent;
+    expect(firstFacts()).toBe(
+      '레벨 Lv.70지형 시가지적 방어 타입 중장도전과제: 도전과제\u00a090초, 2턴',
+    );
     fireEvent.click(within(region).getByRole('button', { name: '가짜 퀘스트 하나' }));
     const details = under(region);
     expect(await within(details).findByText('90초 안에 클리어')).toBeTruthy();
     expect(details.querySelector('.ev-detail-facts dd')?.textContent).toBe('Lv.70');
+    // Pressing the part already on keeps the details open.
+    fireEvent.click(within(plate).getByRole('button', { name: '복각' }));
+    expect(region.querySelector('.ev-detail')).not.toBeNull();
     // 원본: its own list, and nothing chosen.
     fireEvent.click(within(plate).getByRole('button', { name: '원본' }));
     expect(names()).toEqual(['가짜 퀘스트 하나', '가짜 원본 퀘스트']);
+    expect(firstFacts()).toBe('레벨 Lv.23지형 야외적 방어 타입 경장도전과제: 도전과제\u00a075초');
     expect(region.querySelector('.ev-detail')).toBeNull();
   });
 
@@ -963,5 +988,7 @@ describe('the stage details (90.9)', () => {
     );
     fireEvent.click(within(details).getByRole('button', { name: '다시 불러오기' }));
     expect(await within(under(region)).findByText('모든 적 격파')).toBeTruthy();
+    // The press removed itself: the focus waits on the details' h4.
+    expect(document.activeElement).toBe(within(under(region)).getByRole('heading', { level: 4 }));
   });
 });

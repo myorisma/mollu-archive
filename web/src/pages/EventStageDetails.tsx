@@ -20,7 +20,7 @@ import {
   STAGE_ARMOR_LABELS,
   TERRAIN_LABELS,
 } from '../labels';
-import { StageFacts } from './EventPageBlocks';
+import { StageArmors } from './EventPageBlocks';
 import { TypeBadge } from './StudentDetailPage';
 
 // The details of one chosen stage (direction.md 90.9; spec 7 "Stage details"). The stage details
@@ -91,7 +91,7 @@ export function StageDetails({
   const id = useId();
   return (
     <section className="ev-detail" aria-labelledby={`${id}-head`}>
-      <h4 id={`${id}-head`} className="ev-detail-head">
+      <h4 id={`${id}-head`} className="ev-detail-head" tabIndex={-1}>
         <span className="ev-detail-no">{stageNumberName(stage)}</span>{' '}
         {stage.name && (
           <span className="ev-detail-name" title={stage.name}>
@@ -128,6 +128,10 @@ function RunDetails({ run, state }: { run: StageRun | null; state: StageDetailSt
   const id = useId();
   const more = useGameButton('sub', { small: true });
   const icons = useIcons();
+  // A panel opens after the whole list: bring it into view when the press left it below (90.9).
+  useEffect(() => {
+    if (state.open) document.getElementById(`${id}-pop`)?.scrollIntoView?.({ block: 'nearest' });
+  }, [state.open, id]);
   if (!run) return <p className="ev-detail-none">이 스테이지의 자세한 정보가 아직 없어요.</p>;
   const goal = stageGoal(run);
   const enemies = stageEnemies(run.enemies);
@@ -138,9 +142,15 @@ function RunDetails({ run, state }: { run: StageRun | null; state: StageDetailSt
     state.open?.kind === kind && state.open.index === index;
   const openReward = state.open?.kind === 'reward' ? run.rewards[state.open.index] : undefined;
   const openEnemy = state.open?.kind === 'enemy' ? enemies[state.open.index] : undefined;
+  const rewardHead = openReward && rewardLine(openReward);
   return (
     <>
-      <StageFacts stage={run} goal={false} />
+      {/* Under the h4 only the enemies' armour (docs 726); level, terrain and the goal are below. */}
+      {run.armorTypes.length > 0 && (
+        <ul className="ev-facts">
+          <StageArmors armorTypes={run.armorTypes} />
+        </ul>
+      )}
       <dl className="ev-detail-facts">
         <div>
           <dt>추천 레벨</dt>
@@ -220,6 +230,7 @@ function RunDetails({ run, state }: { run: StageRun | null; state: StageDetailSt
       )}
       {openReward && (
         <div id={`${id}-pop`} className="ev-pop">
+          {rewardHead && <p className="ev-pop-line is-head">{rewardHead}</p>}
           {openReward.groupItems == null ? (
             <p className="ev-detail-none">어떤 보상이 나오는지 아직 정보가 없어요.</p>
           ) : (
@@ -364,4 +375,13 @@ function entryCost(cost: StageRun['entryCost']) {
   const amount = STAT.format(cost.amount);
   if (cost.kind === 'currency' && cost.itemId === 5) return `AP ${amount}`;
   return `${REWARD_KIND_LABELS[cost.kind]} ${amount}개`;
+}
+
+/** A random reward's own amount when it is not 1, and its chance when known, at its panel's top. */
+function rewardLine(reward: StageReward): string | null {
+  const parts = [
+    reward.amount !== 1 ? `${STAT.format(reward.amount)}개` : null,
+    reward.chanceBp != null ? chanceText(reward.chanceBp) : null,
+  ].filter((part) => part !== null);
+  return parts.length > 0 ? parts.join(', ') : null;
 }

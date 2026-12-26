@@ -6113,6 +6113,39 @@
         },
         "required" : [ "runs", "stageId" ]
       },
+      "EventStageRerunResponse" : {
+        "type" : "object",
+        "properties" : {
+          "armorTypes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "light", "heavy", "special", "elastic", "composite", "normal" ]
+            }
+          },
+          "level" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seconds" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "starSeconds" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "terrain" : {
+            "type" : "string",
+            "enum" : [ "street", "outdoor", "indoor" ]
+          },
+          "turns" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          }
+        },
+        "required" : [ "armorTypes", "level", "terrain" ]
+      },
       "EventStageResponse" : {
         "type" : "object",
         "properties" : {
@@ -6141,6 +6174,13 @@
           "number" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "rerun" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/EventStageRerunResponse"
+            }, {
+              "type" : "null"
+            } ]
           },
           "runs" : {
             "type" : "array",

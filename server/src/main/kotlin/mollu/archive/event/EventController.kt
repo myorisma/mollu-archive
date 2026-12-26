@@ -205,6 +205,21 @@ data class EventStageResponse(
     val starSeconds: Int?,
     /** The runs the stage is in (SchaleDB `Versions`): `first`, `rerun` or both, in that order. */
     val runs: List<EventRunType>,
+    /**
+     * The rerun's own row values (spec 7 "Stage details"; the rows on 복각, design 90.9); null when the stage is
+     * in one run only or its rerun differs in none of them.
+     */
+    val rerun: EventStageRerunResponse?,
+)
+
+/** A stage's row values in its rerun, under the same rules as [EventStageResponse]. */
+data class EventStageRerunResponse(
+    val level: Int,
+    val terrain: Terrain,
+    val armorTypes: List<EventStageArmor>,
+    val seconds: Int?,
+    val turns: Int?,
+    val starSeconds: Int?,
 )
 
 /** [EventStageResponse.starSeconds] from the kind and the stored `star_condition`. */
@@ -358,6 +373,15 @@ class EventService(
                 OPERATION_FLAGS,
                 OPERATION_FLAGS.FLAG.eq(GAME_TEXT_HIDDEN).and(OPERATION_FLAGS.SCOPE.eq(EVENT_STAGES_SCOPE)),
             )
+        val reruns =
+            dsl
+                .select(EVENT_STAGE_RERUNS.asterisk())
+                .from(EVENT_STAGE_RERUNS)
+                .join(s)
+                .on(s.STAGE_ID.eq(EVENT_STAGE_RERUNS.STAGE_ID))
+                .where(s.EVENT_ID.eq(eventId))
+                .fetchInto(EVENT_STAGE_RERUNS)
+                .associateBy { it.stageId!! }
         return dsl
             .selectFrom(s)
             .where(s.EVENT_ID.eq(eventId))
@@ -374,24 +398,61 @@ class EventService(
                     field.mapIndexed { i, row -> row to (EventStageMark.FIELD to i + 1) }
             }.mapNotNull { (row, place) ->
                 val kind = EventStageKind.fromCode(row.kind!!) ?: return@mapNotNull null
+                val field = place.first == EventStageMark.FIELD
+
+                fun values(
+                    level: Int,
+                    terrain: String,
+                    armor: Array<String?>,
+                    seconds: Int?,
+                    turns: Int?,
+                    star: Array<Int?>?,
+                ): EventStageRerunResponse? =
+                    EventStageRerunResponse(
+                        level = level,
+                        terrain = Terrain.fromCode(terrain) ?: return null,
+                        armorTypes = armor.mapNotNull { it?.let(EventStageArmor::fromCode) },
+                        seconds = seconds,
+                        turns = turns,
+                        // A 필드 stage has no ★ (90.8).
+                        starSeconds = starSecondsOf(kind, star?.toList()).takeUnless { field },
+                    )
+                val own =
+                    values(
+                        row.level!!,
+                        row.terrain!!,
+                        row.armorTypes!!,
+                        row.challengeSeconds,
+                        row.challengeTurns,
+                        row.starCondition,
+                    ) ?: return@mapNotNull null
+                val rerun =
+                    reruns[row.stageId]
+                        ?.takeIf { row.inFirst!! && row.inRerun!! }
+                        ?.let {
+                            values(
+                                it.level!!,
+                                it.terrain!!,
+                                it.armorTypes!!,
+                                it.challengeSeconds,
+                                it.challengeTurns,
+                                it.starCondition,
+                            )
+                        }?.takeUnless { it == own }
                 EventStageResponse(
                     stageId = row.stageId!!,
                     kind = kind,
                     mark = place.first,
                     number = place.second,
                     name = row.name.takeUnless { hidden },
-                    level = row.level!!,
-                    terrain = Terrain.fromCode(row.terrain!!) ?: return@mapNotNull null,
-                    armorTypes = row.armorTypes!!.mapNotNull { it?.let(EventStageArmor::fromCode) },
-                    seconds = row.challengeSeconds,
-                    turns = row.challengeTurns,
-                    // A 필드 stage has no ★ (90.8).
-                    starSeconds =
-                        starSecondsOf(kind, row.starCondition?.toList()).takeUnless {
-                            place.first ==
-                                EventStageMark.FIELD
-                        },
+                    level = own.level,
+                    terrain = own.terrain,
+                    armorTypes = own.armorTypes,
+                    seconds = own.seconds,
+                    turns = own.turns,
+                    starSeconds = own.starSeconds,
                     runs = runsOf(row.inFirst!!, row.inRerun!!),
+                    rerun = rerun,
                 )
                 // Numbered, then Ex, then the field stages, each by number.
             }.sortedWith(compareBy({ it.kind.ordinal }, { it.mark?.ordinal ?: -1 }, { it.number }))

@@ -28,12 +28,20 @@
     grid-template-columns: minmax(20rem, 28rem) minmax(0, 1fr);
   }
 
+  /* Taller than the window, it scrolls inside (docs 726); at its end the wheel goes on to the page. */
   .ev-detail-side {
     position: sticky;
     top: var(--space-4);
     display: block;
     align-self: start;
     min-width: 0;
+    max-height: calc(100dvh - 2 * var(--space-4));
+    overflow-y: auto;
+  }
+
+  .ev-detail-side:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
   }
 
   .ev-detail-place.is-under {
@@ -87,7 +95,7 @@
 }
 
 /* --ink-muted is 3.9:1 on that fill in dark: the chosen row's quiet words take --text. */
-.is-chosen :is(.ev-facts, .ev-stage-no, .is-number) {
+.page .is-chosen :is(.ev-facts, .ev-stage-no, .is-number, .ev-guides-none) {
   color: var(--text);
 }
 
@@ -114,7 +122,6 @@
 }
 
 .ev-detail {
-  container: detail / inline-size;
   box-sizing: border-box;
   min-width: 0;
   padding: var(--space-4);
@@ -229,6 +236,7 @@
 }
 
 .ev-reward {
+  grid-template-columns: 100%;
   width: 56px;
 }
 
@@ -271,11 +279,13 @@
   border: 2px solid var(--ink);
 }
 
+/* A range such as 「400~1,600」 breaks after its 「~」 in the tile's width. */
 .ev-amount {
+  max-width: 100%;
   font-size: var(--size-xs);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  text-align: center;
 }
 
 .ev-chance {
