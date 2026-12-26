@@ -55,7 +55,7 @@
   },
   "T10 lines over 600": {
     "styles/account.css": 655,
-    "styles/controls.css": 650,
+    "styles/controls.css": 604,
     "styles/editor-controls.css": 911,
     "styles/editor-layout.css": 775,
     "styles/editor-spec-table.css": 651,
