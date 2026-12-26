@@ -890,7 +890,8 @@ describe('AdminSchedulePage update notices', () => {
           listBack = resolve;
         });
       },
-      'PUT /api/v1/admin/schedule/notices/7': () => Response.json({ ...STORED, title: '고친 제목' }),
+      'PUT /api/v1/admin/schedule/notices/7': () =>
+        Response.json({ ...STORED, title: '고친 제목' }),
     });
     render(<App />);
     await within(await screen.findByRole('region', { name: '업데이트 소식' })).findByText(
