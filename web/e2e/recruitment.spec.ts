@@ -2190,13 +2190,15 @@ test('a New exchange asks to add it to 내 학생 for the period, and with 바�
   state.answer = () => ({ offered: [], added: [] });
   await block.getByRole('button', { name: `${MISAKI.name} 교환 지우기` }).click();
   await expect(block.locator('.rr-exchange-list > .portrait')).toHaveCount(1);
+  // As the server answers with 바로 추가: offered, and added at once.
   state.answer = (added) => ({
-    offered: [],
+    offered: added,
     added: added.map((studentId) => ({ studentId, updatedAt: '2026-12-26T00:00:00Z' })),
   });
   await pick('쇼쿠호', MISAKI.name);
   const notice = block.locator('.rr-added');
   await expect(notice).toContainText('내 학생에 추가했어요.');
+  await expect(ask).toHaveCount(0);
   await notice.getByRole('button', { name: '되돌리기' }).click();
   await expect(notice).toHaveCount(0);
 });

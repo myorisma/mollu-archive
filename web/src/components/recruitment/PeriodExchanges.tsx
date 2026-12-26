@@ -107,10 +107,14 @@ export function PeriodExchanges({
       toast('done', '천장 교환을 저장했습니다.');
       const offered = saved.newStudents?.offered ?? [];
       const rows = saved.newStudents?.added ?? [];
-      // An open question keeps its students and takes the new ones, but only those still New here.
+      // An open question keeps its students and takes the new ones, but only those still New here
+      // and not added at once (바로 추가 answers a student in both lists).
       const stillNew = new Set(saved.students.filter((each) => each.isNew).map((each) => each.id));
+      const addedIds = new Set(rows.map((each) => each.studentId));
       setAsked((before) => {
-        const next = [...new Set([...(before ?? []), ...offered])].filter((id) => stillNew.has(id));
+        const next = [...new Set([...(before ?? []), ...offered])].filter(
+          (id) => stillNew.has(id) && !addedIds.has(id),
+        );
         return next.length > 0 ? next : null;
       });
       if (rows.length > 0) {
@@ -260,7 +264,12 @@ export function PeriodExchanges({
           students={students}
           skipScope="이 기간"
           onAnswered={(addedThem) => {
-            setAsked(null);
+            // Only the students this box asked: one saved meanwhile stays asked.
+            const answered = new Set(asked);
+            setAsked((before) => {
+              const left = (before ?? []).filter((id) => !answered.has(id));
+              return left.length > 0 ? left : null;
+            });
             // The box goes; the focus goes to the add button (else the period heading).
             if (opener.current) opener.current.focus();
             else

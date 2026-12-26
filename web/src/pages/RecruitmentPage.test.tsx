@@ -2086,8 +2086,14 @@ describe('the old-rule period block (direction.md 78.1, plan 12.1)', () => {
 
   it('shows the added notice again for the next automatic add after a 되돌리기', async () => {
     const adds = [
-      { students: [LONG], added: 101 },
-      { students: [LONG, KOTONE], added: 7 },
+      { students: [{ ...LONG, isNew: true }], added: 101 },
+      {
+        students: [
+          { ...LONG, isNew: true },
+          { ...KOTONE, isNew: true },
+        ],
+        added: 7,
+      },
     ];
     let now = block({ points: 400, students: [] });
     serve({
@@ -2099,7 +2105,8 @@ describe('the old-rule period block (direction.md 78.1, plan 12.1)', () => {
         return Response.json({
           ...now,
           newStudents: {
-            offered: [],
+            // As the server answers with 바로 추가: offered, and added at once.
+            offered: [next?.added ?? 0],
             added: [{ studentId: next?.added ?? 0, updatedAt: '2026-12-26T00:00:00Z' }],
           },
         });
@@ -2109,10 +2116,13 @@ describe('the old-rule period block (direction.md 78.1, plan 12.1)', () => {
     const notice = () => oldPeriod().querySelector('.rr-added');
     await pick('학생가');
     expect(notice()?.textContent).toContain('학생가(수영복)');
+    // Already added: not asked as well.
+    expect(ask()).toBeNull();
     await click(within(notice() as HTMLElement).getByRole('button', { name: '되돌리기' }));
     expect(notice()).toBeNull();
     await pick('코토네');
     expect(notice()?.textContent).toContain('코토네');
+    expect(ask()).toBeNull();
   });
 
   it('opens no picker while a save is still running', async () => {
