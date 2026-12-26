@@ -93,6 +93,14 @@ function field(name: string): HTMLInputElement {
 
 const save = () => within(basic()).getByRole('button', { name: /^저장/ }) as HTMLButtonElement;
 
+/** The texts a field names as its description, in order. */
+function described(input: HTMLElement): string[] {
+  return (input.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .filter(Boolean)
+    .map((id) => document.getElementById(id)?.textContent ?? '');
+}
+
 /** The sidebar, whose foot holds the account row (direction.md 31.1). */
 function accountPlace(): HTMLElement {
   return document.querySelector('.frame-side') as HTMLElement;
@@ -148,10 +156,8 @@ describe('MePage, the A form (direction.md 97.2)', () => {
     await openCard();
 
     expect(field('닉네임').value).toBe('테스트선생');
-    const hint = document.getElementById(field('닉네임').getAttribute('aria-describedby') ?? '');
-    expect(hint?.textContent).toBe(
-      '화면에는 "이름 선생님"으로 보입니다. 앞뒤 공백을 뺀 1~16자입니다. (5/16자)',
-    );
+    // At rest the short line of the mocks, no count and no keys.
+    expect(described(field('닉네임'))).toEqual(['화면에는 "이름 선생님"으로 보입니다. 1~16자']);
     expect(field('친구 코드').placeholder).toBe('영문 8자');
     expect(field('회원 코드').placeholder).toBe('영문·숫자 13자');
     expect(within(basic()).queryByRole('button', { name: '저장' })).toBeNull();
@@ -164,7 +170,9 @@ describe('MePage, the A form (direction.md 97.2)', () => {
     const row = accountRow();
     // 01:00 UTC is 10:00 in Korea, the same day.
     expect(row.textContent).toContain('2026년 11월 27일 가입');
-    expect(within(row).getByRole('button', { name: '로그아웃' }).className).toBe('quiet-action');
+    expect(within(row).getByRole('button', { name: '로그아웃' }).className).toBe(
+      'quiet-action me-logout',
+    );
     const leave = within(row).getByRole('button', { name: '회원 탈퇴' });
     expect(leave.classList).toContain('text-action-danger');
     // 회원 탈퇴 last, at the row's far end.
@@ -231,6 +239,29 @@ describe('MePage, the A form (direction.md 97.2)', () => {
     expect(doneToast()).toBe('닉네임을 수정했습니다.');
   });
 
+  it.each([
+    ['saved', () => Response.json(member({ displayName: '새이름' }))],
+    ['refused', () => problem(400, 'invalidDisplayName')],
+  ] as const)(
+    'leaves the focus in another field when a late answer comes: %s',
+    async (_, answer) => {
+      const held = heldAnswer();
+      serveMember(member(), held.answer);
+      await openCard();
+      fireEvent.change(field('닉네임'), { target: { value: '새이름' } });
+      save().focus();
+      fireEvent.click(save());
+
+      // Meanwhile the person moved on to 친구 코드 and types there.
+      field('친구 코드').focus();
+      fireEvent.change(field('친구 코드'), { target: { value: 'ABC' } });
+      await act(async () => held.release(answer()));
+      await act(() => settle());
+
+      expect(document.activeElement).toBe(field('친구 코드'));
+    },
+  );
+
   it('sends nothing for an empty name or one too long, and keeps the field with the reason', async () => {
     const server = serveMember(member());
     await openCard();
@@ -246,11 +277,14 @@ describe('MePage, the A form (direction.md 97.2)', () => {
     }
     expect(server.requests()).not.toContain('PATCH /api/v1/me');
 
-    // The same name puts the saved one back without a request.
+    // The same name puts the saved one back without a request; 저장 goes, the focus stays in the
+    // field (a browser focuses the pressed button, so it would fall to the body with it).
     fireEvent.change(field('닉네임'), { target: { value: ' 테스트선생 ' } });
-    fireEvent.submit(field('닉네임').closest('form') as HTMLFormElement);
+    save().focus();
+    fireEvent.click(save());
     await act(() => settle());
     expect(field('닉네임').value).toBe('테스트선생');
+    expect(document.activeElement).toBe(field('닉네임'));
     expect(within(basic()).queryByRole('button', { name: '저장' })).toBeNull();
     expect(server.requests()).not.toContain('PATCH /api/v1/me');
 
@@ -265,13 +299,11 @@ describe('MePage, the A form (direction.md 97.2)', () => {
     await openCard();
 
     fireEvent.change(field('닉네임'), { target: { value: '다른이름' } });
-    expect(
-      document.getElementById(
-        (field('닉네임').getAttribute('aria-describedby') ?? '').split(' ').at(-1) ?? '',
-      )?.textContent,
-    ).toBe('Enter로 저장 · Esc로 취소');
+    // While changed: the count and the keys, not the rest line.
+    expect(described(field('닉네임'))).toEqual(['4/16자', 'Enter로 저장 · Esc로 취소']);
     fireEvent.keyDown(field('닉네임'), { key: 'Escape' });
     expect(field('닉네임').value).toBe('테스트선생');
+    expect(described(field('닉네임'))).toEqual(['화면에는 "이름 선생님"으로 보입니다. 1~16자']);
     expect(within(basic()).queryByRole('button', { name: '저장' })).toBeNull();
   });
 

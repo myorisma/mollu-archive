@@ -124,9 +124,11 @@ function measure(page: Page) {
         padding: account?.paddingTop,
       },
       accountOneRow: middles.every((middle) => Math.abs(middle - middles[0]) < 4),
-      codePlates: [...document.querySelectorAll('.me-field-plate.is-code')].map(
-        (plate) => plate.getBoundingClientRect().height,
-      ),
+      // A code is cut when its text is wider than the input shows.
+      codesCut: [...document.querySelectorAll<HTMLInputElement>('.me-field-plate.is-code > input')]
+        .filter((input) => input.scrollWidth > input.clientWidth)
+        .map((input) => input.value),
+      bodyInset: body ? Number.parseFloat(body.paddingLeft) : null,
       decorateRadius: style('.namecard-decorate > span')?.borderTopLeftRadius,
     };
   });
@@ -162,9 +164,7 @@ for (const theme of THEMES) {
       // At 320 the row may break between its parts, 회원 탈퇴 kept at the far end (AI pick).
       if (width >= 390) expect(m.accountOneRow, `the 계정 row on one line ${at}`).toBe(true);
       expect(m.sticky, `the 명함 is not sticky ${at}`).not.toBe('sticky');
-      for (const height of m.codePlates) {
-        expect(height, `each code on one line ${at}`).toBeLessThanOrEqual(44);
-      }
+      expect(m.codesCut, `each code whole in its field ${at}`).toEqual([]);
 
       if (!m.card || !m.namecard || !m.basic || !m.account || !m.pair) throw new Error('no parts');
       const security = m.securityRect;
@@ -203,6 +203,11 @@ for (const theme of THEMES) {
           m.pair.bottom,
         );
         expect(m.basic.left, `기본 정보 inside the 명함 ${at}`).toBeGreaterThanOrEqual(m.pair.left);
+        // The fields start where the name does.
+        expect(m.basic.left - m.bodyBox.left, `기본 정보 at the 명함 body inset ${at}`).toBeCloseTo(
+          m.bodyInset ?? 0,
+          0,
+        );
         expect(m.basic.right, `기본 정보 inside the 명함 ${at}`).toBeLessThanOrEqual(m.pair.right);
         expect(Math.round(security.top - m.pair.bottom), `인증 및 보안 24px under ${at}`).toBe(24);
         expect(m.account.top, `the 계정 row under it ${at}`).toBeGreaterThan(security.bottom);
@@ -213,6 +218,31 @@ for (const theme of THEMES) {
     }
   });
 }
+
+test('at 320, 저장하는 중 leaves the 13-letter 회원 코드 whole', async ({ page }) => {
+  await member(page);
+  await page.setViewportSize({ width: 320, height: 900 });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/v1/me', async (route) => {
+    if (route.request().method() === 'PATCH') await held;
+    await route.continue();
+  });
+  await page.goto('/me');
+  const code = page.getByRole('textbox', { name: '회원 코드' });
+  await expect(code).toHaveValue('A1B2C3D4E5F6G');
+  await code.fill('Z9Y8X7W6V5U4T');
+  await page.getByRole('button', { name: '저장' }).click();
+  await expect(page.getByRole('button', { name: '저장하는 중' })).toBeVisible();
+  const cut = await code.evaluate(
+    (input: HTMLInputElement) => input.scrollWidth > input.clientWidth,
+  );
+  release();
+  await expect(page.getByRole('button', { name: '저장하는 중' })).toBeHidden();
+  expect(cut, '저장하는 중 does not cover the code').toBe(false);
+});
 
 test('forced colours keep the card edges, the rules and the field plates', async ({
   page,

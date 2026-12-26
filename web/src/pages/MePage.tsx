@@ -91,10 +91,10 @@ function MemberInfo({ me }: { me: Me }) {
         </div>
         <SignInSecurity me={me} />
         <div className="me-account">
-          <span>
+          <span className="me-joined">
             <time dateTime={me.joinedAt}>{joinDate.format(new Date(me.joinedAt))}</time> 가입
           </span>
-          <LogoutButton className="quiet-action" />
+          <LogoutButton className="quiet-action me-logout" />
           <Leave me={me} />
         </div>
       </div>

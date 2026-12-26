@@ -35,7 +35,7 @@ const CODES = {
 type CodeField = keyof typeof CODES;
 
 /** A code as the server stores it: no white space anywhere, uppercase. */
-export function codeOf(raw: string): string {
+function codeOf(raw: string): string {
   return raw.replace(/\s/g, '').toUpperCase();
 }
 
@@ -71,8 +71,10 @@ export function BasicInfo({ me }: { me: Me }) {
             : `앞뒤 공백을 뺀 1~${DISPLAY_NAME_MAX_LENGTH}자로 입력해 주세요.`
         }
         save={(draft) => send({ displayName: draft }, '닉네임을 수정했습니다.', '이름을 바꿀')}
-        hint={(draft) =>
-          `화면에는 "이름 선생님"으로 보입니다. 앞뒤 공백을 뺀 1~${DISPLAY_NAME_MAX_LENGTH}자입니다. (${displayNameLength(draft)}/${DISPLAY_NAME_MAX_LENGTH}자)`
+        hint={(draft, dirty) =>
+          dirty
+            ? `${displayNameLength(draft)}/${DISPLAY_NAME_MAX_LENGTH}자`
+            : `화면에는 "이름 선생님"으로 보입니다. 1~${DISPLAY_NAME_MAX_LENGTH}자`
         }
       />
       <Code field="friendCode" value={me.friendCode ?? ''} send={send} />
@@ -156,7 +158,8 @@ function SettingField({
   check: (draft: string) => string | null;
   /** Sends the draft: null once saved, else what to say under the field. */
   save: (draft: string) => Promise<string | null>;
-  hint?: (draft: string) => string;
+  /** The line under the field, at rest and while changed (the nickname's rule, then its count). */
+  hint?: (draft: string, dirty: boolean) => string;
   saved?: (input: () => HTMLInputElement | null) => ReactNode;
 }) {
   const fieldId = useId();
@@ -164,6 +167,7 @@ function SettingField({
   const hintId = useId();
   const keysId = useId();
   const input = useRef<HTMLInputElement>(null);
+  const form = useRef<HTMLFormElement>(null);
   // null: the field shows the stored value.
   const [draft, setDraft] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -222,6 +226,13 @@ function SettingField({
     upper(event.currentTarget);
   }
 
+  // An answer may come after the person moved on: the focus comes back only from the body (저장
+  // went) or from inside this field's form, never out of another field.
+  function focusHere() {
+    const at = document.activeElement;
+    if (at === null || at === document.body || form.current?.contains(at)) setFocus('field');
+  }
+
   function reset() {
     if (sending) return;
     setDraft(null);
@@ -233,6 +244,8 @@ function SettingField({
     if (sending) return;
     if (same(shown)) {
       reset();
+      // 저장, which may hold the focus, goes.
+      setFocus('field');
       return;
     }
     const refused = check(shown);
@@ -246,22 +259,22 @@ function SettingField({
     setSending(false);
     if (failed !== null) {
       setProblem(failed);
-      input.current?.focus();
+      focusHere();
       return;
     }
     setDraft(null);
     // 저장, which may hold the focus, goes: the focus stays in the field.
-    setFocus('field');
+    focusHere();
   }
 
-  const shownHint = hint?.(shown);
+  const shownHint = hint?.(shown, dirty);
   const describedBy = [
     problem ? errorId : null,
     shownHint ? hintId : null,
     dirty ? keysId : null,
   ].filter(Boolean);
   return (
-    <form className="me-field" onSubmit={onSubmit}>
+    <form ref={form} className="me-field" onSubmit={onSubmit}>
       <label htmlFor={fieldId}>{label}</label>
       <IgField
         ref={input}

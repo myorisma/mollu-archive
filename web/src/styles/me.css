@@ -38,6 +38,13 @@
   border-top: 2px dotted var(--line);
 }
 
+/* The 명함 body's inset under 22.5rem (account.css), so the fields line up with the name. */
+@media (width < 22.5rem) {
+  .me-basic {
+    margin-inline: 12px;
+  }
+}
+
 .me-basic > h2 {
   position: absolute;
   width: 1px;
@@ -62,6 +69,11 @@
 
 .me-field-plate.ig-field {
   max-width: 22rem;
+}
+
+/* A name longer than the field ends in "…" while the field is not focused. */
+.me-field-plate > .ig-field-input {
+  text-overflow: ellipsis;
 }
 
 .me-field-plate.is-code > .ig-field-input {
@@ -90,6 +102,12 @@
   box-shadow: inset 0 0 0 2px var(--sub-focus);
 }
 
+@media (forced-colors: active) {
+  .ig-field > .copy-button:focus-visible {
+    outline: 2px solid Highlight;
+  }
+}
+
 @media (width >= 64rem) {
   .me-field {
     grid-template-columns: 6rem minmax(0, 1fr);
@@ -111,7 +129,16 @@
   margin-top: var(--space-3);
   padding-inline: var(--space-4);
   color: var(--ink-muted);
+}
+
+/* The size on the date alone: the withdraw dialog opens inside the row and keeps its own sizes. */
+.me-joined {
   font-size: var(--size-xs);
+}
+
+/* 로그아웃 in --link, as on the chosen A mock; 회원 탈퇴 stays muted until pressed. */
+.me-account > .me-logout {
+  color: var(--link);
 }
 
 .me-account > .me-leave {
@@ -125,6 +152,10 @@
 @media (width >= 80rem) {
   .me {
     max-width: 64rem;
+  }
+
+  .me > .suspension-notice p {
+    max-width: 40rem;
   }
 
   .me-card {
