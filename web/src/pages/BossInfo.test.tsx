@@ -110,6 +110,7 @@ const SKILLS: BossSkill[] = [
       { difficulty: 'normal', description: '노멀 가짜 설명' },
       { difficulty: 'torment', description: '토먼트 가짜 설명' },
     ],
+    iconUrl: '/images/bosses/skill-icon/fake-one.png',
   },
   { name: '가짜 스킬 둘', description: '두 번째 가짜 설명', kind: 'passive', descriptions: [] },
   { name: '가짜 스킬 셋', description: '세 번째 가짜 설명', kind: null, descriptions: [] },
@@ -258,7 +259,7 @@ describe('/raids/{key}', () => {
     );
   });
 
-  it('tags the skill kind as EX or 강화, and keeps the picture column empty', async () => {
+  it('tags the skill kind as EX or 강화', async () => {
     serve();
     await open('/raids/solo', '가짜 혼자');
     expect(
@@ -266,8 +267,43 @@ describe('/raids/{key}', () => {
         (each) => each.querySelector('.plate-tag')?.textContent ?? null,
       ),
     ).toEqual(['EX', '강화', null, 'EX']);
-    for (const icon of document.querySelectorAll('.raid-skill-icon'))
-      expect(icon.childElementCount).toBe(0);
+  });
+
+  it('shows a skill icon in its column, and an empty column without one or once it fails', async () => {
+    // jsdom loads no image: a stand-in Image keeps each one, and the test fires its error (a 404).
+    const loaded: { onerror: (() => void) | null; src: string }[] = [];
+    vi.stubGlobal(
+      'Image',
+      class {
+        onerror: (() => void) | null = null;
+        crossOrigin: string | null = null;
+        src = '';
+        constructor() {
+          loaded.push(this);
+        }
+      },
+    );
+    try {
+      serve();
+      await open('/raids/solo', '가짜 혼자');
+      const columns = () => [...document.querySelectorAll('.raid-skills li .raid-skill-icon')];
+      expect(columns().map((each) => each.classList.contains('has-picture'))).toEqual([
+        true,
+        false,
+        false,
+        false,
+      ]);
+      expect(columns()[0]?.getAttribute('style')).toContain(
+        '/images/bosses/skill-icon/fake-one.png',
+      );
+      act(() => {
+        for (const image of loaded) image.onerror?.();
+      });
+      expect(columns()[0]?.classList.contains('has-picture')).toBe(false);
+      expect(columns()[0]?.getAttribute('style') ?? '').not.toContain('fake-one');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('shows one boss without a 보스 column, with a worked-out HP bar count as a plain count', async () => {

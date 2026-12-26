@@ -107,6 +107,15 @@ test('a boss page: facts, boss skills and its seasons; 보스 정보 is the curr
   // One tactic link, the page's: no per-season link (88.6).
   await expect(main(page).getByRole('link', { name: /택틱 보기/ })).toHaveCount(1);
   await expect(main(page).locator('.raid-skills h3')).toHaveText(SKILLS.map((each) => each.name));
+  // The icon in its 48 × 44 column; a failed (404) or missing one leaves the column empty (88.12).
+  const icons = main(page).locator('.raid-skills li .raid-skill-icon');
+  await expect(icons.nth(0)).toHaveClass(/has-picture/);
+  await expect(icons.nth(0)).toHaveCSS('background-image', /fake-ex.png/);
+  await expect(icons.nth(1)).not.toHaveClass(/has-picture/);
+  await expect(icons.nth(1)).toHaveCSS('background-image', 'none');
+  await expect(icons.nth(2)).not.toHaveClass(/has-picture/);
+  const box = await icons.nth(2).boundingBox();
+  expect([box?.width, box?.height]).toEqual([48, 44]);
   await expect(main(page).getByRole('link', { name: '이 보스 택틱 보기' })).toHaveAttribute(
     'href',
     '/tactics?boss=drum',

@@ -62,6 +62,7 @@ class DetailPictureFillTest : BaseDataDbTest() {
             DetailPictureKind.REWARD_CURRENCY to "99004",
             DetailPictureKind.REWARD_FURNITURE to "99005",
             DetailPictureKind.RAID_GRADE to "gold",
+            DetailPictureKind.BOSS_SKILL to "fake_boss_skill_01",
         )
 
     @BeforeEach
@@ -303,6 +304,7 @@ class DetailPictureFillTest : BaseDataDbTest() {
                 "items/reward/currency/",
                 "items/reward/furniture/",
                 "ui/raid-grade/",
+                "bosses/skill-icon/",
             ),
             DetailPictureKind.entries.map { it.prefix },
         )
@@ -343,6 +345,7 @@ class DetailPictureFillTest : BaseDataDbTest() {
             DetailPictureKind.GIFT to "Fake",
             DetailPictureKind.SCHOOL to "Fake_School",
             DetailPictureKind.SKILL to "fake-icon",
+            DetailPictureKind.BOSS_SKILL to "Fake_Boss_Skill",
         )) {
             assertThrows<IllegalArgumentException>("$kind $bad") { DetailPicture(kind, bad, "0".repeat(64)) }
         }
@@ -369,5 +372,11 @@ class DetailPictureFillTest : BaseDataDbTest() {
                 DetailPictureKind.RAID_GRADE,
             ).map { it.pictures.size },
         )
+        // The approved boss skill icon list (spec 11.1 "Boss skill pictures"): 109 files. The 9 of 악몽
+        // 열차 are not in it, and two 드럼통 게 skills share one file.
+        val bossSkills = DetailPictureKind.BOSS_SKILL.pictures.associate { it.code to it.sha256 }
+        assertEquals(109, bossSkills.size)
+        assertTrue(bossSkills.keys.none { it.startsWith("skillicon_en0023") })
+        assertEquals(bossSkills["skillicon_en0022_1p_exskill03"], bossSkills["skillicon_en0022_2p_exskill01"])
     }
 }

@@ -739,6 +739,7 @@ internal class BaseDataTables(
                         .set(BOSS_SKILLS.NAME, skill.name)
                         .set(BOSS_SKILLS.DESCRIPTION, skill.description)
                         .set(BOSS_SKILLS.KIND, skill.kind?.code)
+                        .set(BOSS_SKILLS.ICON, skill.icon)
                 } +
                     rows.flatMap { (key, at, skill) ->
                         skill.descriptions.map { (difficulty, text) ->

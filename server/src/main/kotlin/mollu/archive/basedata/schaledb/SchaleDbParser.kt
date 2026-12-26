@@ -1,5 +1,6 @@
 package mollu.archive.basedata.schaledb
 
+import mollu.archive.assets.DetailPictureKind
 import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.AttackType
 import mollu.archive.basedata.BossAttackType
@@ -331,7 +332,10 @@ class SchaleDbParser(
                 val name = skill.skillText("Name", MAX_NAME) ?: return@mapNotNull null
                 val desc = skill.skillText("Desc", MAX_SKILL_TEXT) ?: return@mapNotNull null
                 val kind = skill.skillText("SkillType", MAX_NAME)?.let(BossSkillKind::fromSchaleDb)
-                id to BossSkillText(name, desc, kind)
+                // An Icon that cannot be a picture code is none; the skill still comes.
+                val icon =
+                    skill.skillText("Icon", MAX_NAME)?.lowercase()?.takeIf(DetailPictureKind.BOSS_SKILL.code::matches)
+                id to BossSkillText(name, desc, kind, icon = icon)
             }.toMap()
             .ifEmpty { null }
     }
@@ -376,6 +380,7 @@ class SchaleDbParser(
                 highest,
                 versions.getValue(versions.keys.last()).kind,
                 texts.filterValues { it.length <= MAX_SKILL_TEXT },
+                versions.getValue(versions.keys.last()).icon,
             )
         }
     }

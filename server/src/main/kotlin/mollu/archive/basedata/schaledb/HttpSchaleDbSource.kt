@@ -64,10 +64,11 @@ class HttpSchaleDbSource(
                 is OptionalFile.Read -> getOptional("$baseUrl/data/kr/${SchaleDbSource.LOCALIZATION_FILE}")
                 is OptionalFile.Unavailable -> OptionalFile.Unavailable(SKIPPED_AFTER_EVENTS)
             }
+        // The items file only after the names came: a refused names file may be a block signal too.
         val items =
-            when (events) {
+            when (localization) {
                 is OptionalFile.Read -> getOptional("$baseUrl/data/kr/${SchaleDbSource.ITEMS_FILE}")
-                is OptionalFile.Unavailable -> OptionalFile.Unavailable(SKIPPED_AFTER_EVENTS)
+                is OptionalFile.Unavailable -> OptionalFile.Unavailable(SKIPPED_AFTER_LOCALIZATION)
             }
         // Last, and only after the items file came: one more request per run (spec 11.2), and a
         // failure before it may be a block signal.
@@ -186,6 +187,9 @@ class HttpSchaleDbSource(
     companion object {
         /** Why the names were not asked for. */
         const val SKIPPED_AFTER_EVENTS = "not fetched: the events file could not be had"
+
+        /** Why the items file was not asked for. */
+        const val SKIPPED_AFTER_LOCALIZATION = "not fetched: the localization file could not be had"
 
         /** Why the equipment file was not asked for. */
         const val SKIPPED_AFTER_ITEMS = "not fetched: the items file could not be had"
