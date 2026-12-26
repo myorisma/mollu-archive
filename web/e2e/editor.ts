@@ -496,7 +496,6 @@ const NAME_SELECTOR = [
   '.kind-tag',
   '.lock-tag',
   '.schedule-tag',
-  '.rr-band-tab',
   '.sd-tab',
 ].join(', ');
 

@@ -4,6 +4,7 @@ import mollu.archive.basedata.schaledb.OptionalFile
 import mollu.archive.basedata.schaledb.SchaleDbFixtures
 import mollu.archive.basedata.schaledb.SchaleDbSource
 import mollu.archive.basedata.schaledb.copy
+import mollu.archive.jooq.tables.references.BOSS_HP_BARS
 import mollu.archive.jooq.tables.references.ENEMY_STATS
 import mollu.archive.jooq.tables.references.RAID_ENEMIES
 import mollu.archive.jooq.tables.references.RAID_ENEMY_EXTRA_STATS
@@ -87,5 +88,72 @@ class EnemyStatsImportTest : BaseDataDbTest() {
         assertEquals(ImportResult.EXIT_ATTENTION, unavailable.exitCode)
         assertEquals(after, stored(), "the stored rows are kept")
         assertTrue(output.all.lines().any { " ERROR " in it && "enemies" in it && "refused" in it })
+    }
+
+    @Test
+    fun `the import stores the other stats, the names and the terrain, and no name while they are taken down`() {
+        run()
+
+        val e = ENEMY_STATS
+        val row = dsl.selectFrom(e).where(e.ENEMY_ID.eq(1)).fetchSingle()
+        assertEquals(
+            listOf<Long?>(100, 5000, 10000, 0),
+            listOf(row.criticalResist, row.criticalDamageResistRate, row.damagedRatio, row.groggyTime),
+            "the fixture has no other stat: the defaults",
+        )
+        assertEquals("가짜 적 하나", row.name)
+        assertEquals(0, dsl.fetchCount(RAID_ENEMIES, RAID_ENEMIES.TERRAIN.isNotNull), "no difficulty of alternatives")
+
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) " +
+                "values ('game_text_hidden', 'enemy_names', 'test', now())",
+        )
+        run()
+        assertEquals(0, dsl.fetchCount(e, e.NAME.isNotNull), "cleared, and none written")
+    }
+
+    @Test
+    fun `the import stores a terrain and an other stat, and keeps the typed HP bars over runs`() {
+        // alpha (801) lists its two made-up bosses together on Hard: one per terrain.
+        val raids =
+            String(SchaleDbFixtures.read("raids.min.json"))
+                .replace(""""EnemyList": [[1], [2]]""", """"EnemyList": [[1], [1, 2]]""")
+        val enemies =
+            String(SchaleDbFixtures.read("enemies.min.json"))
+                .replace(""""MaxHP1": 1000,""", """"GroggyGauge": 1234, "MaxHP1": 1000,""")
+        val source =
+            SchaleDbSource {
+                SchaleDbFixtures.files().copy(raids = raids.toByteArray(), enemies = SchaleDbFixtures.text(enemies))
+            }
+        run(source)
+        dsl.execute("insert into boss_hp_bars values ('alpha', 7, 0, 3, 'a made-up video')")
+        run(source)
+
+        val one = dsl.fetchSingle(ENEMY_STATS, ENEMY_STATS.ENEMY_ID.eq(1))
+        assertEquals(1234L, one.groggyGauge)
+        assertEquals(
+            listOf("801 1 0 outdoor", "801 1 1 street"),
+            dsl
+                .selectFrom(RAID_ENEMIES)
+                .where(RAID_ENEMIES.TERRAIN.isNotNull)
+                .orderBy(RAID_ENEMIES.DIFFICULTY, RAID_ENEMIES.POSITION)
+                .fetch()
+                .map { "${it.raidId} ${it.difficulty} ${it.position} ${it.terrain}" },
+        )
+        assertEquals(1, dsl.fetchCount(BOSS_HP_BARS), "the import never touches the typed counts")
+    }
+
+    @Test
+    fun `taking the names down clears them even when the enemies file cannot be used`() {
+        run()
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) " +
+                "values ('game_text_hidden', 'enemy_names', 'test', now())",
+        )
+
+        run(enemies(OptionalFile.Unavailable("refused")))
+
+        assertEquals(0, dsl.fetchCount(ENEMY_STATS, ENEMY_STATS.NAME.isNotNull))
+        assertTrue(dsl.fetchCount(ENEMY_STATS) > 0, "the stats stay")
     }
 }

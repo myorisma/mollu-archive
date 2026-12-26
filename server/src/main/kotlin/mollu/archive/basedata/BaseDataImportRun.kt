@@ -782,11 +782,14 @@ internal class BaseDataImportRun(
 
     /**
      * Last: the raid enemies' stats (spec 11.2 "Enemy stats from SchaleDB"). Without a usable
-     * enemies file the stored rows stay; the problem is in the run details and the log.
+     * enemies file the stored rows stay; the problem is in the run details and the log. While
+     * `game_text_hidden` `enemy_names` is on, every stored name is cleared and none written (spec 11.1).
      */
     private fun importEnemyStats() {
+        val namesHidden = tables.enemyNamesHidden()
+        if (namesHidden) tables.clearEnemyNames()
         val stats = data.enemyStats ?: return
-        tables.replaceEnemyStats(stats)
+        tables.replaceEnemyStats(stats, withNames = !namesHidden)
         log.info(
             "Enemy stats: {} enemies ({} listed but missing or unreadable), {} raid enemy rows, {} extra stats",
             stats.enemies.size,

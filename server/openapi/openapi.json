@@ -4949,6 +4949,72 @@
         },
         "required" : [ "difficulty", "enemies", "level" ]
       },
+      "BossEnemyDetails" : {
+        "type" : "object",
+        "properties" : {
+          "accuracy" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "critical" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "criticalDamageRate" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "criticalDamageResistRate" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "criticalResist" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "damagedRatio" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "defensePenetration" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "dodge" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "groggyGauge" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "groggyTime" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "healPower" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "oppressionPower" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "oppressionResist" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "range" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "stability" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "accuracy", "critical", "criticalDamageRate", "criticalDamageResistRate", "criticalResist", "damagedRatio", "defensePenetration", "dodge", "groggyGauge", "groggyTime", "healPower", "oppressionPower", "oppressionResist", "range", "stability" ]
+      },
       "BossEnemyStats" : {
         "type" : "object",
         "properties" : {
@@ -4960,12 +5026,47 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "details" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/BossEnemyDetails"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "hp" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "hpBars" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/BossHpBars"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "terrain" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "street", "outdoor", "indoor", null ]
           }
         },
         "required" : [ "attack", "defense", "hp" ]
+      },
+      "BossHpBars" : {
+        "type" : "object",
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "source" : {
+            "type" : "string",
+            "enum" : [ "typed", "computed" ]
+          }
+        },
+        "required" : [ "count", "source" ]
       },
       "BossListResponse" : {
         "type" : "object",
@@ -5096,6 +5197,19 @@
         },
         "required" : [ "rankRewards", "scoreRewards", "trophies" ]
       },
+      "BossSkillDifficultyText" : {
+        "type" : "object",
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "difficulty" : {
+            "type" : "string",
+            "enum" : [ "normal", "hard", "very_hard", "hardcore", "extreme", "insane", "torment", "lunatic" ]
+          }
+        },
+        "required" : [ "description", "difficulty" ]
+      },
       "BossSkillListResponse" : {
         "type" : "object",
         "properties" : {
@@ -5113,11 +5227,21 @@
           "description" : {
             "type" : "string"
           },
+          "descriptions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BossSkillDifficultyText"
+            }
+          },
+          "kind" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "ex", "passive", null ]
+          },
           "name" : {
             "type" : "string"
           }
         },
-        "required" : [ "description", "name" ]
+        "required" : [ "description", "descriptions", "name" ]
       },
       "BossTarget" : {
         "type" : "object",
@@ -8108,18 +8232,49 @@
         },
         "required" : [ "id" ]
       },
+      "RecruitmentExchange" : {
+        "type" : "object",
+        "properties" : {
+          "collectionUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "isNew" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "isNew", "name" ]
+      },
+      "RecruitmentExchangeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "isNew" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "studentId" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "studentId" ]
+      },
       "RecruitmentExchangesRequest" : {
         "type" : "object",
         "properties" : {
-          "studentIds" : {
+          "students" : {
             "type" : "array",
             "items" : {
-              "type" : "integer",
-              "format" : "int32"
+              "$ref" : "#/components/schemas/RecruitmentExchangeRequest"
             }
           }
         },
-        "required" : [ "studentIds" ]
+        "required" : [ "students" ]
       },
       "RecruitmentNewStudents" : {
         "type" : "object",
@@ -8149,6 +8304,13 @@
           "checkNeeded" : {
             "type" : "boolean"
           },
+          "newStudents" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/RecruitmentNewStudents"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "pickups" : {
             "type" : "array",
             "items" : {
@@ -8166,7 +8328,7 @@
           "students" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/RecruitmentPickup"
+              "$ref" : "#/components/schemas/RecruitmentExchange"
             }
           },
           "warnings" : {

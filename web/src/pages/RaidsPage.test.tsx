@@ -65,8 +65,12 @@ const SEASONS: Season[] = [
 
 /** Made-up skills (spec 11.1 allows the real ones on this page only). */
 const SKILLS: BossSkill[] = [
-  { name: '가짜 스킬 하나', description: '<b:가짜 능력치>이 오르는 가짜 설명<?1>\n둘째 줄' },
-  { name: '가짜 스킬 둘', description: '두 번째 가짜 설명' },
+  {
+    name: '가짜 스킬 하나',
+    description: '<b:가짜 능력치>이 오르는 가짜 설명<?1>\n둘째 줄',
+    descriptions: [],
+  },
+  { name: '가짜 스킬 둘', description: '두 번째 가짜 설명', descriptions: [] },
 ];
 
 function serve(skills: BossSkill[] | null = SKILLS) {

@@ -20,6 +20,7 @@ import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
+import java.time.OffsetDateTime
 import kotlin.test.assertEquals
 
 /**
@@ -213,7 +214,6 @@ class AdminRecruitmentApiTest : TacticDbTest() {
     @Test
     fun `moving an old period's only banner moves the members' exchanges and check marks with it`() {
         val memberId = insertMember("recruit-exchanger")
-        val exchanger = memberSessionCookie(memberId, Role.MEMBER)
         val oldTimes = arrayOf("2026-10-01T11:00+09:00", "2026-10-15T10:59+09:00")
         val newTimes = arrayOf("2026-10-15T11:00+09:00", "2026-10-29T10:59+09:00")
         val moved = idOf(body("$STRIKER_9001", start = oldTimes[0], end = oldTimes[1]))
@@ -224,13 +224,17 @@ class AdminRecruitmentApiTest : TacticDbTest() {
             )
         val exchange = { bannerId: Long, student: Int ->
             val period = dsl.fetchValue(RECRUITMENT_BANNERS.PERIOD_ID, RECRUITMENT_BANNERS.ID.eq(bannerId))!!
-            mockMvc
-                .put("/api/v1/me/recruitment/periods/$period/exchanges") {
-                    cookie(exchanger)
-                    with(mockMvc.withCsrf())
-                    contentType = MediaType.APPLICATION_JSON
-                    content = """{"studentIds": [$student]}"""
-                }.andExpect { status { isOk() } }
+            // Stored as left after the member's records went (no record, so no pulls for the cap).
+            dsl
+                .insertInto(RECRUITMENT_EXCHANGES)
+                .set(RECRUITMENT_EXCHANGES.USER_ID, memberId)
+                .set(RECRUITMENT_EXCHANGES.PERIOD_ID, period)
+                .set(RECRUITMENT_EXCHANGES.POSITION, 0.toShort())
+                .set(RECRUITMENT_EXCHANGES.STUDENT_ID, student)
+                .set(RECRUITMENT_EXCHANGES.IS_NEW, student == STRIKER_9001)
+                .set(RECRUITMENT_EXCHANGES.ADD_OFFERED, student == STRIKER_9001)
+                .set(RECRUITMENT_EXCHANGES.CREATED_AT, OffsetDateTime.parse("2026-10-02T00:00:00Z"))
+                .execute()
             period
         }
         val oldPeriod = exchange(moved, STRIKER_9001)
@@ -248,14 +252,18 @@ class AdminRecruitmentApiTest : TacticDbTest() {
         assertEquals(2, dsl.fetchCount(RECRUITMENT_EXCHANGES))
 
         correct(moved, body("$STRIKER_9001", start = newTimes[0], end = newTimes[1])).andExpect { status { isOk() } }
+        // New and offered go with the moved row.
         assertEquals(
-            listOf(STRIKER_10001, STRIKER_9001),
+            listOf(Triple(STRIKER_10001, false, false), Triple(STRIKER_9001, true, true)),
             dsl
-                .select(RECRUITMENT_EXCHANGES.STUDENT_ID)
-                .from(RECRUITMENT_EXCHANGES)
+                .select(
+                    RECRUITMENT_EXCHANGES.STUDENT_ID,
+                    RECRUITMENT_EXCHANGES.IS_NEW,
+                    RECRUITMENT_EXCHANGES.ADD_OFFERED,
+                ).from(RECRUITMENT_EXCHANGES)
                 .where(RECRUITMENT_EXCHANGES.PERIOD_ID.eq(newPeriod))
                 .orderBy(RECRUITMENT_EXCHANGES.POSITION)
-                .fetch { it.value1()!! },
+                .fetch { Triple(it.value1()!!, it.value2()!!, it.value3()!!) },
         )
         assertEquals(newPeriod, dsl.fetchValue(RECRUITMENT_EXCHANGE_CHECKS.PERIOD_ID))
         assertEquals(0, dsl.fetchCount(RECRUITMENT_PERIODS, RECRUITMENT_PERIODS.ID.eq(oldPeriod)))

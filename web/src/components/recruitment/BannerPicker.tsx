@@ -16,7 +16,7 @@ import {
 } from '../../recruitment';
 import { Dropdown } from '../Dropdown';
 import { IgField } from '../IgField';
-import { ChipFace, Dotted, EventBand, ScopeLabel, scopeClass } from './RecordParts';
+import { ChipFace, Dotted, EventLine, ScopeLabel, scopeClass } from './RecordParts';
 
 const SEARCH_DELAY_MS = 300;
 
@@ -213,7 +213,7 @@ function PickRow({
         <span className="rr-pick-name" title={name}>
           {name}
         </span>
-        <EventBand banner={banner} small />
+        <EventLine banner={banner} />
         <span className="rr-pick-meta">
           <Dotted
             parts={[

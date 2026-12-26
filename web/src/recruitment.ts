@@ -261,6 +261,29 @@ export function resultTiles(
   });
 }
 
+/**
+ * A period's exchanged students in the saved order (plan 12.1), New as stored, 초회 worked out: at
+ * most one per student and banner, so a pulled copy in the period's records keeps it, else the
+ * student's first exchange carries it.
+ */
+export function exchangeTiles(
+  period: Pick<RecruitmentPeriodRecords, 'records'> & {
+    exchanges: { students: readonly { id: number; isNew: boolean }[] };
+  },
+): { id: number; isNew: boolean; isFirst: boolean }[] {
+  const pulled = new Set(
+    period.records.flatMap((record) =>
+      record.students.filter((each) => each.kind === 'pickup').map((each) => each.studentId),
+    ),
+  );
+  const seen = new Set<number>();
+  return period.exchanges.students.map(({ id, isNew }) => {
+    const first = !seen.has(id);
+    seen.add(id);
+    return { id, isNew: isNew && first, isFirst: first && !pulled.has(id) };
+  });
+}
+
 /** The periods with only their matching records; a period with none goes. */
 export function filterPeriods(
   periods: RecruitmentPeriodRecords[],

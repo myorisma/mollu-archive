@@ -8,6 +8,7 @@ import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
 import mollu.archive.basedata.images.PortraitBox
 import mollu.archive.jooq.tables.references.BOSSES
+import mollu.archive.jooq.tables.references.BOSS_HP_BARS
 import mollu.archive.jooq.tables.references.BOSS_LOBBY_BACKGROUNDS
 import mollu.archive.jooq.tables.references.BOSS_TERRAINS
 import mollu.archive.jooq.tables.references.ENEMY_STATS
@@ -408,54 +409,111 @@ class BaseDataController(
         fromCode: (String) -> E?,
     ): E = fromCode(value) ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown $name \"$value\".")
 
-    /** By `raid_enemies.raid_id` (`bosses.external_id`), the rows of each difficulty's Boss rank enemies. */
+    /**
+     * By `raid_enemies.raid_id` (`bosses.external_id`), the rows of each difficulty's Boss rank enemies.
+     * A name only where the boss has several on some difficulty and the names are not taken down
+     * (spec 11.1 "Exception: enemy names"); 체력 줄 수 per [bossHpBars].
+     */
     private fun bossStats(): Map<Int, List<BossDifficultyStats>> {
         val r = RAID_ENEMIES
         val e = ENEMY_STATS
+        val b = BOSS_HP_BARS
+        val namesHidden = BaseDataTables(dsl).enemyNamesHidden()
+        // A difficulty that lists an enemy we have no stats for: its enemies[] shift, so typed counts
+        // (keyed by index) would land on the wrong enemy. They are left out there.
+        val unreadable =
+            dsl
+                .select(r.RAID_ID, r.DIFFICULTY)
+                .from(r)
+                .leftJoin(e)
+                .on(e.ENEMY_ID.eq(r.ENEMY_ID))
+                .where(e.ENEMY_ID.isNull)
+                .fetchSet { it[r.RAID_ID]!! to it[r.DIFFICULTY]!!.toInt() }
+        val typedBars =
+            dsl.selectFrom(b).fetch().associate {
+                Triple(it.bossKey!!, it.difficulty!!.toInt(), it.part!!.toInt()) to it.bars!!
+            }
         return dsl
-            .select(
-                r.RAID_ID,
-                r.DIFFICULTY,
-                e.HP_LV1,
-                e.HP_LV100,
-                e.ATTACK_LV1,
-                e.ATTACK_LV100,
-                e.DEFENSE_LV1,
-                e.DEFENSE_LV100,
-            ).from(r)
+            .select(r.RAID_ID, r.DIFFICULTY, r.TERRAIN, BOSSES.KEY)
+            .select(*e.fields())
+            .from(r)
             .join(e)
             .on(e.ENEMY_ID.eq(r.ENEMY_ID))
+            .join(BOSSES)
+            .on(BOSSES.EXTERNAL_ID.eq(r.RAID_ID))
             .where(e.RANK.eq(BOSS_RANK))
             .orderBy(r.RAID_ID, r.DIFFICULTY, r.POSITION)
             .fetch()
             .groupBy { it[r.RAID_ID]!! }
             .mapValues { (_, rows) ->
-                rows
-                    .groupBy { it[r.DIFFICULTY]!!.toInt() }
-                    .mapNotNull { (index, enemies) ->
-                        val difficulty = Difficulty.fromSchaleDb(index) ?: return@mapNotNull null
-                        val level = BOSS_LEVELS[difficulty.ordinal]
+                val byDifficulty = rows.groupBy { it[r.DIFFICULTY]!!.toInt() }
+                // Alternatives by terrain (페로로지라 INSANE) do not count: their names are not shown (spec 11.1).
+                val named =
+                    !namesHidden && byDifficulty.values.any { list -> list.count { it[r.TERRAIN] == null } > 1 }
+                byDifficulty.mapNotNull { (index, enemies) ->
+                    val difficulty = Difficulty.fromSchaleDb(index) ?: return@mapNotNull null
+                    val level = BOSS_LEVELS[difficulty.ordinal]
+                    val typedHere = (enemies.first()[r.RAID_ID]!! to index) !in unreadable
 
-                        // Linear from level 1 to 100, rounded up; a raid boss has the same value at both.
-                        fun at(
-                            lv1: Field<Long?>,
-                            lv100: Field<Long?>,
-                            row: Record,
-                        ) = row[lv1]!! + Math.ceilDiv((row[lv100]!! - row[lv1]!!) * (level - 1), 99L)
-                        BossDifficultyStats(
-                            difficulty = difficulty,
-                            level = level,
-                            enemies =
-                                enemies.map {
-                                    BossEnemyStats(
-                                        hp = at(e.HP_LV1, e.HP_LV100, it),
-                                        attack = at(e.ATTACK_LV1, e.ATTACK_LV100, it),
-                                        defense = at(e.DEFENSE_LV1, e.DEFENSE_LV100, it),
-                                    )
-                                },
-                        )
-                    }
+                    // Linear from level 1 to 100, rounded up. Raid bosses today have the same value at both,
+                    // except healing power: 14 have 100 at level 1 and 10,000 at level 100.
+                    fun at(
+                        lv1: Field<Long?>,
+                        lv100: Field<Long?>,
+                        row: Record,
+                    ) = row[lv1]!! + Math.ceilDiv((row[lv100]!! - row[lv1]!!) * (level - 1), 99L)
+                    BossDifficultyStats(
+                        difficulty = difficulty,
+                        level = level,
+                        enemies =
+                            enemies.mapIndexed { part, row ->
+                                val hp = at(e.HP_LV1, e.HP_LV100, row)
+                                val key = row[BOSSES.KEY]!!
+                                BossEnemyStats(
+                                    name = if (named) row[e.NAME] else null,
+                                    terrain = row[r.TERRAIN]?.let(Terrain::fromCode),
+                                    hp = hp,
+                                    attack = at(e.ATTACK_LV1, e.ATTACK_LV100, row),
+                                    defense = at(e.DEFENSE_LV1, e.DEFENSE_LV100, row),
+                                    hpBars =
+                                        bossHpBars(
+                                            typedBars[Triple(key, index, part)].takeIf { typedHere },
+                                            key,
+                                            difficulty,
+                                            hp,
+                                        ),
+                                    details = details(row, ::at),
+                                )
+                            },
+                    )
+                }
             }
+    }
+
+    /** All null: a row from before V81, until the next import. */
+    private fun details(
+        row: Record,
+        at: (Field<Long?>, Field<Long?>, Record) -> Long,
+    ): BossEnemyDetails? {
+        val e = ENEMY_STATS
+        if (row[e.GROGGY_TIME] == null) return null
+        return BossEnemyDetails(
+            healPower = at(e.HEAL_POWER_LV1, e.HEAL_POWER_LV100, row),
+            defensePenetration = at(e.DEFENSE_PENETRATION_LV1, e.DEFENSE_PENETRATION_LV100, row),
+            accuracy = row[e.ACCURACY]!!,
+            dodge = row[e.DODGE]!!,
+            critical = row[e.CRITICAL]!!,
+            criticalResist = row[e.CRITICAL_RESIST]!!,
+            criticalDamageRate = row[e.CRITICAL_DAMAGE_RATE]!!,
+            criticalDamageResistRate = row[e.CRITICAL_DAMAGE_RESIST_RATE]!!,
+            stability = row[e.STABILITY]!!,
+            range = row[e.ATTACK_RANGE]!!,
+            damagedRatio = row[e.DAMAGED_RATIO]!!,
+            oppressionPower = row[e.OPPRESSION_POWER]!!,
+            oppressionResist = row[e.OPPRESSION_RESIST]!!,
+            groggyGauge = row[e.GROGGY_GAUGE]!!,
+            groggyTime = row[e.GROGGY_TIME]!!,
+        )
     }
 
     private class StudentRow(
@@ -490,4 +548,32 @@ class BaseDataController(
         /** A global season row, as the partner of the Japanese row it points at. */
         val GLOBAL_PARTNER = SEASONS.`as`("global_partner")
     }
+}
+
+/** One HP bar on TORMENT and LUNATIC (boss info plan 5, user 2026-12-26). */
+private const val HP_PER_BAR = 200_000L
+
+/** Bosses that count per phase or part, not shown worked out until checked (boss info plan 5). */
+private val HP_BARS_UNCHECKED =
+    setOf(
+        "yesod" to Difficulty.TORMENT,
+        "shirokuro" to Difficulty.TORMENT,
+        "kaiten" to Difficulty.TORMENT,
+        "kaiten" to Difficulty.LUNATIC,
+    )
+
+/**
+ * 체력 줄 수 (boss info plan 5): a typed count wins; else TORMENT and LUNATIC are worked out as
+ * HP ÷ 200,000 when it divides with nothing left, but not for the rows [HP_BARS_UNCHECKED] holds.
+ */
+internal fun bossHpBars(
+    typed: Int?,
+    key: String,
+    difficulty: Difficulty,
+    hp: Long,
+): BossHpBars? {
+    if (typed != null) return BossHpBars(typed.toLong(), HpBarSource.TYPED)
+    if (difficulty != Difficulty.TORMENT && difficulty != Difficulty.LUNATIC) return null
+    if (key to difficulty in HP_BARS_UNCHECKED || hp % HP_PER_BAR != 0L) return null
+    return BossHpBars(hp / HP_PER_BAR, HpBarSource.COMPUTED)
 }

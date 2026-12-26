@@ -547,3 +547,10 @@
     color: CanvasText;
   }
 }
+
+/* Forced colors keep a color set on a drawing, which stayed pale on a light contrast theme under
+   the dark site: the drawings take their link's or button's color, as the words do. */
+.frame-nav-icon,
+.frame-nav-chevron {
+  forced-color-adjust: auto;
+}

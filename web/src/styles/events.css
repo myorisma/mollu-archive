@@ -43,10 +43,10 @@
   min-width: 0;
 }
 
-/* A lone running event: an ordinary card at most 40rem wide at every width, no empty track beside
-   it; full width on a phone (90.1, from 2026-12-25: with no dates a hero's right half is empty). */
+/* A lone running event: an ordinary card at most 612px wide (the banner's own width) at every
+   width, no empty track beside it; full width on a phone (90.1, from 2026-12-25: with no dates a hero's right half is empty). */
 .ev-grid.is-lone {
-  grid-template-columns: minmax(0, 40rem);
+  grid-template-columns: minmax(0, 38.25rem);
 }
 
 /* The whole card is the link: a card, not a raised section, so 8px and the surface ring. */
@@ -72,8 +72,8 @@
   outline-offset: 2px;
 }
 
-/* Every picture in one 16:9 box: the key art fills it, the banner whole on --fog, or the fallback
-   card (5.14) inside it. */
+/* Every picture whole on --fog (never cropped, spec 11.1): the banner, the key art, or the
+   fallback card (5.14). 16:9 in the page head; a list card has the banner's own shape. */
 /* The box alone sets its size: no padding (aspect-ratio would then size only the content box) and
    no shrinking in the card's column; what is inside is laid over it and cannot push it. */
 .ev-art {
@@ -93,14 +93,19 @@
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 
-.ev-art.is-banner > img {
+.ev-card .ev-art {
+  aspect-ratio: 612 / 288;
+  border-bottom: 1px solid var(--line);
+}
+
+/* A banner fills a list card's box; key art standing in for one sits inset on the fog. */
+.ev-card .ev-art.is-keyArt > img {
   inset: var(--space-3);
   width: calc(100% - 2 * var(--space-3));
   height: calc(100% - 2 * var(--space-3));
-  object-fit: contain;
 }
 
 .ev-fallback {
@@ -183,47 +188,6 @@
   margin: var(--space-6) 0 0;
   font-size: var(--size-sm);
   font-weight: 700;
-}
-
-/* The event page (90.2): the picture at most 40rem, the h1 and one line per run under it. */
-.ev-head {
-  display: grid;
-  gap: var(--space-4);
-  margin-bottom: var(--space-6);
-}
-
-.ev-head > .ev-art {
-  max-width: 40rem;
-  border-radius: var(--radius-m);
-}
-
-.ev-head-text {
-  display: grid;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
-.ev-head .ev-title {
-  flex-wrap: nowrap;
-  margin-bottom: 0;
-}
-
-.page .ev-head h1.ev-line {
-  flex: 0 1 auto;
-}
-
-.ev-head p.ev-line {
-  margin: calc(-1 * var(--space-2)) 0 0;
-}
-
-/* From 60rem of content the head is two columns (90.8): the picture at the left, the name, runs,
-   보물찾기 and 픽업 학생 at the right; under it one column in the same order. */
-@container events (inline-size >= 60rem) {
-  .ev-head {
-    grid-template-columns: minmax(0, 40rem) minmax(0, 1fr);
-    column-gap: var(--space-5);
-    align-items: start;
-  }
 }
 
 /* The 보물찾기 link of an event with a preset (90.2): one white button in the head. */

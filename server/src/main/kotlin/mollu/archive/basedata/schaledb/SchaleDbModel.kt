@@ -3,6 +3,7 @@ package mollu.archive.basedata.schaledb
 import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.AttackType
 import mollu.archive.basedata.BossAttackType
+import mollu.archive.basedata.BossSkillKind
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
 import mollu.archive.basedata.Position
@@ -144,7 +145,7 @@ data class SchaleDbEnemyStats(
     val droppedEnemies: Int = 0,
 )
 
-/** One enemy's stats at level 1 and 100, as SchaleDB gives them. No name, no icon. */
+/** One enemy's stats at level 1 and 100, as SchaleDB gives them, and its name. No icon. */
 data class SchaleDbEnemy(
     val id: Int,
     /** `Rank`: `Boss`, `Summoned`, …; null when absent. */
@@ -157,6 +158,34 @@ data class SchaleDbEnemy(
     val attackLv100: Long,
     val defenseLv1: Long,
     val defenseLv100: Long,
+    /** The other stats and 그로기 ([SchaleDbEnemyDetails]); null when one of them cannot be read. */
+    val details: SchaleDbEnemyDetails? = null,
+    /** `Name`, game text (spec 11.1 "Exception: enemy names"); null when absent. */
+    val name: String? = null,
+)
+
+/**
+ * An enemy's other stats (boss info plan 4), the Global override applied and a missing key given
+ * [SchaleDbEnemyParser]'s default. Rates and the damage taken per 10,000, [groggyTime] in ms.
+ */
+data class SchaleDbEnemyDetails(
+    val healPowerLv1: Long,
+    val healPowerLv100: Long,
+    val defensePenetrationLv1: Long,
+    val defensePenetrationLv100: Long,
+    val accuracy: Long,
+    val dodge: Long,
+    val critical: Long,
+    val criticalResist: Long,
+    val criticalDamageRate: Long,
+    val criticalDamageResistRate: Long,
+    val stability: Long,
+    val range: Long,
+    val damagedRatio: Long,
+    val oppressionPower: Long,
+    val oppressionResist: Long,
+    val groggyGauge: Long,
+    val groggyTime: Long,
 )
 
 /** `Raid[].EnemyList[difficulty][position]`; [raidId] is `Raid.Id`, difficulty 0 Normal. */
@@ -165,6 +194,8 @@ data class SchaleDbRaidEnemy(
     val difficulty: Int,
     val position: Int,
     val enemyId: Int,
+    /** Only for one Boss enemy per terrain of the raid on this difficulty ([SchaleDbEnemyParser]). */
+    val terrain: Terrain? = null,
 )
 
 /** `Raid[].EnemyExtraStats[enemyId][position]`, as given: not applied to the stats. */
@@ -289,7 +320,12 @@ data class SchaleDbBoss(
 /** A boss skill's `Name` and `Desc` (marks named, as a student skill's); game text, spec 11.1. */
 data class BossSkillText(
     val name: String,
+    /** The highest difficulty's text. */
     val description: String,
+    /** `SkillType`; null when absent or unknown. */
+    val kind: BossSkillKind? = null,
+    /** The text on each difficulty that has the skill, by difficulty index (0 = Normal). */
+    val descriptions: Map<Int, String> = emptyMap(),
 )
 
 /** `region/content/external_id`, which is also the season key of a correction. */
