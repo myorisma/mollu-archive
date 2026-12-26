@@ -1348,6 +1348,7 @@ for (const theme of ['light', 'dark'] as const) {
         }
         await page.mouse.move(WIDTH - 1, HEIGHT - 1);
         const rest = await look();
+        expect(rest.plate, at).toBe(await systemColor(page, 'var(--sky)'));
         await current.hover();
         expect(await look(), at).toEqual(rest);
         const words = contrast(rest.word, rest.plate);
@@ -1374,10 +1375,9 @@ test('in forced colors every shown rail name label is outlined', async ({ page }
   const named = sideOf(page)
     .locator(':is(a, button):has(> :is(.frame-word, .rail-tip, .theme-toggle-label))')
     .filter({ visible: true });
-  const count = await named.count();
-  // The tiles, the group icons, 제안/문의 and the foot's three.
-  expect(count).toBeGreaterThanOrEqual(8);
-  for (let index = 0; index < count; index++) {
+  // A guest's: the four tiles, the two group icons, 제안/문의 and the foot's three (로그인 too).
+  await expect(named).toHaveCount(10);
+  for (let index = 0; index < 10; index++) {
     const icon = named.nth(index);
     await icon.hover();
     const label = icon.locator('> :is(.frame-word, .rail-tip, .theme-toggle-label)');
@@ -1387,3 +1387,67 @@ test('in forced colors every shown rail name label is outlined', async ({ page }
     await expect(label).toHaveCSS('color', text);
   }
 });
+
+// The site's dark theme under a light or dark contrast theme: the drawings follow the system's
+// colors and the logo is the light one, with no navy plate.
+for (const scheme of ['light', 'dark'] as const) {
+  test(`in ${scheme} forced colors on the dark site the icons paint as their words and the logo is the light one`, async ({
+    page,
+  }) => {
+    await applyDarkTheme(page);
+    await page.emulateMedia({ forcedColors: 'active', colorScheme: scheme });
+    await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+    await page.goto('/');
+    expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
+
+    /** Every shown drawing in [root] has the color of the link or button it is in. */
+    const paint = async (root: Locator, count: number) => {
+      const icons = root
+        .locator('.frame-nav-icon, .frame-nav-chevron, .theme-toggle-icon, .menu-toggle-icon')
+        .filter({ visible: true });
+      await expect(icons).toHaveCount(count);
+      for (const icon of await icons.all()) {
+        const [own, word] = await icon.evaluate((element) => [
+          getComputedStyle(element).color,
+          getComputedStyle(element.closest('a, button') as Element).color,
+        ]);
+        expect(own, await icon.evaluate((element) => element.parentElement?.textContent)).toBe(
+          word,
+        );
+      }
+    };
+    /** No navy plate: the light logo on its white, the link's own ground clear. */
+    const logo = async (link: Locator) => {
+      // Clear: a contrast theme keeps its own channels under alpha 0.
+      await expect(link).toHaveCSS('background-color', /, 0\)$/);
+      const paper = link.locator('.site-logo-paper');
+      await expect(paper).toBeVisible();
+      await expect(paper).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+      await expect(link.locator('.site-logo-night')).toBeHidden();
+    };
+
+    // Open: 4 tiles, 2 group icons and their 2 chevrons, 제안/문의, the mode and collapse buttons.
+    await logo(sideOf(page).locator('.site-name'));
+    await paint(sideOf(page), 11);
+    // The login popup's logo, on the popup's head.
+    await footOf(page).getByRole('button', { name: '로그인' }).click();
+    const popup = page.getByRole('dialog').locator('.dialog-head-logo');
+    await expect(popup.locator('.dialog-logo-paper')).toBeVisible();
+    await expect(popup.locator('.dialog-logo-night')).toBeHidden();
+    await page.keyboard.press('Escape');
+
+    // The rail: no chevrons, 로그인 an icon, and the favicon mark for the logo.
+    await sideOf(page).getByRole('button', { name: '사이드 메뉴 접기' }).click();
+    await expect(sideOf(page)).toHaveAttribute('data-collapsed');
+    await paint(sideOf(page), 10);
+    await expect(sideOf(page).locator('.frame-mark-light')).toBeVisible();
+
+    // The top bar and the drawer.
+    await page.setViewportSize({ width: 390, height: 800 });
+    await logo(barOf(page).locator('.site-name'));
+    await paint(barOf(page), 1);
+    await menuButton(page).click();
+    await logo(drawerOf(page).locator('.site-name'));
+    await paint(drawerOf(page), 10);
+  });
+}

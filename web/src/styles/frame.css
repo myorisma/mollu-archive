@@ -85,13 +85,20 @@
   display: block;
 }
 
-/* Forced colors leave an image as it is but paint the band in the system's colors, where the
-   logo's dark letters could vanish (a black theme): the home link keeps the band's own paper under
-   it. The sky line turns into the system's text color, which keeps the band apart from the page. */
+/* Forced colors leave an image as it is and paint its ground in the system's color, light or dark:
+   the light theme's logo on its own white, whatever theme the site is on, so no navy plate. The
+   login popup's logo too; img, so that it outranks the theme's rule in editor-controls.css. */
 @media (forced-colors: active) {
-  .site-name {
+  :root .site-logo.site-logo-paper,
+  :root .dialog-head .dialog-head-logo img.dialog-logo-paper {
+    display: block;
     forced-color-adjust: none;
-    background: var(--band);
+    background: var(--logo-ground);
+  }
+
+  :root .site-logo.site-logo-night,
+  :root .dialog-head .dialog-head-logo img.dialog-logo-night {
+    display: none;
   }
 }
 
