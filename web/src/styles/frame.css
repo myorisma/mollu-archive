@@ -87,17 +87,20 @@
 
 /* Forced colors leave an image as it is and paint its ground in the system's color, light or dark:
    the light theme's logo on its own white, whatever theme the site is on, so no navy plate. The
-   login popup's logo too; img, so that it outranks the theme's rule in editor-controls.css. */
+   two popups' logos too, their selectors long enough to outrank the theme's rules in
+   editor-controls.css and read.css. */
 @media (forced-colors: active) {
   :root .site-logo.site-logo-paper,
-  :root .dialog-head .dialog-head-logo img.dialog-logo-paper {
+  :root .dialog-head .dialog-head-logo img.dialog-logo-paper,
+  :root .popup-top .popup-logo.popup-logo-paper {
     display: block;
     forced-color-adjust: none;
     background: var(--logo-ground);
   }
 
   :root .site-logo.site-logo-night,
-  :root .dialog-head .dialog-head-logo img.dialog-logo-night {
+  :root .dialog-head .dialog-head-logo img.dialog-logo-night,
+  :root .popup-top .popup-logo.popup-logo-night {
     display: none;
   }
 }

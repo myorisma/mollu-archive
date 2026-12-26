@@ -10,6 +10,7 @@ import {
   pageWidth,
   titleBox,
 } from './editor';
+import { READ_EXAMPLE_ID, readPath } from './tactics';
 import { applyDarkTheme } from './theme-attribute';
 
 // The site frame, 3안 (docs/design/direction.md 31). From 64rem: no header, a 15rem sidebar the
@@ -1449,5 +1450,12 @@ for (const scheme of ['light', 'dark'] as const) {
     await menuButton(page).click();
     await logo(drawerOf(page).locator('.site-name'));
     await paint(drawerOf(page), 10);
+
+    // The tactic popup window has the logo of its own.
+    await page.goto(`${readPath(READ_EXAMPLE_ID)}/popup`);
+    const small = page.locator('.popup-logo-paper');
+    await expect(small).toBeVisible();
+    await expect(small).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await expect(page.locator('.popup-logo-night')).toBeHidden();
   });
 }
