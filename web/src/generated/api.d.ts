@@ -1598,6 +1598,7 @@ export interface components {
             keyArtUrl?: string | null;
             name?: string | null;
             pickups: components["schemas"]["EventPickupResponse"][];
+            rerunDiffers: boolean;
             runs: components["schemas"]["EventRunResponse"][];
             stages: components["schemas"]["EventStageResponse"][];
         };

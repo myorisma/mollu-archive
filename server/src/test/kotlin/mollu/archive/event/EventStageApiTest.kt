@@ -277,4 +277,31 @@ class EventStageApiTest {
             jsonPath("$.stages[2].runs[0]") { value("rerun") }
         }
     }
+
+    private fun rerunDiffers(expected: Boolean) =
+        mockMvc.get("/api/v1/events/844").andExpect {
+            status { isOk() }
+            jsonPath("$.rerunDiffers") { value(expected) }
+        }
+
+    @Test
+    fun `the rerun differs when a stage is in only one run`() {
+        rerunDiffers(true)
+    }
+
+    @Test
+    fun `the rerun differs when a stage in both runs has its own rerun values, and not when none has`() {
+        dsl.execute("update event_stages set in_first = true, in_rerun = true where event_id = 844")
+        rerunDiffers(true)
+
+        dsl.execute("delete from event_stage_reruns")
+        rerunDiffers(false)
+    }
+
+    @Test
+    fun `an event whose stages are all first-run only has no rerun to differ`() {
+        dsl.execute("update event_stages set in_first = true, in_rerun = false where event_id = 844")
+        dsl.execute("delete from event_stage_reruns")
+        rerunDiffers(false)
+    }
 }

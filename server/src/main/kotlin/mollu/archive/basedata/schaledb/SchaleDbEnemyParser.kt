@@ -178,8 +178,8 @@ internal object SchaleDbEnemyParser {
     private val STATS =
         listOf("MaxHP1", "MaxHP100", "AttackPower1", "AttackPower100", "DefensePower1", "DefensePower100")
 
-    /** `enemy_stats.rank`, `stat_level_up_type`; `raid_enemy_extra_stats.stat`. */
-    private const val MAX_RANK = 16
+    /** `enemy_stats.rank` (V83: DestructibleProjectile is 22), `stat_level_up_type`; `raid_enemy_extra_stats.stat`. */
+    private const val MAX_RANK = 32
     private const val MAX_LEVEL_UP_TYPE = 32
     private const val MAX_STAT = 40
 

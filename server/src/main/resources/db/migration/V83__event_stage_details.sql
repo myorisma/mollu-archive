@@ -99,6 +99,9 @@ create table reward_group_items (
     item_id > 0 and amount_min >= 0 and amount_max >= amount_min and chance_bp between 0 and 10000)
 );
 
+-- rank widened from V76's 16: SchaleDB has the 22-letter rank DestructibleProjectile.
+alter table enemy_stats alter column rank set data type varchar(32);
+
 -- The enemy's types beside its stats (V76), for every enemy of the file now, not only the raids':
 -- codes as in the API (attack: BossAttackType, armour: EventStageArmor, size: small, medium, large);
 -- null when SchaleDB has none or one we have no code for. attack_grade_bp and hp_grade_bp: SchaleDB's

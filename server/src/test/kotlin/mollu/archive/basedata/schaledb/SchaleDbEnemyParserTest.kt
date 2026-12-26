@@ -106,6 +106,16 @@ class SchaleDbEnemyParserTest {
     }
 
     @Test
+    fun `a long rank such as DestructibleProjectile is kept`() {
+        val enemies =
+            """{"Enemies": {"5": {"Id": 5, "Rank": "DestructibleProjectile", "MaxHP1": 5, "MaxHP100": 5, """ +
+                """"AttackPower1": 5, "AttackPower100": 5, "DefensePower1": 5, "DefensePower100": 5}}}"""
+        val stats = assertNotNull(parse(SchaleDbFixtures.files(enemies = SchaleDbFixtures.text(enemies))).enemyStats)
+
+        assertEquals(listOf("DestructibleProjectile"), stats.enemies.map { it.rank })
+    }
+
+    @Test
     fun `a listed enemy whose stats cannot be read is counted`() {
         assertEquals(1, assertNotNull(parse().enemyStats).droppedEnemies, "fixture enemy 3")
     }

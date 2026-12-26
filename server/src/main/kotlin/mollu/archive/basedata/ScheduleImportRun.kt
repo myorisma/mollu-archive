@@ -288,6 +288,7 @@ internal class ScheduleImportRun(
         val stored = dsl.selectFrom(s).fetch().associateBy { it.stageId!! }
         var counts = ScheduleCounts()
         for (stage in read.stages) {
+            val row = stored[stage.stageId]
             val record =
                 dsl.newRecord(s).apply {
                     stageId = stage.stageId
@@ -308,9 +309,9 @@ internal class ScheduleImportRun(
                     entryCostId = stage.entryCost?.id
                     entryCostAmount = stage.entryCost?.amount
                     inFirst = stage.inFirst
-                    inRerun = stage.inRerun
+                    // A rerun that did not read keeps the stored fact; a new stage has no rerun until one is stored.
+                    inRerun = if (stage.rerunUnread == null) stage.inRerun else row?.inRerun ?: false
                 }
-            val row = stored[stage.stageId]
             counts =
                 when {
                     row == null -> {

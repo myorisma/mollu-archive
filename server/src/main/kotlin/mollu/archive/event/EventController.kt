@@ -18,6 +18,7 @@ import mollu.archive.jooq.tables.references.EVENT_BONUS_STUDENTS
 import mollu.archive.jooq.tables.references.EVENT_CURRENCIES
 import mollu.archive.jooq.tables.references.EVENT_PICTURES
 import mollu.archive.jooq.tables.references.EVENT_STAGES
+import mollu.archive.jooq.tables.references.EVENT_STAGE_RERUNS
 import mollu.archive.jooq.tables.references.GAME_EVENTS
 import mollu.archive.jooq.tables.references.OPERATION_FLAGS
 import mollu.archive.jooq.tables.references.STUDENTS
@@ -158,6 +159,11 @@ data class EventDetailResponse(
     val pickups: List<EventPickupResponse>,
     /** 퀘스트 then 챌린지: numbered, Ex, then field stages (spec 7); empty when the event has no stage data. */
     val stages: List<EventStageResponse>,
+    /**
+     * The rerun's stages differ from the first run's (the 원본 / 복각 switch, design 90.9): some stage is
+     * in only one run, or has its own rerun values. False when no stage is in a rerun.
+     */
+    val rerunDiffers: Boolean,
 )
 
 /** What a stage's number box reads in place of its number (spec 7, 90.8): 「Ex」 or 「필드」. */
@@ -326,7 +332,22 @@ class EventService(
             currencies,
             pickups.of(eventId, runs, now),
             stages(eventId),
+            rerunDiffers(eventId),
         )
+    }
+
+    /** [EventDetailResponse.rerunDiffers]. */
+    private fun rerunDiffers(eventId: Int): Boolean {
+        val s = EVENT_STAGES
+        val rows =
+            dsl
+                .select(s.STAGE_ID, s.IN_FIRST, s.IN_RERUN)
+                .from(s)
+                .where(s.EVENT_ID.eq(eventId))
+                .fetch()
+        if (rows.none { it[s.IN_RERUN]!! }) return false
+        return rows.any { it[s.IN_FIRST] != it[s.IN_RERUN] } ||
+            dsl.fetchExists(EVENT_STAGE_RERUNS, EVENT_STAGE_RERUNS.STAGE_ID.`in`(rows.map { it[s.STAGE_ID] }))
     }
 
     /** The stored stages; no names while `game_text_hidden` `event_stages` is on, before the import clears them. */

@@ -242,10 +242,20 @@ class EventStageDetailImportTest : BaseDataDbTest() {
             )
 
         assertEquals(ImportResult.EXIT_ATTENTION, result.exitCode)
+        assertEquals("9010101 item 80001 15 true true", stageRows().first())
         assertEquals(listOf("9010101 25 street currency 5 10"), reruns())
         assertEquals("9010101 first 0 item 70001 1 2500 default", rewards().first())
         assertEquals("9010101 rerun 0 group 902 2 null default", rewards().first { it.startsWith("9010101 rerun") })
         assertEquals("9010101 rerun 0 0 9 30 1", enemyRows().first { it.startsWith("9010101 rerun") })
+    }
+
+    @Test
+    fun `a new stage whose rerun does not read is in the first run only until a rerun is stored`() {
+        importerWith().run(ImportTrigger.COMMAND, source(stages.replace("\"Level\": 25", "\"Level\": \"높음\"")))
+
+        assertEquals("9010101 item 80001 15 true false", stageRows().first())
+        assertEquals(emptyList(), reruns())
+        assertEquals(emptyList(), rewards().filter { it.startsWith("9010101 rerun") })
     }
 
     @Test
