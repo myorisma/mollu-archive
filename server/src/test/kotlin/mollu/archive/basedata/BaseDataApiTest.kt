@@ -57,6 +57,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.node.ObjectNode
+import tools.jackson.module.kotlin.jacksonMapperBuilder
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -604,6 +605,42 @@ class BaseDataApiTest : BaseDataDbTest() {
         assertEquals("composite", echo.get("armorType").stringValue())
         assertEquals(0, echo.get("terrains").size())
         assertTrue(echo.get("maxDifficultyJp").isNull)
+    }
+
+    @Test
+    fun `a boss carries each difficulty's stats of its Boss rank enemies, empty without rows`() {
+        // Made-up rows. bravo is raid 802: two bosses and a summon on Normal, one boss on Lunatic.
+        dsl.execute("delete from enemy_stats")
+        dsl.execute("delete from raid_enemies")
+        dsl.execute(
+            """
+            insert into enemy_stats values
+              (11, 'Boss', null, 100, 200, 10, 20, 1, 2),
+              (12, 'Boss', null, 300, 300, 30, 30, 3, 3),
+              (13, 'Summoned', null, 5, 5, 5, 5, 5, 5),
+              (18, 'Boss', null, 4000000000, 4000000000, 70, 70, 7, 7)
+            """.trimIndent(),
+        )
+        // Enemy 19 has no stats row.
+        dsl.execute(
+            "insert into raid_enemies values (802, 0, 0, 12), (802, 0, 1, 13), (802, 0, 2, 11), " +
+                "(802, 7, 0, 19), (802, 7, 1, 18)",
+        )
+
+        val bosses = getJson("/api/v1/bosses").get("bosses").values().associateBy { it.get("key").stringValue() }
+
+        // Enemy 11 grows: at level 17, 100 + 100 * 16 / 99 = 116.16, rounded up.
+        val expected =
+            """
+            [{"difficulty": "normal", "level": 17, "enemies": [
+               {"hp": 300, "attack": 30, "defense": 3},
+               {"hp": 117, "attack": 12, "defense": 2}]},
+             {"difficulty": "lunatic", "level": 90, "enemies": [
+               {"hp": 4000000000, "attack": 70, "defense": 7}]}]
+            """.trimIndent()
+        assertEquals(jacksonMapperBuilder().build().readTree(expected), bosses.getValue("bravo").get("stats"))
+        assertEquals(0, bosses.getValue("charlie").get("stats").size(), "a raid with no rows")
+        assertEquals(0, bosses.getValue("aaa").get("stats").size(), "a manual boss has no raid")
     }
 
     @Test

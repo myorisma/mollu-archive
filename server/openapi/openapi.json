@@ -4893,6 +4893,44 @@
           }
         }
       },
+      "BossDifficultyStats" : {
+        "type" : "object",
+        "properties" : {
+          "difficulty" : {
+            "type" : "string",
+            "enum" : [ "normal", "hard", "very_hard", "hardcore", "extreme", "insane", "torment", "lunatic" ]
+          },
+          "enemies" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BossEnemyStats"
+            }
+          },
+          "level" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "difficulty", "enemies", "level" ]
+      },
+      "BossEnemyStats" : {
+        "type" : "object",
+        "properties" : {
+          "attack" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "defense" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "hp" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "attack", "defense", "hp" ]
+      },
       "BossListResponse" : {
         "type" : "object",
         "properties" : {
@@ -4972,6 +5010,12 @@
           "name" : {
             "type" : "string"
           },
+          "stats" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BossDifficultyStats"
+            }
+          },
           "subArmorType" : {
             "type" : [ "string", "null" ],
             "enum" : [ "light", "heavy", "special", "elastic", "composite", null ]
@@ -4990,7 +5034,7 @@
             }
           }
         },
-        "required" : [ "armorType", "bannerFace", "battleSeconds", "insaneFace", "key", "lobbyBackgrounds", "name", "supportsGrandAssault", "supportsTotalAssault", "terrains" ]
+        "required" : [ "armorType", "bannerFace", "battleSeconds", "insaneFace", "key", "lobbyBackgrounds", "name", "stats", "supportsGrandAssault", "supportsTotalAssault", "terrains" ]
       },
       "BossSkillListResponse" : {
         "type" : "object",

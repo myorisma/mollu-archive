@@ -10,6 +10,8 @@ import mollu.archive.basedata.images.PortraitBox
 import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.BOSS_LOBBY_BACKGROUNDS
 import mollu.archive.jooq.tables.references.BOSS_TERRAINS
+import mollu.archive.jooq.tables.references.ENEMY_STATS
+import mollu.archive.jooq.tables.references.RAID_ENEMIES
 import mollu.archive.jooq.tables.references.RECRUITMENT_BANNERS
 import mollu.archive.jooq.tables.references.RECRUITMENT_PERIODS
 import mollu.archive.jooq.tables.references.SEASONS
@@ -24,6 +26,8 @@ import mollu.archive.security.AuthClock
 import mollu.archive.tactic.PortraitFace
 import org.jooq.Condition
 import org.jooq.DSLContext
+import org.jooq.Field
+import org.jooq.Record
 import org.jooq.impl.DSL
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
@@ -254,7 +258,7 @@ class BaseDataController(
         description = "Every boss.",
         content = [MediaContent(schema = Schema(implementation = BossListResponse::class))],
     )
-    // Four statements (terrains, the takedown flags, lobby backgrounds, then bosses): one snapshot, so
+    // Several statements (terrains, the takedown flags, lobby backgrounds, stats, then bosses): one snapshot, so
     // an import that commits in between cannot pair a boss with the wrong terrains. Read-only
     // REPEATABLE READ never fails to serialize.
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -286,6 +290,7 @@ class BaseDataController(
                         r.bossKey!! to BossLobbyBackground(code(r.terrain), it)
                     }
                 }.groupBy({ it.first }, { it.second })
+        val stats = bossStats()
         return BossListResponse(
             dsl
                 .selectFrom(BOSSES)
@@ -310,6 +315,7 @@ class BaseDataController(
                         insaneUrl = shown(r.insaneKey, r.insaneTakenDown!!, AssetPrefixes.BOSS_INSANE),
                         insaneFace = PortraitFace.of(r.insaneFaceX, r.insaneFaceY, r.insaneScale),
                         lobbyBackgrounds = lobbyBackgrounds[r.key].orEmpty(),
+                        stats = stats[r.externalId].orEmpty(),
                     )
                 },
         )
@@ -402,6 +408,56 @@ class BaseDataController(
         fromCode: (String) -> E?,
     ): E = fromCode(value) ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown $name \"$value\".")
 
+    /** By `raid_enemies.raid_id` (`bosses.external_id`), the rows of each difficulty's Boss rank enemies. */
+    private fun bossStats(): Map<Int, List<BossDifficultyStats>> {
+        val r = RAID_ENEMIES
+        val e = ENEMY_STATS
+        return dsl
+            .select(
+                r.RAID_ID,
+                r.DIFFICULTY,
+                e.HP_LV1,
+                e.HP_LV100,
+                e.ATTACK_LV1,
+                e.ATTACK_LV100,
+                e.DEFENSE_LV1,
+                e.DEFENSE_LV100,
+            ).from(r)
+            .join(e)
+            .on(e.ENEMY_ID.eq(r.ENEMY_ID))
+            .where(e.RANK.eq(BOSS_RANK))
+            .orderBy(r.RAID_ID, r.DIFFICULTY, r.POSITION)
+            .fetch()
+            .groupBy { it[r.RAID_ID]!! }
+            .mapValues { (_, rows) ->
+                rows
+                    .groupBy { it[r.DIFFICULTY]!!.toInt() }
+                    .mapNotNull { (index, enemies) ->
+                        val difficulty = Difficulty.fromSchaleDb(index) ?: return@mapNotNull null
+                        val level = BOSS_LEVELS[difficulty.ordinal]
+
+                        // Linear from level 1 to 100, rounded up; a raid boss has the same value at both.
+                        fun at(
+                            lv1: Field<Long?>,
+                            lv100: Field<Long?>,
+                            row: Record,
+                        ) = row[lv1]!! + Math.ceilDiv((row[lv100]!! - row[lv1]!!) * (level - 1), 99L)
+                        BossDifficultyStats(
+                            difficulty = difficulty,
+                            level = level,
+                            enemies =
+                                enemies.map {
+                                    BossEnemyStats(
+                                        hp = at(e.HP_LV1, e.HP_LV100, it),
+                                        attack = at(e.ATTACK_LV1, e.ATTACK_LV100, it),
+                                        defense = at(e.DEFENSE_LV1, e.DEFENSE_LV100, it),
+                                    )
+                                },
+                        )
+                    }
+            }
+    }
+
     private class StudentRow(
         val item: StudentResponse,
         val portraitUrl: String?,
@@ -419,6 +475,12 @@ class BaseDataController(
     }
 
     private companion object {
+        /** `enemy_stats.rank` of a raid's boss; summons and parts have others. */
+        const val BOSS_RANK = "Boss"
+
+        /** The boss level per difficulty, NORMAL to LUNATIC: not in SchaleDB's data (spec 11.2). */
+        val BOSS_LEVELS = listOf(17, 25, 35, 50, 70, 80, 90, 90)
+
         /** The order of [StudentDetailResponse.shortAliases] by source (spec 8). */
         val SHORT_ALIAS_SOURCES = listOf("file", "rule", "schaledb")
 

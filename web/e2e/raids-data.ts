@@ -29,6 +29,7 @@ const boss = (key: string, name: string, changes: Record<string, unknown> = {}) 
   insaneUrl: null,
   insaneFace: face,
   lobbyBackgrounds: [],
+  stats: [],
   ...changes,
 });
 

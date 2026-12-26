@@ -275,6 +275,26 @@ data class BossResponse(
     val insaneFace: PortraitFace,
     /** The lobby backgrounds that are shown, one per terrain at most. */
     val lobbyBackgrounds: List<BossLobbyBackground>,
+    /**
+     * The 능력치 block's numbers (spec 4.1; design standard 88.11): the difficulties the boss has,
+     * NORMAL first; empty without stats.
+     */
+    val stats: List<BossDifficultyStats>,
+)
+
+data class BossDifficultyStats(
+    val difficulty: Difficulty,
+    /** The boss's level on this difficulty, a fixed table (spec 11.2 "Enemy stats from SchaleDB"). */
+    val level: Int,
+    /** The raid's enemies of rank `Boss`, in SchaleDB's list order; 시로&쿠로 has two (시로 first). */
+    val enemies: List<BossEnemyStats>,
+)
+
+/** One boss enemy's numbers at the difficulty's level. */
+data class BossEnemyStats(
+    val hp: Long,
+    val attack: Long,
+    val defense: Long,
 )
 
 data class BossLobbyBackground(
