@@ -12,10 +12,9 @@ import { useLocation, useNavigate } from 'react-router';
 import type { Me } from '../api';
 import { DISPLAY_NAME_MAX_LENGTH, displayNameLength, hasDisplayNameLength } from '../displayName';
 import { codeMessage } from '../errorMessages';
-import { COPY_FAILED, CopyButton } from './CopyButton';
+import { CopyButton, useCopyText } from './CopyButton';
 import { IgField } from './IgField';
 import { type SaveMe, useSaveMe } from './Namecard';
-import { useToast } from './Toast';
 
 /** The code rules of spec 6.2, as the server checks them; the placeholder is the format (65.1). */
 const CODES = {
@@ -85,7 +84,7 @@ export function BasicInfo({ me }: { me: Me }) {
 /** One code (direction.md 65.1, 97.2): uppercase as typed, its copy icon in the field once saved. */
 function Code({ field, value, send }: { field: CodeField; value: string; send: SaveMe }) {
   const { label, pattern, error, placeholder } = CODES[field];
-  const toast = useToast();
+  const copyText = useCopyText();
   return (
     <SettingField
       label={label}
@@ -109,17 +108,13 @@ function Code({ field, value, send }: { field: CodeField; value: string; send: S
           <CopyButton
             label={`${label} 복사`}
             copy={async () => {
-              try {
-                await navigator.clipboard.writeText(value);
-                toast('done', `${label}를 복사했습니다.`);
-                return true;
-              } catch {
-                // Refused: the code selected in its field, for the person to copy (66.8).
+              const copied = await copyText(value, null, `${label}를 복사했습니다.`);
+              // Refused: the code selected in its field, for the person to copy (66.8).
+              if (!copied) {
                 input()?.focus();
                 input()?.select();
-                toast('error', COPY_FAILED);
-                return false;
               }
+              return copied;
             }}
           />
         )
