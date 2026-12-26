@@ -304,9 +304,25 @@
   flex: none;
   width: 16px;
   height: 16px;
+  background-image: var(--icon);
   background-position: center;
   background-repeat: no-repeat;
   background-size: contain;
+}
+
+/* Forced colors: the popup's heart takes the text color, as its count does; the game picture keeps
+   only its shape. */
+@media (forced-colors: active) {
+  :root .read-strip .read-like-mark .react-icon {
+    color: CanvasText;
+  }
+
+  :root .read-strip .read-like-mark .like-heart {
+    forced-color-adjust: none;
+    background: CanvasText;
+    filter: none;
+    mask: var(--icon) center / contain no-repeat;
+  }
 }
 
 .react-count {

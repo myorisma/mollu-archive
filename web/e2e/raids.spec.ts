@@ -283,6 +283,47 @@ test('both pages fit with forced colours and reduced motion', async ({ page }) =
   }
 });
 
+// Forced colours repaint the hero's words CanvasText and drop the navy fade (a gradient), which
+// leaves them on the boss picture: they stand on a Canvas plate instead, in both card layouts.
+for (const [scheme, canvas] of [
+  ['light', 'rgb(255, 255, 255)'],
+  ['dark', 'rgb(0, 0, 0)'],
+] as const)
+  test(`the boss page's hero words are on a Canvas plate in forced ${scheme}`, async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'only Chromium paints forced colours');
+    await page.emulateMedia({ forcedColors: 'active', colorScheme: scheme });
+    await serve(page);
+    await page.route('**/api/v1/bosses', (route) =>
+      route.fulfill({
+        json: {
+          bosses: BOSSES.map((each) => ({ ...each, bannerUrl: '/images/bosses/banner/any.png' })),
+        },
+      }),
+    );
+    // A dark and a light half, to show what the words would stand on.
+    await page.route('**/images/bosses/banner/**', (route) =>
+      route.fulfill({
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="923" height="284"><rect width="923" height="284" fill="#5a3d7a"/><rect width="461" height="284" fill="#d8c9a8"/></svg>',
+      }),
+    );
+    await page.goto('/raids/shirokuro');
+    const words = main(page).locator('.raid-head .ig-text');
+    for (const width of [390, 1280, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(words).toBeVisible();
+      const folder = process.env.BOSS_SHOTS;
+      if (folder)
+        await main(page)
+          .locator('.raid-head')
+          .screenshot({ path: `${folder}/hero-${width}-forced-${scheme}.png` });
+      await expect.soft(words, `at ${width}`).toHaveCSS('background-color', canvas);
+    }
+  });
+
 test("the boss page's 콘텐츠 toggles are in the system colours in forced dark", async ({
   page,
 }) => {

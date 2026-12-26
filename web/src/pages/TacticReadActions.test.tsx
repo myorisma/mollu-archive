@@ -111,7 +111,7 @@ describe('the read screen’s button row', () => {
     await openRead({ likeCount: 3, liked: true }, { 'GET /api/v1/icons': heartIcons });
 
     const on = likeButton().querySelector<HTMLElement>('.like-heart');
-    expect(on?.style.backgroundImage).toBe(`url("${HEART}")`);
+    expect(on?.style.getPropertyValue('--icon')).toBe(`url("${HEART}")`);
     expect(on?.getAttribute('aria-hidden')).toBe('true');
     expect(likeButton().querySelector('svg')).toBeNull();
     expect(likeButton().getAttribute('aria-label')).toBe('좋아요, 3 개');

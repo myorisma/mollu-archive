@@ -302,6 +302,16 @@
   margin: 0;
 }
 
+/* Forced colors turn the words CanvasText and drop the navy fade, a gradient, which leaves them on
+   the boss picture: a Canvas plate as wide as the words, its edge an outline so nothing moves. */
+@media (forced-colors: active) {
+  .raid-head .ig-text {
+    width: fit-content;
+    background: Canvas;
+    outline: 4px solid Canvas;
+  }
+}
+
 .raid-facts {
   margin-top: var(--space-3);
 }
