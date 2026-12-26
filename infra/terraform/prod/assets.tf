@@ -3,7 +3,8 @@
 # ui/class/, ui/sprite/, ui/coming-soon/, ui/gacha/, ui/gift-grade/, brand/, bosses/banner/, bosses/banner-insane/, bosses/lobby-bg/,
 # events/banner/, events/enter/, events/main/, events/logo/, events/key-art/, multi-floor-raids/,
 # enemies/drill/, ui/timeattack-rules/, ui/arena-maps/, stories/main-volume/, stories/main-chapter/, ui/school/, students/weapon/,
-# students/skill-icon/, items/equipment/, items/gear/, items/gift/, coupons/picture/, ui/stack-help/, items/currency/, items/reward/, ui/raid-grade/, user/card-pictures/), and only the prefixes the screen uses are
+# students/skill-icon/, items/equipment/, items/gear/, items/gift/, coupons/picture/, ui/stack-help/, items/currency/, items/reward/, ui/raid-grade/, bosses/skill-icon/,
+# enemies/icon/, recruitment/pickup/, user/card-pictures/), and only the prefixes the screen uses are
 # served (local.asset_served_prefixes). Every key carries a content hash and is never rewritten, so
 # objects are cached for a year. Card pictures (user/card-pictures/) are the exception: members
 # upload them, their keys are random, and they are cached for a day (the objects' own Cache-Control).
@@ -54,7 +55,8 @@ locals {
   # fill-event-main, fill-event-logo, fill-event-key-art, fill-story-main-chapter,
   # fill-raid-pictures, fill-detail-pictures; coupons/picture/ from coupon-picture; ui/stack-help/,
   # items/currency/ and ui/raid-grade/ by hand, one file at a time after the user's OK; items/reward/
-  # (keys items/reward/<kind>/<id>.png) by an upload command after the user's OK on the list; spec 11.1).
+  # (keys items/reward/<kind>/<id>.png), bosses/skill-icon/, enemies/icon/ and recruitment/pickup/ by
+  # upload commands after the user's OK on the list; spec 11.1).
   asset_read_only_prefixes = [
     "ui/class/",
     "ui/sprite/",
@@ -87,6 +89,9 @@ locals {
     "items/currency/",
     "items/reward/",
     "ui/raid-grade/",
+    "bosses/skill-icon/",
+    "enemies/icon/",
+    "recruitment/pickup/",
   ]
 
   # Prefixes CloudFront may read (the bucket policy below), that is, what has a public address.
@@ -131,6 +136,9 @@ locals {
     "items/currency/",
     "items/reward/",
     "ui/raid-grade/",
+    "bosses/skill-icon/",
+    "enemies/icon/",
+    "recruitment/pickup/",
     "user/card-pictures/",
     "errors/",
   ]

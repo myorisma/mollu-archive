@@ -216,10 +216,10 @@ class RecruitmentBanners(
         check(RecruitmentPity.oldRule(endsAt.toInstant()), RecruitmentError.PERIOD_HAS_EXCHANGES)
         dsl.execute(
             """
-            insert into recruitment_exchanges (user_id, period_id, position, student_id, created_at)
+            insert into recruitment_exchanges (user_id, period_id, position, student_id, created_at, is_new, add_offered)
             select e.user_id, ?, e.position + coalesce(
                 (select max(n.position) + 1 from recruitment_exchanges n where n.user_id = e.user_id and n.period_id = ?), 0),
-              e.student_id, e.created_at
+              e.student_id, e.created_at, e.is_new, e.add_offered
             from recruitment_exchanges e where e.period_id = ?
             """.trimIndent(),
             to,

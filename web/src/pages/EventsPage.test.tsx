@@ -140,6 +140,27 @@ describe('the list (90.1)', () => {
     expect(treasure.getAttribute('href')).toBe('/stories/events/861/treasure');
   });
 
+  it('shows the banner on a card, else the key art, else the name card (90.1)', async () => {
+    openAt('/stories/events');
+    const keyArtUrl = '/images/events/key-art/801.webp';
+    const events = [
+      { ...PAST(3), keyArtUrl, bannerUrl: '/images/events/banner/703.webp' },
+      { ...PAST(2), keyArtUrl },
+      PAST(1),
+    ];
+    stubFetch({ '/api/v1/events': () => Response.json({ events }) });
+    render(<App />);
+    await screen.findByRole('region', { name: '지난 이벤트' });
+    const [both, keyArtOnly, neither] = cards('지난 이벤트');
+    const picture = (card: HTMLElement) => card.querySelector('img')?.getAttribute('src');
+    expect(picture(both)).toBe('/images/events/banner/703.webp');
+    expect(picture(keyArtOnly)).toBe(keyArtUrl);
+    expect(neither.querySelector('.ev-fallback')).not.toBeNull();
+    // A banner that fails gives way to the key art.
+    fireEvent.error(both.querySelector('img') as HTMLImageElement);
+    expect(picture(both)).toBe(keyArtUrl);
+  });
+
   it('says so when there are no events, and offers 다시 불러오기 on a failure', async () => {
     openAt('/stories/events');
     stubFetch({ '/api/v1/events': () => Response.json({ events: [] }) });
@@ -209,6 +230,21 @@ const STUDENTS = {
 };
 
 describe('the event page (90.2, 90.3)', () => {
+  it('keeps the key art first in the head, then the banner', async () => {
+    openAt('/stories/events/801');
+    const keyArtUrl = '/images/events/key-art/801.webp';
+    stubFetch({
+      '/api/v1/events/801': () => Response.json({ ...DETAIL, keyArtUrl }),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '가짜 축제' });
+    const picture = () => document.querySelector('.ev-head > .ev-art > img') as HTMLImageElement;
+    expect(picture().getAttribute('src')).toBe(keyArtUrl);
+    fireEvent.error(picture());
+    expect(picture().getAttribute('src')).toBe(RUNNING.bannerUrl);
+  });
+
   it('shows the head, then each currency with a bonus list and no source line', async () => {
     openAt('/stories/events/801');
     stubFetch({
