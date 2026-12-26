@@ -10,6 +10,7 @@ import mollu.archive.assets.DetailPictureUpload
 import mollu.archive.assets.EnemyPictureHashes
 import mollu.archive.assets.EnemyPictureUpload
 import mollu.archive.assets.LocalFolderAssetStore
+import mollu.archive.assets.PickupPictureUpload
 import mollu.archive.assets.TestPng
 import mollu.archive.basedata.BaseDataCli
 import mollu.archive.basedata.BaseDataCommand
@@ -21,9 +22,12 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import org.springframework.beans.factory.annotation.Autowired
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
 import java.nio.file.Path
 import java.security.MessageDigest
 import java.util.HexFormat
+import javax.imageio.ImageIO
 import kotlin.io.path.writeBytes
 import kotlin.io.path.writeText
 import kotlin.test.assertEquals
@@ -67,6 +71,7 @@ class DetailPictureFillTest : BaseDataDbTest() {
             DetailPictureKind.RAID_GRADE to "gold",
             DetailPictureKind.BOSS_SKILL to "fake_boss_skill_01",
             DetailPictureKind.ENEMY to "fake_enemy-01",
+            DetailPictureKind.PICKUP to "1000001-10001",
         )
 
     @BeforeEach
@@ -96,6 +101,8 @@ class DetailPictureFillTest : BaseDataDbTest() {
     ) = if (kind == DetailPictureKind.ENEMY) {
         // The enemy pictures have their own upload (mollu enemy-pictures); the made-up codes are lower case.
         EnemyPictureUpload.run(folder, store, { lines += it }, pictures.associate { it.code to it.sha256 })
+    } else if (kind == DetailPictureKind.PICKUP) {
+        PickupPictureUpload.run(folder, store, { lines += it }, pictures)
     } else {
         DetailPictureUpload.run(kind, folder, store, { lines += it }, pictures)
     }
@@ -315,6 +322,7 @@ class DetailPictureFillTest : BaseDataDbTest() {
                 "ui/raid-grade/",
                 "bosses/skill-icon/",
                 "enemies/icon/",
+                "recruitment/pickup/",
             ),
             DetailPictureKind.entries.map { it.prefix },
         )
@@ -322,7 +330,9 @@ class DetailPictureFillTest : BaseDataDbTest() {
             // The reward kinds share the items/reward/ prefix, one folder each.
             val prefix = AssetPrefixes.prefixOf("${kind.prefix}x-000000000000.png")
             assertTrue(prefix != null && kind.prefix.startsWith(prefix), kind.value)
-            assertEquals(setOf("image/png"), AssetPrefixes.contentTypes[prefix], kind.value)
+            // The pickup pictures are the notices' files as posted, PNG or JPEG (spec 11.1).
+            val types = if (kind == DetailPictureKind.PICKUP) setOf("image/png", "image/jpeg") else setOf("image/png")
+            assertEquals(types, AssetPrefixes.contentTypes[prefix], kind.value)
             assertThrows<AssetStoreException>(kind.value) {
                 AssetPrefixes.checkContentType("${kind.prefix}x-000000000000.webp", "image/webp")
             }
@@ -362,9 +372,49 @@ class DetailPictureFillTest : BaseDataDbTest() {
             DetailPictureKind.SKILL to "fake-icon",
             DetailPictureKind.BOSS_SKILL to "Fake_Boss_Skill",
             DetailPictureKind.ENEMY to "EnemyInfo_Fake",
+            DetailPictureKind.PICKUP to "1000001",
+            DetailPictureKind.PICKUP to "01000001-10001",
         )) {
             assertThrows<IllegalArgumentException>("$kind $bad") { DetailPicture(kind, bad, "0".repeat(64)) }
         }
+    }
+
+    @Test
+    fun `a pickup JPEG is filled under its jpg key, and a taken down pickup row or flag keeps it out`() {
+        val bytes =
+            ByteArrayOutputStream()
+                .also { ImageIO.write(BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), "jpeg", it) }
+                .toByteArray()
+        folder.resolve("1000001-10002.jpg").writeBytes(bytes)
+        val pickups =
+            folder(DetailPictureKind.PICKUP, "1000001-10001") +
+                DetailPicture.ofFile(DetailPictureKind.PICKUP, "1000001-10002.jpg", sha256(bytes))
+        assertEquals(0, upload(DetailPictureKind.PICKUP, pickups), lines.toString())
+        dsl.execute(
+            "insert into detail_pictures (kind, code, taken_down, created_at, updated_at) " +
+                "values ('pickup', '1000001-10001', true, now(), now())",
+        )
+        val known = { kind: DetailPictureKind -> if (kind == DetailPictureKind.PICKUP) pickups else emptyList() }
+
+        val result = filler.run(store, known)
+        assertEquals(0, result.exitCode, result.toString())
+        assertEquals(
+            listOf(1, 1),
+            listOf(result.filled(DetailPictureKind.PICKUP), result.takenDown(DetailPictureKind.PICKUP)),
+        )
+        assertEquals(
+            "recruitment/pickup/1000001-10002-${sha256(bytes).take(12)}.jpg",
+            row(DetailPictureKind.PICKUP, "1000001-10002")!!.storageKey,
+        )
+        assertNull(row(DetailPictureKind.PICKUP, "1000001-10001")!!.storageKey)
+
+        dsl.execute("truncate table detail_pictures")
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) " +
+                "values ('assets_taken_down', 'recruitment/pickup/', 'test', now())",
+        )
+        assertTrue("taken down" in filler.run(store, known).error(DetailPictureKind.PICKUP)!!)
+        assertEquals(0, dsl.fetchCount(DETAIL_PICTURES))
     }
 
     @Test

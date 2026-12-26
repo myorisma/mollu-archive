@@ -44,7 +44,10 @@ class RecruitmentApiTest : TacticDbTest() {
 
     @BeforeEach
     fun banners() {
-        dsl.execute("truncate recruitment_periods, game_events, event_pictures restart identity cascade")
+        dsl.execute(
+            "truncate recruitment_periods, game_events, event_pictures, detail_pictures, operation_flags " +
+                "restart identity cascade",
+        )
         dsl.execute(
             "insert into game_events (event_id, run_type, global_starts_at, global_ends_at, name, created_at, " +
                 "updated_at) values (844, 'first', now(), now() + interval '1 day', '시험 이벤트', now(), now())",
@@ -89,6 +92,7 @@ class RecruitmentApiTest : TacticDbTest() {
         scope: String,
         student: Int,
         eventId: Int? = null,
+        source: String = "https://example.com/notice/$period",
     ): Long {
         val at = OffsetDateTime.parse("2026-11-01T00:00:00Z")
         return dsl
@@ -99,7 +103,7 @@ class RecruitmentApiTest : TacticDbTest() {
             .set(RECRUITMENT_BANNERS.EVENT_ID, eventId)
             .set(RECRUITMENT_BANNERS.PICKUP_STUDENT_ID, student)
             .set(RECRUITMENT_BANNERS.STACK_SCOPE, scope)
-            .set(RECRUITMENT_BANNERS.SOURCE_URL, "https://example.com/notice/$period")
+            .set(RECRUITMENT_BANNERS.SOURCE_URL, source)
             .set(RECRUITMENT_BANNERS.CREATED_AT, at)
             .set(RECRUITMENT_BANNERS.UPDATED_AT, at)
             .returningResult(RECRUITMENT_BANNERS.ID)
@@ -537,6 +541,42 @@ class RecruitmentApiTest : TacticDbTest() {
     }
 
     private fun record(bannerId: Long) = mockMvc.get("/api/v1/me/recruitment/records/$bannerId") { cookie(member) }
+
+    @Test
+    fun `a banner shows its notice's pickup picture until the row or the prefix is taken down`() {
+        val pickup =
+            banner(
+                period("2026-10-01T02:00:00Z", "2026-10-15T02:00:00Z"),
+                "pickup",
+                "regular",
+                STRIKER_9001,
+                source = "https://forum.example.com/board_view?board=1&thread=1000001",
+            )
+        // Another notice's picture of the same student, and this notice's of another student: not this banner's.
+        for (code in listOf("1000001-$STRIKER_9001", "1000002-$STRIKER_9001", "1000001-$STRIKER_10001")) {
+            dsl.execute(
+                "insert into detail_pictures (kind, code, storage_key, source_url, copied_from, created_at, " +
+                    "updated_at) values ('pickup', '$code', 'recruitment/pickup/$code-0123456789ab.png', 'upload', " +
+                    "'upload', now(), now())",
+            )
+        }
+        val url = "/images/recruitment/pickup/1000001-$STRIKER_9001-0123456789ab.png"
+        record(pickup).andExpect { jsonPath("$.banner.pickupPictureUrl") { value(url) } }
+        mockMvc.get("/api/v1/me/recruitment/banners") { cookie(member) }.andExpect {
+            jsonPath("$.periods[2].banners[0].pickupPictureUrl") { value(url) }
+        }
+        // A source address with no thread number has no picture.
+        record(november).andExpect { jsonPath("$.banner.pickupPictureUrl") { value(null) } }
+
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) " +
+                "values ('assets_taken_down', 'recruitment/pickup/', 'test', now())",
+        )
+        record(pickup).andExpect { jsonPath("$.banner.pickupPictureUrl") { value(null) } }
+        dsl.execute("truncate operation_flags")
+        dsl.execute("update detail_pictures set taken_down = true where code = '1000001-$STRIKER_9001'")
+        record(pickup).andExpect { jsonPath("$.banner.pickupPictureUrl") { value(null) } }
+    }
 
     @Test
     fun `sending back the computed tag keeps the record auto`() {

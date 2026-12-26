@@ -166,6 +166,13 @@ object AssetPrefixes {
     const val ENEMY_ICON = "enemies/icon/"
 
     /**
+     * The official pickup pictures of 내 모집 기록 (spec 11.1 "Pickup pictures on 내 모집 기록"), by notice
+     * number and first pickup student: the notice's file as posted, PNG or JPEG. Written only by the
+     * upload a person runs ([PickupPictureUpload]); the server role may only read and list them.
+     */
+    const val RECRUITMENT_PICKUP = "recruitment/pickup/"
+
+    /**
      * The student detail's pictures (Step 12 plan A8, `detail_pictures`): school emblems, weapon
      * pictures, skill icons, equipment icons, 애용품 pictures and gift icons, one prefix per kind so
      * that each can be taken down on its own (plan A7). PNG. Written only by the upload a person runs
@@ -246,6 +253,7 @@ object AssetPrefixes {
             MAIN_VOLUME to setOf("image/webp"),
             STORY_MAIN_CHAPTER to setOf("image/webp"),
             ENEMY_ICON to setOf("image/png"),
+            RECRUITMENT_PICKUP to setOf("image/png", "image/jpeg"),
             UI_SCHOOL to setOf("image/png"),
             STUDENT_WEAPON to setOf("image/png"),
             STUDENT_SKILL_ICON to setOf("image/png"),

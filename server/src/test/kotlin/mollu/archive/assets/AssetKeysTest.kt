@@ -162,6 +162,7 @@ class AssetKeysTest {
                 "user/card-pictures/" to setOf("image/webp", "image/jpeg"),
                 "coupons/picture/" to setOf("image/webp"),
                 "enemies/icon/" to setOf("image/png"),
+                "recruitment/pickup/" to setOf("image/png", "image/jpeg"),
             ),
             AssetPrefixes.contentTypes,
         )

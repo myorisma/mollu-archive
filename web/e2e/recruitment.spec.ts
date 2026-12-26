@@ -54,6 +54,7 @@ const banner = (id: number, name: string, over: Record<string, unknown> = {}) =>
   pickups: [{ id: 90_000 + id, name, collectionUrl: ART }],
   recorded: true,
   event: { id: 5, name: LONG_EVENT, bannerUrl: ART },
+  pickupPictureUrl: null as string | null,
   ...over,
 });
 
@@ -1076,6 +1077,89 @@ test('each record wears its banner kind rim, and only the pickup tile shares it 
         'default 2px',
       ]),
     );
+  }
+});
+
+// The pickup picture (63.4): made-up stand-ins at the notices' ratios, 16:9 and the early 2:1.
+const PICK_169 = '/e2e-made-up/pickup-169.svg';
+const PICK_21 = '/e2e-made-up/pickup-21.svg';
+const PICK_GONE = '/e2e-made-up/pickup-gone.svg';
+const pickSvg = (width: number, height: number) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="#5aa0e6"/><circle cx="${width / 2}" cy="${height / 2}" r="${height / 3}" fill="#f2b14a"/></svg>`;
+
+test('a card under a head with no event banner shows its pickup picture; a 404 leaves no box and a load moves nothing (63.4)', async ({
+  page,
+}, testInfo) => {
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  const loose = (id: number, name: string, url: string) =>
+    record(banner(id, name, { event: null, pickupPictureUrl: url }));
+  await serve(page, {
+    records: [
+      // A head with its event's banner: the card keeps no pickup picture.
+      record({ ...LONG, pickupPictureUrl: PICK_169 }),
+      loose(51, '학생와이드', PICK_169),
+      loose(52, LONG_STUDENT, PICK_21),
+      loose(53, '학생없음', PICK_GONE),
+    ],
+  });
+  // The 16:9 picture waits until released, to see that its load moves nothing.
+  let release = () => {};
+  const held = new Promise<void>((done) => {
+    release = done;
+  });
+  await page.route('**/e2e-made-up/pickup-*.svg', async (route) => {
+    const url = route.request().url();
+    if (url.endsWith(PICK_GONE)) return route.fulfill({ status: 404, body: '' });
+    if (url.endsWith(PICK_169)) await held;
+    return route.fulfill({
+      contentType: 'image/svg+xml',
+      body: url.endsWith(PICK_21) ? pickSvg(701, 351) : pickSvg(1280, 720),
+    });
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/me/recruitment');
+  const card = (id: number) => page.locator(`#record-${id}`);
+  await expect(card(51).locator('.rr-pickpic')).toBeVisible();
+  const before = await card(51).boundingBox();
+  release();
+  await expect(card(53)).not.toHaveClass(/has-pickpic/);
+  await page.waitForLoadState('networkidle');
+  expect(await card(51).boundingBox(), 'the load moves nothing').toEqual(before);
+
+  for (const width of [390, 1280]) {
+    await expectFits(page, width, `pickup pictures ${width}`);
+    await expect(page.locator('.rr-pickpic')).toHaveCount(2);
+    await expect(card(1).locator('.rr-pickpic')).toHaveCount(0);
+    await expect(card(53).locator('.rr-pickpic')).toHaveCount(0);
+    const placed = await page.evaluate(() =>
+      [51, 52].map((id) => {
+        const box = (selector: string) =>
+          document.querySelector(`#record-${id} ${selector}`)?.getBoundingClientRect() as DOMRect;
+        const slot = box('> .rr-pickpic');
+        return {
+          size: `${Math.round(slot.width)}x${Math.round(slot.height)}`,
+          // Wide: level with the portrait's top. Narrow: under the text, at its left.
+          top: Math.round(slot.top - box('> .rr-left').top),
+          left: Math.round(slot.left - box('> .rr-card-text').left),
+          below: Math.round(slot.top - box('> .rr-card-text').bottom),
+          inside: slot.right <= box('').right ? 'in' : 'out',
+        };
+      }),
+    );
+    for (const each of placed) {
+      if (width === 1280) {
+        expect(each.size).toBe('160x90');
+        expect(each.top).toBe(0);
+      } else {
+        expect(each.size).toBe('120x68');
+        expect(each.left).toBe(0);
+        expect(each.below).toBeGreaterThanOrEqual(0);
+      }
+      expect(each.inside).toBe('in');
+    }
+    await expectOneLine(page, `pickup pictures ${width}`);
+    if (process.env.MOLLU_SCREENSHOTS)
+      await page.screenshot({ path: testInfo.outputPath(`pickup-${width}.png`), fullPage: true });
   }
 });
 

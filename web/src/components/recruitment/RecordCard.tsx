@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { Link } from 'react-router';
 import type { RecruitmentRecord, Student } from '../../api';
 import {
@@ -15,7 +16,7 @@ import {
   totalPulls,
 } from '../../recruitment';
 import { useIcons } from '../GameIcons';
-import { useFace } from '../StudentFace';
+import { useFace, usePicture } from '../StudentFace';
 import { PortraitPicture, type Rim, StudentPortrait } from '../StudentPortrait';
 import { Tag, type TagTone } from '../Tag';
 import { FirstMark } from './FirstMark';
@@ -60,7 +61,13 @@ export function EventRecords({
       )}
       <div className="rr-cards">
         {group.records.map((record) => (
-          <RecordCard key={record.banner.id} record={record} students={students} />
+          <RecordCard
+            key={record.banner.id}
+            record={record}
+            students={students}
+            // A head with the event's banner stands for every card: no pickup picture then (63.4).
+            pickupPicture={!group.event?.bannerUrl}
+          />
         ))}
       </div>
     </div>
@@ -83,11 +90,18 @@ function EventArt({ url }: { url: string | null | undefined }) {
 export function RecordCard({
   record,
   students,
+  pickupPicture,
 }: {
   record: RecruitmentRecord;
   students: ReadonlyMap<number, Student>;
+  pickupPicture: boolean;
 }) {
   const { banner } = record;
+  // The banner's official pickup picture (63.4), gone when missing or failed: the card is then the built one.
+  const picture = usePicture(pickupPicture ? banner.pickupPictureUrl : null);
+  const pictureStyle = picture
+    ? ({ '--rr-pickpic': `url(${JSON.stringify(picture)})` } as CSSProperties)
+    : undefined;
   const name = pickupNames(banner);
   const stack = bannerStack(banner);
   const scope = scopeOf(banner);
@@ -99,7 +113,7 @@ export function RecordCard({
   const result = tags.length > 0 || manual || stackShown || record.memo;
   return (
     <article
-      className={`rr-card ${scopeClass(banner)}`}
+      className={`rr-card ${scopeClass(banner)}${picture ? ' has-pickpic' : ''}`}
       id={`record-${banner.id}`}
       aria-labelledby={`record-${banner.id}-name`}
     >
@@ -156,6 +170,8 @@ export function RecordCard({
           </p>
         )}
       </div>
+      {/* alt="": the name says whose banner it is. */}
+      {picture && <span className="rr-pickpic" style={pictureStyle} aria-hidden="true" />}
       <ResultRow record={record} students={students} />
     </article>
   );

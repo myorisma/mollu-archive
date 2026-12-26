@@ -616,6 +616,41 @@
   }
 }
 
+/* The banner's pickup picture (63.4) right of the text, its top level with the portrait's: whole in a
+   16:9 slot that never changes size, a 2:1 picture with --fog above and below. */
+.rr-card.has-pickpic {
+  grid-template-columns: 5rem minmax(0, 1fr) 160px;
+}
+
+.rr-pickpic {
+  grid-column: 3;
+  grid-row: 1;
+  align-self: start;
+  width: 160px;
+  aspect-ratio: 16 / 9;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  /* The notices' pictures are 701px wide and more, so contain never enlarges one here. */
+  background:
+    var(--rr-pickpic) center / contain no-repeat padding-box,
+    var(--fog);
+}
+
+/* Narrow: under the text in its column. */
+@container rr (inline-size < 30rem) {
+  .rr-card.has-pickpic {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+  }
+
+  .rr-pickpic {
+    grid-column: 2;
+    grid-row: 2;
+    width: 120px;
+    margin-top: -4px;
+  }
+}
+
 /* Every ★3 (63.4 rework), under a dashed rule across the whole card. */
 .rr-stars {
   grid-column: 1 / -1;
