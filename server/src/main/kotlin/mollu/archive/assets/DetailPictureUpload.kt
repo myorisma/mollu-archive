@@ -57,6 +57,9 @@ enum class DetailPictureKind(
 
     /** The 순위 보상 grade pictures by grade (`platinum`, `gold`, `silver`, `bronze`). */
     RAID_GRADE("raid_grade", AssetPrefixes.UI_RAID_GRADE, "Rank grade picture", Regex("platinum|gold|silver|bronze")),
+
+    /** A 보스 스킬 icon by the skill's `Icon` in lower case (V84). */
+    BOSS_SKILL("boss_skill", AssetPrefixes.BOSS_SKILL_ICON, "Boss skill icon", Regex("[a-z0-9_]{1,100}")),
     ;
 
     /** Every picture of this kind the code knows ([DetailPictureHashes]). */
@@ -74,6 +77,7 @@ enum class DetailPictureKind(
                 REWARD_CURRENCY -> RewardPictureHashes.CURRENCY
                 REWARD_FURNITURE -> RewardPictureHashes.FURNITURE
                 RAID_GRADE -> RewardPictureHashes.RAID_GRADE
+                BOSS_SKILL -> BossSkillPictureHashes.ICON
             }.map { (code, sha256) -> DetailPicture(this, code, sha256) }
 
     companion object {

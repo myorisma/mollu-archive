@@ -234,6 +234,7 @@ export const SKILLS = [
       { difficulty: 'normal', description: '노멀에서 가짜 능력치이 조금 오르는 가짜 설명입니다.' },
       { difficulty: 'lunatic', description: '<b:가짜 능력치>이 오르는 가짜 설명입니다.' },
     ],
+    iconUrl: '/e2e-boss-skill/fake-ex.png',
   },
   {
     name: '아주 긴 가짜 스킬 이름',
@@ -241,9 +242,23 @@ export const SKILLS = [
       '여러 줄로 이어지는 가짜 설명입니다. 화면이 좁으면 줄이 바뀌고, 넓으면 두 칸으로 나뉘는지 봅니다.',
     kind: 'passive',
     descriptions: [],
+    // Served as 404: the picture fails and the column stays empty.
+    iconUrl: '/e2e-boss-skill/missing.png',
   },
-  { name: '가짜 방어 자세', description: '짧은 가짜 설명', kind: null, descriptions: [] },
+  {
+    name: '가짜 방어 자세',
+    description: '짧은 가짜 설명',
+    kind: null,
+    descriptions: [],
+    iconUrl: null,
+  },
 ];
+
+/** A made-up 1 × 1 PNG standing in for a boss skill icon. */
+const PIXEL = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+  'base64',
+);
 
 /** [skills] for 드럼통 게: the made-up list, or null as when the text is taken down. */
 export async function serve(page: Page, skills: typeof SKILLS | null = SKILLS): Promise<void> {
@@ -256,4 +271,9 @@ export async function serve(page: Page, skills: typeof SKILLS | null = SKILLS): 
     if (!BOSSES.some((each) => each.key === key)) return route.fulfill({ status: 404, json: {} });
     return route.fulfill({ json: { skills: key === 'drum' ? skills : [] } });
   });
+  await page.route('**/e2e-boss-skill/*.png', (route) =>
+    route.request().url().endsWith('/fake-ex.png')
+      ? route.fulfill({ contentType: 'image/png', body: PIXEL })
+      : route.fulfill({ status: 404, body: '' }),
+  );
 }
