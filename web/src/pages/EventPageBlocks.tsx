@@ -120,7 +120,7 @@ export function BalancedParty({ bonus, students }: { bonus: StageBonus; students
     <section className="ev-currency ev-party" aria-labelledby="ev-party-head">
       <h3 id="ev-party-head">균형 파티</h3>
       <p className="ev-party-total">
-        {bonus.currencies.some((currency) => currency.region === 'jp') && (
+        {bonus.forecast && (
           <Tag tone="muted" look="soft" size="s">
             예상
           </Tag>

@@ -1270,9 +1270,16 @@ describe('the stage details (90.9)', () => {
         expect(rates(party, '.ev-party-rate')).toEqual(rates(details, '.ev-rate'));
       });
 
-      it('marks a forecast list 「예상」 at the head of the totals', async () => {
+      it('marks a forecast list 「예상」 at the head of the totals, as the check does', async () => {
+        // A jp list alone is no forecast; no run started in Korea is.
+        const plain = await openBonus(asMember(mine(2, 3)), { currencies: jpLists });
+        expect(plain.querySelector('.ev-party-total')?.textContent).toBe(
+          '가짜 재화 A +35%, 가짜 재화 B +10%',
+        );
+        cleanup();
         const bonus = await openBonus(asMember(mine(2, 3)), {
-          currencies: currencies.map((each) => ({ ...each, region: 'jp' })),
+          currencies: jpLists,
+          runs: [{ runType: 'first', global: null, jp: span('2026-10-01T02:00:00Z') }],
         });
         const party = within(bonus).getByRole('region', { name: '균형 파티' });
         expect(party.querySelector('.ev-party-total')?.textContent).toBe(
