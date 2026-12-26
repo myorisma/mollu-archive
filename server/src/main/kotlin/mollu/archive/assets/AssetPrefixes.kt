@@ -159,6 +159,13 @@ object AssetPrefixes {
     const val ARENA_MAP = "ui/arena-maps/"
 
     /**
+     * The enemy pictures of the event page's stage enemy lists (spec 11.1 "Exception: enemy
+     * pictures"), by SchaleDB's icon code in lower case. PNG. Written only by the upload a person runs
+     * ([EnemyPictureUpload]); the server role may only read and list them.
+     */
+    const val ENEMY_ICON = "enemies/icon/"
+
+    /**
      * The student detail's pictures (Step 12 plan A8, `detail_pictures`): school emblems, weapon
      * pictures, skill icons, equipment icons, 애용품 pictures and gift icons, one prefix per kind so
      * that each can be taken down on its own (plan A7). PNG. Written only by the upload a person runs
@@ -232,6 +239,7 @@ object AssetPrefixes {
             ARENA_MAP to setOf("image/png"),
             MAIN_VOLUME to setOf("image/webp"),
             STORY_MAIN_CHAPTER to setOf("image/webp"),
+            ENEMY_ICON to setOf("image/png"),
             UI_SCHOOL to setOf("image/png"),
             STUDENT_WEAPON to setOf("image/png"),
             STUDENT_SKILL_ICON to setOf("image/png"),
