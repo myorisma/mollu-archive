@@ -32,7 +32,8 @@ alter table enemy_stats
 -- terrain of the raid (페로로지라 INSANE); null everywhere else.
 alter table raid_enemies add column terrain varchar(16);
 
--- kind: RaidSkills' SkillType as given (Ex, Passive); null when absent or before the next import.
+-- kind: RaidSkills' SkillType as our code, ex (Ex) or passive (Passive); null when absent, unknown
+-- or before the next import.
 alter table boss_skills add column kind varchar(16);
 
 -- The skill's text on each difficulty that has it (RaidSkillList[difficulty]), difficulty 0 = Normal.
@@ -49,7 +50,9 @@ create table boss_skill_descriptions (
 -- 체력 줄 수 (boss info plan 5): the counts typed in from public clear videos, our own table, not
 -- from SchaleDB. A typed count wins over the one worked out from the HP, which is not stored.
 -- part is the enemy's index in that difficulty's Boss enemies (GET /bosses stats[].enemies[]), so a
--- boss that counts per part has a row per enemy. source: where the count was read. Typed in by SQL.
+-- boss that counts per part has a row per enemy. KAITEN FX Mk.0 LUNATIC has two counts in plan 5
+-- (1150, then 600) but we hold one enemy for it, so only part 0 can be shown. source: where the
+-- count was read. Typed in by SQL.
 create table boss_hp_bars (
   boss_key   varchar(32)  not null references bosses (key) on delete cascade,
   difficulty smallint     not null,

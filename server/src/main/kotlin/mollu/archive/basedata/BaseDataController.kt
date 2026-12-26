@@ -419,6 +419,16 @@ class BaseDataController(
         val e = ENEMY_STATS
         val b = BOSS_HP_BARS
         val namesHidden = BaseDataTables(dsl).enemyNamesHidden()
+        // A difficulty that lists an enemy we have no stats for: its enemies[] shift, so typed counts
+        // (keyed by index) would land on the wrong enemy. They are left out there.
+        val unreadable =
+            dsl
+                .select(r.RAID_ID, r.DIFFICULTY)
+                .from(r)
+                .leftJoin(e)
+                .on(e.ENEMY_ID.eq(r.ENEMY_ID))
+                .where(e.ENEMY_ID.isNull)
+                .fetchSet { it[r.RAID_ID]!! to it[r.DIFFICULTY]!!.toInt() }
         val typedBars =
             dsl.selectFrom(b).fetch().associate {
                 Triple(it.bossKey!!, it.difficulty!!.toInt(), it.part!!.toInt()) to it.bars!!
@@ -437,12 +447,16 @@ class BaseDataController(
             .groupBy { it[r.RAID_ID]!! }
             .mapValues { (_, rows) ->
                 val byDifficulty = rows.groupBy { it[r.DIFFICULTY]!!.toInt() }
-                val named = !namesHidden && byDifficulty.values.any { it.size > 1 }
+                // Alternatives by terrain (페로로지라 INSANE) do not count: their names are not shown (spec 11.1).
+                val named =
+                    !namesHidden && byDifficulty.values.any { list -> list.count { it[r.TERRAIN] == null } > 1 }
                 byDifficulty.mapNotNull { (index, enemies) ->
                     val difficulty = Difficulty.fromSchaleDb(index) ?: return@mapNotNull null
                     val level = BOSS_LEVELS[difficulty.ordinal]
+                    val typedHere = (enemies.first()[r.RAID_ID]!! to index) !in unreadable
 
-                    // Linear from level 1 to 100, rounded up; a raid boss has the same value at both.
+                    // Linear from level 1 to 100, rounded up. Every raid boss today has the same value at both,
+                    // so the step between is not tested by real data.
                     fun at(
                         lv1: Field<Long?>,
                         lv100: Field<Long?>,
@@ -461,7 +475,13 @@ class BaseDataController(
                                     hp = hp,
                                     attack = at(e.ATTACK_LV1, e.ATTACK_LV100, row),
                                     defense = at(e.DEFENSE_LV1, e.DEFENSE_LV100, row),
-                                    hpBars = bossHpBars(typedBars[Triple(key, index, part)], key, difficulty, hp),
+                                    hpBars =
+                                        bossHpBars(
+                                            typedBars[Triple(key, index, part)].takeIf { typedHere },
+                                            key,
+                                            difficulty,
+                                            hp,
+                                        ),
                                     details = details(row, ::at),
                                 )
                             },
