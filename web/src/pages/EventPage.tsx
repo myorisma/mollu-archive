@@ -15,6 +15,7 @@ import { GoHome } from '../components/Guards';
 import { tableSaved } from '../components/mystudents/tableEdits';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
 import { RunTag, Tag } from '../components/Tag';
+import { bonusRates } from '../eventBonus';
 import {
   bonusRows,
   bonusStudents,
@@ -29,6 +30,7 @@ import { ownedMap } from '../myStudents';
 import { presetOf } from '../treasurePresets';
 import { useArrivalFocusOnData } from '../useArrivalFocus';
 import { BonusTag, EventPickups, EventStages } from './EventPageBlocks';
+import type { StageBonus } from './EventStageDetails';
 import { EventArt, EventsFailed } from './EventsPage';
 
 type Answer =
@@ -38,6 +40,8 @@ type Answer =
       students: Student[];
       /** The member's 내 학생, or null for a guest or a failed read (no one marked, 90.3). */
       owned: ReadonlyMap<number, MyStudent> | null;
+      /** How the member's 내 학생 read went; a guest's is ready (spec 7 「이벤트 보너스 적용」). */
+      mine: StageBonus['mine'];
     }
   | { status: 'missing' }
   | { status: 'failed' };
@@ -83,12 +87,20 @@ export function EventPage({ eventId }: { eventId: string }) {
             .then(() => fetchMyStudents(controller.signal))
             .then(
               (mine) => ownedMap(mine.students),
-              () => null,
+              () => 'failed' as const,
             )
         : null,
     ])
       .then(([event, students, owned]) => {
-        if (!controller.signal.aborted) setAnswer({ status: 'loaded', event, students, owned });
+        if (controller.signal.aborted) return;
+        const failed = owned === 'failed';
+        setAnswer({
+          status: 'loaded',
+          event,
+          students,
+          owned: failed ? null : owned,
+          mine: failed ? 'failed' : 'ready',
+        });
       })
       .catch((error) => {
         if (controller.signal.aborted) return;
@@ -127,10 +139,30 @@ export function EventPage({ eventId }: { eventId: string }) {
       </div>
     );
 
-  const { event, students, owned } = answer;
+  const { event, students, owned, mine } = answer;
   const name = eventTitle(event);
   const { main, subtitle } = splitEventName(name);
   const currencies = drawnCurrencies(event.currencies);
+  // The check's 다시 불러오기 reads 내 학생 alone; the page stays as it is meanwhile.
+  const readMine = () => {
+    const update = (changes: Partial<Extract<Answer, { status: 'loaded' }>>) =>
+      setAnswer((now) => (now?.status === 'loaded' ? { ...now, ...changes } : now));
+    update({ mine: 'loading' });
+    fetchMyStudents().then(
+      (list) => update({ owned: ownedMap(list.students), mine: 'ready' }),
+      () => update({ mine: 'failed' }),
+    );
+  };
+  const bonus: StageBonus | null =
+    currencies.length === 0
+      ? null
+      : {
+          currencies,
+          mine,
+          rates: mine === 'ready' ? bonusRates(currencies, students, owned) : null,
+          guest: mine === 'ready' && owned === null,
+          retry: readMine,
+        };
   return (
     <div className="events ev-page">
       <title>{`${name} · 몰루 아카이브`}</title>
@@ -217,7 +249,7 @@ export function EventPage({ eventId }: { eventId: string }) {
           ))
         )}
       </section>
-      <EventStages event={event} />
+      <EventStages event={event} bonus={bonus} />
     </div>
   );
 }

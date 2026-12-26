@@ -1,10 +1,20 @@
 import { useEffect, useId, useState } from 'react';
-import { type EventStageDetail, fetchEventStage, type StageReward, type StageRun } from '../api';
+import {
+  type EventCurrency,
+  type EventStageDetail,
+  fetchEventStage,
+  type StageReward,
+  type StageRun,
+} from '../api';
 import { useGameButton } from '../components/GameButton';
 import { TerrainIcon, useIcons } from '../components/GameIcons';
+import { useLoginPopup } from '../components/LoginPopup';
 import { Tag } from '../components/Tag';
+import { type BonusRates, bonusAdded, isBonusReward } from '../eventBonus';
 import {
+  bonusLabel,
   chanceText,
+  currencyTitle,
   type EventStage,
   rewardAmount,
   stageEnemies,
@@ -67,6 +77,23 @@ export type StageDetailState = {
   setOpen: (open: StageOpen) => void;
   allEnemies: boolean;
   showAllEnemies: () => void;
+  bonusOn: boolean;
+  setBonusOn: (on: boolean) => void;
+  /** The check was pressed while it could not work: its reason shows. */
+  bonusAsked: boolean;
+  askBonus: () => void;
+};
+
+/**
+ * What 「이벤트 보너스 적용」 works with (spec 7; 90.9): the page's currencies, how the member's 내
+ * 학생 read went, and the rates once it is ready; [retry] reads 내 학생 again.
+ */
+export type StageBonus = {
+  currencies: readonly EventCurrency[];
+  mine: 'ready' | 'loading' | 'failed';
+  rates: BonusRates | null;
+  guest: boolean;
+  retry: () => void;
 };
 
 const ENEMIES_FIRST = 12;
@@ -80,12 +107,14 @@ export function StageDetails({
   answer,
   run,
   state,
+  bonus,
   onRetry,
 }: {
   stage: EventStage;
   answer: StageAnswer | null;
   run: 'first' | 'rerun';
   state: StageDetailState;
+  bonus: StageBonus | null;
   onRetry: () => void;
 }) {
   const id = useId();
@@ -118,16 +147,26 @@ export function StageDetails({
             answer.detail.runs.find((each) => each.runType === run) ?? answer.detail.runs[0] ?? null
           }
           state={state}
+          bonus={bonus}
         />
       )}
     </section>
   );
 }
 
-function RunDetails({ run, state }: { run: StageRun | null; state: StageDetailState }) {
+function RunDetails({
+  run,
+  state,
+  bonus,
+}: {
+  run: StageRun | null;
+  state: StageDetailState;
+  bonus: StageBonus | null;
+}) {
   const id = useId();
   const more = useGameButton('sub', { small: true });
   const icons = useIcons();
+  const openLogin = useLoginPopup();
   // A panel opens after the whole list: bring it into view when the press left it below (90.9).
   useEffect(() => {
     if (state.open) document.getElementById(`${id}-pop`)?.scrollIntoView?.({ block: 'nearest' });
@@ -143,6 +182,12 @@ function RunDetails({ run, state }: { run: StageRun | null; state: StageDetailSt
   const openReward = state.open?.kind === 'reward' ? run.rewards[state.open.index] : undefined;
   const openEnemy = state.open?.kind === 'enemy' ? enemies[state.open.index] : undefined;
   const rewardHead = openReward && rewardLine(openReward);
+  const currencyIds = new Set(bonus?.currencies.map((currency) => currency.itemId));
+  const hasCheck =
+    bonus !== null && run.rewards.some((reward) => isBonusReward(reward, currencyIds));
+  const rates = bonus?.rates ?? null;
+  // aria-disabled does not stop a native box: while 내 학생 is not ready the press only asks why.
+  const bonusOn = state.bonusOn && rates !== null;
   return (
     <>
       {/* Under the h4 only the enemies' armour (docs 726); level, terrain and the goal are below. */}
@@ -186,9 +231,73 @@ function RunDetails({ run, state }: { run: StageRun | null; state: StageDetailSt
           {goal}
         </p>
       )}
-      <h5 className="ev-detail-part">
-        보상 <span className="ev-count">{run.rewards.length}개</span>
-      </h5>
+      <div className="ev-reward-head">
+        <h5 className="ev-detail-part">
+          보상 <span className="ev-count">{run.rewards.length}개</span>
+        </h5>
+        {hasCheck && (
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={bonusOn}
+              aria-disabled={rates === null || undefined}
+              aria-describedby={rates === null && state.bonusAsked ? `${id}-why` : undefined}
+              onChange={(event) =>
+                rates === null ? state.askBonus() : state.setBonusOn(event.target.checked)
+              }
+            />
+            이벤트 보너스 적용
+          </label>
+        )}
+      </div>
+      {/* The status line waits on the page, empty, so a screen reader reads the reason it gets. */}
+      {bonus && hasCheck && bonus.mine !== 'ready' && (
+        <div className="ev-bonus-why">
+          <p id={`${id}-why`} role="status">
+            {!state.bonusAsked
+              ? null
+              : bonus.mine === 'loading'
+                ? '내 학생을 불러오는 중이에요'
+                : '내 학생을 불러오지 못했어요'}
+          </p>
+          {state.bonusAsked && bonus.mine === 'failed' && (
+            <button type="button" className="text-action" onClick={bonus.retry}>
+              다시 불러오기
+            </button>
+          )}
+        </div>
+      )}
+      {bonus && rates && hasCheck && bonusOn && (
+        <>
+          <p className="ev-rates">
+            <span className="ev-rates-tags">
+              {bonus.currencies.some((currency) => currency.region === 'jp') && (
+                <Tag tone="muted" look="soft" size="s">
+                  예상
+                </Tag>
+              )}
+              <Tag tone="muted" look="soft" size="s">
+                {rates.basis === 'party' ? '균형 파티 기준' : '최대 배율 기준'}
+              </Tag>
+            </span>
+            {bonus.currencies.map((currency) => (
+              <span key={currency.itemId} className="ev-rate" title={currencyTitle(currency)}>
+                <span className="ev-rate-name">{currencyTitle(currency)}</span>{' '}
+                <span className="ev-rate-value">
+                  {bonusLabel(rates.rates.get(currency.itemId) ?? 0)}
+                </span>
+              </span>
+            ))}
+          </p>
+          {bonus.guest && (
+            <p className="ev-bonus-login">
+              <button type="button" className="text-action" onClick={() => openLogin()}>
+                로그인하면 내 균형 파티로 계산해요
+              </button>
+            </p>
+          )}
+        </>
+      )}
       {run.rewards.length === 0 ? (
         <p className="ev-detail-none">보상 정보가 없어요.</p>
       ) : (
@@ -218,6 +327,7 @@ function RunDetails({ run, state }: { run: StageRun | null; state: StageDetailSt
                 <span className="ev-reward" title={REWARD_KIND_LABELS[reward.kind]}>
                   <span className="ev-tile">{REWARD_KIND_LABELS[reward.kind]}</span>
                   <span className="ev-amount">{rewardAmount(reward)}</span>
+                  <BonusPlus added={rates && bonusOn ? bonusAdded(reward, rates.rates) : 0} />
                   {reward.chanceBp != null && (
                     <span className="ev-chance">{chanceText(reward.chanceBp)}</span>
                   )}
@@ -344,6 +454,16 @@ function RunDetails({ run, state }: { run: StageRun | null; state: StageDetailSt
 }
 
 const STAT = new Intl.NumberFormat('ko-KR');
+
+/** 「+9」 under a reward's amount while the check is on (90.9); an added 0 is not drawn. */
+function BonusPlus({ added }: { added: number }) {
+  if (added === 0) return null;
+  return (
+    <span className="ev-plus">
+      <span className="visually-hidden">보너스 </span>+{STAT.format(added)}
+    </span>
+  );
+}
 
 /** 「초회」 on a first clear reward (90.9); 「★3」 on a three-star one (AI pick), read in words. */
 function RewardTags({ reward }: { reward: StageReward }) {
