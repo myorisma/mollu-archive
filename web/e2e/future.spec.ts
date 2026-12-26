@@ -1429,6 +1429,99 @@ for (const [path, width] of [
   });
 }
 
+// Forced colours repaint a card's words CanvasText and drop the navy fade: on the home and the
+// 미래시 they stand on a Canvas plate, as on 보스 정보.
+for (const [scheme, canvas] of [
+  ['light', 'rgb(255, 255, 255)'],
+  ['dark', 'rgb(0, 0, 0)'],
+] as const)
+  for (const [place, path] of [
+    ['home', '/'],
+    ['future', '/future'],
+  ] as const)
+    test(`the ${place} cards' words are on a Canvas plate in forced ${scheme}`, async ({
+      page,
+      browserName,
+    }) => {
+      test.skip(browserName !== 'chromium', 'only Chromium paints forced colours');
+      await page.emulateMedia({ forcedColors: 'active', colorScheme: scheme });
+      await serveForecast(page);
+      await serveRaidPictures(page);
+      await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: raidForecast() }));
+      await page.goto(path);
+      const cards = page.locator('.future-card');
+      for (const width of [390, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(cards.first()).toBeVisible();
+        for (const [index, card] of (await cards.all()).entries()) {
+          const folder = process.env.BOSS_SHOTS;
+          if (folder)
+            await card.screenshot({
+              path: `${folder}/cards-${place}-${width}-forced-${scheme}-${index + 1}.png`,
+            });
+          await expect
+            .soft(card.locator('.ig-text'), `card ${index + 1} at ${width}`)
+            .toHaveCSS('background-color', canvas);
+        }
+      }
+    });
+
+// The plate is never wider than the words' box without forced colours: a long name keeps its "…"
+// and the season stays whole inside the card.
+for (const scheme of ['light', 'dark'] as const)
+  for (const [place, path] of [
+    ['home', '/'],
+    ['future', '/future'],
+  ] as const)
+    test(`a long card name keeps its … and its season on the ${place} in forced ${scheme}`, async ({
+      page,
+      browserName,
+    }) => {
+      test.skip(browserName !== 'chromium', 'only Chromium paints forced colours');
+      await page.emulateMedia({ forcedColors: 'active', colorScheme: scheme });
+      await serveForecast(page);
+      await serveRaidPictures(page);
+      const forecast = raidForecast();
+      const floor = forecast.items.find((each) => each.kind === 'multi_floor_raid')?.multiFloorRaid;
+      if (!floor) throw new Error('no 제약해제결전');
+      floor.bossName = '아주 길게 지어낸 시험용 보스의 이름 하나';
+      await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+      await page.goto(path);
+      const cards = page.locator('.future-card', {
+        has: page.locator('.ig-boss-name', { hasText: floor.bossName }),
+      });
+      for (const width of [320, 390, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(cards.first()).toBeVisible();
+        for (const [index, card] of (await cards.all()).entries()) {
+          const folder = process.env.BOSS_SHOTS;
+          if (folder)
+            await card.screenshot({
+              path: `${folder}/long-name-${place}-${width}-forced-${scheme}-${index + 1}.png`,
+            });
+          const fit = await card.evaluate((element) => {
+            const box = (selector: string) => {
+              const found = element.querySelector(selector);
+              if (!found) throw new Error(`no ${selector}`);
+              return found.getBoundingClientRect();
+            };
+            const outer = element.getBoundingClientRect();
+            const name = element.querySelector('.ig-boss-name');
+            return {
+              plate: box('.ig-text').right <= outer.right - 1,
+              season: box('.future-season').right <= outer.right - 1,
+              cut: name !== null && name.scrollWidth > name.clientWidth,
+            };
+          });
+          expect.soft(fit, `card ${index + 1} at ${width}`).toEqual({
+            plate: true,
+            season: true,
+            cut: true,
+          });
+        }
+      }
+    });
+
 // 43.5 item 1, 52.1: the kind line and the next badge above the card, the tactics link under it.
 for (const width of [1920, 1280, 390, 320]) {
   test(`at ${width} a boss row has the badge above its card and the tactics link under it`, async ({

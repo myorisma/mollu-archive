@@ -309,6 +309,31 @@
   background-size: contain;
 }
 
+/* The popup's mark draws its heart after the game's picture too, shown only in forced colors. */
+.read-like-mark .like-heart + .react-icon {
+  display: none;
+}
+
+/* Forced colors: the popup's drawn heart takes the text color, as its count does, and is an outline
+   when not liked. It stands in for the game picture, whose pink and gray differ by color alone. */
+@media (forced-colors: active) {
+  .read-like-mark .like-heart {
+    display: none;
+  }
+
+  .read-like-mark .like-heart + .react-icon {
+    display: block;
+  }
+
+  :root .read-strip .read-like-mark .react-icon {
+    color: CanvasText;
+  }
+
+  .read-like-mark:not(.is-liked) .react-icon path {
+    fill: none;
+  }
+}
+
 .react-count {
   font-variant-numeric: tabular-nums;
 }
