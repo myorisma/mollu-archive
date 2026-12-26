@@ -92,9 +92,11 @@ function measure(page: Page) {
     const account = style('.me-account');
     const basic = style('.me-basic');
     const accountRow = document.querySelector('.me-account') as HTMLElement;
-    const tops = [...accountRow.children].map((child) =>
-      Math.round(child.getBoundingClientRect().top),
-    );
+    // One row: every part's middle within 4px of the first one's (a 44px button beside text).
+    const middles = [...accountRow.children].map((child) => {
+      const { top, height } = child.getBoundingClientRect();
+      return top + height / 2;
+    });
     return {
       sideways,
       wrapped,
@@ -121,7 +123,7 @@ function measure(page: Page) {
         rule: account ? `${account.borderTopWidth} ${account.borderTopStyle}` : null,
         padding: account?.paddingTop,
       },
-      accountOneRow: new Set(tops).size === 1,
+      accountOneRow: middles.every((middle) => Math.abs(middle - middles[0]) < 4),
       codePlates: [...document.querySelectorAll('.me-field-plate.is-code')].map(
         (plate) => plate.getBoundingClientRect().height,
       ),

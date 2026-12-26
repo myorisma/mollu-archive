@@ -312,7 +312,7 @@ test('an empty code saves from its own field, and the result is a toast under th
   await code.fill('abcdefgh');
   await expect(code).toHaveValue('ABCDEFGH');
   const save = page.locator('.me-field-plate.is-code').getByRole('button', { name: '저장' });
-  const field = await code.boundingBox();
+  const field = await page.locator('.me-field-plate', { has: code }).boundingBox();
   const button = await save.boundingBox();
   if (!field || !button) throw new Error('no field or 저장');
   expect(button.x, '저장 inside the field').toBeGreaterThanOrEqual(field.x);
@@ -355,7 +355,9 @@ test('an empty code saves from its own field, and the result is a toast under th
     });
     await route.fallback();
   });
-  const sending = page.locator('.me-field-plate.is-code').getByRole('button', { name: '저장하는 중' });
+  const sending = page
+    .locator('.me-field-plate.is-code')
+    .getByRole('button', { name: '저장하는 중' });
   await page.locator('.me-field-plate.is-code').getByRole('button', { name: '저장' }).click();
   await expect(sending).toBeVisible();
   const plate = await page.locator('.me-field-plate.is-code', { has: member }).boundingBox();
