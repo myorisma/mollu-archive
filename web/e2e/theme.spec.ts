@@ -413,9 +413,10 @@ function ringOf(target: Locator): Promise<{ style: string; color: string }> {
 const TOP_ITEMS = [
   '홈',
   '미래시',
-  // In beta (시즌·보스 정보, 이벤트 스토리, 쿠폰): read with its tag (direction.md 86.3); Chromium reads a
+  // In beta (시즌 정보, 보스 정보, 이벤트 스토리, 쿠폰): read with its tag (direction.md 86.3); Chromium reads a
   // space before the comma.
-  /^시즌·보스 정보 ?, beta$/,
+  /^시즌 정보 ?, beta$/,
+  /^보스 정보 ?, beta$/,
   '택틱',
   '학생부',
   '메인 스토리',

@@ -82,7 +82,7 @@ export function RaidsFailed({ onRetry }: { onRetry: () => void }) {
 }
 
 /**
- * `/raids`, 시즌·보스 정보 (spec 7, direction.md 88.2; beta): every 총력전 and 대결전 season Korea
+ * `/raids`, 시즌 정보 (spec 7, direction.md 88.2, 88.12; beta): every 총력전 and 대결전 season Korea
  * has or is predicted to have, in 진행 중, 예정 and 지난 시즌, filtered by 콘텐츠 and 보스 in the
  * address. Everyone sees it.
  */
@@ -104,10 +104,10 @@ export function RaidsPage() {
 
   return (
     <div className="raids">
-      <title>시즌·보스 정보 · 몰루 아카이브</title>
+      <title>시즌 정보 · 몰루 아카이브</title>
       <div className="raid-title">
         <h1 ref={heading} tabIndex={-1}>
-          시즌·보스 정보
+          시즌 정보
         </h1>
         {/* Every beta page: the soft info tag after the h1, as 보물찾기. */}
         <Tag tone="info" look="soft" size="s">

@@ -33,6 +33,70 @@ const boss = (key: string, name: string, changes: Record<string, unknown> = {}) 
   ...changes,
 });
 
+/** Made-up 상세 능력치 (88.12): rates per 10,000, the groggy time in ms. */
+const DETAILS = {
+  healPower: 2000,
+  defensePenetration: 0,
+  accuracy: 700,
+  dodge: 1000,
+  critical: 200,
+  criticalResist: 100,
+  criticalDamageRate: 20000,
+  criticalDamageResistRate: 5000,
+  stability: 2000,
+  range: 750,
+  damagedRatio: 10000,
+  oppressionPower: 100,
+  oppressionResist: 200,
+  groggyGauge: 1500,
+  groggyTime: 10000,
+};
+
+const LEVELS = {
+  normal: 17,
+  hard: 25,
+  very_hard: 35,
+  hardcore: 50,
+  extreme: 70,
+  insane: 80,
+  torment: 90,
+  lunatic: 90,
+} as const;
+
+type Who = { name: string | null; terrain?: 'indoor' | 'outdoor'; share?: number };
+
+/**
+ * Made-up stats per difficulty up to [last]: each enemy's HP is its share of the difficulty's, up to
+ * 1,250,000,000 at LUNATIC (the widest number, 88.12); TORMENT and LUNATIC count bars by HP ÷
+ * 200,000 where it divides. [split] gives a difficulty its own enemies.
+ */
+const statsOf = (
+  enemies: Who[],
+  last: keyof typeof LEVELS = 'lunatic',
+  split: Partial<Record<keyof typeof LEVELS, Who[]>> = {},
+) => {
+  const all = Object.keys(LEVELS) as (keyof typeof LEVELS)[];
+  return all.slice(0, all.indexOf(last) + 1).map((difficulty, at) => ({
+    difficulty,
+    level: LEVELS[difficulty],
+    enemies: (split[difficulty] ?? enemies).map((who) => {
+      const hp = Math.round(((1_250_000_000 / 4 ** (7 - at)) * (who.share ?? 1)) / 1000) * 1000;
+      return {
+        name: who.name,
+        terrain: who.terrain ?? null,
+        hp,
+        attack: 1000 * (at + 1),
+        defense: 300 + 100 * at,
+        hpBars:
+          (difficulty === 'torment' || difficulty === 'lunatic') && hp % 200_000 === 0
+            ? { count: hp / 200_000, source: 'computed' }
+            : null,
+        details: DETAILS,
+      };
+    }),
+  }));
+};
+
 export const BOSSES = [
   boss('drum', '드럼통 게', {
     supportsGrandAssault: false,
@@ -40,12 +104,43 @@ export const BOSSES = [
     terrains: ['street', 'outdoor', 'indoor'],
     maxDifficultyGlobal: 'insane',
     battleSeconds: [180, 180, 180, 180, 180, 240, 270, 270],
+    stats: statsOf([{ name: null }]),
   }),
   boss('kaiten', 'KAITEN FX Mk.0', { armorType: 'heavy', attackTypeInsane: 'explosion' }),
   boss('shirokuro', '시로&쿠로', {
     terrains: ['outdoor'],
     maxDifficultyJp: 'torment',
     maxDifficultyGlobal: 'torment',
+    stats: statsOf(
+      [
+        { name: '시로', share: 0.4 },
+        { name: '쿠로', share: 0.6 },
+      ],
+      'torment',
+    ),
+  }),
+  boss('hovercraft', '호버크래프트', {
+    stats: statsOf([
+      { name: '호버크래프트', share: 0.45 },
+      { name: '가짜 포대', share: 0.55 },
+    ]),
+  }),
+  boss('yesod', '예소드', {
+    stats: statsOf([
+      { name: '예소드', share: 0.6 },
+      { name: '가짜 왼손', share: 0.2 },
+      { name: '가짜 오른손', share: 0.2 },
+    ]),
+  }),
+  // INSANE has one enemy per terrain, alike: one row and no 보스 column (88.11).
+  boss('perorodzilla', '페로로지라', {
+    terrains: ['indoor', 'outdoor'],
+    stats: statsOf([{ name: null }], 'lunatic', {
+      insane: [
+        { name: null, terrain: 'indoor' },
+        { name: null, terrain: 'outdoor' },
+      ],
+    }),
   }),
 ];
 
@@ -130,13 +225,23 @@ const FORECAST = {
 
 /** Made-up boss skills of 드럼통 게 (spec 11.1 allows the real ones on the boss page only). */
 export const SKILLS = [
-  { name: '가짜 집게 공격', description: '<b:가짜 능력치>이 오르는 가짜 설명입니다.' },
+  {
+    name: '가짜 집게 공격',
+    description: '<b:가짜 능력치>이 오르는 가짜 설명입니다.',
+    kind: 'ex',
+    descriptions: [
+      { difficulty: 'normal', description: '노멀에서 가짜 능력치이 조금 오르는 가짜 설명입니다.' },
+      { difficulty: 'lunatic', description: '<b:가짜 능력치>이 오르는 가짜 설명입니다.' },
+    ],
+  },
   {
     name: '아주 긴 가짜 스킬 이름',
     description:
       '여러 줄로 이어지는 가짜 설명입니다. 화면이 좁으면 줄이 바뀌고, 넓으면 두 칸으로 나뉘는지 봅니다.',
+    kind: 'passive',
+    descriptions: [],
   },
-  { name: '가짜 방어 자세', description: '짧은 가짜 설명' },
+  { name: '가짜 방어 자세', description: '짧은 가짜 설명', kind: null, descriptions: [] },
 ];
 
 /** [skills] for 드럼통 게: the made-up list, or null as when the text is taken down. */

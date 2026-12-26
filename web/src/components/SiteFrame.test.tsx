@@ -65,7 +65,7 @@ const lists = (nav: HTMLElement) =>
   });
 
 const TOP = [null, '홈', '미래시', '학생부', '쿠폰'];
-const RAIDS = ['총·대결전', '시즌·보스 정보', '택틱'];
+const RAIDS = ['총·대결전', '시즌 정보', '보스 정보', '택틱'];
 const STORY = ['스토리', '메인 스토리', '이벤트 스토리'];
 const OFFICE = [
   '나의 집무실',
@@ -179,11 +179,15 @@ describe('the site frame', () => {
     expect(alert.previousElementSibling?.className).toBe('frame-account-place');
   });
 
-  it('marks the item of /raids, named 시즌·보스 정보, and its group', async () => {
+  it.each([
+    ['/raids', '시즌 정보'],
+    ['/bosses', '보스 정보'],
+    ['/raids/binah', '보스 정보'],
+  ])('marks the item of %s, named %s, and its group', async (path, name) => {
     fakeServer({ 'GET /api/v1/me': notLoggedIn });
-    const side = renderAt('/raids');
+    const side = renderAt(path);
     const current = side.querySelector('[aria-current="page"]') as HTMLElement;
-    expect(current.textContent).toBe('시즌·보스 정보beta, beta');
+    expect(current.textContent).toBe(`${name}beta, beta`);
     expect(current.closest('.frame-nav-group')?.hasAttribute('data-current')).toBe(true);
   });
 

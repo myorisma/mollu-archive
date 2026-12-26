@@ -6,6 +6,9 @@ import { EMPTY_FILTER, filterQuery } from './tactic/listFilter';
 
 export const RAIDS_PATH = '/raids';
 
+/** 보스 정보, the boss list (direction.md 88.12); a boss page stays at `/raids/{bossKey}`. */
+export const BOSSES_PATH = '/bosses';
+
 export type RaidContent = Season['content'];
 
 export type RaidState = 'now' | 'soon' | 'past';

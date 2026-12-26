@@ -788,10 +788,7 @@ test("a visitor gets the public list for a liked link, and the sidebar's 로그�
     'href',
     '/tactics',
   );
-  await expect(sidebar.getByRole('link', { name: '시즌·보스 정보' })).toHaveAttribute(
-    'href',
-    '/raids',
-  );
+  await expect(sidebar.getByRole('link', { name: '시즌 정보' })).toHaveAttribute('href', '/raids');
   await expect(sidebar.getByRole('link', { name: '북마크' })).toHaveCount(0);
   await expectFits(page, 1280, 'the liked link of a visitor');
 });
@@ -821,7 +818,7 @@ test('the home, the 총력전·대결전 screen, the list and the liked filter f
       await shot(each, `${theme}-home-${width}`);
 
       await each.goto('/raids');
-      await expect(each.getByRole('heading', { level: 1 })).toHaveText('시즌·보스 정보');
+      await expect(each.getByRole('heading', { level: 1 })).toHaveText('시즌 정보');
       await expectFits(each, width, `the 총력전·대결전 screen, ${at}`);
       await shot(each, `${theme}-raids-${width}`);
 

@@ -1,0 +1,267 @@
+import { Fragment, useEffect, useState } from 'react';
+import type { Difficulty } from '../../api';
+import {
+  barsText,
+  type DifficultyStats,
+  detailColumns,
+  hasBossColumn,
+  numberText,
+  type StatRow,
+  statRows,
+} from '../../bossStats';
+import { DIFFICULTY_GAME_WORDS, DIFFICULTY_LABELS } from '../../labels';
+import { TableScroll } from '../TableScroll';
+
+/**
+ * A difficulty as static text (direction.md 100): the English word for the eye, the Korean word
+ * for a screen reader.
+ */
+export function DifficultyWord({ difficulty }: { difficulty: Difficulty }) {
+  return (
+    <>
+      <span lang="en" aria-hidden="true">
+        {DIFFICULTY_GAME_WORDS[difficulty]}
+      </span>
+      <span className="visually-hidden">{DIFFICULTY_LABELS[difficulty]}</span>
+    </>
+  );
+}
+
+/** "—" for the eye, "없음" for a screen reader (rules §12), here 「확인 안 됨」 (88.12). */
+function Unknown({ word }: { word: string }) {
+  return (
+    <>
+      <span aria-hidden="true">—</span>
+      <span className="visually-hidden">{word}</span>
+    </>
+  );
+}
+
+/**
+ * Whether [element] is at least [rem] wide, followed as it changes (the 56rem split of 88.11 and
+ * 88.12). False until measured, and where there is no ResizeObserver.
+ */
+function useWiderThan(element: HTMLElement | null, rem: number): boolean {
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    if (!element || typeof ResizeObserver !== 'function') return;
+    const root = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const observer = new ResizeObserver(() => setWide(element.clientWidth >= rem * root));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [element, rem]);
+  return wide;
+}
+
+/** The two halves of a list, the first `ceil(n / 2)` long (88.11). */
+const halves = <T,>(list: readonly T[]): T[][] => {
+  const cut = Math.ceil(list.length / 2);
+  return [list.slice(0, cut), list.slice(cut)];
+};
+
+type Part = { stats: DifficultyStats; rows: StatRow[] };
+
+/**
+ * 능력치 (direction.md 88.11, 88.12): a row per difficulty (a row per enemy where it has several,
+ * under a 보스 column), [picked]'s marked, then that difficulty's 상세 능력치. From 56rem of the
+ * section the table is two side by side: halves for one boss, one per enemy for several. Not
+ * drawn without stats.
+ */
+export function BossStats({
+  stats,
+  picked,
+}: {
+  stats: readonly DifficultyStats[];
+  picked: Difficulty | null;
+}) {
+  const [section, setSection] = useState<HTMLElement | null>(null);
+  const wide = useWiderThan(section, 56);
+  if (stats.length === 0) return null;
+  const parts: Part[] = stats.map((each) => ({ stats: each, rows: statRows(each) }));
+  const several = hasBossColumn(stats);
+  const chosen = stats.find((each) => each.difficulty === picked);
+
+  let tables: { title: string | null; parts: Part[] }[];
+  if (!wide) tables = [{ title: null, parts }];
+  else if (!several) tables = halves(parts).map((half) => ({ title: null, parts: half }));
+  else {
+    // One table per enemy, by its place in the difficulty (시로 then 쿠로, 88.11).
+    const slots = Math.max(...parts.map((part) => part.rows.length));
+    tables = Array.from({ length: slots }, (_, at) => {
+      const own = parts.flatMap((part) => {
+        const row = part.rows[at];
+        return row ? [{ stats: part.stats, rows: [row] }] : [];
+      });
+      return { title: own[0]?.rows[0]?.who ?? `보스 ${at + 1}`, parts: own };
+    });
+  }
+
+  return (
+    <section ref={setSection} className="surface raid-stats" aria-labelledby="raid-stats-title">
+      <h2 id="raid-stats-title">능력치</h2>
+      <div className={wide ? 'raid-stat-pair' : undefined}>
+        {tables.map((table, at) => (
+          <div key={table.title ?? at} className="raid-stat-part">
+            {table.title && <h3>{table.title}</h3>}
+            <StatTable
+              parts={table.parts}
+              picked={picked}
+              bossColumn={several && !wide}
+              scroll={!wide}
+            />
+          </div>
+        ))}
+      </div>
+      {chosen && <StatDetails stats={chosen} wide={wide} />}
+    </section>
+  );
+}
+
+function StatTable({
+  parts,
+  picked,
+  bossColumn,
+  scroll,
+}: {
+  parts: readonly Part[];
+  picked: Difficulty | null;
+  bossColumn: boolean;
+  scroll: boolean;
+}) {
+  const table = (
+    <table className="raid-stat-table">
+      <caption className="visually-hidden">난이도별 능력치</caption>
+      <thead>
+        <tr>
+          <th scope="col">난이도</th>
+          {bossColumn && (
+            <th scope="col" className="stat-who">
+              보스
+            </th>
+          )}
+          <th scope="col" className="stat-level">
+            레벨
+          </th>
+          <th scope="col">체력</th>
+          <th scope="col">공격력</th>
+          <th scope="col">방어력</th>
+        </tr>
+      </thead>
+      {parts.map(({ stats, rows }) => (
+        <tbody
+          key={stats.difficulty}
+          className={stats.difficulty === picked ? 'is-picked' : undefined}
+        >
+          {rows.map((row, at) => {
+            const bars = barsText(row.enemy.hpBars);
+            return (
+              <tr key={row.who}>
+                {at === 0 && (
+                  <th
+                    scope={rows.length > 1 ? 'rowgroup' : 'row'}
+                    rowSpan={rows.length > 1 ? rows.length : undefined}
+                  >
+                    <span className="stat-word">
+                      <DifficultyWord difficulty={stats.difficulty} />
+                    </span>
+                    <span className="stat-level-line">레벨 {stats.level}</span>
+                    {stats.difficulty === picked && (
+                      <span className="visually-hidden">, 고른 난이도</span>
+                    )}
+                  </th>
+                )}
+                {bossColumn && <td className="stat-who">{row.who}</td>}
+                <td className="stat-level">{stats.level}</td>
+                <td>
+                  {numberText(row.enemy.hp)}
+                  {bars && <span className="stat-bars"> ({bars})</span>}
+                </td>
+                <td>{numberText(row.enemy.attack)}</td>
+                <td>{numberText(row.enemy.defense)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      ))}
+    </table>
+  );
+  if (!scroll) return table;
+  return (
+    <TableScroll className="raid-stat-scroll" label="난이도별 능력치 표" sticky="thead th">
+      {table}
+    </TableScroll>
+  );
+}
+
+/**
+ * 「{WORD} 상세 능력치」 (88.12): one boss as a grid of cells, several as a table with a column
+ * each (two halves side by side when [wide]). Not drawn while the details are missing.
+ */
+function StatDetails({ stats, wide }: { stats: DifficultyStats; wide: boolean }) {
+  const columns = detailColumns(stats);
+  if (!columns) return null;
+  const title = (
+    <h3 className="raid-detail-title">
+      <DifficultyWord difficulty={stats.difficulty} /> 상세 능력치
+    </h3>
+  );
+  const value = (cell: { value: string | null }) => cell.value ?? <Unknown word="확인 안 됨" />;
+  const [only] = columns;
+  if (columns.length === 1 && only)
+    return (
+      <div className="raid-details">
+        {title}
+        <dl className="raid-detail-grid">
+          {only.cells.map((cell) => (
+            <div key={cell.label}>
+              <dt>{cell.label}</dt>
+              <dd>{value(cell)}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    );
+  const rows = only?.cells.map((cell, at) => ({ label: cell.label, at })) ?? [];
+  const table = (part: typeof rows) => (
+    <table className="raid-stat-table raid-detail-table">
+      <caption className="visually-hidden">상세 능력치</caption>
+      <thead>
+        <tr>
+          <th scope="col">능력치</th>
+          {columns.map((column) => (
+            <th key={column.who} scope="col">
+              {column.who}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {part.map(({ label, at }) => (
+          <tr key={label}>
+            <th scope="row">{label}</th>
+            {columns.map((column) => {
+              const cell = column.cells[at];
+              return <td key={column.who}>{cell ? value(cell) : null}</td>;
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+  return (
+    <div className="raid-details">
+      {title}
+      {wide ? (
+        <div className="raid-stat-pair">
+          {halves(rows).map((half, at) => (
+            <Fragment key={half[0]?.label ?? at}>{table(half)}</Fragment>
+          ))}
+        </div>
+      ) : (
+        <TableScroll className="raid-stat-scroll" label="상세 능력치 표" sticky="thead th">
+          {table(rows)}
+        </TableScroll>
+      )}
+    </div>
+  );
+}

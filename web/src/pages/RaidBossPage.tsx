@@ -1,13 +1,23 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { ApiError, type Boss, type BossSkill, fetchBossSkills } from '../api';
+import { ApiError, type Boss, type BossSkill, type Difficulty, fetchBossSkills } from '../api';
+import { difficultyOptions, skillText } from '../bossStats';
 import { TerrainIcon, useIcons } from '../components/GameIcons';
 import { KindWord } from '../components/KindWord';
 import { Toggles } from '../components/list/FilterPanel';
 import { BossSeasons } from '../components/raids/BossSeasons';
+import { BossStats, DifficultyWord } from '../components/raids/BossStats';
+import { DifficultyPicker } from '../components/raids/DifficultyPicker';
 import { Tag } from '../components/Tag';
 import { ARMOR_TYPE_LABELS, CONTENT_LABELS, TERRAIN_LABELS, TYPE_COLORS } from '../labels';
-import { bossTacticsHref, RAIDS_PATH, type RaidContent, raidRows } from '../raids';
+import {
+  BOSSES_PATH,
+  bossTacticsHref,
+  RAIDS_PATH,
+  type RaidContent,
+  raidFilterQuery,
+  raidRows,
+} from '../raids';
 import { describeSkill } from '../studentDetail';
 import { bossPictures } from '../tactic/editor/preview';
 import { useArrivalFocus } from '../useArrivalFocus';
@@ -48,8 +58,8 @@ export function RaidBossPage({ bossKey }: { bossKey: string }) {
   const retry = () => setReloads((n) => n + 1);
   const back = (
     <p className="raid-back">
-      <Link className="text-action" to={RAIDS_PATH}>
-        ‹ 시즌·보스 정보
+      <Link className="text-action" to={BOSSES_PATH}>
+        ‹ 보스 정보
       </Link>
     </p>
   );
@@ -83,8 +93,8 @@ function MissingBoss({ back }: { back: ReactNode }) {
         없는 보스입니다.
       </h1>
       <p>
-        <Link className="text-action" to={RAIDS_PATH}>
-          시즌·보스 정보로 가기
+        <Link className="text-action" to={BOSSES_PATH}>
+          보스 정보로 가기
         </Link>
       </p>
     </div>
@@ -122,6 +132,10 @@ function BossView({
   const contents = (Object.keys(CONTENT_LABELS) as RaidContent[]).filter((each) =>
     each === 'total_assault' ? boss.supportsTotalAssault : boss.supportsGrandAssault,
   );
+  // One picker for 보스 스킬 and 상세 능력치, from the boss's highest difficulty (88.12).
+  const options = difficultyOptions(boss.stats, skills);
+  const [chosen, setChosen] = useState<Difficulty | null>(null);
+  const picked = chosen ?? options.at(-1) ?? null;
 
   return (
     <div className="raids">
@@ -204,28 +218,54 @@ function BossView({
           </p>
         </div>
         <div className="raid-main">
+          {picked && <DifficultyPicker options={options} value={picked} onChange={setChosen} />}
           {skills.length > 0 && (
             <section className="surface raid-skills">
               <h2>보스 스킬</h2>
+              {picked && (
+                <p className="raid-basis">
+                  <DifficultyWord difficulty={picked} /> 기준
+                </p>
+              )}
               <ul>
                 {skills.map((skill) => (
                   // Two skills may share a name, never a name and a text (the import drops twins).
                   <li key={`${skill.name}\n${skill.description}`}>
-                    <h3 title={skill.name}>{skill.name}</h3>
-                    {/* A mark as its word. A `<?n>` number slot is dropped: no Parameters are kept (spec
-                        11.1); SchaleDB's boss texts have none today. */}
-                    <p>
-                      {describeSkill(skill.description, null, 1)
-                        .map((part) => part.text)
-                        .join('')}
-                    </p>
+                    {/* The 48px picture column, empty while the icons are not served (88.12). */}
+                    <span className="raid-skill-icon" aria-hidden="true" />
+                    <div className="raid-skill-body">
+                      <div className="raid-skill-name">
+                        <h3 title={skill.name}>{skill.name}</h3>
+                        {skill.kind && (
+                          <Tag tone="info" look="solid" size="s">
+                            {skill.kind === 'ex' ? 'EX' : '강화'}
+                          </Tag>
+                        )}
+                      </div>
+                      {/* A mark as its word. A `<?n>` number slot is dropped: no Parameters are kept
+                          (spec 11.1); SchaleDB's boss texts have none today. */}
+                      <p>
+                        {describeSkill(skillText(skill, picked), null, 1)
+                          .map((part) => part.text)
+                          .join('')}
+                      </p>
+                    </div>
                   </li>
                 ))}
               </ul>
             </section>
           )}
+          <BossStats stats={boss.stats} picked={picked} />
           <section className="raid-seasons">
-            <h2>시즌</h2>
+            <div className="raid-seasons-head">
+              <h2>시즌</h2>
+              <Link
+                className="text-action"
+                to={`${RAIDS_PATH}${raidFilterQuery({ content: null, boss: boss.key })}`}
+              >
+                시즌 정보에서 보기
+              </Link>
+            </div>
             {both && (
               <div className="filter-row">
                 <Toggles

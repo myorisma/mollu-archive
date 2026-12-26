@@ -4,7 +4,7 @@ import { serve } from './raids-data';
 import { expectSoonTag, expectSoonTagForced } from './soon-tag';
 import { applyDarkTheme } from './theme-attribute';
 
-// Each season row's Japan and Korean dates on both 시즌·보스 정보 pages (direction.md 88.6): the
+// Each season row's Japan and Korean dates on both 시즌 정보 pages (direction.md 88.6): the
 // Korean run first, the 예정 tag when it is a confirmed run ahead, 「예상」 after a forecast date,
 // nothing once it has started; the Japan run on a second line whenever the season has one. Made-up
 // seasons (raids-data.ts) on a clock of 2026-12-18 (KST).
