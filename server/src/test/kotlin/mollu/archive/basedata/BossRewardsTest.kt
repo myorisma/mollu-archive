@@ -47,12 +47,16 @@ class BossRewardsTest : BaseDataDbTest() {
                 SEASON_SCORE_REWARDS.KIND,
                 SEASON_SCORE_REWARDS.ITEM_ID,
                 SEASON_SCORE_REWARDS.AMOUNT,
-            )
-            .from(SEASON_SCORE_REWARDS)
+            ).from(SEASON_SCORE_REWARDS)
             .join(SEASONS)
             .on(SEASONS.ID.eq(SEASON_SCORE_REWARDS.SEASON_ID))
-            .orderBy(SEASONS.REGION, SEASONS.CONTENT, SEASONS.EXTERNAL_ID, SEASON_SCORE_REWARDS.TIER, SEASON_SCORE_REWARDS.POSITION)
-            .fetch()
+            .orderBy(
+                SEASONS.REGION,
+                SEASONS.CONTENT,
+                SEASONS.EXTERNAL_ID,
+                SEASON_SCORE_REWARDS.TIER,
+                SEASON_SCORE_REWARDS.POSITION,
+            ).fetch()
             .map { it.intoList().joinToString(" ") }
 
     private fun names() =
@@ -164,18 +168,47 @@ class BossRewardsTest : BaseDataDbTest() {
             rank.map { "${it.get("content").stringValue()} ${it.get("server").stringValue()}" },
         )
         val platinum = rank.first().get("grades").get(0)
-        assertEquals("platinum 1 12000", "${platinum.get("grade").stringValue()} ${platinum.get("fromRank")} ${platinum.get("toRank")}")
+        assertEquals(
+            "platinum 1 12000",
+            "${platinum.get("grade").stringValue()} ${platinum.get("fromRank")} ${platinum.get("toRank")}",
+        )
         assertEquals(
             """{"kind":"currency","id":3,"amount":1200,"name":"가짜 보석","imageUrl":null,"expires":false}""",
             platinum.get("rewards").get(0).toString(),
         )
-        assertTrue(platinum.get("rewards").get(1).get("name").isNull, "no SchaleDB name: null")
+        assertTrue(
+            platinum
+                .get("rewards")
+                .get(1)
+                .get("name")
+                .isNull,
+            "no SchaleDB name: null",
+        )
         assertEquals("""["platinum","gold","silver","bronze"]""", platinum.get("trophies").toString())
-        assertTrue(rank.first().get("grades").get(3).get("toRank").isNull)
-        assertTrue(rank[2].get("grades").get(0).get("rewards").get(0).get("expires").booleanValue())
+        assertTrue(
+            rank
+                .first()
+                .get("grades")
+                .get(3)
+                .get("toRank")
+                .isNull,
+        )
+        assertTrue(
+            rank[2]
+                .get("grades")
+                .get(0)
+                .get("rewards")
+                .get(0)
+                .get("expires")
+                .booleanValue(),
+        )
         assertEquals(
             listOf("street platinum", "outdoor platinum", "outdoor gold"),
-            alpha.get("trophies").values().map { "${it.get("terrain").stringValue()} ${it.get("grade").stringValue()}" },
+            alpha
+                .get(
+                    "trophies",
+                ).values()
+                .map { "${it.get("terrain").stringValue()} ${it.get("grade").stringValue()}" },
         )
 
         val jpFirst =
@@ -184,10 +217,16 @@ class BossRewardsTest : BaseDataDbTest() {
                 .from(SEASONS)
                 .where(SEASONS.REGION.eq("jp"), SEASONS.CONTENT.eq("total_assault"), SEASONS.EXTERNAL_ID.eq(1))
                 .fetchOne(SEASONS.ID)
-        val first = alpha.get("scoreRewards").values().single { it.get("seasonId").asLong() == jpFirst && it.get("region").stringValue() == "jp" }
+        val first =
+            alpha.get("scoreRewards").values().single {
+                it.get("seasonId").asLong() == jpFirst &&
+                    it.get("region").stringValue() == "jp"
+            }
         assertEquals(
-            """[{"score":250000,"rewards":[{"kind":"equipment","id":1,"amount":12,"name":"가짜 신발 T1","imageUrl":null,"expires":false}]},""" +
-                """{"score":500000,"rewards":[{"kind":"item","id":80003,"amount":5,"name":"가짜 재료","imageUrl":null,"expires":false},""" +
+            """[{"score":250000,"rewards":""" +
+                """[{"kind":"equipment","id":1,"amount":12,"name":"가짜 신발 T1","imageUrl":null,"expires":false}]},""" +
+                """{"score":500000,"rewards":""" +
+                """[{"kind":"item","id":80003,"amount":5,"name":"가짜 재료","imageUrl":null,"expires":false},""" +
                 """{"kind":"currency","id":3,"amount":100,"name":"가짜 보석","imageUrl":null,"expires":false}]}]""",
             first.get("tiers").toString(),
         )
@@ -202,12 +241,20 @@ class BossRewardsTest : BaseDataDbTest() {
                 .toSet()
         assertEquals(
             merged,
-            alpha.get("scoreRewards").values().filter { it.get("region").stringValue() == "global" }.map { it.get("seasonId").asLong() }.toSet(),
+            alpha
+                .get("scoreRewards")
+                .values()
+                .filter {
+                    it.get("region").stringValue() == "global"
+                }.map { it.get("seasonId").asLong() }
+                .toSet(),
         )
 
         assertEquals(
             listOf("total_assault kr", "total_assault jp"),
-            rewards("charlie").get("rankRewards").values().map { "${it.get("content").stringValue()} ${it.get("server").stringValue()}" },
+            rewards("charlie").get("rankRewards").values().map {
+                "${it.get("content").stringValue()} ${it.get("server").stringValue()}"
+            },
             "no 대결전 season: no 대결전 table",
         )
         assertEquals("[]", rewards("charlie").get("trophies").toString(), "a name SchaleDB gives twice matches nothing")
@@ -223,18 +270,55 @@ class BossRewardsTest : BaseDataDbTest() {
 
         val shown = rewards("alpha")
         val kr = shown.get("rankRewards").get(0).get("grades")
-        assertEquals("/images/items/reward/currency/3-000000000000.png", kr.get(0).get("rewards").get(0).get("imageUrl").stringValue())
+        assertEquals(
+            "/images/items/reward/currency/3-000000000000.png",
+            kr
+                .get(0)
+                .get("rewards")
+                .get(0)
+                .get("imageUrl")
+                .stringValue(),
+        )
         assertEquals("/images/ui/raid-grade/gold-000000000000.png", kr.get(1).get("imageUrl").stringValue())
         assertTrue(kr.get(0).get("imageUrl").isNull)
-        assertEquals("/images/items/reward/furniture/520-000000000000.png", shown.get("trophies").get(0).get("imageUrl").stringValue())
+        assertEquals(
+            "/images/items/reward/furniture/520-000000000000.png",
+            shown
+                .get("trophies")
+                .get(0)
+                .get("imageUrl")
+                .stringValue(),
+        )
 
         flag("assets_taken_down", "items/reward/")
         val down = rewards("alpha")
-        assertTrue(down.get("rankRewards").get(0).get("grades").get(0).get("rewards").get(0).get("imageUrl").isNull)
-        assertTrue(down.get("trophies").get(0).get("imageUrl").isNull)
+        assertTrue(
+            down
+                .get("rankRewards")
+                .get(0)
+                .get("grades")
+                .get(0)
+                .get("rewards")
+                .get(0)
+                .get("imageUrl")
+                .isNull,
+        )
+        assertTrue(
+            down
+                .get("trophies")
+                .get(0)
+                .get("imageUrl")
+                .isNull,
+        )
         assertEquals(
             "/images/ui/raid-grade/gold-000000000000.png",
-            down.get("rankRewards").get(0).get("grades").get(1).get("imageUrl").stringValue(),
+            down
+                .get("rankRewards")
+                .get(0)
+                .get("grades")
+                .get(1)
+                .get("imageUrl")
+                .stringValue(),
             "the grade pictures have their own prefix",
         )
     }
@@ -243,7 +327,11 @@ class BossRewardsTest : BaseDataDbTest() {
     fun `with the rewards flag the API gives no names at once, and the import deletes them and writes none`() {
         runImport()
         flag("game_text_hidden", "rewards")
-        val firstName = { rewards("alpha").get("rankRewards").get(0).get("grades").get(0).get("rewards").get(0).get("name") }
+        val firstName = {
+            rewards(
+                "alpha",
+            ).get("rankRewards").get(0).get("grades").get(0).get("rewards").get(0).get("name")
+        }
 
         assertTrue(firstName().isNull)
         assertTrue(names().isNotEmpty(), "stored until the next import")

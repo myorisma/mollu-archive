@@ -235,8 +235,14 @@ class HttpSchaleDbSourceTest {
 
         val files = source().fetch()
 
-        assertEquals(HttpSchaleDbSource.SKIPPED_AFTER_ENEMIES, assertIs<OptionalFile.Unavailable>(files.currency).reason)
-        assertEquals(HttpSchaleDbSource.SKIPPED_AFTER_CURRENCY, assertIs<OptionalFile.Unavailable>(files.furniture).reason)
+        assertEquals(
+            HttpSchaleDbSource.SKIPPED_AFTER_ENEMIES,
+            assertIs<OptionalFile.Unavailable>(files.currency).reason,
+        )
+        assertEquals(
+            HttpSchaleDbSource.SKIPPED_AFTER_CURRENCY,
+            assertIs<OptionalFile.Unavailable>(files.furniture).reason,
+        )
         assertEquals(null, requests[CURRENCY], "no request after the refusal")
         assertEquals(null, requests[FURNITURE])
 
@@ -245,7 +251,10 @@ class HttpSchaleDbSourceTest {
         val again = source().fetch()
 
         assertTrue("429" in assertIs<OptionalFile.Unavailable>(again.currency).reason)
-        assertEquals(HttpSchaleDbSource.SKIPPED_AFTER_CURRENCY, assertIs<OptionalFile.Unavailable>(again.furniture).reason)
+        assertEquals(
+            HttpSchaleDbSource.SKIPPED_AFTER_CURRENCY,
+            assertIs<OptionalFile.Unavailable>(again.furniture).reason,
+        )
         assertEquals(null, requests[FURNITURE])
     }
 

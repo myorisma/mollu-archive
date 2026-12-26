@@ -66,7 +66,8 @@ internal object SchaleDbRewardParser {
             } catch (e: JacksonException) {
                 return null.also { onProblem("$name: not valid JSON (${e.originalMessage})") }
             }
-        return root?.takeIf { it.isObject || it.isArray } ?: null.also { onProblem("$name: the top level is not an object or a list") }
+        return root?.takeIf { it.isObject || it.isArray }
+            ?: null.also { onProblem("$name: the top level is not an object or a list") }
     }
 
     /** `Id` to `Name` of each entry; an entry without a usable pair is left out. */
@@ -95,7 +96,8 @@ internal object SchaleDbRewardParser {
                 }
                 for (season in slot?.get(content.schaleDb)?.values().orEmpty()) {
                     val id = season.get("SeasonId")?.takeIf(::isId)?.intValue() ?: continue
-                    val set = season.get("RewardSet")?.takeIf(::isId)?.let { sets.get(it.intValue().toString()) } ?: continue
+                    val set =
+                        season.get("RewardSet")?.takeIf(::isId)?.let { sets.get(it.intValue().toString()) } ?: continue
                     val max = season.get("RewardSetMax")?.takeIf(::isId)?.intValue() ?: Int.MAX_VALUE
                     tiers[SeasonKey(region, content, id)] = set.values().take(max).mapNotNull(::tier)
                 }
@@ -107,7 +109,8 @@ internal object SchaleDbRewardParser {
     /** `[score, [[kind, id, amount], …]]`. */
     private fun tier(node: JsonNode): SchaleDbScoreTier? {
         if (!node.isArray || node.size() != 2) return null
-        val score = node.get(0).takeIf { it.isIntegralNumber && it.canConvertToLong() && it.longValue() > 0 } ?: return null
+        val score =
+            node.get(0).takeIf { it.isIntegralNumber && it.canConvertToLong() && it.longValue() > 0 } ?: return null
         val rewards = node.get(1).takeIf { it.isArray } ?: return null
         return SchaleDbScoreTier(
             score.longValue(),

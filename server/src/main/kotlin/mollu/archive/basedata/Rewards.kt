@@ -153,7 +153,7 @@ object RankRewardsFile {
         node.obj(at, setOf("grade", "fromRank", "toRank", "rewards", "trophies"))
         val from = node.rank("fromRank", at)
         val to = node.rank("toRank", at)
-        if (from == null && to != null || from != null && to != null && to < from) {
+        if (to != null && (from == null || to < from)) {
             throw RankRewardsFileException("$at: toRank without fromRank, or before it")
         }
         return RankRewardGrade(
@@ -179,7 +179,9 @@ object RankRewardsFile {
                 node.list("trophies", at).map {
                     if (!it.isString) throw RankRewardsFileException("$at.trophies has a value that is not text")
                     RaidGrade.fromCode(it.stringValue())
-                        ?: throw RankRewardsFileException("$at.trophies: unknown grade ${it.stringValue().take(MAX_QUOTED)}")
+                        ?: throw RankRewardsFileException(
+                            "$at.trophies: unknown grade ${it.stringValue().take(MAX_QUOTED)}",
+                        )
                 },
         )
     }
@@ -191,7 +193,11 @@ object RankRewardsFile {
     ): JsonNode {
         if (this == null || !isObject) throw RankRewardsFileException("$at is not an object")
         val keys = properties().map { it.key }.toSet()
-        (keys - names).firstOrNull()?.let { throw RankRewardsFileException("$at: unknown property ${it.take(MAX_QUOTED)}") }
+        (keys - names).firstOrNull()?.let {
+            throw RankRewardsFileException(
+                "$at: unknown property ${it.take(MAX_QUOTED)}",
+            )
+        }
         (names - optional - keys).firstOrNull()?.let { throw RankRewardsFileException("$at.$it is missing") }
         return this
     }
@@ -199,7 +205,9 @@ object RankRewardsFile {
     private fun JsonNode.list(
         name: String,
         at: String = "file",
-    ): List<JsonNode> = get(name)?.takeIf { it.isArray }?.values()?.toList() ?: throw RankRewardsFileException("$at.$name is not a list")
+    ): List<JsonNode> =
+        get(name)?.takeIf { it.isArray }?.values()?.toList()
+            ?: throw RankRewardsFileException("$at.$name is not a list")
 
     private fun JsonNode.text(
         name: String,

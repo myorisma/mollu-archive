@@ -257,7 +257,9 @@ class DetailPictureFillTest : BaseDataDbTest() {
         val result = filler.run(store) { known.getValue(it) }
 
         assertEquals(1, result.exitCode, result.toString())
-        val items = setOf(DetailPictureKind.EQUIPMENT, DetailPictureKind.GEAR, DetailPictureKind.GIFT)
+        val items =
+            DetailPictureKind.entries.filter { it.prefix.startsWith("items/") }.toSet()
+        assertEquals(7, items.size)
         for (kind in DetailPictureKind.entries) {
             if (kind in items) {
                 assertTrue("taken down" in result.error(kind)!!, kind.value)

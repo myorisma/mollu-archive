@@ -1511,6 +1511,42 @@
         "tags" : [ "gimmick-controller" ]
       }
     },
+    "/api/v1/bosses/{key}/rewards" : {
+      "get" : {
+        "operationId" : "bossRewards",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BossRewardsResponse"
+                }
+              }
+            },
+            "description" : "The boss's rank and score rewards."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "No such boss."
+          }
+        },
+        "tags" : [ "boss-reward-controller" ]
+      }
+    },
     "/api/v1/bosses/{key}/skills" : {
       "get" : {
         "operationId" : "bossSkills",
@@ -5036,6 +5072,30 @@
         },
         "required" : [ "armorType", "bannerFace", "battleSeconds", "insaneFace", "key", "lobbyBackgrounds", "name", "stats", "supportsGrandAssault", "supportsTotalAssault", "terrains" ]
       },
+      "BossRewardsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "rankRewards" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RankRewardTableResponse"
+            }
+          },
+          "scoreRewards" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SeasonScoreRewardsResponse"
+            }
+          },
+          "trophies" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TrophyResponse"
+            }
+          }
+        },
+        "required" : [ "rankRewards", "scoreRewards", "trophies" ]
+      },
       "BossSkillListResponse" : {
         "type" : "object",
         "properties" : {
@@ -7815,6 +7875,60 @@
           }
         }
       },
+      "RankRewardGradeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "fromRank" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "grade" : {
+            "type" : "string",
+            "enum" : [ "platinum", "gold", "silver", "bronze" ]
+          },
+          "imageUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "rewards" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RewardItemResponse"
+            }
+          },
+          "toRank" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "trophies" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "platinum", "gold", "silver", "bronze" ]
+            }
+          }
+        },
+        "required" : [ "grade", "rewards", "trophies" ]
+      },
+      "RankRewardTableResponse" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "string",
+            "enum" : [ "total_assault", "grand_assault" ]
+          },
+          "grades" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RankRewardGradeResponse"
+            }
+          },
+          "server" : {
+            "type" : "string",
+            "enum" : [ "kr", "jp" ]
+          }
+        },
+        "required" : [ "content", "grades", "server" ]
+      },
       "RecollectEntry" : {
         "type" : "object",
         "properties" : {
@@ -8595,6 +8709,33 @@
         },
         "required" : [ "removed" ]
       },
+      "RewardItemResponse" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "expires" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "imageUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "item", "equipment", "currency", "furniture" ]
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "amount", "expires", "id", "kind" ]
+      },
       "RoleIcons" : {
         "type" : "object",
         "properties" : {
@@ -8939,6 +9080,22 @@
         },
         "required" : [ "id", "name" ]
       },
+      "ScoreTierResponse" : {
+        "type" : "object",
+        "properties" : {
+          "rewards" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RewardItemResponse"
+            }
+          },
+          "score" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "rewards", "score" ]
+      },
       "SeasonArmorTypeResponse" : {
         "type" : "object",
         "properties" : {
@@ -9022,6 +9179,26 @@
           }
         },
         "required" : [ "display", "startsAt" ]
+      },
+      "SeasonScoreRewardsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "region" : {
+            "type" : "string",
+            "enum" : [ "jp", "global" ]
+          },
+          "seasonId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "tiers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ScoreTierResponse"
+            }
+          }
+        },
+        "required" : [ "region", "seasonId", "tiers" ]
       },
       "SignUpRequest" : {
         "type" : "object",
@@ -10631,6 +10808,23 @@
           }
         },
         "required" : [ "bossKey", "kind", "startsAt", "terrain" ]
+      },
+      "TrophyResponse" : {
+        "type" : "object",
+        "properties" : {
+          "grade" : {
+            "type" : "string",
+            "enum" : [ "platinum", "gold", "silver", "bronze" ]
+          },
+          "imageUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "terrain" : {
+            "type" : "string",
+            "enum" : [ "street", "outdoor", "indoor" ]
+          }
+        },
+        "required" : [ "grade", "terrain" ]
       },
       "TypeIcons" : {
         "type" : "object",

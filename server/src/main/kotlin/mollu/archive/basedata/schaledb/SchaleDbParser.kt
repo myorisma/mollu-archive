@@ -88,7 +88,11 @@ class SchaleDbParser(
                                     .takeIf { raidSkills == null },
                             )
                         schedule.copy(
-                            problems = schedule.problems + extra + skills + listOfNotNull(enemyProblem) + rewardProblems,
+                            problems =
+                                schedule.problems + extra + skills +
+                                    listOfNotNull(
+                                        enemyProblem,
+                                    ) + rewardProblems,
                         )
                     },
             equipmentProblem = details.equipmentProblem,

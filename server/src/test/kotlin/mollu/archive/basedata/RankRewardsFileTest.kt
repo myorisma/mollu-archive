@@ -17,7 +17,8 @@ class RankRewardsFileTest {
     private fun grade(
         grade: String,
         extra: String = "",
-    ) = """{"grade": "$grade", "fromRank": 1, "toRank": 2, "rewards": [{"kind": "Item", "id": 7, "amount": 5$extra}], "trophies": ["bronze"]}"""
+    ) =
+        """{"grade": "$grade", "fromRank": 1, "toRank": 2, "rewards": [{"kind": "Item", "id": 7, "amount": 5$extra}], "trophies": ["bronze"]}"""
 
     private val four = listOf("platinum", "gold", "silver", "bronze")
 
@@ -51,7 +52,12 @@ class RankRewardsFileTest {
         )
         assertEquals(RaidGrade.entries, kr.grades.first().trophies, "플래티넘 gets its own and each lower trophy")
         assertEquals(listOf(RaidGrade.BRONZE), kr.grades.last().trophies)
-        assertTrue(tables[2].grades.all { g -> g.rewards.single { it.id == 6999 }.expires }, "the ticket has an end date")
+        assertTrue(
+            tables[2].grades.all { g ->
+                g.rewards.single { it.id == 6999 }.expires
+            },
+            "the ticket has an end date",
+        )
         assertTrue(tables[3].grades.all { it.fromRank == null && it.toRank == null }, "Japan 대결전: 확인 안 됨")
     }
 
@@ -71,8 +77,13 @@ class RankRewardsFileTest {
                 table(four.joinToString { grade(it).replace("\"fromRank\": 1", "\"fromRank\": null") }) to "toRank",
                 table(four.joinToString { grade(it) }).replace("2024-07-29", "soon") to "noticeDate",
                 table(four.joinToString { grade(it) }).replace("[{\"content\"", "[{\"x\": 1, \"content\"") to "unknown",
-                """{"tables": [${table(four.joinToString { grade(it) }).removePrefix("{\"tables\": [").removeSuffix("]}")}, """ +
-                    """${table(four.joinToString { grade(it) }).removePrefix("{\"tables\": [").removeSuffix("]}")}]}""" to "twice",
+                """{"tables": [${table(
+                    four.joinToString { grade(it) },
+                ).removePrefix("{\"tables\": [").removeSuffix("]}")}, """ +
+                    """${table(
+                        four.joinToString { grade(it) },
+                    ).removePrefix("{\"tables\": [").removeSuffix("]}")}]}""" to
+                    "twice",
                 "{" to "JSON",
             )
         for ((json, words) in bad) {
