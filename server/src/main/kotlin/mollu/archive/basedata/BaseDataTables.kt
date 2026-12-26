@@ -522,9 +522,13 @@ internal class BaseDataTables(
         }
     }
 
-    /** Replaces the `season_score_rewards` of each season row id in [tiers]; other seasons keep theirs. */
-    fun replaceScoreRewards(tiers: Map<Long, List<SchaleDbScoreTier>>) {
+    /**
+     * Replaces the `season_score_rewards` of each season row id in [given]; other seasons, and one
+     * [given] gives no reward for, keep theirs.
+     */
+    fun replaceScoreRewards(given: Map<Long, List<SchaleDbScoreTier>>) {
         val t = SEASON_SCORE_REWARDS
+        val tiers = given.filterValues { list -> list.any { it.rewards.isNotEmpty() } }
         if (tiers.isEmpty()) return
         dsl.deleteFrom(t).where(t.SEASON_ID.`in`(tiers.keys)).execute()
         val rows =
@@ -551,14 +555,18 @@ internal class BaseDataTables(
         }
     }
 
-    /** Replaces the `boss_trophies` of each boss in [bossKeys] with its [trophies]; other bosses keep theirs. */
+    /**
+     * Replaces the `boss_trophies` of each boss in [bossKeys] with its [trophies]; other bosses, and
+     * one with no trophy in [trophies], keep theirs.
+     */
     fun replaceBossTrophies(
         bossKeys: Set<String>,
         trophies: List<StoredTrophy>,
     ) {
         val t = BOSS_TROPHIES
-        if (bossKeys.isEmpty()) return
-        dsl.deleteFrom(t).where(t.BOSS_KEY.`in`(bossKeys)).execute()
+        val replaced = bossKeys intersect trophies.map { it.bossKey }.toSet()
+        if (replaced.isEmpty()) return
+        dsl.deleteFrom(t).where(t.BOSS_KEY.`in`(replaced)).execute()
         for (chunk in trophies.chunked(ROWS_PER_INSERT)) {
             val insert = dsl.insertInto(t, t.BOSS_KEY, t.TERRAIN, t.GRADE, t.FURNITURE_ID)
             for (it in chunk) insert.values(it.bossKey, it.terrain.code, it.grade.code, it.furnitureId)

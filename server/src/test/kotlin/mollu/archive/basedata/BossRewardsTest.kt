@@ -150,6 +150,38 @@ class BossRewardsTest : BaseDataDbTest() {
     }
 
     @Test
+    fun `a season or boss the run gives nothing for keeps its rewards`() {
+        runImport()
+        val stored = Triple(tiers(), names(), trophies())
+        val raids =
+            String(SchaleDbFixtures.read("raids.min.json"))
+                .replace(
+                    """"1": [[250000, [["Equipment", 1, 12]]], """ +
+                        """[500000, [["Item", 80003, 5], ["Currency", 3, 100]]], [750000, [["Item", 80001, 1]]]]""",
+                    """"1": []""",
+                ).toByteArray()
+        // Alpha's trophies no longer match; charlie's second bronze becomes its gold, so the list is not empty.
+        val furniture =
+            String(SchaleDbFixtures.read("furniture.min.json"))
+                .replace("테스트보스알파(", "다른보스(")
+                .replace("""브론즈 트로피"},"600"""", """골드 트로피"},"600"""")
+
+        runImport(
+            SchaleDbSource {
+                SchaleDbFixtures.files().copy(raids = raids, furniture = SchaleDbFixtures.text(furniture))
+            },
+        )
+
+        assertEquals(stored.first, tiers(), "Japan 1's set is empty")
+        assertEquals(stored.second, names())
+        assertEquals(
+            stored.third + listOf("charlie indoor bronze 530", "charlie indoor gold 531"),
+            trophies(),
+            "alpha has none",
+        )
+    }
+
+    @Test
     fun `a run without a usable file or set list keeps that part`() {
         runImport()
         val stored = Triple(tiers(), names(), trophies())
