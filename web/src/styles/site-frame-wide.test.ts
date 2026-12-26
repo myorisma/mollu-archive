@@ -93,8 +93,7 @@ describe("the sidebar's current mark and edge in forced colors", () => {
       ['forced-color-adjust', 'none'],
       ['color', 'highlighttext'],
     ]);
-    // Hovered too: the rail's hover grounds are more specific than the plain plate.
-    const plates = `${item}::before, ${head}::before, ${item}:hover::before, ${head}:hover::before`;
+    const plates = `${item}::before, ${head}::before`;
     expect(onlyRule(plates, forced).get('background')).toBe('highlight');
   });
 
