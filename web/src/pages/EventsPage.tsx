@@ -223,7 +223,7 @@ function EventCardView({ card }: { card: EventCard }) {
   return (
     <li className="ev-card">
       <Link className="ev-card-link" to={eventPath(event.eventId)}>
-        <EventArt event={event} />
+        <EventArt event={event} bannerFirst />
         <span className="ev-card-text">
           <EventNameLines name={eventTitle(event)} />
           {tag && (
@@ -252,19 +252,22 @@ export function EventNameLines({ name }: { name: string }) {
 }
 
 type Picture = 'keyArt' | 'banner';
+const KEY_ART_FIRST: Picture[] = ['keyArt', 'banner'];
+const BANNER_FIRST: Picture[] = ['banner', 'keyArt'];
 
 /**
- * The picture box (90.1): one 16:9 box for every card; the key art fills it, else the banner whole
- * on `--fog`, else the fallback card of 5.14 (the round picture inside it when the event has one).
- * A picture that fails gives way to the next. Pictures are alt=""; the name is text beside them.
+ * The picture box (90.1): one 16:9 box; the banner whole on `--fog` on a list card (`bannerFirst`),
+ * the key art first in the page head (90.2), else the fallback card of 5.14 (the round picture
+ * inside it when the event has one). A picture that fails gives way to the next. Pictures are
+ * alt=""; the name is text beside them.
  */
-export function EventArt({ event }: { event: EventItem }) {
+export function EventArt({ event, bannerFirst }: { event: EventItem; bannerFirst?: boolean }) {
   const [failed, setFailed] = useState<Picture[]>([]);
   const urls: Record<Picture, string | null | undefined> = {
     keyArt: event.keyArtUrl,
     banner: event.bannerUrl,
   };
-  const picture = (['keyArt', 'banner'] as const).find(
+  const picture = (bannerFirst ? BANNER_FIRST : KEY_ART_FIRST).find(
     (each) => urls[each] && !failed.includes(each),
   );
   if (picture)

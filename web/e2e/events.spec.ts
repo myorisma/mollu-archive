@@ -21,6 +21,7 @@ const RUNNING = {
   name: '가짜 오컬트 연구회의 아주 긴 이름 ~학원의 불가사의와 고대 주문의 비밀~',
   runs: [{ runType: 'rerun', global: span('2026-12-03T02:00:00Z', '2026-12-17T02:00:00Z') }],
   keyArtUrl: '/images/events/key-art/801.svg',
+  bannerUrl: '/images/events/banner/801.svg',
 };
 
 const EVENTS = [
@@ -169,6 +170,11 @@ for (const theme of THEMES) {
       await expect(card.locator('.plate-tag')).toHaveText(['예정']);
     await expect(section('지난 이벤트').locator('.plate-tag')).toHaveText(['상시 개방']);
     await expect(section('진행 중').locator('.plate-tag')).toHaveCount(0);
+    // The card shows the banner, though the event has key art too (90.1, 2026-12-26).
+    await expect(section('진행 중').locator('.ev-art > img')).toHaveAttribute(
+      'src',
+      RUNNING.bannerUrl,
+    );
     for (const text of await main(page).locator('.ev-card-text').allTextContents())
       expect
         .soft(text, 'no date, 복각 or 예상 on a card')
@@ -241,6 +247,11 @@ for (const theme of THEMES) {
     await expect(first.locator('.portrait').first()).toContainText('+20%');
     // No SchaleDB name on the event page (90.1).
     await expect(main(page)).not.toContainText('SchaleDB');
+    // The page head keeps the key art first.
+    await expect(main(page).locator('.ev-head > .ev-art > img')).toHaveAttribute(
+      'src',
+      RUNNING.keyArtUrl,
+    );
 
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 });

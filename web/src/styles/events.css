@@ -72,8 +72,8 @@
   outline-offset: 2px;
 }
 
-/* Every picture in one 16:9 box: the key art fills it, the banner whole on --fog, or the fallback
-   card (5.14) inside it. */
+/* Every picture in one 16:9 box: the banner whole on --fog, the key art (whole on a list card,
+   filling the page head), or the fallback card (5.14) inside it. */
 /* The box alone sets its size: no padding (aspect-ratio would then size only the content box) and
    no shrinking in the card's column; what is inside is laid over it and cannot push it. */
 .ev-art {
@@ -94,6 +94,11 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* The stand-in on the list is never cropped (90.1). */
+.ev-card .ev-art.is-keyArt > img {
+  object-fit: contain;
 }
 
 .ev-art.is-banner > img {
