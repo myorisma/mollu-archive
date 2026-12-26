@@ -20,6 +20,11 @@
   margin: 0;
 }
 
+/* A long main name is one step down (design rules §6); past that the line ends in "…". */
+.ev-title > h1.is-long {
+  font-size: var(--size-xl);
+}
+
 .ev-section + .ev-section {
   margin-top: var(--space-6);
 }
@@ -158,10 +163,14 @@
 
 .ev-line {
   overflow: hidden;
-  font-size: var(--size-md);
   font-weight: 700;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/* Not the event page's h1, which keeps the page title's 2xl (3.3). */
+.ev-line:where(span) {
+  font-size: var(--size-md);
 }
 
 .ev-line.is-sub {

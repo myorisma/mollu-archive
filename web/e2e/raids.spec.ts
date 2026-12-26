@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import { expectFits, expectNamesOneLine } from './editor';
 import { BOSSES, SEASONS, SKILLS, serve } from './raids-data';
@@ -809,3 +810,56 @@ for (const theme of ['light', 'dark', 'forced'] as const)
           });
       }
   });
+
+// One grid, one picture box: the pictures are one size, and the face points the import writes
+// (the curation file) draw none of them larger than the rest. The bosses stay made up; "kaiten"
+// takes the face of the one entry that once had its own scale.
+const ART = JSON.parse(
+  readFileSync(
+    new URL('../../server/src/main/resources/base-data/boss-art.json', import.meta.url),
+    'utf8',
+  ),
+) as {
+  points: { boss: string; variant: string; faceX: number; faceY: number; scale?: number }[];
+};
+const bannerFaceOf = (key: string) => {
+  const point = ART.points.find((each) => each.boss === key && each.variant === 'normal');
+  return { x: point?.faceX ?? 50, y: point?.faceY ?? 50, scale: point?.scale ?? 1 };
+};
+
+for (const width of [1280, 390]) {
+  test(`every banner in a grid draws in the same box at ${width}px`, async ({ page }) => {
+    await serve(page);
+    await page.route('**/api/v1/bosses', (route) =>
+      route.fulfill({
+        json: {
+          bosses: BOSSES.map((each) => ({
+            ...each,
+            bannerUrl: `/images/bosses/banner/${each.key}.png`,
+            bannerFace: bannerFaceOf(each.key === 'kaiten' ? 'nightmare' : each.key),
+          })),
+        },
+      }),
+    );
+    await page.route('**/images/bosses/banner/**', (route) =>
+      route.fulfill({
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="923" height="284"><rect width="923" height="284" fill="#5a3d7a"/></svg>',
+      }),
+    );
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of ['/bosses', '/raids']) {
+      await page.goto(path);
+      const pictures = main(page).locator('.ig-boss');
+      await expect(pictures.first()).toBeVisible();
+      const boxes = await pictures.evaluateAll((all) =>
+        all.map((each) => {
+          const box = each.getBoundingClientRect();
+          return `${Math.round(box.width)}x${Math.round(box.height)}`;
+        }),
+      );
+      expect(boxes.length, path).toBeGreaterThan(2);
+      expect([...new Set(boxes)], path).toHaveLength(1);
+    }
+  });
+}

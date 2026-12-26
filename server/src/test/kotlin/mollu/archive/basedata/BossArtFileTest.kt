@@ -31,7 +31,7 @@ class BossArtFileTest {
         assertEquals(14, points.count { it.variant == BossArtVariant.INSANE })
         // Design standard 52.3: 악몽 열차 (EN0023) gains its banner.
         assertEquals(
-            FileBossFacePoint("nightmare", BossArtVariant.NORMAL, 38, 42, BigDecimal("1.25")),
+            FileBossFacePoint("nightmare", BossArtVariant.NORMAL, 38, 42),
             points.single { it.boss == "nightmare" },
         )
         assertEquals(FileBossFacePoint("binah", BossArtVariant.INSANE, 27, 60), points[1])
@@ -45,7 +45,7 @@ class BossArtFileTest {
             ),
             points.filter { it.boss == "perorodzilla" },
         )
-        assertEquals(listOf("nightmare"), points.filter { it.scale != null }.map { it.boss })
+        assertEquals(emptyList(), points.filter { it.scale != null }.map { it.boss })
 
         // Design standard 52.3: the 제약해제결전 bosses by their PathName stem.
         assertEquals(

@@ -29,7 +29,7 @@
     {"boss": "yesod", "variant": "insane", "faceX": 47, "faceY": 40},
     {"boss": "drumbarka", "variant": "normal", "faceX": 43, "faceY": 55},
     {"boss": "drumbarka", "variant": "insane", "faceX": 43, "faceY": 55},
-    {"boss": "nightmare", "variant": "normal", "faceX": 38, "faceY": 42, "scale": 1.25}
+    {"boss": "nightmare", "variant": "normal", "faceX": 38, "faceY": 42}
   ],
   "multiFloorRaids": {
     "chokmah": {"x": 30, "y": 52, "scale": 2},
