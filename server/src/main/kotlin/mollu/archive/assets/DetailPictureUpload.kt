@@ -33,6 +33,30 @@ enum class DetailPictureKind(
 
     /** A gift icon by its SchaleDB item ID. */
     GIFT("gift", AssetPrefixes.ITEM_GIFT, "Gift icon", Regex("[1-9][0-9]{0,8}")),
+
+    /** The reward pictures (spec 11.1 "Exception: reward item pictures"), by SchaleDB reward kind and id. */
+    REWARD_ITEM("reward_item", AssetPrefixes.ITEM_REWARD + "item/", "Reward item picture", Regex("[1-9][0-9]{0,8}")),
+    REWARD_EQUIPMENT(
+        "reward_equipment",
+        AssetPrefixes.ITEM_REWARD + "equipment/",
+        "Reward equipment picture",
+        Regex("[1-9][0-9]{0,8}"),
+    ),
+    REWARD_CURRENCY(
+        "reward_currency",
+        AssetPrefixes.ITEM_REWARD + "currency/",
+        "Reward currency picture",
+        Regex("[1-9][0-9]{0,8}"),
+    ),
+    REWARD_FURNITURE(
+        "reward_furniture",
+        AssetPrefixes.ITEM_REWARD + "furniture/",
+        "Reward trophy picture",
+        Regex("[1-9][0-9]{0,8}"),
+    ),
+
+    /** The 순위 보상 grade pictures by grade (`platinum`, `gold`, `silver`, `bronze`). */
+    RAID_GRADE("raid_grade", AssetPrefixes.UI_RAID_GRADE, "Rank grade picture", Regex("platinum|gold|silver|bronze")),
     ;
 
     /** Every picture of this kind the code knows ([DetailPictureHashes]). */
@@ -45,6 +69,11 @@ enum class DetailPictureKind(
                 EQUIPMENT -> DetailPictureHashes.EQUIPMENT
                 GEAR -> DetailPictureHashes.GEAR
                 GIFT -> DetailPictureHashes.GIFT
+                REWARD_ITEM -> RewardPictureHashes.ITEM
+                REWARD_EQUIPMENT -> RewardPictureHashes.EQUIPMENT
+                REWARD_CURRENCY -> RewardPictureHashes.CURRENCY
+                REWARD_FURNITURE -> RewardPictureHashes.FURNITURE
+                RAID_GRADE -> RewardPictureHashes.RAID_GRADE
             }.map { (code, sha256) -> DetailPicture(this, code, sha256) }
 
     companion object {

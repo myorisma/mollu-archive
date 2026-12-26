@@ -1,0 +1,76 @@
+{
+  "tables": [
+    {
+      "content": "total_assault",
+      "server": "kr",
+      "notice": "2612350",
+      "noticeDate": "2024-07-29",
+      "grades": [
+        {"grade": "platinum", "fromRank": 1, "toRank": 12000,
+          "rewards": [{"kind": "Currency", "id": 3, "amount": 1200}, {"kind": "Item", "id": 9, "amount": 300}, {"kind": "Item", "id": 7, "amount": 575}],
+          "trophies": ["platinum", "gold", "silver", "bronze"]},
+        {"grade": "gold", "fromRank": 12001, "toRank": 55000,
+          "rewards": [{"kind": "Currency", "id": 3, "amount": 1000}, {"kind": "Item", "id": 9, "amount": 250}, {"kind": "Item", "id": 7, "amount": 500}],
+          "trophies": ["gold", "silver", "bronze"]},
+        {"grade": "silver", "fromRank": 55001, "toRank": 100000,
+          "rewards": [{"kind": "Currency", "id": 3, "amount": 800}, {"kind": "Item", "id": 9, "amount": 200}, {"kind": "Item", "id": 7, "amount": 425}],
+          "trophies": ["silver", "bronze"]},
+        {"grade": "bronze", "fromRank": 100001, "toRank": null,
+          "rewards": [{"kind": "Currency", "id": 3, "amount": 600}, {"kind": "Item", "id": 9, "amount": 150}, {"kind": "Item", "id": 7, "amount": 325}],
+          "trophies": ["bronze"]}
+      ]
+    },
+    {
+      "content": "total_assault",
+      "server": "jp",
+      "notice": "newsJump/358",
+      "noticeDate": "2026-05-26",
+      "grades": [
+        {"grade": "platinum", "fromRank": 1, "toRank": 20000,
+          "rewards": [{"kind": "Currency", "id": 3, "amount": 1200}, {"kind": "Item", "id": 9, "amount": 300}, {"kind": "Item", "id": 7, "amount": 575}],
+          "trophies": ["platinum", "gold", "silver", "bronze"]},
+        {"grade": "gold", "fromRank": 20001, "toRank": 120000,
+          "rewards": [{"kind": "Currency", "id": 3, "amount": 1000}, {"kind": "Item", "id": 9, "amount": 250}, {"kind": "Item", "id": 7, "amount": 500}],
+          "trophies": ["gold", "silver", "bronze"]},
+        {"grade": "silver", "fromRank": 120001, "toRank": 240000,
+          "rewards": [{"kind": "Currency", "id": 3, "amount": 800}, {"kind": "Item", "id": 9, "amount": 200}, {"kind": "Item", "id": 7, "amount": 425}],
+          "trophies": ["silver", "bronze"]},
+        {"grade": "bronze", "fromRank": 240001, "toRank": null,
+          "rewards": [{"kind": "Currency", "id": 3, "amount": 600}, {"kind": "Item", "id": 9, "amount": 150}, {"kind": "Item", "id": 7, "amount": 325}],
+          "trophies": ["bronze"]}
+      ]
+    },
+    {
+      "content": "grand_assault",
+      "server": "kr",
+      "notice": "2712587",
+      "noticeDate": "2025-01-13",
+      "grades": [
+        {"grade": "platinum", "fromRank": 1, "toRank": 12000,
+          "rewards": [{"kind": "Item", "id": 6999, "amount": 1, "expires": true}, {"kind": "Item", "id": 71, "amount": 300}, {"kind": "Item", "id": 70, "amount": 575}],
+          "trophies": ["platinum", "gold", "silver", "bronze"]},
+        {"grade": "gold", "fromRank": 12001, "toRank": 55000,
+          "rewards": [{"kind": "Item", "id": 6999, "amount": 1, "expires": true}, {"kind": "Item", "id": 71, "amount": 250}, {"kind": "Item", "id": 70, "amount": 500}],
+          "trophies": ["gold", "silver", "bronze"]},
+        {"grade": "silver", "fromRank": 55001, "toRank": 100000,
+          "rewards": [{"kind": "Item", "id": 6999, "amount": 1, "expires": true}, {"kind": "Item", "id": 71, "amount": 200}, {"kind": "Item", "id": 70, "amount": 425}],
+          "trophies": ["silver", "bronze"]},
+        {"grade": "bronze", "fromRank": 100001, "toRank": null,
+          "rewards": [{"kind": "Item", "id": 6999, "amount": 1, "expires": true}, {"kind": "Item", "id": 71, "amount": 150}, {"kind": "Item", "id": 70, "amount": 325}],
+          "trophies": ["bronze"]}
+      ]
+    },
+    {
+      "content": "grand_assault",
+      "server": "jp",
+      "notice": "newsJump/353",
+      "noticeDate": "2025-09-23",
+      "grades": [
+        {"grade": "platinum", "fromRank": null, "toRank": null, "rewards": [], "trophies": []},
+        {"grade": "gold", "fromRank": null, "toRank": null, "rewards": [], "trophies": []},
+        {"grade": "silver", "fromRank": null, "toRank": null, "rewards": [], "trophies": []},
+        {"grade": "bronze", "fromRank": null, "toRank": null, "rewards": [], "trophies": []}
+      ]
+    }
+  ]
+}

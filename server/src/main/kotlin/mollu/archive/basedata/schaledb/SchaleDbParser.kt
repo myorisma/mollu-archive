@@ -58,11 +58,13 @@ class SchaleDbParser(
         val details = SchaleDbDetailParser(config, files.items, files.equipment, files.localization)
         val (enemyStats, enemyProblem) = SchaleDbEnemyParser.parse(files.enemies, raids)
         val raidSkills = raidSkills(raids)
+        val bosses = parseBosses(bossList, grandAssaultRaidIds(seasonLists), raidSkills.orEmpty(), details)
+        val (rewards, rewardProblems) = SchaleDbRewardParser.parse(raidSeasons, files, bosses.items)
 
         return SchaleDbData(
             sourceVersion = sourceVersion(config),
             students = parseStudents(students, details),
-            bosses = parseBosses(bossList, grandAssaultRaidIds(seasonLists), raidSkills.orEmpty(), details),
+            bosses = bosses,
             seasons = parseSeasons(seasonLists),
             schedule =
                 SchaleDbScheduleParser
@@ -86,13 +88,20 @@ class SchaleDbParser(
                                 ScheduleProblem(BOSS_SKILLS, "raids: RaidSkills is missing or has no usable skill")
                                     .takeIf { raidSkills == null },
                             )
-                        schedule.copy(problems = schedule.problems + extra + skills + listOfNotNull(enemyProblem))
+                        schedule.copy(
+                            problems =
+                                schedule.problems + extra + skills +
+                                    listOfNotNull(
+                                        enemyProblem,
+                                    ) + rewardProblems,
+                        )
                     },
             equipmentProblem = details.equipmentProblem,
             giftsRead = details.giftsUsable,
             clubsRead = details.clubsUsable,
             bossSkillsRead = raidSkills != null,
             enemyStats = enemyStats,
+            rewards = rewards,
         )
     }
 
