@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ForecastItem } from './api';
 import {
+  barLabel,
   byMonth,
   dateCell,
   dayLabel,
@@ -13,8 +14,12 @@ import {
   pickupHeadLine,
   pickupOrder,
   placeInRows,
+  placeMarks,
   raidCard,
+  rimOf,
   seoulYear,
+  shortName,
+  splitEventName,
   statusLine,
   studentName,
   timeline,
@@ -189,12 +194,36 @@ describe('groupForecast', () => {
 });
 
 describe('the name line', () => {
-  it('names an event, its run, and one without a name by number', () => {
+  // direction.md 77: the run is a tag beside the kind, no longer in the name.
+  it('names an event without its run, and one without a name by number', () => {
     const base = { eventId: 9001, bannerUrl: null, enterUrl: null };
     expect(eventName({ ...base, runType: 'first', name: '이름' })).toBe('이름');
-    expect(eventName({ ...base, runType: 'rerun', name: '이름' })).toBe('이름 · 복각');
-    expect(eventName({ ...base, runType: 'permanent', name: '이름' })).toBe('이름 · 상시 개방');
+    expect(eventName({ ...base, runType: 'rerun', name: '이름' })).toBe('이름');
+    expect(eventName({ ...base, runType: 'permanent', name: '이름' })).toBe('이름');
     expect(eventName({ ...base, runType: 'first', name: null })).toBe('이벤트 9001');
+  });
+
+  // direction.md 77: the subtitle is the last " ~…~" (or " ～…～") part at the very end.
+  it('splits off the subtitle that closes the name, with either tilde', () => {
+    expect(splitEventName('시험 이벤트 ~가짜의 부제~')).toEqual({
+      main: '시험 이벤트',
+      subtitle: '~가짜의 부제~',
+    });
+    expect(splitEventName('It’s our Test! ～가짜 부제!～')).toEqual({
+      main: 'It’s our Test!',
+      subtitle: '～가짜 부제!～',
+    });
+    // The last such part when there are two.
+    expect(splitEventName('앞 ~하나~ ~둘~')).toEqual({ main: '앞 ~하나~', subtitle: '~둘~' });
+  });
+
+  it('keeps one line when the marks differ, a tilde is inside, or nothing is left before it', () => {
+    const one = (name: string) => ({ main: name, subtitle: null });
+    expect(splitEventName('시험 이벤트 ~부제～')).toEqual(one('시험 이벤트 ~부제～'));
+    expect(splitEventName('시험 ~ 이벤트')).toEqual(one('시험 ~ 이벤트'));
+    expect(splitEventName('시험~부제~')).toEqual(one('시험~부제~'));
+    expect(splitEventName('~부제만~')).toEqual(one('~부제만~'));
+    expect(splitEventName('2부 Vol.2 시험 편 1장 후반')).toEqual(one('2부 Vol.2 시험 편 1장 후반'));
   });
 
   it('shows the kind tag alone for a confirmed item without its detail ID', () => {
@@ -235,6 +264,18 @@ describe('the name line', () => {
     ).toBe(false);
   });
 
+  it('names a 리콜렉트·앙코르 run by its mode, the kind alone without one (plan 4.8)', () => {
+    const run = item({
+      kind: 'recollect',
+      recollect: { mode: 'encore' },
+      students: [student(1, '가')],
+    });
+    expect(kindOnly(run)).toBe(false);
+    expect(shortName(run)).toBe('앙코르 모집');
+    expect(kindOnly(item({ kind: 'recollect' }))).toBe(true);
+    expect(shortName(item({ kind: 'recollect' }))).toBe('리콜렉트·앙코르');
+  });
+
   it('names a student the base data does not know by number', () => {
     expect(studentName({ id: 91004, name: null })).toBe('학생 91004');
     expect(studentName({ id: 91003, name: '시험학생다' })).toBe('시험학생다');
@@ -244,7 +285,7 @@ describe('the name line', () => {
 describe('timeline (43.5 item 5)', () => {
   it('is 8 weeks from this Monday in Korea: each Monday, the month at its first week, the span', () => {
     // 2026-12-04 is a Friday; its Monday is 11-30.
-    const { weeks, span, today } = timeline([], NOW);
+    const { weeks, span } = timeline([], NOW);
     expect(weeks.map((week) => week.month)).toEqual([
       '11월',
       '12월',
@@ -266,17 +307,18 @@ describe('timeline (43.5 item 5)', () => {
       '1/18',
     ]);
     expect(span).toEqual({ from: '11월 30일', to: '1월 24일' });
-    expect(today).toBeCloseTo(4 / 56);
   });
 
-  it('lays the bars in four lanes, clipped to the weeks; a fallback line has none', () => {
+  it('lays the bars in six lanes, clipped to the weeks; a fallback line has none', () => {
     const { lanes } = timeline(sampleForecast().items, NOW);
     expect(lanes.map((lane) => [lane.label, lane.bars.map((bar) => bar.item.kind)])).toEqual([
       ['이벤트', ['event', 'event', 'event']],
-      ['총력전·대결전', ['total_assault', 'grand_assault']],
-      ['제약해제결전', ['multi_floor_raid']],
+      ['모집', []],
       // The sample's main story came out on 11-24, before the span: no mark (2026-12-22).
-      ['기타', []],
+      ['메인 스토리', []],
+      ['총력전·대결전', ['total_assault', 'grand_assault']],
+      ['종합전술시험', []],
+      ['제약해제결전', ['multi_floor_raid']],
     ]);
     // Open since 11-24, so it starts at the left edge; it ends 12-08, eight days in.
     const [open] = lanes[0].bars;
@@ -287,6 +329,41 @@ describe('timeline (43.5 item 5)', () => {
     expect(lanes.flatMap((lane) => lane.bars).some((bar) => bar.item.startsBy)).toBe(false);
   });
 
+  it("keeps the user's lane order and no 기타 lane: a 종합전술시험 in its own (2026-12-23)", () => {
+    const { lanes } = timeline(
+      [
+        item({
+          kind: 'time_attack',
+          startsAt: '2026-12-15T02:00:00Z',
+          endsAt: '2026-12-22T02:00:00Z',
+        }),
+        item({
+          kind: 'other',
+          label: '시험 일정',
+          startsAt: '2026-12-15T02:00:00Z',
+          endsAt: '2026-12-22T02:00:00Z',
+        }),
+      ],
+      NOW,
+    );
+    expect(lanes.map((lane) => lane.label)).toEqual([
+      '이벤트',
+      '모집',
+      '메인 스토리',
+      '총력전·대결전',
+      '종합전술시험',
+      '제약해제결전',
+    ]);
+    expect(lanes.map((lane) => lane.bars.map((bar) => bar.item.kind))).toEqual([
+      [],
+      [],
+      [],
+      [],
+      ['time_attack'],
+      [],
+    ]);
+  });
+
   it('draws no pickup bar: a pickup stays in the list only (2026-12-22)', () => {
     const forecast = sampleForecast();
     expect(forecast.items.some((each) => each.kind === 'pickup' && each.startsAt)).toBe(true);
@@ -294,6 +371,34 @@ describe('timeline (43.5 item 5)', () => {
     expect(lanes.flatMap((lane) => lane.bars).some((bar) => bar.item.kind === 'pickup')).toBe(
       false,
     );
+  });
+
+  it('draws a 리콜렉트·앙코르 run as one bar in the 모집 lane under 이벤트 (user 2026-12-25 "「모집」 줄 추가")', () => {
+    const run = item({
+      kind: 'recollect',
+      recollect: { mode: 'recollect' },
+      startsAt: '2026-12-08T02:00:00Z',
+      endsAt: '2026-12-15T01:59:00Z',
+      students: [student(1, '가')],
+    });
+    const pickup = item({
+      kind: 'pickup',
+      startsAt: '2026-12-08T02:00:00Z',
+      endsAt: '2026-12-15T01:59:00Z',
+      students: [student(2, '나')],
+    });
+    const { lanes } = timeline([run, pickup], NOW);
+    expect(lanes.map((lane) => lane.label)).toEqual([
+      '이벤트',
+      '모집',
+      '메인 스토리',
+      '총력전·대결전',
+      '종합전술시험',
+      '제약해제결전',
+    ]);
+    expect(lanes[1].bars.map((bar) => bar.item)).toEqual([run]);
+    expect(lanes.flatMap((lane) => lane.bars)).toHaveLength(1);
+    expect(timeline([pickup], NOW).lanes[1].bars).toEqual([]);
   });
 
   it('stacks a 총력전 and a 대결전 that run at once in two sub-rows of their one lane', () => {
@@ -334,13 +439,23 @@ describe('timeline (43.5 item 5)', () => {
         startsAt,
         mainStory: { part: 2, volume: 'Vol.1', chapter: 4 },
       });
-    const event = (startsAt: string, endsAt: string) =>
-      item({ kind: 'other', label: '시험 일정', startsAt, endsAt });
+    // The 메인 스토리 lane has no bars (2026-12-23); placeMarks still keeps a name off any bar.
+    const beside = (bars: [number, number][]) =>
+      placeMarks(
+        placeInRows(
+          bars.map(([from, to]) => ({
+            item: item({ kind: 'other', label: '시험 일정' }),
+            from,
+            to,
+          })),
+        ),
+        [{ item: story('2026-12-15T02:00:00Z'), at: 15 / 56, span: 0.1 }],
+      );
     // [span]: the mark's measured width (tick and name) as a share of the 8 weeks.
     const other = (items: ForecastItem[], span = 0.1) =>
-      timeline(items, NOW, () => span).lanes.find((lane) => lane.label === '기타');
+      timeline(items, NOW, () => span).lanes.find((lane) => lane.label === '메인 스토리');
 
-    it('marks the day in the 기타 lane, the name to its right', () => {
+    it('marks the day in the 메인 스토리 lane, the name to its right', () => {
       const lane = other([story('2026-12-15T02:00:00Z')]);
       expect(lane?.bars).toEqual([]);
       expect(lane?.marks).toHaveLength(1);
@@ -358,22 +473,18 @@ describe('timeline (43.5 item 5)', () => {
     });
 
     it('flips beside a bar that would cover the name, before taking a new sub-row', () => {
-      const lane = other([
-        story('2026-12-15T02:00:00Z'),
-        event('2026-12-16T02:00:00Z', '2026-12-30T02:00:00Z'),
-      ]);
-      expect(lane?.rows).toBe(1);
-      expect(lane?.marks[0]).toMatchObject({ flip: true, row: 0 });
+      const lane = beside([[16 / 56, 30 / 56]]);
+      expect(lane.rows).toBe(1);
+      expect(lane.marks[0]).toMatchObject({ flip: true, row: 0 });
     });
 
     it('takes a sub-row of its own when neither side is free', () => {
-      const lane = other([
-        story('2026-12-15T02:00:00Z'),
-        event('2026-12-10T02:00:00Z', '2026-12-14T02:00:00Z'),
-        event('2026-12-16T02:00:00Z', '2026-12-30T02:00:00Z'),
+      const lane = beside([
+        [10 / 56, 14 / 56],
+        [16 / 56, 30 / 56],
       ]);
-      expect(lane?.rows).toBe(2);
-      expect(lane?.marks[0]).toMatchObject({ flip: false, row: 1 });
+      expect(lane.rows).toBe(2);
+      expect(lane.marks[0]).toMatchObject({ flip: false, row: 1 });
     });
 
     it('takes the wider side when the name fits neither (it is cut with "…" there)', () => {
@@ -390,6 +501,23 @@ describe('timeline (43.5 item 5)', () => {
 
     it('is read as the whole name, the day in 월 and 일, and 공개', () => {
       expect(markLabel(story('2027-01-08T02:00:00Z'))).toBe('2부 Vol.1 4장, 1월 8일 공개');
+    });
+
+    // direction.md 77: the bar shows no run word, so the read-aloud text keeps it.
+    it("reads an event's run, which the bar no longer shows", () => {
+      const event = (runType: 'first' | 'rerun' | 'permanent') =>
+        item({
+          kind: 'event',
+          startsAt: '2026-12-08T02:00:00Z',
+          endsAt: '2026-12-22T02:00:00Z',
+          event: { eventId: 9001, runType, name: '시험 이벤트', bannerUrl: null, enterUrl: null },
+        });
+      expect(markLabel(event('rerun'))).toBe('시험 이벤트 복각, 12월 8일 공개');
+      expect(markLabel(event('permanent'))).toBe('시험 이벤트 상시 개방, 12월 8일 공개');
+      expect(markLabel(event('first'))).toBe('시험 이벤트, 12월 8일 공개');
+      expect(barLabel(event('rerun'))).toBe('이벤트 복각, 12/8 ~ 12/22');
+      expect(barLabel(event('permanent'))).toBe('이벤트 상시 개방, 12/8 ~ 12/22');
+      expect(barLabel(event('first'))).toBe('이벤트, 12/8 ~ 12/22');
     });
 
     it('is read as 공개 예상 when it is a forecast (direction.md 43.6)', () => {
@@ -560,6 +688,31 @@ describe('pickupBand', () => {
     ['rerun', undefined, '복각'],
   ] as const)('%s %s → %s', (runType, kind, band) => {
     expect(pickupBand(student(1, '학생', { runType, kind }))).toBe(band);
+  });
+
+  it('gives a 리콜렉트·앙코르 candidate the kind alone, and none without a kind (plan 4.8)', () => {
+    expect(pickupBand(student(1, '학생', { runType: 'rerun', kind: 'limited' }), true)).toBe(
+      '한정',
+    );
+    expect(pickupBand(student(1, '학생', { runType: 'rerun', kind: 'archive' }), true)).toBe(
+      '아카이브',
+    );
+    expect(pickupBand(student(1, '학생', { runType: 'rerun', kind: null }), true)).toBe('');
+  });
+});
+
+// 101: the rim follows the student's 모집 유형; 배포 and unknown keep the default rim.
+describe('rimOf', () => {
+  it.each([
+    ['regular', 'regular'],
+    ['limited', 'limited'],
+    ['fes', 'fes'],
+    ['archive', 'archive'],
+    ['welfare', null],
+    [null, null],
+    [undefined, null],
+  ] as const)('%s → %s', (kind, rim) => {
+    expect(rimOf(kind)).toBe(rim);
   });
 });
 
@@ -752,6 +905,54 @@ describe('raidCard (direction.md 52)', () => {
       rules: [],
     });
     expect(arena(null, null)).toMatchObject({ terrain: null, ground: 'street' });
+  });
+
+  // Design 81.2 "Map not known: the terrain only": three cases of the home card.
+  it('draws an entered terrain on its ground with no map, keeps the 「?」 map without one, and a map key wins', () => {
+    const arena = (mapKey: string | null, terrain: 'outdoor' | 'street' | null, mapUrl: string) =>
+      raidCard(
+        item({
+          kind: 'tactical_challenge',
+          tacticalChallenge: { season: 11, mapKey, terrain, mapUrl, endForecast: false },
+        }),
+        { home: true },
+      );
+    expect(arena(null, 'outdoor', '/obscured.png')).toMatchObject({
+      terrain: 'outdoor',
+      ground: 'outdoor',
+      background: null,
+    });
+    expect(arena(null, null, '/obscured.png')).toMatchObject({
+      terrain: null,
+      ground: 'street',
+      background: '/obscured.png',
+    });
+    expect(arena('Street_02', 'street', '/street_02.png')).toMatchObject({
+      terrain: 'street',
+      ground: 'street',
+      background: '/street_02.png',
+    });
+  });
+
+  // 81.2 is the home card only: the 미래시 card keeps its 「?」 map with a terrain and no map key.
+  it('keeps the 「?」 map off the home with a terrain and no map key', () => {
+    const card = raidCard(
+      item({
+        kind: 'tactical_challenge',
+        tacticalChallenge: {
+          season: 11,
+          mapKey: null,
+          terrain: 'outdoor',
+          mapUrl: '/obscured.png',
+          endForecast: false,
+        },
+      }),
+    );
+    expect(card).toMatchObject({
+      terrain: 'outdoor',
+      ground: 'outdoor',
+      background: '/obscured.png',
+    });
   });
 
   it('draws no card for the other kinds, a kind tag alone, or a drill fallback line', () => {

@@ -270,9 +270,40 @@ class SchaleDbParserTest {
                 maxDifficultyGlobal = Difficulty.LUNATIC,
                 attackType = BossAttackType.EXPLOSION,
                 attackTypeInsane = BossAttackType.PIERCE,
+                battleSeconds = listOf(180, 180, 180, 180, 240, 240, 270, 270),
+                skills = ALPHA_SKILLS,
             ),
             bosses.getValue("alpha"),
         )
+    }
+
+    @Test
+    fun `a boss's skills follow RaidSkillList to RaidSkills - each name once, the highest difficulty's text`() {
+        // FakeSkill02 has another ID per difficulty: its Hard text wins. 03 has no Desc, 99 is unknown.
+        // The mark is named; the formatting tags go.
+        assertEquals(ALPHA_SKILLS, bosses.getValue("alpha").skills)
+        assertEquals(emptyList(), bosses.getValue("bravo").skills, "an empty RaidSkillList")
+
+        val raids = String(SchaleDbFixtures.read("raids.min.json"))
+        val other = raids.replace(""""RaidSkills": {""", """"RaidSkills": [], "Unused": {""")
+        check(other != raids)
+        val result = parser.parse(SchaleDbFixtures.files().copy(raids = other.toByteArray())).bosses
+        assertEquals(emptyList(), result.items.first { it.pathName == "alpha" }.skills, "another shape is none")
+        assertEquals(emptyMap(), result.failedKeys, "the boss still comes")
+        // Told, so that the import keeps the stored skills instead of emptying every boss.
+        val data = parser.parse(SchaleDbFixtures.files().copy(raids = other.toByteArray()))
+        assertEquals(false, data.bossSkillsRead)
+        assertEquals(
+            listOf(ScheduleProblem(SchaleDbParser.BOSS_SKILLS, "raids: RaidSkills is missing or has no usable skill")),
+            data.schedule.problems.filter { it.source == SchaleDbParser.BOSS_SKILLS },
+        )
+        assertEquals(true, this.data.bossSkillsRead)
+    }
+
+    @Test
+    fun `a boss's battle time is read leniently - none or a bad list is empty, the boss still comes`() {
+        assertEquals(emptyList(), bosses.getValue("bravo").battleSeconds, "no BattleDuration")
+        assertEquals(emptyList(), bosses.getValue("charlie").battleSeconds, "a list with a non-number")
     }
 
     @Test
@@ -402,6 +433,7 @@ class SchaleDbParserTest {
                         localization = SchaleDbFixtures.optional("localization.min.json"),
                         items = SchaleDbFixtures.optional("items.min.json"),
                         equipment = SchaleDbFixtures.optional("equipment.min.json"),
+                        enemies = SchaleDbFixtures.optional("enemies.min.json"),
                     ),
                 )
             }
@@ -509,5 +541,14 @@ class SchaleDbParserTest {
             data.seasons.failedKeys,
         )
         assertEquals(listOf("RaidSeasons[0].Seasons[0]: SeasonId is missing"), data.seasons.unkeyedFailures)
+    }
+
+    companion object {
+        /** The fixture's made-up skills of alpha, the mark named from the localization's BuffName. */
+        val ALPHA_SKILLS =
+            listOf(
+                BossSkillText("가짜 스킬", "가짜 설명"),
+                BossSkillText("가짜 스킬 둘", "<b:가짜 능력치>이 오르는 가짜 설명!"),
+            )
     }
 }

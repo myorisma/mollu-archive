@@ -43,6 +43,27 @@ internal class BaseDataImportRun(
         importOfficialLines()
         importBirthdays()
         importDetails()
+        importEnemyStats()
+        importBossSkills()
+    }
+
+    /**
+     * Last: the skills of this run's imported bosses (spec 11.1 "Exception: boss skill text"). While
+     * `game_text_hidden` `boss_skills` is on, none is written and every stored one is cleared. Without
+     * usable `RaidSkills` the stored ones stay (the problem is in the run details and the log).
+     */
+    private fun importBossSkills() {
+        if (tables.bossSkillsHidden()) {
+            tables.clearBossSkills()
+            return
+        }
+        if (!data.bossSkillsRead) return
+        val keys = tables.bossKeysByExternalId()
+        tables.replaceBossSkills(
+            data.bosses.items
+                .mapNotNull { boss -> keys[boss.externalId]?.let { it to boss.skills } }
+                .toMap(),
+        )
     }
 
     // -----------------------------------------------------------------------------------------
@@ -718,6 +739,7 @@ internal class BaseDataImportRun(
                             outdoorAdaptation = part.outdoorAdaptation,
                             indoorAdaptation = part.indoorAdaptation,
                             favorAlts = part.favorAlts,
+                            familyName = part.familyName,
                             detail = detail.withoutText(hidden),
                         )
                     if (row != before) put(item.id, row)
@@ -728,6 +750,22 @@ internal class BaseDataImportRun(
         log.info(
             "Student detail: {} students, detail {}, school {}, adaptations {}, favor_alts {}; equipment tiers {}, gifts {}",
             *tables.detailSummary().toTypedArray(),
+        )
+    }
+
+    /**
+     * Last: the raid enemies' stats (spec 11.2 "Enemy stats from SchaleDB"). Without a usable
+     * enemies file the stored rows stay; the problem is in the run details and the log.
+     */
+    private fun importEnemyStats() {
+        val stats = data.enemyStats ?: return
+        tables.replaceEnemyStats(stats)
+        log.info(
+            "Enemy stats: {} enemies ({} listed but missing or unreadable), {} raid enemy rows, {} extra stats",
+            stats.enemies.size,
+            stats.droppedEnemies,
+            stats.raidEnemies.size,
+            stats.extraStats.size,
         )
     }
 

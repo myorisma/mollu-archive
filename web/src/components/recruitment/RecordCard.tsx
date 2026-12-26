@@ -4,9 +4,7 @@ import {
   type BannerType,
   bannerStack,
   type EventGroup,
-  gemsText,
   pickupNames,
-  pullSplit,
   resultTags,
   resultTiles,
   SCOPE_LABELS,
@@ -18,16 +16,16 @@ import {
 } from '../../recruitment';
 import { useIcons } from '../GameIcons';
 import { useFace } from '../StudentFace';
-import { PortraitPicture, StudentPortrait } from '../StudentPortrait';
+import { PortraitPicture, type Rim, StudentPortrait } from '../StudentPortrait';
 import { Tag, type TagTone } from '../Tag';
-import { PortraitCount } from './PortraitCount';
-import { Dotted, ResultTags, StackChange, scopeClass } from './RecordParts';
+import { FirstMark } from './FirstMark';
+import { ResultTags, StackChange, scopeClass } from './RecordParts';
 
 /** Names from this many letters take one size smaller before "…" (direction.md 53). */
 const LONG_NAME = 10;
 
 /** The banner kind's tag tone and rim (63.4 rework, 69): 리콜렉트 and 앙코르 are archive. */
-const KIND_TONES: Record<BannerType, 'regular' | 'limited' | 'fes' | 'archive'> = {
+const KIND_TONES: Record<BannerType, Rim> = {
   pickup: 'regular',
   special_pickup: 'limited',
   fes: 'fes',
@@ -94,13 +92,18 @@ export function RecordCard({
   const stack = bannerStack(banner);
   const scope = scopeOf(banner);
   const pickup = students.get(banner.pickups[0]?.id ?? -1);
+  const tags = resultTags(record);
+  const manual = record.pityMode === 'manual';
+  const stackShown = (stack === 'full' || stack === 'endOnly') && record.endStack != null;
+  // An old-rule card with nothing left to say drops the row (85.2).
+  const result = tags.length > 0 || manual || stackShown || record.memo;
   return (
     <article
-      className={`rr-card ${scopeClass(banner)} rr-kind-${KIND_TONES[banner.type]}`}
+      className={`rr-card ${scopeClass(banner)}`}
       id={`record-${banner.id}`}
       aria-labelledby={`record-${banner.id}-name`}
     >
-      <span className="portrait portrait-small rr-left">
+      <span className={`portrait portrait-small rr-left is-rim-${KIND_TONES[banner.type]}`}>
         <PortraitPicture
           collectionUrl={banner.pickups[0]?.collectionUrl ?? pickup?.collectionUrl}
           imageUrl={pickup?.imageUrl}
@@ -127,32 +130,31 @@ export function RecordCard({
           <Tag tone={KIND_TONES[banner.type]} size="s">
             {TYPE_LABELS[banner.type]}
           </Tag>
-          {scope === null ? (
-            <Tag tone="muted" look="soft" size="s">
-              스택 없음
-            </Tag>
-          ) : (
+          {/* No scope tag before 2026-11-10: there is no stack to name (85.2). */}
+          {scope !== null ? (
             <Tag tone={SCOPE_TONES[scope]} look="soft" size="s">
               {SCOPE_LABELS[scope]}
             </Tag>
+          ) : (
+            stack !== 'before' && (
+              <Tag tone="muted" look="soft" size="s">
+                스택 없음
+              </Tag>
+            )
           )}
           <span>{savedText(record.updatedAt)}</span>
         </p>
+        {/* The total only; the split and the 청휘석 stay on the record's own page (85.5). */}
         <p className="rr-pulls">
           <span className="rr-pulls-total">{totalPulls(record)}회</span>
-          <span>
-            <Dotted parts={pullSplit(record).split(' · ')} />
-          </span>
-          <span>{gemsText(record.gemPulls)}</span>
         </p>
-        <p className="rr-result">
-          <ResultTags tags={resultTags(record)} manual={record.pityMode === 'manual'} />
-          {(stack === 'full' || stack === 'endOnly') && (
-            <StackChange start={record.startStack} end={record.endStack} />
-          )}
-          {stack === 'before' && <span className="rr-quiet">11월 10일 이전 배너</span>}
-          {record.memo && <span className="rr-memo">✎ 메모</span>}
-        </p>
+        {result && (
+          <p className="rr-result">
+            <ResultTags tags={tags} manual={manual} />
+            {stackShown && <StackChange start={record.startStack} end={record.endStack} />}
+            {record.memo && <span className="rr-memo">✎ 메모</span>}
+          </p>
+        )}
       </div>
       <ResultRow record={record} students={students} />
     </article>
@@ -160,9 +162,10 @@ export function RecordCard({
 }
 
 /**
- * Every ★3 as a 72px portrait, this banner's pickup first (63.4 rework): Pick Up! at its lower left
- * and the kind rim on the obtained pickup, New at the upper left, ×n for copies. No 픽업 / 픽업 외
- * band. "★3 없음" and "학생은 적지 않음 · ★3 n명" are muted tags.
+ * Every ★3 copy as its own 72px portrait in the saved order, wrapping at the card's width (85.3):
+ * Pick Up! at its lower left and the kind rim on each copy of this banner's pickup, New at the upper
+ * left of a student's first copy, 초회 at the upper right of a pickup's first copy (103). No 픽업 /
+ * 픽업 외 band. "★3 없음" and "학생은 적지 않음 · ★3 n명" are muted tags.
  */
 function ResultRow({
   record,
@@ -185,15 +188,17 @@ function ResultRow({
   }
   return (
     <ul className="portraits rr-stars" aria-label={`★3 ${record.students.length}명`}>
-      {resultTiles(record).map((tile) => {
+      {resultTiles(record).map((tile, index) => {
         const student = students.get(tile.studentId);
         return (
           <StudentPortrait
-            key={tile.studentId}
+            // biome-ignore lint/suspicious/noArrayIndexKey: copies of one student share its ID; the saved order is fixed
+            key={index}
             name={student?.name ?? '알 수 없는 학생'}
             collectionUrl={student?.collectionUrl}
             imageUrl={student?.imageUrl}
             size="list"
+            rim={tile.kind === 'pickup' ? KIND_TONES[record.banner.type] : null}
             sticker={
               <>
                 {tile.isNew &&
@@ -211,18 +216,13 @@ function ResultRow({
                     </span>
                   ))}
                 {tile.isNew && <span className="visually-hidden">New</span>}
+                {tile.isFirst && <FirstMark />}
                 {tile.kind === 'pickup' &&
                   (tab.src ? (
                     <img className="rr-pu" src={tab.src} alt="Pick Up!" onError={tab.fail} />
                   ) : (
-                    <span className="rr-pu is-text slant">Pick Up!</span>
+                    <span className="rr-pu is-text pickup-word slant">Pick Up!</span>
                   ))}
-                {tile.count >= 2 && (
-                  <>
-                    <PortraitCount count={tile.count} />
-                    <span className="visually-hidden">{tile.count}명</span>
-                  </>
-                )}
               </>
             }
           />

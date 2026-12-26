@@ -185,11 +185,51 @@
   font-size: var(--size-md);
 }
 
-.rr-surface-meta,
+/* The h2 and its inline "?" right after it (85.4); the head row is the bubble's box. */
+.rr-surface-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* On a phone the "?" is 44px with an 8px hang: the wider gap keeps its focus ring off the h2. */
+@media (width < 40rem) {
+  .rr-surface-title {
+    gap: var(--space-4);
+  }
+}
+
+/* The rule between the two recruitment rules (85.1): 1px across, the label centred on it. */
+.rr-rule {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.rr-rule::before,
+.rr-rule::after {
+  content: "";
+  flex: 1 1 0;
+  border-top: 1px solid var(--line-strong);
+}
+
+.rr-rule span {
+  white-space: nowrap;
+}
+
 .rr-quiet,
 .rr-count {
   color: var(--ink-muted);
   font-size: var(--size-2xs);
+}
+
+/* A meta is secondary by colour, not by a smaller size (rules §5; design audit H3). */
+.rr-surface-meta {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
 }
 
 /* The scope label "■ 통상 스택" (63.2): the 10px square and the name in the scope colour. */
@@ -352,6 +392,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 2px var(--space-3);
+  /* A text line at most 50rem on a wide list (rules §8; design, 1920). */
+  max-width: 50rem;
   margin: var(--space-2) 0 0;
   color: var(--ink-muted);
   font-size: var(--size-2xs);
@@ -378,6 +420,92 @@
   .rr-period-mileage {
     flex-basis: 100%;
     order: 3;
+  }
+}
+
+/* 78.2 C: the 청휘석 part only on a list of 40rem or more; the tickets left in Bold ink. */
+.rr-period-gems {
+  display: none;
+}
+
+@container rr (inline-size >= 40rem) {
+  .rr-period-gems {
+    display: inline;
+  }
+}
+
+.rr-period-left {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* 78.2 C part 5, 직접 고치기: the shared text action at the line's 2xs, its word 6px after the part
+   before it (its 12px side padding hangs back), and its 44px press area hangs over the heading's
+   margins so the line keeps its height. */
+.rr-period-mileage .rr-period-fix {
+  margin-block: -14px;
+  margin-inline-start: -6px;
+  font-size: var(--size-2xs);
+}
+
+/* The press area hangs over the words beside it, so it never paints (design, after PR 461): no
+   ground under the pointer, and the focus ring on the visible word only, 2px out. */
+.rr-period-mileage .rr-period-fix:is(:hover, :focus-visible) {
+  background: none;
+  outline: none;
+}
+
+.rr-period-mileage .rr-period-fix:is(:hover, :focus-visible)::before {
+  background: none;
+}
+
+.rr-period-mileage .rr-period-fix:focus-visible .rr-period-fix-word {
+  border-radius: 2px;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* The 직접 고치기 dialog (78.2): 32rem, the screen less 32px when narrow; the three numbers in one
+   column. Its own width is the container of the footer's narrow form. */
+.dialog.rr-split-dialog {
+  container: rrsplit / inline-size;
+  width: min(32rem, calc(100% - 2rem));
+}
+
+.rr-split-body,
+.rr-split-fields {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.rr-split-hint {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+/* The footer (design, 2026-12-24): 계산값으로 되돌리기 a text action at the start, 취소 and 저장 the
+   only plates, at the end on one row. Under a 26rem dialog the action takes its own row above, its
+   word on the fields' left line, and the two plates share one row in halves; they never stack. */
+.rr-split-reset {
+  margin-inline-end: auto;
+}
+
+@container rrsplit (inline-size < 26rem) {
+  .rr-split-dialog .dialog-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rr-split-dialog .dialog-actions > .rr-split-reset {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-inline: -12px 0;
+  }
+
+  .rr-split-dialog .dialog-actions > :is(.ig-sub, .ig-final) {
+    min-width: 0;
+    padding-inline: var(--space-2);
   }
 }
 
@@ -464,6 +592,9 @@
   box-shadow: var(--shadow-surface);
   /* A shorter card beside a taller one keeps its rows together at the top (design, 1920). */
   align-content: start;
+  /* A card is at most 50rem (rules §8; design audit F3), padding and border included. */
+  box-sizing: border-box;
+  max-width: 50rem;
 }
 
 @container rr (inline-size < 30rem) {
@@ -476,38 +607,6 @@
   .rr-left {
     --portrait-width: 4.5rem;
   }
-}
-
-/* The banner kind's rim (63.4 "Kind rim"): on the left portrait and on the obtained pickup's tile,
-   the frame 3px in. */
-.rr-kind-regular {
-  --rim-top: var(--rim-regular-top);
-  --rim-foot: var(--rim-regular-foot);
-}
-
-.rr-kind-limited {
-  --rim-top: var(--rim-limited-top);
-  --rim-foot: var(--rim-limited-foot);
-}
-
-.rr-kind-fes {
-  --rim-top: var(--rim-fes-top);
-  --rim-foot: var(--rim-fes-foot);
-}
-
-.rr-kind-archive {
-  --rim-top: var(--rim-archive-top);
-  --rim-foot: var(--rim-archive-foot);
-}
-
-.rr-left .portrait-pic,
-.rr-stars .portrait:has(.rr-pu) .portrait-pic {
-  background: linear-gradient(to bottom, var(--rim-top), var(--rim-foot));
-}
-
-.rr-left .portrait-frame,
-.rr-stars .portrait:has(.rr-pu) .portrait-frame {
-  inset: 3px;
 }
 
 /* Every ★3 (63.4 rework), under a dashed rule across the whole card. */
@@ -531,34 +630,84 @@
   pointer-events: none;
 }
 
-/* Without the picture: the words, white on a navy stroke, as the 미래시 Pick Up! (55.1 A). */
+/* 초회 (103) at the picture's top right, on the card and the form tile alike: the visible circle
+   4px from the right and 12px from the top, so the 22px box with its 5/40 glow sits at 1.25px and
+   9.25px. It takes no pointer: a press reaches the form's tile button under it. */
+.first-mark {
+  position: absolute;
+  top: 9.25px;
+  right: 1.25px;
+  z-index: 2;
+  width: 22px;
+  height: 23px;
+  pointer-events: none;
+}
+
+.first-mark > img,
+.first-mark-drawn {
+  display: block;
+  width: 22px;
+  height: 23px;
+}
+
+.first-mark-disc {
+  fill: var(--first-mark);
+  stroke: #ffffff;
+}
+
+.first-mark-hand {
+  stroke: #ffffff;
+}
+
+@media (forced-colors: active) {
+  .first-mark-drawn {
+    forced-color-adjust: none;
+  }
+
+  .first-mark-disc {
+    fill: CanvasText;
+    stroke: Canvas;
+  }
+
+  .first-mark-hand {
+    stroke: Canvas;
+  }
+}
+
+/* Without the picture: the shared .pickup-word at the picture's height, on a 3px stroke. */
 .rr-pu.is-text {
-  color: #fff;
   font-size: 18px;
-  font-weight: 700;
   line-height: 27px;
-  white-space: nowrap;
-  -webkit-text-stroke: 3px #1c3d6b;
-  paint-order: stroke fill;
+  -webkit-text-stroke-width: 3px;
 }
 
 .rr-card-text {
   display: grid;
+  /* Without this the column takes the name's whole width and "…" never draws. */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 6px;
   min-width: 0;
 }
 
+/* The row reserves the 44px of 편집's press box, so the box stays inside the card (design audit D6). */
 .rr-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  margin-top: -10px;
+  min-height: 44px;
 }
 
 .rr-card-head .text-action {
   margin-inline-end: -12px;
+}
+
+/* A narrow card's padding cannot take the 12px hang: the link stays inside the card. */
+@container rr (inline-size < 30rem) {
+  .rr-card-head .text-action {
+    margin-inline-end: 0;
+  }
 }
 
 /* The name: one line, a step smaller from 10 letters, then "…" (direction.md 53). */
@@ -759,6 +908,7 @@
 
 /* A banner row: a radio, the face, the text, "✓ 기록함". */
 .rr-pick-row {
+  position: relative;
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr) auto;
   align-items: center;
@@ -766,7 +916,7 @@
   min-height: 56px;
   padding: 6px var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-m);
   cursor: pointer;
 }
 
@@ -774,16 +924,40 @@
   background: var(--fog);
 }
 
+/* The 2px border takes 1px off the padding, so checking moves nothing (design audit E11). */
 .rr-pick-row.is-checked {
+  padding: 5px calc(var(--space-3) - 1px);
   border: 2px solid var(--link);
   background: var(--fog);
 }
 
+/* The radio is out of sight; its mark is drawn as the share dialog's (read.css .visibility-dot),
+   and its focus rings the row (design audit E11). */
 .rr-pick-row input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.rr-pick-row:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.rr-pick-dot {
+  box-sizing: border-box;
   width: 1.25rem;
   height: 1.25rem;
-  margin: 0;
-  accent-color: var(--link);
+  border: 1.5px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--paper);
+}
+
+.rr-pick-row.is-checked .rr-pick-dot {
+  border: 6px solid var(--link);
 }
 
 .rr-pick-face {
@@ -820,7 +994,7 @@
 
 .rr-pick-meta {
   color: var(--ink-muted);
-  font-size: var(--size-2xs);
+  font-size: var(--size-xs);
 }
 
 .rr-recorded {
@@ -854,7 +1028,41 @@
 .rr-fields {
   display: flex;
   flex-wrap: wrap;
+  /* A field's error under it must not stretch or drop its neighbour. */
+  align-items: flex-start;
   gap: var(--space-3) var(--space-4);
+}
+
+/* "티켓·무료 나눠 적기" (72.1): as wide as its words, 44px tall, with the 12px line chevron (29.2)
+   that turns over when the fold is open. */
+.rr-fold {
+  width: fit-content;
+  gap: var(--space-2);
+}
+
+.rr-fold::after {
+  content: "";
+  width: 12px;
+  height: 12px;
+  background-color: currentColor;
+  mask: url("../assets/fold-chevron.svg") center / contain no-repeat;
+}
+
+.rr-fold[aria-expanded="true"]::after {
+  rotate: 180deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rr-fold::after {
+    transition: rotate 0.2s ease;
+  }
+}
+
+@media (forced-colors: active) {
+  .rr-fold::after {
+    forced-color-adjust: none;
+    background-color: LinkText;
+  }
 }
 
 .rr-number {
@@ -874,11 +1082,6 @@
   }
 
   .rr-hint-game {
-    display: none;
-  }
-
-  /* 9999 fits the pull fields at 320: their "회" goes; "모두 N회" under them keeps it (63.5). */
-  .rr-fields > .rr-number .rr-unit {
     display: none;
   }
 }
@@ -924,7 +1127,7 @@
   display: grid;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
-  border-radius: 10px;
+  border-radius: var(--radius-m);
   background: var(--fog);
 }
 
@@ -989,6 +1192,19 @@
   text-align: center;
 }
 
+.rr-stepper input:hover {
+  border-color: var(--line-strong);
+}
+
+.rr-stepper input:focus {
+  background: var(--paper);
+}
+
+.rr-stepper input[aria-invalid="true"] {
+  border-color: var(--error);
+  background: color-mix(in srgb, var(--error) 6%, var(--paper));
+}
+
 /* The warnings (63.6): a row on --warn-ground with a round "!" in --warn. */
 .rr-warnings {
   display: grid;
@@ -1002,7 +1218,7 @@
   display: flex;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  border-radius: 10px;
+  border-radius: var(--radius-m);
   background: var(--warn-ground);
   color: var(--ink);
   font-size: var(--size-xs);
@@ -1192,9 +1408,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* ★3 and 픽업 1명당 (95.1), one to two, but never narrower than a value: an absurd 픽업 1명당 takes
+   room from ★3. */
 .rr-stat-figures {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(min-content, 1fr) minmax(min-content, 2fr);
   gap: 6px;
 }
 
@@ -1206,6 +1424,30 @@
 .rr-stat-figures strong {
   color: var(--ink);
   font-size: 19px;
+}
+
+/* 횟수 and 청휘석 환산 side by side, each a label over its figure. */
+.rr-stat-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(min-content, 1fr));
+  gap: 6px;
+}
+
+.rr-stats .rr-stat-pair dt {
+  font-size: var(--size-2xs);
+  font-weight: 700;
+}
+
+.rr-stats .rr-stat-basis {
+  font-size: var(--size-2xs);
+}
+
+/* ★3's figure on the line of the 픽업 1명당 figures: one value-label line, and its gap, above it. */
+.rr-stat-star dd::before {
+  content: "";
+  height: 1lh;
+  font-size: var(--size-2xs);
+  font-weight: 700;
 }
 
 .rr-stat-results {
@@ -1226,12 +1468,17 @@
   font-weight: 700;
 }
 
-/* Narrow, under 20rem inside the 통계 surface (a 320 phone, or the half row near 40rem): 16px
+/* Narrow, under 18rem inside the 통계 surface (a 320 phone, or the half row near 40rem): 16px
    figures, the pull count on its own line and content-width results, so 100.00% and 1,426.7회 fit
    (design, PR 404). After the base stats rules: @container adds no specificity, so the later rule
    would win. */
-@container rrstats (inline-size < 20rem) {
+@container rrstats (inline-size < 18rem) {
   .rr-stat-figures strong {
+    font-size: var(--size-sm);
+  }
+
+  /* 16px as the figures, so a seven-digit 총 모집 beside a seven-digit gem total stays in the box. */
+  .rr-stat-sum dd {
     font-size: var(--size-sm);
   }
 
@@ -1244,6 +1491,15 @@
   .rr-stat-pulls {
     flex-basis: 100%;
     margin-left: 0;
+  }
+
+  /* ★3, then 픽업 1명당 with its two values, in one column (95.1). */
+  .rr-stat-figures {
+    grid-template-columns: minmax(min-content, 1fr);
+  }
+
+  .rr-stat-star dd::before {
+    content: none;
   }
 
   /* Equal thirds are narrower than [반천장 성공] with its count; content-width columns fit. */
@@ -1305,12 +1561,14 @@
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-m);
   background: var(--surface);
-  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+  box-shadow: var(--shadow-float);
   color: var(--ink);
   font-size: var(--size-sm);
   font-weight: 500;
   line-height: 1.5;
   text-align: start;
+  /* The 스택 help picture picks wide or narrow by the bubble's own width (spec 11.1, 94.2). */
+  container-type: inline-size;
 }
 
 .inline-help-example {
@@ -1337,8 +1595,10 @@
   gap: var(--space-2) var(--space-3);
 }
 
+/* The size of the other part titles (.rr-surface-head h2; design audit C4). */
 .page .rr-star3-head h2 {
   margin: 0;
+  font-size: var(--size-md);
 }
 
 .rr-tally {
@@ -1349,14 +1609,6 @@
 .rr-tally strong {
   font-size: var(--size-lg);
   font-weight: 700;
-}
-
-.rr-stored {
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: var(--fog);
-  color: var(--ink-muted);
-  font-size: var(--size-2xs);
 }
 
 /* 학생은 적지 않기: a 34 × 20 track with a 16px knob; 36px tall, 44px under a 40rem container. */
@@ -1391,7 +1643,13 @@
   height: 16px;
   border-radius: 50%;
   background: var(--paper);
-  transition: transform 0.15s;
+}
+
+/* Motion only with no reduced-motion wish, at the site's 120ms (rules §2; design audit G20). */
+@media (prefers-reduced-motion: no-preference) {
+  .rr-switch input::after {
+    transition: transform 120ms;
+  }
 }
 
 .rr-switch input:checked {
@@ -1452,10 +1710,6 @@
   font-size: var(--size-xs);
 }
 
-.rr-picks-hint {
-  margin: var(--space-2) 0 0;
-}
-
 /* A portrait as a button: the whole tile presses. */
 .rr-tile {
   position: relative;
@@ -1467,30 +1721,13 @@
   font: inherit;
   text-align: center;
   cursor: pointer;
+  /* Room for the 2px ring at 2px offset when arrowing scrolls a tile into view. */
+  scroll-margin: 4px;
 }
 
 .rr-tile:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
-}
-
-.rr-tile[aria-disabled="true"] {
-  cursor: default;
-  opacity: 0.55;
-}
-
-/* ×n at the picture's lower right, the shared tag above the band (user, 2026-12-22). */
-.rr-count-badge {
-  position: absolute;
-  top: calc(round(down, calc(var(--portrait-width) * 92 / 68), 1px) - 20px);
-  right: -5px;
-  z-index: 3;
-  display: flex;
-}
-
-/* ×n climbs above Pick Up! (63.4 rework). */
-.rr-stars .portrait:has(.rr-pu) .rr-count-badge {
-  top: calc(round(down, calc(var(--portrait-width) * 92 / 68), 1px) - 50px);
 }
 
 /* The New corner (variant S): its own toggle over the sticker; 50 × 44 under a 40rem container. */
@@ -1554,7 +1791,7 @@
   gap: 0 var(--space-3);
   margin-top: var(--space-3);
   padding: var(--space-2) var(--space-4);
-  border-radius: 10px;
+  border-radius: var(--radius-m);
   background: var(--fog);
   color: var(--ink);
   font-size: var(--size-sm);
@@ -1579,96 +1816,47 @@
   margin: 0 0 var(--space-4);
 }
 
-/* The picker (72.3): the tools row, then the grid. */
+/* The picker (94.1): the tactic editor's search under the chosen list, then the key line. */
 .rr-picker-box {
-  display: grid;
-  gap: var(--space-3);
-  margin-top: var(--space-4);
+  margin-top: var(--space-3);
   padding-top: var(--space-4);
   border-top: 1px solid var(--line);
 }
 
-.rr-spick-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-2);
+/* The last change under the tiles (94.1); empty, it takes no room. */
+.rr-picks-status {
+  margin: var(--space-2) 0 0;
 }
 
-.rr-spick-search {
-  flex: 1 1 14rem;
-  max-width: 28rem;
-}
-
-.rr-spick-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.rr-spick-chip {
-  min-height: 36px;
-  padding: 0 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: 4px;
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--size-xs);
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.rr-spick-chip.is-on {
-  border-color: var(--link);
-  background: color-mix(in srgb, var(--link) 14%, var(--surface));
-  color: var(--link);
-}
-
-.rr-spick-chip:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
-@container rr (inline-size < 40rem) {
-  .rr-spick-chip {
-    min-height: 44px;
-  }
-}
-
-.rr-spick-full {
+.rr-picks-status:empty {
   margin: 0;
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
 }
 
-/* Density 촘촘 1 (user): 72px tracks spread across, gaps 14px 8px (14px 4px under 40rem). */
-.rr-spick-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, 72px);
-  justify-content: space-between;
-  gap: 14px 8px;
-  margin: 0;
-  padding: 10px 2px 2px;
-  list-style: none;
+/* "이 배너 픽업" at a found row's end. */
+.rr-row-pickup {
+  display: inline-flex;
+  flex: none;
+  margin-inline-start: auto;
 }
 
-@container rr (inline-size < 40rem) {
-  .rr-spick-grid {
-    gap: 14px 4px;
+/* The search's own width decides: a long name and the tag do not share a narrow row, so the tag goes
+   under the name, lined up with it, as the shared picker does with its reason (editor-pickers.css),
+   and the name stays whole. */
+.rr-star3 .rr-picker-box {
+  container: rr-search / inline-size;
+}
+
+@container rr-search (width < 22rem) {
+  .rr-star3 .picker-row:has(.rr-row-pickup) {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-block: var(--space-1) var(--space-2);
   }
-}
 
-/* From a 64rem container the grid scrolls in its own box, about three rows. */
-@container rr (inline-size >= 64rem) {
-  .rr-spick-grid {
-    max-height: 22rem;
-    overflow-y: auto;
+  .rr-star3 .rr-row-pickup {
+    flex-basis: calc(100% - 2rem - var(--space-3));
+    margin-inline-start: calc(2rem + var(--space-3));
   }
-}
-
-.rr-spick-grid > li {
-  position: relative;
 }
 
 /* This banner's pickup: a 2px outline in the scope colour and a small 픽업 tag on its top edge. */
@@ -1698,18 +1886,175 @@
   left: auto;
 }
 
-/* "내 학생" at the picture's top left. */
-.rr-owned {
-  position: absolute;
-  top: 3px;
-  left: 6px;
-  z-index: 2;
-  padding: 0 3px;
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
-  color: var(--ink);
+/* 반천장 실패 counted from the tags (94.3): the tag and "{n}번", then the muted parts line. */
+.rr-counted {
+  flex-wrap: wrap;
+}
+
+.rr-counted-count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* 이 기록 삭제 (94.4): the form column's end from 64rem; after 저장할 내용 under it. */
+.rr-delete {
+  padding-top: var(--space-3);
+  border-top: 1px dashed var(--line-strong);
+}
+
+.rr-delete .hint {
+  margin: 0;
+}
+
+@container rr (inline-size >= 64rem) {
+  .rr-delete {
+    grid-column: 1;
+  }
+}
+
+/* The 스택 help picture (spec 11.1, 94.2): wide from 21.5rem of bubble content, narrow below, each
+   at most its natural size. The hidden one is display: none, so its lazy load never starts. It stays
+   light in dark mode: no filter. */
+.rr-stack-help {
+  display: block;
+  margin-bottom: var(--space-2);
+}
+
+.rr-stack-help-wide,
+.rr-stack-help-narrow {
+  width: 100%;
+  height: auto;
+}
+
+.rr-stack-help-wide {
+  display: none;
+  max-width: 425px;
+}
+
+.rr-stack-help-narrow {
+  display: block;
+  max-width: 315px;
+}
+
+@container (inline-size >= 21.5rem) {
+  .rr-stack-help-wide {
+    display: block;
+  }
+
+  .rr-stack-help-narrow {
+    display: none;
+  }
+}
+
+/* The 스택 bubble's drawn gauge (94.2): our own drawing, the bubble in the scope colour. */
+.rr-stack-picture {
+  display: grid;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-m);
+  background: var(--mist);
+}
+
+.rr-stack-picture-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.rr-stack-picture-bubble {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.5rem;
+  min-height: 1.5rem;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-s);
+  outline: 2px solid var(--sun-edge);
+  outline-offset: 2px;
+  background: var(--scope);
+  color: var(--paper);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+/* The pointer is the one thing to look at: the --sun highlight with its 2px --sun-edge (2.5). */
+.rr-stack-picture-this {
+  padding: 0 var(--space-1);
+  border: 2px solid var(--sun-edge);
+  border-radius: var(--radius-s);
+  background: var(--sun);
+  color: var(--final-ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.rr-stack-picture-lens,
+.rr-stack-picture-slot {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  box-sizing: border-box;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink-muted);
   font-size: var(--size-2xs);
   font-weight: 700;
+}
+
+.rr-stack-picture-bar {
+  position: relative;
+  flex: 1 1 auto;
+  height: 0.5rem;
+  border-radius: var(--radius-s);
+  background: var(--line);
+}
+
+.rr-stack-picture-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 18.5%;
+  border-radius: inherit;
+  background: var(--scope);
+}
+
+.rr-stack-picture-mark {
+  position: absolute;
+  top: 0.75rem;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  line-height: 1;
+  transform: translateX(-50%);
+}
+
+.rr-stack-picture-mark.is-half {
+  left: 50%;
+}
+
+.rr-stack-picture-mark.is-ceiling {
+  left: 100%;
+  transform: translateX(-100%);
+}
+
+/* Forced colours drop the backgrounds: the bar keeps an edge and its fill draws in the text colour. */
+@media (forced-colors: active) {
+  .rr-stack-picture-bar {
+    border: 1px solid CanvasText;
+  }
+
+  .rr-stack-picture-fill {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
+
+.rr-stack-picture-row:has(.rr-stack-picture-bar) {
+  padding-bottom: 0.875rem;
 }
 
 /* 설정 (72.6). */

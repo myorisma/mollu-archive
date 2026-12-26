@@ -8,19 +8,19 @@ import { barLabel, kindTone, markLabel, shortName, timeline } from '../forecast'
 type Props = { items: ForecastItem[]; now: Date };
 
 /**
- * "8주 일정" with its span on the right, in a --paper box: four lanes (이벤트, 총력전·대결전, 제약해제결전, 기타; names in a sticky column),
+ * "8주 일정" with its span on the right, in a --paper box: six lanes (이벤트, 모집 (리콜렉트·앙코르 only), 메인 스토리, 총력전·대결전, 종합전술시험, 제약해제결전; names in a sticky column),
  * the weeks as columns headed by their Monday (the month at a month's first week), the bars with
  * the item's name (and its kind and dates for a screen reader; one that began before the span is
- * drawn from the first day with a "‹"; each label stays right of the lane names while it scrolls),
- * a 2px --focus line at today. A main story is a mark on its release day, its whole name beside
- * it where there is room (measured after each draw and resize). Under about 49rem of box it
- * scrolls sideways inside itself; it starts at this week, so at today.
+ * drawn from the first day with a "‹"; each label stays right of the lane names while it scrolls).
+ * A main story is a mark on its release day, its whole name beside it where there is room (measured
+ * after each draw and resize). Under about 49rem of box it scrolls sideways inside itself; it starts
+ * at this week.
  */
 export function FutureTimeline({ items, now }: Props) {
   const lanesRef = useRef<HTMLDivElement>(null);
   // Each mark's drawn width with its whole name, as a share of the 8 weeks, by its read-aloud text.
   const [spans, setSpans] = useState<Record<string, number>>({});
-  const { weeks, span, today, lanes } = timeline(items, now, (item) => spans[markLabel(item)] ?? 0);
+  const { weeks, span, lanes } = timeline(items, now, (item) => spans[markLabel(item)] ?? 0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: new items draw new marks to measure
   useLayoutEffect(() => {
     const box = lanesRef.current;
@@ -124,11 +124,6 @@ export function FutureTimeline({ items, now }: Props) {
                 </div>
               </div>
             ))}
-            <span
-              className="future-today"
-              aria-hidden="true"
-              style={{ left: `calc(var(--lane-name) + (100% - var(--lane-name)) * ${today})` }}
-            />
           </div>
         </div>
       </section>

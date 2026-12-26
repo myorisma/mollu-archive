@@ -86,8 +86,8 @@ class AdminRecruitmentController(
     @ApiResponse(
         responseCode = "400",
         description =
-            "`code`: `invalidBanner`, `studentNotFound` or `notStar3`. Without a `code`: the body is not " +
-                "readable.",
+            "`code`: `invalidBanner`, `studentNotFound` or `notStar3`; `recordsAcrossRuleChange`, a recorded " +
+                "banner's start moved across 2026-11-10 11:00 KST. Without a `code`: the body is not readable.",
         content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
     )
     @ApiResponse(
@@ -117,8 +117,8 @@ class AdminRecruitmentController(
         responseCode = "200",
         description =
             "The event run proposed for a new banner that starts at `startsAt` (old rule and banner pictures " +
-                "plan 4.3): the Korean run whose period holds that KST day, on a change day the one that starts " +
-                "that day. A proposal only: the person checks it against the notice.",
+                "plan 4.3): the Korean run whose period holds that KST day (a run ending that day does not), of " +
+                "several the one that starts that day. A proposal only: the person checks it against the notice.",
         content = [Content(schema = Schema(implementation = AdminRecruitmentEventProposal::class))],
     )
     @ApiResponse(

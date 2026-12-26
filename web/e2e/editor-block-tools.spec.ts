@@ -120,7 +120,8 @@ test('a block with a target is one 44px plate, and the card being edited keeps a
     item(page, id).evaluate((element) => getComputedStyle(element).boxShadow);
   // The pale frame shows on hover (direction.md 56.1).
   await pale.hover();
-  expect(await shadowOf('b')).toContain(colours.line);
+  // The line comes in over the 120ms colour change: read it once that has ended.
+  await expect.poll(() => shadowOf('b')).toContain(colours.line);
   expect(await shadowOf('b')).toContain('1.5px');
   expect(await shadowOf('a')).toContain(colours.strong);
   const add = page.getByRole('button', { name: 'EX 학생10001 대상 고르기' });
@@ -203,7 +204,11 @@ test('in forced colors a chosen and a focused plate keep both the line and the r
   expect(await focused.evaluate((e) => getComputedStyle(e).outlineStyle)).toBe('solid');
 });
 
-test('hover lifts the plate and shows the red × and the target "−"', async ({ page, context }) => {
+// Hover answers in colour only (rules §2): the plate stays where it is.
+test('hover keeps the plate in place and shows the red × and the target "−"', async ({
+  page,
+  context,
+}) => {
   await open(page, context);
   const plate = item(page, 'a');
   const before = await box(plate);
@@ -212,18 +217,18 @@ test('hover lifts the plate and shows the red × and the target "−"', async ({
 
   await page.locator('[data-focus="block-a"]').hover();
   await expect(remove).toBeVisible();
-  await expect.poll(async () => (await box(plate)).y).toBeCloseTo(before.y - 3, 0);
-  // The lift is a 0.12s transition: read the plate and its × once it has ended, not on the way.
   await plate.evaluate((element) =>
     Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)),
   );
-  const lifted = await box(plate);
+  const hovered = await box(plate);
+  expect(hovered.y).toBeCloseTo(before.y, 1);
+  expect(await plate.evaluate((element) => getComputedStyle(element).transform)).toBe('none');
   const x = await box(remove);
   expect(x.width).toBeCloseTo(24, 1);
   expect(x.height).toBeCloseTo(24, 1);
   // On the frame's top right, 16.5px above it and 18.5px past its right.
-  expect(x.y - lifted.y).toBeCloseTo(-16.5, 1);
-  expect(x.x + x.width - (lifted.x + lifted.width)).toBeCloseTo(18.5, 1);
+  expect(x.y - hovered.y).toBeCloseTo(-16.5, 1);
+  expect(x.x + x.width - (hovered.x + hovered.width)).toBeCloseTo(18.5, 1);
   const minus = page.getByRole('button', { name: 'EX 학생10001 대상 보스 빼기' });
   await expect(minus).toBeVisible();
   const m = await box(minus);
@@ -474,8 +479,6 @@ test('the target picker and 내용 수정 give the focus back to the button the 
   await expect(edit).toBeFocused();
 });
 
-// Every state that shows the × (hover, focus, chosen) lifts the block 3px, reduced motion included, so
-// there is no unlifted × to check.
 test('the red × of a chosen plate overlaps neither the "+" nor the ›', async ({
   page,
   context,
@@ -513,7 +516,7 @@ test('the red × and the target "−" do not overlap, the "−" hit area (4.5px 
   expect(apart, JSON.stringify({ remove, minus })).toBe(true);
 });
 
-test('a chosen, lifted plate keeps its line under the float shadow', async ({ page, context }) => {
+test('a chosen plate keeps its line', async ({ page, context }) => {
   await open(page, context);
   await page.locator('[data-focus="block-a"]').click();
   const plate = item(page, 'a');
@@ -558,8 +561,7 @@ test('the red × overlaps neither ‹ › nor "+" on short and tall chosen block
     await page.locator(`[data-focus="block-${id}"]`).click();
     const block = item(page, id);
     await expect(block).toHaveClass(/is-chosen/);
-    // The chosen block lifts 3px over 0.12s: read the boxes once it has come to rest, or the arrows
-    // are read higher than the × read a moment before.
+    // Read the boxes once any change has come to rest.
     await block.evaluate((element) =>
       Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)),
     );
@@ -711,4 +713,44 @@ async function expectFits(inner: Locator, outer: Locator) {
   const b = await box(outer);
   expect(a.x).toBeGreaterThanOrEqual(b.x - 0.5);
   expect(a.x + a.width).toBeLessThanOrEqual(b.x + b.width + 0.5);
+}
+
+for (const width of [390, 320]) {
+  test(`the 시점 plate keeps each kind on one row, and its value box is not clipped, at ${width}`, async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, context);
+    const kinds = page.getByRole('radiogroup', { name: '시점 종류' });
+    await kinds.getByText('시간', { exact: true }).click();
+    const labels = kinds.locator('.segment');
+    await expect(labels).toHaveCount(4);
+    const heights = await labels.evaluateAll((all) =>
+      all.map((each) => each.getBoundingClientRect().height),
+    );
+    expect(Math.max(...heights)).toBeLessThanOrEqual(Math.min(...heights) + 1);
+    // Each label holds its word, and the row ends inside the window (the plate's lean is no overflow).
+    // By the word's text box: Firefox reports extra scrollWidth with the word inside its part.
+    const cut = await labels.evaluateAll((all) =>
+      all.map((each) => {
+        const range = document.createRange();
+        range.selectNodeContents(each);
+        const words = range.getBoundingClientRect();
+        const part = each.getBoundingClientRect();
+        return Math.max(part.left - words.left, words.right - part.right);
+      }),
+    );
+    expect(Math.max(...cut)).toBeLessThanOrEqual(0.5);
+    const end = await box(labels.last());
+    expect(end.x + end.width).toBeLessThanOrEqual(width);
+    const field = page.locator('.timing-value-box');
+    await expect(field).toBeVisible();
+    const clip = await field.evaluate((element) => getComputedStyle(element).overflow);
+    expect(clip).toBe('visible');
+    const wrapped = await kinds
+      .locator('.segment')
+      .evaluateAll((all) => all.map((each) => each.getClientRects().length));
+    expect(wrapped).toEqual([1, 1, 1, 1]);
+  });
 }

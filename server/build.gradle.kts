@@ -514,6 +514,20 @@ tasks.register<JavaExec>("uploadStoryPictures") {
     providers.gradleProperty("storyPictureStore").orNull?.let { args("--store=$it") }
 }
 
+// `mollu coupon-picture <file> [store]`: uploads one 쿠폰 picture (spec 11.1 "쿠폰 pictures") into the
+// asset store, storage/assets/ by default or s3://<bucket>/, and prints its key for the coupon draft. No
+// Spring context and no database. -PcouponPictureSource is required. Encoded as WebP through JNI libwebp.
+tasks.register<JavaExec>("uploadCouponPicture") {
+    description = "Uploads one coupon picture from a local file (-PcouponPictureSource) and prints its key."
+    group = "application"
+    mainClass = "mollu.archive.assets.CouponPictureUploadKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
+    providers.gradleProperty("couponPictureSource").orNull?.let { args("--source=$it") }
+    providers.gradleProperty("couponPictureStore").orNull?.let { args("--store=$it") }
+}
+
 // `mollu story-pictures` without a store, after the upload: records the uploaded chapter key art in the
 // development database (fill-story-main-chapter; production runs the unit mollu-fill-story-main-chapter).
 tasks.register<BootRun>("fillStoryPictures") {
@@ -645,6 +659,17 @@ tasks.register<BootRun>("proposeRecruitmentEvents") {
     args("propose-recruitment-events")
 }
 
+// `mollu recruitment-event-fill`: sets the checked event runs of the banner file on the loaded banners
+// of the development database, only where none is set (old rule and banner pictures plan 4.3a).
+tasks.register<BootRun>("fillRecruitmentEvents") {
+    description = "Sets the checked event runs of recruitment-banners.json on the loaded banners."
+    group = "application"
+    mainClass = "mollu.archive.MolluArchiveApplicationKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    args("fill-recruitment-events")
+}
+
 tasks.bootJar {
     archiveFileName = "mollu-archive.jar"
     // The WebP encoder loads a native library: `java -jar` reads this as --enable-native-access.
@@ -692,10 +717,9 @@ val webBuild =
     npmTask("webBuild", "Type-checks and builds the web app into web/dist.", "run", "build") {
         dependsOn(webInstall)
         inputs.dir(webDir.dir("src"))
-        // The type check (tsc, tsconfig.json's include) also reads the browser tests and their
-        // config. Without them here, a change to those files alone would leave this task
-        // UP-TO-DATE and the full check would skip their type check.
-        inputs.dir(webDir.dir("e2e"))
+        // The browser tests and playwright.config.ts are deliberately not inputs, although `tsc` reads
+        // them: editing one must not rebuild the bundle or repack the JAR. checkAll type-checks them
+        // in webTypecheck.
         // Vite copies web/public as it is. The folder does not have to exist.
         inputs.files(fileTree(webDir.dir("public")))
         inputs.files(
@@ -704,7 +728,6 @@ val webBuild =
             webDir.file("package-lock.json"),
             webDir.file("tsconfig.json"),
             webDir.file("vite.config.ts"),
-            webDir.file("playwright.config.ts"),
             // Run after the build, on its output (direction.md 3.4).
             webDir.file("check-built-css.mjs"),
         )
@@ -727,10 +750,11 @@ val webGenerate =
 
 val webLint = npmTask("webLint", "Lints the web app (Biome).", "run", "lint") { dependsOn(webInstall) }
 
-// Not part of checkAll: webBuild runs the same type check before the production build.
-npmTask("webTypecheck", "Type-checks the web app (TypeScript 7).", "run", "typecheck") {
-    dependsOn(webInstall)
-}
+// No outputs, so it runs every time: it is checkAll's type check of the browser tests (see webBuild).
+val webTypecheck =
+    npmTask("webTypecheck", "Type-checks the web app (TypeScript 7).", "run", "typecheck") {
+        dependsOn(webInstall)
+    }
 
 val webTest = npmTask("webTest", "Runs the web unit tests (Vitest).", "run", "test") { dependsOn(webInstall) }
 
@@ -758,17 +782,19 @@ tasks.register("generateApi") {
     dependsOn(exportOpenApi, webGenerate)
 }
 
-// The whole check, in this order. Each step waits for the one before it. The web step is the
+// The whole check, in this order. Each step waits for the one before it. The quick web checks come
+// first, so a lint, type or generated-file slip fails before the server tests. The last web step is the
 // production build (tsc --noEmit, then vite build), not the type check alone: tsc accepts any
 // *.css import path (vite/client), so a stylesheet that does not resolve, or CSS the minifier
 // rejects, fails only in vite build.
 val checkSteps =
     listOf(
-        tasks.named("ktlintCheck"),
-        tasks.test,
         webInstall,
         webCheckGenerated,
         webLint,
+        webTypecheck,
+        tasks.named("ktlintCheck"),
+        tasks.test,
         webBuild,
         webTest,
     )
@@ -776,7 +802,7 @@ checkSteps.zipWithNext { before, after -> after.configure { mustRunAfter(before)
 
 tasks.register("checkAll") {
     description =
-        "Server lint and tests (with the OpenAPI staleness check), then the web checks and the production build."
+        "Quick web checks, server lint and tests (with the OpenAPI staleness check), web build and unit tests."
     group = "verification"
     dependsOn(checkSteps)
 }

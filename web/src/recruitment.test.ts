@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { RecruitmentPeriodRecords, Student } from './api';
 import {
   addCopy,
+  type BannerType,
   bannerLabel,
   bannerStack,
   digitsOnly,
@@ -9,13 +10,11 @@ import {
   eventLine,
   filterPeriods,
   formOf,
-  gemsText,
   groupCopies,
   manualReasonText,
-  mileageText,
   oneFormPerStudent,
+  periodGemsText,
   periodText,
-  pullSplit,
   rekind,
   removeCopy,
   requestOf,
@@ -33,6 +32,8 @@ import {
 } from './recruitment';
 import { matchStudent } from './tactic/studentSearch';
 import { banner, record } from './testing/recruitmentFixtures';
+
+type RecruitmentPeriodGems = NonNullable<RecruitmentPeriodRecords['gems']>;
 
 describe('dates', () => {
   it('writes a period and a saved day in Korean time', () => {
@@ -89,12 +90,6 @@ describe('the banner', () => {
 });
 
 describe('the record card', () => {
-  it('lists only the pull parts above 0, and the gems at 120 a pull', () => {
-    expect(pullSplit(record())).toBe('청휘석 50 · 티켓 10 · 무료 10');
-    expect(pullSplit(record({ gemPulls: 0, ticketPulls: 0 }))).toBe('무료 10');
-    expect(gemsText(50)).toBe('청휘석 6,000개');
-  });
-
   it('gives each pickup its tag, then the 반천장 실패 count', () => {
     expect(resultTags(record())).toEqual([{ kind: 'half', text: '반천장 성공' }]);
     expect(
@@ -113,6 +108,21 @@ describe('the record card', () => {
       { kind: 'natural', text: '그냥 나옴' },
       { kind: 'halfFail', text: '반천장 실패 1' },
     ]);
+  });
+
+  it('drops 그냥 나옴 before 2026-11-10, where every pickup is one, and keeps 픽업 못 얻음 (85.2)', () => {
+    const OCTOBER = { startsAt: '2026-10-27T02:00:00Z', endsAt: '2026-11-10T02:00:00Z' };
+    const natural = {
+      studentId: 101,
+      kind: 'pickup' as const,
+      pityTag: 'natural' as const,
+      tagSource: 'auto' as const,
+      isNew: false,
+    };
+    expect(resultTags(record({ banner: banner(OCTOBER), students: [natural] }))).toEqual([]);
+    expect(
+      resultTags(record({ banner: banner(OCTOBER), students: [] })).map((tag) => tag.text),
+    ).toEqual(['픽업 못 얻음']);
   });
 
   it('says "픽업 못 얻음" with no copy of the pickup, but not when the students are not named', () => {
@@ -146,9 +156,56 @@ describe('the periods', () => {
     ...over,
   });
 
-  it('give their mileage from 2026-11-10 only', () => {
-    expect(mileageText(period({}))).toBe('기록한 모집 1,000회 · 마일리지 티켓 4장');
-    expect(mileageText(period({ mileageTickets: null }))).toBeNull();
+  const gems = (over: Partial<RecruitmentPeriodGems> = {}): RecruitmentPeriodGems => ({
+    carriedIn: 0,
+    carriedOut: 0,
+    freePulls: 0,
+    gems: 19200,
+    leftTickets: 0,
+    mileageEarned: 200,
+    otherTicketPulls: 0,
+    override: null,
+    overrideMismatch: false,
+    paidBelowZero: false,
+    paidPulls: 160,
+    ticketsUsed: 4,
+    ...over,
+  });
+
+  it('give the total, the 청휘석 and no tickets left from 2026-11-10 only (78.2 C)', () => {
+    expect(periodGemsText(period({ pulls: 200, gems: gems() }))).toEqual({
+      pulls: '기록한 모집 200회',
+      gems: '청휘석 19,200개',
+      typed: false,
+      left: null,
+    });
+    expect(periodGemsText(period({ gems: null }))).toBeNull();
+    expect(periodGemsText(period({}))).toBeNull();
+  });
+
+  it('add the tickets left only when the last period carries one out (plan P3)', () => {
+    const last = gems({ carriedOut: 1, leftTickets: 1 });
+    expect(periodGemsText(period({ pulls: 175, gems: last }))?.left).toBe('남은 티켓 1장');
+    const carried = gems({ carriedOut: 1, leftTickets: 0 });
+    expect(periodGemsText(period({ pulls: 200, gems: carried }))?.left).toBeNull();
+  });
+
+  it('give the typed 청휘석 of an override and the tickets left the server sends (78.2 C, plan 5.7 P2)', () => {
+    const typed = gems({
+      gems: 7200,
+      carriedIn: 1,
+      mileageEarned: 2,
+      leftTickets: 1,
+      override: { gemPulls: 60, ticketPulls: 25, freePulls: 10 },
+    });
+    expect(periodGemsText(period({ pulls: 110, gems: typed }))).toEqual({
+      pulls: '기록한 모집 110회',
+      gems: '청휘석 7,200개',
+      typed: true,
+      left: '남은 티켓 1장',
+    });
+    // The server's n, not worked out again here.
+    expect(periodGemsText(period({ gems: { ...typed, leftTickets: 0 } }))?.left).toBeNull();
   });
 
   it('keep the records whose student or event matches, spaces and case aside, and drop empty periods', () => {
@@ -234,7 +291,7 @@ describe('the form', () => {
     expect(saved.students).toEqual([
       { studentId: 101, kind: 'pickup', pityTag: null, isNew: false },
     ]);
-    // The member's own tag and count stay as saved.
+    // The member's own tag stays as saved; a named record's count is counted, never typed (94.3).
     const own = formOf(
       record({
         halfFailures: 2,
@@ -245,8 +302,14 @@ describe('the form', () => {
       }),
       { value: 0 },
     );
-    expect(own.halfFailures).toBe('2');
+    expect(own.halfFailures).toBe('');
     expect(own.students[0].pityTag).toBe('ceiling');
+    // With the students unnamed the typed count stays as saved.
+    const unnamed = formOf(
+      record({ studentsUnnamed: true, students: [], halfFailures: 2, derivedHalfFailures: 0 }),
+      { value: 0 },
+    );
+    expect(unnamed.halfFailures).toBe('2');
     const fresh = formOf(null, { value: 37, fromBannerId: 7 });
     expect(fresh).toMatchObject({ gemPulls: '', startStack: '37', endStack: '', students: [] });
     expect(formOf(null, { value: null }).startStack).toBe('');
@@ -326,8 +389,12 @@ describe('the form', () => {
       students: [{ studentId: 101, pityTag: 'half', isNew: true }],
       startStack: null,
       endStack: 7,
-      manualHalfFailures: 2,
+      // Named: the server counts it (94.3), so no count goes.
+      manualHalfFailures: null,
     });
+    expect(
+      requestOf({ ...form, studentsUnnamed: true, halfFailures: '2' }, 'full', true),
+    ).toMatchObject({ manualHalfFailures: 2 });
     expect(
       requestOf({ ...form, studentsUnnamed: true, star3Count: '2' }, 'none', true),
     ).toMatchObject({
@@ -503,7 +570,7 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
     ]);
   });
 
-  it("lists every ★3 once with its copies, this banner's pickup first", () => {
+  it('lists every ★3 copy in the saved order, New on a student’s first copy only (85.3)', () => {
     const copy = (studentId: number, kind: 'pickup' | 'otherPickup' | 'other', isNew = false) => ({
       studentId,
       kind,
@@ -523,9 +590,67 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
       }),
     );
     expect(tiles).toEqual([
-      { studentId: 101, kind: 'pickup', count: 2, isNew: true },
-      { studentId: 7, kind: 'other', count: 2, isNew: false },
-      { studentId: 8, kind: 'otherPickup', count: 1, isNew: true },
+      { studentId: 7, kind: 'other', isNew: false, isFirst: false },
+      { studentId: 8, kind: 'otherPickup', isNew: true, isFirst: false },
+      { studentId: 101, kind: 'pickup', isNew: true, isFirst: true },
+      { studentId: 7, kind: 'other', isNew: false, isFirst: false },
+      { studentId: 101, kind: 'pickup', isNew: false, isFirst: false },
     ]);
+  });
+
+  it('marks 초회 on the first copy of each pickup, on every banner kind (spec 11.1)', () => {
+    const copy = (studentId: number, kind: 'pickup' | 'other') => ({
+      studentId,
+      kind,
+      pityTag: null,
+      tagSource: 'auto' as const,
+      isNew: false,
+    });
+    const students = [
+      copy(7, 'other'),
+      copy(101, 'pickup'),
+      copy(102, 'pickup'),
+      copy(101, 'pickup'),
+    ];
+    const firsts = (type: BannerType) =>
+      resultTiles(record({ banner: banner({ type }), students })).map((tile) => tile.isFirst);
+    for (const type of ['pickup', 'special_pickup', 'fes', 'recollect', 'encore'] as const) {
+      expect(firsts(type), type).toEqual([false, true, true, false]);
+    }
+  });
+});
+
+describe('the tags a manual record with named students sends (direction.md 94.3)', () => {
+  const pickup = { studentId: 101, kind: 'pickup' as const, isNew: false };
+  const base = {
+    ...formOf(null, { value: null }),
+    gemPulls: '10',
+    startStack: '10',
+    endStack: '0',
+    ownChoice: true,
+  };
+
+  it('sends the tag the form shows for a copy without its own: a pin, a copy out, a copy in', () => {
+    // Pinned [천장, 반천장]; the first copy goes and one is added. The form shows the rule's tag on
+    // the new copy, so that tag goes, not the pin's frozen tag at that place (review m4).
+    const form = {
+      ...base,
+      students: [
+        { ...pickup, pityTag: 'half' as const },
+        { ...pickup, pityTag: null },
+      ],
+    };
+    const derived = { tags: ['natural', 'natural'] as const, halfFailures: 0 };
+    expect(
+      requestOf(form, 'full', true, { tags: [...derived.tags], halfFailures: 0 }).students.map(
+        (student) => student.pityTag,
+      ),
+    ).toEqual(['half', 'natural']);
+    // Auto sends no tag at all.
+    expect(
+      requestOf(form, 'full', false, { tags: [...derived.tags], halfFailures: 0 }).students.map(
+        (student) => student.pityTag,
+      ),
+    ).toEqual([null, null]);
   });
 });

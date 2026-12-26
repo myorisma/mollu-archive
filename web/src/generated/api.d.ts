@@ -36,6 +36,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/coupons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listCoupons"];
+        put: operations["saveCoupons"];
+        post?: never;
+        delete: operations["deleteCoupons"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/coupons/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewCoupons"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/inquiries": {
         parameters: {
             query?: never;
@@ -43,7 +75,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_3"];
+        get: operations["list_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -308,6 +340,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/users/{id}/reset-display-name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resetDisplayName"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/users/{id}/suspend": {
         parameters: {
             query?: never;
@@ -364,6 +412,70 @@ export interface paths {
             cookie?: never;
         };
         get: operations["bossGimmicks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bosses/{key}/skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["bossSkills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/coupons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["openCoupons"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{eventId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["detail"];
         put?: never;
         post?: never;
         delete?: never;
@@ -482,6 +594,38 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["updateMe"];
+        trace?: never;
+    };
+    "/api/v1/me/coupons/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["markCoupon"];
+        post?: never;
+        delete: operations["unmarkCoupon"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/display-name-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["closeDisplayNameReset"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/me/identities/{provider}": {
@@ -612,6 +756,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/recruitment/periods/{periodId}/split": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["split"];
+        post?: never;
+        delete: operations["clearSplit"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/recruitment/records/{bannerId}": {
         parameters: {
             query?: never;
@@ -670,6 +830,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/students/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["remove"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1007,7 +1183,6 @@ export interface components {
         };
         AdminRecruitmentEventProposal: {
             candidates: components["schemas"]["EventRun"][];
-            endedBeforeStart: boolean;
             /** Format: int32 */
             eventId?: number | null;
             /** @enum {string} */
@@ -1026,16 +1201,16 @@ export interface components {
         };
         AdminReportedTactic: {
             /** Format: int64 */
-            authorId: number;
-            authorName: string;
-            bossName: string;
+            authorId?: number | null;
+            authorName?: string | null;
+            bossName?: string | null;
             /** Format: date-time */
             hiddenAt?: string | null;
             hiddenReason?: string | null;
             pictures: components["schemas"]["LivePicture"][];
             publicId: string;
             reports: components["schemas"]["AdminReport"][];
-            title: string;
+            title?: string | null;
             /** @enum {string} */
             visibility: "private" | "link" | "public";
         };
@@ -1063,7 +1238,7 @@ export interface components {
             ignored: boolean;
             jpBackfillFrom?: string | null;
             /** @enum {string} */
-            kind: "main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "tactical_challenge" | "maintenance" | "other";
+            kind: "main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "recollect" | "tactical_challenge" | "maintenance" | "campaign" | "other";
         };
         BaselinesRequest: {
             /** Format: date */
@@ -1110,6 +1285,7 @@ export interface components {
             attackTypeInsane?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
             bannerFace: components["schemas"]["PortraitFace"];
             bannerUrl?: string | null;
+            battleSeconds: number[];
             insaneFace: components["schemas"]["PortraitFace"];
             insaneUrl?: string | null;
             key: string;
@@ -1125,6 +1301,13 @@ export interface components {
             supportsTotalAssault: boolean;
             terrains: ("street" | "outdoor" | "indoor")[];
         };
+        BossSkillListResponse: {
+            skills?: components["schemas"]["BossSkillResponse"][] | null;
+        };
+        BossSkillResponse: {
+            description: string;
+            name: string;
+        };
         BossTarget: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -1137,6 +1320,24 @@ export interface components {
             finalPattern?: string | null;
             okPattern?: string | null;
             subPattern?: string | null;
+        };
+        CampaignEntry: {
+            afterMaintenance?: boolean | null;
+            areas: ("mission_normal" | "mission_hard" | "bounty" | "commission" | "schedule" | "scrimmage" | "account_exp")[];
+            /** Format: date-time */
+            endsAt?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "campaign";
+            /** Format: int32 */
+            multiplier: number;
+            /**
+             * Format: date-time
+             * @example 2026-01-02T15:00+09:00
+             */
+            startsAt: string;
         };
         CardIcons: {
             assist?: string | null;
@@ -1200,6 +1401,73 @@ export interface components {
             type: "cost";
             value: number;
         };
+        CouponDraft: {
+            coupons: components["schemas"]["CouponInput"][];
+            /**
+             * Format: date
+             * @example 2026-01-01
+             */
+            noticeDate: string;
+            sourceUrl: string;
+        };
+        CouponInput: {
+            code: string;
+            /** Format: date-time */
+            endsAt?: string | null;
+            pictureKey?: string | null;
+            pictureSourceUrl?: string | null;
+            rewards: components["schemas"]["CouponReward"][];
+            /**
+             * Format: date-time
+             * @example 2026-01-01T11:00+09:00
+             */
+            startsAt: string;
+        };
+        CouponItem: {
+            code: string;
+            /** Format: date-time */
+            endsAt: string;
+            pictureUrl?: string | null;
+            redeemed?: boolean | null;
+            rewards: components["schemas"]["CouponReward"][];
+            sourceUrl: string;
+            /** Format: date-time */
+            startsAt: string;
+        };
+        CouponListResponse: {
+            notices: components["schemas"]["CouponNotice"][];
+        };
+        CouponNotice: {
+            coupons: components["schemas"]["CouponView"][];
+            /** Format: date */
+            noticeDate: string;
+            /** Format: date-time */
+            savedAt?: string | null;
+            sourceUrl: string;
+        };
+        CouponReward: {
+            /** Format: int32 */
+            amount: number;
+            /** @enum {string} */
+            item: "pyroxene" | "credit" | "other";
+            label?: string | null;
+        };
+        CouponSaveResponse: {
+            notice: components["schemas"]["CouponNotice"];
+            /** Format: int32 */
+            replaced: number;
+        };
+        CouponView: {
+            code: string;
+            /** Format: date-time */
+            endsAt: string;
+            pictureKey?: string | null;
+            pictureSourceUrl?: string | null;
+            pictureUrl?: string | null;
+            rewards: components["schemas"]["CouponReward"][];
+            /** Format: date-time */
+            startsAt: string;
+        };
         CreateTacticRequest: {
             /** @enum {string} */
             armorType: "light" | "heavy" | "special" | "elastic" | "composite";
@@ -1238,6 +1506,16 @@ export interface components {
             /** Format: int64 */
             revision: number;
         };
+        DisplayNameResetDoneResponse: {
+            displayName: string;
+            /** Format: int64 */
+            id: number;
+        };
+        DisplayNameResetResponse: {
+            /** Format: date-time */
+            at: string;
+            reason?: string | null;
+        };
         DividerStep: {
             id: string;
             /**
@@ -1261,6 +1539,36 @@ export interface components {
             /** Format: int32 */
             tier: number;
         };
+        EventBonusStudentResponse: {
+            /** Format: int32 */
+            bonusBp: number;
+            /** Format: int32 */
+            studentId: number;
+        };
+        EventCurrencyResponse: {
+            /** Format: int32 */
+            itemId: number;
+            /** @enum {string} */
+            list: "first" | "rerun" | "permanent";
+            name?: string | null;
+            /** Format: int32 */
+            order: number;
+            /** @enum {string} */
+            region: "jp" | "global";
+            students: components["schemas"]["EventBonusStudentResponse"][];
+        };
+        EventDetailResponse: {
+            bannerUrl?: string | null;
+            currencies: components["schemas"]["EventCurrencyResponse"][];
+            enterUrl?: string | null;
+            /** Format: int32 */
+            eventId: number;
+            keyArtUrl?: string | null;
+            name?: string | null;
+            pickups: components["schemas"]["EventPickupResponse"][];
+            runs: components["schemas"]["EventRunResponse"][];
+            stages: components["schemas"]["EventStageResponse"][];
+        };
         EventEntry: {
             afterMaintenance?: boolean | null;
             /** Format: date-time */
@@ -1280,14 +1588,67 @@ export interface components {
              */
             startsAt: string;
         };
+        EventItemResponse: {
+            bannerUrl?: string | null;
+            enterUrl?: string | null;
+            /** Format: int32 */
+            eventId: number;
+            keyArtUrl?: string | null;
+            name?: string | null;
+            runs: components["schemas"]["EventRunResponse"][];
+        };
+        EventListResponse: {
+            events: components["schemas"]["EventItemResponse"][];
+        };
+        EventPeriodResponse: {
+            /** Format: date-time */
+            endsAt?: string | null;
+            /** Format: date-time */
+            startsAt: string;
+        };
+        EventPickupResponse: {
+            /** @enum {string} */
+            runType: "first" | "rerun" | "permanent";
+            /** @enum {string} */
+            state: "confirmed" | "forecast";
+            studentIds: number[];
+        };
         EventRun: {
             /** Format: date-time */
-            endsAt: string;
+            endsAt?: string | null;
             /** Format: int32 */
             eventId: number;
             name?: string | null;
             /** Format: date-time */
             startsAt: string;
+        };
+        EventRunResponse: {
+            global?: components["schemas"]["EventPeriodResponse"] | null;
+            jp?: components["schemas"]["EventPeriodResponse"] | null;
+            /** @enum {string} */
+            runType: "first" | "rerun" | "permanent";
+        };
+        EventStageResponse: {
+            armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite" | "normal")[];
+            /** @enum {string} */
+            kind: "quest" | "challenge";
+            /** Format: int32 */
+            level: number;
+            /** @enum {string|null} */
+            mark?: "ex" | "field" | null;
+            name?: string | null;
+            /** Format: int32 */
+            number: number;
+            /** Format: int32 */
+            seconds?: number | null;
+            /** Format: int32 */
+            stageId: number;
+            /** Format: int32 */
+            starSeconds?: number | null;
+            /** @enum {string} */
+            terrain: "street" | "outdoor" | "indoor";
+            /** Format: int32 */
+            turns?: number | null;
         };
         ExBlock: {
             /** Format: int64 */
@@ -1355,12 +1716,14 @@ export interface components {
             /** Format: date-time */
             jpStartsAt?: string | null;
             /** @enum {string} */
-            kind: "main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "tactical_challenge" | "maintenance" | "other";
+            kind: "main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "recollect" | "tactical_challenge" | "maintenance" | "campaign" | "other";
             label?: string | null;
             late: boolean;
             mainStory?: components["schemas"]["ForecastMainStoryResponse"] | null;
             multiFloorRaid?: components["schemas"]["ForecastMultiFloorRaidResponse"] | null;
             pickups: components["schemas"]["ForecastPickupResponse"][];
+            recollect?: components["schemas"]["ForecastRecollectResponse"] | null;
+            sourceUrl?: string | null;
             /** Format: date-time */
             startsAt?: string | null;
             /** Format: date-time */
@@ -1414,10 +1777,14 @@ export interface components {
             state: "confirmed" | "forecast";
             students: components["schemas"]["ForecastStudentResponse"][];
         };
+        ForecastRecollectResponse: {
+            /** @enum {string} */
+            mode: "recollect" | "encore";
+        };
         ForecastResponse: {
             /** Format: date */
             collectingSince?: string | null;
-            hiddenKinds: ("main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "tactical_challenge" | "maintenance" | "other")[];
+            hiddenKinds: ("main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "recollect" | "tactical_challenge" | "maintenance" | "campaign" | "other")[];
             items: components["schemas"]["ForecastItemResponse"][];
             /** Format: date-time */
             lastImportAt?: string | null;
@@ -1474,6 +1841,7 @@ export interface components {
             url: string;
         };
         GachaIcons: {
+            first?: string | null;
             new?: string | null;
             pickup?: string | null;
         };
@@ -1553,6 +1921,15 @@ export interface components {
             month: number;
             name: string;
         };
+        HomeCampaign: {
+            areas: ("mission_normal" | "mission_hard" | "bounty" | "commission" | "schedule" | "scrimmage" | "account_exp")[];
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: int32 */
+            multiplier: number;
+            /** Format: date-time */
+            startsAt: string;
+        };
         HomeMainStory: {
             jp?: components["schemas"]["HomeMainStoryChapter"] | null;
             kr?: components["schemas"]["HomeMainStoryChapter"] | null;
@@ -1579,24 +1956,15 @@ export interface components {
         };
         HomeResponse: {
             birthdays: components["schemas"]["HomeBirthday"][];
+            campaigns: components["schemas"]["HomeCampaign"][];
             mainStory: components["schemas"]["HomeMainStory"];
             officialMarks: components["schemas"]["HomeOfficialMarks"];
-            tacticalChallengeNext?: components["schemas"]["HomeTacticalChallengeNext"] | null;
             updateNews: components["schemas"]["HomeUpdateNews"];
-            updateNotes: components["schemas"]["HomeUpdateNote"][];
         };
         HomeStudentFace: {
             /** Format: int32 */
             id: number;
             imageUrl?: string | null;
-        };
-        HomeTacticalChallengeNext: {
-            /** Format: int32 */
-            season: number;
-            /** Format: date-time */
-            startsAt: string;
-            /** @enum {string} */
-            state: "confirmed" | "forecast";
         };
         HomeUpdateNews: {
             jp: components["schemas"]["HomeUpdateNewsItem"][];
@@ -1609,12 +1977,6 @@ export interface components {
             noticeDate: string;
             sourceUrl: string;
             title: string;
-        };
-        HomeUpdateNote: {
-            entries: components["schemas"]["ScheduleEntryInput"][];
-            names: components["schemas"]["ScheduleNames"];
-            noticeDate: string;
-            sourceUrl: string;
         };
         IconsResponse: {
             block: components["schemas"]["BlockIcons"];
@@ -1629,6 +1991,7 @@ export interface components {
                 [key: string]: string | null;
             };
             spec: components["schemas"]["SpecIcons"];
+            stackHelp: components["schemas"]["StackHelpIcons"];
             startSkill: components["schemas"]["StartSkillIcons"];
             tacticRole: components["schemas"]["TacticRoleIcons"];
             terrain: components["schemas"]["TerrainIcons"];
@@ -1723,6 +2086,7 @@ export interface components {
             adminProvider?: "google" | "discord" | null;
             cardLine?: string | null;
             displayName: string;
+            displayNameReset?: components["schemas"]["DisplayNameResetResponse"] | null;
             /** Format: int32 */
             dutyStudentId?: number | null;
             friendCode?: string | null;
@@ -1827,6 +2191,9 @@ export interface components {
             recruitedOn?: string | null;
             /** Format: int32 */
             star?: number | null;
+            studentIds: number[];
+        };
+        MyStudentsRemoveRequest: {
             studentIds: number[];
         };
         MyStudentsRequest: {
@@ -2011,6 +2378,24 @@ export interface components {
             /** Format: uri */
             type?: string;
         };
+        RecollectEntry: {
+            afterMaintenance?: boolean | null;
+            /** Format: date-time */
+            endsAt?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "recollect";
+            /** @enum {string} */
+            mode: "recollect" | "encore";
+            /**
+             * Format: date-time
+             * @example 2026-01-02T15:00+09:00
+             */
+            startsAt: string;
+            studentIds: number[];
+        };
         RecruitmentBanner: {
             /** Format: date-time */
             endsAt: string;
@@ -2074,6 +2459,7 @@ export interface components {
         RecruitmentPeriodExchanges: {
             canExchange: boolean;
             checkNeeded: boolean;
+            pickups: components["schemas"]["RecruitmentPickup"][];
             /** Format: int32 */
             points: number;
             /** Format: int32 */
@@ -2081,10 +2467,34 @@ export interface components {
             students: components["schemas"]["RecruitmentPickup"][];
             warnings: components["schemas"]["RecruitmentWarning"][];
         };
+        RecruitmentPeriodGems: {
+            /** Format: int32 */
+            carriedIn: number;
+            /** Format: int32 */
+            carriedOut: number;
+            /** Format: int32 */
+            freePulls: number;
+            /** Format: int32 */
+            gems: number;
+            /** Format: int32 */
+            leftTickets: number;
+            /** Format: int32 */
+            mileageEarned: number;
+            /** Format: int32 */
+            otherTicketPulls: number;
+            override?: components["schemas"]["RecruitmentPeriodSplit"] | null;
+            overrideMismatch: boolean;
+            paidBelowZero: boolean;
+            /** Format: int32 */
+            paidPulls: number;
+            /** Format: int32 */
+            ticketsUsed: number;
+        };
         RecruitmentPeriodRecords: {
             /** Format: date-time */
             endsAt: string;
             exchanges?: components["schemas"]["RecruitmentPeriodExchanges"] | null;
+            gems?: components["schemas"]["RecruitmentPeriodGems"] | null;
             /** Format: int64 */
             id: number;
             /** Format: int32 */
@@ -2094,6 +2504,14 @@ export interface components {
             records: components["schemas"]["RecruitmentRecord"][];
             /** Format: date-time */
             startsAt: string;
+        };
+        RecruitmentPeriodSplit: {
+            /** Format: int32 */
+            freePulls: number;
+            /** Format: int32 */
+            gemPulls: number;
+            /** Format: int32 */
+            ticketPulls: number;
         };
         RecruitmentPickup: {
             collectionUrl?: string | null;
@@ -2109,9 +2527,15 @@ export interface components {
             derivedHalfFailures?: number | null;
             /** Format: int32 */
             endStack?: number | null;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description Free pulls.
+             */
             freePulls: number;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description Before 2026-11-10 11:00 KST the typed 청휘석 pulls; from then on the rest (total − ticketPulls − freePulls), not 청휘석: the period's gems block has the 청휘석.
+             */
             gemPulls: number;
             /** Format: int32 */
             halfFailures: number;
@@ -2122,13 +2546,18 @@ export interface components {
             /** @enum {string} */
             pityMode: "auto" | "manual";
             /** Format: int32 */
+            pulls: number;
+            /** Format: int32 */
             star3Count: number;
             /** Format: int32 */
             startStack?: number | null;
             startStackTyped: boolean;
             students: components["schemas"]["RecruitmentRecordStudent"][];
             studentsUnnamed: boolean;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description Before 2026-11-10 11:00 KST the typed ticket pulls; from then on the other-ticket (다른 티켓) pulls, no mileage ticket.
+             */
             ticketPulls: number;
             /** Format: date-time */
             updatedAt: string;
@@ -2143,21 +2572,32 @@ export interface components {
         RecruitmentRecordRequest: {
             /** Format: int32 */
             endStack?: number | null;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description Free pulls.
+             */
             freePulls: number;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description Before 2026-11-10 11:00 KST the typed 청휘석 pulls; from then on the rest (total − ticketPulls − freePulls), not 청휘석: the period's gems block has the 청휘석. Ignored when pulls is sent for a banner from 2026-11-10.
+             */
             gemPulls: number;
             /** Format: int32 */
             manualHalfFailures?: number | null;
             memo?: string | null;
             ownChoice: boolean;
             /** Format: int32 */
+            pulls?: number | null;
+            /** Format: int32 */
             star3Count?: number | null;
             /** Format: int32 */
             startStack?: number | null;
             students: components["schemas"]["RecruitmentStudentRequest"][];
             studentsUnnamed: boolean;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description Before 2026-11-10 11:00 KST the typed ticket pulls; from then on the other-ticket (다른 티켓) pulls, no mileage ticket.
+             */
             ticketPulls: number;
         };
         RecruitmentRecordStudent: {
@@ -2303,11 +2743,12 @@ export interface components {
             region?: "kr" | "jp" | null;
             sourceUrl: string;
         };
-        ScheduleEntryInput: components["schemas"]["EventEntry"] | components["schemas"]["GrandAssaultEntry"] | components["schemas"]["MainStoryEntry"] | components["schemas"]["MaintenanceEntry"] | components["schemas"]["MultiFloorRaidEntry"] | components["schemas"]["OtherEntry"] | components["schemas"]["PickupEntry"] | components["schemas"]["TacticalChallengeEntry"] | components["schemas"]["TimeAttackEntry"] | components["schemas"]["TotalAssaultEntry"];
+        ScheduleEntryInput: components["schemas"]["CampaignEntry"] | components["schemas"]["EventEntry"] | components["schemas"]["GrandAssaultEntry"] | components["schemas"]["MainStoryEntry"] | components["schemas"]["MaintenanceEntry"] | components["schemas"]["MultiFloorRaidEntry"] | components["schemas"]["OtherEntry"] | components["schemas"]["PickupEntry"] | components["schemas"]["RecollectEntry"] | components["schemas"]["TacticalChallengeEntry"] | components["schemas"]["TimeAttackEntry"] | components["schemas"]["TotalAssaultEntry"];
         ScheduleError: {
             path: string;
             /** @enum {string} */
-            reason: "malformedJson" | "tooLarge" | "unknownProperty" | "duplicateProperty" | "invalidValue" | "unknownKind" | "invalidSourceUrl" | "invalidDate" | "futureDate" | "noEntries" | "tooMany" | "kindNotForRegion" | "invalidTime" | "endNotAfterStart" | "endRequired" | "numberOutOfRange" | "duplicateId" | "invalidText" | "unknownStudent" | "unknownBoss" | "contentNotForBoss" | "unknownEvent" | "unknownPicture" | "rerunIdNotRerun" | "detailsMismatch" | "noEventToBind" | "anchorNotForRegion" | "noRecords" | "notBeforeFirstRecordedDay" | "noBackfilledEntries";
+            reason: "malformedJson" | "tooLarge" | "unknownProperty" | "duplicateProperty" | "invalidValue" | "unknownKind" | "invalidSourceUrl" | "invalidDate" | "futureDate" | "noEntries" | "tooMany" | "kindNotForRegion" | "invalidTime" | "endNotAfterStart" | "endRequired" | "numberOutOfRange" | "duplicateId" | "invalidText" | "unknownStudent" | "unknownBoss" | "contentNotForBoss" | "unknownEvent" | "unknownPicture" | "rerunIdNotRerun" | "detailsMismatch" | "noEventToBind" | "anchorNotForRegion" | "noRecords" | "notBeforeFirstRecordedDay" | "noBackfilledEntries" | "invalidCode" | "duplicateCode" | "codeTaken" | "invalidPictureKey";
+            sourceUrl?: string | null;
         };
         ScheduleEventName: {
             /** Format: int32 */
@@ -2410,6 +2851,12 @@ export interface components {
             star?: string | null;
             weaponStar?: string | null;
         };
+        StackHelpIcons: {
+            limited?: string | null;
+            limitedNarrow?: string | null;
+            normal?: string | null;
+            normalNarrow?: string | null;
+        };
         StackPrefill: {
             /** Format: int64 */
             fromBannerId?: number | null;
@@ -2444,6 +2891,7 @@ export interface components {
             defenseType: "light" | "heavy" | "special" | "elastic" | "composite";
             equipment: components["schemas"]["EquipmentSlotResponse"][];
             exTags: components["schemas"]["StudentExTag"][];
+            familyName?: string | null;
             favoriteGifts: components["schemas"]["FavoriteGiftResponse"][];
             /** Format: int32 */
             formNo?: number | null;
@@ -2691,6 +3139,7 @@ export interface components {
             reason?: string | null;
         };
         TacticAuthor: {
+            admin?: boolean | null;
             displayName: string;
             /** Format: int64 */
             id?: number | null;
@@ -2901,6 +3350,8 @@ export interface components {
              * @example 2026-01-02T15:00+09:00
              */
             startsAt: string;
+            /** @enum {string|null} */
+            terrain?: "street" | "outdoor" | "indoor" | null;
         };
         Target: components["schemas"]["BossTarget"] | components["schemas"]["CustomTarget"] | components["schemas"]["GimmickTarget"] | components["schemas"]["StudentTarget"];
         TerrainAptitudes: {
@@ -3116,7 +3567,158 @@ export interface operations {
             };
         };
     };
-    list_3: {
+    listCoupons: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every stored coupon, by notice. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouponListResponse"];
+                };
+            };
+            /** @description `code`: `forbidden`. Not the admin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    saveCoupons: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CouponDraft"];
+            };
+        };
+        responses: {
+            /** @description Saved: every coupon of the same `sourceUrl` was replaced; the marks of the codes it dropped are deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouponSaveResponse"];
+                };
+            };
+            /** @description `code`: `couponRejected`, with `errors`. Nothing changed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ScheduleAdminProblem"];
+                };
+            };
+            /** @description `code`: `forbidden` (not the admin) or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    deleteCoupons: {
+        parameters: {
+            query: {
+                sourceUrl: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The notice's coupons and their codes' marks are deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `code`: `forbidden` (not the admin) or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `couponNoticeNotFound`. No coupon has that `sourceUrl`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ScheduleAdminProblem"];
+                };
+            };
+        };
+    };
+    previewCoupons: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CouponDraft"];
+            };
+        };
+        responses: {
+            /** @description The draft as it would be stored, with the pictures it keeps. Nothing is stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouponNotice"];
+                };
+            };
+            /** @description `code`: `couponRejected`, with `errors` (`codeTaken` with the other notice's `sourceUrl`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ScheduleAdminProblem"];
+                };
+            };
+            /** @description `code`: `forbidden` (not the admin) or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    list_4: {
         parameters: {
             query?: {
                 status?: string;
@@ -3287,7 +3889,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The event run proposed for a new banner that starts at `startsAt` (old rule and banner pictures plan 4.3): the Korean run whose period holds that KST day, on a change day the one that starts that day. A proposal only: the person checks it against the notice. */
+            /** @description The event run proposed for a new banner that starts at `startsAt` (old rule and banner pictures plan 4.3): the Korean run whose period holds that KST day (a run ending that day does not), of several the one that starts that day. A proposal only: the person checks it against the notice. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3331,7 +3933,7 @@ export interface operations {
                     "application/json": components["schemas"]["AdminRecruitmentBanner"];
                 };
             };
-            /** @description `code`: `invalidBanner`, `studentNotFound` or `notStar3`. Without a `code`: the body is not readable. */
+            /** @description `code`: `invalidBanner`, `studentNotFound` or `notStar3`; `recordsAcrossRuleChange`, a recorded banner's start moved across 2026-11-10 11:00 KST. Without a `code`: the body is not readable. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4020,6 +4622,59 @@ export interface operations {
             };
         };
     };
+    resetDisplayName: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuspensionRequest"];
+            };
+        };
+        responses: {
+            /** @description The new display name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisplayNameResetDoneResponse"];
+                };
+            };
+            /** @description `code`: `invalidReason` or `adminNotSuspendable` (the admin's own name stays). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `forbidden` or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `memberNotFound`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     suspend: {
         parameters: {
             query?: never;
@@ -4175,6 +4830,108 @@ export interface operations {
             };
         };
     };
+    bossSkills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The boss's skills; null while they are taken down. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BossSkillListResponse"];
+                };
+            };
+            /** @description No such boss. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    openCoupons: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The coupons open now, soonest end first. `redeemed` only for a signed-in member. Never the member code. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouponItem"][];
+                };
+            };
+        };
+    };
+    list_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every event opened on some server, with all its runs, newest Korean start first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventListResponse"];
+                };
+            };
+        };
+    };
+    detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One event: the list item plus its currencies' bonus students, its pickups and its stages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventDetailResponse"];
+                };
+            };
+            /** @description `code`: `eventNotFound`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     forecast: {
         parameters: {
             query?: never;
@@ -4253,7 +5010,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description This Korean month's birthdays, the latest three Korean schedule notices, the latest three update notices per server, the latest main story chapter per region and the predicted next 전술 대회 season. */
+            /** @description This Korean month's birthdays, the latest three update notices per server, the latest main story chapter per region and the running and next campaigns. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -4430,6 +5187,127 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
+            };
+            /** @description `code`: `unauthenticated`. Not logged in as a member. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    markCoupon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Marked (also when it already was). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `code`: `unauthenticated`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `couponNotFound`. No stored coupon has that code (exact, case kept). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    unmarkCoupon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unmarked (also when there was no mark). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `code`: `unauthenticated`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    closeDisplayNameReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No reset notice waits now, also when none did. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description `code`: `unauthenticated`. Not logged in as a member. */
             401: {
@@ -4856,6 +5734,117 @@ export interface operations {
             };
         };
     };
+    split: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                periodId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecruitmentPeriodSplit"];
+            };
+        };
+        responses: {
+            /** @description The member's own 청휘석, ticket and free pulls of a period from 2026-11-10 11:00 KST (직접 고치기), saved in place of the computed split; three counts that do not add up to the period's pulls only set `overrideMismatch`. The answer is the whole list, as the later periods and the stats follow. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentResponse"];
+                };
+            };
+            /** @description `code`: `invalidSplit`, a count below 0 or above 99999; `noSplit`, a period before the rule change or one without a record of the member; nothing is saved. Without a `code`: the body is not readable (a count missing included). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `unauthenticated`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `periodNotFound`, no such period or it has not started. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    clearSplit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                periodId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The member's split of the period cleared (none is no error): the computed one comes back. The answer is the whole list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentResponse"];
+                };
+            };
+            /** @description `code`: `unauthenticated`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `periodNotFound`, no such period or it has not started. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     record: {
         parameters: {
             query?: never;
@@ -5150,6 +6139,57 @@ export interface operations {
                 };
             };
             /** @description `code`: `invalidStudentSpec` (`field` `/star`), `studentNotFound` (with `field`) or `invalidStudents`; nothing is saved. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `unauthenticated`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyStudentsRemoveRequest"];
+            };
+        };
+        responses: {
+            /** @description The owned students listed are removed with every value; the whole list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyStudentsResponse"];
+                };
+            };
+            /** @description `code`: `studentNotFound` (with `field`) or `invalidStudents`; nothing is removed. */
             400: {
                 headers: {
                     [name: string]: unknown;

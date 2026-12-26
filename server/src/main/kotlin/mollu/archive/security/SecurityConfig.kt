@@ -96,18 +96,23 @@ class SecurityConfig {
                 // the base data.
                 authorize(HttpMethod.GET, "/api/v1/bosses/*/gimmicks", permitAll)
                 authorize(HttpMethod.GET, "/api/v1/gimmicks/common", permitAll)
+                // The boss page's 보스 스킬 (spec 11.1): public, like the base data.
+                authorize(HttpMethod.GET, "/api/v1/bosses/*/skills", permitAll)
                 // One student (Step 12 plan 3.1): public, like the list.
                 authorize(HttpMethod.GET, "/api/v1/students/*", permitAll)
                 // The reverse lookup by student (spec 8, Step 12): public tactics only, for everyone.
                 authorize(HttpMethod.GET, "/api/v1/stats/students/*", permitAll)
                 // 함께 쓰는 학생 (Step 12 plan A6.3): the same tactics, for everyone.
                 authorize(HttpMethod.GET, "/api/v1/stats/students/*/partners", permitAll)
+                // One event of the 이벤트 스토리 (spec 8, S-events): public, like the list.
+                authorize(HttpMethod.GET, "/api/v1/events/*", permitAll)
                 authorize(HttpMethod.GET, "/api/v1/me", hasRole(MEMBER))
                 // The member's own tactics (plan step 8, section 3.2).
                 authorize(HttpMethod.GET, "/api/v1/me/tactics", hasRole(MEMBER))
                 authorize(HttpMethod.PATCH, "/api/v1/me", hasRole(MEMBER))
                 // Leaving the service, and linking and unlinking a social login (spec 8, step 13).
                 authorize(HttpMethod.DELETE, "/api/v1/me", hasRole(MEMBER))
+                authorize(HttpMethod.DELETE, "/api/v1/me/display-name-reset", hasRole(MEMBER))
                 authorize(HttpMethod.POST, "/api/v1/me/identities/*/link", hasRole(MEMBER))
                 authorize(HttpMethod.DELETE, "/api/v1/me/identities/*", hasRole(MEMBER))
                 // The member's passkeys (spec 8): the list, renaming one and deleting one.
@@ -122,10 +127,13 @@ class SecurityConfig {
                 authorize(HttpMethod.DELETE, "/api/v1/me/recruitment/records/*", hasRole(MEMBER))
                 authorize(HttpMethod.PUT, "/api/v1/me/recruitment/settings", hasRole(MEMBER))
                 authorize(HttpMethod.PUT, "/api/v1/me/recruitment/periods/*/exchanges", hasRole(MEMBER))
+                authorize(HttpMethod.PUT, "/api/v1/me/recruitment/periods/*/split", hasRole(MEMBER))
+                authorize(HttpMethod.DELETE, "/api/v1/me/recruitment/periods/*/split", hasRole(MEMBER))
                 // 내 학생 (spec 8, Step 11l): the member's own students.
                 authorize(HttpMethod.GET, "/api/v1/me/students", hasRole(MEMBER))
                 authorize(HttpMethod.PUT, "/api/v1/me/students", hasRole(MEMBER))
                 authorize(HttpMethod.POST, "/api/v1/me/students/add", hasRole(MEMBER))
+                authorize(HttpMethod.POST, "/api/v1/me/students/remove", hasRole(MEMBER))
                 authorize(HttpMethod.DELETE, "/api/v1/me/students/*", hasRole(MEMBER))
                 // Tactics (plan step 6, section 7). Reading one is open: the service applies the
                 // read rule. The author check of the writes is the service's too.
@@ -153,6 +161,10 @@ class SecurityConfig {
                 // 제안/문의 (spec 8, Step 11k): a member sends one and reads their own.
                 authorize(HttpMethod.POST, "/api/v1/inquiries", hasRole(MEMBER))
                 authorize(HttpMethod.GET, "/api/v1/me/inquiries", hasRole(MEMBER))
+                // 쿠폰 (spec 8, design standard 89): the open coupons for everyone, a member's own marks.
+                authorize(HttpMethod.GET, "/api/v1/coupons", permitAll)
+                authorize(HttpMethod.PUT, "/api/v1/me/coupons/*", hasRole(MEMBER))
+                authorize(HttpMethod.DELETE, "/api/v1/me/coupons/*", hasRole(MEMBER))
                 authorize("/api/v1/admin/**", hasRole(ADMIN))
                 authorize("/api/**", denyAll)
                 // springdoc closes the document in production (404).
@@ -300,6 +312,8 @@ class SecurityConfig {
                 "/api/v1/forecast",
                 // The home's birthdays and update notes (spec 8): everyone, as the 미래시.
                 "/api/v1/home",
+                // The 이벤트 스토리 (spec 8, S-events): everyone, as the 미래시.
+                "/api/v1/events",
             )
     }
 }

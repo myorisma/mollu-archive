@@ -6,10 +6,12 @@ import type {
   ForecastPickup,
   ForecastStudent,
   HomeBirthday,
+  RecollectMode,
   Terrain,
 } from './api';
+import type { Rim } from './components/StudentPortrait';
 import type { BandBoss } from './components/tactic/ArtBand';
-import { DRILL_NAMES, KIND_LABELS, RECRUIT_KIND_LABELS } from './labels';
+import { DRILL_NAMES, KIND_LABELS, RECOLLECT_MODE_LABELS, RECRUIT_KIND_LABELS } from './labels';
 import { type ChapterName, mainStoryLabel, mainStoryOriginal } from './scheduleText';
 import { armorTypesOf, EMPTY_FILTER, filterQuery } from './tactic/listFilter';
 
@@ -114,7 +116,7 @@ export type DatePart = {
 export type DateCell = { main: DatePart[]; lines: DatePart[] };
 
 /** A day count in Korea: days since 1970-01-01 of the Korean day of [time]. */
-function seoulDay(time: string | Date): number {
+export function seoulDay(time: string | Date): number {
   const day = seoul(time);
   return Date.UTC(day.year, day.month - 1, day.day) / 86_400_000;
 }
@@ -253,25 +255,34 @@ export function kindOnly(item: ForecastItem): boolean {
       return !item.label;
     case 'tactical_challenge':
       return !item.tacticalChallenge;
-    // The period is the whole window.
+    // The period is the whole window; a campaign is not a 미래시 item (spec 4.1).
     case 'maintenance':
+    case 'campaign':
       return false;
     case 'pickup':
       return item.students.length === 0;
+    case 'recollect':
+      return !item.recollect;
   }
 }
 
-/** An event's name as the row writes it: "{이름} · 복각", or "이벤트 {번호}" without a name. */
+/**
+ * An event's name, or "이벤트 {번호}" without a name. The run is not in it: it is a tag beside the
+ * kind (direction.md 77, `RunTag`).
+ */
 export function eventName(event: NonNullable<ForecastItem['event']>): string {
-  const name = event.name?.trim() ? event.name : `이벤트 ${event.eventId ?? ''}`.trim();
-  if (event.runType === 'rerun') return `${name} · 복각`;
-  if (event.runType === 'permanent') return `${name} · 상시 개방`;
-  return name;
+  return event.name?.trim() ? event.name : `이벤트 ${event.eventId ?? ''}`.trim();
 }
 
-/** The event's name without the run mark, for the banner's fallback card. */
-export function eventTitle(event: NonNullable<ForecastItem['event']>): string {
-  return event.name?.trim() ? event.name : `이벤트 ${event.eventId ?? ''}`.trim();
+/**
+ * The subtitle of an event name (direction.md 77): its last part that starts with "~" or "～"
+ * after a space and ends with the same mark at the very end. Without one, the whole name is main.
+ */
+export function splitEventName(name: string): { main: string; subtitle: string | null } {
+  const mark = name.at(-1);
+  const open = mark === '~' || mark === '～' ? name.lastIndexOf(` ${mark}`, name.length - 4) : -1;
+  const main = open < 0 ? '' : name.slice(0, open).trim();
+  return main ? { main, subtitle: name.slice(open + 1) } : { main: name, subtitle: null };
 }
 
 /** A student's name, or "학생 {번호}" when the base data has none (AI decision). */
@@ -289,14 +300,15 @@ export function studentName(student: { id: number; name?: string | null }): stri
 export type RaidCard = {
   tone: 'boss' | 'drill' | 'arena';
   name: string;
-  season: number | null;
+  /** The season number; the 시즌·보스 정보 list passes the Korean `display` as it is. */
+  season: number | string | null;
   armorTypes: ArmorType[];
   /** A total assault's second armor is the boss's sub armor (direction.md 64.1). */
   subArmor?: boolean;
   /** The representative high-difficulty 공격 타입 and what it is heard with (64.2); null for none. */
   attackType?: BossAttackType | null;
   attackHint?: string | null;
-  terrain: Terrain | null;
+  terrain: Terrain | readonly Terrain[] | null;
   ground: Terrain;
   boss: BandBoss | null;
   background?: string | null;
@@ -327,7 +339,8 @@ const DRILL_FACES: Record<
 /** The 제약해제결전 boss whose picture is square art, placed as the drills' (52.3). */
 const SQUARE_ART_BOSS = 'set';
 
-export function raidCard(item: ForecastItem): RaidCard | null {
+/** [home]: the home card, where a 전술 대회 terrain with no map key drops the 「?」 map (81.2). */
+export function raidCard(item: ForecastItem, { home = false } = {}): RaidCard | null {
   if (kindOnly(item) || item.startsBy) return null;
   const season = (value: number | null | undefined) => value ?? null;
   switch (item.kind) {
@@ -395,7 +408,8 @@ export function raidCard(item: ForecastItem): RaidCard | null {
         // No map key: the band's street gradient (52.6).
         ground: arena.terrain ?? 'street',
         boss: null,
-        background: arena.mapUrl,
+        // On the home, a terrain and no map key: the terrain alone on its ground, no 「?」 map (81.2).
+        background: home && arena.mapKey === null && arena.terrain ? null : arena.mapUrl,
         rules: [],
       };
     }
@@ -414,6 +428,7 @@ export function kindTone(kind: ForecastItem['kind']): string {
     case 'grand_assault':
       return 'grand';
     case 'pickup':
+    case 'recollect':
       return 'pickup';
     default:
       return 'other';
@@ -421,31 +436,24 @@ export function kindTone(kind: ForecastItem['kind']): string {
 }
 
 /**
- * The four lanes of the 8-week timeline (direction.md 43.5 item 5), in reading order, with the kinds
- * each draws (user request 2026-12-22): 총력전 and 대결전 share a lane, each bar keeping its own
- * colour; 제약해제결전 has its own; 기타 takes the rest but pickups, which the timeline leaves to the
- * list.
+ * The six lanes of the 8-week timeline (direction.md 43.5 item 5), in the user's order, with the
+ * kinds each draws as bars (user requests 2026-12-22, 2026-12-23 and 2026-12-25): 총력전 and 대결전 share a lane,
+ * each bar keeping its own colour; the main story lane has only release marks (it has no end). No
+ * 기타 lane: a kind with no lane (a pickup, a 기타 row) draws no bar and stays in the list.
  */
 export const LANES: readonly {
   key: string;
   label: string;
-  kinds: readonly ForecastItem['kind'][] | null;
+  kinds: readonly ForecastItem['kind'][];
 }[] = [
   { key: 'event', label: '이벤트', kinds: ['event'] },
+  // 리콜렉트·앙코르 runs only; a pickup still has no bar (user 2026-12-25 "「모집」 줄 추가").
+  { key: 'recruit', label: '모집', kinds: ['recollect'] },
+  { key: 'story', label: KIND_LABELS.main_story, kinds: [] },
   { key: 'raid', label: '총력전·대결전', kinds: ['total_assault', 'grand_assault'] },
+  { key: 'drill', label: KIND_LABELS.time_attack, kinds: ['time_attack'] },
   { key: 'floor', label: KIND_LABELS.multi_floor_raid, kinds: ['multi_floor_raid'] },
-  { key: 'other', label: '기타', kinds: null },
 ];
-
-/**
- * The kinds with a lane of their own, the pickup, which has no bar, and the main story, a mark in
- * 기타 (it has no end).
- */
-const NOT_OTHER = new Set<ForecastItem['kind']>([
-  'pickup',
-  'main_story',
-  ...LANES.flatMap((lane) => lane.kinds ?? []),
-]);
 
 /** 8 weeks at every width (43.5 item 5): a wide screen gets wider weeks, not a longer span. */
 export const WEEKS = 8;
@@ -474,10 +482,10 @@ export type Mark = { item: ForecastItem; at: number; flip: boolean; row: number;
 /**
  * The 8 weeks from this week's Monday in Korea (AI pick): each week's Monday ("12/15") with the
  * month written at the first week of each month, the span's first and last days ("12월 8일",
- * "2월 1일"), today's place, and each lane's bars in start order. A row with no end lasts 14 days,
+ * "2월 1일"), and each lane's bars in start order. A row with no end lasts 14 days,
  * as the list keeps it; a fallback line has no start and no bar (43.4). A pickup has no bar. A
  * 총력전 and a 대결전 that run at once stack in sub-rows of their lane (placeInRows). A main story
- * is a mark in 기타 on its release day, none when that day is outside the 8 weeks; [markSpan] is a
+ * is a mark in its lane on its release day, none when that day is outside the 8 weeks; [markSpan] is a
  * mark's drawn width (tick and whole name) as a share of the 8 weeks, measured on the screen (0
  * before the first measure), which places its name (placeMarks).
  */
@@ -502,11 +510,7 @@ export function timeline(
   const span = { from: dayText(first), to: dayText(first + WEEKS * 7 - 1) };
   const lanes = LANES.map((lane) => {
     const bars = items
-      .filter(
-        (item) =>
-          item.startsAt &&
-          (lane.kinds ? lane.kinds.includes(item.kind) : !NOT_OTHER.has(item.kind)),
-      )
+      .filter((item) => item.startsAt && lane.kinds.includes(item.kind))
       .map((item) => {
         const start = seoulDay(item.startsAt as string);
         const end = item.endsAt ? seoulDay(item.endsAt) : start + 14;
@@ -521,7 +525,7 @@ export function timeline(
       .filter((bar) => bar.to > bar.from)
       .sort((a, b) => a.from - b.from || a.to - b.to);
     const placed = placeInRows(bars);
-    if (lane.kinds) return { ...lane, ...placed, marks: [] as Mark[] };
+    if (lane.key !== 'story') return { ...lane, ...placed, marks: [] as Mark[] };
     const days = items
       .filter((item) => item.kind === 'main_story' && item.startsAt)
       .map((item) => ({ item, day: seoulDay(item.startsAt as string) }))
@@ -535,7 +539,7 @@ export function timeline(
       ),
     };
   });
-  return { weeks, span, today: place(today), lanes };
+  return { weeks, span, lanes };
 }
 
 /**
@@ -595,7 +599,15 @@ export function placeMarks(
 export function markLabel(item: ForecastItem): string {
   const day = seoul(item.startsAt as string);
   const end = item.state === 'forecast' ? '공개 예상' : '공개';
-  return `${shortName(item)}, ${day.month}월 ${day.day}일 ${end}`;
+  return `${shortName(item)}${runWord(item)}, ${day.month}월 ${day.day}일 ${end}`;
+}
+
+/** An event's run, read aloud only: the bar shows it nowhere (direction.md 77). */
+function runWord(item: ForecastItem): string {
+  if (item.kind !== 'event') return '';
+  if (item.event?.runType === 'rerun') return ' 복각';
+  if (item.event?.runType === 'permanent') return ' 상시 개방';
+  return '';
 }
 
 /** What the next round of a kind is: the first upcoming row of it with a start. */
@@ -622,6 +634,8 @@ export function shortName(item: ForecastItem): string {
       return item.students.length > 0
         ? item.students.map(studentName).join(' · ')
         : KIND_LABELS.pickup;
+    case 'recollect':
+      return item.recollect ? recollectTitle(item.recollect.mode) : KIND_LABELS.recollect;
     case 'time_attack':
       return item.timeAttack ? DRILL_NAMES[item.timeAttack.dungeonType] : KIND_LABELS.time_attack;
     case 'other':
@@ -629,14 +643,20 @@ export function shortName(item: ForecastItem): string {
     // Neither is drawn on the 미래시 (spec 4.1, plan 5).
     case 'tactical_challenge':
     case 'maintenance':
+    case 'campaign':
       return KIND_LABELS[item.kind];
   }
+}
+
+/** A 리콜렉트·앙코르 run's title, from its mode (plan 4.8): 「리콜렉트 모집」, 「앙코르 모집」. */
+export function recollectTitle(mode: RecollectMode): string {
+  return `${RECOLLECT_MODE_LABELS[mode]} 모집`;
 }
 
 /** What a bar says to a screen reader besides its name: the kind and the dates (colour is not the only carrier). */
 export function barLabel(item: ForecastItem): string {
   const start = shortDay(item.startsAt as string);
-  return `${KIND_LABELS[item.kind]}, ${item.endsAt ? `${start} ~ ${shortDay(item.endsAt)}` : `${start}부터`}`;
+  return `${KIND_LABELS[item.kind]}${runWord(item)}, ${item.endsAt ? `${start} ~ ${shortDay(item.endsAt)}` : `${start}부터`}`;
 }
 
 /**
@@ -659,12 +679,23 @@ export function tacticQuery(item: ForecastItem): string | null {
 
 /**
  * The pickup band of a student (direction.md 43.5 item 6): the run, then the kind ("신규 한정",
- * "복각 배포"); "아카이브" alone; the run alone when the kind is not known ("신규", "복각").
+ * "복각 배포"); "아카이브" alone; the run alone when the kind is not known ("신규", "복각"). A
+ * 리콜렉트·앙코르 run's [candidate] has the kind alone ("한정"), every one being a rerun, and none
+ * when the kind is not known (plan 4.8).
  */
-export function pickupBand(student: ForecastStudent): string {
+export function pickupBand(student: ForecastStudent, candidate = false): string {
+  if (candidate) return student.kind ? RECRUIT_KIND_LABELS[student.kind] : '';
   if (student.kind === 'archive') return RECRUIT_KIND_LABELS.archive;
   const run = student.runType === 'rerun' ? '복각' : '신규';
   return student.kind ? `${run} ${RECRUIT_KIND_LABELS[student.kind]}` : run;
+}
+
+/**
+ * The portrait's kind rim on home and 미래시 (101): the student's 모집 유형, so the rim always
+ * agrees with the band word. 배포 and an unknown kind keep the default white-to-sky rim.
+ */
+export function rimOf(kind: ForecastStudent['kind']): Rim | null {
+  return kind && kind !== 'welfare' ? kind : null;
 }
 
 /** Whether [student] is a 신규 pickup: its band starts with "신규" (design standard 55.3). */
@@ -683,7 +714,7 @@ export function asOfLabel(now: Date): string {
   return `${day.month}월 ${day.day}일 기준`;
 }
 
-function clock(time: string): string {
+export function clock(time: string): string {
   const at = seoul(time);
   return `${String(at.hour).padStart(2, '0')}:${String(at.minute).padStart(2, '0')}`;
 }
@@ -763,47 +794,11 @@ export function homeSlots(items: readonly ForecastItem[]): HomeSlot[] {
   return HOME_SLOT_KINDS.map((kind) => ({ kind, item: runningOrNext(items, kind) }));
 }
 
-/** `GET /home` `tacticalChallengeNext`: the predicted next season (spec 4.1). */
-export type TacticalNext = { season: number; startsAt: string };
-
-/**
- * The 전술 대회 panel's two slots (design 62.7): the running season, and the next one: the
- * confirmed upcoming season, else the server's prediction (예상). Null for "일정 없음".
- */
-export function homeTactical(
-  items: readonly ForecastItem[],
-  predicted: TacticalNext | null | undefined,
-): [ForecastItem | null, ForecastItem | null] {
-  const seasons = items.filter((item) => item.kind === 'tactical_challenge');
-  const running = seasons.find((item) => item.group === 'ongoing') ?? null;
-  const next =
-    seasons.find((item) => item.group === 'upcoming') ??
-    (predicted ? predictedSeason(predicted) : null);
-  return [running, next];
-}
-
-/** The predicted season as a forecast item, so the slot draws it as any other. */
-function predictedSeason(next: TacticalNext): ForecastItem {
-  return {
-    kind: 'tactical_challenge',
-    group: 'upcoming',
-    state: 'forecast',
-    startsAt: next.startsAt,
-    endsAt: null,
-    afterMaintenance: false,
-    late: false,
-    pickups: [],
-    students: [],
-    timeAttacks: [],
-    welfareStudents: [],
-    tacticalChallenge: {
-      season: next.season,
-      terrain: null,
-      mapKey: null,
-      mapUrl: null,
-      endForecast: false,
-    },
-  } as ForecastItem;
+/** The 전술 대회 panel's one slot (design 81.2): the running season only; null for "일정 없음". */
+export function homeTactical(items: readonly ForecastItem[]): ForecastItem | null {
+  return (
+    items.find((item) => item.kind === 'tactical_challenge' && item.group === 'ongoing') ?? null
+  );
 }
 
 /** The running events: the hero (design 62.2), one per event. */
@@ -811,10 +806,16 @@ export function homeEvents(items: readonly ForecastItem[]): ForecastItem[] {
   return items.filter((item) => item.kind === 'event' && item.group === 'ongoing');
 }
 
+type EventRun = NonNullable<ForecastItem['event']>['runType'];
+
 /** One pickup group on the home (design 62.7 "Which event"): its event's name, or none. */
 export type PickupGroup = {
   /** The event's name (`eventName`), null for a standalone pickup. */
   eventName: string | null;
+  /** The event's run, for its tag (direction.md 77); null for a standalone pickup. */
+  eventRun: EventRun | null;
+  /** A 리콜렉트·앙코르 run's mode (plan 4.8): the group is the run, titled from it; else null. */
+  recollect: RecollectMode | null;
   startsAt: string | null;
   endsAt: string | null;
   state: ForecastItem['state'];
@@ -825,10 +826,12 @@ export type PickupGroup = {
 
 function pickupGroups(items: readonly ForecastItem[]): PickupGroup[] {
   return items.flatMap((item): PickupGroup[] => {
-    if (item.kind === 'pickup')
+    if (item.kind === 'pickup' || item.kind === 'recollect')
       return [
         {
           eventName: null,
+          eventRun: null,
+          recollect: item.recollect?.mode ?? null,
           startsAt: item.startsAt ?? null,
           endsAt: item.endsAt ?? null,
           state: item.state,
@@ -840,6 +843,8 @@ function pickupGroups(items: readonly ForecastItem[]): PickupGroup[] {
     const name = item.event ? eventName(item.event) : null;
     return item.pickups.map((pickup) => ({
       eventName: name,
+      eventRun: item.event?.runType ?? null,
+      recollect: null,
       startsAt: pickup.startsAt,
       endsAt: pickup.endsAt ?? null,
       state: pickup.state,
@@ -921,7 +926,8 @@ export type MaintenanceLine = {
   /** "12월 18일 03:00 ~ 08:00" before, "08:00까지" during. */
   when: string;
   during: boolean;
-  startsAt: string;
+  /** The notice of the maintenance entry, for the "공식 공지" link. */
+  sourceUrl: string | null;
 };
 
 /**
@@ -938,13 +944,14 @@ export function maintenanceLine(items: readonly ForecastItem[], now: Date): Main
     const end = sameDay(item.startsAt, item.endsAt)
       ? clock(item.endsAt)
       : `${dayLabel(item.endsAt, year)} ${clock(item.endsAt)}`;
+    const sourceUrl = item.sourceUrl ?? null;
     return during
-      ? { head: '점검 중', when: `${end}까지`, during, startsAt: item.startsAt }
+      ? { head: '점검 중', when: `${end}까지`, during, sourceUrl }
       : {
           head: `점검 ${dDay(item.startsAt, now)}`,
           when: `${dayLabel(item.startsAt, year)} ${clock(item.startsAt)} ~ ${end}`,
           during,
-          startsAt: item.startsAt,
+          sourceUrl,
         };
   }
   return null;

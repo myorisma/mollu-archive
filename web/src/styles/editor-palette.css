@@ -240,40 +240,6 @@ details[open] > .fold-summary::after {
   margin-inline-start: auto;
 }
 
-/* The kind tag: an 18px round rect, 12px Bold, filled in the kind's colour; the Hangul words sit
-   1px up by padding, as on a label tab (direction.md 4.2 "Label tabs"). */
-.kind-tag {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  min-width: 2.25rem;
-  height: 18px;
-  padding: 0 5px 1px;
-  border-radius: var(--radius-s);
-  font-size: var(--size-2xs);
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: 0;
-  white-space: nowrap;
-}
-
-.kind-tag.is-ex {
-  padding-bottom: 0;
-  background: var(--kind-ex);
-  color: var(--on-kind-ex);
-}
-
-.kind-tag.is-basic {
-  background: var(--kind-basic);
-  color: var(--on-kind-basic);
-}
-
-.kind-tag.is-copy {
-  background: var(--kind-copy);
-  color: var(--on-kind-copy);
-}
-
 /*
  * A student's EX chip with its EX step tags' chips under it (direction.md 5.8 "EX 단계 태그
  * 버튼"): a line of its own, the tag chips 34px in (20px more than a plain row, 38.2), each after a
@@ -344,7 +310,7 @@ details[open] > .fold-summary::after {
 .palette-note {
   margin: 0;
   color: var(--ink-muted);
-  font-size: var(--size-2xs);
+  font-size: var(--size-xs);
   line-height: 1.7;
 }
 
@@ -373,19 +339,6 @@ details[open] > .fold-summary::after {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 6px;
-}
-
-.palette-custom-input {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  min-height: 2.75rem;
-  padding: 0 0.5rem;
-  border: 1.5px solid var(--line-strong);
-  border-radius: var(--radius-s);
-  background: var(--paper);
-  color: var(--text);
-  font-size: var(--size-xs);
 }
 
 /* The party panel. */
@@ -519,7 +472,7 @@ details[open] > .fold-summary::after {
   font-weight: 700;
 }
 
-/* Underline-only cells that read as words on the divider (Q28 가): 1.5px, 2px --sky on focus, red
+/* Underline-only cells that read as words on the divider (Q28 가): 1.5px, 2px --focus on focus, red
    with a faint fill while a required cell is empty. The numbers stand against their unit. */
 .start-hp-input {
   box-sizing: border-box;
@@ -537,9 +490,9 @@ details[open] > .fold-summary::after {
   text-align: end;
 }
 
-/* The site's focus ring stays as well: the sky line alone is under 3:1 on paper. */
+/* The focus line is the focus colour, never sky (a boundary, rules §4); the site's ring stays too. */
 .start-hp-input:focus {
-  border-bottom: 2px solid var(--sky);
+  border-bottom: 2px solid var(--focus);
 }
 
 .start-hp-input.is-wanted {

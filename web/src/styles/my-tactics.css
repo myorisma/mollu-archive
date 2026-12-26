@@ -373,7 +373,7 @@
    terrain segments: the 보스 정보 pick buttons, TerrainName (the read screen head, the editor's boss
    line) and 미래시 stay as they are until they are measured. Measure again if the pictures change. */
 .ig-meta .ig-terrain .game-icon.terrain-icon,
-.segments.is-plate .game-icon.terrain-icon:not(.is-xl) {
+.filter .segments.is-plate .game-icon.terrain-icon:not(.is-xl) {
   mask-position: center calc(50% - 1px);
 }
 
@@ -597,10 +597,6 @@
     font-size: 1.125rem;
   }
 
-  .read-band .ig-boss-name {
-    line-height: 1.15;
-  }
-
   .ig-diff {
     top: 0.1em;
   }
@@ -660,5 +656,10 @@
 @media (forced-colors: active) {
   .mine-link {
     border-color: CanvasText;
+  }
+
+  /* The pale type colors are for the card's dark art, which forced colors take away. */
+  .ig-type:is(.is-red, .is-amber, .is-blue, .is-purple, .is-green, .is-gray) {
+    color: CanvasText;
   }
 }

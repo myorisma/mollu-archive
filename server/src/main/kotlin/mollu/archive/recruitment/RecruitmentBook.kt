@@ -14,6 +14,26 @@ enum class BannerType(
     ENCORE("encore"),
 }
 
+/** `recruitment_periods.pool` (plan 3.1): a 리콜렉트 or 앙코르 run is its own period, apart from the usual one. */
+enum class RecruitmentPool(
+    override val code: String,
+) : CodeValue {
+    MAIN("main"),
+    RECOLLECT("recollect"),
+    ENCORE("encore"),
+    ;
+
+    companion object {
+        /** A 리콜렉트 or 앙코르 banner's own pool; every other type the usual one. */
+        fun of(type: BannerType): RecruitmentPool =
+            when (type) {
+                BannerType.RECOLLECT -> RECOLLECT
+                BannerType.ENCORE -> ENCORE
+                else -> MAIN
+            }
+    }
+}
+
 /** `recruitment_banners.stack_scope`: 통상 스택, 한정 스택 or none (glossary). */
 enum class StackScope(
     override val code: String,
@@ -357,7 +377,7 @@ class RecruitmentBook(
         val ownValues =
             record.ownChoice ||
                 record.entries.zip(kinds).any { (entry, kind) -> entry.ownTag != null && kind == StudentKind.PICKUP } ||
-                record.ownHalfFailures != null
+                (record.unnamed && record.ownHalfFailures != null)
         val reason =
             baseReason
                 ?: ManualReason.PICKUPS_BEYOND_BOUND.takeIf { derived == null }
@@ -383,20 +403,41 @@ class RecruitmentBook(
                     },
                 )
             }
+        // A manual record with named students counts its failures from its tags (design standard 94.3);
+        // a typed count stays only with the students unnamed, saved records included.
         val halfFailures =
-            if (mode ==
-                PitySource.AUTO
-            ) {
-                derived!!.halfFailures
-            } else {
-                record.ownHalfFailures ?: derivedHalfFailures ?: 0
+            when {
+                mode == PitySource.AUTO -> {
+                    derived!!.halfFailures
+                }
+
+                !record.unnamed -> {
+                    RecruitmentPity.countedHalfFailures(
+                        start,
+                        n,
+                        end,
+                        entries.filter { it.kind == StudentKind.PICKUP }.map { it.tag },
+                    )
+                }
+
+                else -> {
+                    record.ownHalfFailures ?: derivedHalfFailures ?: 0
+                }
             }
 
         val warnings = mutableListOf<RecruitmentWarning>()
         if (era == Era.STACKED && stacked && banner.star3Pickups == 1 && !record.unnamed && start != null &&
             end != null
         ) {
-            warnings += RecruitmentPity.warnings(start, n, end, k, kinds.count { it != StudentKind.PICKUP })
+            warnings +=
+                RecruitmentPity.warnings(
+                    start,
+                    n,
+                    end,
+                    k,
+                    kinds.count { it != StudentKind.PICKUP },
+                    halfFailures.takeIf { mode == PitySource.MANUAL },
+                )
         }
         if (stacked) warnings += acrossRecords(record, banner, era, start, end)
         return Evaluation(

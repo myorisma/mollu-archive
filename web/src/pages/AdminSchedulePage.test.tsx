@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import type {
   Baselines,
+  CouponNotice,
   ForecastItem,
   ScheduleList,
   ScheduleNotice,
@@ -28,7 +29,7 @@ import {
   setCsrfCookie,
 } from '../testing/fakeServer';
 import { item, sampleForecast } from '../testing/forecastFixtures';
-import { anchorOptions, withAnchor } from './AdminSchedulePage';
+import { anchorOptions, withAnchor, withTerrain } from './AdminSchedulePage';
 
 // The page's live region repeats the visible lines: queries look at the visible ones.
 configure({ defaultIgnore: 'script, style, .visually-hidden[aria-live]' });
@@ -96,6 +97,7 @@ function serve(routes: Record<string, Answer> = {}, list: () => ScheduleList = (
     'GET /api/v1/admin/schedule': () => Response.json(list()),
     'GET /api/v1/admin/schedule/baselines': () => Response.json(BASELINES),
     'GET /api/v1/admin/schedule/notices': () => Response.json([]),
+    'GET /api/v1/admin/coupons': () => Response.json({ notices: [] }),
     'GET /api/v1/admin/schedule/main-story-pictures': () =>
       Response.json([
         {
@@ -393,6 +395,8 @@ describe('AdminSchedulePage', () => {
         name: '다른 지역 그림도 보기',
       }) as HTMLInputElement;
       expect(check.checked).toBe(false);
+      // The site's drawn check box row (rules §9), not the browser's own box.
+      expect(check.parentElement?.classList.contains('check')).toBe(true);
       fireEvent.click(check);
       expect(names(group)).toEqual(['그림 없음', 'kr-p2-vol2-fake-c1', 'jp-p2-vol2-fake-c1 일본']);
     });
@@ -763,6 +767,12 @@ describe('AdminSchedulePage update notices', () => {
       // Japanese notices stay titles only on the home: no count.
       null,
     ]);
+    // The shared tag (direction.md 69): the server, 한국 info and 일본 warn, soft, size m, no glyph.
+    expect(rows.map((row) => row.querySelector('.plate-tag')?.className)).toEqual([
+      'plate-tag is-info is-soft is-m is-plain',
+      'plate-tag is-info is-soft is-m is-plain',
+      'plate-tag is-warn is-soft is-m is-plain',
+    ]);
   });
 
   it('says a stored address is taken, naming the stored notice', async () => {
@@ -821,27 +831,31 @@ describe('AdminSchedulePage update notices', () => {
     );
   });
 
-  it('keeps the 서버 radios focusable but off while a notice is sent, the button saying so', async () => {
-    let release: (answer: Response) => void = () => {};
+  it('picks the 서버 on the plate radio row, locked by aria-disabled while sending (51.4)', async () => {
+    let answer: (response: Response) => void = () => {};
     serve({
       'POST /api/v1/admin/schedule/notices': () =>
         new Promise<Response>((resolve) => {
-          release = resolve;
+          answer = resolve;
         }),
     });
     render(<App />);
     await within(await screen.findByRole('region', { name: '업데이트 소식' })).findByText(
       '등록한 업데이트 소식이 없습니다.',
     );
-    const radio = (name: string) =>
-      within(section()).getByRole('radio', { name }) as HTMLInputElement;
+    const servers = within(section()).getByRole('group', { name: '서버' });
+    expect(servers.querySelector('.segments.is-plate')).toBeTruthy();
+    const jp = within(servers).getByRole('radio', { name: '일본' }) as HTMLInputElement;
+    fireEvent.click(jp);
+    expect(jp.checked).toBe(true);
+
     fill('가');
-    expect([isOff(radio('한국')), isOff(radio('일본'))]).toEqual([false, false]);
     fireEvent.click(within(section()).getByRole('button', { name: '추가' }));
-    await waitFor(() => expect(isOff(radio('일본'))).toBe(true));
+    await waitFor(() => expect(jp.getAttribute('aria-disabled')).toBe('true'));
+    // The button says it is sending; both words stay in it (it keeps its width), only the shown
+    // one is announced.
     const sending = within(section()).getByRole('button', { name: '추가하는 중' });
     expect(isOff(sending)).toBe(true);
-    // Both words stay in the button (it keeps its width); only the shown one is announced.
     expect(
       [...sending.querySelectorAll('.notice-submit-words > span')].map((s) => [
         s.textContent,
@@ -851,12 +865,12 @@ describe('AdminSchedulePage update notices', () => {
       ['추가', 'true'],
       ['추가하는 중', null],
     ]);
-    expect([radio('한국').disabled, radio('일본').disabled]).toEqual([false, false]);
-    fireEvent.click(radio('일본'));
-    expect([radio('한국').checked, radio('일본').checked]).toEqual([true, false]);
-    release(Response.json({ ...STORED, id: 1 }, { status: 201 }));
+    const kr = within(servers).getByRole('radio', { name: '한국' }) as HTMLInputElement;
+    expect(kr.disabled).toBe(false);
+    fireEvent.click(kr);
+    expect(jp.checked).toBe(true);
+    answer(Response.json({ ...STORED, region: 'jp' }, { status: 201 }));
     expect(await within(section()).findByText('추가했습니다.')).toBeTruthy();
-    expect(isOff(radio('일본'))).toBe(false);
     const idle = within(section()).getByRole('button', { name: '추가' });
     expect(
       [...idle.querySelectorAll('.notice-submit-words > span')].map((s) =>
@@ -1078,5 +1092,252 @@ describe('the 전술 대회 anchor pick', () => {
     expect(screen.queryByRole('group', { name: '전술 대회 시즌 20 기준' })).toBeNull();
     fireEvent.click(button('미리보기'));
     await screen.findByRole('group', { name: '전술 대회 시즌 20 기준' });
+  });
+});
+
+// Spec 4.1 "전술 대회 terrain": an optional terrain per season, written into the draft.
+describe('the 전술 대회 terrain pick', () => {
+  const KR_URL = 'https://forum.nexon.com/bluearchive/board_view?board=1076&thread=1';
+  const season = (terrain?: string) => ({
+    kind: 'tactical_challenge',
+    startsAt: '2026-09-08T11:00+09:00',
+    season: 11,
+    mapKey: null,
+    ...(terrain ? { terrain } : {}),
+  });
+  const draft = (terrain?: string) =>
+    JSON.stringify({ sourceUrl: KR_URL, noticeDate: '2026-09-08', entries: [season(terrain)] });
+
+  it('writes the picked terrain into the season, or takes it out', () => {
+    expect(JSON.parse(withTerrain(draft(), 0, 'street') ?? '').entries[0].terrain).toBe('street');
+    expect(
+      JSON.parse(withTerrain(draft('street'), 0, undefined) ?? '').entries[0],
+    ).not.toHaveProperty('terrain');
+    expect(withTerrain(draft('indoor'), 0, 'indoor')).toBe(draft('indoor'));
+  });
+
+  it('previews the draft again with the picked terrain and shows it in the table', async () => {
+    const server = serve({
+      'POST /api/v1/admin/schedule/preview': (request) => {
+        const terrain = (request.body as { entries: { terrain?: string }[] }).entries[0].terrain;
+        return Response.json({
+          notice: {
+            sourceUrl: KR_URL,
+            noticeDate: '2026-09-08',
+            region: 'kr',
+            savedAt: null,
+            entries: [{ ...season(terrain), endsAt: null, afterMaintenance: false }],
+          },
+          names: NAMES,
+        });
+      },
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '확정 일정' });
+    fireEvent.change(draftField(), { target: { value: draft() } });
+    fireEvent.click(button('미리보기'));
+
+    const pick = await screen.findByRole('group', { name: '전술 대회 시즌 11 지형' });
+    const radios = within(pick).getAllByRole('radio') as HTMLInputElement[];
+    expect(radios.map((radio) => radio.labels?.[0]?.textContent)).toEqual([
+      '지형 없음',
+      '시가지',
+      '야외',
+      '실내',
+    ]);
+    expect(radios.map((radio) => radio.checked)).toEqual([true, false, false, false]);
+    fireEvent.click(within(pick).getByRole('radio', { name: '야외' }));
+    await waitFor(() =>
+      expect(
+        (
+          within(screen.getByRole('group', { name: '전술 대회 시즌 11 지형' })).getByRole('radio', {
+            name: '야외',
+          }) as HTMLInputElement
+        ).checked,
+      ).toBe(true),
+    );
+    const last = server.sent.filter((request) => request.url.endsWith('/preview')).at(-1);
+    expect(((last as Sent).body as { entries: { terrain?: string }[] }).entries[0].terrain).toBe(
+      'outdoor',
+    );
+    expect(screen.getByRole('table', { name: /미리보기/ }).textContent).toContain(
+      '시즌 11 · 맵 없음 · 야외',
+    );
+  });
+
+  // schedule-entry.md: the terrain is entered whenever the notice states it, map key or not.
+  it('shows the stored terrain on a season with a map key and sends a pick that matches it', async () => {
+    const mapped = (terrain?: string) => ({ ...season(terrain), mapKey: 'Street_02' });
+    const server = serve({
+      'POST /api/v1/admin/schedule/preview': (request) => {
+        const terrain = (request.body as { entries: { terrain?: string }[] }).entries[0].terrain;
+        return Response.json({
+          notice: {
+            sourceUrl: KR_URL,
+            noticeDate: '2026-09-08',
+            region: 'kr',
+            savedAt: null,
+            entries: [{ ...mapped(terrain), endsAt: null, afterMaintenance: false }],
+          },
+          names: NAMES,
+        });
+      },
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '확정 일정' });
+    fireEvent.change(draftField(), {
+      target: {
+        value: JSON.stringify({
+          sourceUrl: KR_URL,
+          noticeDate: '2026-09-08',
+          entries: [mapped()],
+        }),
+      },
+    });
+    fireEvent.click(button('미리보기'));
+
+    const pick = await screen.findByRole('group', { name: '전술 대회 시즌 11 지형' });
+    fireEvent.click(within(pick).getByRole('radio', { name: '시가지' }));
+    await waitFor(() => {
+      const radios = within(
+        screen.getByRole('group', { name: '전술 대회 시즌 11 지형' }),
+      ).getAllByRole('radio') as HTMLInputElement[];
+      expect(radios.map((radio) => radio.checked)).toEqual([false, true, false, false]);
+    });
+    const last = server.sent.filter((request) => request.url.endsWith('/preview')).at(-1);
+    expect(((last as Sent).body as { entries: { terrain?: string }[] }).entries[0]).toMatchObject({
+      mapKey: 'Street_02',
+      terrain: 'street',
+    });
+  });
+});
+
+describe('AdminSchedulePage 쿠폰', () => {
+  const COUPON_URL = 'https://forum.nexon.com/bluearchive/board_view?board=1039&thread=1';
+  const COUPON_NOTICE: CouponNotice = {
+    sourceUrl: COUPON_URL,
+    noticeDate: '2026-01-01',
+    savedAt: null,
+    coupons: [
+      {
+        code: 'FAKECODE1',
+        startsAt: '2026-01-02T11:00+09:00',
+        endsAt: '2026-01-31T23:59+09:00',
+        rewards: [
+          { item: 'pyroxene', amount: 300 },
+          { item: 'other', label: '활동 보고서', amount: 5 },
+        ],
+        pictureKey: 'coupons/picture/fake-1.webp',
+        pictureSourceUrl: 'https://example.com/fake-1.png',
+        pictureUrl: null,
+      },
+    ],
+  };
+  const COUPON_DRAFT = JSON.stringify({
+    sourceUrl: COUPON_URL,
+    noticeDate: '2026-01-01',
+    coupons: [],
+  });
+
+  const couponField = () =>
+    screen.getByRole('textbox', { name: '쿠폰 초안(JSON)' }) as HTMLTextAreaElement;
+
+  it('previews a coupon draft as a table, saves it with PUT and lists it with its address', async () => {
+    let saved = false;
+    const server = serve({
+      'GET /api/v1/admin/coupons': () =>
+        Response.json({
+          notices: saved ? [{ ...COUPON_NOTICE, savedAt: '2026-01-01T00:00:00Z' }] : [],
+        }),
+      'POST /api/v1/admin/coupons/preview': () => Response.json(COUPON_NOTICE),
+      'PUT /api/v1/admin/coupons': () => {
+        saved = true;
+        return Response.json({ notice: COUPON_NOTICE, replaced: 0 });
+      },
+    });
+    render(<App />);
+    expect(await screen.findByText('저장한 쿠폰이 없습니다.')).toBeTruthy();
+
+    fireEvent.change(couponField(), { target: { value: COUPON_DRAFT } });
+    fireEvent.click(button('쿠폰 미리보기'));
+    const table = await screen.findByRole('table', { name: /쿠폰 미리보기/ });
+    const cells = within(table)
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) =>
+        within(row)
+          .getAllByRole('cell')
+          .map((cell) => cell.textContent),
+      );
+    expect(cells).toEqual([
+      [
+        'FAKECODE1',
+        '청휘석 ×300, 활동 보고서 ×5',
+        '2026년 1월 2일 (금) 11:00 ~ 2026년 1월 31일 (토) 23:59',
+        'coupons/picture/fake-1.webp',
+      ],
+    ]);
+
+    fireEvent.click(button('쿠폰 저장'));
+    expect(await screen.findByText('저장했습니다. 새 공지의 쿠폰 1개입니다.')).toBeTruthy();
+    const put = server.sent.find((request) => request.method === 'PUT');
+    expect(put?.url).toContain('/api/v1/admin/coupons');
+    expect(put?.body).toEqual(JSON.parse(COUPON_DRAFT));
+    expect(put?.headers.get('X-XSRF-TOKEN')).toBe('schedule-token');
+    const list = await screen.findByRole('table', { name: /저장한 쿠폰/ });
+    expect(
+      within(list).getByRole('link', { name: new RegExp(COUPON_URL.replace(/[?]/g, '\\?')) }),
+    ).toBeTruthy();
+  });
+
+  it('says before a save that the notice address already has saved coupons', async () => {
+    serve({
+      'GET /api/v1/admin/coupons': () =>
+        Response.json({ notices: [{ ...COUPON_NOTICE, savedAt: '2026-01-01T00:00:00Z' }] }),
+      'POST /api/v1/admin/coupons/preview': () => Response.json(COUPON_NOTICE),
+    });
+    render(<App />);
+    await screen.findByRole('table', { name: /저장한 쿠폰/ });
+    fireEvent.change(couponField(), { target: { value: COUPON_DRAFT } });
+    fireEvent.click(button('쿠폰 미리보기'));
+    expect(
+      await screen.findByText(
+        '이 공지 주소로 저장한 쿠폰 1개가 있습니다. 저장하면 모두 이 초안으로 바뀝니다.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('shows a refused coupon draft with its fields, the taken code with its other notice', async () => {
+    serve({
+      'POST /api/v1/admin/coupons/preview': () =>
+        new Response(
+          JSON.stringify({
+            status: 400,
+            detail: 'The coupon draft breaks the rules.',
+            code: 'couponRejected',
+            errors: [
+              { reason: 'codeTaken', path: '/coupons/0/code', sourceUrl: URL_1 },
+              { reason: 'endRequired', path: '/coupons/1/endsAt' },
+            ],
+          }),
+          { status: 400, headers: { 'Content-Type': 'application/problem+json' } },
+        ),
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '확정 일정' });
+    fireEvent.change(couponField(), { target: { value: COUPON_DRAFT } });
+    fireEvent.click(button('쿠폰 미리보기'));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('쿠폰 초안에 수정할 곳이 있습니다.');
+    expect(
+      within(alert)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      `쿠폰 1 · code: 다른 공지에 이미 있는 쿠폰 코드입니다. (${URL_1})`,
+      '쿠폰 2 · endsAt: 이 종류는 종료 시각이 있어야 합니다.',
+    ]);
+    expect(screen.queryByRole('table', { name: /쿠폰 미리보기/ })).toBeNull();
   });
 });

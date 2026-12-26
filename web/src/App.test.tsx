@@ -17,6 +17,7 @@ const baseAnswers: Record<string, Answer> = {
   '/api/v1/bosses': () => Response.json({ bosses: [] }),
   '/api/v1/students': () => Response.json({ students: [] }),
   '/api/v1/seasons': () => Response.json({ seasons: [] }),
+  '/api/v1/coupons': () => Response.json([]),
 };
 
 /** Answers each address with a fresh Response, since a body can be read only once. */
@@ -44,13 +45,17 @@ describe('App', () => {
     stubFetch({});
     render(<App />);
 
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('몰루 아카이브');
-    // In the footer, and on the home as its guide (direction.md 5.7); never in the header.
+    // The home's h1 is for screen readers only and the content starts with 지금 진행 중 (user
+    // 2026-12-23: "캡쳐 영역: 모두 지워. 바로 컨텐츠 오도록 / 설명은 이미 푸터에 있어").
+    const title = screen.getByRole('heading', { level: 1 });
+    expect(title.textContent).toBe('몰루 아카이브');
+    expect(title.className).toContain('visually-hidden');
+    // In the footer only: never in the header, and no longer repeated on the home.
     expect(within(screen.getByRole('banner')).queryByText(/비공식 팬 사이트/)).toBeNull();
     expect(within(screen.getByRole('contentinfo')).getAllByText(/비공식 팬 사이트/)).toHaveLength(
       1,
     );
-    expect(within(screen.getByRole('main')).getAllByText(/비공식 팬 사이트/)).toHaveLength(1);
+    expect(within(screen.getByRole('main')).queryByText(/비공식 팬 사이트/)).toBeNull();
   });
 
   it('shows the logo as the home link, named by its label (direction.md 5.1)', () => {
@@ -79,7 +84,7 @@ describe('App', () => {
     const source = screen.getByRole('link', { name: 'SchaleDB' });
     expect(source.getAttribute('href')).toBe('https://schaledb.com/');
     expect(source.closest('li')?.textContent).toBe(
-      '학생·보스·시즌·일정 정보와 능력치 계산 수치, 학생 아이콘·상반신 이미지, 지형·타입 아이콘: SchaleDB',
+      '학생·보스·시즌·일정·이벤트 스테이지 정보와 이벤트 보너스 학생·이벤트 재화 이름, 능력치 계산 수치, 학생 아이콘·상반신 이미지, 지형·타입 아이콘: SchaleDB',
     );
     // On the references page, no longer in the footer.
     expect(screen.getByRole('main').contains(source)).toBe(true);
@@ -96,10 +101,9 @@ describe('App', () => {
       '/api/v1/home': () =>
         Response.json({
           birthdays: [],
-          updateNotes: [],
           updateNews: { kr: [], jp: [] },
           mainStory: { kr: null, jp: null },
-          tacticalChallengeNext: null,
+          campaigns: [],
         }),
     });
     render(<App />);
@@ -110,9 +114,6 @@ describe('App', () => {
 
     const main = screen.getByRole('main');
     await within(main).findByRole('region', { name: '전투 콘텐츠' });
-    expect(main.querySelector('p')?.textContent).toBe(
-      '몰루 아카이브는 <블루 아카이브>의 비공식 팬 사이트입니다. 넥슨 및 넥슨게임즈와 관련이 없고 상업적으로 운영하지 않습니다.',
-    );
     // The slots keep their place as "일정 없음"; the only links are the official ones (new tabs)
     // and the 몰루 아카이브 소식 panel's, to /news.
     expect(within(main).getAllByText('일정 없음')).toHaveLength(6);
@@ -159,7 +160,7 @@ describe('the tactic list', () => {
 const sidebar = () => document.querySelector('.frame-side') as HTMLElement;
 
 describe('the 총력전·대결전 screen', () => {
-  it('is a placeholder with its title and one line, for anyone', async () => {
+  it('is the built screen (beta, direction.md 88), with its title, for anyone', async () => {
     openAt('/raids');
     stubFetch({});
     render(<App />);
@@ -167,9 +168,7 @@ describe('the 총력전·대결전 screen', () => {
 
     const main = screen.getByRole('main');
     expect(within(main).getByRole('heading', { level: 1 }).textContent).toBe('시즌·보스 정보');
-    expect([...main.querySelectorAll('p')].map((line) => line.textContent)).toEqual([
-      '시즌 정보와 보스 스펙, 스킬을 볼 수 있는 화면을 준비하고 있습니다.',
-    ]);
+    expect(main.textContent).not.toContain('준비하고 있습니다');
     expect(document.title).toBe('시즌·보스 정보 · 몰루 아카이브');
     // Opened by its address: the focus stays where the browser put it.
     expect(document.activeElement).toBe(document.body);
@@ -209,11 +208,12 @@ describe('the menu items', () => {
     await within(sidebar()).findByRole('button', { name: '로그인' });
     const main = screen.getByRole('main');
 
-    // 학생부, then one 준비 중 page after another: the router keeps the component, the focus
-    // still moves.
+    // 학생부, 쿠폰, then one 준비 중 page after another: the router keeps the component, the
+    // focus still moves.
     for (const [name, path] of [
       ['학생부', '/students'],
-      ['쿠폰', '/coupons'],
+      // A beta item reads "{이름}, beta" (direction.md 86.3).
+      ['쿠폰, beta', '/coupons'],
       ['메인 스토리', '/stories/main'],
       ['택틱', '/tactics'],
       ['홈', '/'],
@@ -261,29 +261,28 @@ describe('the 준비 중 pages and the guards (spec 7)', () => {
   const MISSING = '없는 주소라 홈으로 왔어요';
   const LOGIN = '로그인하면 볼 수 있는 페이지예요';
 
-  it.each([
-    ['/stories/main', '메인 스토리'],
-    ['/stories/events', '이벤트 스토리'],
-    ['/coupons', '쿠폰'],
-  ])('opens %s as the 준비 중 page of %s, for anyone', async (path, label) => {
-    openAt(path);
-    stubFetch({});
-    render(<App />);
+  it.each([['/stories/main', '메인 스토리']])(
+    'opens %s as the 준비 중 page of %s, for anyone',
+    async (path, label) => {
+      openAt(path);
+      stubFetch({});
+      render(<App />);
 
-    const main = screen.getByRole('main');
-    expect((await within(main).findByRole('heading', { level: 1 })).textContent).toBe(label);
-    expect([...main.querySelectorAll('p')].map((line) => line.textContent)).toEqual([
-      '이 화면은 준비 중입니다.',
-    ]);
-    expect(document.title).toBe(`${label} · 몰루 아카이브`);
-  });
+      const main = screen.getByRole('main');
+      expect((await within(main).findByRole('heading', { level: 1 })).textContent).toBe(label);
+      expect([...main.querySelectorAll('p')].map((line) => line.textContent)).toEqual([
+        '이 화면은 준비 중입니다.',
+      ]);
+      expect(document.title).toBe(`${label} · 몰루 아카이브`);
+    },
+  );
 
   it("opens a member's 준비 중 page for a member, and sends a guest home with the login notice", async () => {
     openAt('/me/raids');
     stubFetch({ '/api/v1/me': () => Response.json(member()) });
     render(<App />);
     expect(
-      await screen.findByRole('heading', { level: 1, name: '내 총력전/대결전 기록' }),
+      await screen.findByRole('heading', { level: 1, name: '내 총·대결전 기록' }),
     ).toBeTruthy();
     cleanup();
 
@@ -315,6 +314,47 @@ describe('the 준비 중 pages and the guards (spec 7)', () => {
       expect(await screen.findByText(MISSING)).toBeTruthy();
       expect(window.location.pathname).toBe('/');
       expect(screen.queryByRole('heading', { name: '설정' })).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("serves the 보물찾기 시뮬레이터 per event with a preset (direction.md 92.2), the event's name under the h1", async () => {
+    openAt('/stories/events/861/treasure');
+    stubFetch({
+      '/api/v1/events/861': () =>
+        Response.json({ eventId: 861, name: '가짜 바다 이벤트', runs: [], currencies: [] }),
+    });
+    render(<App />);
+    const h1 = await screen.findByRole('heading', { level: 1, name: '보물찾기 시뮬레이터' });
+    expect(window.location.pathname).toBe('/stories/events/861/treasure');
+    expect(screen.queryByText(MISSING)).toBeNull();
+    await waitFor(() =>
+      expect(h1.closest('.tr-page')?.querySelector('.tr-event')?.textContent).toBe(
+        '가짜 바다 이벤트',
+      ),
+    );
+  });
+
+  it('sends the old 보물찾기 address on to the newest preset event, in place', async () => {
+    openAt('/stories/events/treasure');
+    stubFetch({ '/api/v1/events/861': () => new Response(null, { status: 500 }) });
+    const entries = window.history.length;
+    render(<App />);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: '보물찾기 시뮬레이터' }),
+    ).toBeTruthy();
+    expect(window.location.pathname).toBe('/stories/events/861/treasure');
+    // In place: no history entry is added for the old address.
+    expect(window.history.length).toBe(entries);
+  });
+
+  it('sends an event with no 보물찾기 preset home as an address not served', async () => {
+    for (const path of ['/stories/events/801/treasure', '/stories/events/abc/treasure']) {
+      openAt(path);
+      stubFetch({});
+      render(<App />);
+      expect(await screen.findByText(MISSING)).toBeTruthy();
+      expect(window.location.pathname).toBe('/');
       cleanup();
     }
   });
@@ -561,7 +601,7 @@ describe('App by address', () => {
 
   it('shows the terms and the privacy policy with their header lines, and no email address', () => {
     for (const [path, h2, lines] of [
-      ['/terms', '6. 권리 침해 신고', ['작성일: 2026년 12월 19일', '운영자: Myorisma']],
+      ['/terms', '6. 권리 침해 신고', ['작성일: 2026년 12월 23일', '운영자: Myorisma']],
       ['/privacy', '보관과 삭제', ['작성일: 2026년 12월 19일', '개인정보처리자: 운영자 Myorisma']],
     ] as const) {
       openAt(path);
@@ -625,7 +665,18 @@ describe('App by address', () => {
     expect(
       within(page).getByRole('link', { name: '폰트 라이선스' }).querySelector('svg'),
     ).toBeNull();
-    expect(within(page).getAllByRole('listitem')).toHaveLength(4);
+    // The X and YouTube marks' notice (direction.md 74.3), ours too: no external-link icon.
+    expect(
+      within(page).getByRole('link', { name: 'X·유튜브 마크 안내' }).getAttribute('href'),
+    ).toBe('/licenses/brand-marks.txt');
+    // Another is the recruitment guide, built on the official notice and video (plan 2026-12-22 9).
+    expect(within(page).getAllByRole('listitem')).toHaveLength(7);
+    // The 보물찾기 presets' board values (spec 11.2): the site, linked to its repository.
+    const treasure = within(page).getByRole('link', { name: 'alphaorderly/blueaka_game' });
+    expect(treasure.getAttribute('href')).toBe('https://github.com/alphaorderly/blueaka_game');
+    expect(treasure.closest('li')?.textContent).toBe(
+      '보물찾기 판 구성 값: treasure.alphaorderly.com (alphaorderly/blueaka_game)',
+    );
     // The stat calculator's sources (Step 12 plan A5): 몰루로그's code and the 능력 개방 rate.
     const mollulog = within(page).getByRole('link', { name: '몰루로그' });
     expect(mollulog.getAttribute('href')).toBe('https://github.com/dtrippers/mollulog');

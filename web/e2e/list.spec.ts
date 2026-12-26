@@ -123,7 +123,9 @@ test('writing starts from the 작성 of the list, for a member only; the home is
   await page.goto('/');
   const home = page.getByRole('main');
   await expect(home.getByRole('heading', { level: 1 })).toHaveText('몰루 아카이브');
-  await expect(home.getByText(/비공식 팬 사이트입니다/)).toBeVisible();
+  // The content starts with 지금 진행 중; the notice is the footer's alone (direction.md 79.1).
+  await expect(home.locator('.home-ongoing-head')).toBeVisible();
+  await expect(page.getByRole('contentinfo').getByText(/비공식 팬 사이트입니다/)).toBeVisible();
   await expect(page.getByRole('region', { name: '최근 공개 택틱' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: '택틱 쓰기' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: '새 택틱' })).toHaveCount(0);
@@ -636,6 +638,34 @@ test('every filter control is 44px, and each toggle group is one row on a phone'
   }
 });
 
+// The 1px edge stays inside the chips (C7): a picked student is 44px, 52px with the star group's
+// two lines (40.7), and a folded condition 36px, in both themes. The chips on one line at 1280,
+// the condition chips under the phone's fold.
+test('the picked student chip is 44px (52 with stars) and the condition chip 36px (C7)', async ({
+  page,
+}) => {
+  for (const [width, selector, height] of [
+    [1280, '.picked:has(.star-pick)', 52],
+    [1280, '.picked:not(:has(.star-pick))', 44],
+    [390, '.cond', 36],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/tactics?include=20001&exclude=20002&minParties=2');
+    await waitFilterReady(page);
+    const chip = page.locator(selector).first();
+    await expect(chip).toBeVisible();
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate(
+        (theme) => document.documentElement.setAttribute('data-theme', theme),
+        theme,
+      );
+      expect
+        .soft((await chip.boundingBox())?.height, `${width} ${theme} ${selector}`)
+        .toBeCloseTo(height, 2);
+    }
+  }
+});
+
 // The panel's "택틱 조건" heading is hidden and found even with the phone's fold closed; its reset
 // is a quiet button at the end of the 상세 조건 row, drawn only while a condition is set (49).
 test('the filter reset sits on the detail row, only with a condition, at 1280 and 390', async ({
@@ -786,7 +816,7 @@ test('the home, the 총력전·대결전 screen, the list and the liked filter f
       await each.setViewportSize({ width, height: 900 });
 
       await each.goto('/');
-      await expect(each.locator('.home-notice')).toBeVisible();
+      await expect(each.locator('.home-ongoing-head')).toBeVisible();
       await expectFits(each, width, `the home, ${at}`);
       await shot(each, `${theme}-home-${width}`);
 

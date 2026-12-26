@@ -21,6 +21,9 @@ it('lays the game pattern over the 필터 및 정렬 openers, as on every ig-sub
     view: 'cards',
     setView: () => {},
     openImport: () => true,
+    groups: null,
+    count: 0,
+    reset: () => {},
   };
   render(
     <IconsGiven icons={icons}>

@@ -1,0 +1,307 @@
+import { describe, expect, it } from 'vitest';
+import type { EventItem, ForecastItem } from './api';
+import {
+  bonusLabel,
+  bonusRows,
+  bonusStudents,
+  currencyTitle,
+  drawnCurrencies,
+  eventCards,
+  eventTitle,
+  fullPeriodLabel,
+  stageNumberName,
+} from './events';
+
+// 이벤트 스토리's rules (direction.md 90.1–90.3, 90.5), on made-up events.
+
+const NOW = new Date('2026-12-10T03:00:00Z');
+
+function event(
+  eventId: number,
+  runs: EventItem['runs'],
+  name = `가짜 이벤트 ${eventId}`,
+): EventItem {
+  return { eventId, name, runs };
+}
+
+const span = (startsAt: string, endsAt: string | null = null) => ({ startsAt, endsAt });
+
+function forecastEvent(eventId: number, startsAt: string, jpStartsAt: string): ForecastItem {
+  return {
+    kind: 'event',
+    state: 'forecast',
+    group: 'upcoming',
+    startsAt,
+    endsAt: '2027-01-21T02:00:00Z',
+    jpStartsAt,
+    event: { eventId, runType: 'first', name: null },
+    afterMaintenance: false,
+    late: false,
+    pickups: [],
+    students: [],
+    timeAttacks: [],
+    welfareStudents: [],
+  };
+}
+
+describe('eventCards (90.1)', () => {
+  const ids = (list: { event: EventItem }[]) => list.map((card) => card.event.eventId);
+
+  it('gives each event one card, in the first section that fits', () => {
+    const events = [
+      // A first run open now: 진행 중.
+      event(1, [
+        { runType: 'first', global: span('2026-12-03T02:00:00Z', '2026-12-17T02:00:00Z') },
+      ]),
+      // A past first run and a coming rerun: one card, in 예정.
+      event(2, [
+        { runType: 'first', global: span('2025-06-01T02:00:00Z', '2025-06-15T02:00:00Z') },
+        { runType: 'rerun', global: span('2026-12-24T02:00:00Z', '2027-01-07T02:00:00Z') },
+      ]),
+      // A past first run and a rerun open now: one card, in 진행 중.
+      event(3, [
+        { runType: 'first', global: span('2025-01-01T02:00:00Z', '2025-01-15T02:00:00Z') },
+        { runType: 'rerun', global: span('2026-12-01T02:00:00Z', '2026-12-15T02:00:00Z') },
+      ]),
+      // Not yet in Korea: 예정.
+      event(4, [{ runType: 'first', global: null, jp: span('2026-10-01T02:00:00Z') }]),
+      // Two past runs: one card, in 지난 이벤트.
+      event(5, [
+        { runType: 'first', global: span('2024-01-01T02:00:00Z', '2024-01-15T02:00:00Z') },
+        { runType: 'rerun', global: span('2025-03-01T02:00:00Z', '2025-03-15T02:00:00Z') },
+      ]),
+      // Neither period: left out.
+      event(6, [{ runType: 'first', global: null, jp: null }]),
+    ];
+    const cards = eventCards(events, [], NOW);
+    expect(ids(cards.now)).toEqual([1, 3]);
+    expect(ids(cards.soon)).toEqual([2, 4]);
+    expect(ids(cards.past)).toEqual([5]);
+  });
+
+  it('puts each section newest first, by the run that put the card there', () => {
+    const events = [
+      // 예정 by the Korean start, else the predicted Korean start, else the Japan start.
+      event(11, [{ runType: 'first', global: span('2027-02-01T02:00:00Z') }]),
+      event(12, [{ runType: 'first', global: null, jp: span('2026-10-01T02:00:00Z') }]),
+      event(13, [{ runType: 'first', global: null, jp: span('2026-11-01T02:00:00Z') }]),
+      // 지난 이벤트 by the latest first run or rerun: the 2025-09 rerun beats event 15's 2025-06.
+      event(14, [
+        { runType: 'first', global: span('2024-01-01T02:00:00Z', '2024-01-15T02:00:00Z') },
+        { runType: 'rerun', global: span('2025-09-01T02:00:00Z', '2025-09-15T02:00:00Z') },
+      ]),
+      event(15, [
+        { runType: 'first', global: span('2025-06-01T02:00:00Z', '2025-06-15T02:00:00Z') },
+      ]),
+    ];
+    // Event 12's predicted Korean start, 2027-03-01, is later than event 11's Korean one.
+    const forecast = [forecastEvent(12, '2027-03-01T02:00:00Z', '2026-10-01T02:00:00Z')];
+    const cards = eventCards(events, forecast, NOW);
+    expect(ids(cards.soon)).toEqual([12, 11, 13]);
+    expect(ids(cards.past)).toEqual([14, 15]);
+    // Without the 미래시, event 12 sorts by its Japan start.
+    expect(ids(eventCards(events, [], NOW).soon)).toEqual([11, 13, 12]);
+  });
+
+  it('puts a permanently open event in 지난 이벤트 with 상시 개방, by its last run, not the opening', () => {
+    const events = [
+      event(21, [
+        { runType: 'first', global: span('2024-05-01T02:00:00Z', '2024-05-15T02:00:00Z') },
+        { runType: 'permanent', global: span('2026-11-01T02:00:00Z') },
+      ]),
+      event(22, [
+        { runType: 'first', global: span('2025-05-01T02:00:00Z', '2025-05-15T02:00:00Z') },
+      ]),
+    ];
+    const cards = eventCards(events, [], NOW);
+    expect(cards.now).toEqual([]);
+    expect(ids(cards.past)).toEqual([22, 21]);
+    expect(cards.past.map((card) => card.tag)).toEqual([null, 'permanent']);
+  });
+
+  it('tags 상시 개방 on a 진행 중 card whose permanent run is open', () => {
+    const events = [
+      event(41, [
+        { runType: 'rerun', global: span('2026-12-01T02:00:00Z', '2026-12-15T02:00:00Z') },
+        { runType: 'permanent', global: span('2026-11-01T02:00:00Z') },
+      ]),
+    ];
+    const cards = eventCards(events, [], NOW);
+    expect(ids(cards.now)).toEqual([41]);
+    expect(cards.now[0]?.tag).toBe('permanent');
+  });
+
+  it('dates a permanent-only event by its opening: past in 지난 이벤트, ahead in 예정', () => {
+    const events = [
+      event(51, [{ runType: 'permanent', global: span('2025-01-01T02:00:00Z') }]),
+      event(52, [{ runType: 'permanent', global: span('2027-01-01T02:00:00Z') }]),
+      // A Korean start that does not parse is left out.
+      event(53, [{ runType: 'permanent', global: span('not a date') }]),
+    ];
+    const cards = eventCards(events, [], NOW);
+    expect(ids(cards.past)).toEqual([51]);
+    expect(cards.past[0]?.tag).toBe('permanent');
+    expect(ids(cards.soon)).toEqual([52]);
+    expect(cards.soon[0]?.tag).toBe('soon');
+    expect(cards.now).toEqual([]);
+  });
+
+  it('puts an event in 예정 when its rerun has run only in Japan after a past Korean run', () => {
+    const events = [
+      event(61, [
+        { runType: 'first', global: span('2025-01-01T02:00:00Z', '2025-01-15T02:00:00Z') },
+        { runType: 'rerun', global: null, jp: span('2026-11-01T02:00:00Z') },
+      ]),
+    ];
+    const cards = eventCards(events, [], NOW);
+    expect(ids(cards.soon)).toEqual([61]);
+    expect(cards.past).toEqual([]);
+  });
+
+  it('tags 예정 on every 예정 card, over 상시 개방, and nothing else', () => {
+    const events = [
+      event(31, [
+        { runType: 'first', global: span('2024-05-01T02:00:00Z', '2024-05-15T02:00:00Z') },
+        { runType: 'permanent', global: span('2026-11-01T02:00:00Z') },
+        { runType: 'rerun', global: span('2027-01-01T02:00:00Z', '2027-01-15T02:00:00Z') },
+      ]),
+      event(32, [{ runType: 'first', global: null, jp: span('2026-10-01T02:00:00Z') }]),
+      event(33, [
+        { runType: 'rerun', global: span('2026-12-01T02:00:00Z', '2026-12-15T02:00:00Z') },
+      ]),
+      // A permanent opening that has ended: no tag.
+      event(34, [
+        { runType: 'first', global: span('2024-05-01T02:00:00Z', '2024-05-15T02:00:00Z') },
+        { runType: 'permanent', global: span('2025-01-01T02:00:00Z', '2025-06-01T02:00:00Z') },
+      ]),
+    ];
+    const cards = eventCards(events, [], NOW);
+    expect(cards.soon.map((card) => card.tag)).toEqual(['soon', 'soon']);
+    expect(cards.now.map((card) => card.tag)).toEqual([null]);
+    expect(cards.past.map((card) => card.tag)).toEqual([null]);
+  });
+});
+
+describe('the words', () => {
+  it('writes the periods of the event page (90.2)', () => {
+    expect(fullPeriodLabel(span('2024-03-05T02:00:00Z', '2024-03-19T02:00:00Z'))).toBe(
+      '2024년 3월 5일 ~ 3월 19일',
+    );
+  });
+
+  it('writes the bonus as whole % or one decimal digit (90.3)', () => {
+    expect(bonusLabel(2000)).toBe('+20%');
+    expect(bonusLabel(1250)).toBe('+12.5%');
+    expect(bonusLabel(1504)).toBe('+15%');
+  });
+
+  it('names a currency by its name, else "재화 n" (90.5), and an event without a name', () => {
+    expect(currencyTitle({ name: '가짜 재화', order: 2 })).toBe('가짜 재화');
+    expect(currencyTitle({ name: null, order: 2 })).toBe('재화 2');
+    expect(eventTitle({ eventId: 7, name: null })).toBe('이벤트 7');
+  });
+});
+
+describe('the bonus lists (90.3)', () => {
+  it('sorts by bonus high to low, then by name, and names an unknown student by ID', () => {
+    const students = bonusStudents(
+      {
+        students: [
+          { studentId: 1, bonusBp: 1000 },
+          { studentId: 2, bonusBp: 2000 },
+          { studentId: 3, bonusBp: 1000 },
+          { studentId: 9, bonusBp: 500 },
+        ],
+      },
+      [
+        { id: 1, name: '하나' },
+        { id: 2, name: '두리' },
+        { id: 3, name: '가람', imageUrl: '/face/3.webp' },
+      ],
+    );
+    expect(students.map((each) => each.name)).toEqual(['두리', '가람', '하나', '학생 9']);
+    expect(students[1]?.imageUrl).toBe('/face/3.webp');
+  });
+
+  it('draws only currencies with students, in item ID order', () => {
+    const currency = (itemId: number, order: number, count: number) => ({
+      itemId,
+      order,
+      name: null,
+      region: 'jp' as const,
+      list: 'first' as const,
+      students: Array.from({ length: count }, (_, index) => ({ studentId: index, bonusBp: 100 })),
+    });
+    expect(
+      drawnCurrencies([currency(30, 3, 1), currency(10, 1, 2), currency(20, 2, 0)]).map(
+        (each) => each.itemId,
+      ),
+    ).toEqual([10, 30]);
+  });
+});
+
+describe('owned first (90.3, from 2026-12-24)', () => {
+  // Already in the page's order: bonus high to low, then by name.
+  const list = bonusStudents(
+    {
+      students: [
+        { studentId: 1, bonusBp: 2000 },
+        { studentId: 2, bonusBp: 1500 },
+        { studentId: 3, bonusBp: 1500 },
+        { studentId: 4, bonusBp: 1000 },
+      ],
+    },
+    [
+      { id: 1, name: '가람' },
+      { id: 2, name: '나래' },
+      { id: 3, name: '다솜' },
+      { id: 4, name: '라온' },
+    ],
+  );
+  const view = (rows: ReturnType<typeof bonusRows>) =>
+    rows.map((row) => `${row.breakBefore ? '| ' : ''}${row.name}${row.missing ? ' 미보유' : ''}`);
+
+  it('puts the owned first, each run by bonus then name, with the break before the first not owned', () => {
+    expect(
+      view(
+        bonusRows(
+          list,
+          new Map([
+            [4, {}],
+            [3, {}],
+          ]),
+        ),
+      ),
+    ).toEqual(['다솜', '라온', '| 가람 미보유', '나래 미보유']);
+  });
+
+  it('draws no break when every student is owned or none is', () => {
+    expect(view(bonusRows(list, new Map([1, 2, 3, 4].map((id) => [id, {}]))))).toEqual([
+      '가람',
+      '나래',
+      '다솜',
+      '라온',
+    ]);
+    expect(view(bonusRows(list, new Map([[99, {}]])))).toEqual([
+      '가람 미보유',
+      '나래 미보유',
+      '다솜 미보유',
+      '라온 미보유',
+    ]);
+  });
+
+  it('keeps everyone in colour, by bonus only, for a guest and for an empty 내 학생', () => {
+    const plain = ['가람', '나래', '다솜', '라온'];
+    expect(view(bonusRows(list, null))).toEqual(plain);
+    expect(view(bonusRows(list, new Map()))).toEqual(plain);
+  });
+});
+
+describe('stageNumberName (spec 11.1, 90.8)', () => {
+  it('uses the kind word for an Ex stage and 「필드 n」 for a field stage', () => {
+    expect(stageNumberName({ kind: 'challenge', mark: 'ex', number: 4 })).toBe('챌린지 Ex');
+    expect(stageNumberName({ kind: 'quest', mark: 'ex', number: 13 })).toBe('퀘스트 Ex');
+    expect(stageNumberName({ kind: 'challenge', mark: 'field', number: 2 })).toBe('필드 2');
+    expect(stageNumberName({ kind: 'quest', mark: null, number: 3 })).toBe('퀘스트 3');
+  });
+});

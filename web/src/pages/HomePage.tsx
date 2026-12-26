@@ -3,7 +3,6 @@ import { useLocation, useNavigate, useNavigationType } from 'react-router';
 import { useAccount } from '../account';
 import { type ForecastItem, fetchForecast, fetchHome, type Home } from '../api';
 import { LoginButton } from '../components/Guards';
-import { UNOFFICIAL_NOTICE } from '../components/SiteNotices';
 import { asOfLabel, maintenanceLine } from '../forecast';
 import {
   HOME_NOTICES,
@@ -16,20 +15,21 @@ import { useArrivalFocus } from '../useArrivalFocus';
 import { HomeBirthdays, HomeLinks, HomeMainStory, HomeNews, HomeUpdates } from './HomeMonth';
 import {
   HomeBattle,
+  HomeCampaigns,
   HomeHeroes,
   HomePickups,
   HomeTactical,
   MaintenanceNote,
-  maintenanceSource,
 } from './HomeOngoing';
 
 /**
- * `/` (direction.md 5.7 "홈", 50, 62, spec 7): the title, the unofficial fan site notice in the
- * footer's words, then 지금 진행 중: the maintenance line and the event hero (62.2), then the panels in
- * the order of 71.1: 픽업 학생; the battle row (전투 콘텐츠 and 전술 대회 left, 메인 스토리, 몰루
- * 아카이브 소식 and 업데이트 소식 right, both columns ending together, 71.2); the bottom row (이번 달
- * 생일 as wide as its cards, 공식 링크 the rest, 71.3). The open items come from `GET /forecast`, 소식 from the
- * bundled files, the rest from `GET /home`. 캠페인 waits for its schedule kind and is not drawn yet.
+ * `/` (direction.md 5.7 "홈", 50, 62, spec 7): a hidden h1, then 지금 진행 중 (the visible title
+ * and the notice left on 2026-12-23; the notice stays in the footer): the maintenance line and the
+ * event hero (62.2), then the panels in the order of 71.1: 픽업 학생; the battle row (전투 콘텐츠
+ * and 전술 대회 left, 메인 스토리, 몰루 아카이브 소식 and 업데이트 소식 right, 71.2); the bottom
+ * row (이번 달 생일 left, 공식 링크 right, on the battle row's two columns, 71.3). The open items
+ * come from `GET /forecast`, 소식 from the bundled files, the rest from `GET /home`. 캠페인 waits
+ * for its schedule kind and is not drawn yet.
  * Writing starts from the tactic list's "작성" (direction.md 5.9), not here.
  *
  * An address the site does not serve comes here with one of two notices in its history entry
@@ -120,13 +120,15 @@ export function HomePage() {
           {shown === 'login' && <LoginButton back={back ?? undefined} />}
         </div>
       )}
-      <h1 ref={heading} tabIndex={-1} className="home-title">
+      {/* For screen readers only: the content starts with 지금 진행 중, and the unofficial fan site
+          notice is the footer's (user 2026-12-23). */}
+      <h1 ref={heading} tabIndex={-1} className="home-title visually-hidden">
         몰루 아카이브
       </h1>
-      <p className="home-notice">{UNOFFICIAL_NOTICE}</p>
       {(home !== null || forecast !== null) && (
         <HomeBody
           home={home === 'failed' ? null : home}
+          homeLoading={home === null}
           items={forecast === 'failed' ? null : forecast}
           failed={forecast === 'failed'}
           now={new Date()}
@@ -143,11 +145,14 @@ export function HomePage() {
  */
 function HomeBody({
   home,
+  homeLoading,
   items,
   failed,
   now,
 }: {
   home: Home | null;
+  /** `GET /home` has not answered yet (a failed one is not loading). */
+  homeLoading: boolean;
   items: ForecastItem[] | null;
   failed: boolean;
   now: Date;
@@ -165,12 +170,7 @@ function HomeBody({
             진행 중인 일정을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.
           </p>
         )}
-        {maintenance && (
-          <MaintenanceNote
-            line={maintenance}
-            source={maintenanceSource(home?.updateNotes ?? [], maintenance)}
-          />
-        )}
+        {maintenance && <MaintenanceNote line={maintenance} />}
         {items && <HomeHeroes items={items} now={now} />}
       </section>
       <div className="home-grid">
@@ -179,7 +179,13 @@ function HomeBody({
           {items && (
             <div className="home-left">
               <HomeBattle items={items} now={now} />
-              <HomeTactical items={items} predicted={home?.tacticalChallengeNext} now={now} />
+              {/* 전술 대회 and 캠페인 side by side (design 81.1); 캠페인 needs `GET /home`. */}
+              <div className="home-tac-row">
+                <HomeTactical items={items} now={now} />
+                {(home || homeLoading) && (
+                  <HomeCampaigns campaigns={home?.campaigns ?? null} now={now} />
+                )}
+              </div>
             </div>
           )}
           {/* 몰루 아카이브 소식 is bundled: it stays when `GET /home` fails. */}
@@ -189,9 +195,9 @@ function HomeBody({
             {home && <HomeUpdates news={home.updateNews} now={now} />}
           </div>
         </div>
-        <div className="home-bottom-row">
+        <div className="home-bottom-row" aria-busy={homeLoading || undefined}>
           {home && <HomeBirthdays birthdays={home.birthdays} now={now} />}
-          <HomeLinks />
+          <HomeLinks marks={home?.officialMarks} />
         </div>
       </div>
     </>

@@ -48,7 +48,7 @@ data class CheckedNotice(
  * - The notice: the address prefix of its region (`kr` the Korean forum, `jp` the Japanese news
  *   page), its date, one to [MAX_ENTRIES] entries.
  * - A `jp` entry only of the kinds SchaleDB has no Japan date for: main story, time attack, multi
- *   floor raid, pickup; and 전술 대회, which alone may carry an `anchor`.
+ *   floor raid, pickup, 리콜렉트·앙코르 (plan 4.8); and 전술 대회, which alone may carry an `anchor`.
  * - Times in Korean time (`+09:00`), the end after the start; only a main story chapter, an event
  *   made permanent, a 전술 대회 season and the other kind may have no end.
  * - Students, bosses and events that exist; a boss that has that content.
@@ -191,10 +191,18 @@ class ScheduleDraftCheck(
                 }
             }
 
+            is ScheduleEntryInput.Recollect -> {
+                checkStudents(entry.studentIds, "$at/studentIds", known, refuse)
+            }
+
             is ScheduleEntryInput.TacticalChallenge -> {
                 if (entry.season <= 0) refuse(ScheduleReason.INVALID_VALUE, "$at/season")
                 if (entry.mapKey != null && entry.mapKey !in TacticalChallengeDetails.MAP_KEYS) {
                     refuse(ScheduleReason.INVALID_VALUE, "$at/mapKey")
+                } else if (entry.mapKey != null && entry.terrain != null &&
+                    entry.terrain != TacticalChallengeDetails.terrainOf(entry.mapKey)
+                ) {
+                    refuse(ScheduleReason.INVALID_VALUE, "$at/terrain")
                 }
                 val anchor = entry.anchor
                 when {
@@ -221,6 +229,17 @@ class ScheduleDraftCheck(
 
             // The period is the whole window; its end is required by [mayHaveNoEnd].
             is ScheduleEntryInput.Maintenance -> {}
+
+            is ScheduleEntryInput.Campaign -> {
+                if (entry.areas.isEmpty()) refuse(ScheduleReason.INVALID_VALUE, "$at/areas")
+                val seen = mutableSetOf<CampaignArea>()
+                entry.areas.forEachIndexed { i, area ->
+                    if (!seen.add(area)) refuse(ScheduleReason.DUPLICATE_ID, "$at/areas/$i")
+                }
+                if (entry.multiplier !in CampaignDetails.MULTIPLIERS) {
+                    refuse(ScheduleReason.NUMBER_OUT_OF_RANGE, "$at/multiplier")
+                }
+            }
 
             is ScheduleEntryInput.Other -> {
                 val label = entry.label
@@ -365,12 +384,20 @@ class ScheduleDraftCheck(
                 PickupDetails(entry.studentIds, entry.runType, entry.eventBound)
             }
 
+            is ScheduleEntryInput.Recollect -> {
+                RecollectDetails(entry.mode, entry.studentIds)
+            }
+
             is ScheduleEntryInput.TacticalChallenge -> {
-                TacticalChallengeDetails(entry.season, entry.mapKey, entry.anchor)
+                TacticalChallengeDetails(entry.season, entry.mapKey, entry.anchor, entry.terrain)
             }
 
             is ScheduleEntryInput.Maintenance -> {
                 MaintenanceDetails
+            }
+
+            is ScheduleEntryInput.Campaign -> {
+                CampaignDetails(entry.areas, entry.multiplier)
             }
 
             is ScheduleEntryInput.Other -> {
@@ -400,6 +427,7 @@ class ScheduleDraftCheck(
         val studentIds =
             (
                 entries.filterIsInstance<ScheduleEntryInput.Pickup>().flatMap { it.studentIds } +
+                    entries.filterIsInstance<ScheduleEntryInput.Recollect>().flatMap { it.studentIds } +
                     anchors.flatMap { it.pickupStudents.orEmpty() }
             ).toSet()
         val bossKeys =
@@ -524,7 +552,8 @@ class ScheduleDraftCheck(
             )
 
         /**
-         * The kinds a `jp` entry may have: those SchaleDB has no Japan date for (plan 4.4, 5), and
+         * The kinds a `jp` entry may have: those SchaleDB has no Japan date for (plan 4.4, 5; 리콜렉트
+         * and 앙코르, 4.8), and
          * 전술 대회, the basis of the Korean next-season prediction (plan 2026-12-22 3.1).
          */
         val JP_KINDS: Set<ScheduleKind> =
@@ -533,6 +562,7 @@ class ScheduleDraftCheck(
                 ScheduleKind.TIME_ATTACK,
                 ScheduleKind.MULTI_FLOOR_RAID,
                 ScheduleKind.PICKUP,
+                ScheduleKind.RECOLLECT,
                 ScheduleKind.TACTICAL_CHALLENGE,
             )
 

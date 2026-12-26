@@ -137,6 +137,28 @@ class AdminRecruitmentApiTest : TacticDbTest() {
     }
 
     @Test
+    fun `a 리콜렉트 banner gets its own period, and a type change moves it to the pool of its new type`() {
+        idOf(body("$STRIKER_9001"))
+        val recollect = idOf(body("$STRIKER_10001", type = "recollect", source = "https://example.com/notice/2"))
+
+        fun periodOf(id: Long) = dsl.fetchValue(RECRUITMENT_BANNERS.PERIOD_ID, RECRUITMENT_BANNERS.ID.eq(id))!!
+
+        fun poolOf(id: Long) = dsl.fetchValue(RECRUITMENT_PERIODS.POOL, RECRUITMENT_PERIODS.ID.eq(periodOf(id)))
+        assertEquals(2, dsl.fetchCount(RECRUITMENT_PERIODS))
+        assertEquals("recollect", poolOf(recollect))
+
+        correct(recollect, body("$STRIKER_10001", source = "https://example.com/notice/2"))
+            .andExpect { status { isOk() } }
+        assertEquals("main", poolOf(recollect))
+        assertEquals(1, dsl.fetchCount(RECRUITMENT_PERIODS))
+
+        correct(recollect, body("$STRIKER_10001", type = "encore", source = "https://example.com/notice/2"))
+            .andExpect { status { isOk() } }
+        assertEquals("encore", poolOf(recollect))
+        assertEquals(2, dsl.fetchCount(RECRUITMENT_PERIODS))
+    }
+
+    @Test
     fun `a correction recalculates the stored records of the members it can move`() {
         val earlier = idOf(body("$STRIKER_9001"))
         val later =

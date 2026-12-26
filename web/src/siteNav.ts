@@ -10,6 +10,8 @@ export type SiteNavItem = {
   label: string;
   /** Other paths that mark this item as the current page (the list's 작성 goes to /tactics/new). */
   alsoCurrentOn?: readonly string[];
+  /** Every path under [href] marks this item too (`/raids/{key}`, direction.md 88.3). */
+  currentBelow?: true;
   /**
    * The item's 20px line drawing (the menu's tiles and rows, and the rail's icons): path data
    * in a 20×20 box, drawn by us. Items of a named group have none.
@@ -20,6 +22,11 @@ export type SiteNavItem = {
    * 총력전·대결전). An item with a built screen has none.
    */
   comingSoon?: string | true;
+  /**
+   * The screen is built but in beta: the menu shows a Beta tag after the name (direction.md 86.3).
+   * The PR that builds an item's screen sets it; read as "{name}, beta".
+   */
+  beta?: true;
 };
 
 /** Who sees a group: everyone, members (admins too), or admins only. */
@@ -61,7 +68,10 @@ export const SITE_NAV: readonly SiteNavGroup[] = [
         label: '시즌·보스 정보',
         // A shield with a line across.
         icon: 'M10 2.5l6 2.5v4.5c0 4-2.6 6.6-6 8-3.4-1.4-6-4-6-8V5z M4.5 9.5h11',
-        comingSoon: '시즌 정보와 보스 스펙, 스킬을 볼 수 있는 화면을 준비하고 있습니다.',
+        // Every boss page /raids/{key} too (direction.md 88.3).
+        currentBelow: true,
+        // Built in beta (direction.md 86.3, 88).
+        beta: true,
       },
       {
         href: '/tactics',
@@ -88,14 +98,15 @@ export const SITE_NAV: readonly SiteNavGroup[] = [
         label: '이벤트 스토리',
         // A flag.
         icon: 'M5 17.5V3 M5 3.5h10l-2.5 3.5L15 10.5H5',
-        comingSoon: true,
+        beta: true,
       },
       {
         href: '/coupons',
         label: '쿠폰',
         // A ticket with a notch.
         icon: 'M2.5 6h15v2.5a1.5 1.5 0 0 0 0 3V14h-15v-2.5a1.5 1.5 0 0 0 0-3z M12.5 6v8',
-        comingSoon: true,
+        // Built in the beta batch (direction.md 86.3, 89).
+        beta: true,
       },
     ],
   },
@@ -109,7 +120,7 @@ export const SITE_NAV: readonly SiteNavGroup[] = [
       { href: '/me/tactics', label: '내 택틱' },
       { href: '/me/students', label: '내 학생' },
       { href: '/me/recruitment', label: '내 모집 기록' },
-      { href: '/me/raids', label: '내 총력전/대결전 기록', comingSoon: true },
+      { href: '/me/raids', label: '내 총·대결전 기록', comingSoon: true },
       { href: '/me', label: '내 정보' },
     ],
   },
@@ -137,7 +148,11 @@ export const LOGIN_ICON = 'M11 3h5v14h-5 M3 10h9 M9 7l3 3-3 3';
 
 /** Whether the item is the screen at `path` (the router's tidied path). */
 export function isCurrentItem(item: SiteNavItem, path: string): boolean {
-  return path === item.href || (item.alsoCurrentOn?.includes(path) ?? false);
+  return (
+    path === item.href ||
+    (item.alsoCurrentOn?.includes(path) ?? false) ||
+    (item.currentBelow === true && path.startsWith(`${item.href}/`))
+  );
 }
 
 /**

@@ -134,6 +134,7 @@ class AssetKeysTest {
                 "ui/coming-soon/" to setOf("video/mp4"),
                 "ui/gacha/" to setOf("image/png"),
                 "ui/gift-grade/" to setOf("image/png"),
+                "ui/stack-help/" to setOf("image/png"),
                 "brand/" to setOf("image/png", "image/svg+xml"),
                 "bosses/banner/" to setOf("image/png"),
                 "bosses/banner-insane/" to setOf("image/png"),
@@ -156,6 +157,7 @@ class AssetKeysTest {
                 "items/gear/" to setOf("image/png"),
                 "items/gift/" to setOf("image/png"),
                 "user/card-pictures/" to setOf("image/webp", "image/jpeg"),
+                "coupons/picture/" to setOf("image/webp"),
             ),
             AssetPrefixes.contentTypes,
         )

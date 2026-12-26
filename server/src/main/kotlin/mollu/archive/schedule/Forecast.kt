@@ -183,6 +183,8 @@ data class ForecastItem(
     val welfareStudents: List<PickupStudent> = emptyList(),
     /** A 전술 대회 season whose [span] end is the predicted next season's start, not a confirmed one. */
     val endForecast: Boolean = false,
+    /** The notice address of the confirmed entry the row comes from; null for any other row. */
+    val sourceUrl: String? = null,
 )
 
 data class ForecastResult(

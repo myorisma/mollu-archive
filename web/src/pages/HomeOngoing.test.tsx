@@ -1,27 +1,27 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
-import type { ForecastItem, Home, HomeUpdateNote } from '../api';
+import type { ForecastItem, Home } from '../api';
 import { notLoggedIn, openAt } from '../testing/fakeServer';
 import { item, pickup, sampleForecast, student } from '../testing/forecastFixtures';
 
 function stubFetch(
   items: ForecastItem[],
-  notes: HomeUpdateNote[] = [],
-  tacticalChallengeNext: Home['tacticalChallengeNext'] = null,
+  campaigns: Home['campaigns'] = [],
+  more: Record<string, () => Response> = {},
 ) {
   const home: Home = {
     birthdays: [],
-    updateNotes: notes,
     updateNews: { kr: [], jp: [] },
     mainStory: { kr: null, jp: null },
-    tacticalChallengeNext,
     officialMarks: { xBlackUrl: null, xWhiteUrl: null, youtubeUrl: null },
+    campaigns,
   };
   const answers: Record<string, () => Response> = {
     '/api/v1/me': notLoggedIn,
     '/api/v1/forecast': () => Response.json(sampleForecast({ items })),
     '/api/v1/home': () => Response.json(home),
+    ...more,
   };
   vi.stubGlobal(
     'fetch',
@@ -139,11 +139,23 @@ describe('the home 전투 콘텐츠 and 전술 대회 (direction.md 62.5, 62.7)'
       '종합전술시험 일정 없음',
       '제약해제결전 일정 없음',
     ]);
-    const tactical = await panel('전술 대회');
-    expect(within(tactical).getAllByRole('listitem').map(said)).toEqual([
-      '전술 대회 일정 없음',
-      '전술 대회 일정 없음',
+    // 총력전 and 대결전 are words in their kind ink (direction.md 88.7); the other kinds keep the
+    // shared tag, info soft s (direction.md 69); 예상 stays a tag.
+    const kind = (slot: HTMLElement) => slot.querySelector('.future-kind')?.firstElementChild;
+    expect(slots.map((slot) => [kind(slot)?.className, kind(slot)?.textContent])).toEqual([
+      ['kind-word k-total', '총력전'],
+      ['kind-word k-grand', '대결전'],
+      ['plate-tag is-info is-soft is-s is-plain', '종합전술시험'],
+      ['plate-tag is-info is-soft is-s is-plain', '제약해제결전'],
     ]);
+    expect(
+      slots
+        .slice(0, 2)
+        .map((slot) => slot.querySelectorAll('.future-kind .plate-tag.is-info').length),
+    ).toEqual([0, 0]);
+    const tactical = await panel('전술 대회');
+    // Design 81.2: one slot, the running season only.
+    expect(within(tactical).getAllByRole('listitem').map(said)).toEqual(['전술 대회 일정 없음']);
   });
 
   it('tells a slot with no card from 일정 없음: what is known, what is missing', async () => {
@@ -183,90 +195,244 @@ describe('the home 전투 콘텐츠 and 전술 대회 (direction.md 62.5, 62.7)'
     expect(said(within(battle).getAllByRole('listitem')[1])).toMatch(/^대결전 예상 /);
   });
 
-  it('draws the running 전술 대회 season and the predicted next one', async () => {
-    stubFetch(
-      [
-        item({
-          group: 'ongoing',
-          kind: 'tactical_challenge',
-          endsAt: '2026-12-23T19:00:00Z',
-          tacticalChallenge: {
-            season: 12,
-            terrain: 'street',
-            mapKey: null,
-            mapUrl: null,
-            endForecast: false,
-          },
-        }),
-      ],
-      [],
-      { season: 13, startsAt: '2026-12-24T02:00:00Z', state: 'forecast' },
-    );
-    render(<App />);
-
-    const tactical = await panel('전술 대회');
-    const [running, next] = within(tactical).getAllByRole('listitem').map(said);
-    expect(running).toMatch(/^12월 24일 04:00까지 8일 남음 전술 대회 /);
-    expect(running).toContain('시즌 12');
-    expect(next).toMatch(/^12월 24일부터 D-8 전술 대회 예상 /);
-    expect(next).toContain('시즌 13');
-  });
-
-  // Plan 2026-12-22-tactical-challenge-jp-forecast 3.4.
-  it('writes 다음 시즌까지 for a 전술 대회 season with no end, and 예상 for a predicted end', async () => {
-    const season = (endsAt: string | null, endForecast: boolean, late = false) =>
+  // Design 81.2, spec 4.1: the running season only, always "다음 시즌까지", no next season.
+  it('draws only the running 전술 대회 season, always until the next one', async () => {
+    const season = (overrides: Partial<ForecastItem>, endForecast = false) =>
       item({
-        late,
-        group: 'ongoing',
         kind: 'tactical_challenge',
         startsAt: '2026-09-08T02:00:00Z',
-        endsAt,
         tacticalChallenge: { season: 11, terrain: null, mapKey: null, mapUrl: null, endForecast },
+        ...overrides,
       });
-    stubFetch([season(null, false)]);
-    render(<App />);
-    let [running, next] = within(await panel('전술 대회'))
-      .getAllByRole('listitem')
-      .map(said);
-    expect(running).toMatch(/^다음 시즌까지 전술 대회 /);
-    expect(running).not.toMatch(/남음|오늘/);
-    expect(next).toBe('전술 대회 일정 없음');
-    cleanup();
+    for (const running of [
+      season({ group: 'ongoing', endsAt: null }),
+      season({ group: 'ongoing', endsAt: null, late: true }),
+      season({ group: 'ongoing', endsAt: '2026-12-23T19:00:00Z' }),
+      season({ group: 'ongoing', endsAt: '2026-12-24T02:00:00Z' }, true),
+    ]) {
+      stubFetch([
+        running,
+        season({ group: 'upcoming', state: 'forecast', startsAt: '2026-12-24T02:00:00Z' }),
+      ]);
+      render(<App />);
+      const slots = within(await panel('전술 대회'))
+        .getAllByRole('listitem')
+        .map(said);
+      expect(slots).toHaveLength(1);
+      expect(slots[0]).toMatch(/^9월 8일부터 다음 시즌까지 전술 대회 /);
+      expect(slots[0]).toContain('시즌 11');
+      expect(slots[0]).not.toMatch(/남음|오늘|늦어지고|예상|12월/);
+      cleanup();
+    }
 
-    // The predicted next start has passed: still 다음 시즌까지, no count.
-    stubFetch([season(null, false, true)]);
+    // No running season: the one slot is 일정 없음, even with a next one coming.
+    stubFetch([season({ group: 'upcoming', startsAt: '2026-12-24T02:00:00Z' })]);
     render(<App />);
-    [running] = within(await panel('전술 대회'))
-      .getAllByRole('listitem')
-      .map(said);
-    expect(running).toMatch(/^다음 시즌까지 전술 대회 /);
-    expect(running).not.toMatch(/남음|오늘|늦어지고/);
-    cleanup();
+    expect(
+      within(await panel('전술 대회'))
+        .getAllByRole('listitem')
+        .map(said),
+    ).toEqual(['전술 대회 일정 없음']);
+    expect(
+      screen.getByRole('region', { name: '전술 대회' }).querySelector('.home-panel-note')
+        ?.textContent,
+    ).toBe('진행 중인 시즌');
+  });
 
-    stubFetch([
-      season('2026-12-24T02:00:00Z', true),
+  // Design 81.2: a running season says its start; the no-map card stays as it was.
+  describe('a running season with no map or no end', () => {
+    const running = (
+      arena: Partial<NonNullable<ForecastItem['tacticalChallenge']>>,
+      startsAt: string | null,
+    ) =>
       item({
-        group: 'upcoming',
         kind: 'tactical_challenge',
-        state: 'forecast',
-        startsAt: '2026-12-24T02:00:00Z',
+        group: 'ongoing',
         endsAt: null,
+        startsAt,
         tacticalChallenge: {
-          season: 12,
+          season: 11,
           terrain: null,
           mapKey: null,
           mapUrl: null,
           endForecast: false,
+          ...arena,
         },
-      }),
-    ]);
+      });
+    const slot = async () =>
+      within(await panel('전술 대회')).getAllByRole('listitem')[0] as HTMLElement;
+
+    it('says the start in one phrase with no map and no end', async () => {
+      stubFetch([running({}, '2026-12-08T15:00:00Z')]);
+      render(<App />);
+      const li = await slot();
+      expect(li.querySelector('.home-slot-date b')?.textContent).toBe('12월 9일부터 다음 시즌까지');
+      expect(li.querySelector('.future-kind')?.textContent).toBe('전술 대회');
+    });
+
+    it('says the start with a map and no end', async () => {
+      stubFetch([running({ mapKey: 'm1', mapUrl: '/map.png' }, '2026-12-08T15:00:00Z')]);
+      render(<App />);
+      const li = await slot();
+      expect(li.querySelector('.home-slot-date b')?.textContent).toBe('12월 9일부터 다음 시즌까지');
+      expect(li.querySelector('.future-kind')?.textContent).toBe('전술 대회');
+    });
+
+    // Design 81.2 "Map not known: the terrain only" (sheet 1, A).
+    it('draws the terrain alone on its ground when the map is not known', async () => {
+      stubFetch(
+        [running({ terrain: 'street', mapUrl: '/obscured.png' }, '2026-12-08T15:00:00Z')],
+        [],
+        {
+          '/api/v1/icons': () =>
+            Response.json({
+              terrain: { street: '/terrain/street.png' },
+              type: {},
+              class: {},
+              role: {},
+              tacticRole: {},
+              card: {},
+              common: {},
+              block: {},
+              button: {},
+              spec: {},
+              startSkill: {},
+              comingSoon: {},
+              gacha: {},
+            }),
+        },
+      );
+      render(<App />);
+      const li = await slot();
+      expect(li.querySelector('.ig-bg')?.className).toBe('ig-bg is-fallback is-street');
+      expect(li.querySelector('.ig-meta')?.textContent).toBe('시가지');
+      // The icon is a CSS mask on a span (GameIcons.tsx), not an <svg> or <img>.
+      await waitFor(() =>
+        expect(li.querySelector('.ig-meta .terrain-icon')?.getAttribute('style')).toContain(
+          '/terrain/street.png',
+        ),
+      );
+    });
+
+    it('keeps the 「?」 map with neither a terrain nor a map', async () => {
+      stubFetch([running({ mapUrl: '/obscured.png' }, '2026-12-08T15:00:00Z')]);
+      render(<App />);
+      const li = await slot();
+      expect(li.querySelector('.ig-bg')?.getAttribute('style')).toContain('/obscured.png');
+      expect(li.querySelector('.ig-meta')).toBeNull();
+    });
+
+    it('draws the map when there is a map key', async () => {
+      stubFetch([
+        running(
+          { mapKey: 'Outdoor_01', terrain: 'outdoor', mapUrl: '/outdoor_01.png' },
+          '2026-12-08T15:00:00Z',
+        ),
+      ]);
+      render(<App />);
+      const li = await slot();
+      expect(li.querySelector('.ig-bg')?.getAttribute('style')).toContain('/outdoor_01.png');
+      expect(li.querySelector('.ig-meta')?.textContent).toBe('야외');
+    });
+
+    it('says 진행 중 when the start is not known', async () => {
+      stubFetch([running({}, null)]);
+      render(<App />);
+      const li = await slot();
+      expect(li.querySelector('.home-slot-date b')?.textContent).toBe('진행 중');
+    });
+  });
+});
+
+describe('the home 캠페인 (direction.md 81.3)', () => {
+  const campaign = (
+    areas: Home['campaigns'][number]['areas'],
+    multiplier: number,
+    startsAt: string,
+    endsAt: string,
+  ) => ({ areas, multiplier, startsAt, endsAt });
+
+  it('draws one dashed 일정 없음 card when nothing runs or comes next', async () => {
+    stubFetch([]);
     render(<App />);
-    [running, next] = within(await panel('전술 대회'))
-      .getAllByRole('listitem')
-      .map(said);
-    expect(running).toMatch(/^12월 24일까지 예상 8일 남음 전술 대회 /);
-    expect(next).toMatch(/^12월 24일부터 D-8 전술 대회 예상 /);
-    expect(next).toContain('시즌 12');
+    const panelNode = await panel('캠페인');
+    expect(panelNode.querySelector('.home-panel-note')?.textContent).toBe('보상 배수');
+    expect(within(panelNode).queryAllByRole('listitem')).toEqual([]);
+    expect(panelNode.querySelector('.home-slot-none')?.textContent).toBe('일정 없음');
+  });
+
+  it('draws a running campaign: the multiplier, the joined areas, the run and the time left', async () => {
+    // 12월 13일 04:00 to 12월 20일 03:59 in Korea.
+    stubFetch(
+      [],
+      [campaign(['bounty', 'scrimmage'], 3, '2026-12-12T19:00:00Z', '2026-12-19T18:59:00Z')],
+    );
+    render(<App />);
+    const rows = within(await panel('캠페인')).getAllByRole('listitem');
+    expect(rows.map(said)).toEqual(['3배 현상수배 · 학원교류회 12월 13일 ~ 12월 20일 4일 남음']);
+    expect(rows[0].querySelector('.home-camp-area')?.getAttribute('title')).toBe(
+      '현상수배 · 학원교류회',
+    );
+    expect(within(rows[0]).queryByRole('link')).toBeNull();
+  });
+
+  it('keeps the order of GET /home, at most 3 rows, "D-n" for the next and hours on the last day', async () => {
+    stubFetch(
+      [],
+      [
+        // Made-up end at 23:59 the same Korean day: hours left.
+        campaign(['mission_hard'], 2, '2026-12-13T19:00:00Z', '2026-12-16T14:59:00Z'),
+        campaign(['account_exp'], 2, '2026-12-12T19:00:00Z', '2026-12-20T18:59:00Z'),
+        campaign(['mission_normal'], 3, '2026-12-21T19:00:00Z', '2026-12-26T18:59:00Z'),
+        campaign(['commission'], 2, '2026-12-21T19:00:00Z', '2026-12-27T18:59:00Z'),
+      ],
+    );
+    render(<App />);
+    expect(
+      within(await panel('캠페인'))
+        .getAllByRole('listitem')
+        .map(said),
+    ).toEqual([
+      '2배 임무(Hard) 12월 14일 ~ 12월 16일 12시간 남음',
+      '2배 계정 경험치 12월 13일 ~ 12월 21일 5일 남음',
+      '3배 임무(Normal) 12월 22일 ~ 12월 27일 D-6',
+    ]);
+  });
+
+  it('keeps its place with 불러오는 중 while GET /home loads, and leaves it out when it fails', async () => {
+    const answer = (home: () => Promise<Response>) =>
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: RequestInfo | URL) => {
+          const url = String(input);
+          if (url === '/api/v1/me') return notLoggedIn();
+          if (url === '/api/v1/forecast') return Response.json(sampleForecast({ items: [] }));
+          if (url === '/api/v1/home') return home();
+          throw new TypeError(`Unexpected fetch: ${url}`);
+        }),
+      );
+    answer(() => new Promise<Response>(() => {}));
+    render(<App />);
+    const loading = await panel('캠페인');
+    const box = loading.querySelector('.home-slot-none');
+    expect(box?.textContent).toBe('불러오는 중');
+    expect(box?.getAttribute('aria-busy')).toBe('true');
+    expect(within(loading).queryByText('일정 없음')).toBeNull();
+    cleanup();
+
+    answer(async () => new Response(null, { status: 500 }));
+    render(<App />);
+    await panel('전술 대회');
+    await waitFor(() => expect(screen.queryByRole('region', { name: '캠페인' })).toBeNull());
+  });
+
+  it('sits beside 전술 대회 in the left column, after it', async () => {
+    stubFetch([]);
+    render(<App />);
+    const tactical = await panel('전술 대회');
+    const camp = await panel('캠페인');
+    expect(tactical.parentElement).toBe(camp.parentElement);
+    expect(tactical.nextElementSibling).toBe(camp);
   });
 });
 
@@ -295,15 +461,22 @@ describe('the home event hero (direction.md 62.2)', () => {
       '/images/events/key-art/900.webp',
     );
     expect(said(hero)).toBe('이벤트 시험이벤트 12월 8일 ~ 12월 22일 6일 남음');
+    expect(hero.querySelector('.home-hero-tag .plate-tag')?.className).toBe(
+      'plate-tag is-info is-soft is-s is-plain',
+    );
   });
 
   it('falls back to the main picture with its logo, then the banner, then the text', async () => {
     stubFetch([
       event(
-        { mainUrl: '/images/events/main/900.webp', logoUrl: '/images/events/logo/900.png' },
+        {
+          mainUrl: '/images/events/main/900.webp',
+          logoUrl: '/images/events/logo/900.png',
+          runType: 'rerun',
+        },
         '가',
       ),
-      event({ bannerUrl: '/images/events/banner/900.png' }, '나'),
+      event({ bannerUrl: '/images/events/banner/900.png', runType: 'permanent' }, '나'),
       event({}, '다'),
     ]);
     render(<App />);
@@ -314,7 +487,18 @@ describe('the home event hero (direction.md 62.2)', () => {
     expect(scene.querySelector('.home-hero-logo')?.getAttribute('src')).toBe(
       '/images/events/logo/900.png',
     );
-    expect(said(scene)).toBe('이벤트 가 12월 22일까지 6일 남음');
+    // direction.md 77: the run as a small tag after 이벤트, not in the name.
+    expect(said(scene)).toBe('이벤트 복각 가 12월 22일까지 6일 남음');
+    expect(scene.querySelector('.home-hero-name')?.textContent).toBe('가');
+    const tags = (hero: Element) =>
+      [...hero.querySelectorAll('.home-hero-tag .plate-tag')].map((each) => each.className);
+    expect(tags(scene)).toEqual([
+      'plate-tag is-info is-soft is-s is-plain',
+      'plate-tag is-archive is-soft is-s is-plain',
+    ]);
+    expect(said(banner)).toMatch(/^이벤트 상시 개방 나 /);
+    expect(tags(banner)[1]).toBe('plate-tag is-muted is-soft is-s is-plain');
+    expect(tags(text)).toEqual(['plate-tag is-info is-soft is-s is-plain']);
     expect(banner.className).toBe('home-hero is-banner');
     expect(text.className).toBe('home-hero is-text');
     expect(text.querySelector('img')).toBeNull();
@@ -324,31 +508,15 @@ describe('the home event hero (direction.md 62.2)', () => {
     expect(screen.getAllByRole('article')[0].className).toBe('home-hero is-text');
   });
 
-  it('puts the maintenance line first, with its notice link', async () => {
-    stubFetch(
-      [
-        item({
-          kind: 'maintenance',
-          startsAt: '2026-12-17T18:00:00Z',
-          endsAt: '2026-12-17T23:00:00Z',
-        }),
-      ],
-      [
-        {
-          sourceUrl: 'https://forum.nexon.com/bluearchive/board_view?thread=9',
-          noticeDate: '2026-12-15',
-          entries: [
-            {
-              kind: 'maintenance',
-              startsAt: '2026-12-18T03:00+09:00',
-              endsAt: '2026-12-18T08:00+09:00',
-              afterMaintenance: false,
-            },
-          ],
-          names: { students: [], bosses: [], events: [], multiFloorRaids: [] },
-        },
-      ],
-    );
+  it("puts the maintenance line first, with its own entry's notice link", async () => {
+    stubFetch([
+      item({
+        kind: 'maintenance',
+        startsAt: '2026-12-17T18:00:00Z',
+        endsAt: '2026-12-17T23:00:00Z',
+        sourceUrl: 'https://forum.nexon.com/bluearchive/board_view?thread=9',
+      }),
+    ]);
     render(<App />);
 
     const block = await screen.findByRole('region', { name: /지금 진행 중/ });
@@ -364,6 +532,21 @@ describe('the home event hero (direction.md 62.2)', () => {
         .getByRole('link', { name: /공식 공지/ })
         .getAttribute('href'),
     ).toBe('https://forum.nexon.com/bluearchive/board_view?thread=9');
+  });
+
+  it('draws the maintenance line without a link when its entry has no notice address', async () => {
+    stubFetch([
+      item({
+        kind: 'maintenance',
+        startsAt: '2026-12-17T18:00:00Z',
+        endsAt: '2026-12-17T23:00:00Z',
+      }),
+    ]);
+    render(<App />);
+    const block = await screen.findByRole('region', { name: /지금 진행 중/ });
+    expect(said(block.querySelector('.home-maintenance') as HTMLElement)).toBe(
+      '점검 D-2 12월 18일 03:00 ~ 08:00 게임에 접속할 수 없습니다',
+    );
   });
 });
 
@@ -443,8 +626,22 @@ describe('the home 픽업 학생 (direction.md 62.7)', () => {
     render(<App />);
 
     const pickups = await panel('픽업 학생');
+    // direction.md 79.4: "예상" after the title is the shared tag, muted, soft, s.
+    expect(pickups.querySelector('summary .home-pickups-title .plate-tag')?.className).toBe(
+      'plate-tag is-muted is-soft is-s is-plain',
+    );
+    // direction.md 77: the run as a tag (m) after "{name} 픽업".
+    expect(pickups.querySelector('summary .home-pickup-name .plate-tag')?.className).toBe(
+      'plate-tag is-archive is-soft is-m is-plain',
+    );
+    // 62.7: the name and the tag share one row that does not wrap, so the name is cut first.
+    const row = pickups.querySelector('summary .home-pickup-name');
+    expect([...(row?.children ?? [])].map((each) => each.textContent)).toEqual([
+      '시험이벤트 픽업',
+      '복각',
+    ]);
     expect(said(pickups.querySelector('summary') as HTMLElement)).toBe(
-      '다음 모집 예정 예상 시험이벤트 · 복각 픽업 예상보다 늦어지고 있습니다 가나',
+      '다음 모집 예정 예상 시험이벤트 픽업 복각 예상보다 늦어지고 있습니다 가나',
     );
   });
 
@@ -495,6 +692,67 @@ describe('the home 픽업 학생 (direction.md 62.7)', () => {
     expect(scroller.getAttribute('tabindex')).toBe('0');
     client.mockRestore();
     scroll.mockRestore();
+  });
+
+  it('shades the side of the 현재 픽업 band with hidden portraits, following the scroll', async () => {
+    // jsdom lays nothing out: the scroller's widths and how far it is scrolled.
+    const size = { room: 300, content: 300, left: 0 };
+    const resized: (() => void)[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resized.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const scrollerOnly = (value: () => number) =>
+      function (this: HTMLElement) {
+        return this.classList.contains('home-pickups-scroll') ? value() : 0;
+      };
+    const spies = [
+      vi
+        .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+        .mockImplementation(scrollerOnly(() => size.room)),
+      vi
+        .spyOn(HTMLElement.prototype, 'scrollWidth', 'get')
+        .mockImplementation(scrollerOnly(() => size.content)),
+      vi
+        .spyOn(Element.prototype, 'scrollLeft', 'get')
+        .mockImplementation(scrollerOnly(() => size.left)),
+    ];
+    stubFetch([
+      item({
+        group: 'ongoing',
+        kind: 'pickup',
+        startsAt: '2026-12-15T02:00:00Z',
+        endsAt: '2026-12-17T02:00:00Z',
+        students: [student(3, '마바')],
+      }),
+    ]);
+    render(<App />);
+    await panel('픽업 학생');
+    const scroller = screen.getByRole('group', { name: '현재 픽업 목록' });
+    const cue = scroller.parentElement as HTMLElement;
+    // Nothing overflows: no shade.
+    expect(cue.className).toBe('home-pickups-cue');
+    // A narrower window: the portraits past the end are hidden.
+    size.room = 200;
+    act(() => {
+      for (const callback of resized) callback();
+    });
+    expect(cue.className).toBe('home-pickups-cue has-end');
+    size.left = 50;
+    fireEvent.scroll(scroller);
+    expect(cue.className).toBe('home-pickups-cue has-start has-end');
+    size.left = 100;
+    fireEvent.scroll(scroller);
+    expect(cue.className).toBe('home-pickups-cue has-start');
+    // jsdom draws no scroll bar, so the shades run down to the box's foot.
+    expect(cue.style.getPropertyValue('--bar')).toBe('0px');
+    for (const spy of spies) spy.mockRestore();
   });
 
   it('draws no panel with no pickup running or next', async () => {

@@ -1,14 +1,16 @@
 import { expect, type Page, test } from '@playwright/test';
 import packageJson from '../package.json' with { type: 'json' };
+import { comingSoonScreens } from '../src/siteNav';
 
 test('the screen comes up with the home and the notices', async ({ page }) => {
   await page.goto('/');
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('몰루 아카이브');
-  // At the bottom of every screen, and on the home as its guide (direction.md 5.7); never on top.
+  // The h1 is for screen readers only and the notice is the footer's alone (direction.md 79.1).
+  await expect(page.getByRole('heading', { level: 1 })).toHaveClass(/visually-hidden/);
   await expect(page.getByRole('banner').getByText('비공식 팬 사이트')).toHaveCount(0);
   await expect(page.getByRole('contentinfo').getByText('비공식 팬 사이트')).toBeVisible();
-  await expect(page.getByRole('main').getByText('비공식 팬 사이트')).toBeVisible();
+  await expect(page.getByRole('main').getByText('비공식 팬 사이트')).toHaveCount(0);
   await expect(
     page.getByRole('contentinfo').getByRole('link', { name: '참고 자료' }),
   ).toHaveAttribute('href', '/references');
@@ -34,14 +36,19 @@ test('the screen comes up with the home and the notices', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: '로그인' })).toBeVisible();
 });
 
-test('with no 몰루 아카이브 소식 entry the home draws no panel and /news shows its heading alone', async ({
+test('the first 몰루 아카이브 소식 entry is a line on the home and a headed notice on /news', async ({
   page,
 }) => {
+  const title = '몰루 아카이브에서 할 수 있는 것';
   for (const width of [375, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('몰루 아카이브');
-    await expect(page.getByRole('region', { name: '몰루 아카이브 소식' })).toHaveCount(0);
+    const panel = page.getByRole('region', { name: '몰루 아카이브 소식' });
+    await expect(panel.getByRole('link', { name: title })).toHaveAttribute(
+      'href',
+      '/news#2026-12-23-guide',
+    );
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
@@ -50,7 +57,16 @@ test('with no 몰루 아카이브 소식 entry the home draws no panel and /news
   await page.goto('/news');
   await expect(page).toHaveTitle('몰루 아카이브 소식 · 몰루 아카이브');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('몰루 아카이브 소식');
-  await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveCount(0);
+  const entry = page.getByRole('region', { name: title });
+  await expect(entry.getByRole('heading', { level: 3 })).toHaveText([
+    '둘러보기',
+    '로그인하면',
+    '준비 중이에요',
+  ]);
+  await expect(entry.getByRole('listitem')).toHaveCount(8);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
 });
 
 test('the references page names the data source and links the font license', async ({ page }) => {
@@ -62,7 +78,7 @@ test('the references page names the data source and links the font license', asy
   const main = page.getByRole('main');
   await expect(
     main.getByText(
-      '학생·보스·시즌·일정 정보와 능력치 계산 수치, 학생 아이콘·상반신 이미지, 지형·타입 아이콘: SchaleDB',
+      '학생·보스·시즌·일정·이벤트 스테이지 정보와 이벤트 보너스 학생·이벤트 재화 이름, 능력치 계산 수치, 학생 아이콘·상반신 이미지, 지형·타입 아이콘: SchaleDB',
     ),
   ).toBeVisible();
   await expect(main.getByRole('link', { name: 'SchaleDB' })).toHaveAttribute(
@@ -155,12 +171,33 @@ test('a member page opened by a guest goes home with "로그인하면 볼 수 �
   await expect(page.getByRole('dialog', { name: '로그인' })).toBeVisible();
 });
 
-test('a 준비 중 page shows its name and one line at its own address', async ({ page }) => {
-  await page.goto('/coupons');
+// The sample 준비 중 page is one that stays so (direction.md 89.10): a member's, so the account's
+// answer says a member (its screen asks nothing else).
+const SOON_PAGE = '/me/raids';
+const SOON_LABEL = comingSoonScreens().find((each) => each.item.href === SOON_PAGE)?.item.label;
 
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('쿠폰');
+async function openSoonPage(page: Page) {
+  await page.route('**/api/v1/me', (route) =>
+    route.fulfill({
+      json: {
+        displayName: '테스트선생',
+        role: 'member',
+        joinedAt: '2026-11-27T01:00:00Z',
+        identities: [{ provider: 'google' }],
+        namecardBackground: 'sky',
+        namecardLineMode: 'official',
+      },
+    }),
+  );
+  await page.goto(SOON_PAGE);
+}
+
+test('a 준비 중 page shows its name and one line at its own address', async ({ page }) => {
+  await openSoonPage(page);
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(SOON_LABEL ?? '');
   await expect(page.getByRole('main').getByText('이 화면은 준비 중입니다.')).toBeVisible();
-  await expect(page).toHaveTitle('쿠폰 · 몰루 아카이브');
+  await expect(page).toHaveTitle(`${SOON_LABEL} · 몰루 아카이브`);
 });
 
 // The 준비 중 clip (spec 11.1, direction.md 5.1a). The run uploads none, so the addresses are made up
@@ -184,7 +221,7 @@ async function soonIcons(page: Page, comingSoon: { video: string | null; poster:
 
 test('a 준비 중 page without the clip file is text only', async ({ page }) => {
   await soonIcons(page, { video: `${SOON}missing-0123456789ab.mp4`, poster: null });
-  await page.goto('/coupons');
+  await openSoonPage(page);
 
   await expect(page.getByRole('main').getByText('이 화면은 준비 중입니다.')).toBeVisible();
   await expect(page.locator('.soon-plate')).toHaveCount(0);
@@ -198,7 +235,7 @@ test('under reduced motion the 준비 중 page shows the still beside the line, 
     video: `${SOON}missing-0123456789ab.mp4`,
     poster: `${SOON}soon-poster-0123456789ab.png`,
   });
-  await page.goto('/coupons');
+  await openSoonPage(page);
 
   const plate = page.locator('.soon-plate');
   await expect(plate.locator('img')).toHaveAttribute('alt', '');

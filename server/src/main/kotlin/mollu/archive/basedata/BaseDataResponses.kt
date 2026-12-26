@@ -59,8 +59,8 @@ data class StudentResponse(
     /** SchaleDB `Position`; null until the import has it. */
     val position: Position?,
     /**
-     * 출시일 (my students plan 3): the KST date of the start of the earliest started recruitment banner
-     * with the student as a pickup; null without one (the permanent roster, or banners not loaded yet).
+     * 출시일 (spec 8): the stored Korean release date, else the KST date of the start of the earliest
+     * started recruitment banner with the student as a pickup; null without either.
      */
     val releasedOn: LocalDate?,
     /** The initial ★ (spec 6.2 `star_grade`, 1–3): 내 모집 기록's ★3 picker. Null until the import has it. */
@@ -110,6 +110,11 @@ data class StudentDetailResponse(
     val club: String?,
     /** The Korean name of [club]; null when the code has no name. */
     val clubName: String?,
+    /**
+     * The family name (`students.family_name`), for the detail heading only: the screen joins it with
+     * the name. Null when the student has none or until the import has it.
+     */
+    val familyName: String?,
     /** Null until the import has the detail. */
     val profile: StudentProfileResponse?,
     /** The student's costumes (`FavorAlts`) in SchaleDB's order; a costume we do not list is left out. */
@@ -248,6 +253,11 @@ data class BossResponse(
     val attackType: BossAttackType?,
     /** The attack type from Insane up; null when unknown. */
     val attackTypeInsane: BossAttackType?,
+    /**
+     * The battle time limit per difficulty in seconds, index 0 = Normal (SchaleDB `BattleDuration`,
+     * spec 8; the 시즌·보스 정보 boss page, design standard 88.3); empty when the import has none.
+     */
+    val battleSeconds: List<Int>,
     /**
      * The address of the boss banner (step 11e, spec 7), made like a student's `imageUrl`. Null when
      * the banner is not in the store, or taken down (the boss's flag, or a takedown flag on

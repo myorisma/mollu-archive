@@ -72,6 +72,12 @@ internal class SchaleDbDetailParser(
 
     val clubsUsable: Boolean = clubNames != null
 
+    /** `localization.min.json` `BuffName`: the skill marks' words; null when the file could not be had. */
+    private val markNames: Map<String, String>? = readMarkNames(localization)
+
+    /** The marks met in [detail] with no word in [markNames], as `b:Key`, in the order met. */
+    private val unnamedMarks = linkedSetOf<String>()
+
     private val tiersByCategory: Map<String, List<Tier>> = equipmentRead.first.orEmpty()
 
     fun detail(node: JsonNode): SchaleDbStudentDetail {
@@ -96,6 +102,7 @@ internal class SchaleDbDetailParser(
             outdoorAdaptation = node.adaptation("OutdoorBattleAdaptation"),
             indoorAdaptation = node.adaptation("IndoorBattleAdaptation"),
             favorAlts = node.field("FavorAlts").ints().distinct(),
+            familyName = node.text("FamilyName", MAX_FAMILY_NAME),
             detail =
                 StudentDetail(
                     stats = node.stats(),
@@ -129,7 +136,11 @@ internal class SchaleDbDetailParser(
                                     SkillText(
                                         kind = kind,
                                         name = skill.text("Name", MAX_TEXT),
-                                        description = skill.text("Desc", MAX_TEXT),
+                                        description =
+                                            skill
+                                                .text("Desc", MAX_TEXT)
+                                                ?.let(::nameMarks)
+                                                ?.takeIf { it.length <= MAX_TEXT },
                                         parameters =
                                             skill
                                                 .field(
@@ -214,6 +225,37 @@ internal class SchaleDbDetailParser(
 
     /** A number 0–5 ([TerrainAptitude]); any other value is none. */
     private fun JsonNode.adaptation(name: String): Int? = int(name)?.takeIf { TerrainAptitude.fromSchaleDb(it) != null }
+
+    /**
+     * Puts the Korean word in each `<b:…>`, `<d:…>`, `<c:…>` and `<s:…>` mark: the mark's own label
+     * (`<s:Key='word'>`), else the localization's `BuffName` (`Buff_`, `Debuff_`, `CC_` or `Special_`
+     * and the key). A key with no word keeps its code and is told by [problems].
+     */
+    fun nameMarks(description: String): String =
+        MARK.replace(description) { match ->
+            val (kind, key) = match.destructured
+            val word =
+                LABELLED.matchEntire(key)?.groupValues?.get(1)
+                    ?: markNames?.get(MARK_PREFIXES.getValue(kind) + key)
+                    ?: key.also { if (markNames != null) unnamedMarks += "$kind:$it" }
+            "<$kind:$word>"
+        }
+
+    /** The `BuffName` words; empty when a file that was read has none, null when it was not had. */
+    private fun readMarkNames(localization: OptionalFile): Map<String, String>? {
+        val bytes = (localization as? OptionalFile.Read)?.bytes ?: return null
+        val names = readObject(bytes)?.field("BuffName")?.takeIf { it.isObject } ?: return emptyMap()
+        return names
+            .properties()
+            .mapNotNull { (key, name) ->
+                name
+                    .takeIf { it.isString }
+                    ?.stringValue()
+                    ?.trim()
+                    ?.takeIf { it.isNotEmpty() && it.length <= MAX_FACT && '<' !in it && '>' !in it }
+                    ?.let { key to it }
+            }.toMap()
+    }
 
     // -----------------------------------------------------------------------------------------
     // Favourite gifts
@@ -346,13 +388,23 @@ internal class SchaleDbDetailParser(
             null
         }
 
-    /** The problems of this part, for the run details and one ERROR line each (as the schedule's). */
+    /**
+     * The problems of this part, for the run details and one ERROR line each (as the schedule's).
+     * Call it after [detail] has read every student: the unnamed skill marks are known only then.
+     */
     fun problems(): List<ScheduleProblem> =
         listOfNotNull(
             equipmentProblem?.let { ScheduleProblem(EQUIPMENT, it) },
             giftsProblem?.let { ScheduleProblem(GIFTS, it) },
             clubsProblem?.let { ScheduleProblem(CLUBS, it) },
+            unnamedMarksProblem()?.let { ScheduleProblem(SKILL_MARKS, it) },
         )
+
+    private fun unnamedMarksProblem(): String? {
+        if (unnamedMarks.isEmpty()) return null
+        val more = if (unnamedMarks.size > MAX_LISTED) " and ${unnamedMarks.size - MAX_LISTED} more" else ""
+        return "localization: no BuffName for ${unnamedMarks.take(MAX_LISTED).joinToString(", ")}$more"
+    }
 
     companion object {
         /** [ScheduleProblem.source] of the equipment file. */
@@ -364,12 +416,29 @@ internal class SchaleDbDetailParser(
         /** [ScheduleProblem.source] of the club names. */
         const val CLUBS = "student_detail/clubs"
 
+        /** [ScheduleProblem.source] of the skill marks' names. */
+        const val SKILL_MARKS = "student_detail/skill_marks"
+
         private const val FAVOR_CATEGORY = "Favor"
+
+        /** A skill mark: its kind letter, then its key or `Key='label'`. */
+        private val MARK = Regex("<([bdcs]):([^>]+)>")
+
+        /** A mark with its own label: `FormChange='label'`. */
+        private val LABELLED = Regex("""\w+='([^']+)'""")
+
+        private val MARK_PREFIXES = mapOf("b" to "Buff_", "d" to "Debuff_", "c" to "CC_", "s" to "Special_")
+
+        /** How many unnamed marks one problem lists. */
+        private const val MAX_LISTED = 20
 
         /** `students.school`, `club`, `weapon_type` (V57). */
         private const val MAX_SCHOOL = 32
         private const val MAX_CLUB = 64
         private const val MAX_WEAPON_TYPE = 16
+
+        /** `students.family_name` (V73). */
+        private const val MAX_FAMILY_NAME = 100
 
         /** A code such as an icon name. */
         private const val MAX_CODE = 100

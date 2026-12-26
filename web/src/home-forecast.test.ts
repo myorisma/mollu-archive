@@ -44,20 +44,11 @@ describe('the home panels (direction.md 62, home plan 2)', () => {
     ]);
   });
 
-  it('takes the confirmed next 전술 대회 season over the prediction, and the prediction otherwise', () => {
+  it('takes the running 전술 대회 season only, never the next one (design 81.2)', () => {
     const running = item({ group: 'ongoing', kind: 'tactical_challenge' });
     const next = item({ group: 'upcoming', kind: 'tactical_challenge' });
-    const predicted = { season: 13, startsAt: '2026-12-24T02:00:00Z' };
-    expect(homeTactical([running, next], predicted)).toEqual([running, next]);
-    const [, guessed] = homeTactical([running], predicted);
-    expect(guessed).toMatchObject({
-      kind: 'tactical_challenge',
-      group: 'upcoming',
-      state: 'forecast',
-      startsAt: '2026-12-24T02:00:00Z',
-      tacticalChallenge: { season: 13 },
-    });
-    expect(homeTactical([], null)).toEqual([null, null]);
+    expect(homeTactical([next, running])).toBe(running);
+    expect(homeTactical([next])).toBeNull();
   });
 
   it('splits the pickups into the running groups and the next one, each with its event', () => {
@@ -132,6 +123,29 @@ describe('the home panels (direction.md 62, home plan 2)', () => {
       now,
     );
     expect(current.map((group) => group.students[0].id)).toEqual([4, 1, 3, 2]);
+  });
+
+  // Plan 4.8 and design's 리콜렉트 sheet: a run is its own pickup group, titled from its mode.
+  it('makes a 리콜렉트 run its own pickup group, running or next', () => {
+    const run = (group: 'ongoing' | 'upcoming', startsAt: string) =>
+      item({
+        group,
+        kind: 'recollect',
+        startsAt,
+        endsAt: '2026-12-30T02:00:00Z',
+        recollect: { mode: 'encore' },
+        students: [student(7, '후보')],
+      });
+    const { current, next } = homePickups(
+      [run('ongoing', '2026-12-15T02:00:00Z'), run('upcoming', '2026-12-20T02:00:00Z')],
+      now,
+    );
+    expect(
+      current.map((group) => [group.recollect, group.eventName, group.students[0].id]),
+    ).toEqual([['encore', null, 7]]);
+    expect(next.map((group) => [group.recollect, group.startsAt])).toEqual([
+      ['encore', '2026-12-20T02:00:00Z'],
+    ]);
   });
 
   it('keeps a late forecast pickup out of 현재 픽업: next, with the late line and no count', () => {
@@ -226,9 +240,9 @@ describe('the home panels (direction.md 62, home plan 2)', () => {
     });
     const { current, next } = homePickups([rerun, following], now);
     expect(current).toEqual([]);
-    expect(next.map((group) => [group.eventName, group.state, group.late])).toEqual([
-      ['시험이벤트 · 복각', 'forecast', true],
-    ]);
+    expect(next.map((group) => [group.eventName, group.eventRun, group.state, group.late])).toEqual(
+      [['시험이벤트', 'rerun', 'forecast', true]],
+    );
     // No countdown into the past: the late line, never "D-day" or a negative count.
     expect(pickupRunLine(next[0], now)).toBe(LATE_LINE);
   });

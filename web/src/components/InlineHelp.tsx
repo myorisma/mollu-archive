@@ -1,74 +1,52 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { HelpButton } from './HelpButton';
-
-type Open = 'hover' | 'press' | null;
+import { useToggletip } from './useToggletip';
 
 /**
  * An inline "?" (direction.md 70, kind inline) and the bubble it opens, as the 미래시 title's
- * toggletip: the mouse's hover opens and leaving closes a hover-open; a click, Enter or Space
- * toggles; Esc and a press outside close it; focus alone opens nothing. The bubble (`role="note"`)
- * sits under the row: the row around it is the positioned box (`.has-help`).
+ * toggletip (useToggletip): a click, Enter or Space toggles; Esc and a press outside close it;
+ * hover and focus open nothing. The bubble (`role="note"`) sits under the row: the row around it
+ * is the positioned box (`.has-help`).
  */
 export function InlineHelp({
   label,
   lines,
   example,
+  more,
+  picture,
 }: {
   /** The visible label's words: the button is "{label} 도움말". */
   label: string;
   lines: readonly string[];
-  example: string;
+  /** Left out by a light bubble, such as 모집 스택's (85.4). */
+  example?: string;
+  /** A link at the bubble's end, such as the guide's "자세히 보기" (72.5). */
+  more?: ReactNode;
+  /** A picture before the lines, such as the form's 스택 gauge (94.2). */
+  picture?: ReactNode;
 }) {
-  const [open, setOpen] = useState<Open>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  const box = useRef<HTMLSpanElement>(null);
-  const id = useId();
-
-  useEffect(() => {
-    if (!open) return;
-    function onKey(event: KeyboardEvent) {
-      if (event.key !== 'Escape') return;
-      setOpen(null);
-      button.current?.focus();
-    }
-    function onPress(event: PointerEvent) {
-      if (!box.current?.contains(event.target as Node)) setOpen(null);
-    }
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('pointerdown', onPress);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('pointerdown', onPress);
-    };
-  }, [open]);
+  const { open, toggle, button, id } = useToggletip();
 
   return (
-    <span
-      ref={box}
-      className="inline-help"
-      onPointerLeave={(event) => {
-        if (event.pointerType === 'mouse' && open === 'hover') setOpen(null);
-      }}
-    >
+    <span className="inline-help">
       <HelpButton
         ref={button}
         kind="inline"
         label={`${label} 도움말`}
-        expanded={open !== null}
+        expanded={open}
         aria-controls={id}
-        onPointerEnter={(event) => {
-          if (event.pointerType === 'mouse' && !open) setOpen('hover');
-        }}
-        onClick={() => setOpen(open === null || open === 'hover' ? 'press' : null)}
+        onClick={toggle}
       />
       {open && (
         <span id={id} role="note" className="inline-help-bubble">
+          {picture}
           {lines.map((line) => (
             <span key={line} className="inline-help-line">
               {line}
             </span>
           ))}
-          <span className="inline-help-example">{example}</span>
+          {example && <span className="inline-help-example">{example}</span>}
+          {more}
         </span>
       )}
     </span>

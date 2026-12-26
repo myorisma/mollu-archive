@@ -33,8 +33,8 @@ enum class EventPictureKind(
     LOGO("logo", AssetPrefixes.EVENT_LOGO, "fill-event-logo", "Event title logo"),
 
     /**
-     * The home's event key art: the picture of the event's official Korean notice, whole, as a 1600px
-     * wide WebP like [MAIN]. Its row's source is the notice's address ([EventPicture.sourceUrl]).
+     * The home's event key art: the picture of the event's official Korean notice, whole, as a WebP at
+     * most 1600px wide like [MAIN]. Its row's source is the notice's address ([EventPicture.sourceUrl]).
      */
     KEY_ART("key_art", AssetPrefixes.EVENT_KEY_ART, "fill-event-key-art", "Event key art", ImageFormat.WEBP),
     ;

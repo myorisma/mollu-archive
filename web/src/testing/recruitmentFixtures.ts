@@ -23,6 +23,7 @@ export function record(over: Partial<RecruitmentRecord> = {}): RecruitmentRecord
     banner: banner({ recorded: true }),
     createdAt: '2026-12-16T03:00:00Z',
     updatedAt: '2026-12-16T03:00:00Z',
+    pulls: 70,
     gemPulls: 50,
     ticketPulls: 10,
     freePulls: 10,

@@ -1,4 +1,4 @@
-import type { Student, Terrain } from './api';
+import type { MyStudent, Student, Terrain } from './api';
 import {
   ATTACK_TYPES,
   CLASSES,
@@ -6,12 +6,10 @@ import {
   POSITIONS,
   TACTIC_ROLES,
 } from './components/mystudents/StudentFilters';
-import { TERRAIN_LABELS } from './labels';
 import {
   EMPTY_FILTER,
   filterCount,
   filterStudents,
-  SORT_LABELS,
   type SortOrder,
   type StudentFilter,
   sortStudents,
@@ -19,21 +17,21 @@ import {
 
 // 학생부 (spec 7 "학생부"; Step 12 plan 5.1 and A2.1; direction.md 68.1): 내 학생's filters and
 // sorts without what is about the member, the four groups of the redo after 역할, with the filters
-// and the order kept in the address.
+// and the order kept in the address. From 2026-12-23 (spec 7 "학생부", direction.md 82): 지형 적성 by
+// the best aptitude, 획득 유형 named 모집 유형.
 
 /** A terrain aptitude, SS to D (Step 12 plan A6.1: `ss` … `d`). */
-export type Rank = NonNullable<Student['terrain']>['street'];
+type Rank = NonNullable<Student['terrain']>['street'];
 
-/** 획득 유형 (spec 6.2 `recruit_kind`). */
+/** 모집 유형 (spec 6.2 `recruit_kind`). */
 export type RecruitKind = NonNullable<Student['recruitKind']>;
 
 /** The redo's groups (A2.1 item 3): none pressed in a group is every value; AND across groups. */
 export type BookFilter = StudentFilter & {
   schools: readonly string[];
   weaponTypes: readonly string[];
-  /** One terrain at a time. */
-  terrain: Terrain | null;
-  ranks: readonly Rank[];
+  /** The terrains of a student's best aptitude (82.5). */
+  terrains: readonly Terrain[];
   recruitKinds: readonly RecruitKind[];
 };
 
@@ -41,8 +39,7 @@ export const EMPTY_BOOK: BookFilter = {
   ...EMPTY_FILTER,
   schools: [],
   weaponTypes: [],
-  terrain: null,
-  ranks: [],
+  terrains: [],
   recruitKinds: [],
 };
 
@@ -129,7 +126,8 @@ export const WEAPON_TYPES: readonly { value: string; ko: string }[] = [
 ];
 
 export const TERRAINS: readonly Terrain[] = ['street', 'outdoor', 'indoor'];
-export const RANKS: readonly Rank[] = ['ss', 's', 'a', 'b', 'c', 'd'];
+/** Best first. */
+const RANKS: readonly Rank[] = ['ss', 's', 'a', 'b', 'c', 'd'];
 
 export const RECRUIT_KINDS: readonly { value: RecruitKind; label: string }[] = [
   { value: 'regular', label: '통상' },
@@ -138,9 +136,6 @@ export const RECRUIT_KINDS: readonly { value: RecruitKind; label: string }[] = [
   { value: 'welfare', label: '배포' },
   { value: 'archive', label: '아카이브' },
 ];
-
-/** "SS", "S" … as the plate draws them. */
-export const rankLabel = (rank: Rank) => rank.toUpperCase();
 
 /** 최신순 and 이름순: ★순 and 모집순 read the member's own values (68.1). */
 export const BOOK_ORDERS: readonly SortOrder[] = ['latest', 'name'];
@@ -152,47 +147,40 @@ const inGroup = <T>(values: readonly T[], value: T | null | undefined) =>
   values.length === 0 || (value != null && values.includes(value));
 
 /**
- * 지형 적성 (A2.1): a terrain and ranks, one of those ranks there; a terrain alone, S or better
- * there; ranks alone, one of them on any terrain.
+ * 지형 적성 (spec 7 "학생부" from 2026-12-23): a student matches a pressed terrain where its aptitude
+ * is the student's best, whatever the grade; a tie at the top matches each tied terrain (AI pick).
  */
-function terrainMatches(student: Student, terrain: Terrain | null, ranks: readonly Rank[]) {
-  if (terrain === null && ranks.length === 0) return true;
+function terrainMatches(student: Student, terrains: readonly Terrain[]) {
+  if (terrains.length === 0) return true;
   const aptitude = student.terrain;
   if (!aptitude) return false;
-  if (terrain === null) return TERRAINS.some((each) => ranks.includes(aptitude[each]));
-  const wanted: readonly Rank[] = ranks.length > 0 ? ranks : ['ss', 's'];
-  return wanted.includes(aptitude[terrain]);
+  const best = Math.min(...TERRAINS.map((each) => RANKS.indexOf(aptitude[each])));
+  return terrains.some((each) => RANKS.indexOf(aptitude[each]) === best);
 }
 
-/** The students that match [filter]; nobody is owned here, so no 보유 group. */
-export function filterBook<S extends Student>(students: readonly S[], filter: BookFilter): S[] {
-  return filterStudents(students, NO_ONE, filter).filter(
+/**
+ * The students that match [filter]. 학생부 owns nobody, so no 보유 group; 내 학생 gives its [owned]
+ * and [table] (filterStudents).
+ */
+export function filterBook<S extends Student>(
+  students: readonly S[],
+  filter: BookFilter,
+  owned: ReadonlyMap<number, MyStudent> = NO_ONE,
+  table = false,
+): S[] {
+  return filterStudents(students, owned, filter, table).filter(
     (student: Student) =>
       inGroup(filter.schools, schoolValue(student.school)) &&
       inGroup(filter.weaponTypes, student.weaponType) &&
       inGroup(filter.recruitKinds, student.recruitKind) &&
-      terrainMatches(student, filter.terrain, filter.ranks),
+      terrainMatches(student, filter.terrains),
   ) as S[];
 }
 
-/** How many groups are set, for the button's badge; 지형 적성 is one group. */
-export function bookFilterCount(filter: BookFilter): number {
-  const more = [filter.schools, filter.weaponTypes, filter.recruitKinds];
-  return (
-    filterCount(filter, false) +
-    more.filter((group) => group.length > 0).length +
-    (filter.terrain !== null || filter.ranks.length > 0 ? 1 : 0)
-  );
-}
-
-/** The muted line under 지형 적성 that says what applies (68.1): "야외에서 SS·S". */
-export function terrainNote(terrain: Terrain | null, ranks: readonly Rank[]): string {
-  const pressed = RANKS.filter((rank) => ranks.includes(rank))
-    .map(rankLabel)
-    .join('·');
-  if (terrain !== null) return `${TERRAIN_LABELS[terrain]}에서 ${pressed || 'S 이상'}`;
-  if (pressed !== '') return `어느 지형이든 ${pressed}`;
-  return '지형을 고르면 그 지형의 적성으로 거릅니다.';
+/** How many groups are set, for the button's badge; 지형 적성 is one group ([table]: filterCount). */
+export function bookFilterCount(filter: BookFilter, table = false): number {
+  const more = [filter.schools, filter.weaponTypes, filter.terrains, filter.recruitKinds];
+  return filterCount(filter, table) + more.filter((group) => group.length > 0).length;
 }
 
 const upcoming = (student: Student) => !student.releasedGlobal;
@@ -209,26 +197,17 @@ export function sortBook<S extends Student>(students: readonly S[], order: SortO
   return [...first, ...(sortStudents(rest, NO_ONE, order, false) as S[])];
 }
 
-/** The result count, "284명 최신순" (68.1). */
-export function bookCountLine(
-  shown: readonly Student[],
-  order: SortOrder,
-): { count: string; detail: string } {
-  return { count: `${shown.length}명`, detail: SORT_LABELS[order] };
-}
-
-/** Each group's name in the address and its values in the plate's order. */
+/** Each group's name in the address, in the panel's order (82.3), and its values in the group's order. */
 const GROUPS = [
+  ['kind', 'recruitKinds', RECRUIT_KINDS.map((each) => each.value)],
   ['class', 'roles', CLASSES.map((each) => each.value)],
   ['attackType', 'attackTypes', ATTACK_TYPES],
   ['defenseType', 'defenseTypes', DEFENSE_TYPES],
+  ['terrain', 'terrains', TERRAINS],
+  ['school', 'schools', [...Object.keys(SCHOOL_NAMES), OTHER_SCHOOL]],
   ['position', 'positions', POSITIONS.map((each) => each.value)],
   ['role', 'tacticRoles', TACTIC_ROLES],
-  ['school', 'schools', [...Object.keys(SCHOOL_NAMES), OTHER_SCHOOL]],
   ['weapon', 'weaponTypes', WEAPON_TYPES.map((each) => each.value)],
-  ['terrain', 'terrain', TERRAINS],
-  ['rank', 'ranks', RANKS],
-  ['kind', 'recruitKinds', RECRUIT_KINDS.map((each) => each.value)],
 ] as const satisfies readonly (readonly [string, keyof BookFilter, readonly string[]])[];
 
 /**
@@ -240,13 +219,16 @@ export function bookQuery(filter: BookFilter, order: SortOrder, defaultOrder: So
   if (filter.query !== '') query.set('q', filter.query);
   if (order !== defaultOrder) query.set('sort', order);
   for (const [key, field, values] of GROUPS) {
-    const set = [filter[field] ?? []].flat() as readonly string[];
+    const set = filter[field] as readonly string[];
     for (const value of values) if (set.includes(value)) query.append(key, value);
   }
   return query.toString();
 }
 
-/** The filter and order of an address; what it does not know is left out. */
+/**
+ * The filter and order of an address; what it does not know is left out (the 지형 적성 grades of
+ * before 2026-12-23 too).
+ */
 export function parseBook(
   search: string,
   defaultOrder: SortOrder,
@@ -257,10 +239,6 @@ export function parseBook(
     const asked = query.getAll(key);
     filter[field] = values.filter((value) => asked.includes(value));
   }
-  // One terrain at a time: the first known one the address names.
-  filter.terrain =
-    query.getAll('terrain').find((each): each is Terrain => TERRAINS.some((t) => t === each)) ??
-    null;
   const sort = query.get('sort');
   const order = BOOK_ORDERS.find((each) => each === sort) ?? defaultOrder;
   return { filter: filter as BookFilter, order };

@@ -40,8 +40,19 @@
   background: var(--sub-plate);
   box-shadow:
     var(--plate-edge),
-    0 3px 0 var(--sub-drop);
+    0 var(--control-foot) 0 var(--sub-drop);
   transform: skewX(-10deg);
+}
+
+/* The 44px ones draw their plate --control-h tall (direction.md 96.1); the form's boss box keeps
+   its full height. */
+:is(
+  .segments.is-plate,
+  .dropdown-box,
+  .filter-boss .boss-picker-box,
+  .season-picker .boss-picker-box
+)::before {
+  inset-block: var(--plate-inset);
 }
 
 :is(.dropdown-box, .boss-picker-box).is-set {
@@ -71,7 +82,8 @@
 }
 
 /* The joined toggle plate (51.2c): one plate for the group, the parts split by a leaned 1px line
-   10px short of the top and the bottom; a pressed part is a leaned #2d4664 inset with a white word. */
+   8px short of the plate's top and bottom; a pressed part is a leaned #2d4664 inset with a white
+   word, 30px tall (96.2). */
 .segments.is-plate {
   flex-wrap: nowrap;
   gap: 0;
@@ -81,7 +93,7 @@
 
 .segments.is-plate > .segment {
   position: relative;
-  min-height: 2.75rem;
+  min-height: var(--control-hit);
   padding: 0 14px;
   border: 0;
   border-radius: 0;
@@ -94,7 +106,7 @@
 .segments.is-plate > .segment + .segment::after {
   content: "";
   position: absolute;
-  inset-block: 10px;
+  inset-block: calc(var(--plate-inset) + 8px);
   left: 0;
   width: 1px;
   background: var(--sub-edge);
@@ -105,7 +117,7 @@
 .segments.is-plate > .segment::before {
   content: "";
   position: absolute;
-  inset: 4px 3px;
+  inset: calc(var(--plate-inset) + 3px) 3px;
   z-index: -1;
   border-radius: 4px;
   transform: skewX(-10deg);
@@ -284,7 +296,7 @@
   .is-join > .segments + .segments > .segment:first-child::after {
     content: "";
     position: absolute;
-    inset-block: 10px;
+    inset-block: calc(var(--plate-inset) + 8px);
     left: 0;
     width: 1px;
     background: var(--sub-edge);
@@ -298,7 +310,7 @@
 .ig-sub.is-filter {
   gap: 6px;
   min-width: 0;
-  min-height: 2.75rem;
+  min-height: var(--control-hit);
   padding: 0 16px;
   font-size: var(--size-xs);
 }
@@ -307,6 +319,116 @@
   box-shadow:
     inset 0 0 0 2px var(--sub-ink),
     var(--ig-drop);
+}
+
+/* The joined stepper (68.18, Stepper.tsx): − | value | + on one plate, 36px (30px is-small) at
+   every width, each end with a 44px press area; the value sm Bold, tabular. An end at its limit
+   keeps the plate, its symbol --sub-off, no hover (rules.md 2, the stepper exception). */
+.stepper {
+  flex-wrap: nowrap;
+}
+
+.segments.is-plate.stepper > .segment {
+  flex: none;
+  min-width: 34px;
+  min-height: 36px;
+  padding: 0;
+  font-size: var(--size-sm);
+  font-weight: 700;
+}
+
+.segments.is-plate.stepper > button.segment[aria-disabled="true"] {
+  color: var(--sub-off);
+  cursor: default;
+}
+
+.segments.is-plate.stepper > button.segment[aria-disabled="true"]:hover {
+  background: none;
+}
+
+/* The stepper is its own 36px plate with a 44px press area (rules.md 2), so the one-height insets of
+   the toggle plate (direction.md 96) do not apply to it: its plate fills its own box. */
+.segments.is-plate.stepper::before {
+  inset-block: 0;
+}
+
+.segments.is-plate.stepper > .segment + .segment::after {
+  inset-block: 10px;
+}
+
+.segments.is-plate.stepper > .segment::before {
+  inset: 4px 3px;
+}
+
+/* − and + as 2px bars, 12px wide, centred by the part's layout. */
+.stepper-mark {
+  position: relative;
+  width: 12px;
+  height: 2px;
+  background: currentColor;
+  forced-color-adjust: none;
+}
+
+.stepper-mark.is-plus::after {
+  content: "";
+  position: absolute;
+  inset: -5px 5px;
+  background: currentColor;
+}
+
+/* A press area 44px high round every end, whatever its drawn height (rules.md 2). */
+.stepper-hit {
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 44px;
+  transform: translateY(-50%);
+}
+
+.segments.is-plate.stepper > .stepper-value {
+  gap: 0;
+  min-width: 2.75rem;
+  padding: 0 6px;
+  cursor: text;
+}
+
+.stepper-input {
+  box-sizing: content-box;
+  width: 3ch;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.stepper-value > span + .stepper-input {
+  width: 2ch;
+  text-align: left;
+}
+
+.stepper-input:focus {
+  outline: none;
+}
+
+.segments.is-plate.stepper.is-small > .segment {
+  min-width: 28px;
+  min-height: 30px;
+  font-size: var(--size-xs);
+}
+
+.segments.is-plate.stepper.is-small > .stepper-value {
+  min-width: 2.5rem;
+}
+
+/* Touch: − and + 44px wide (the press area already 44px high). */
+@media (width < 40rem) {
+  .segments.is-plate.stepper > button.segment,
+  .segments.is-plate.stepper.is-small > button.segment {
+    min-width: 44px;
+  }
 }
 
 /* Forced colors: every plate keeps a 1px CanvasText edge; a pressed part is Highlight with
@@ -326,6 +448,14 @@
     border: 2px solid Highlight;
   }
 
+  /* The toggle's plate states its Canvas: the light --sub-plate, where it is not repainted, loses
+     the CanvasText words. */
+  .segments.is-plate::before {
+    background: Canvas;
+    box-shadow: none;
+  }
+
+  /* none, not auto: auto paints a backplate behind each word, over the pressed Highlight. */
   .segments.is-plate > .segment {
     forced-color-adjust: none;
     color: CanvasText;
@@ -345,7 +475,8 @@
     background-color: currentColor;
   }
 
-  .segments.is-plate > .segment.is-off {
+  .segments.is-plate > .segment.is-off,
+  .segments.is-plate.stepper > button.segment[aria-disabled="true"] {
     color: GrayText;
   }
 

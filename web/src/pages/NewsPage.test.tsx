@@ -24,7 +24,7 @@ vi.mock('../news', async (original) => {
         title: '열었습니다',
         body: ['첫 줄', '둘째 줄'],
       },
-      './n/2026-12-10-b.json': { kind: 'notice', date: '2026-12-10', title: '셋째', body: ['b'] },
+      './n/2026-12-10-b.json': { kind: 'update', date: '2026-12-10', title: '셋째', body: ['b'] },
       './n/2026-12-01-a.json': { kind: 'notice', date: '2026-12-01', title: '넷째', body: ['a'] },
     }),
   };
@@ -37,10 +37,9 @@ function stubFetch() {
     '/api/v1/home': () =>
       Response.json({
         birthdays: [],
-        updateNotes: [],
         updateNews: { kr: [], jp: [] },
         mainStory: { kr: null, jp: null },
-        tacticalChallengeNext: null,
+        campaigns: [],
       }),
   };
   vi.stubGlobal(
@@ -64,8 +63,15 @@ describe('몰루 아카이브 소식 (spec 7, design 50.5)', () => {
     expect(items.map((each) => each.textContent)).toEqual([
       '12월 20일패치 노트새로 생긴 것 1 · 바뀐 것 2',
       '12월 19일공지열었습니다',
-      '12월 10일공지셋째',
+      '12월 10일업데이트셋째',
     ]);
+    // The kind is the shared tag, soft s (direction.md 69): muted, but 업데이트 info with the up glyph.
+    expect(items.map((each) => each.querySelector('.plate-tag')?.className)).toEqual([
+      'plate-tag is-muted is-soft is-s is-plain',
+      'plate-tag is-muted is-soft is-s is-plain',
+      'plate-tag is-info is-soft is-s',
+    ]);
+    expect(items[2].querySelector('.plate-tag-icon')).not.toBeNull();
     expect(within(items[1]).getByRole('link').getAttribute('href')).toBe('/news#2026-12-19-open');
     expect(within(block).getByRole('link', { name: '전체 보기 ›' }).getAttribute('href')).toBe(
       '/news',

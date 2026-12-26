@@ -1,25 +1,26 @@
 import { type KeyboardEvent, useMemo, useRef, useState } from 'react';
 import type { Student } from '../../api';
-import { type FormStudent, groupCopies, type PickTile } from '../../recruitment';
-import { copulaOf } from '../../tactic/particles';
-import { searchStudents } from '../../tactic/studentSearch';
+import type { FormStudent } from '../../recruitment';
+import { TacticNames } from '../../tactic/names';
+import { copulaOf, objectOf } from '../../tactic/particles';
+import { type PickChoice, StudentSearch } from '../editor/StudentPicker';
 import { useIcons } from '../GameIcons';
-import { IgField } from '../IgField';
 import { useFace } from '../StudentFace';
 import { PortraitName, PortraitPicture } from '../StudentPortrait';
-import { PortraitCount } from './PortraitCount';
+import { Tag } from '../Tag';
+import { FirstMark } from './FirstMark';
 
-const FILTERS = ['전체', '이 배너 픽업', '최근 출시', '내 학생에 없음'] as const;
-type Filter = (typeof FILTERS)[number];
-
-/** How many the "최근 출시" chip keeps: the newest by release (AI pick). */
-const RECENT = 12;
+/** The status line before a name is typed (direction.md 94.1). */
+export const PICKUP_STATUS = '이 배너의 픽업 학생이에요. 다른 학생은 이름을 적어 찾아요.';
 
 /**
- * 나온 ★3's chosen list and picker (direction.md 72.3; old-rule plan 6, 7.3): one tile per student
- * with ×n at the portrait's lower right; a press on it takes one copy away, its top-left corner
- * toggles New (N on the focused tile too). Under it the always-open picker: a press adds one copy,
- * up to the pulls. New on a student already in 내 학생 shows a notice that never blocks the save.
+ * 모집 학생 목록's chosen list and picker (direction.md 94.1; 72.3 where 94 keeps it). Above, one
+ * tile per copy in the order entered, with the 픽업 mark and the New corner; a press on a tile takes
+ * that copy out. Below, the tactic editor's search (`StudentSearch`): before a name is typed it
+ * shows this banner's pickups; Enter adds one copy and selects the query, so Enter again adds one
+ * more. Shift+Tab goes into the tiles (one roving tabindex): ← → move, N toggles New, Delete or
+ * Backspace takes that copy out, Tab goes back to the box; Enter there does nothing. A status line
+ * names the last change. New on a student already in 내 학생 shows a notice that never blocks.
  */
 export function StarPicks({
   students,
@@ -40,71 +41,140 @@ export function StarPicks({
   /** The banner's pulls (N): no more copies than that. */
   limit: number;
   onAdd: (studentId: number) => void;
-  onRemove: (studentId: number) => void;
+  /** Takes the copy at [index] of [picks] out. */
+  onRemove: (index: number) => void;
   onNew: (studentId: number, isNew: boolean) => void;
   /** Students saved New on this record: owned since by its own add, so no notice on reopening. */
   savedNew?: readonly number[];
 }) {
-  const tiles = groupCopies(picks);
   const byId = useMemo(() => new Map(students.map((each) => [each.id, each])), [students]);
+  const names = useMemo(() => new TacticNames(students, []), [students]);
+  const [query, setQuery] = useState('');
   // "그대로 두기": the owned student's notice goes until its New is turned off and on again.
   const [kept, setKept] = useState<ReadonlySet<number>>(() => new Set(savedNew));
-  const conflicts = tiles.filter(
-    (tile) => tile.isNew && owned.has(tile.studentId) && !kept.has(tile.studentId),
-  );
-  const toggleNew = (tile: PickTile) => {
-    if (tile.isNew) {
-      setKept((before) => new Set([...before].filter((id) => id !== tile.studentId)));
-    }
-    onNew(tile.studentId, !tile.isNew);
-  };
+  const [said, setSaid] = useState('');
+  // The roving tile.
+  const [current, setCurrent] = useState(0);
+  const list = useRef<HTMLUListElement>(null);
+  const searchBox = useRef<HTMLDivElement>(null);
+  const full = picks.length >= limit;
   const nameOf = (id: number) => byId.get(id)?.name ?? '알 수 없는 학생';
+  const newOf = (id: number) => picks.some((each) => each.studentId === id && each.isNew);
+  const conflicts = [...new Set(picks.map((each) => each.studentId))].filter(
+    (id) => newOf(id) && owned.has(id) && !kept.has(id),
+  );
+  const at = Math.min(current, Math.max(picks.length - 1, 0));
+
+  const count = (n: number) => `${n}명`;
+
+  function add(studentId: number) {
+    if (full) return;
+    onAdd(studentId);
+    setSaid(`${objectOf(nameOf(studentId))} 넣었어요 · ${count(picks.length + 1)}`);
+  }
+
+  // The focus moves before the copy goes, so it never falls to the page (QA on PR 469). Tiles are
+  // keyed by place: the tile at [index] stays and shows the next copy, so only the last place and
+  // the last copy need a move, to the tile before or to the search box.
+  function remove(index: number) {
+    const id = picks[index].studentId;
+    const tiles = list.current?.querySelectorAll<HTMLButtonElement>('.rr-tile') ?? [];
+    if (picks.length === 1) searchBox.current?.querySelector('input')?.focus();
+    else if (index === picks.length - 1) tiles[index - 1]?.focus();
+    else tiles[index]?.focus();
+    // Never below 0: after the last copy the next one added is the Tab stop again (review R4-F1).
+    setCurrent(Math.max(0, Math.min(index, picks.length - 2)));
+    onRemove(index);
+    setSaid(`${objectOf(nameOf(id))} 뺐어요 · ${count(picks.length - 1)}`);
+  }
+
+  function toggleNew(studentId: number) {
+    const on = !newOf(studentId);
+    if (!on) setKept((before) => new Set([...before].filter((id) => id !== studentId)));
+    onNew(studentId, on);
+    const why = !on && owned.has(studentId) ? ' (이미 있던 학생)' : '';
+    setSaid(
+      `${nameOf(studentId)} New를 ${on ? '켰어요' : '껐어요'}${why} · ${count(picks.length)}`,
+    );
+  }
+
+  function onTileKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const step: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1 };
+    if (event.key in step) {
+      event.preventDefault();
+      const next = Math.min(Math.max(index + step[event.key], 0), picks.length - 1);
+      setCurrent(next);
+      list.current?.querySelectorAll<HTMLButtonElement>('.rr-tile')[next]?.focus();
+    } else if (event.key === 'n' || event.key === 'N') {
+      event.preventDefault();
+      toggleNew(picks[index].studentId);
+    } else if (event.key === 'Delete' || event.key === 'Backspace') {
+      event.preventDefault();
+      remove(index);
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      // A key press never takes a student out: only Delete does (94.1, AI pick).
+      event.preventDefault();
+    }
+  }
+
+  // This banner's pickups first, then the newest release first (72.3 "Which students").
+  const choices = useMemo<PickChoice[]>(() => {
+    const pickups = pickupIds
+      .map((id) => byId.get(id))
+      .filter((each): each is Student => each !== undefined);
+    const rest = students
+      .filter((each) => !pickupIds.includes(each.id))
+      .sort((a, b) => (b.releasedOn ?? '').localeCompare(a.releasedOn ?? '') || b.id - a.id);
+    return [...pickups, ...rest].map((student) => ({ student }));
+  }, [students, pickupIds, byId]);
+  const idle = choices.filter((each) => pickupIds.includes(each.student.id));
 
   return (
     <>
-      <ul className="rr-picks" aria-label="나온 학생">
-        {tiles.map((tile) => {
-          const known = byId.get(tile.studentId);
-          const name = nameOf(tile.studentId);
+      <ul ref={list} className="rr-picks" aria-label="나온 학생">
+        {picks.map((pick, index) => {
+          const known = byId.get(pick.studentId);
+          const name = nameOf(pick.studentId);
+          // 초회 (spec 11.1): the first copy of this banner's pickup.
+          const first =
+            pick.kind === 'pickup' &&
+            picks.findIndex((each) => each.studentId === pick.studentId) === index;
           return (
             <li
-              key={tile.studentId}
-              className={tile.kind === 'pickup' ? 'rr-pick rr-spick-pickup' : 'rr-pick'}
+              // biome-ignore lint/suspicious/noArrayIndexKey: one tile per copy; copies repeat a student
+              key={index}
+              className={pick.kind === 'pickup' ? 'rr-pick rr-spick-pickup' : 'rr-pick'}
             >
-              {/* This banner's pickup keeps the picker's mark here too (72.3). */}
-              {tile.kind === 'pickup' && (
+              {/* This banner's pickup keeps its mark here too (72.3). */}
+              {pick.kind === 'pickup' && (
                 <span className="rr-spick-tag" aria-hidden="true">
                   픽업
                 </span>
               )}
+              {first && <FirstMark silent />}
               <button
                 type="button"
                 className="rr-tile portrait portrait-list"
-                onClick={() => onRemove(tile.studentId)}
-                onKeyDown={(event) => {
-                  if (event.key === 'n' || event.key === 'N') {
-                    event.preventDefault();
-                    toggleNew(tile);
-                  }
-                }}
+                tabIndex={index === at ? 0 : -1}
+                onFocus={() => setCurrent(index)}
+                onClick={() => remove(index)}
+                onKeyDown={(event) => onTileKey(event, index)}
               >
                 <PortraitPicture collectionUrl={known?.collectionUrl} imageUrl={known?.imageUrl} />
                 <PortraitName name={name} silent />
-                {/* One hidden block reads "{name}, {n}명, 한 명 빼기": the visible name first (WCAG
-                    2.5.3), no aria-label, no separator a browser would add between blocks. */}
-                <span className="visually-hidden">
-                  {tile.count >= 2 ? `${name}, ${tile.count}명, 한 명 빼기` : `${name}, 한 명 빼기`}
-                </span>
-                {tile.count >= 2 && <PortraitCount count={tile.count} />}
+                {/* One hidden block reads "{name} New 초회, 한 명 빼기": the visible name first (WCAG 2.5.3). */}
+                <span className="visually-hidden">{`${name}${pick.isNew ? ' New' : ''}${first ? ' 초회' : ''}, 한 명 빼기`}</span>
               </button>
+              {/* The keys toggle New on the tile (N), so the corner is the pointer's only. */}
               <button
                 type="button"
-                className={`rr-new-corner${tile.isNew ? ' is-on' : ''}`}
+                tabIndex={-1}
+                className={`rr-new-corner${pick.isNew ? ' is-on' : ''}`}
                 aria-label={`${name} New 표시`}
-                aria-pressed={tile.isNew}
-                onClick={() => toggleNew(tile)}
+                aria-pressed={pick.isNew}
+                onClick={() => toggleNew(pick.studentId)}
               >
-                {tile.isNew ? (
+                {pick.isNew ? (
                   <NewSticker />
                 ) : (
                   <span className="rr-new-slot" aria-hidden="true">
@@ -115,48 +185,91 @@ export function StarPicks({
             </li>
           );
         })}
-        {tiles.length === 0 && (
-          <li className="rr-picks-empty">아래에서 학생을 누르면 여기에 들어와요.</li>
+        {picks.length === 0 && (
+          <li className="rr-picks-empty">아래에서 이름을 찾아 Enter로 넣어요.</li>
         )}
       </ul>
-      {tiles.length > 0 && (
-        <p className="hint rr-picks-hint">
-          학생을 누르면 한 명 빠져요. 왼쪽 위 New 자리를 누르면 New가 켜지고 꺼져요.
+      <p className="hint rr-picks-status" aria-live="polite">
+        {said}
+      </p>
+      <div ref={searchBox} className="rr-picker-box">
+        <StudentSearch
+          choices={choices}
+          toNamed={(student) => names.student(student.id)}
+          query={query}
+          onQuery={setQuery}
+          onPress={(choice) => {
+            add(choice.student.id);
+            // Typing replaces the query, and Enter again adds one more copy (94.1).
+            const box = document.activeElement;
+            if (box instanceof HTMLInputElement) box.select();
+          }}
+          onKeys={(event) => {
+            if (event.key !== 'Escape' || query === '') return false;
+            event.preventDefault();
+            setQuery('');
+            return true;
+          }}
+          idle={{ choices: idle, status: PICKUP_STATUS }}
+          status={
+            full
+              ? limit === 0
+                ? '모집 횟수를 먼저 적어 주세요.'
+                : `모집 횟수(${limit}회)만큼 골랐어요.`
+              : undefined
+          }
+          rowEnd={(choice) =>
+            pickupIds.includes(choice.student.id) ? (
+              <span className="rr-row-pickup">
+                <Tag tone="info" look="soft" size="s">
+                  이 배너 픽업
+                </Tag>
+              </span>
+            ) : null
+          }
+        />
+        <p className="add-keys rr-keys">
+          <span>
+            <span className="add-key-set">
+              <kbd>↑</kbd>
+              <kbd>↓</kbd>
+            </span>
+            고르기
+          </span>
+          <span>
+            <kbd>Enter</kbd>
+            넣기 · 한 번 더 누르면 한 명 더
+          </span>
+          <span>
+            <span className="add-key-set">
+              <kbd>Shift</kbd>+<kbd>Tab</kbd>
+            </span>
+            나온 학생으로:
+            <span className="add-key-set">
+              <kbd>←</kbd>
+              <kbd>→</kbd>
+            </span>
+            옮기기 · <kbd>N</kbd> New · <kbd>Delete</kbd> 빼기
+          </span>
         </p>
-      )}
-      {conflicts.map((tile) => (
-        <div key={tile.studentId} className="rr-notice is-warn" role="status">
-          <p>
-            {copulaOf(nameOf(tile.studentId), '은', '는')} 이미 내 학생에 있어요. 그래도 New로
-            둘까요?
-          </p>
+      </div>
+      {conflicts.map((id) => (
+        <div key={id} className="rr-notice is-warn" role="status">
+          <p>{copulaOf(nameOf(id), '은', '는')} 이미 내 학생에 있어요. 그래도 New로 둘까요?</p>
           <p className="rr-notice-actions">
             <button
               type="button"
               className="text-action is-compact"
-              onClick={() => setKept((before) => new Set(before).add(tile.studentId))}
+              onClick={() => setKept((before) => new Set(before).add(id))}
             >
               그대로 두기
             </button>
-            <button
-              type="button"
-              className="text-action is-compact"
-              onClick={() => onNew(tile.studentId, false)}
-            >
+            <button type="button" className="text-action is-compact" onClick={() => toggleNew(id)}>
               New 끄기
             </button>
           </p>
         </div>
       ))}
-      <Picker
-        students={students}
-        tiles={tiles}
-        owned={owned}
-        pickupIds={pickupIds}
-        limit={limit}
-        chosen={picks.length}
-        onAdd={onAdd}
-      />
     </>
   );
 }
@@ -170,152 +283,5 @@ function NewSticker() {
     <span className="pickup-new is-text slant" aria-hidden="true">
       New
     </span>
-  );
-}
-
-function Picker({
-  students,
-  tiles,
-  owned,
-  pickupIds,
-  limit,
-  chosen,
-  onAdd,
-}: {
-  students: readonly Student[];
-  tiles: readonly PickTile[];
-  owned: ReadonlySet<number>;
-  pickupIds: readonly number[];
-  limit: number;
-  chosen: number;
-  onAdd: (studentId: number) => void;
-}) {
-  const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<Filter>('전체');
-  const [active, setActive] = useState(0);
-  const grid = useRef<HTMLUListElement>(null);
-  const full = chosen >= limit;
-
-  // This banner's pickups first, then the newest release first (direction.md 72.3).
-  const ordered = useMemo(() => {
-    const pickups = pickupIds
-      .map((id) => students.find((each) => each.id === id))
-      .filter((each): each is Student => each !== undefined);
-    const rest = students
-      .filter((each) => !pickupIds.includes(each.id))
-      .sort((a, b) => (b.releasedOn ?? '').localeCompare(a.releasedOn ?? '') || b.id - a.id);
-    return [...pickups, ...rest];
-  }, [students, pickupIds]);
-
-  const shown = useMemo(() => {
-    let list: readonly Student[] = ordered;
-    if (filter === '이 배너 픽업') list = list.filter((each) => pickupIds.includes(each.id));
-    if (filter === '최근 출시') {
-      list = [...list]
-        .sort((a, b) => (b.releasedOn ?? '').localeCompare(a.releasedOn ?? ''))
-        .slice(0, RECENT);
-    }
-    if (filter === '내 학생에 없음') list = list.filter((each) => !owned.has(each.id));
-    if (query.trim() !== '') list = searchStudents(list, query, (each) => each);
-    return list;
-  }, [ordered, filter, query, pickupIds, owned]);
-
-  const counts = new Map(tiles.map((tile) => [tile.studentId, tile.count]));
-  const current = Math.min(active, Math.max(shown.length - 1, 0));
-
-  // The arrow keys move along the grid; Enter or Space on a tile adds it (a button press).
-  function onKeyDown(event: KeyboardEvent<HTMLUListElement>) {
-    const buttons = [...(grid.current?.querySelectorAll<HTMLButtonElement>('.rr-tile') ?? [])];
-    const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
-    if (at < 0) return;
-    // Each li is the offsetParent, so offsetTop is the same for all: compare the drawn tops.
-    const top = (each: HTMLElement) => Math.round(each.getBoundingClientRect().top);
-    const first = buttons[0] ? top(buttons[0]) : 0;
-    const perRow = Math.max(1, buttons.filter((each) => top(each) === first).length);
-    const step: Record<string, number> = {
-      ArrowLeft: -1,
-      ArrowRight: 1,
-      ArrowUp: -perRow,
-      ArrowDown: perRow,
-    };
-    if (!(event.key in step)) return;
-    event.preventDefault();
-    const next = Math.min(Math.max(at + step[event.key], 0), buttons.length - 1);
-    setActive(next);
-    buttons[next]?.focus();
-  }
-
-  return (
-    <div className="rr-picker-box">
-      <div className="rr-spick-tools">
-        <IgField
-          search
-          className="rr-spick-search"
-          aria-label="학생 이름 찾기"
-          placeholder="이름, 별칭, 초성 (예: ㅋㅋㄹ)"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          onClear={() => setQuery('')}
-        />
-        {/* biome-ignore lint/a11y/useSemanticElements: a group of buttons, not a form's fieldset */}
-        <div className="rr-spick-chips" role="group" aria-label="학생 보기">
-          {FILTERS.map((each) => (
-            <button
-              key={each}
-              type="button"
-              className={`rr-spick-chip${each === filter ? ' is-on' : ''}`}
-              aria-pressed={each === filter}
-              onClick={() => setFilter(each)}
-            >
-              {each}
-            </button>
-          ))}
-        </div>
-      </div>
-      {full && (
-        <p className="rr-spick-full" role="status">
-          {limit === 0 ? '모집 횟수를 먼저 적어 주세요.' : `모집 횟수(${limit}회)만큼 골랐어요.`}
-        </p>
-      )}
-      <ul ref={grid} className="rr-spick-grid" aria-label="★3 학생" onKeyDown={onKeyDown}>
-        {shown.map((each, index) => {
-          const pickup = filter !== '이 배너 픽업' && pickupIds.includes(each.id);
-          const count = counts.get(each.id) ?? 0;
-          return (
-            <li key={each.id} className={pickup ? 'rr-spick-pickup' : undefined}>
-              {pickup && (
-                <span className="rr-spick-tag" aria-hidden="true">
-                  픽업
-                </span>
-              )}
-              <button
-                type="button"
-                className="rr-tile portrait portrait-list"
-                aria-disabled={full || undefined}
-                tabIndex={index === current ? 0 : -1}
-                onFocus={() => setActive(index)}
-                onClick={() => {
-                  if (!full) onAdd(each.id);
-                }}
-              >
-                <PortraitPicture collectionUrl={each.collectionUrl} imageUrl={each.imageUrl} />
-                <PortraitName name={each.name} silent />
-                <span className="visually-hidden">{`${each.name} 추가`}</span>
-                {count >= 1 && <PortraitCount count={count} />}
-                {owned.has(each.id) && (
-                  <span className="rr-owned" aria-hidden="true">
-                    내 학생
-                  </span>
-                )}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      <p className="hint">
-        키보드: 방향키로 옮기고 Enter로 넣어요. 위 목록에서 Enter는 한 명 빼기, N은 New 켜고
-        끄기예요.
-      </p>
-    </div>
   );
 }

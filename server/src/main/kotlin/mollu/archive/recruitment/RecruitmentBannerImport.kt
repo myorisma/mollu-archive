@@ -26,6 +26,13 @@ data class RecruitmentBannerRow(
     val scope: StackScope? = null,
     /** What the draft inferred, for the reviewer; never stored. */
     val check: String? = null,
+    /**
+     * [event] was read against the notice (plan 4.3a): with a null [event], the notice names none.
+     * False: not read yet. File data only; [RecruitmentEventFill] carries a checked event to the database.
+     */
+    val eventChecked: Boolean = false,
+    /** The period's pool (plan 3.1); it follows [type], so a given one that disagrees refuses the file. */
+    val pool: RecruitmentPool? = null,
 ) {
     fun toInput() = RecruitmentBannerInput(start, end, type, rerun, event, students, scope, source)
 }
@@ -63,7 +70,7 @@ class RecruitmentBannerImport(
         }
         val (added, skipped) =
             try {
-                banners.import(file.banners.map { it.toInput() })
+                banners.import(file.banners)
             } catch (e: IllegalArgumentException) {
                 log.error("Recruitment banner file {}: {}; nothing loaded", location, e.message)
                 return ImportResult.EXIT_FAILED

@@ -226,10 +226,10 @@ class RecruitmentExchangeApiTest : TacticDbTest() {
     }
 
     @Test
-    fun `an old record has no stack, its pulled pickups are 그냥 나옴, and a sent tag or count is dropped`() {
+    fun `an old record has no stack, its pulled pickups are 그냥 나옴, and a sent tag is dropped`() {
         save(
             oldPickup,
-            """{"gemPulls": 300, "startStack": 40, "endStack": 7, "manualHalfFailures": 2,
+            """{"gemPulls": 300, "startStack": 40, "endStack": 7,
                "ownChoice": true,
                "students": [{"studentId": $STRIKER_9001, "pityTag": "ceiling"}, {"studentId": $STRIKER_9001}]}""",
         ).andExpect {
@@ -345,6 +345,36 @@ class RecruitmentExchangeApiTest : TacticDbTest() {
             jsonPath("$.stats.ceilings") { value(0) }
             jsonPath("$.stats.general.exchanges") { value(0) }
         }
+    }
+
+    @Test
+    fun `an exchange no longer a pickup is hidden, counts nowhere, and a save of the shown list drops it`() {
+        save(oldPickup, pulls(400)).andExpect { status { isOk() } }
+        exchange(oldPeriod, STRIKER_9001, SPECIAL_20001).andExpect { status { isOk() } }
+        // The fes banner's pickup corrected to another student: that exchange is no pickup any more.
+        dsl
+            .update(RECRUITMENT_BANNERS)
+            .set(RECRUITMENT_BANNERS.PICKUP_STUDENT_ID, SPECIAL_20002)
+            .where(RECRUITMENT_BANNERS.ID.eq(oldFes))
+            .execute()
+        mockMvc.get("/api/v1/me/recruitment") { cookie(member) }.andExpect {
+            jsonPath("$.periods[0].exchanges.students.length()") { value(1) }
+            jsonPath("$.periods[0].exchanges.students[0].id") { value(STRIKER_9001) }
+            jsonPath("$.periods[0].exchanges.pointsLeft") { value(200) }
+            jsonPath("$.periods[0].exchanges.canExchange") { value(true) }
+            // The choices of the add picker: the period's pickups as its banners name them.
+            jsonPath("$.periods[0].exchanges.pickups.length()") { value(2) }
+            jsonPath("$.periods[0].exchanges.pickups[0].id") { value(STRIKER_9001) }
+            jsonPath("$.periods[0].exchanges.pickups[1].id") { value(SPECIAL_20002) }
+        }
+        // The member saves the list they see plus one; the hidden one is not sent and goes (plan 5.7).
+        exchange(oldPeriod, STRIKER_9001, SPECIAL_20002).andExpect {
+            status { isOk() }
+            jsonPath("$.students.length()") { value(2) }
+            jsonPath("$.canExchange") { value(false) }
+            jsonPath("$.pickups.length()") { value(2) }
+        }
+        assertEquals(2, dsl.fetchCount(RECRUITMENT_EXCHANGES, RECRUITMENT_EXCHANGES.PERIOD_ID.eq(oldPeriod)))
     }
 
     @Test

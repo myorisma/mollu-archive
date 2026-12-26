@@ -117,26 +117,42 @@ const FOUND = {
   [NAMES]: list([{ studentUid: '99', name: '<b>새 학생</b>' }]),
 };
 
-describe('몰루로그에서 가져오기 (direction.md 67.4)', () => {
-  it('shows what changes, keeps what 유지 says, and writes the rest with one PUT', async () => {
+const faces = () =>
+  within(within(dialog()).getByRole('list', { name: '새로 추가' }))
+    .getAllByRole('listitem')
+    .map((face) => face.textContent?.trim());
+const box = (name: string) => within(dialog()).getByRole<HTMLInputElement>('checkbox', { name });
+const go = () => within(dialog()).getByRole('button', { name: /가져오기$|가져올 학생 없음/ });
+
+describe('몰루로그에서 가져오기 (direction.md 67.4, 93)', () => {
+  it('shows what changes, every box ticked, and writes the ticked with one PUT', async () => {
     const server = await open({
       ...FOUND,
       'PUT /api/v1/me/students': () => Response.json({ students: AFTER }),
     });
     await read();
-    expect(document.activeElement?.textContent).toBe('바뀌는 학생 2명');
-    expect(rows()).toEqual(['아루레벨 80 → 90 유지 아루', '히나새로 추가 유지 히나']);
-    expect(dialog().querySelector('.is-cleared')).toBeNull();
+    expect(document.activeElement?.textContent).toBe('1 바뀌는 학생1 새로 추가1 건너뜀');
+    expect(rows()).toEqual(['아루 가져오기레벨 80 → 90 ▲오름']);
+    expect(faces()).toEqual(['히나 가져오기']);
+    expect(
+      within(dialog())
+        .getAllByRole('checkbox')
+        .every((each) => (each as HTMLInputElement).checked),
+    ).toBe(true);
+    // No lower value: no switch.
+    expect(within(dialog()).queryByRole('checkbox', { name: /낮아지는 값/ })).toBeNull();
     // Their text is text, not markup.
-    expect(dialog().textContent).toContain('우리 사이트에 아직 없는 학생 1명: <b>새 학생</b>');
+    expect(dialog().textContent).toContain('<b>새 학생</b>');
     expect(server.requests().some((each) => each.startsWith('PUT'))).toBe(false);
+    expect(go().textContent).toBe('2명 가져오기');
 
-    fireEvent.click(screen.getByRole('checkbox', { name: '유지 히나' }));
-    await press('가져오기');
+    fireEvent.click(box('히나 가져오기'));
+    expect(go().textContent).toBe('1명 가져오기');
+    await press('1명 가져오기');
     // One, with no recruitedOn: the server keeps ours.
     expect(puts(server)).toEqual([[{ studentId: 10, spec: { star: 5, level: 90 } }]]);
     // The page shows the list the write answered.
-    expect(screen.getByRole('button', { name: '아루, 전용무기 ★2' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '아루, 전무 ★2' })).toBeTruthy();
     expect(screen.getByRole('button', { name: '히나, ★4' })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.querySelector('.toast-text')?.textContent).toBe('1명을 가져왔습니다.');
@@ -160,7 +176,7 @@ describe('몰루로그에서 가져오기 (direction.md 67.4)', () => {
     await read();
     expect(field.value).toBe('');
     expect(document.documentElement.outerHTML).not.toContain(KEY);
-    await press('가져오기');
+    await press('2명 가져오기');
     for (const { url, headers, body } of server.sent) {
       const theirsToo = url.startsWith('https://api.mollulog.net/');
       expect(JSON.stringify([...headers]).includes(KEY)).toBe(theirsToo);
@@ -210,14 +226,14 @@ describe('몰루로그에서 가져오기 (direction.md 67.4)', () => {
     status = 200;
     await press('불러오기');
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(rows()).toHaveLength(2);
+    expect(rows()).toHaveLength(1);
   });
 
   it('says when nothing changes, with 닫기', async () => {
     const server = await open({ [MINE]: list([theirs('10', { level: 80 })]) });
     await read();
     expect(within(dialog()).getByText('바뀌는 학생이 없습니다.')).toBeTruthy();
-    expect(within(dialog()).queryByRole('button', { name: '가져오기' })).toBeNull();
+    expect(within(dialog()).queryByRole('button', { name: /가져오기/ })).toBeNull();
     await press('닫기');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(server.requests().some((each) => each.startsWith('PUT'))).toBe(false);
@@ -232,20 +248,62 @@ describe('몰루로그에서 가져오기 (direction.md 67.4)', () => {
       [NAMES]: list(['91', '92', '93'].map((uid) => ({ studentUid: uid, name: `새 학생${uid}` }))),
     });
     await read();
-    expect(rows()).toEqual(['아루레벨 80 → 없음 유지 아루']);
-    expect(dialog().querySelector('.is-cleared')?.textContent?.trim()).toBe('레벨 80 → 없음');
-    expect(within(dialog()).getByText('범위를 벗어나 비운 값 2개')).toBeTruthy();
+    // On, ours stays where theirs does not fit: no row is left. Off, it is emptied.
+    expect(within(dialog()).queryByRole('list', { name: '바뀌는 학생' })).toBeNull();
+    fireEvent.click(box('낮아지는 값은 지금 값 유지'));
+    // 「—」 for the eye, 「없음」 for the ear, and the 비움 tag.
+    expect(rows()).toEqual(['아루 가져오기레벨 80 → —없음 비움']);
+    const empties = '값 1개는 비워 두고 가져옵니다(위 목록의 「비움」).';
+    expect(within(dialog()).getByText(empties)).toBeTruthy();
     const line = () => dialog().querySelector('.mys-import-unknown')?.textContent;
-    const start = '우리 사이트에 아직 없는 학생 4명: 새 학생91, 새 학생92, 새 학생93';
+    const start = '우리 사이트에 아직 없는 학생 4명새 학생91, 새 학생92, 새 학생93';
     expect(line()).toBe(start);
+    expect(document.activeElement?.textContent).toBe('1 바뀌는 학생0 새로 추가4 건너뜀');
     await press('더 보기');
     // Mollulog's own list had no name for it.
     expect(line()).toBe(`${start}, 번호 94`);
     await press('접기');
     expect(line()).toBe(start);
-    // Kept: nothing of that student is emptied.
-    fireEvent.click(screen.getByRole('checkbox', { name: '유지 아루' }));
-    expect(within(dialog()).queryByText(/비운 값/)).toBeNull();
+    // Not imported: nothing of that student is emptied.
+    fireEvent.click(box('아루 가져오기'));
+    expect(within(dialog()).queryByText(/비워 두고/)).toBeNull();
+  });
+
+  it('keeps and writes our equipment over Mollulog 0 in its first slot, the switch on', async () => {
+    const mine = [{ ...OURS[0], spec: { star: 5, level: 80, equipmentTiers: [10, 10, 10] } }];
+    const server = await open({
+      'GET /api/v1/me/students': () => Response.json({ students: mine }),
+      [MINE]: list([theirs('10', { level: 90, equip1: 0, equip2: 10, equip3: 10 })]),
+      'PUT /api/v1/me/students': () => Response.json({ students: mine }),
+    });
+    await read();
+    expect(within(dialog()).queryByText('비움')).toBeNull();
+    expect(within(dialog()).queryByText(/비워 두고/)).toBeNull();
+    await press('1명 가져오기');
+    expect(puts(server)).toEqual([
+      [{ studentId: 10, spec: { star: 5, level: 90, equipmentTiers: [10, 10, 10] } }],
+    ]);
+  });
+
+  it('empties none of our equipment for a lower level and Mollulog 0, the switch on', async () => {
+    const mine = [{ ...OURS[0], spec: { star: 5, level: 90, equipmentTiers: [10, 10, 10] } }];
+    const server = await open({
+      'GET /api/v1/me/students': () => Response.json({ students: mine }),
+      [MINE]: list([theirs('10', { level: 85, equip1: 0, equip2: 10, equip3: 10 })]),
+    });
+    await read();
+    expect(within(dialog()).queryByText('비움')).toBeNull();
+    expect(within(dialog()).getByText('바뀌는 학생이 없습니다.')).toBeTruthy();
+    expect(server.requests().some((each) => each.startsWith('PUT'))).toBe(false);
+  });
+
+  it('counts the values a new face leaves empty, while it is ticked', async () => {
+    await open({ [MINE]: list([theirs('20', { level: 95 })]) });
+    await read();
+    const empties = '값 1개는 비워 두고 가져옵니다(위 목록의 「비움」).';
+    expect(within(dialog()).getByText(empties)).toBeTruthy();
+    fireEvent.click(box('히나 가져오기'));
+    expect(within(dialog()).queryByText(/비워 두고/)).toBeNull();
   });
 
   describe('with values typed into the table', () => {
@@ -263,9 +321,10 @@ describe('몰루로그에서 가져오기 (direction.md 67.4)', () => {
       type('아루 모집한 날 YYYY-MM-DD', '2025-04-02');
       await press('몰루로그에서 가져오기');
       await read();
-      expect(rows()).toEqual(['히나새로 추가 유지 히나']);
+      expect(within(dialog()).queryByRole('list', { name: '바뀌는 학생' })).toBeNull();
+      expect(faces()).toEqual(['히나 가져오기']);
       expect(within(dialog()).getByText(unsavedLine)).toBeTruthy();
-      await press('가져오기');
+      await press('1명 가져오기');
       expect(puts(server).map((each) => each.map((row) => row.studentId))).toEqual([[20]]);
       const value = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name }).value;
       expect(value('아루 레벨')).toBe('99');
@@ -279,7 +338,7 @@ describe('몰루로그에서 가져오기 (direction.md 67.4)', () => {
       await press('몰루로그에서 가져오기');
       expect(puts(server)).toHaveLength(1);
       await read();
-      expect(rows()).toEqual(['히나새로 추가 유지 히나']);
+      expect(faces()).toEqual(['히나 가져오기']);
       expect(within(dialog()).getByText(unsavedLine)).toBeTruthy();
     });
 
@@ -291,9 +350,9 @@ describe('몰루로그에서 가져오기 (direction.md 67.4)', () => {
       type('아루 레벨', '70');
       await press('몰루로그에서 가져오기');
       await read();
-      const go = () => within(dialog()).getByRole('button', { name: '가져오기' });
       expect(isOff(go())).toBe(true);
-      await press('가져오기');
+      fireEvent.click(go());
+      await act(() => settle());
       expect(puts(server)).toHaveLength(1);
       expect(within(dialog()).queryByText(/저장하지 못한 값/)).toBeNull();
       const saved = { ...OURS[0], spec: { star: 5, level: 70 }, recruitedOn: '2025-04-02' };
@@ -302,7 +361,8 @@ describe('몰루로그에서 가져오기 (direction.md 67.4)', () => {
         await settle();
       });
       expect(isOff(go())).toBe(false);
-      expect(rows()[0]).toBe('아루레벨 70 → 90 유지 아루');
+      expect(rows()[0]).toBe('아루 가져오기레벨 70 → 90 ▲오름');
+      expect(go().textContent).toBe('2명 가져오기');
     });
   });
 
@@ -337,22 +397,97 @@ describe('몰루로그에서 가져오기 (direction.md 67.4)', () => {
     ).toBeTruthy();
   });
 
-  it('writes nothing when every student is kept, and says so', async () => {
-    const server = await open(FOUND);
+  it('counts by the boxes and 「모두」, and writes nothing with none ticked (93.6, 93.7)', async () => {
+    const server = await open({
+      [MINE]: list([theirs('10', { level: 90 }), theirs('30', { level: 50 }), theirs('20')]),
+    });
     await read();
-    for (const box of screen.getAllByRole('checkbox')) fireEvent.click(box);
-    await press('가져오기');
-    expect(screen.getByRole('alert').textContent).toBe(
-      '모든 학생을 유지로 두어 가져올 학생이 없습니다.',
-    );
+    expect(go().textContent).toBe('3명 가져오기');
+    const all = box('바뀌는 학생 모두');
+    fireEvent.click(box('세리카 가져오기'));
+    expect(go().textContent).toBe('2명 가져오기');
+    // Some ticked: mixed, and a press ticks all.
+    expect(all.indeterminate).toBe(true);
+    expect(all.checked).toBe(false);
+    fireEvent.click(all);
+    expect([all.checked, all.indeterminate, box('세리카 가져오기').checked]).toEqual([
+      true,
+      false,
+      true,
+    ]);
+    fireEvent.click(all);
+    fireEvent.click(box('새로 추가 모두'));
+    expect(go().textContent).toBe('가져올 학생 없음');
+    expect(isOff(go())).toBe(true);
+    fireEvent.click(go());
+    await act(() => settle());
     expect(server.requests().some((each) => each.startsWith('PUT'))).toBe(false);
+    fireEvent.click(box('히나 가져오기'));
+    expect(go().textContent).toBe('1명 가져오기');
+    expect(box('새로 추가 모두').checked).toBe(true);
+  });
+
+  describe('낮아지는 값은 지금 값 유지 (93.5)', () => {
+    // 아루: 레벨 80 → 70 only; 세리카: up; 히나: new.
+    const LOWER = {
+      [MINE]: list([
+        theirs('10', { level: 70 }),
+        theirs('30', { tier: 3, level: 50 }),
+        theirs('20'),
+      ]),
+    };
+    const switchBox = () => box('낮아지는 값은 지금 값 유지');
+
+    it('leaves out a lower-only student while on, and brings it back ticked when off', async () => {
+      await open(LOWER);
+      await read();
+      expect(switchBox().checked).toBe(true);
+      expect(switchBox().getAttribute('aria-describedby')).toBeTruthy();
+      const note = () =>
+        document.getElementById(switchBox().getAttribute('aria-describedby') ?? '')?.textContent;
+      expect(note()).toBe(
+        '1명의 값 1개가 몰루로그 쪽이 더 낮습니다. 낮아지는 값만 있는 1명은 그대로 둡니다.',
+      );
+      expect(rows()).toEqual(['세리카 가져오기레벨 —없음 → 50 ▲오름']);
+      expect(go().textContent).toBe('2명 가져오기');
+
+      fireEvent.click(box('세리카 가져오기'));
+      switchBox().focus();
+      fireEvent.click(switchBox());
+      expect(note()).toBe('1명의 값 1개가 몰루로그 쪽이 더 낮습니다.');
+      expect(rows()).toEqual([
+        '세리카 가져오기레벨 —없음 → 50 ▲오름',
+        '아루 가져오기레벨 80 → 70 ▼내림',
+      ]);
+      expect(document.activeElement).toBe(switchBox());
+      // 아루 comes back ticked; 세리카's untick is remembered.
+      expect([box('아루 가져오기').checked, box('세리카 가져오기').checked]).toEqual([true, false]);
+      expect(go().textContent).toBe('2명 가져오기');
+      expect(dialog().querySelector('.mys-import-tiles')?.textContent).toBe(
+        '2 바뀌는 학생1 새로 추가0 건너뜀',
+      );
+    });
+
+    it('writes ours for a kept value in a row that stays', async () => {
+      const server = await open({
+        [MINE]: list([theirs('10', { level: 70, skillEx: 5 })]),
+        'PUT /api/v1/me/students': () => Response.json({ students: OURS }),
+      });
+      await read();
+      expect(rows()).toEqual(['아루 가져오기레벨 80 → 70, 지금 값 유지EX —없음 → 5 ▲오름']);
+      expect(dialog().querySelector('s')?.textContent).toBe('70');
+      await press('1명 가져오기');
+      expect(puts(server)).toEqual([
+        [{ studentId: 10, spec: { star: 5, level: 80, skills: { ex: 5 } } }],
+      ]);
+    });
   });
 
   it('stays open while the write is out, and keeps the preview when it fails', async () => {
     const held = heldAnswer();
     await open({ ...FOUND, 'PUT /api/v1/me/students': held.answer });
     await read();
-    await press('가져오기');
+    await press('2명 가져오기');
     await press('취소');
     expect(isOff(within(dialog()).getByRole('button', { name: '가져오는 중…' }))).toBe(true);
     await act(async () => {
@@ -362,7 +497,7 @@ describe('몰루로그에서 가져오기 (direction.md 67.4)', () => {
     expect(screen.getByRole('alert').textContent).toBe(
       '가져오지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 500)',
     );
-    expect(rows()).toHaveLength(2);
+    expect(rows()).toHaveLength(1);
     await press('취소');
     expect(screen.queryByRole('dialog')).toBeNull();
   });

@@ -6,8 +6,11 @@
 export const NEWS_PATH = '/news';
 export const NEWS_TITLE = '몰루 아카이브 소식';
 
+/** A headed list: a patch note's fixed groups, or a notice's own (`groups`, after its body). */
+type NewsGroup = { name: string; lines: string[] };
+
 type NewsFile =
-  | { kind: 'notice'; date: string; title: string; body: string[] }
+  | { kind: 'notice' | 'update'; date: string; title: string; body: string[]; groups?: NewsGroup[] }
   | {
       kind: 'patch';
       date: string;
@@ -26,7 +29,7 @@ export const PATCH_GROUPS = [
   ['fixed', '고친 것'],
 ] as const;
 
-export function patchGroups(entry: NewsEntry): { name: string; lines: string[] }[] {
+export function patchGroups(entry: NewsEntry): NewsGroup[] {
   if (entry.kind !== 'patch') return [];
   return PATCH_GROUPS.map(([key, name]) => ({ name, lines: entry[key] ?? [] })).filter(
     (group) => group.lines.length > 0,
@@ -35,13 +38,20 @@ export function patchGroups(entry: NewsEntry): { name: string; lines: string[] }
 
 /** The home line's text (design 50.5): a notice's title, a patch note's group counts. */
 export function newsLine(entry: NewsEntry): string {
-  if (entry.kind === 'notice') return entry.title;
+  if (entry.kind !== 'patch') return entry.title;
   return patchGroups(entry)
     .map((group) => `${group.name} ${group.lines.length}`)
     .join(' · ');
 }
 
-export const KIND_LABEL = { notice: '공지', patch: '패치 노트' } as const;
+export const KIND_LABEL = { notice: '공지', update: '업데이트', patch: '패치 노트' } as const;
+
+/** The kind tag's props (direction.md 69): 업데이트 info with the up glyph, the rest muted, all soft s. */
+export const KIND_TAG = {
+  notice: { tone: 'muted' },
+  patch: { tone: 'muted' },
+  update: { tone: 'info', glyph: 'up' },
+} as const;
 
 /** "12월 19일" from "2026-12-19". */
 export function newsDay(date: string): string {

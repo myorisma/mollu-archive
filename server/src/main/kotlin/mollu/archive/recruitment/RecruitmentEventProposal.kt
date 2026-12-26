@@ -5,6 +5,7 @@ import mollu.archive.jooq.tables.references.GAME_EVENTS
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.schedule.EventIds
 import mollu.archive.schedule.KST
+import mollu.archive.schedule.openEnd
 import mollu.archive.tactic.document.CodeValue
 import org.jooq.DSLContext
 import org.slf4j.LoggerFactory
@@ -19,12 +20,12 @@ import java.time.format.DateTimeFormatter
 import kotlin.io.path.createParentDirectories
 import kotlin.io.path.writeLines
 
-/** One Korean event run: its own ID (a rerun 10000 + the event ID), name and Korean period. */
+/** One Korean event run: its own ID (a rerun 10000 + the event ID), name and Korean period (end null: no end). */
 data class EventRun(
     val eventId: Int,
     val name: String?,
     val startsAt: Instant,
-    val endsAt: Instant,
+    val endsAt: Instant?,
 )
 
 /** How the proposal was reached (old rule and banner pictures plan 4.3). */
@@ -34,7 +35,7 @@ enum class EventMatchRule(
     /** One run holds the banner's start day. */
     ONE("one"),
 
-    /** Several hold it (a change day); the one that starts that day. */
+    /** Several hold it; the one that starts that day. */
     SAME_DAY_START("sameDayStart"),
 
     /** Several hold it and not exactly one starts that day: left empty for the reviewer. */
@@ -44,19 +45,36 @@ enum class EventMatchRule(
     NONE("none"),
 }
 
-/** The proposed run (null: none) and every run that holds the banner's start day, earliest first. */
+/** Why a proposal line needs a manual check against its notice; [label] is what the review list shows. */
+enum class EventMatchCheck(
+    val label: String,
+) {
+    /** A candidate run has no end (SchaleDB's "no end"): it is a candidate only by its first two weeks. */
+    NO_END("종료일 없음"),
+}
+
+/**
+ * The proposed run (null: none), every run that holds the banner's start day, earliest first, and the
+ * manual checks the line needs.
+ */
 data class EventMatch(
     val eventId: Int?,
     val rule: EventMatchRule,
     val candidates: List<EventRun>,
+    val checks: List<EventMatchCheck> = emptyList(),
 )
 
 /**
  * The rule of plan 4.3 (AI pick): a banner's event is the run whose Korean period holds the banner's
- * start, by KST day. Not "overlaps": on a change day the old run ends at 10:59 and the banner starts
- * with the new run at 11:00, so the run that starts that day wins.
+ * start, by KST day. A run holds the day only if it ends on a later day: on a change day the old run
+ * ends that morning and the banner starts with the new run, so the old run is out. A run with no end
+ * holds only the days within [NO_END_DAYS] of its start, and the line gets [EventMatchCheck.NO_END].
+ * Of several runs that hold the day, the one that starts that day wins.
  */
 object RecruitmentEventMatch {
+    /** Events normally run about two weeks. */
+    const val NO_END_DAYS = 14L
+
     fun propose(
         start: Instant,
         runs: List<EventRun>,
@@ -65,16 +83,18 @@ object RecruitmentEventMatch {
         val holding =
             runs
                 .filter {
-                    !day.isBefore(it.startsAt.atOffset(KST).toLocalDate()) &&
-                        !day.isAfter(it.endsAt.atOffset(KST).toLocalDate())
+                    val startDay = it.startsAt.atOffset(KST).toLocalDate()
+                    val endDay = it.endsAt?.atOffset(KST)?.toLocalDate() ?: startDay.plusDays(NO_END_DAYS)
+                    !day.isBefore(startDay) && day.isBefore(endDay)
                 }.sortedWith(compareBy({ it.startsAt }, { it.eventId }))
+        val checks = listOfNotNull(EventMatchCheck.NO_END.takeIf { holding.any { it.endsAt == null } })
         if (holding.isEmpty()) return EventMatch(null, EventMatchRule.NONE, holding)
-        if (holding.size == 1) return EventMatch(holding.single().eventId, EventMatchRule.ONE, holding)
+        if (holding.size == 1) return EventMatch(holding.single().eventId, EventMatchRule.ONE, holding, checks)
         val startingThatDay = holding.filter { it.startsAt.atOffset(KST).toLocalDate() == day }
         return if (startingThatDay.size == 1) {
-            EventMatch(startingThatDay.single().eventId, EventMatchRule.SAME_DAY_START, holding)
+            EventMatch(startingThatDay.single().eventId, EventMatchRule.SAME_DAY_START, holding, checks)
         } else {
-            EventMatch(null, EventMatchRule.AMBIGUOUS, holding)
+            EventMatch(null, EventMatchRule.AMBIGUOUS, holding, checks)
         }
     }
 }
@@ -86,8 +106,6 @@ data class AdminRecruitmentEventProposal(
     val rule: EventMatchRule,
     /** Every Korean run that holds the banner's start day, earliest start first. */
     val candidates: List<EventRun>,
-    /** The proposed run ended at or before the banner's start (the day rule still holds it): check it first. */
-    val endedBeforeStart: Boolean,
 )
 
 /**
@@ -121,18 +139,14 @@ class RecruitmentEventProposal(
                     eventId = if (r.value2() == RERUN) id + EventIds.RERUN_ID_OFFSET else id,
                     name = r.value3(),
                     startsAt = r.value4()!!.toInstant(),
-                    endsAt = r.value5()!!.toInstant(),
+                    // The import stores SchaleDB's "no end" as null; an older row may still hold the far-off close.
+                    endsAt = openEnd(r.value5()?.toInstant()),
                 )
             }
 
     fun propose(startsAt: OffsetDateTime): AdminRecruitmentEventProposal =
         RecruitmentEventMatch.propose(startsAt.toInstant(), runs()).let {
-            AdminRecruitmentEventProposal(
-                it.eventId,
-                it.rule,
-                it.candidates,
-                it.candidates.any { run -> run.eventId == it.eventId && run.endsAt <= startsAt.toInstant() },
-            )
+            AdminRecruitmentEventProposal(it.eventId, it.rule, it.candidates)
         }
 
     /** The CLI (`propose-recruitment-events`): the list of the shipped banner file. Exit 0 when written. */
@@ -179,7 +193,10 @@ class RecruitmentEventProposal(
                     "recruitment-banners.json only after that review.",
                 "",
                 "Rule: the Korean run (first or rerun, a rerun under 10000 + its event ID) whose period holds the " +
-                    "banner's start, by KST day; on a change day the run that starts that day; otherwise empty.",
+                    "banner's start, by KST day (a run ending that day does not hold it); of several, the run " +
+                    "that starts that day; otherwise empty. A run with no end holds only its first " +
+                    "${RecruitmentEventMatch.NO_END_DAYS} days, and its lines say check: " +
+                    "${EventMatchCheck.NO_END.label}.",
                 "",
                 "- Banners: ${rows.size}; Korean runs read: ${runs.size}",
                 EventMatchRule.entries.joinToString("; ", prefix = "- ") { "${it.code}: ${counts[it] ?: 0}" },
@@ -214,13 +231,15 @@ class RecruitmentEventProposal(
     ): String {
         val notes =
             match.candidates
-                .map { "${it.eventId} ${it.name ?: "?"} (${time(it.startsAt)} – ${time(it.endsAt)})" }
-                .toMutableList()
+                .map {
+                    val end = it.endsAt?.let(::time) ?: "no end"
+                    "${it.eventId} ${it.name ?: "?"} (${time(it.startsAt)} – $end)"
+                }.toMutableList()
+        notes += match.checks.map { "check: ${it.label}" }
         if (proposed != null) {
             val rerunRun = proposed.eventId in EventIds.RERUN_IDS
             if (row.rerun && !rerunRun) notes += "marked 복각, but the run is a first run"
             if (!row.rerun && rerunRun) notes += "not marked 복각, but the run is a rerun"
-            if (proposed.endsAt <= row.start.toInstant()) notes += "the run ended before the banner started"
         }
         return notes.joinToString("; ").ifEmpty { "—" }
     }

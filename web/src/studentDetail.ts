@@ -58,20 +58,50 @@ export function aliasLine(aliases: readonly string[]): { shown: string[]; more: 
   return { shown: aliases.slice(0, 8), more: Math.max(0, aliases.length - 8) };
 }
 
-export type PictureView = 'upper' | 'full';
-
 /**
- * The picture to draw (5.11, decision 5, plan 5.3): the chosen one when both are there, with the
- * switch; else the one there is, with no switch; else none. A picture that failed to load counts as
- * not there.
+ * The h1's name (68.21): "{familyName} {name}", or the name alone for a student without a family
+ * name or whose name already starts with it (a guard for a name that holds both).
  */
-export function pictureView(
-  chosen: PictureView,
-  upper: boolean,
-  full: boolean,
-): { view: PictureView | null; both: boolean } {
-  if (upper && full) return { view: chosen, both: true };
-  return { view: upper ? 'upper' : full ? 'full' : null, both: false };
+export function fullName(student: Pick<StudentDetail, 'name' | 'familyName'>): string {
+  const family = student.familyName;
+  if (!family || student.name.startsWith(`${family} `)) return student.name;
+  return `${family} ${student.name}`;
+}
+
+/** The 예정 line's day (68.21): "1월 14일" of a stored release day (no year), else null. */
+export function soonDate(releasedOn: string | null | undefined): string | null {
+  const day = releasedOn?.match(/^\d{4}-(\d{2})-(\d{2})$/);
+  return day ? `${Number(day[1])}월 ${Number(day[2])}일` : null;
+}
+
+/** The club to show: none for a missing name or the data's "없음". */
+export function clubShown(clubName: string | null | undefined): string | null {
+  return clubName && clubName !== '없음' ? clubName : null;
+}
+
+/** Our own colour of each school (68.17), not an official one; ETC's for any other code. */
+const SCHOOL_COLOURS: Readonly<Record<string, string>> = {
+  Abydos: 'abydos',
+  Gehenna: 'gehenna',
+  Millennium: 'millennium',
+  Trinity: 'trinity',
+  Hyakkiyako: 'hyakkiyako',
+  Shanhaijing: 'shanhaijing',
+  RedWinter: 'redwinter',
+  Valkyrie: 'valkyrie',
+  SRT: 'srt',
+  Arius: 'arius',
+  Highlander: 'highlander',
+  WildHunt: 'wildhunt',
+  Odyssey: 'odyssey',
+  Tokiwadai: 'tokiwadai',
+  Sakugawa: 'sakugawa',
+};
+
+/** The school's colour token for the 전신 frame's wash and the 프로필 emblem (68.17, 68.19). */
+export function schoolColour(code: string | null | undefined): string {
+  const name = code != null && Object.hasOwn(SCHOOL_COLOURS, code) ? SCHOOL_COLOURS[code] : 'etc';
+  return `var(--school-${name})`;
 }
 
 export type FormPart = {
@@ -115,15 +145,20 @@ export function costumeFaces(student: StudentDetail): CostumeFace[] {
 export const RANKS = ['d', 'c', 'b', 'a', 's', 'ss'] as const;
 export type Rank = (typeof RANKS)[number];
 
-/**
- * The entry state of a detail opened from 학생부's grid: its "‹ 학생부" goes back to that entry, with
- * its filters and scroll place, as the browser's Back does (68.2).
- */
-export const FROM_BOOK = { fromBook: true } as const;
+/** The 학생부 entry a detail was opened from: its filters and its key, for the scroll place. */
+export type BookEntry = { key: string; search: string };
 
-/** Whether the entry's [state] says it was opened from 학생부. */
-export function openedFromBook(state: unknown): boolean {
-  return typeof state === 'object' && state !== null && 'fromBook' in state;
+/**
+ * The entry state of a detail opened from 학생부's grid, handed on by the 폼 and costume links: its
+ * "‹ 학생부" opens the list with the same filters at the same scroll place (68.17).
+ */
+export function fromBook({ key, search }: BookEntry): { fromBook: BookEntry } {
+  return { fromBook: { key, search } };
+}
+
+/** The 학생부 entry in the entry's [state], or null when it was not opened from there. */
+export function bookEntry(state: unknown): BookEntry | null {
+  return (state as { fromBook?: BookEntry } | null)?.fromBook ?? null;
 }
 
 // The growth state (plan A2.2, 68.7) -----------------------------------------------------------
@@ -496,11 +531,8 @@ export type DescriptionPart =
 /**
  * A skill description as parts (68.7): SchaleDB's `<?n>` becomes the n-th parameter at [level] (its
  * last when the list is shorter), coloured; `<b:…>`, `<d:…>`, `<c:…>` and `<s:…>` are the buff,
- * debuff, crowd-control and special words.
- *
- * shortcut: the data has the marks' codes, not their Korean words (SchaleDB keeps those in a
- * localization file the import does not fetch), so the word drawn is the code. A Korean word needs
- * a server field and the spec 11.2 OK for that file.
+ * debuff, crowd-control and special words. The import puts the localization's Korean word in the
+ * mark; a key it has no word for keeps its code.
  */
 export function describeSkill(
   description: string,

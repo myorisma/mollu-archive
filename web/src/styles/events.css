@@ -1,0 +1,552 @@
+/* 이벤트 스토리 (direction.md 90.1–90.3): the list's card grid, the event page's head and its
+   bonus sections. The page is the container the grid asks. */
+.events {
+  container: events / inline-size;
+  /* The whole content box, as the 미래시 and 시즌·보스 정보, not the 40rem text column. */
+  max-width: none;
+}
+
+.ev-title {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+.page .ev-title > h1 {
+  min-width: 0;
+  margin: 0;
+}
+
+.ev-section + .ev-section {
+  margin-top: var(--space-6);
+}
+
+/* Vertical cards on the grid of the rules §8 exception: at least 19rem (304px, design, so a 1280
+   window keeps 3 columns with a 15px scrollbar) and at most 4 a row: 4 / 3 / 3 / 1 at
+   1920 / 1440 / 1280 / 390. */
+.ev-grid {
+  display: grid;
+  grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(100%, max(19rem, (100% - 3 * var(--space-4)) / 4)), 1fr)
+    );
+  gap: var(--space-4);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ev-card {
+  min-width: 0;
+}
+
+/* A lone running event: an ordinary card at most 40rem wide at every width, no empty track beside
+   it; full width on a phone (90.1, from 2026-12-25: with no dates a hero's right half is empty). */
+.ev-grid.is-lone {
+  grid-template-columns: minmax(0, 40rem);
+}
+
+/* The whole card is the link: a card, not a raised section, so 8px and the surface ring. */
+.ev-card-link {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  box-shadow: var(--shadow-surface);
+  color: var(--ink);
+  transition: background-color 120ms;
+}
+
+.ev-card-link:hover {
+  background: var(--fog);
+}
+
+.ev-card-link:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Every picture in one 16:9 box: the key art fills it, the banner whole on --fog, or the fallback
+   card (5.14) inside it. */
+/* The box alone sets its size: no padding (aspect-ratio would then size only the content box) and
+   no shrinking in the card's column; what is inside is laid over it and cannot push it. */
+.ev-art {
+  position: relative;
+  display: block;
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--fog);
+}
+
+.ev-art > img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ev-art.is-banner > img {
+  inset: var(--space-3);
+  width: calc(100% - 2 * var(--space-3));
+  height: calc(100% - 2 * var(--space-3));
+  object-fit: contain;
+}
+
+.ev-fallback {
+  position: absolute;
+  inset: var(--space-4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  /* --sky to --fog, the sky softened so --ink reads on it in both themes. */
+  background: linear-gradient(135deg, color-mix(in srgb, var(--sky) 35%, var(--fog)), var(--fog));
+}
+
+.ev-art .ev-enter {
+  flex: none;
+  width: auto;
+  height: 70%;
+  object-fit: contain;
+}
+
+.ev-fallback-name {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--ink);
+  font-size: var(--size-md);
+  font-weight: 700;
+  text-align: center;
+}
+
+.ev-card-text {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+/* The name on two lines (77): the main name, then the subtitle; each one line with "…". */
+.ev-name {
+  display: grid;
+  min-width: 0;
+}
+
+.ev-line {
+  overflow: hidden;
+  font-size: var(--size-md);
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ev-line.is-sub {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 500;
+}
+
+.ev-run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.ev-more {
+  margin: var(--space-4) 0 0;
+}
+
+.ev-foot {
+  margin: var(--space-6) 0 0;
+  font-size: var(--size-sm);
+  font-weight: 700;
+}
+
+/* The event page (90.2): the picture at most 40rem, the h1 and one line per run under it. */
+.ev-head {
+  display: grid;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+.ev-head > .ev-art {
+  max-width: 40rem;
+  border-radius: var(--radius-m);
+}
+
+.ev-head-text {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.ev-head .ev-title {
+  flex-wrap: nowrap;
+  margin-bottom: 0;
+}
+
+.page .ev-head h1.ev-line {
+  flex: 0 1 auto;
+}
+
+.ev-head p.ev-line {
+  margin: calc(-1 * var(--space-2)) 0 0;
+}
+
+/* From 60rem of content the head is two columns (90.8): the picture at the left, the name, runs,
+   보물찾기 and 픽업 학생 at the right; under it one column in the same order. */
+@container events (inline-size >= 60rem) {
+  .ev-head {
+    grid-template-columns: minmax(0, 40rem) minmax(0, 1fr);
+    column-gap: var(--space-5);
+    align-items: start;
+  }
+}
+
+/* The 보물찾기 link of an event with a preset (90.2): one white button in the head. */
+.ev-treasure {
+  margin: 0;
+}
+
+.ev-treasure > .ig-sub {
+  font-size: var(--size-sm);
+  white-space: nowrap;
+}
+
+.ev-runs {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ev-runs .ev-run {
+  font-size: var(--size-sm);
+}
+
+/* The page's blocks (90.8): 보너스 학생, 스테이지 (and 영상), 32px apart, each its h2 first. */
+.ev-block {
+  margin-top: var(--space-6);
+}
+
+.ev-block.is-first {
+  margin-top: 0;
+}
+
+.page .ev-block > h2,
+.page .ev-pickups > h2 {
+  margin: 0 0 var(--space-2);
+}
+
+/* One section per currency (90.3, 90.8): the h3 and the portraits with their "+20%" under each name. */
+.ev-currency + .ev-currency {
+  margin-top: var(--space-6);
+}
+
+/* One line: a long name is cut with "…", whole in the title. */
+.page .ev-currency > h3 {
+  min-width: 0;
+  margin: var(--space-4) 0 0;
+  overflow: hidden;
+  font-size: var(--size-md);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Under 40rem the heading steps one size down before the cut (rules 6). */
+@media (max-width: 40rem) {
+  .page .ev-currency > h3 {
+    font-size: var(--size-sm);
+  }
+}
+
+.ev-bonus {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-1);
+}
+
+/* The rate steps (90.8): 1 muted soft, 2 통상 soft, 3 a stronger soft blue, 4 통상 solid, 5 the deep
+   (dark: bright) solid. The number stays the meaning; every word is at least 4.5:1. */
+.ev-page {
+  --bonus-3-soft: color-mix(in srgb, #1a72c9 34%, var(--surface));
+}
+
+.ev-bonus.is-step-3 .plate-tag.is-soft {
+  --body: var(--bonus-3-soft);
+  color: var(--bonus-3-word);
+}
+
+.ev-bonus.is-step-5 .plate-tag.is-solid {
+  --body: var(--bonus-5);
+  color: var(--bonus-5-word);
+}
+
+/* 픽업 학생 (90.8): the 미래시 Pick Up! panel (80.4) per run, side by side, each its line over it. */
+.ev-pickups {
+  min-width: 0;
+}
+
+.ev-pickup-runs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ev-pickup-run {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ev-pickup-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: var(--space-3) 0 0;
+  color: var(--text);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ev-pickups .future-pickups {
+  margin-top: 46px;
+  padding: 12px 10px 8px;
+  border-top: 0;
+  border-radius: 0 var(--radius-m) var(--radius-m) var(--radius-m);
+  background: color-mix(in srgb, var(--link) 8%, var(--paper));
+  box-shadow: inset 0 2px 0 var(--link);
+}
+
+.ev-pickups .pickup-tab {
+  top: -42px;
+  left: 6px;
+}
+
+/* 스테이지 (90.8): 퀘스트 and 챌린지 side by side from 60rem of content, else one under the other. */
+.ev-halves {
+  display: grid;
+  gap: var(--space-5);
+  margin-top: var(--space-3);
+}
+
+@container events (inline-size >= 60rem) {
+  .ev-halves {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+.ev-half {
+  min-width: 0;
+}
+
+.page .ev-half > h3 {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  font-size: var(--size-md);
+}
+
+.ev-count {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+/* The 미보유 break (90.3): a full-width row before the first not-owned card, under a rule. */
+.ev-missing-head {
+  flex-basis: 100%;
+  margin-top: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.ev-stage-list {
+  container: stages / inline-size;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A row: the number over two lines, the name on one line, then the facts; one line from a 40rem list. */
+.ev-stage,
+.ev-challenge-head {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+  align-items: center;
+}
+
+.ev-stage {
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--line);
+}
+
+.ev-stage:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.ev-stage-no {
+  grid-row: span 2;
+  align-self: start;
+  color: var(--ink-muted);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  text-align: end;
+}
+
+.ev-stage-name,
+.page .ev-stage-title {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--size-sm);
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ev-stage-name.is-number,
+.page .ev-stage-title.is-number {
+  color: var(--ink-muted);
+}
+
+.ev-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.ev-facts > li {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+/* A 챌린지 head (90.8): the ★ time at the right end of the name line; the facts under both. */
+.ev-challenge-head:has(.ev-head-star) {
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+}
+
+.ev-challenge-head > .ev-facts {
+  grid-column: 2 / -1;
+}
+
+.ev-head-star {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+@container stages (inline-size >= 40rem) {
+  .ev-stage {
+    grid-template-columns: 2rem minmax(0, 1fr) auto;
+  }
+
+  .ev-stage .ev-stage-no {
+    grid-row: auto;
+    align-self: center;
+  }
+}
+
+.ev-challenges {
+  container: challenges / inline-size;
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Under a 40rem list the 도전과제 goal always starts its own line (90.8); the other facts wrap. */
+@container stages (inline-size < 40rem) {
+  .ev-goal {
+    flex-basis: 100%;
+  }
+}
+
+@container challenges (inline-size < 40rem) {
+  .ev-goal {
+    flex-basis: 100%;
+  }
+}
+
+.ev-challenge {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+
+.ev-guides-none {
+  margin: var(--space-3) 0 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.ev-none {
+  margin: 0;
+}
+
+.ev-half > .ev-none,
+.ev-none.is-lone {
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.ev-none.is-lone {
+  border-top: 0;
+  padding-top: 0;
+}

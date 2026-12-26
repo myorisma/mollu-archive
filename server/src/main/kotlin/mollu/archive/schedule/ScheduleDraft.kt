@@ -165,6 +165,17 @@ sealed interface ScheduleEntryInput {
         val eventBound: Boolean?,
     ) : ScheduleEntryInput
 
+    @JsonTypeName("recollect")
+    @Schema(name = "RecollectEntry")
+    data class Recollect(
+        override val startsAt: String,
+        override val endsAt: String?,
+        override val afterMaintenance: Boolean?,
+        val mode: RecollectMode,
+        /** The candidates the notice lists, in its order: one or more, distinct. */
+        val studentIds: List<Int>,
+    ) : ScheduleEntryInput
+
     @JsonTypeName("tactical_challenge")
     @Schema(name = "TacticalChallengeEntry")
     data class TacticalChallenge(
@@ -180,6 +191,8 @@ sealed interface ScheduleEntryInput {
          * of the same Japanese update (plan 2026-12-22 3.1). Refused on a `kr` entry.
          */
         val anchor: TacticalChallengeAnchor? = null,
+        /** Optional: the terrain the notice states; with a [mapKey] it must be the map's. */
+        val terrain: Terrain? = null,
     ) : ScheduleEntryInput
 
     @JsonTypeName("maintenance")
@@ -189,6 +202,19 @@ sealed interface ScheduleEntryInput {
         /** Required: a window has an end. */
         override val endsAt: String?,
         override val afterMaintenance: Boolean?,
+    ) : ScheduleEntryInput
+
+    @JsonTypeName("campaign")
+    @Schema(name = "CampaignEntry")
+    data class Campaign(
+        override val startsAt: String,
+        /** Required: a campaign period has an end. */
+        override val endsAt: String?,
+        override val afterMaintenance: Boolean?,
+        /** One or more, distinct. */
+        val areas: List<CampaignArea>,
+        /** 2 to 9 ("3배" = 3). */
+        val multiplier: Int,
     ) : ScheduleEntryInput
 
     @JsonTypeName("other")
@@ -279,6 +305,10 @@ sealed interface ScheduleEntryInput {
                     )
                 }
 
+                is RecollectDetails -> {
+                    Recollect(startsAt, endsAt, afterMaintenance, details.mode, details.studentIds)
+                }
+
                 is TacticalChallengeDetails -> {
                     TacticalChallenge(
                         startsAt,
@@ -287,11 +317,16 @@ sealed interface ScheduleEntryInput {
                         details.season,
                         details.mapKey,
                         details.anchor,
+                        details.terrain,
                     )
                 }
 
                 MaintenanceDetails -> {
                     Maintenance(startsAt, endsAt, afterMaintenance)
+                }
+
+                is CampaignDetails -> {
+                    Campaign(startsAt, endsAt, afterMaintenance, details.areas, details.multiplier)
                 }
 
                 is OtherDetails -> {
@@ -312,8 +347,10 @@ val ScheduleEntryInput.kind: ScheduleKind
             is ScheduleEntryInput.GrandAssault -> ScheduleKind.GRAND_ASSAULT
             is ScheduleEntryInput.MultiFloorRaid -> ScheduleKind.MULTI_FLOOR_RAID
             is ScheduleEntryInput.Pickup -> ScheduleKind.PICKUP
+            is ScheduleEntryInput.Recollect -> ScheduleKind.RECOLLECT
             is ScheduleEntryInput.TacticalChallenge -> ScheduleKind.TACTICAL_CHALLENGE
             is ScheduleEntryInput.Maintenance -> ScheduleKind.MAINTENANCE
+            is ScheduleEntryInput.Campaign -> ScheduleKind.CAMPAIGN
             is ScheduleEntryInput.Other -> ScheduleKind.OTHER
         }
 

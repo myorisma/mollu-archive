@@ -1,5 +1,6 @@
 package mollu.archive.recruitment
 
+import io.swagger.v3.oas.annotations.media.Schema
 import mollu.archive.mystudents.MyStudent
 import mollu.archive.tactic.document.CodeValue
 import org.springframework.http.HttpStatus
@@ -72,8 +73,13 @@ data class RecruitmentRecordStudent(
 
 data class RecruitmentRecord(
     val banner: RecruitmentBanner,
+    /** All pulls on the banner: [gemPulls] + [ticketPulls] + [freePulls]. */
+    val pulls: Int,
+    @field:Schema(description = GEM_PULLS)
     val gemPulls: Int,
+    @field:Schema(description = TICKET_PULLS)
     val ticketPulls: Int,
+    @field:Schema(description = FREE_PULLS)
     val freePulls: Int,
     val star3Count: Int,
     val studentsUnnamed: Boolean,
@@ -89,7 +95,10 @@ data class RecruitmentRecord(
     val ownChoice: Boolean,
     /** Why the mode is `manual`; null when `auto`. */
     val manualReason: ManualReason?,
-    /** The 반천장 실패 count in effect: the rule's when `auto`, else the member's or the rule's. */
+    /**
+     * The 반천장 실패 count in effect: the rule's when `auto`; when `manual`, counted from the tags and
+     * stacks with the students named, else the member's or the rule's.
+     */
     val halfFailures: Int,
     /** The rule's count; null when the rule cannot tell. */
     val derivedHalfFailures: Int?,
@@ -139,7 +148,11 @@ enum class AddNewStudents(
 data class RecruitmentPeriodExchanges(
     /** 1 per recorded pull on the period's banners (청휘석, ticket and free). */
     val points: Int,
-    /** The exchanged students, in the member's order (교환 (천장)). */
+    /**
+     * The exchanged students, in the member's order (교환 (천장)). One no longer a pickup of the period
+     * (a banner correction) is left out here, from the exchange count behind [pointsLeft] and
+     * [canExchange], and from the stats; a save of the list drops it. [points] stays the recorded pulls.
+     */
     val students: List<RecruitmentPickup>,
     /** Toward the next exchange: points − 200 × exchanges, not below 0 (at the period's end, 기동석 조각). */
     val pointsLeft: Int,
@@ -149,6 +162,51 @@ data class RecruitmentPeriodExchanges(
     val warnings: List<RecruitmentWarning>,
     /** "이 기간의 교환 학생을 확인해 주세요": the rule change cleared a 천장 here; saving the exchanges clears it. */
     val checkNeeded: Boolean,
+    /** The period's pickup students, as its banners name them: the students an exchange may take. */
+    val pickups: List<RecruitmentPickup>,
+)
+
+/**
+ * A period's 청휘석 from 2026-11-10 11:00 KST (old-rule plan 5.3–5.5, 5.7), computed over the member's
+ * periods with a record in order; with [override] the member's split is used instead.
+ */
+data class RecruitmentPeriodGems(
+    /** The other-ticket (다른 티켓) and free pulls the records name; [RecruitmentPeriodRecords.pulls] is the total. */
+    val otherTicketPulls: Int,
+    val freePulls: Int,
+    /** Mileage tickets the period's pulls earn. */
+    val mileageEarned: Int,
+    /** Unused tickets from the member's earlier periods. */
+    val carriedIn: Int,
+    /** Mileage tickets used here, carried-in ones included; with [override] its ticket pulls / 10. */
+    val ticketsUsed: Int,
+    /** Unused tickets passed to the member's next period; 0 on an overridden period. */
+    val carriedOut: Int,
+    /**
+     * 남은 티켓: unused tickets with no later period, only on the last period; on an overridden one,
+     * wherever it sits, [carriedIn] + [mileageEarned] − its typed ticket pulls / 10, not below 0 (plan 5.7 P2).
+     */
+    val leftTickets: Int,
+    /** 청휘석 pulls: computed, or the override's. */
+    val paidPulls: Int,
+    /** [paidPulls] × 120. */
+    val gems: Int,
+    /** The other-ticket and free pulls are more than the pulls left to pay: [paidPulls] is 0. A warning only. */
+    val paidBelowZero: Boolean,
+    /** 직접 입력한 값; null when automatic. */
+    val override: RecruitmentPeriodSplit?,
+    /** The override's three counts do not add up to the period's pulls. A warning only (plan 5.7 P1). */
+    val overrideMismatch: Boolean,
+)
+
+/**
+ * The member's own split of a period (`recruitment_period_splits`), each 0 to 99999; also the body of
+ * `PUT /me/recruitment/periods/{periodId}/split`, which needs all three.
+ */
+data class RecruitmentPeriodSplit(
+    val gemPulls: Int,
+    val ticketPulls: Int,
+    val freePulls: Int,
 )
 
 data class RecruitmentPeriodRecords(
@@ -161,6 +219,8 @@ data class RecruitmentPeriodRecords(
     val mileageTickets: Int?,
     /** The old rule's points and exchanges; null for a period from 2026-11-10 11:00 KST. */
     val exchanges: RecruitmentPeriodExchanges?,
+    /** The computed 청휘석; null for a period that starts before 2026-11-10 11:00 KST. */
+    val gems: RecruitmentPeriodGems?,
     /** Newest banner first; empty for a period with exchanges only. */
     val records: List<RecruitmentRecord>,
 )
@@ -181,7 +241,7 @@ data class RecruitmentStats(
     val records: Int,
     val general: RecruitmentStatsRow,
     val fes: RecruitmentStatsRow,
-    /** 청휘석 pulls × 120. */
+    /** 청휘석 pulls × 120: the typed ones before 2026-11-10, then the sum of the period results. */
     val gemsSpent: Int,
     val gemPulls: Int,
     val ticketPulls: Int,
@@ -228,9 +288,18 @@ data class RecruitmentStudentRequest(
 
 /** `PUT /me/recruitment/records/{bannerId}`. Limits: spec 6.5. */
 data class RecruitmentRecordRequest(
+    @field:Schema(description = GEM_PULLS + " Ignored when pulls is sent for a banner from 2026-11-10.")
     val gemPulls: Int = 0,
+    @field:Schema(description = TICKET_PULLS)
     val ticketPulls: Int = 0,
+    @field:Schema(description = FREE_PULLS)
     val freePulls: Int = 0,
+    /**
+     * All pulls on the banner. From 2026-11-10 the rest is pulls − ticketPulls − freePulls, refused
+     * below 0 (`invalidPulls`); before, it must equal the three's sum. Null: the three are sent as stored.
+     */
+    @field:Schema(types = ["integer", "null"], format = "int32", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+    val pulls: Int? = null,
     /** Only with [studentsUnnamed], then required (0 to the pulls); otherwise the count is the students named. */
     val star3Count: Int? = null,
     val studentsUnnamed: Boolean = false,
@@ -240,7 +309,10 @@ data class RecruitmentRecordRequest(
     val startStack: Int? = null,
     /** Ignored where the banner has no stack. */
     val endStack: Int? = null,
-    /** The member's own 반천장 실패 count; null, or the rule's count, takes the rule's. */
+    /**
+     * Only with [studentsUnnamed], else `invalidHalfFailures` (a named record counts its own): the member's
+     * own 반천장 실패 count; null, or the rule's count, takes the rule's.
+     */
     val manualHalfFailures: Int? = null,
     /** 직접 고르기 (plan 4.2): keeps the record manual. False leaves a set flag as it is; turning the setting back on clears it. */
     val ownChoice: Boolean = false,
@@ -311,8 +383,18 @@ enum class RecruitmentError(
         "invalidExchange",
         "Each exchange is a pickup student of the period's banners, at most 100.",
     ),
+    NO_SPLIT(
+        HttpStatus.BAD_REQUEST,
+        "noSplit",
+        "Only a period from 2026-11-10 11:00 KST with a record of the member has a split.",
+    ),
+    INVALID_SPLIT(HttpStatus.BAD_REQUEST, "invalidSplit", "Each count of a split is 0 to 99999."),
     INVALID_FILTER(HttpStatus.BAD_REQUEST, "invalidFilter", "Unknown banner type."),
-    INVALID_PULLS(HttpStatus.BAD_REQUEST, "invalidPulls", "Each pull count is 0 to 9999."),
+    INVALID_PULLS(
+        HttpStatus.BAD_REQUEST,
+        "invalidPulls",
+        "Each pull count is 0 to 9999; from 2026-11-10 the other-ticket and free pulls are not above the total.",
+    ),
     INVALID_STAR3_COUNT(
         HttpStatus.BAD_REQUEST,
         "invalidStar3Count",
@@ -325,7 +407,11 @@ enum class RecruitmentError(
         "At most one student per pull and 100 a record, and a tag only on this banner's pickup student.",
     ),
     STUDENT_NOT_FOUND(HttpStatus.BAD_REQUEST, "studentNotFound", "There is no such student."),
-    INVALID_HALF_FAILURES(HttpStatus.BAD_REQUEST, "invalidHalfFailures", "The 반천장 실패 count is 0 to 99."),
+    INVALID_HALF_FAILURES(
+        HttpStatus.BAD_REQUEST,
+        "invalidHalfFailures",
+        "The 반천장 실패 count is sent only with studentsUnnamed, then 0 to 99.",
+    ),
     INVALID_MEMO(HttpStatus.BAD_REQUEST, "invalidMemo", "The memo is at most 500 characters."),
     NOT_STAR3(
         HttpStatus.BAD_REQUEST,
@@ -338,6 +424,12 @@ enum class RecruitmentError(
         "The period ends after it starts and within 60 days; one or two different pickup students; an event ID " +
             "above 0; " +
             "an https source address of at most 500 characters.",
+    ),
+    RECORDS_ACROSS_RULE_CHANGE(
+        HttpStatus.BAD_REQUEST,
+        "recordsAcrossRuleChange",
+        "Members recorded the banner: its start stays on the same side of 2026-11-10 11:00 KST, where the " +
+            "records' pull counts change meaning.",
     ),
     BANNER_EXISTS(
         HttpStatus.CONFLICT,
@@ -359,3 +451,12 @@ class RecruitmentException(
         ProblemDetail.forStatusAndDetail(error.status, error.detail).apply { setProperty("code", error.code) },
         null,
     )
+
+/** The per-era meaning of the three pull counts (old-rule plan 5.7). */
+private const val GEM_PULLS =
+    "Before 2026-11-10 11:00 KST the typed 청휘석 pulls; from then on the rest (total − ticketPulls − freePulls), " +
+        "not 청휘석: the period's gems block has the 청휘석."
+private const val TICKET_PULLS =
+    "Before 2026-11-10 11:00 KST the typed ticket pulls; from then on the other-ticket (다른 티켓) pulls, no " +
+        "mileage ticket."
+private const val FREE_PULLS = "Free pulls."

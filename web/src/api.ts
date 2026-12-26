@@ -38,6 +38,8 @@ export type Timing = components['schemas']['Timing'];
 export type Block = components['schemas']['Block'];
 export type Target = components['schemas']['Target'];
 export type ArmorType = TacticContent['armorType'];
+/** A stage enemy's armour: the [ArmorType]s and `normal` (일반). */
+export type EventStageArmor = components['schemas']['EventStageResponse']['armorTypes'][number];
 export type Content = TacticContent['content'];
 export type Terrain = TacticContent['terrain'];
 export type Difficulty = TacticContent['difficulty'];
@@ -85,6 +87,8 @@ export type MyStudents = components['schemas']['MyStudentsResponse'];
 export type GimmickList = components['schemas']['GimmickListResponse'];
 /** A palette entry: a gimmick of the list, switched-off ones too (spec 8). */
 export type Gimmick = components['schemas']['GimmickResponse'];
+/** A boss skill of the boss page's 보스 스킬 (spec 11.1 "Exception: boss skill text"). */
+export type BossSkill = components['schemas']['BossSkillResponse'];
 
 // The 미래시 (spec 7, 8 `GET /forecast`; plan section 5).
 export type Forecast = components['schemas']['ForecastResponse'];
@@ -93,13 +97,24 @@ export type ForecastPickup = components['schemas']['ForecastPickupResponse'];
 export type ForecastStudent = components['schemas']['ForecastStudentResponse'];
 export type ScheduleKind = ForecastItem['kind'];
 export type Home = components['schemas']['HomeResponse'];
-export type HomeUpdateNote = components['schemas']['HomeUpdateNote'];
 export type HomeBirthday = components['schemas']['HomeBirthday'];
+export type HomeCampaign = components['schemas']['HomeCampaign'];
 export type DungeonType = components['schemas']['ForecastTimeAttackResponse']['dungeonType'];
+export type CampaignArea = components['schemas']['CampaignEntry']['areas'][number];
+export type RecollectMode = components['schemas']['RecollectEntry']['mode'];
+
+// 이벤트 스토리 (spec 8 `GET /events`, `GET /events/{eventId}`; direction.md 90).
+export type EventItem = components['schemas']['EventItemResponse'];
+export type EventRun = components['schemas']['EventRunResponse'];
+export type EventPeriod = components['schemas']['EventPeriodResponse'];
+export type EventDetail = components['schemas']['EventDetailResponse'];
+export type EventCurrency = components['schemas']['EventCurrencyResponse'];
 
 export type Me = components['schemas']['MeResponse'];
 /** Since when and why the admin suspended the member's writing (spec 11.3). */
 export type WriteSuspension = components['schemas']['WriteSuspensionResponse'];
+/** The new name after the admin's 닉네임 초기화. */
+export type DisplayNameResetDone = components['schemas']['DisplayNameResetDoneResponse'];
 export type Provider = components['schemas']['IdentityResponse']['provider'];
 export type SignupStatus = components['schemas']['SignupStatusResponse'];
 export type PendingIdentity = components['schemas']['PendingIdentityResponse'];
@@ -117,6 +132,11 @@ export type SchedulePreview = components['schemas']['SchedulePreviewResponse'];
 export type ScheduleSaved = components['schemas']['ScheduleSaveResponse'];
 export type ScheduleList = components['schemas']['ScheduleListResponse'];
 export type MainStoryPicture = components['schemas']['MainStoryPictureResponse'];
+export type Coupon = components['schemas']['CouponItem'];
+export type CouponReward = components['schemas']['CouponReward'];
+export type CouponNotice = components['schemas']['CouponNotice'];
+export type CouponSaved = components['schemas']['CouponSaveResponse'];
+export type CouponList = components['schemas']['CouponListResponse'];
 export type ScheduleError = components['schemas']['ScheduleError'];
 export type ScheduleReason = ScheduleError['reason'];
 export type Baselines = components['schemas']['BaselinesResponse'];
@@ -188,6 +208,9 @@ export type ErrorCode =
   | 'updateNoticeRejected'
   | 'updateNoticeDuplicate'
   | 'updateNoticeNotFound'
+  // 쿠폰's mark: no coupon open now has that code.
+  | 'couponNotFound'
+  | 'couponRejected'
   // 403 from a write of a member whose writing is suspended (spec 11.3).
   | 'writeSuspended';
 
@@ -306,6 +329,17 @@ export function fetchBosses(signal?: AbortSignal): Promise<BossList> {
   return getJson<BossList>('/api/v1/bosses', signal);
 }
 
+/** A boss's skills in order; null while they are taken down. @throws ApiError 404 for no such boss. */
+export function fetchBossSkills(
+  bossKey: string,
+  signal?: AbortSignal,
+): Promise<BossSkill[] | null> {
+  return getJson<components['schemas']['BossSkillListResponse']>(
+    `/api/v1/bosses/${encodeURIComponent(bossKey)}/skills`,
+    signal,
+  ).then((list) => list.skills ?? null);
+}
+
 export function fetchIcons(signal?: AbortSignal): Promise<Icons> {
   return getJson<Icons>('/api/v1/icons', signal);
 }
@@ -313,6 +347,16 @@ export function fetchIcons(signal?: AbortSignal): Promise<Icons> {
 /** What is open in Korea now and what comes next, in three groups (spec 8 `GET /forecast`). */
 export function fetchForecast(signal?: AbortSignal): Promise<Forecast> {
   return getJson<Forecast>('/api/v1/forecast', signal);
+}
+
+/** Every event opened on some server, not-yet-in-Korea first, then the newest Korean start. */
+export function fetchEvents(signal?: AbortSignal): Promise<{ events: EventItem[] }> {
+  return getJson<{ events: EventItem[] }>('/api/v1/events', signal);
+}
+
+/** @throws ApiError 404 `eventNotFound` for an event the list does not have. */
+export function fetchEvent(id: number, signal?: AbortSignal): Promise<EventDetail> {
+  return getJson<EventDetail>(`/api/v1/events/${id}`, signal);
 }
 
 /** This Korean month's birthdays and the latest three Korean notices (spec 8 `GET /home`). */
@@ -627,6 +671,16 @@ export async function removeMyStudent(studentId: number): Promise<void> {
 }
 
 /**
+ * Takes the listed students out of 내 학생 at once (the selection mode, the popup's 빼기); one not
+ * owned is skipped.
+ *
+ * @throws ApiError 400 `studentNotFound` or `invalidStudents`.
+ */
+export function removeMyStudents(studentIds: readonly number[]): Promise<MyStudents> {
+  return sendJson<MyStudents>('POST', '/api/v1/me/students/remove', { studentIds });
+}
+
+/**
  * One page of 10 of the member's tactics. [query] is the screen's query string without "?": the
  * tactic list's conditions, `visibility` and `sort` (`created` or `likes`), page among them
  * (direction.md 41). A page past the end has no items.
@@ -742,10 +796,29 @@ export function setLike(publicId: string, liked: boolean): Promise<LikeResponse>
   );
 }
 
+/** The coupons open now, soonest end first; `redeemed` only for a member (spec 8 `GET /coupons`). */
+export function fetchCoupons(signal?: AbortSignal): Promise<Coupon[]> {
+  return getJson<Coupon[]>('/api/v1/coupons', signal);
+}
+
+/**
+ * Marks the coupon redeemed ([redeemed]) or takes the mark off; either holds also when it did
+ * already (204).
+ *
+ * @throws ApiError 404 `couponNotFound` on a mark for a code no coupon open now has.
+ */
+export async function setCouponRedeemed(code: string, redeemed: boolean): Promise<void> {
+  await send(redeemed ? 'PUT' : 'DELETE', `/api/v1/me/coupons/${encodeURIComponent(code)}`);
+}
+
 /** The logged-in member, or null when nobody is (401). */
 export async function fetchMe(signal?: AbortSignal): Promise<Me | null> {
   const response = await fetch('/api/v1/me', { headers: ACCEPT, signal });
-  if (response.status === 401) return null;
+  if (response.status === 401) {
+    // Read to its end: an unread body keeps the request open in Chromium.
+    await response.text();
+    return null;
+  }
   if (!response.ok) throw await toApiError(response);
   return (await response.json()) as Me;
 }
@@ -827,6 +900,11 @@ export async function withdraw(): Promise<void> {
   await send('DELETE', '/api/v1/me');
 }
 
+/** Closes the 닉네임 초기화 notice (spec 8; 204), also under 쓰기 정지. */
+export async function closeDisplayNameReset(): Promise<void> {
+  await send('DELETE', '/api/v1/me/display-name-reset');
+}
+
 /** 탈퇴 at the login popup's re-consent step (204; spec 8, 2026-12-15): the waiting member leaves. */
 export async function withdrawAtReconsent(): Promise<void> {
   await send('DELETE', '/api/v1/signup/member');
@@ -872,6 +950,31 @@ export function fetchSchedule(signal?: AbortSignal): Promise<ScheduleList> {
  */
 export async function deleteScheduleNotice(sourceUrl: string): Promise<void> {
   await send('DELETE', `${SCHEDULE}?${new URLSearchParams({ sourceUrl })}`);
+}
+
+const ADMIN_COUPONS = '/api/v1/admin/coupons';
+
+/**
+ * Checks a pasted coupon draft and answers it as it would be stored (spec 8 `/admin/coupons`).
+ *
+ * @throws ApiError 400 `couponRejected` with its `errors`, 403.
+ */
+export function previewCoupons(draft: string): Promise<CouponNotice> {
+  return sendJson<CouponNotice>('POST', `${ADMIN_COUPONS}/preview`, new RawJson(draft));
+}
+
+/**
+ * Saves a coupon draft: every saved coupon of its notice address is replaced.
+ *
+ * @throws ApiError 400 `couponRejected` with its `errors`, 403.
+ */
+export function saveCoupons(draft: string): Promise<CouponSaved> {
+  return sendJson<CouponSaved>('PUT', ADMIN_COUPONS, new RawJson(draft));
+}
+
+/** Every saved coupon, by notice. */
+export function fetchAdminCoupons(signal?: AbortSignal): Promise<CouponList> {
+  return getJson<CouponList>(ADMIN_COUPONS, signal);
 }
 
 /** The uploaded main story chapter key art a main story entry's `pictureKey` may name (spec 8, 11.1). */
@@ -984,6 +1087,18 @@ export async function suspendMember(id: number, reason: string): Promise<void> {
   await send('POST', `/api/v1/admin/users/${id}/suspend`, { reason });
 }
 
+/**
+ * 닉네임 초기화 (spec 11.4): the member's name becomes 블평 and four digits, which this answers; the
+ * member reads [reason] verbatim.
+ *
+ * @throws ApiError 400 `invalidReason` or `adminNotSuspendable`, 404 `memberNotFound`.
+ */
+export function resetDisplayName(id: number, reason: string): Promise<DisplayNameResetDone> {
+  return sendJson<DisplayNameResetDone>('POST', `/api/v1/admin/users/${id}/reset-display-name`, {
+    reason,
+  });
+}
+
 // 설정 (spec 11.3; design standard 59.4). Admins only.
 
 const ADMIN = '/api/v1/admin';
@@ -1016,6 +1131,7 @@ export async function unsuspendMember(id: number): Promise<void> {
 export type RecruitmentList = components['schemas']['RecruitmentResponse'];
 export type RecruitmentPeriodRecords = components['schemas']['RecruitmentPeriodRecords'];
 export type RecruitmentRecord = components['schemas']['RecruitmentRecord'];
+export type RecruitmentPeriodExchanges = components['schemas']['RecruitmentPeriodExchanges'];
 export type RecruitmentBanner = components['schemas']['RecruitmentBanner'];
 export type RecruitmentBanners = components['schemas']['RecruitmentBannersResponse'];
 export type RecruitmentRecordPage = components['schemas']['RecruitmentRecordPage'];
@@ -1082,6 +1198,49 @@ export function saveRecruitmentSettings(
     '/api/v1/me/recruitment/settings',
     settings,
   );
+}
+
+/**
+ * The old rule's exchanges of a period before 2026-11-10, the whole list in order (empty clears it);
+ * answers the period's block again.
+ *
+ * @throws ApiError 400 `invalidExchange` (a student who is no pickup of the period), `noExchange`.
+ */
+export function saveRecruitmentExchanges(
+  periodId: number,
+  studentIds: number[],
+): Promise<RecruitmentPeriodExchanges> {
+  return sendJson<RecruitmentPeriodExchanges>(
+    'PUT',
+    `/api/v1/me/recruitment/periods/${periodId}/exchanges`,
+    { studentIds },
+  );
+}
+
+export type RecruitmentPeriodSplit = components['schemas']['RecruitmentPeriodSplit'];
+export type RecruitmentPeriodGems = components['schemas']['RecruitmentPeriodGems'];
+
+/**
+ * `PUT /api/v1/me/recruitment/periods/{periodId}/split` (직접 고치기, direction.md 78.2): the
+ * member's own split of a period from 2026-11-10; one that does not add up only warns. Answers the
+ * whole list, as the later periods and 통계 follow.
+ *
+ * @throws ApiError 400 `invalidSplit` (a count outside 0–99999), `noSplit`; 404 `periodNotFound`.
+ */
+export function saveRecruitmentSplit(
+  periodId: number,
+  split: RecruitmentPeriodSplit,
+): Promise<RecruitmentList> {
+  return sendJson<RecruitmentList>(
+    'PUT',
+    `/api/v1/me/recruitment/periods/${periodId}/split`,
+    split,
+  );
+}
+
+/** `DELETE …/periods/{periodId}/split` (계산값으로 되돌리기): the computed split comes back. */
+export function clearRecruitmentSplit(periodId: number): Promise<RecruitmentList> {
+  return sendJson<RecruitmentList>('DELETE', `/api/v1/me/recruitment/periods/${periodId}/split`);
 }
 
 export async function deleteRecruitmentRecord(bannerId: number): Promise<void> {

@@ -1,7 +1,10 @@
 import type {
   ArmorType,
   BossAttackType,
+  CampaignArea,
   DungeonType,
+  EventStageArmor,
+  RecollectMode,
   ScheduleKind,
   Season,
   Student,
@@ -55,9 +58,28 @@ export const KIND_LABELS: Record<ScheduleKind, string> = {
   grand_assault: '대결전',
   multi_floor_raid: '제약해제결전',
   pickup: '픽업',
+  recollect: '리콜렉트·앙코르',
   tactical_challenge: '전술 대회',
   maintenance: '점검',
+  campaign: '캠페인',
   other: '기타',
+};
+
+/** A 리콜렉트·앙코르 run's recruitment (plan 4.8; the domain's screen names). */
+export const RECOLLECT_MODE_LABELS: Record<RecollectMode, string> = {
+  recollect: '리콜렉트',
+  encore: '앙코르',
+};
+
+/** A campaign's area, as the campaign notices name it (spec 4.1 v1.283). */
+export const CAMPAIGN_AREA_LABELS: Record<CampaignArea, string> = {
+  mission_normal: '임무(Normal)',
+  mission_hard: '임무(Hard)',
+  bounty: '현상수배',
+  commission: '특별의뢰',
+  schedule: '스케쥴',
+  scrimmage: '학원교류회',
+  account_exp: '계정 경험치',
 };
 
 /** A Joint Firing Drill's kind, in Korean (AI decision: the drill kinds of spec 4.1). */
@@ -105,6 +127,12 @@ export const ARMOR_TYPE_LABELS: Record<ArmorType, string> = {
   composite: '복합',
 };
 
+/** A stage enemy's 방어 타입 (90.8): the armour types, and SchaleDB `Normal` as 일반. */
+export const STAGE_ARMOR_LABELS: Record<EventStageArmor, string> = {
+  ...ARMOR_TYPE_LABELS,
+  normal: '일반',
+};
+
 /** A boss's 공격 타입 (spec 5 "공격 타입 (boss)", direction.md 64.2); SchaleDB `Normal` is 일반. */
 export const BOSS_ATTACK_LABELS: Record<BossAttackType, string> = {
   normal: '일반',
@@ -138,6 +166,12 @@ export const TYPE_COLORS: Record<
   special: 'blue',
   elastic: 'purple',
   composite: 'green',
+};
+
+/** The 방어 타입 colours of stage enemies: the armour types', and 일반 in gray (90.8). */
+export const STAGE_ARMOR_COLORS: Record<EventStageArmor, (typeof TYPE_COLORS)[ArmorType]> = {
+  ...TYPE_COLORS,
+  normal: 'gray',
 };
 
 /** A student's class (spec 5): the screen reader's words for the class lettering too. */

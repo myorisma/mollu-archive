@@ -17,7 +17,8 @@ export type Choice<T extends string> = {
  * drawn as 44px boxes, the picked one in the picked chip's look. One that cannot be picked is not
  * left out: it is off (`aria-disabled`, dashed), a press does nothing, and [why] under the row says
  * why. With [plate] the row is the joined toggle plate (direction.md 51.2c): the same radios as
- * the parts of one leaned plate.
+ * the parts of one leaned plate. While [locked] (the form is on its way) every radio is
+ * `aria-disabled` and a press does nothing; the look stays, as busy is written, not dimmed (51.4).
  */
 export function Choices<T extends string>({
   legend,
@@ -28,6 +29,7 @@ export function Choices<T extends string>({
   why,
   className,
   plate = false,
+  locked = false,
   error = null,
 }: {
   legend: ReactNode;
@@ -38,6 +40,7 @@ export function Choices<T extends string>({
   why?: string | null;
   className?: string;
   plate?: boolean;
+  locked?: boolean;
   /** What is wrong with the row (nothing picked where a pick is needed), under it (51.4). */
   error?: string | null;
 }) {
@@ -63,11 +66,11 @@ export function Choices<T extends string>({
         name={name}
         value={choice.value}
         checked={choice.value === value}
-        aria-disabled={choice.off || undefined}
+        aria-disabled={choice.off || locked || undefined}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
         onChange={() => {
-          if (!choice.off) onChange(choice.value);
+          if (!choice.off && !locked) onChange(choice.value);
         }}
       />
       {choice.icon}

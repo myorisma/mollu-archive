@@ -1,0 +1,317 @@
+/* 쿠폰 (direction.md 89): the list of coupon cards, and from a 64rem content box the how-to as a
+   24rem column at its right. The page is the container the layout asks. */
+.coupons {
+  container: coupons / inline-size;
+  /* The whole content box, as 시즌·보스 정보, not the 40rem text column. */
+  max-width: none;
+}
+
+/* The h1 and its beta tag (86.3). */
+.cp-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+.page .cp-title > h1 {
+  margin: 0;
+}
+
+.cp-layout {
+  display: grid;
+  gap: var(--space-7);
+}
+
+@container coupons (min-width: 64rem) {
+  .cp-layout {
+    grid-template-columns: minmax(0, 1fr) 24rem;
+    gap: var(--space-5);
+    align-items: start;
+  }
+}
+
+.cp-main {
+  min-width: 0;
+}
+
+/* The guest line, no box (89.4): the words, then 로그인. */
+.cp-guest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin: 0 0 var(--space-4);
+}
+
+/* Vertical cards on the rules §8 exception: a 20rem minimum, 24px gaps (89.2). */
+.cp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A card, not a raised section: 8px and the surface ring. Its own width sets the code's size. */
+.cp-card {
+  container: cp-card / inline-size;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  box-shadow: var(--shadow-surface);
+}
+
+/* The picture's box: exactly 39:22, at most 780px, a hairline under it (89.2). No padding, so the
+   ratio sizes the whole box; the picture or the fallback is laid over it. */
+.cp-picture {
+  position: relative;
+  flex: none;
+  width: 100%;
+  max-width: 780px;
+  aspect-ratio: 39 / 22;
+  border-bottom: 1px solid var(--line);
+  background: var(--mist);
+}
+
+/* Whole, never cropped: the box has the picture's own ratio. */
+.cp-picture > img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* The CSS card: --mist with a faint diagonal, 「쿠폰」 and the code. */
+.cp-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  background: repeating-linear-gradient(
+    135deg,
+    transparent 0 12px,
+    color-mix(in srgb, var(--ink) 5%, transparent) 12px 13px
+  );
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.cp-fallback-word {
+  font-size: var(--size-lg);
+  font-weight: 700;
+}
+
+.cp-fallback-code {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cp-body {
+  display: grid;
+  /* Never wider than the card, whatever a code's length. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-4) var(--space-3);
+}
+
+.cp-body > p,
+.cp-body > ul {
+  margin: 0;
+}
+
+/* The code, its copy icon and the 등록함 tag; only the icon and the tag may go to the next line. */
+.cp-code-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+/* One line (89.2): by its length md, md, sm; smaller on a narrow card. A code no step fits (32
+   characters on a card about a 320 window wide, or the widest capitals) breaks where it must
+   instead of being cut by the card: codes have no spaces, so nothing else breaks. */
+.cp-code {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--ink-deep);
+  font-size: var(--size-md);
+  font-weight: 700;
+}
+
+.cp-code.is-long {
+  font-size: var(--size-sm);
+}
+
+/* By the card's width, not the window: a 1440 or 1920 card is about as wide as a 390 one, and a
+   32-character code at sm does not fit it. A card about 390 windows wide: */
+@container cp-card (max-width: 23.99rem) {
+  .cp-code.is-long {
+    font-size: var(--size-xs);
+  }
+}
+
+/* A card about 320 windows wide. */
+@container cp-card (max-width: 19.99rem) {
+  .cp-code.is-mid {
+    font-size: var(--size-xs);
+  }
+
+  .cp-code.is-long {
+    font-size: var(--size-2xs);
+  }
+}
+
+/* Side by side, breaking only between rewards (89.2). */
+.cp-rewards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  padding: 0;
+  list-style: none;
+  color: var(--text);
+  font-weight: 700;
+}
+
+/* One reward never breaks; one longer than the card (a 20-character label) ends in "…", the
+   whole in its title. */
+.cp-rewards > li {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cp-until {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text);
+  font-size: var(--size-xs);
+}
+
+.cp-until > b {
+  font-weight: 700;
+}
+
+.cp-until.is-ended {
+  color: var(--ink-muted);
+}
+
+/* Under a hairline: the checkbox at the left, 공지 보기 at the right (89.2). */
+.cp-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding: 0 var(--space-2) 0 var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+/* An ended coupon's off box reads off, its word too (rules "Disabled": --ink-muted). Only here: a
+   busy check elsewhere keeps its word (controls.css). */
+.cp-foot .check:has(input[aria-disabled="true"]) > span {
+  color: var(--ink-muted);
+}
+
+.cp-source {
+  margin-inline-start: auto;
+}
+
+.cp-note,
+.cp-muted {
+  margin: var(--space-3) 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.cp-empty > p {
+  margin: 0;
+}
+
+.cp-empty > p + p {
+  margin-top: var(--space-3);
+}
+
+/* 쿠폰 등록 방법 (89.5). */
+.cp-howto {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.page .cp-howto > h2 {
+  margin: 0;
+}
+
+.cp-howto > .cp-muted {
+  margin: 0;
+}
+
+.cp-member-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+}
+
+.cp-member-label {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.cp-member-value {
+  color: var(--ink-deep);
+  font-size: var(--size-md);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cp-platform > :first-child {
+  margin-top: 0;
+}
+
+.cp-way {
+  margin: var(--space-4) 0 var(--space-1);
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.cp-step {
+  margin: 0;
+}
+
+.cp-steps {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: var(--space-5);
+}
+
+/* A link inside a sentence is Bold (rules §2). */
+.cp-step-link {
+  font-weight: 700;
+  white-space: nowrap;
+}

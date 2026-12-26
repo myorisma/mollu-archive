@@ -2,7 +2,12 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { createMemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../App';
-import type { RecruitmentList, RecruitmentRecordPage, Student } from '../api';
+import type {
+  RecruitmentList,
+  RecruitmentPeriodRecords,
+  RecruitmentRecordPage,
+  Student,
+} from '../api';
 import {
   clearCsrfCookie,
   fakeServer,
@@ -55,6 +60,27 @@ const OTHER = record({
   startStack: 7,
   endStack: 37,
 });
+
+type RecruitmentPeriodGems = NonNullable<RecruitmentPeriodRecords['gems']>;
+
+/** A period result from 2026-11-10 (plan 5.3): 100 pulls, 20 other tickets, 20 free, 1 ticket. */
+function gems(over: Partial<RecruitmentPeriodGems> = {}): RecruitmentPeriodGems {
+  return {
+    carriedIn: 0,
+    carriedOut: 0,
+    freePulls: 20,
+    gems: 6000,
+    leftTickets: 0,
+    mileageEarned: 100,
+    otherTicketPulls: 20,
+    override: null,
+    overrideMismatch: false,
+    paidBelowZero: false,
+    paidPulls: 50,
+    ticketsUsed: 1,
+    ...over,
+  };
+}
 
 function list(over: Partial<RecruitmentList> = {}): RecruitmentList {
   return {
@@ -116,6 +142,16 @@ const click = async (element: HTMLElement) => {
   await act(() => settle());
 };
 
+const search = () => screen.getByRole('combobox', { name: '이름으로 찾기' });
+const optionNames = () => screen.queryAllByRole('option').map((row) => row.textContent);
+
+/** Finds [name] in the form's 이름으로 찾기 and presses Enter: one copy (direction.md 94.1). */
+async function add(name: string) {
+  fireEvent.change(search(), { target: { value: name } });
+  fireEvent.keyDown(search(), { key: 'Enter' });
+  await act(() => settle());
+}
+
 describe('the list', () => {
   it('says a stack whose last record has no end stack is not known, not 0', async () => {
     serve({
@@ -130,8 +166,37 @@ describe('the list', () => {
     expect(screen.queryByText('반천장까지 100')).toBeNull();
   });
 
-  it('shows the stacks, the period with its mileage, and a card per record', async () => {
+  it('links the guide in the h1 row, before 기록하기, in the same tab (72.8)', async () => {
     serve();
+    await open('/me/recruitment');
+    const link = screen.getByRole('link', { name: '모집 규칙 안내' });
+    expect(link.getAttribute('href')).toBe('/guides/recruitment');
+    expect(link.getAttribute('target')).toBeNull();
+    const group = link.parentElement as HTMLElement;
+    expect(
+      within(group)
+        .getAllByRole('link')
+        .map((each) => each.textContent),
+    ).toEqual(['모집 규칙 안내', '기록하기']);
+  });
+
+  it('links the guide while signed out too: the guide is public (72.8)', async () => {
+    fakeServer({
+      'GET /api/v1/me': () => problem(500),
+      'GET /api/v1/signup': () => Response.json(signupStatus()),
+    });
+    await open('/me/recruitment');
+    expect(screen.getByRole('heading', { level: 1, name: '내 모집 기록' })).toBeTruthy();
+    const link = screen.getByRole('link', { name: '모집 규칙 안내' });
+    expect(link.getAttribute('href')).toBe('/guides/recruitment');
+  });
+
+  it('shows the stacks, the period with its mileage, and a card per record', async () => {
+    // The period result from 2026-11-10 only here: the form tests keep the fields without it.
+    serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(list({ periods: [{ ...list().periods[0], gems: gems() }] })),
+    });
     await open('/me/recruitment');
     const main = screen.getByRole('main');
     expect(within(main).getByRole('heading', { level: 1, name: '내 모집 기록' })).toBeTruthy();
@@ -154,14 +219,17 @@ describe('the list', () => {
     expect(stacks.querySelector('.rr-gauge-to')?.textContent).toBe('반천장까지 93');
 
     expect(main.textContent).toContain('12월 8일 ~ 12월 22일');
-    expect(main.textContent).toContain('기록한 모집 100회 · 마일리지 티켓 1장');
+    expect(main.querySelector('.rr-period-mileage')?.textContent).toBe(
+      '기록한 모집 100회 · 청휘석 6,000개직접 고치기',
+    );
     const card = within(main).getByRole('article', { name: '학생가(수영복)' });
     expect(
       within(card).getByRole('link', { name: '학생가(수영복) 기록 편집' }).getAttribute('href'),
     ).toBe('/me/recruitment/1');
     expect(main.querySelector('.rr-event-head')?.textContent).toBe('시험 이벤트');
-    expect(card.textContent).toContain('70회');
-    expect(card.textContent).toContain('청휘석 50 · 티켓 10 · 무료 10');
+    // The total only: the split stays on the record's own page (85.5).
+    expect(card.querySelector('.rr-pulls')?.textContent).toBe('70회');
+    expect(card.textContent).not.toContain('청휘석');
     expect(card.textContent).toContain('반천장 성공');
     expect(card.textContent).toContain('✎ 메모');
     // The memo itself stays in the form.
@@ -169,6 +237,110 @@ describe('the list', () => {
     const other = within(main).getByRole('article', { name: '코토네' });
     expect(other.textContent).toContain('★3 없음');
     expect(other.textContent).toContain('픽업 못 얻음');
+  });
+
+  const onePeriod = (period: Partial<RecruitmentPeriodRecords>) =>
+    serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(list({ periods: [{ ...list().periods[0], ...period }] })),
+    });
+
+  it('shows the total and the wide-only 청휘석 in the heading, no split and no 청휘석 on a card (78.2 C)', async () => {
+    const all = record({ pulls: 200, gemPulls: 200, ticketPulls: 0, freePulls: 0 });
+    onePeriod({
+      pulls: 200,
+      records: [all],
+      gems: gems({
+        freePulls: 0,
+        otherTicketPulls: 0,
+        gems: 19200,
+        paidPulls: 160,
+        ticketsUsed: 4,
+      }),
+    });
+    await open('/me/recruitment');
+    const main = screen.getByRole('main');
+    const line = main.querySelector('.rr-period-mileage');
+    expect(line?.textContent).toBe('기록한 모집 200회 · 청휘석 19,200개직접 고치기');
+    // The 청휘석 part is its own span, hidden under a 40rem list by a container query.
+    expect(line?.querySelector('.rr-period-gems')?.textContent).toBe(' · 청휘석 19,200개');
+    // The split moved to the 직접 고치기 dialog; n = 0 hides 남은 티켓; no typed mark.
+    expect(main.textContent).not.toContain('티켓 4장 사용');
+    expect(main.textContent).not.toContain('남은 티켓');
+    expect(line?.querySelector('.rr-quiet')).toBeNull();
+    const card = within(main).getByRole('article', { name: '학생가(수영복)' });
+    expect(card.querySelector('.rr-pulls')?.textContent).toBe('200회');
+  });
+
+  it('says the tickets left in Bold on a last period that carries one out (plan P3)', async () => {
+    onePeriod({ gems: gems({ carriedOut: 1, leftTickets: 1 }) });
+    await open('/me/recruitment');
+    const line = screen.getByRole('main').querySelector('.rr-period-mileage');
+    expect(line?.textContent).toBe('기록한 모집 100회 · 청휘석 6,000개 · 남은 티켓 1장직접 고치기');
+    expect(line?.querySelector('.rr-period-left')?.textContent).toBe('남은 티켓 1장');
+  });
+
+  it('marks typed values apart, then the tickets left, in that order (78.2 C)', async () => {
+    onePeriod({
+      pulls: 110,
+      gems: gems({
+        gems: 7200,
+        carriedIn: 1,
+        mileageEarned: 2,
+        // The server's n (plan 5.7 P2): 1 carried in + 2 earned − 2 typed.
+        leftTickets: 1,
+        override: { gemPulls: 60, ticketPulls: 20, freePulls: 30 },
+      }),
+    });
+    await open('/me/recruitment');
+    const main = screen.getByRole('main');
+    expect(main.querySelector('.rr-period-mileage')?.textContent).toBe(
+      '기록한 모집 110회 · 청휘석 7,200개 직접 입력한 값 · 남은 티켓 1장직접 고치기',
+    );
+    // The mark in 2xs --ink-muted (.rr-quiet), one space after, not one more "·" part.
+    const mark = main.querySelector('.rr-period-mileage .rr-quiet');
+    expect(mark?.textContent).toBe('직접 입력한 값');
+    expect(main.textContent).not.toContain('· 직접 입력한 값');
+    expect(main.textContent).not.toContain('티켓 모집');
+  });
+
+  it('shows a typed period with no ticket left without 남은 티켓 (78.2 C)', async () => {
+    onePeriod({
+      gems: gems({
+        carriedIn: 0,
+        mileageEarned: 1,
+        override: { gemPulls: 50, ticketPulls: 10, freePulls: 40 },
+      }),
+    });
+    await open('/me/recruitment');
+    const line = screen.getByRole('main').querySelector('.rr-period-mileage');
+    expect(line?.textContent).toBe('기록한 모집 100회 · 청휘석 6,000개 직접 입력한 값직접 고치기');
+  });
+
+  it('warns under the heading when tickets and free pulls pass the pulls (design D4)', async () => {
+    onePeriod({ gems: gems({ gems: 0, paidPulls: 0, paidBelowZero: true }) });
+    await open('/me/recruitment');
+    const warning = screen.getByRole('main').querySelector('.rr-period .rr-warning');
+    expect(warning?.textContent).toBe(
+      '!마일리지 티켓과 다른 티켓·무료를 더하면 이번 기간 모집 횟수보다 많아요.',
+    );
+  });
+
+  it('shows only the total on a card before 2026-11-10 too: no split, no 청휘석 (85.5)', async () => {
+    const OCTOBER = { startsAt: '2026-10-27T02:00:00Z', endsAt: '2026-11-10T02:00:00Z' };
+    onePeriod({
+      ...OCTOBER,
+      mileageTickets: null,
+      gems: null,
+      records: [record({ banner: banner({ recorded: true, ...OCTOBER }) })],
+    });
+    await open('/me/recruitment');
+    const main = screen.getByRole('main');
+    const card = within(main).getByRole('article', { name: '학생가(수영복)' });
+    expect(card.querySelector('.rr-pulls')?.textContent).toBe('70회');
+    expect(card.textContent).not.toContain('청휘석');
+    expect(main.textContent).not.toContain('기록한 모집');
+    expect(main.querySelector('.rr-period .rr-warning')).toBeNull();
   });
 
   it('finds records by student or event name', async () => {
@@ -326,7 +498,6 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
       '통상 is-regular is-solid is-s is-plain',
       '통상 스택 is-info is-soft is-s is-plain',
       '반천장 성공 is-good is-soft is-s is-plain',
-      '×2 is-info is-soft is-s is-plain',
     ]);
     expect(first.textContent).not.toContain('복각');
     expect(tags(second)).toEqual([
@@ -348,7 +519,121 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
     ]);
   });
 
-  it('shows every ★3 as a portrait, the pickup first with Pick Up! and New, a copy as ×n', async () => {
+  describe('the 초회 mark (spec 11.1, direction.md 103)', () => {
+    const firstCopyRecords = [
+      record({
+        banner: banner({ id: 1, recorded: true, event: EVENT }),
+        students: [copy(101, 'pickup', true), copy(7, 'other'), copy(101, 'pickup')],
+        star3Count: 3,
+      }),
+      record({
+        banner: banner({
+          id: 4,
+          recorded: true,
+          type: 'recollect',
+          stackScope: 'none',
+          pickups: [{ id: 7, name: '코토네' }],
+        }),
+        students: [copy(7, 'pickup'), copy(7, 'pickup')],
+        star3Count: 2,
+      }),
+      record({
+        banner: banner({
+          id: 6,
+          recorded: true,
+          type: 'encore',
+          stackScope: 'none',
+          pickups: [{ id: 7, name: '코토네' }],
+        }),
+        students: [copy(101, 'other'), copy(7, 'pickup')],
+        star3Count: 2,
+      }),
+    ];
+    const serveFirst = (first: string | null) =>
+      serve({
+        'GET /api/v1/me/recruitment': () =>
+          Response.json(list({ periods: [{ ...list().periods[0], records: firstCopyRecords }] })),
+        'GET /api/v1/icons': () =>
+          Response.json({
+            terrain: {},
+            type: {},
+            class: {},
+            role: {},
+            tacticRole: {},
+            card: {},
+            common: {},
+            block: {},
+            button: {},
+            spec: {},
+            startSkill: {},
+            comingSoon: {},
+            gacha: { first },
+          }),
+      });
+    const tilesOf = (id: number) => [
+      ...(document.getElementById(`record-${id}`) as HTMLElement).querySelectorAll(
+        '.rr-stars > li',
+      ),
+    ];
+    // The tile's hidden words as a reader takes them: the name, New and 초회.
+    const readOf = (tile: Element) =>
+      [...tile.querySelectorAll('.visually-hidden')].map((each) => each.textContent).join(', ');
+
+    it('marks the first copy of the pickup "{이름}, New, 초회", the later copy and others not', async () => {
+      serveFirst('/images/ui/gacha/first-0123456789ab.png');
+      await open('/me/recruitment');
+      const [first, other, second] = tilesOf(1);
+      expect(readOf(first)).toBe('학생가(수영복), New, 초회');
+      const picture = first.querySelector('.first-mark img');
+      expect(picture?.getAttribute('src')).toBe('/images/ui/gacha/first-0123456789ab.png');
+      expect(picture?.getAttribute('alt')).toBe('');
+      expect(picture?.getAttribute('aria-hidden')).toBe('true');
+      expect([picture?.getAttribute('width'), picture?.getAttribute('height')]).toEqual([
+        '22',
+        '23',
+      ]);
+      expect(first.querySelector('.first-mark')?.hasAttribute('title')).toBe(false);
+      // After New's hidden word and before Pick Up!.
+      const order = [...first.querySelectorAll('.visually-hidden, .first-mark, .rr-pu')];
+      expect(order.map((each) => each.className)).toEqual([
+        // The costume name's hidden whole name, then New's word.
+        'visually-hidden',
+        'visually-hidden',
+        'first-mark',
+        'visually-hidden',
+        'rr-pu is-text pickup-word slant',
+      ]);
+      expect(other.querySelector('.first-mark')).toBeNull();
+      expect(second.querySelector('.first-mark')).toBeNull();
+      // 리콜렉트 and 앙코르 carry it too, on the pickup's first copy only.
+      const marked = (id: number) =>
+        tilesOf(id).map((tile) => tile.querySelector('.first-mark') !== null);
+      expect(marked(4)).toEqual([true, false]);
+      expect(marked(6)).toEqual([false, true]);
+    });
+
+    it('draws our own mark when there is no picture or it fails to load', async () => {
+      serveFirst(null);
+      await open('/me/recruitment');
+      const mark = tilesOf(1)[0].querySelector('.first-mark') as HTMLElement;
+      expect(mark.querySelector('img')).toBeNull();
+      expect(mark.querySelector('svg.first-mark-drawn')?.getAttribute('aria-hidden')).toBe('true');
+      expect(readOf(tilesOf(1)[0])).toBe('학생가(수영복), New, 초회');
+      cleanup();
+
+      serveFirst('/images/ui/gacha/first-0123456789ab.png');
+      await open('/me/recruitment');
+      const picture = tilesOf(1)[0].querySelector('.first-mark img') as HTMLElement;
+      await act(async () => {
+        fireEvent.error(picture);
+      });
+      const failed = tilesOf(1)[0].querySelector('.first-mark') as HTMLElement;
+      expect(failed.querySelector('img')).toBeNull();
+      expect(failed.querySelector('svg.first-mark-drawn')).not.toBeNull();
+    });
+  });
+
+  it('shows each ★3 copy as its own portrait in the saved order, with Pick Up! and no ×n (85.3)', async () => {
     serveCards();
     await open('/me/recruitment');
     const card = screen.getAllByRole('article')[0];
@@ -356,23 +641,28 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
     const items = within(tiles).getAllByRole('listitem');
     expect(
       items.map((item) => item.querySelector('.portrait-name')?.getAttribute('title')),
-    ).toEqual(['학생가(수영복)', '코토네']);
-    expect(items[0].textContent).toContain('Pick Up!');
-    expect(items[0].querySelector('.pickup-new')).not.toBeNull();
-    expect(items[1].textContent).not.toContain('Pick Up!');
-    expect(items[1].querySelector('.pickup-new')).toBeNull();
+    ).toEqual(['코토네', '학생가(수영복)', '코토네']);
+    expect(items[1].textContent).toContain('Pick Up!');
+    expect(items[1].querySelector('.rr-pu.pickup-word')?.textContent).toBe('Pick Up!');
+    expect(items[1].querySelector('.pickup-new')).not.toBeNull();
+    expect(items[0].textContent).not.toContain('Pick Up!');
+    expect(items[0].querySelector('.pickup-new')).toBeNull();
     // The sticker is aria-hidden, so a reader hears "New" from hidden words.
-    expect([...items[0].querySelectorAll('.visually-hidden')].map((e) => e.textContent)).toContain(
+    expect([...items[1].querySelectorAll('.visually-hidden')].map((e) => e.textContent)).toContain(
       'New',
     );
-    expect(items[1].textContent).not.toContain('New');
-    expect(items[1].textContent).toContain('×2');
+    expect(items[0].textContent).not.toContain('New');
+    expect(card.textContent).not.toMatch(/×\d/);
+    expect(card.querySelector('.rr-count-badge')).toBeNull();
     // No 픽업 / 픽업 외 band any more.
     expect(card.querySelector('.portrait-badge')).toBeNull();
-    // The left portrait wears the banner kind's rim.
-    expect(card.querySelector('.rr-left')?.closest('.rr-card')?.classList).toContain(
-      'rr-kind-regular',
-    );
+    // The left portrait and the pickup's tile wear the banner kind's rim; the other copies do not.
+    expect(card.querySelector('.rr-left')?.classList).toContain('is-rim-regular');
+    expect(items.map((item) => item.className.includes('is-rim-regular'))).toEqual([
+      false,
+      true,
+      false,
+    ]);
   });
 
   it('draws no 픽업 word in the scope colour on a record with no scope (QA: 3.55:1)', async () => {
@@ -419,6 +709,165 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
   });
 });
 
+describe('the list after the 2026-12-23 review (direction.md 85)', () => {
+  const OCTOBER = { startsAt: '2026-10-27T02:00:00Z', endsAt: '2026-11-10T02:00:00Z' };
+  const oldBanner = (over: Parameters<typeof banner>[0] = {}) =>
+    banner({ recorded: true, periodId: 20, stackScope: 'none', ...OCTOBER, ...over });
+  const oldPeriod = (records: RecruitmentPeriodRecords['records']): RecruitmentPeriodRecords => ({
+    id: 20,
+    ...OCTOBER,
+    pulls: 70,
+    mileageTickets: null,
+    gems: null,
+    exchanges: {
+      points: 70,
+      students: [],
+      pointsLeft: 70,
+      canExchange: false,
+      warnings: [],
+      checkNeeded: false,
+      pickups: [],
+    },
+    records,
+  });
+  const serveList = (periods: RecruitmentPeriodRecords[]) =>
+    serve({ 'GET /api/v1/me/recruitment': () => Response.json(list({ periods })) });
+  const RULE = '2026년 11월 10일 모집 규칙 변경';
+
+  it('draws the rule between the last period before 2026-11-10 and the first from it (85.1)', async () => {
+    const old = record({
+      banner: oldBanner({ id: 3, pickups: [{ id: 7, name: '코토네' }] }),
+      students: [],
+      star3Count: 0,
+    });
+    serveList([list().periods[0], oldPeriod([old])]);
+    await open('/me/recruitment');
+    const rule = screen.getByRole('separator', { name: RULE });
+    expect(rule.textContent).toBe(RULE);
+    const periods = [...document.querySelectorAll('.rr-period')];
+    expect(periods).toHaveLength(2);
+    expect(periods[0].nextElementSibling).toBe(rule);
+    expect(rule.nextElementSibling).toBe(periods[1]);
+    // A search that leaves one side shows no rule.
+    fireEvent.change(screen.getByRole('textbox', { name: '학생·이벤트 이름 찾기' }), {
+      target: { value: '학생가' },
+    });
+    expect(screen.queryByRole('separator', { name: RULE })).toBeNull();
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+  });
+
+  it('draws no rule when the records are on one side only (85.1)', async () => {
+    serve();
+    await open('/me/recruitment');
+    expect(screen.queryByRole('separator', { name: RULE })).toBeNull();
+    cleanup();
+    serveList([oldPeriod([record({ banner: oldBanner() })])]);
+    await open('/me/recruitment');
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(screen.queryByRole('separator', { name: RULE })).toBeNull();
+  });
+
+  it('drops 스택 없음, 그냥 나옴 and 11월 10일 이전 배너 on an old-rule card, keeps 픽업 못 얻음 (85.2)', async () => {
+    const natural = {
+      studentId: 101,
+      kind: 'pickup' as const,
+      pityTag: 'natural' as const,
+      tagSource: 'auto' as const,
+      isNew: false,
+    };
+    serveList([
+      oldPeriod([
+        record({
+          banner: oldBanner({ id: 3 }),
+          students: [natural],
+          startStack: null,
+          endStack: null,
+        }),
+        record({
+          banner: oldBanner({ id: 4, pickups: [{ id: 7, name: '코토네' }] }),
+          students: [],
+          star3Count: 0,
+          startStack: null,
+          endStack: null,
+        }),
+      ]),
+    ]);
+    await open('/me/recruitment');
+    const pulled = document.getElementById('record-3') as HTMLElement;
+    const missed = document.getElementById('record-4') as HTMLElement;
+    for (const card of [pulled, missed]) {
+      expect(card.textContent).not.toContain('스택 없음');
+      expect(card.textContent).not.toContain('그냥 나옴');
+      expect(card.textContent).not.toContain('11월 10일 이전 배너');
+    }
+    // Nothing left in the result row: the row goes.
+    expect(pulled.querySelector('.rr-result')).toBeNull();
+    expect(missed.querySelector('.rr-result')?.textContent).toBe('픽업 못 얻음');
+  });
+
+  it('keeps every copy of a long list in the saved order, New on the first copy only (85.3)', async () => {
+    const many = [
+      student(101, '학생가(수영복)'),
+      ...Array.from({ length: 19 }, (_, index) => student(200 + index, `학생${index + 1}`)),
+    ];
+    const order = [101, 200, 101, ...Array.from({ length: 16 }, (_, index) => 201 + index), 101];
+    const students = order.map((id) => ({
+      studentId: id,
+      kind: id === 101 ? ('pickup' as const) : ('other' as const),
+      pityTag: id === 101 ? ('natural' as const) : null,
+      tagSource: 'auto' as const,
+      // Every copy of a student carries its New, as the form saves it (72.3).
+      isNew: id === 101 || id === 200,
+    }));
+    serve({
+      'GET /api/v1/students': () => Response.json({ students: many, anyReleasedOn: false }),
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(
+          list({
+            periods: [
+              { ...list().periods[0], records: [record({ students, star3Count: order.length })] },
+            ],
+          }),
+        ),
+    });
+    await open('/me/recruitment');
+    const tiles = screen.getByRole('list', { name: '★3 20명' });
+    const items = within(tiles).getAllByRole('listitem');
+    expect(items).toHaveLength(20);
+    expect(
+      items.map((item) => item.querySelector('.portrait-name')?.getAttribute('title')),
+    ).toEqual(order.map((id) => many.find((each) => each.id === id)?.name));
+    const isNew = items.map((item) => item.querySelector('.pickup-new') !== null);
+    expect(isNew.flatMap((on, index) => (on ? [index] : []))).toEqual([0, 1]);
+    // Pick Up! on every copy of this banner's pickup.
+    expect(items.flatMap((item, index) => (item.querySelector('.rr-pu') ? [index] : []))).toEqual([
+      0, 2, 19,
+    ]);
+  });
+
+  it('puts the 모집 스택 help in a light "?" bubble: two sentences, no 자세히 보기 (85.4)', async () => {
+    serve();
+    await open('/me/recruitment');
+    const stacks = screen.getByRole('region', { name: '모집 스택' });
+    expect(stacks.querySelector('.hint')).toBeNull();
+    const help = within(stacks).getByRole('button', { name: '모집 스택 도움말' });
+    // Right after the h2, with 마지막 기록 기준 still in the row.
+    expect(help.closest('.rr-surface-head')?.textContent).toContain('마지막 기록 기준');
+    await click(help);
+    const note = within(stacks).getByRole('note');
+    expect(note.textContent).toBe(
+      '모집할 때마다 1씩 쌓이고, 이 배너의 픽업 학생이 나오면 0으로 돌아가요.' +
+        '게임의 숫자와 다르면 다음 기록의 시작 스택에 게임 숫자를 적어 주세요.',
+    );
+    expect(within(note).queryByRole('link')).toBeNull();
+    await act(async () => {
+      fireEvent.keyDown(document, { key: 'Escape' });
+    });
+    expect(within(stacks).queryByRole('note')).toBeNull();
+    expect(document.activeElement).toBe(help);
+  });
+});
+
 describe('the list, 통계 and the setting (63.3, 63.7)', () => {
   const stats = {
     records: 3,
@@ -439,8 +888,61 @@ describe('the list, 통계 and the setting (63.3, 63.7)', () => {
     serve({ 'GET /api/v1/me/recruitment': () => Response.json(list({ stats: withExchanges })) });
     await open('/me/recruitment');
     const general = screen.getByRole('region', { name: '일반 확률' });
-    // 1,400 named pulls over 12 pulled and 2 exchanged pickups.
-    expect([...general.querySelectorAll('dd')].at(-1)?.textContent).toBe('100회');
+    // 1,400 named pulls over 12 pulled and 2 exchanged pickups: 100회, so 12,000 (95.2).
+    expect(values(general)).toEqual(['100회', '12,000']);
+    expect(general.querySelector('.rr-stat-basis')?.textContent).toBe('14명 기준');
+  });
+
+  /** 픽업 1명당's two figures: 횟수, 청휘석 환산. */
+  const values = (card: HTMLElement) =>
+    [...card.querySelectorAll('.rr-stat-pair strong')].map((value) => value.textContent);
+
+  it('shows 픽업 1명당 as 횟수 and 청휘석 환산, no 픽업 ★3 (95.1, 95.2)', async () => {
+    // 2,469 named pulls over 2 pickups: 1,234.5회 and 148,140; a ticket-only group still converts.
+    const wide = {
+      ...stats,
+      gemPulls: 0,
+      general: { pulls: 2500, star3: 70, pickups: 2, namedPulls: 2469, exchanges: 0 },
+    };
+    serve({ 'GET /api/v1/me/recruitment': () => Response.json(list({ stats: wide })) });
+    await open('/me/recruitment');
+    const surface = screen.getByRole('region', { name: '통계' });
+    expect(surface.textContent).not.toContain('픽업 ★3');
+    expect(surface.textContent).not.toContain('쓴 청휘석');
+    const general = within(surface).getByRole('region', { name: '일반 확률' });
+    expect(values(general)).toEqual(['1,234.5회', '148,140']);
+    expect(general.querySelector('.rr-stat-basis')?.textContent).toBe('2명 기준');
+    // The hidden "픽업 1명당 " makes each label whole for a screen reader.
+    const labels = [...general.querySelectorAll('.rr-stat-pair dt')].map((dt) => dt.textContent);
+    expect(labels).toEqual(['픽업 1명당 횟수', '픽업 1명당 청휘석 환산']);
+    expect(general.querySelectorAll('.rr-stat-pair dt .visually-hidden')).toHaveLength(2);
+    expect(
+      general.querySelector('.rr-stat-pair div:last-child strong')?.getAttribute('title'),
+    ).toBe('모집 1회 = 청휘석 120으로 환산');
+  });
+
+  it('converts from the unrounded average, not the 횟수 shown (95.1)', async () => {
+    // 1,400 / 12 = 116.67회, shown 116.7회; 1,400 × 120 / 12 = 14,000, not 116.7 × 120 = 14,004.
+    serve({ 'GET /api/v1/me/recruitment': () => Response.json(list({ stats })) });
+    await open('/me/recruitment');
+    expect(values(screen.getByRole('region', { name: '일반 확률' }))).toEqual([
+      '116.7회',
+      '14,000',
+    ]);
+  });
+
+  it('shows "—" twice and no 기준 with no pickup, also for unnamed-only records (95.1)', async () => {
+    // "학생은 적지 않기" records: pulls and ★3, but no named pulls and no pickup.
+    const unnamed = {
+      ...stats,
+      fes: { pulls: 300, star3: 9, pickups: 0, namedPulls: 0, exchanges: 0 },
+    };
+    serve({ 'GET /api/v1/me/recruitment': () => Response.json(list({ stats: unnamed })) });
+    await open('/me/recruitment');
+    const fes = screen.getByRole('region', { name: '페스 확률' });
+    expect(values(fes)).toEqual(['—', '—']);
+    expect(fes.querySelector('.rr-stat-basis')).toBeNull();
+    expect(fes.querySelector('.rr-stat-star strong')?.textContent).toBe('3.00%');
   });
 
   it('shows the summary, the two group cards and the three results (layout b)', async () => {
@@ -450,7 +952,8 @@ describe('the list, 통계 and the setting (63.3, 63.7)', () => {
     expect(within(surface).getByText('기록 3개')).toBeTruthy();
     // 총 모집 횟수 is 일반 and 페스 added on the client.
     const sum = [...surface.querySelectorAll('.rr-stat-sum > div')].map((d) => d.textContent);
-    expect(sum).toEqual(['총 모집 횟수1,650회', '쓴 청휘석192,000 1,600회']);
+    // 사용한 청휘석 with no 회 count beside it (95.3).
+    expect(sum).toEqual(['총 모집 횟수1,650회', '사용한 청휘석192,000']);
     expect(surface.textContent).not.toContain('쓴 티켓');
     expect(surface.textContent).not.toContain('무료 모집');
     expect(surface.textContent).not.toContain('마일리지');
@@ -467,12 +970,18 @@ describe('the list, 통계 and the setting (63.3, 63.7)', () => {
     expect(tags(general)).toEqual(['통상', '한정']);
     expect(general.textContent).toContain('1,450회 모집');
     const figures = (card: HTMLElement) =>
-      [...card.querySelectorAll('dl > div')].map((d) => d.textContent);
-    expect(figures(general)).toEqual(['★33.66%53명', '픽업 ★30.86%12명', '픽업 1명당116.7회']);
+      [...card.querySelectorAll('.rr-stat-figures > div')].map((d) => d.textContent);
+    expect(figures(general)).toEqual([
+      '★33.66%53명',
+      '픽업 1명당 12명 기준픽업 1명당 횟수116.7회픽업 1명당 청휘석 환산14,000',
+    ]);
     const fes = within(surface).getByRole('region', { name: '페스 확률' });
     expect(tags(fes)).toEqual(['페스']);
     expect(fes.textContent).toContain('200회 모집');
-    expect(figures(fes)).toEqual(['★30.00%0명', '픽업 ★3—0명', '픽업 1명당—']);
+    expect(figures(fes)).toEqual([
+      '★30.00%0명',
+      '픽업 1명당픽업 1명당 횟수—픽업 1명당 청휘석 환산—',
+    ]);
 
     // 반천장 성공, 반천장 실패, 천장 in that order, each a soft tag over "n회" (user 2026-12-22).
     const results = [...surface.querySelectorAll('.rr-stat-results > div')];
@@ -688,9 +1197,10 @@ describe('the form', () => {
       'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage()),
     });
     await open('/me/recruitment/1');
-    const grid = screen.getByRole('list', { name: '★3 학생' });
-    expect(within(grid).getByRole('button', { name: '코토네 추가' })).toBeTruthy();
-    expect(within(grid).queryByRole('button', { name: '별둘 추가' })).toBeNull();
+    fireEvent.change(search(), { target: { value: '코토네' } });
+    expect(optionNames()).toEqual(['코토네']);
+    fireEvent.change(search(), { target: { value: '별둘' } });
+    expect(optionNames()).toEqual([]);
   });
 
   it('offers a student with two 폼 once, as the 폼 a banner names, and saves that ID', async () => {
@@ -716,16 +1226,14 @@ describe('the form', () => {
       'PUT /api/v1/me/recruitment/records/1': () => Response.json(recordPage()),
     });
     await open('/me/recruitment/1');
-    const grid = screen.getByRole('list', { name: '★3 학생' });
-    const search = screen.getByRole('textbox', { name: '학생 이름 찾기' });
-    fireEvent.change(search, { target: { value: '무장가' } });
-    expect(within(grid).getAllByRole('button', { name: /추가$/ })).toHaveLength(1);
+    fireEvent.change(search(), { target: { value: '무장가' } });
+    expect(screen.getAllByRole('option')).toHaveLength(1);
     // The other 폼's alias still finds the student.
-    fireEvent.change(search, { target: { value: '방패가' } });
-    const tiles = within(grid).getAllByRole('button', { name: /추가$/ });
-    expect(tiles).toHaveLength(1);
-    await click(tiles[0]);
-    expect(screen.getByRole('button', { name: '무장가, 한 명 빼기' })).toBeTruthy();
+    fireEvent.change(search(), { target: { value: '방패가' } });
+    const rows = screen.getAllByRole('option');
+    expect(rows).toHaveLength(1);
+    await click(rows[0]);
+    expect(screen.getByRole('button', { name: '무장가 New, 한 명 빼기' })).toBeTruthy();
     await click(screen.getByRole('button', { name: '저장' }));
     const put = server.sent.find((request) => request.method === 'PUT');
     expect(put?.body).toMatchObject({ students: [{ studentId: 101 }, { studentId: 202 }] });
@@ -743,13 +1251,13 @@ describe('the form', () => {
       'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage()),
     });
     await open('/me/recruitment/1');
-    const grid = screen.getByRole('list', { name: '★3 학생' });
-    for (const query of ['변신후', '변신전']) {
-      fireEvent.change(screen.getByRole('textbox', { name: '학생 이름 찾기' }), {
-        target: { value: query },
-      });
-      const tiles = within(grid).getAllByRole('button', { name: /추가$/ });
-      expect(tiles).toEqual([within(grid).getByRole('button', { name: '변신전 추가' })]);
+    // The hidden 폼's name finds the kept one, and its row says how (별칭, 5.8).
+    for (const [query, row] of [
+      ['변신후', '변신전별칭 변신후'],
+      ['변신전', '변신전'],
+    ]) {
+      fireEvent.change(search(), { target: { value: query } });
+      expect(optionNames()).toEqual([row]);
     }
   });
 
@@ -771,14 +1279,15 @@ describe('the form', () => {
     });
     await open('/me/recruitment/1');
     fireEvent.change(screen.getByRole('textbox', { name: '청휘석' }), { target: { value: '100' } });
-    // The picker offers the kept 폼 once, marked as this banner's pickup.
-    const grid = screen.getByRole('list', { name: '★3 학생' });
-    const tile = within(grid).getByRole('button', { name: '두폼가 추가' });
-    expect(tile.closest('li')?.className).toContain('rr-spick-pickup');
-    await click(tile);
-    await click(within(grid).getByRole('button', { name: '두폼가 추가' }));
-    const chosen = screen.getByRole('button', { name: '두폼가, 2명, 한 명 빼기' }).closest('li');
-    expect(chosen?.className).toContain('rr-spick-pickup');
+    // The picker offers the kept 폼 once before a name is typed, marked as this banner's pickup.
+    expect(optionNames()).toEqual(['두폼가이 배너 픽업']);
+    await click(screen.getByRole('option'));
+    await add('두폼가');
+    const chosen = screen.getAllByRole('button', { name: /^두폼가 New( 초회)?, 한 명 빼기$/ });
+    expect(chosen.map((tile) => tile.closest('li')?.className)).toEqual([
+      'rr-pick rr-spick-pickup',
+      'rr-pick rr-spick-pickup',
+    ]);
     await click(screen.getByRole('button', { name: '저장' }));
     const put = server.sent.find((request) => request.method === 'PUT');
     expect(put?.body).toMatchObject({ students: [{ studentId: 401 }, { studentId: 401 }] });
@@ -823,22 +1332,39 @@ describe('the form', () => {
         name: '천장',
       }),
     );
-    await click(screen.getByRole('button', { name: '반천장 실패 늘리기' }));
+    // 반천장 실패 is counted from the tags, not typed (94.3): one 천장 from 37.
+    expect(screen.queryByRole('button', { name: '반천장 실패 늘리기' })).toBeNull();
+    const counted = document.querySelector('.rr-counted');
+    expect(counted?.textContent).toBe('반천장 실패1번천장 1번에서 셈 · 직접 적지 않아요');
+    expect(counted?.getAttribute('aria-live')).toBe('polite');
     await click(screen.getByRole('button', { name: '저장' }));
     expect(server.sent.find((request) => request.method === 'PUT')?.body).toMatchObject({
       students: [{ studentId: 101, pityTag: 'ceiling' }],
-      manualHalfFailures: 2,
+      manualHalfFailures: null,
     });
   });
 
-  it('deletes after one question', async () => {
+  it('deletes after one question, from the page end, not the save row (94.4)', async () => {
     const server = serve({
       'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage()),
       'DELETE /api/v1/me/recruitment/records/1': () => new Response(null, { status: 204 }),
     });
     const router = await open('/me/recruitment/1');
-    await click(screen.getByRole('button', { name: '삭제' }));
+    const actions = document.querySelector('.rr-summary .rr-actions');
+    expect([...(actions?.children ?? [])].map((each) => each.textContent)).toEqual([
+      '취소',
+      '저장',
+    ]);
+    const opener = screen.getByRole('button', { name: '이 기록 삭제' });
+    // The last thing in the form, after 저장할 내용.
+    const form = opener.closest('form');
+    expect(form?.lastElementChild).toBe(opener.closest('.rr-delete'));
+    expect(opener.closest('.rr-delete')?.textContent).toContain(
+      '기록과 메모가 지워지고 되돌릴 수 없어요.',
+    );
+    await click(opener);
     const dialog = screen.getByRole('dialog', { name: '기록 삭제' });
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: '취소' }));
     expect(dialog.textContent).toContain(
       '학생가(수영복) 픽업 기록을 삭제합니다. 되돌릴 수 없습니다.',
     );
@@ -903,17 +1429,16 @@ describe('the form, after review', () => {
     await open('/me/recruitment/new');
     await click(screen.getAllByRole('radio')[1]);
     await type('청휘석', '1');
-    await click(screen.getByRole('button', { name: '코토네 추가' }));
+    await add('코토네');
     const chosen = () =>
-      screen.getByRole('button', { name: '코토네, 한 명 빼기' }).closest('li')?.className;
+      screen.getByRole('button', { name: /^코토네( New)?( 초회)?, 한 명 빼기$/ }).closest('li')
+        ?.className;
     expect(chosen()).toContain('rr-spick-pickup');
     await click(screen.getByRole('button', { name: '바꾸기' }));
     await click(screen.getAllByRole('radio')[2]);
     expect(chosen()).not.toContain('rr-spick-pickup');
-    const grid = screen.getByRole('list', { name: '★3 학생' });
-    expect(
-      within(grid).getByRole('button', { name: '학생가(수영복) 추가' }).closest('li')?.className,
-    ).toContain('rr-spick-pickup');
+    fireEvent.change(search(), { target: { value: '' } });
+    expect(optionNames()).toEqual(['학생가(수영복)이 배너 픽업']);
   });
 
   it('picks on a click or Enter, not on an arrow key, and 취소 keeps the banner', async () => {
@@ -1090,7 +1615,7 @@ describe('the form, after review', () => {
       },
     });
     await open('/me/recruitment/1');
-    await click(screen.getByRole('button', { name: '삭제' }));
+    await click(screen.getByRole('button', { name: '이 기록 삭제' }));
     const confirm = within(screen.getByRole('dialog', { name: '기록 삭제' })).getByRole('button', {
       name: '삭제',
     });
@@ -1099,7 +1624,7 @@ describe('the form, after review', () => {
       fireEvent.click(confirm);
     });
     await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: '삭제' })[0]);
+      fireEvent.click(screen.getAllByRole('button', { name: /삭제/ })[0]);
     });
     await slow.release();
     await act(() => settle());
@@ -1193,7 +1718,7 @@ describe('the form, live (63.6)', () => {
   it('asks for the tags when two pickups leave the rule unsure', async () => {
     serve({ 'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage()) });
     await open('/me/recruitment/1');
-    await click(screen.getByRole('button', { name: '학생가(수영복) 추가' }));
+    await add('학생가(수영복)');
     await type('시작 스택', '90');
     expect(
       screen.getByText('이 배너에서 픽업이 2번 나와 어느 쪽이 100번째였는지 알 수 없어요.'),
@@ -1241,17 +1766,658 @@ describe('the form, live (63.6)', () => {
     });
     await open('/me/recruitment/1');
     // Only 코토네, another banner's pickup: this banner's pickup was not obtained (k = 0).
-    await click(screen.getByRole('button', { name: '학생가(수영복), 한 명 빼기' }));
-    await click(screen.getByRole('button', { name: '코토네 추가' }));
+    await click(
+      screen.getByRole('button', { name: /^학생가\(수영복\)( New)?( 초회)?, 한 명 빼기$/ }),
+    );
+    await add('코토네');
     const result = document.querySelector('.rr-result-box');
     expect(result?.textContent).toContain('픽업 못 얻음');
     // The chosen pickup tile keeps the picker's mark; another student's tile has none (72.3).
-    await click(screen.getByRole('button', { name: '학생가(수영복) 추가' }));
+    await add('학생가(수영복)');
     const chosen = screen.getByRole('list', { name: '나온 학생' });
     const [koto, pickup] = within(chosen).getAllByRole('listitem');
     expect(pickup.className).toContain('rr-spick-pickup');
     expect(pickup.textContent).toContain('픽업');
     expect(koto.className).not.toContain('rr-spick-pickup');
     expect(koto.textContent).not.toContain('픽업');
+  });
+});
+
+describe('the old-rule period block (direction.md 78.1)', () => {
+  type Block = NonNullable<RecruitmentList['periods'][number]['exchanges']>;
+  const KOTONE = { id: 7, name: '코토네' };
+  const LONG = { id: 101, name: '학생가(수영복)' };
+
+  function block(over: Partial<Block> = {}): Block {
+    return {
+      points: 450,
+      students: [KOTONE],
+      pointsLeft: 250,
+      canExchange: true,
+      warnings: [],
+      checkNeeded: false,
+      pickups: [KOTONE, LONG],
+      ...over,
+    };
+  }
+
+  function oldList(exchanges: Block, pulls = exchanges.points): RecruitmentList {
+    const now = list();
+    return {
+      ...now,
+      periods: [
+        ...now.periods,
+        {
+          id: 20,
+          startsAt: '2026-10-27T02:00:00Z',
+          endsAt: '2026-11-10T02:00:00Z',
+          pulls,
+          mileageTickets: null,
+          exchanges,
+          records: [],
+        },
+      ],
+    };
+  }
+
+  const oldPeriod = () => document.querySelectorAll<HTMLElement>('.rr-period')[1];
+
+  it('ends the heading with the recorded pulls and the points toward the next exchange', async () => {
+    serve({ 'GET /api/v1/me/recruitment': () => Response.json(oldList(block())) });
+    await open('/me/recruitment');
+    expect(oldPeriod().querySelector('.rr-period-head')?.textContent).toContain(
+      '기록한 모집 450회 · 모집 포인트 250 / 200',
+    );
+    expect(within(oldPeriod()).getByText('천장 교환: 코토네')).toBeTruthy();
+    expect(within(oldPeriod()).getByRole('button', { name: '천장 교환 추가' })).toBeTruthy();
+  });
+
+  it('adds an exchange from the period pickups and saves the whole list', async () => {
+    // The list comes again after the save (통계 counts the exchange): the server's new state.
+    let now = block();
+    const { sent } = serve({
+      'GET /api/v1/me/recruitment': () => Response.json(oldList(now)),
+      'PUT /api/v1/me/recruitment/periods/20/exchanges': () => {
+        now = block({ students: [KOTONE, LONG], pointsLeft: 50, canExchange: false });
+        return Response.json(now);
+      },
+    });
+    await open('/me/recruitment');
+    await click(within(oldPeriod()).getByRole('button', { name: '천장 교환 추가' }));
+    const dialog = screen.getByRole('dialog', { name: /천장 교환$/ });
+    expect(within(dialog).getByText('이 기간 픽업 학생 중 한 명을 고릅니다.')).toBeTruthy();
+    const input = within(dialog).getByRole('combobox');
+    await act(async () => {
+      fireEvent.change(input, { target: { value: '별둘' } });
+    });
+    // Only the period's pickups can be found.
+    expect(within(dialog).queryByRole('option', { name: /별둘/ })).toBeNull();
+    await act(async () => {
+      fireEvent.change(input, { target: { value: '학생가' } });
+    });
+    await click(within(dialog).getByRole('option', { name: /학생가\(수영복\)/ }));
+    const put = sent.find((each) => each.method === 'PUT');
+    expect(put?.body).toEqual({ studentIds: [7, 101] });
+    expect(doneToast()).toBe('천장 교환을 저장했습니다.');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(within(oldPeriod()).getByText('천장 교환: 학생가(수영복)')).toBeTruthy();
+    expect(oldPeriod().querySelector('.rr-period-head')?.textContent).toContain(
+      '모집 포인트 50 / 200',
+    );
+    // Fewer than floor(450 / 200) = 2 no more: the add button goes.
+    expect(within(oldPeriod()).queryByRole('button', { name: '천장 교환 추가' })).toBeNull();
+  });
+
+  it('removes one exchange with its ×, keeping the others in order', async () => {
+    let now = block({ students: [KOTONE, LONG], canExchange: false });
+    const { sent } = serve({
+      'GET /api/v1/me/recruitment': () => Response.json(oldList(now)),
+      'PUT /api/v1/me/recruitment/periods/20/exchanges': () => {
+        now = block({ students: [LONG] });
+        return Response.json(now);
+      },
+    });
+    await open('/me/recruitment');
+    await click(within(oldPeriod()).getByRole('button', { name: '코토네 교환 지우기' }));
+    expect(sent.find((each) => each.method === 'PUT')?.body).toEqual({ studentIds: [101] });
+    expect(within(oldPeriod()).queryByText('천장 교환: 코토네')).toBeNull();
+    expect(within(oldPeriod()).getByText('천장 교환: 학생가(수영복)')).toBeTruthy();
+  });
+
+  it('keeps the chips and shows the error line when the save fails', async () => {
+    serve({
+      'GET /api/v1/me/recruitment': () => Response.json(oldList(block())),
+      'PUT /api/v1/me/recruitment/periods/20/exchanges': () => problem(500, 'internal'),
+    });
+    await open('/me/recruitment');
+    await click(within(oldPeriod()).getByRole('button', { name: '코토네 교환 지우기' }));
+    expect(within(oldPeriod()).getByText('천장 교환: 코토네')).toBeTruthy();
+    expect(within(oldPeriod()).getByRole('alert').textContent).toContain(
+      '천장 교환을 저장하지 못했습니다.',
+    );
+  });
+
+  it('warns past the points, and under 200 says no exchange is possible yet', async () => {
+    serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(
+          oldList(
+            block({
+              students: [KOTONE, LONG],
+              pointsLeft: 0,
+              canExchange: false,
+              warnings: [{ code: 'exchangesBeyondPoints', value: 1 }],
+              points: 250,
+            }),
+          ),
+        ),
+    });
+    await open('/me/recruitment');
+    expect(oldPeriod().textContent).toContain('모집 포인트로는 1번까지 교환할 수 있어요.');
+    cleanup();
+    serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(
+          oldList(
+            block({
+              points: 199,
+              students: [KOTONE, LONG],
+              pointsLeft: 0,
+              canExchange: false,
+              warnings: [{ code: 'exchangesBeyondPoints', value: 0 }],
+            }),
+          ),
+        ),
+    });
+    await open('/me/recruitment');
+    expect(oldPeriod().textContent).toContain(
+      '기록한 모집이 200회가 안 돼서 아직 교환할 수 없어요.',
+    );
+    expect(oldPeriod().textContent).not.toContain('0번까지');
+  });
+
+  it('draws no row with no exchange and fewer than 200 points', async () => {
+    serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(
+          oldList(block({ points: 150, students: [], pointsLeft: 150, canExchange: false })),
+        ),
+    });
+    await open('/me/recruitment');
+    expect(oldPeriod().querySelector('.rr-exchanges')).toBeNull();
+    expect(oldPeriod().querySelector('.rr-period-head')?.textContent).toContain(
+      '모집 포인트 150 / 200',
+    );
+  });
+
+  it('moves the focus to the new chip × when the add used the last exchange', async () => {
+    let now = block();
+    serve({
+      'GET /api/v1/me/recruitment': () => Response.json(oldList(now)),
+      'PUT /api/v1/me/recruitment/periods/20/exchanges': () => {
+        now = block({ students: [KOTONE, LONG], pointsLeft: 50, canExchange: false });
+        return Response.json(now);
+      },
+    });
+    await open('/me/recruitment');
+    await click(within(oldPeriod()).getByRole('button', { name: '천장 교환 추가' }));
+    const dialog = screen.getByRole('dialog', { name: /천장 교환$/ });
+    await act(async () => {
+      fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: '학생가' } });
+    });
+    await click(within(dialog).getByRole('option', { name: /학생가\(수영복\)/ }));
+    expect(within(oldPeriod()).queryByRole('button', { name: '천장 교환 추가' })).toBeNull();
+    expect(document.activeElement).toBe(
+      within(oldPeriod()).getByRole('button', { name: '학생가(수영복) 교환 지우기' }),
+    );
+  });
+
+  it.each([
+    ['the next chip ×', [KOTONE, LONG], 0, { canExchange: false }, '학생가(수영복) 교환 지우기'],
+    ['the chip × before', [KOTONE, LONG], 1, { canExchange: false }, '코토네 교환 지우기'],
+    ['천장 교환 추가 once it is back', [KOTONE], 0, {}, '천장 교환 추가'],
+    ['the heading with nothing left', [KOTONE], 0, { points: 150, canExchange: false }, null],
+  ] as const)('after a ×, moves the focus to %s', async (_, chips, at, over, name) => {
+    let now = block({ ...over, students: [...chips], canExchange: false });
+    serve({
+      'GET /api/v1/me/recruitment': () => Response.json(oldList(now)),
+      'PUT /api/v1/me/recruitment/periods/20/exchanges': () => {
+        now = block({ ...over, students: chips.filter((__, index) => index !== at) });
+        return Response.json(now);
+      },
+    });
+    await open('/me/recruitment');
+    await click(
+      within(oldPeriod()).getByRole('button', { name: `${chips[at]?.name} 교환 지우기` }),
+    );
+    expect(document.activeElement).toBe(
+      name === null
+        ? oldPeriod().querySelector('.rr-period-head')
+        : within(oldPeriod()).getByRole('button', { name }),
+    );
+  });
+
+  it('asks to check the exchanges under the heading, and a save clears it', async () => {
+    let now = block({ students: [], checkNeeded: true, points: 150, canExchange: false });
+    serve({
+      'GET /api/v1/me/recruitment': () => Response.json(oldList(now)),
+      'PUT /api/v1/me/recruitment/periods/20/exchanges': () => {
+        now = block({ students: [KOTONE], checkNeeded: false });
+        return Response.json(now);
+      },
+    });
+    await open('/me/recruitment');
+    // No chips: the row sits right under the heading.
+    expect(oldPeriod().querySelector('.rr-exchange-row')).toBeNull();
+    const rows = () => [...oldPeriod().querySelectorAll('.rr-warning')].map((li) => li.textContent);
+    expect(rows()).toEqual(['!이 기간의 교환 학생을 확인해 주세요.']);
+    cleanup();
+    serve({
+      'GET /api/v1/me/recruitment': () => Response.json(oldList(now)),
+      'PUT /api/v1/me/recruitment/periods/20/exchanges': () => {
+        now = block({ students: [], checkNeeded: false });
+        return Response.json(now);
+      },
+    });
+    now = block({ checkNeeded: true });
+    await open('/me/recruitment');
+    await click(within(oldPeriod()).getByRole('button', { name: '코토네 교환 지우기' }));
+    expect(oldPeriod().textContent).not.toContain('이 기간의 교환 학생을 확인해 주세요.');
+  });
+
+  it('puts the check row after the too-many warning', async () => {
+    serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(
+          oldList(
+            block({
+              points: 250,
+              students: [KOTONE, LONG],
+              pointsLeft: 0,
+              canExchange: false,
+              warnings: [{ code: 'exchangesBeyondPoints', value: 1 }],
+              checkNeeded: true,
+            }),
+          ),
+        ),
+    });
+    await open('/me/recruitment');
+    const rows = [...oldPeriod().querySelectorAll('.rr-warning')].map((li) => li.textContent);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toContain('모집 포인트로는 1번까지 교환할 수 있어요.');
+    expect(rows[1]).toBe('!이 기간의 교환 학생을 확인해 주세요.');
+  });
+
+  it('offers no add button for a period with no pickup student', async () => {
+    serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(oldList(block({ students: [], pickups: [] }))),
+    });
+    await open('/me/recruitment');
+    expect(within(oldPeriod()).queryByRole('button', { name: '천장 교환 추가' })).toBeNull();
+  });
+});
+
+describe('직접 고치기 (78.2)', () => {
+  const NAME = '12월 8일 ~ 12월 22일 청휘석 고치기';
+  const typed = (over: Partial<RecruitmentPeriodGems> = {}) =>
+    list({
+      periods: [
+        {
+          ...list().periods[0],
+          gems: gems({
+            gems: 7200,
+            leftTickets: 1,
+            override: { gemPulls: 60, ticketPulls: 20, freePulls: 30 },
+            ...over,
+          }),
+        },
+      ],
+    });
+  // A period from 2026-11-10 with the computed split: 50 paid, 1 ticket and 20 other, 20 free.
+  const computed = () => list({ periods: [{ ...list().periods[0], gems: gems() }] });
+  const serveFix = (answers: Record<string, Answer> = {}) =>
+    serve({ 'GET /api/v1/me/recruitment': () => Response.json(computed()), ...answers });
+  const fix = () => screen.getByRole('button', { name: '직접 고치기' });
+  const field = (name: string) =>
+    within(screen.getByRole('dialog', { name: NAME })).getByLabelText(name) as HTMLInputElement;
+  const type = async (name: string, value: string) => {
+    await act(async () => {
+      fireEvent.change(field(name), { target: { value } });
+    });
+  };
+
+  it('ends the heading with the text action, glued to the part before it, in the shared look', async () => {
+    serveFix();
+    await open('/me/recruitment');
+    const line = screen.getByRole('main').querySelector('.rr-period-mileage');
+    // Last, in one unit with the part before it (design, 2026-12-24).
+    const unit = line?.lastElementChild;
+    expect(unit?.lastElementChild).toBe(fix());
+    expect(unit?.className).toBe('rr-nowrap');
+    expect(fix().className).toBe('text-action rr-period-fix');
+  });
+
+  it('glues the action to the last part shown: the tickets left, else the typed mark', async () => {
+    serveFix({ 'GET /api/v1/me/recruitment': () => Response.json(typed()) });
+    await open('/me/recruitment');
+    expect(fix().parentElement?.textContent).toBe('· 남은 티켓 1장직접 고치기');
+    cleanup();
+    serveFix({ 'GET /api/v1/me/recruitment': () => Response.json(typed({ leftTickets: 0 })) });
+    await open('/me/recruitment');
+    expect(fix().parentElement?.textContent).toBe('직접 입력한 값직접 고치기');
+  });
+
+  it('opens with the computed split, says the hint, and has no 되돌리기 without typed values', async () => {
+    serveFix();
+    await open('/me/recruitment');
+    await click(fix());
+    const dialog = screen.getByRole('dialog', { name: NAME });
+    expect(dialog.textContent).toContain(
+      '자동 계산과 다를 때만 적어요. 비우면 계산값으로 돌아가요.',
+    );
+    // 50 paid; 1 mileage ticket (10) + 20 other tickets; 20 free: 100, the period's pulls.
+    expect(
+      [field('청휘석 모집'), field('티켓 모집'), field('무료 모집')].map((f) => f.value),
+    ).toEqual(['50', '30', '20']);
+    expect(document.activeElement).toBe(field('청휘석 모집'));
+    expect(dialog.querySelector('.rr-warning')).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: '계산값으로 되돌리기' })).toBeNull();
+    expect(dialog.querySelectorAll('.rr-unit').length).toBe(3);
+  });
+
+  it('warns on a sum that is not the pulls, saves it anyway, and shows the new heading', async () => {
+    const server = serveFix({
+      'PUT /api/v1/me/recruitment/periods/10/split': () => Response.json(typed()),
+    });
+    await open('/me/recruitment');
+    await click(fix());
+    await type('청휘석 모집', '60');
+    // Digits only: a letter typed in is dropped.
+    await type('티켓 모집', '3x0');
+    const warning = screen.getByRole('dialog', { name: NAME }).querySelector('.rr-warning');
+    expect(warning?.textContent).toBe('!세 값을 더하면 110회예요. 기록한 모집은 100회예요.');
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(server.sent.find((each) => each.method === 'PUT')?.body).toEqual({
+      gemPulls: 60,
+      ticketPulls: 30,
+      freePulls: 20,
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('main').querySelector('.rr-period-mileage')?.textContent).toBe(
+      '기록한 모집 100회 · 청휘석 7,200개 직접 입력한 값 · 남은 티켓 1장직접 고치기',
+    );
+    expect(document.activeElement).toBe(fix());
+    expect(doneToast()).toContain('청휘석을 저장했습니다.');
+  });
+
+  it('shows the warning only on a mismatch', async () => {
+    serveFix();
+    await open('/me/recruitment');
+    await click(fix());
+    const dialog = screen.getByRole('dialog', { name: NAME });
+    await type('무료 모집', '25');
+    expect(dialog.querySelector('.rr-warning')?.textContent).toBe(
+      '!세 값을 더하면 105회예요. 기록한 모집은 100회예요.',
+    );
+    await type('무료 모집', '20');
+    expect(dialog.querySelector('.rr-warning')).toBeNull();
+  });
+
+  it('fills the typed values, and 계산값으로 되돌리기 clears them at once, focus back', async () => {
+    const server = serveFix({
+      'GET /api/v1/me/recruitment': () => Response.json(typed()),
+      'DELETE /api/v1/me/recruitment/periods/10/split': () => Response.json(computed()),
+    });
+    await open('/me/recruitment');
+    await click(fix());
+    expect(
+      [field('청휘석 모집'), field('티켓 모집'), field('무료 모집')].map((f) => f.value),
+    ).toEqual(['60', '20', '30']);
+    // Tab order is the visual order: the fields, 되돌리기, 취소, 저장.
+    const dialog = screen.getByRole('dialog', { name: NAME });
+    expect(
+      [...dialog.querySelectorAll('input, button')].map(
+        (each) => (each as HTMLElement).getAttribute('aria-label') ?? each.textContent,
+      ),
+    ).toEqual(['', '', '', '계산값으로 되돌리기', '취소', '저장']);
+    await click(within(dialog).getByRole('button', { name: '계산값으로 되돌리기' }));
+    expect(server.sent.some((each) => each.method === 'DELETE')).toBe(true);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('main').querySelector('.rr-period-mileage')?.textContent).toBe(
+      '기록한 모집 100회 · 청휘석 6,000개직접 고치기',
+    );
+    expect(document.activeElement).toBe(fix());
+  });
+
+  it('clears when all three are emptied and saved', async () => {
+    const server = serveFix({
+      'GET /api/v1/me/recruitment': () => Response.json(typed()),
+      'DELETE /api/v1/me/recruitment/periods/10/split': () => Response.json(computed()),
+    });
+    await open('/me/recruitment');
+    await click(fix());
+    for (const name of ['청휘석 모집', '티켓 모집', '무료 모집']) await type(name, '');
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(server.sent.some((each) => each.method === 'DELETE')).toBe(true);
+    expect(server.sent.some((each) => each.method === 'PUT')).toBe(false);
+  });
+
+  it('keeps the dialog and the values when the save fails', async () => {
+    serveFix({
+      'PUT /api/v1/me/recruitment/periods/10/split': () => problem(500, 'internal'),
+    });
+    await open('/me/recruitment');
+    await click(fix());
+    await type('청휘석 모집', '70');
+    await click(screen.getByRole('button', { name: '저장' }));
+    const dialog = screen.getByRole('dialog', { name: NAME });
+    expect(within(dialog).getByRole('alert').textContent).toContain('저장하지 못했습니다.');
+    expect(field('청휘석 모집').value).toBe('70');
+  });
+
+  it('closes on Escape and on 취소 without saving', async () => {
+    const server = serveFix();
+    await open('/me/recruitment');
+    await click(fix());
+    await type('청휘석 모집', '70');
+    await act(async () => {
+      fireEvent(screen.getByRole('dialog', { name: NAME }), new Event('cancel'));
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(fix());
+    await click(fix());
+    expect(field('청휘석 모집').value).toBe('50');
+    await click(screen.getByRole('button', { name: '취소' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(server.sent.some((each) => each.method === 'PUT' || each.method === 'DELETE')).toBe(
+      false,
+    );
+  });
+
+  it('closes with no request when the computed split is saved unchanged, by 저장 or Enter', async () => {
+    // A save would make the period typed, and it would pass no ticket on (plan 5.7 P2).
+    const server = serveFix({
+      'PUT /api/v1/me/recruitment/periods/10/split': () => Response.json(typed()),
+    });
+    await open('/me/recruitment');
+    await click(fix());
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(fix());
+    await click(fix());
+    // Changed and changed back is unchanged too; Enter in a field submits the form.
+    await type('청휘석 모집', '51');
+    await type('청휘석 모집', '50');
+    await act(async () => {
+      fireEvent.submit(field('청휘석 모집').form as HTMLFormElement);
+    });
+    await act(() => settle());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(server.sent.some((each) => each.method === 'PUT')).toBe(false);
+  });
+
+  it('sends nothing when the numbers are the computed ones: a 0 cleared, a 05 typed (review)', async () => {
+    // 50 paid, 30 tickets and 0 free: a cleared 0 and 050 are still 50/30/0.
+    const zero = list({
+      periods: [{ ...list().periods[0], pulls: 80, gems: gems({ freePulls: 0 }) }],
+    });
+    const server = serve({
+      'GET /api/v1/me/recruitment': () => Response.json(zero),
+      'PUT /api/v1/me/recruitment/periods/10/split': () => Response.json(typed()),
+    });
+    await open('/me/recruitment');
+    await click(fix());
+    expect(field('무료 모집').value).toBe('0');
+    await type('무료 모집', '');
+    await type('청휘석 모집', '050');
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(server.sent.some((each) => each.method === 'PUT')).toBe(false);
+  });
+
+  it('just closes when all are emptied on a period with no typed values (review)', async () => {
+    const server = serveFix({
+      'DELETE /api/v1/me/recruitment/periods/10/split': () => Response.json(computed()),
+    });
+    await open('/me/recruitment');
+    await click(fix());
+    for (const name of ['청휘석 모집', '티켓 모집', '무료 모집']) await type(name, '');
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(server.sent.some((each) => each.method === 'DELETE')).toBe(false);
+    expect(doneToast()).not.toContain('계산값으로 되돌렸습니다.');
+  });
+
+  it('names the sum warning in the fields while it shows (review)', async () => {
+    serveFix();
+    await open('/me/recruitment');
+    await click(fix());
+    const dialog = screen.getByRole('dialog', { name: NAME });
+    expect(field('무료 모집').getAttribute('aria-describedby')?.split(' ')).toHaveLength(1);
+    await type('무료 모집', '25');
+    const warning = dialog.querySelector('.rr-warnings') as HTMLElement;
+    for (const name of ['청휘석 모집', '티켓 모집', '무료 모집']) {
+      expect(field(name).getAttribute('aria-describedby')?.split(' ')).toContain(warning.id);
+    }
+    expect(warning.id).not.toBe('');
+  });
+
+  it('marks the footer off while a save is out', async () => {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    serveFix({
+      'PUT /api/v1/me/recruitment/periods/10/split': async () => {
+        await gate;
+        return Response.json(typed());
+      },
+    });
+    await open('/me/recruitment');
+    await click(fix());
+    await type('청휘석 모집', '70');
+    await click(screen.getByRole('button', { name: '저장' }));
+    const dialog = screen.getByRole('dialog', { name: NAME });
+    for (const name of ['저장하는 중', '취소']) {
+      expect(within(dialog).getByRole('button', { name }).getAttribute('aria-disabled')).toBe(
+        'true',
+      );
+    }
+    release();
+    await act(() => settle());
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('the 스택 help picture (spec 11.1, 94.2)', () => {
+  const STACK_HELP = {
+    normal: '/images/ui/stack-help/normal.png',
+    limited: '/images/ui/stack-help/limited.png',
+    normalNarrow: '/images/ui/stack-help/normal-narrow.png',
+    limitedNarrow: '/images/ui/stack-help/limited-narrow.png',
+  };
+  const icons = (stackHelp: Partial<typeof STACK_HELP>) => ({
+    terrain: {},
+    type: {},
+    role: {},
+    spec: {},
+    startSkill: {},
+    tacticRole: {},
+    card: {},
+    common: {},
+    block: {},
+    button: {},
+    comingSoon: {},
+    gacha: {},
+    school: {},
+    giftGrade: {},
+    stackHelp,
+  });
+  const NAME = '게임 모집 화면의 스택 막대: 말풍선 숫자가 스택';
+
+  async function openHelp(scope: 'regular' | 'special', stackHelp: Partial<typeof STACK_HELP>) {
+    const page = recordPage({
+      banner: banner({ id: 1, recorded: true, stackScope: scope }),
+    });
+    serve({
+      'GET /api/v1/icons': () => Response.json(icons(stackHelp)),
+      'GET /api/v1/me/recruitment/records/1': () => Response.json(page),
+    });
+    await open('/me/recruitment/1');
+    await click(screen.getByRole('button', { name: '스택 도움말' }));
+    return screen.getByRole('note');
+  }
+
+  it('gives 통상 its wide and narrow pictures, lazy, at their natural sizes', async () => {
+    const bubble = await openHelp('regular', STACK_HELP);
+    const pictures = [...bubble.querySelectorAll('img')];
+    expect(pictures.map((each) => each.getAttribute('src'))).toEqual([
+      STACK_HELP.normal,
+      STACK_HELP.normalNarrow,
+    ]);
+    expect(pictures.map((each) => each.className)).toEqual([
+      'rr-stack-help-wide',
+      'rr-stack-help-narrow',
+    ]);
+    expect(
+      pictures.map((each) => [each.getAttribute('width'), each.getAttribute('height')]),
+    ).toEqual([
+      ['425', '111'],
+      ['315', '80'],
+    ]);
+    for (const each of pictures) {
+      expect(each.getAttribute('loading')).toBe('lazy');
+      expect(each.getAttribute('alt')).toBe(NAME);
+    }
+    // The drawn gauge is only the fallback.
+    expect(bubble.querySelector('.rr-stack-picture')).toBeNull();
+  });
+
+  it('gives 한정 its own pair', async () => {
+    const bubble = await openHelp('special', STACK_HELP);
+    expect([...bubble.querySelectorAll('img')].map((each) => each.getAttribute('src'))).toEqual([
+      STACK_HELP.limited,
+      STACK_HELP.limitedNarrow,
+    ]);
+  });
+
+  it('draws the gauge when a picture fails to load', async () => {
+    const bubble = await openHelp('regular', STACK_HELP);
+    await act(async () => {
+      fireEvent.error(bubble.querySelector('.rr-stack-help-narrow') as HTMLElement);
+    });
+    expect(bubble.querySelector('img')).toBeNull();
+    expect(within(bubble).getByRole('img', { name: NAME }).className).toBe(
+      'rr-stack-picture is-regular',
+    );
+  });
+
+  it('draws the gauge while the pictures have no address (taken down)', async () => {
+    const bubble = await openHelp('special', {});
+    expect(bubble.querySelector('img')).toBeNull();
+    expect(within(bubble).getByRole('img', { name: NAME }).className).toBe(
+      'rr-stack-picture is-special',
+    );
   });
 });

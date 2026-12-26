@@ -194,7 +194,7 @@ class RateLimitTest {
     }
 
     @Test
-    fun `a member's 내 학생 upserts and adds share 600 an hour`() {
+    fun `a member's 내 학생 upserts, adds and removes share 600 an hour`() {
         val csrf = mockMvc.withCsrf()
         val body: MockHttpServletRequestDsl.(String) -> Unit = { json ->
             with(csrf)
@@ -210,6 +210,7 @@ class RateLimitTest {
         }
         mockMvc.post("/api/v1/me/students/add") { body("""{"studentIds": []}""") }.expectLimited(Duration.ofHours(1))
         mockMvc.put("/api/v1/me/students") { body("""{"students": []}""") }.expectLimited(Duration.ofHours(1))
+        mockMvc.post("/api/v1/me/students/remove") { body("""{"studentIds": []}""") }.expectLimited(Duration.ofHours(1))
     }
 
     @Test

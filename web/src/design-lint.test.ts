@@ -65,15 +65,15 @@ function intrinsicAttributes(text: string): { tag: string; attributes: string }[
 // T4 (direction.md 69): the tag, chip, badge, pill and kind classes there are. A new look of that
 // kind is `<Tag>`, `<KindTag>` or `<SoonTag>` (components/Tag.tsx); the hand-made ones below go
 // away screen by screen in the 69 rollout: take a name out of the list with its last rule.
-const TAG_CLASSES = `boss-row-tags form-badge future-kind future-next-badge home-chip home-chip-none
-  home-chips home-hero-tag home-note-kind home-server-tag home-story-tags inquiry-chip inquiry-chips
-  inquiry-kind inquiry-kinds kind-tag lock-chip lock-chip-go lock-chip-sub lock-tag mys-badge
-  nav-badge news-kind pal-ex-tag pal-ex-tag-name pal-ex-tag-words palette-chips picker-picked-pill
-  plate-tag plate-tag-icon plate-tag-word portrait-badge report-chip report-chips rr-chip-face
-  rr-count-badge rr-exchange-chip rr-gauge-tags rr-kind-archive rr-kind-fes rr-kind-limited
-  rr-kind-regular rr-spick-chip rr-spick-chips rr-spick-tag schedule-tag sd-badge sd-badge-icon
-  sd-badges sd-chip sd-skill-kind sd-tags skill-band-tag star-chip star-chip-caret star-chip-i
-  star-chip-none star-chip-value student-chip student-chip-badge student-chip-image tag`;
+// kind-word, raid-kind and raid-dated-kind are kind words, not tags (88.7); they stay.
+const TAG_CLASSES = `boss-row-tags form-badge future-kind home-chip home-chip-none home-chips
+  home-hero-tag home-note-kind home-story-tags inquiry-chip inquiry-chips inquiry-kind
+  inquiry-kinds kind-word lock-chip lock-chip-go lock-chip-sub lock-tag mys-badge nav-badge
+  pal-ex-tag pal-ex-tag-name pal-ex-tag-words palette-chips picker-picked-pill plate-tag
+  plate-tag-icon plate-tag-word portrait-badge raid-dated-kind raid-kind report-chips rr-chip-face
+  rr-exchange-chip rr-gauge-tags rr-spick-tag sd-badge sd-badge-icon sd-skill-kind sd-tags
+  skill-band-tag star-chip star-chip-caret star-chip-i star-chip-none star-chip-value student-chip
+  student-chip-badge student-chip-image`;
 
 // T11: patterns pinned in the app's source, with the only files that may hold them. The clipboard
 // belongs to CopyButton (66.8); ShareDialog and Namecard predate it and move at their next change.

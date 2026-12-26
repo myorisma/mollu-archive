@@ -1,14 +1,20 @@
 package mollu.archive.basedata
 
+import mollu.archive.basedata.schaledb.BossSkillText
+import mollu.archive.basedata.schaledb.SchaleDbEnemyStats
 import mollu.archive.basedata.schaledb.SeasonKey
 import mollu.archive.jooq.tables.records.BossesRecord
 import mollu.archive.jooq.tables.records.SeasonsRecord
 import mollu.archive.jooq.tables.records.StudentsRecord
 import mollu.archive.jooq.tables.references.BASE_DATA_CORRECTIONS
 import mollu.archive.jooq.tables.references.BOSSES
+import mollu.archive.jooq.tables.references.BOSS_SKILLS
 import mollu.archive.jooq.tables.references.BOSS_TERRAINS
+import mollu.archive.jooq.tables.references.ENEMY_STATS
 import mollu.archive.jooq.tables.references.GIMMICKS
 import mollu.archive.jooq.tables.references.OPERATION_FLAGS
+import mollu.archive.jooq.tables.references.RAID_ENEMIES
+import mollu.archive.jooq.tables.references.RAID_ENEMY_EXTRA_STATS
 import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.SEASON_ARMOR_TYPES
 import mollu.archive.jooq.tables.references.STUDENTS
@@ -133,6 +139,15 @@ const val OFFICIAL_LINES_HIDDEN = "official_lines_hidden"
 /** `operation_flags.flag` of the student detail's game text takedown, scope a [GameTextKind] (V57). */
 const val GAME_TEXT_HIDDEN = "game_text_hidden"
 
+/** The [GAME_TEXT_HIDDEN] scope of the event currency names (V70; spec 11.1): not a [GameTextKind]. */
+const val CURRENCIES_SCOPE = "currencies"
+
+/** The [GAME_TEXT_HIDDEN] scope of the boss skill names and descriptions (V75; spec 11.1). */
+const val BOSS_SKILLS_SCOPE = "boss_skills"
+
+/** The [GAME_TEXT_HIDDEN] scope of the event stage names (V79; spec 11.1). */
+const val EVENT_STAGES_SCOPE = "event_stages"
+
 /** The student detail's typed columns and `detail` of one student (V57; Step 12 plan A4.3). */
 internal data class StudentDetailRow(
     val school: String?,
@@ -142,6 +157,7 @@ internal data class StudentDetailRow(
     val outdoorAdaptation: Int?,
     val indoorAdaptation: Int?,
     val favorAlts: List<Int>?,
+    val familyName: String?,
     /** Null when there is none yet or it no longer reads through [StudentDetailJson]. */
     val detail: StudentDetail?,
 )
@@ -379,6 +395,78 @@ internal class BaseDataTables(
             ).execute()
     }
 
+    /** Makes the three enemy tables [stats] (V76): every row is replaced. */
+    fun replaceEnemyStats(stats: SchaleDbEnemyStats) {
+        val e = ENEMY_STATS
+        val r = RAID_ENEMIES
+        val x = RAID_ENEMY_EXTRA_STATS
+        dsl.deleteFrom(e).execute()
+        dsl.deleteFrom(r).execute()
+        dsl.deleteFrom(x).execute()
+        // At most 9 binds a row: chunks keep each statement far under PostgreSQL's 32,767 binds.
+        for (chunk in stats.enemies.chunked(ROWS_PER_INSERT)) {
+            val insert =
+                dsl.insertInto(
+                    e,
+                    e.ENEMY_ID,
+                    e.RANK,
+                    e.STAT_LEVEL_UP_TYPE,
+                    e.HP_LV1,
+                    e.HP_LV100,
+                    e.ATTACK_LV1,
+                    e.ATTACK_LV100,
+                    e.DEFENSE_LV1,
+                    e.DEFENSE_LV100,
+                )
+            for (it in chunk) {
+                insert.values(
+                    it.id,
+                    it.rank,
+                    it.statLevelUpType,
+                    it.hpLv1,
+                    it.hpLv100,
+                    it.attackLv1,
+                    it.attackLv100,
+                    it.defenseLv1,
+                    it.defenseLv100,
+                )
+            }
+            insert.execute()
+        }
+        for (chunk in stats.raidEnemies.chunked(ROWS_PER_INSERT)) {
+            val insert = dsl.insertInto(r, r.RAID_ID, r.DIFFICULTY, r.POSITION, r.ENEMY_ID)
+            for (it in chunk) insert.values(it.raidId, it.difficulty.toShort(), it.position.toShort(), it.enemyId)
+            insert.execute()
+        }
+        for (chunk in stats.extraStats.chunked(ROWS_PER_INSERT)) {
+            val insert =
+                dsl.insertInto(
+                    x,
+                    x.RAID_ID,
+                    x.ENEMY_ID,
+                    x.POSITION,
+                    x.STAT,
+                    x.AMOUNT,
+                    x.DIFFICULTY_FROM,
+                    x.DIFFICULTY_TO,
+                    x.LABEL_STACKS,
+                )
+            for (it in chunk) {
+                insert.values(
+                    it.raidId,
+                    it.enemyId,
+                    it.position.toShort(),
+                    it.stat,
+                    it.amount,
+                    it.difficultyFrom?.toShort(),
+                    it.difficultyTo?.toShort(),
+                    it.labelStacks?.toShort(),
+                )
+            }
+            insert.execute()
+        }
+    }
+
     /** The kinds of game text that are taken down (`game_text_hidden` rows). */
     fun gameTextHidden(): Set<GameTextKind> =
         dsl
@@ -401,6 +489,7 @@ internal class BaseDataTables(
                 STUDENTS.OUTDOOR_ADAPTATION,
                 STUDENTS.INDOOR_ADAPTATION,
                 STUDENTS.FAVOR_ALTS,
+                STUDENTS.FAMILY_NAME,
                 STUDENTS.DETAIL,
             ).from(STUDENTS)
             .where(STUDENTS.ORIGIN.eq(Origin.SCHALEDB))
@@ -415,8 +504,9 @@ internal class BaseDataTables(
                         outdoorAdaptation = r.value6()?.toInt(),
                         indoorAdaptation = r.value7()?.toInt(),
                         favorAlts = r.value8()?.map { it!! },
+                        familyName = r.value9(),
                         detail =
-                            r.value9()?.let {
+                            r.value10()?.let {
                                 try {
                                     StudentDetailJson.read(it.data())
                                 } catch (_: JacksonException) {
@@ -441,6 +531,7 @@ internal class BaseDataTables(
                         .set(STUDENTS.OUTDOOR_ADAPTATION, row.outdoorAdaptation?.toShort())
                         .set(STUDENTS.INDOOR_ADAPTATION, row.indoorAdaptation?.toShort())
                         .set(STUDENTS.FAVOR_ALTS, row.favorAlts?.map<Int, Int?> { it }?.toTypedArray())
+                        .set(STUDENTS.FAMILY_NAME, row.familyName)
                         .set(STUDENTS.DETAIL, row.detail?.let { JSON.valueOf(StudentDetailJson.write(it)) })
                         .where(STUDENTS.ID.eq(id))
                 },
@@ -491,6 +582,37 @@ internal class BaseDataTables(
                 ).where(DSL.condition("{0} -> 'text' -> {1} <> 'null'::jsonb", STUDENTS.DETAIL, DSL.inline(kind.code)))
                 .execute()
         }
+    }
+
+    /** Whether `game_text_hidden` [BOSS_SKILLS_SCOPE] is on (V75; spec 11.1 "Exception: boss skill text"). */
+    fun bossSkillsHidden(): Boolean =
+        dsl.fetchExists(
+            OPERATION_FLAGS,
+            OPERATION_FLAGS.FLAG.eq(GAME_TEXT_HIDDEN).and(OPERATION_FLAGS.SCOPE.eq(BOSS_SKILLS_SCOPE)),
+        )
+
+    /** Replaces the skills of each listed boss with its list; a boss not listed keeps its own. */
+    fun replaceBossSkills(skills: Map<String, List<BossSkillText>>) {
+        if (skills.isEmpty()) return
+        dsl.deleteFrom(BOSS_SKILLS).where(BOSS_SKILLS.BOSS_KEY.`in`(skills.keys)).execute()
+        val rows = skills.flatMap { (key, list) -> list.mapIndexed { at, skill -> Triple(key, at, skill) } }
+        if (rows.isEmpty()) return
+        dsl
+            .batch(
+                rows.map { (key, at, skill) ->
+                    dsl
+                        .insertInto(BOSS_SKILLS)
+                        .set(BOSS_SKILLS.BOSS_KEY, key)
+                        .set(BOSS_SKILLS.POSITION, at)
+                        .set(BOSS_SKILLS.NAME, skill.name)
+                        .set(BOSS_SKILLS.DESCRIPTION, skill.description)
+                },
+            ).execute()
+    }
+
+    /** Clears every boss's skills, as the operations doc's SQL does. */
+    fun clearBossSkills() {
+        dsl.deleteFrom(BOSS_SKILLS).execute()
     }
 
     /** Sets each listed student's birthday, none for null; a student not listed keeps its own. */
@@ -814,6 +936,7 @@ internal class BaseDataTables(
                 BOSSES.MAX_DIFFICULTY_GLOBAL to effective.maxDifficultyGlobal?.code,
                 BOSSES.ATTACK_TYPE to effective.attackType?.code,
                 BOSSES.ATTACK_TYPE_INSANE to effective.attackTypeInsane?.code,
+                BOSSES.BATTLE_SECONDS to effective.battleSeconds.map<Int, Int?> { it }.toTypedArray(),
                 BOSSES.SOURCE to BaseDataJson.write(source),
                 BOSSES.SOURCE_MISSING_SINCE to null,
                 BOSSES.UPDATED_AT to now,
@@ -1022,6 +1145,7 @@ internal class BaseDataTables(
             maxDifficultyGlobal = maxDifficultyGlobal?.let { code<Difficulty>(it) },
             attackType = attackType?.let { code<BossAttackType>(it) },
             attackTypeInsane = attackTypeInsane?.let { code<BossAttackType>(it) },
+            battleSeconds = battleSeconds?.map { it!! }.orEmpty(),
         )
 
     private fun SeasonsRecord.toFacts(armorTypes: Map<ArmorType, Difficulty>) =
@@ -1060,3 +1184,6 @@ internal fun Instant.utc(): OffsetDateTime = atOffset(ZoneOffset.UTC)
 /** A code read back from a column. The check constraints keep unknown codes out. */
 internal inline fun <reified E> code(text: String?): E where E : Enum<E>, E : BaseDataCode =
     codeOf<E>(checkNotNull(text)) ?: error("unknown ${E::class.simpleName} code \"$text\" in the database")
+
+/** Rows per enemy-table insert ([BaseDataTables.replaceEnemyStats]). */
+private const val ROWS_PER_INSERT = 1000

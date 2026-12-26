@@ -19,8 +19,10 @@ enum class ScheduleKind(
     GRAND_ASSAULT("grand_assault"),
     MULTI_FLOOR_RAID("multi_floor_raid"),
     PICKUP("pickup"),
+    RECOLLECT("recollect"),
     TACTICAL_CHALLENGE("tactical_challenge"),
     MAINTENANCE("maintenance"),
+    CAMPAIGN("campaign"),
     OTHER("other"),
     ;
 
@@ -43,12 +45,33 @@ enum class EventRunType(
     }
 }
 
+/** A `campaign` entry's area (spec 6.2 v1.283; the codes of the input format). */
+enum class CampaignArea(
+    override val code: String,
+) : BaseDataCode {
+    MISSION_NORMAL("mission_normal"),
+    MISSION_HARD("mission_hard"),
+    BOUNTY("bounty"),
+    COMMISSION("commission"),
+    SCHEDULE("schedule"),
+    SCRIMMAGE("scrimmage"),
+    ACCOUNT_EXP("account_exp"),
+}
+
 /** A pickup's `runType`: the student's first pickup in that region, or a later one. */
 enum class PickupRunType(
     override val code: String,
 ) : BaseDataCode {
     FIRST("first"),
     RERUN("rerun"),
+}
+
+/** A `recollect` run's recruitment (plan 4.8): 리콜렉트 모집 or 앙코르 모집. */
+enum class RecollectMode(
+    override val code: String,
+) : BaseDataCode {
+    RECOLLECT("recollect"),
+    ENCORE("encore"),
 }
 
 /** The kind of a time attack (`raids.min.json` `TimeAttack[].DungeonType`). */

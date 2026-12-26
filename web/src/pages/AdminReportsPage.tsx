@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   type AdminReport,
   type AdminReportedTactic,
@@ -7,6 +7,8 @@ import {
   type ReportReason,
   type ReportStatus,
 } from '../api';
+import { Tag } from '../components/Tag';
+import { TogglePlate } from '../components/TogglePlate';
 import { shownTitle } from '../components/tactic/TacticHead';
 import { errorMessage } from '../errorMessages';
 import { shortClockText } from '../tactic/format';
@@ -82,27 +84,19 @@ export function AdminReportsPage() {
         <span id={`${ids}-status`} className="filter-label">
           상태
         </span>
-        {/* biome-ignore lint/a11y/useSemanticElements: the segmented row (40.6); a fieldset's legend is no flex item */}
-        <span
-          className="segments toggle-segments is-plate"
+        <TogglePlate
+          parts={STATUSES.map((each) => ({
+            value: each.value,
+            label:
+              each.value === 'pending' && pending !== null
+                ? `${each.label} ${pending}`
+                : each.label,
+          }))}
+          isOn={(value) => value === status}
+          onPress={pick}
           role="group"
           aria-labelledby={`${ids}-status`}
-          style={{ '--columns': STATUSES.length } as CSSProperties}
-        >
-          {STATUSES.map((each) => (
-            <button
-              key={each.value}
-              type="button"
-              className={each.value === status ? 'segment is-on' : 'segment'}
-              aria-pressed={each.value === status}
-              onClick={() => pick(each.value)}
-            >
-              {each.value === 'pending' && pending !== null
-                ? `${each.label} ${pending}`
-                : each.label}
-            </button>
-          ))}
-        </span>
+        />
       </span>
       {list.status === 'loading' && <p role="status">불러오는 중입니다.</p>}
       {list.status === 'failed' && (
@@ -126,19 +120,30 @@ function ReportedTactic({ tactic, status }: { tactic: AdminReportedTactic; statu
   const headingId = useId();
   const reports = newestFirst(tactic.reports);
   const noted = reports.filter((each) => each.note);
-  const author = `${tactic.authorName} 선생님`;
   const first = reports[0];
+  // Private now: the server sends no title, boss, author or pictures (spec 11.4, design 59.2).
+  const isPrivate = tactic.visibility === 'private';
 
   return (
     <section className="admin-section report-tactic" aria-labelledby={headingId}>
       <h2 id={headingId} className="report-title">
-        <a className="standalone-link" href={`/tactics/${encodeURIComponent(tactic.publicId)}`}>
-          {shownTitle(tactic.title)}
-        </a>
+        {isPrivate ? (
+          tactic.publicId
+        ) : (
+          <a className="standalone-link" href={`/tactics/${encodeURIComponent(tactic.publicId)}`}>
+            {shownTitle(tactic.title ?? '')}
+          </a>
+        )}
       </h2>
       <p className="report-meta">
-        <span className="report-meta-part">{tactic.bossName}</span> ·{' '}
-        <span className="report-meta-part">작성자 {author}</span>
+        {isPrivate ? (
+          <span className="report-meta-part">비공개로 바뀐 택틱</span>
+        ) : (
+          <>
+            <span className="report-meta-part">{tactic.bossName}</span> ·{' '}
+            <span className="report-meta-part">작성자 {tactic.authorName} 선생님</span>
+          </>
+        )}
         {/* A tactic hidden from the 기각 tab has no hidden report: its hide reason says it all. */}
         {reports.length > 0 && (
           <>
@@ -161,8 +166,10 @@ function ReportedTactic({ tactic, status }: { tactic: AdminReportedTactic; statu
       {reports.length > 0 && (
         <ul className="report-chips">
           {reasonCounts(reports).map(({ reason, count }) => (
-            <li key={reason} className="report-chip">
-              {reasonName(reason)} {count}
+            <li key={reason}>
+              <Tag tone="muted" look="soft">
+                {reasonName(reason)} {count}
+              </Tag>
             </li>
           ))}
         </ul>

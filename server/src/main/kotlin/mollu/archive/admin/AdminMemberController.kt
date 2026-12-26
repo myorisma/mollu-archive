@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlin.random.Random
 
 data class SuspensionRequest(
     /** Why, for the moderation log: 1-500 characters after trimming. */
@@ -40,6 +41,13 @@ data class SuspendedMemberResponse(
     val suspendedAt: Instant,
     /** The latest suspension's reason from the moderation log; null when none is logged. */
     val reason: String?,
+)
+
+/** The member's new display name after 닉네임 초기화 (spec 11.4). */
+data class DisplayNameResetDoneResponse(
+    val id: Long,
+    /** "블평" and four digits, as stored. */
+    val displayName: String,
 )
 
 /**
@@ -160,6 +168,50 @@ class AdminMemberController(
         if (changed == 1) log.member(adminId(), id, name, ModerationLog.UNSUSPEND_WRITING, reason)
     }
 
+    /**
+     * 닉네임 초기화 (spec 8, 11.4): "블평" and four random digits, a `resetDisplayName` row naming
+     * the old name, and the member's notice. Names are not unique, so a drawn name is never retried.
+     * Each press is a new reset, logged; the admin is refused as for a suspension.
+     */
+    @PostMapping("/{id}/reset-display-name")
+    @ApiResponse(
+        responseCode = "200",
+        description = "The new display name.",
+        content = [Content(schema = Schema(implementation = DisplayNameResetDoneResponse::class))],
+    )
+    @ApiResponse(
+        responseCode = "400",
+        description = "`code`: `invalidReason` or `adminNotSuspendable` (the admin's own name stays).",
+        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    @ApiResponse(
+        responseCode = "403",
+        description = "`code`: `forbidden` or `csrf`.",
+        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    @ApiResponse(
+        responseCode = "404",
+        description = "`code`: `memberNotFound`.",
+        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    @Transactional
+    fun resetDisplayName(
+        @PathVariable id: Long,
+        @RequestBody body: SuspensionRequest,
+    ): DisplayNameResetDoneResponse {
+        val reason = reasonOf(body)
+        val old = memberName(id)
+        val name = DEFAULT_NAME + "%04d".format(Random.nextInt(10_000))
+        dsl
+            .update(USERS)
+            .set(USERS.DISPLAY_NAME, name)
+            .set(USERS.DISPLAY_NAME_RESET_AT, clock.now().atOffset(ZoneOffset.UTC))
+            .where(USERS.ID.eq(id))
+            .execute()
+        log.member(adminId(), id, old, ModerationLog.RESET_DISPLAY_NAME, reason)
+        return DisplayNameResetDoneResponse(id, name)
+    }
+
     /** The member's display name; the admin is never suspended (the filter would not hold them either). */
     private fun memberName(id: Long): String {
         val row =
@@ -180,6 +232,9 @@ class AdminMemberController(
 
         /** The longest reason, in code points. */
         const val REASON_MAX = 500
+
+        /** The reset name's word, before four digits (user Q7, 2026-12-22: "블평xxxx"). */
+        const val DEFAULT_NAME = "블평"
 
         fun reasonOf(body: SuspensionRequest): String {
             val reason = body.reason?.trim().orEmpty()

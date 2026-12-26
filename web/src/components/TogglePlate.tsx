@@ -19,6 +19,8 @@ export type TogglePart<T extends string> = {
  * `role` and `aria-labelledby` here, or a fieldset around it. [perRow] breaks a group too wide for its
  * place into rows of equal columns, each row a plate of its own (67.1a 역할). With [joinWide] those
  * rows are one row where the plate's own place is 20rem or wider (the five type parts).
+ * [radio] is radio mode (5.9 정렬, 등급 기준): one part always chosen, the parts radios of that
+ * name, so the arrows move the choice; the caller gives `role="radiogroup"`.
  */
 export function TogglePlate<T extends string>({
   parts,
@@ -26,6 +28,7 @@ export function TogglePlate<T extends string>({
   onPress,
   perRow = parts.length,
   joinWide = false,
+  radio,
   ...group
 }: {
   parts: readonly TogglePart<T>[];
@@ -33,10 +36,20 @@ export function TogglePlate<T extends string>({
   onPress: (value: T) => void;
   perRow?: number;
   joinWide?: boolean;
+  radio?: string;
 } & Pick<
   HTMLAttributes<HTMLSpanElement>,
-  'role' | 'aria-label' | 'aria-labelledby' | 'aria-describedby'
+  'role' | 'aria-label' | 'aria-labelledby' | 'aria-describedby' | 'onKeyDown' | 'onKeyUp'
 >) {
+  const partClass = (part: TogglePart<T>) =>
+    [
+      'segment',
+      part.type && `is-type type-${part.type}`,
+      part.className,
+      isOn(part.value) && 'is-on',
+    ]
+      .filter(Boolean)
+      .join(' ');
   const plate = (row: readonly TogglePart<T>[], named: typeof group | null) => (
     <span
       key={row[0]?.value}
@@ -44,26 +57,33 @@ export function TogglePlate<T extends string>({
       className="segments toggle-segments is-plate"
       style={{ '--columns': row.length } as CSSProperties}
     >
-      {row.map((part) => (
-        <button
-          key={part.value}
-          type="button"
-          className={[
-            'segment',
-            part.type && `is-type type-${part.type}`,
-            part.className,
-            isOn(part.value) && 'is-on',
-          ]
-            .filter(Boolean)
-            .join(' ')}
-          aria-pressed={isOn(part.value)}
-          title={part.title}
-          onClick={() => onPress(part.value)}
-        >
-          {part.icon}
-          {part.label}
-        </button>
-      ))}
+      {row.map((part) =>
+        radio === undefined ? (
+          <button
+            key={part.value}
+            type="button"
+            className={partClass(part)}
+            aria-pressed={isOn(part.value)}
+            title={part.title}
+            onClick={() => onPress(part.value)}
+          >
+            {part.icon}
+            {part.label}
+          </button>
+        ) : (
+          <label key={part.value} className={partClass(part)} title={part.title}>
+            <input
+              type="radio"
+              className="choice-input"
+              name={radio}
+              checked={isOn(part.value)}
+              onChange={() => onPress(part.value)}
+            />
+            {part.icon}
+            {part.label}
+          </label>
+        ),
+      )}
     </span>
   );
   if (parts.length <= perRow) return plate(parts, group);

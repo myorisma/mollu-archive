@@ -2,13 +2,19 @@ package mollu.archive.basedata
 
 import mollu.archive.basedata.schaledb.DrillRules
 import mollu.archive.basedata.schaledb.EventRunKey
+import mollu.archive.basedata.schaledb.EventStageArmor
 import mollu.archive.basedata.schaledb.Period
 import mollu.archive.basedata.schaledb.SchaleDbData
 import mollu.archive.basedata.schaledb.SchaleDbEventRun
 import mollu.archive.basedata.schaledb.SchaleDbPickup
 import mollu.archive.basedata.schaledb.ScheduleProblem
+import mollu.archive.jooq.tables.records.EventStagesRecord
+import mollu.archive.jooq.tables.references.EVENT_BONUS_STUDENTS
+import mollu.archive.jooq.tables.references.EVENT_CURRENCIES
+import mollu.archive.jooq.tables.references.EVENT_STAGES
 import mollu.archive.jooq.tables.references.GAME_EVENTS
 import mollu.archive.jooq.tables.references.JP_ONLY_TIME_ATTACKS
+import mollu.archive.jooq.tables.references.OPERATION_FLAGS
 import mollu.archive.jooq.tables.references.SCHEDULE_ENTRIES
 import mollu.archive.jooq.tables.references.SCHEDULE_OBSERVATIONS
 import mollu.archive.jooq.tables.references.STUDENTS
@@ -29,6 +35,7 @@ import org.jooq.DSLContext
 import org.jooq.JSON
 import org.jooq.Table
 import org.jooq.TableField
+import org.slf4j.LoggerFactory
 import java.time.OffsetDateTime
 
 /** Added, changed, unchanged, failed and removed rows of one schedule table. */
@@ -67,6 +74,10 @@ data class ScheduleImportDetails(
     val timeAttackRules: ScheduleCounts = ScheduleCounts(),
     /** `students.welfare_event_id`; all zero when the items file could not be read. */
     val welfareStudents: ScheduleCounts = ScheduleCounts(),
+    /** `event_currencies` (a changed bonus list counts as changed); all zero when the items file could not be read. */
+    val eventCurrencies: ScheduleCounts = ScheduleCounts(),
+    /** `event_stages`; all zero when the stages could not be read. */
+    val eventStages: ScheduleCounts = ScheduleCounts(),
 ) {
     /** True when the run exits 2 because of the schedule. */
     val needsAttention: Boolean get() = failures.isNotEmpty() || problems.isNotEmpty()
@@ -143,8 +154,182 @@ internal class ScheduleImportRun(
             failures = failures.take(ImportReport.MAX_LIST),
             problems = schedule.problems.take(ImportReport.MAX_LIST),
             timeAttackRules = importTimeAttackRules(),
+            eventCurrencies = importEventCurrencies(),
+            eventStages = importEventStages(),
         )
     }
+
+    /**
+     * Makes `event_currencies` and `event_bonus_students` SchaleDB's (spec 6.2): new and changed
+     * currencies are written, a currency gone from the source is deleted, and every bonus row is
+     * replaced. A bonus student we do not have is skipped with a WARN line. Without a readable list
+     * the rows stay. While `game_text_hidden` `currencies` is on (11.1), no name is written and the
+     * stored names are cleared, whether or not the list read.
+     */
+    private fun importEventCurrencies(): ScheduleCounts {
+        val c = EVENT_CURRENCIES
+        val b = EVENT_BONUS_STUDENTS
+        val hidden =
+            dsl.fetchExists(
+                OPERATION_FLAGS,
+                OPERATION_FLAGS.FLAG.eq(GAME_TEXT_HIDDEN).and(OPERATION_FLAGS.SCOPE.eq(CURRENCIES_SCOPE)),
+            )
+        if (hidden) {
+            dsl
+                .update(c)
+                .setNull(c.NAME)
+                .where(c.NAME.isNotNull)
+                .execute()
+        }
+        val read = data.schedule.eventCurrencies ?: return ScheduleCounts()
+
+        val kept = read.associate { cur -> cur.itemId to cur.bonuses.filter { it.studentId in releasedGlobalNow } }
+        val unknown = read.flatMap { it.bonuses }.map { it.studentId }.filter { it !in releasedGlobalNow }
+        if (unknown.isNotEmpty()) {
+            log.warn(
+                "Event currencies: bonus students we do not have are skipped: {}",
+                unknown.distinct().sorted().take(ImportReport.MAX_LIST),
+            )
+        }
+        val storedBonuses =
+            dsl.selectFrom(b).fetch().groupBy({ it.itemId!! }) {
+                "${it.list} ${it.region} ${it.studentId} ${it.bonusBp}"
+            }
+        val stored = dsl.selectFrom(c).fetch().associateBy { it.itemId!! }
+        var counts = ScheduleCounts()
+        for (currency in read) {
+            val name = currency.name.takeUnless { hidden }
+            val row = stored[currency.itemId]
+            val bonuses =
+                kept.getValue(currency.itemId).map { "${it.list.code} ${it.region.code} ${it.studentId} ${it.bonusBp}" }
+            counts =
+                when {
+                    row == null -> {
+                        dsl
+                            .insertInto(c)
+                            .set(c.ITEM_ID, currency.itemId)
+                            .set(c.EVENT_ID, currency.eventId)
+                            .set(c.NAME, name)
+                            .set(c.UPDATED_AT, now)
+                            .execute()
+                        counts.copy(added = counts.added + 1)
+                    }
+
+                    row.eventId != currency.eventId || row.name != name ||
+                        storedBonuses[currency.itemId].orEmpty().toSet() != bonuses.toSet() -> {
+                        dsl
+                            .update(c)
+                            .set(c.EVENT_ID, currency.eventId)
+                            .set(c.NAME, name)
+                            .set(c.UPDATED_AT, now)
+                            .where(c.ITEM_ID.eq(currency.itemId))
+                            .execute()
+                        counts.copy(changed = counts.changed + 1)
+                    }
+
+                    else -> {
+                        counts.copy(unchanged = counts.unchanged + 1)
+                    }
+                }
+        }
+        val gone = stored.keys - read.map { it.itemId }.toSet()
+        if (gone.isNotEmpty()) dsl.deleteFrom(c).where(c.ITEM_ID.`in`(gone)).execute()
+        dsl.deleteFrom(b).execute()
+        // 5 binds a row: chunks keep each statement far under PostgreSQL's 32,767 binds.
+        val pairs = kept.flatMap { (itemId, bonuses) -> bonuses.map { itemId to it } }
+        for (chunk in pairs.chunked(BONUS_ROWS_PER_INSERT)) {
+            val insert = dsl.insertInto(b, b.ITEM_ID, b.LIST, b.REGION, b.STUDENT_ID, b.BONUS_BP)
+            for ((itemId, bonus) in chunk) {
+                insert.values(itemId, bonus.list.code, bonus.region.code, bonus.studentId, bonus.bonusBp)
+            }
+            insert.execute()
+        }
+        return counts.copy(removed = gone.size)
+    }
+
+    /**
+     * Makes `event_stages` SchaleDB's 퀘스트 and 챌린지 (spec 7, 11.1): new and changed rows are
+     * written and a row gone from the source deleted; a row that did not read keeps its stored
+     * state. Without readable stages the rows stay. While `game_text_hidden` `event_stages` is on,
+     * no name is written and the stored names are cleared, whether or not the stages read.
+     */
+    private fun importEventStages(): ScheduleCounts {
+        val s = EVENT_STAGES
+        val hidden =
+            dsl.fetchExists(
+                OPERATION_FLAGS,
+                OPERATION_FLAGS.FLAG.eq(GAME_TEXT_HIDDEN).and(OPERATION_FLAGS.SCOPE.eq(EVENT_STAGES_SCOPE)),
+            )
+        if (hidden) {
+            dsl
+                .update(s)
+                .setNull(s.NAME)
+                .where(s.NAME.isNotNull)
+                .execute()
+        }
+        val read = data.schedule.eventStages ?: return ScheduleCounts()
+        val stored = dsl.selectFrom(s).fetch().associateBy { it.stageId!! }
+        var counts = ScheduleCounts()
+        for (stage in read.stages) {
+            val record =
+                dsl.newRecord(s).apply {
+                    stageId = stage.stageId
+                    eventId = stage.eventId
+                    kind = stage.kind.code
+                    number = stage.number
+                    name = stage.name.takeUnless { hidden }
+                    level = stage.level
+                    terrain = stage.terrain.code
+                    armorTypes = stage.armorTypes.map<EventStageArmor, String?> { it.code }.toTypedArray()
+                    starCondition = stage.starCondition?.map<Int, Int?> { it }?.toTypedArray()
+                    challengeSeconds = stage.challengeSeconds
+                    challengeTurns = stage.challengeTurns
+                    stageLabel = stage.stageLabel
+                    area = stage.area
+                    otherArmor = stage.otherArmor.map<String, String?> { it }.toTypedArray()
+                }
+            val row = stored[stage.stageId]
+            counts =
+                when {
+                    row == null -> {
+                        record.updatedAt = now
+                        dsl.executeInsert(record)
+                        counts.copy(added = counts.added + 1)
+                    }
+
+                    record.facts() != row.facts() -> {
+                        record.updatedAt = now
+                        dsl.executeUpdate(record)
+                        counts.copy(changed = counts.changed + 1)
+                    }
+
+                    else -> {
+                        counts.copy(unchanged = counts.unchanged + 1)
+                    }
+                }
+        }
+        val gone = stored.keys - read.stages.map { it.stageId }.toSet() - read.unread.keys
+        if (gone.isNotEmpty()) dsl.deleteFrom(s).where(s.STAGE_ID.`in`(gone)).execute()
+        return counts.copy(failed = read.unread.size, removed = gone.size)
+    }
+
+    /** A stage row's values without its time, arrays as lists so that they compare by content. */
+    private fun EventStagesRecord.facts(): List<Any?> =
+        listOf(
+            eventId,
+            kind,
+            number,
+            name,
+            level,
+            terrain,
+            armorTypes?.toList(),
+            starCondition?.toList(),
+            challengeSeconds,
+            challengeTurns,
+            stageLabel,
+            area,
+            otherArmor?.toList(),
+        )
 
     /**
      * Makes `time_attack_rules` the drill rules SchaleDB gives (spec 6.2 v1.185): new drills are
@@ -514,6 +699,8 @@ internal class ScheduleImportRun(
     )
 
     companion object {
+        private val log = LoggerFactory.getLogger(ScheduleImportRun::class.java)
+        private const val BONUS_ROWS_PER_INSERT = 1000
         private const val GAME_EVENT = "gameEvent"
         private const val EVENT_NAME = "eventName"
 

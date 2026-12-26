@@ -1,5 +1,11 @@
 import type { ApiError, ScheduleEntry, ScheduleError, ScheduleNames, ScheduleReason } from './api';
-import { ARMOR_TYPE_LABELS, DUNGEON_LABELS, TERRAIN_LABELS } from './labels';
+import {
+  ARMOR_TYPE_LABELS,
+  CAMPAIGN_AREA_LABELS,
+  DUNGEON_LABELS,
+  RECOLLECT_MODE_LABELS,
+  TERRAIN_LABELS,
+} from './labels';
 
 // The words of the confirmed schedule admin screen (plan 2026-11-29-future-schedule, section 5):
 // an entry as one readable line, and why a draft or a date was refused. The kind tags and the
@@ -39,6 +45,16 @@ export const REASON_MESSAGES: Record<ScheduleReason, string> = {
   noRecords: '아직 일본 기록이 없어 기준일을 정할 수 없습니다.',
   notBeforeFirstRecordedDay: '기록 시작일보다 이른 날이어야 합니다.',
   noBackfilledEntries: '이 날부터 기록 시작일 사이에 채운 일본 항목이 없습니다.',
+  invalidCode: '쿠폰 코드는 영문자와 숫자 1~32자여야 합니다.',
+  duplicateCode: '같은 쿠폰 코드가 두 번 있습니다(대소문자는 구분하지 않습니다).',
+  codeTaken: '다른 공지에 이미 있는 쿠폰 코드입니다.',
+  invalidPictureKey: '쿠폰 그림 키가 coupons/picture/ 아래의 .webp 키가 아닙니다.',
+};
+
+/** The coupon draft's words: its address has no region and only needs https (spec 6.2 `coupons`). */
+export const COUPON_REASON_MESSAGES: Record<ScheduleReason, string> = {
+  ...REASON_MESSAGES,
+  invalidSourceUrl: '공지 주소는 https://로 시작해야 합니다.',
 };
 
 /** The refused fields that came with a 400 (`errors`, the same shape as a tactic's). */
@@ -59,20 +75,29 @@ export function placeOf(path: string): string {
     .split('/')
     .slice(1)
     .map((part) => part.replaceAll('~1', '/').replaceAll('~0', '~'));
-  if (parts[0] === 'entries' && parts.length >= 2 && /^\d+$/.test(parts[1])) {
+  if (
+    (parts[0] === 'entries' || parts[0] === 'coupons') &&
+    parts.length >= 2 &&
+    /^\d+$/.test(parts[1])
+  ) {
     const rest = parts.slice(2);
     const field = rest
-      .map((part, index) => (index > 0 && /^\d+$/.test(part) ? `[${part}]` : part))
+      .map((part, index) => (index === 0 ? part : /^\d+$/.test(part) ? `[${part}]` : `.${part}`))
       .join('');
-    const item = `항목 ${Number(parts[1]) + 1}`;
+    const item = `${parts[0] === 'coupons' ? '쿠폰' : '항목'} ${Number(parts[1]) + 1}`;
     return field ? `${item} · ${field}` : item;
   }
   return parts.join('.');
 }
 
 /** One refusal as a line: "항목 3 · studentIds[1]: 없는 학생입니다." */
-export function errorLine(error: ScheduleError): string {
-  return `${placeOf(error.path)}: ${REASON_MESSAGES[error.reason]}`;
+export function errorLine(
+  error: ScheduleError,
+  reasons: Record<ScheduleReason, string> = REASON_MESSAGES,
+): string {
+  // `codeTaken` names the other notice that has the code (spec 8 `/admin/coupons`).
+  const other = error.sourceUrl ? ` (${error.sourceUrl})` : '';
+  return `${placeOf(error.path)}: ${reasons[error.reason]}${other}`;
 }
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -191,12 +216,17 @@ export function entryText(entry: ScheduleEntry, names: ScheduleNames): string {
             : '';
       return `${students}${run}${bound}`;
     }
+    case 'recollect':
+      return `${RECOLLECT_MODE_LABELS[entry.mode]} · ${entry.studentIds.map((id) => studentName(names, id)).join(', ')}`;
     case 'tactical_challenge': {
-      const map = `시즌 ${entry.season} · ${entry.mapKey == null ? '맵 없음' : `맵 ${entry.mapKey}`}`;
+      const terrain = entry.terrain ? ` · ${TERRAIN_LABELS[entry.terrain]}` : '';
+      const map = `시즌 ${entry.season} · ${entry.mapKey == null ? '맵 없음' : `맵 ${entry.mapKey}`}${terrain}`;
       return entry.anchor ? `${map} · 기준 ${anchorText(entry.anchor, names)}` : map;
     }
     case 'maintenance':
       return '점검 시간';
+    case 'campaign':
+      return `${entry.areas.map((area) => CAMPAIGN_AREA_LABELS[area]).join(' / ')} · ${entry.multiplier}배`;
     case 'other':
       return entry.label;
   }

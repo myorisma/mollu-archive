@@ -7,19 +7,18 @@ import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
 import mollu.archive.assets.StoryPictureKind
 import mollu.archive.jooq.tables.references.STUDENTS
-import mollu.archive.schedule.ForecastCalculator
-import mollu.archive.schedule.ForecastSource
-import mollu.archive.schedule.ForecastState
+import mollu.archive.schedule.CampaignArea
+import mollu.archive.schedule.CampaignDetails
 import mollu.archive.schedule.MainStoryDetails
 import mollu.archive.schedule.MainStoryHalf
 import mollu.archive.schedule.MainStoryPictures
 import mollu.archive.schedule.PickupDetails
+import mollu.archive.schedule.RecollectDetails
+import mollu.archive.schedule.ScheduleDetails
 import mollu.archive.schedule.ScheduleEntries
 import mollu.archive.schedule.ScheduleEntryInput
-import mollu.archive.schedule.ScheduleKind
 import mollu.archive.schedule.ScheduleNames
 import mollu.archive.schedule.ScheduleRegion
-import mollu.archive.schedule.TacticalChallengeDetails
 import mollu.archive.schedule.UpdateNoticeView
 import mollu.archive.schedule.UpdateNotices
 import mollu.archive.schedule.entryView
@@ -37,19 +36,26 @@ import io.swagger.v3.oas.annotations.media.Content as MediaContent
 data class HomeResponse(
     /** The current Korean month's, by day then ID, base forms only (no costume forms). */
     val birthdays: List<HomeBirthday>,
-    /** The latest three Korean notices of the confirmed schedule, newest first. */
-    val updateNotes: List<HomeUpdateNote>,
     /** The latest three official update notices per server (plan 2026-12-22-home-update-news, 3.3). */
     val updateNews: HomeUpdateNews,
     /** The latest main story chapter per region (spec 8, 11.1 v1.210). */
     val mainStory: HomeMainStory,
-    /**
-     * The predicted next 전술 대회 season, from the Japanese season's anchor (plan 2026-12-22 3.2);
-     * null when a confirmed one is to start or it cannot be worked out.
-     */
-    val tacticalChallengeNext: HomeTacticalChallengeNext?,
     /** The official X and YouTube marks of 공식 링크 (spec 8, design standard 74.2). */
     val officialMarks: HomeOfficialMarks,
+    /**
+     * The 캠페인 panel (spec 4.1 v1.283): the running campaigns, ending soonest first, then those
+     * that start next, together at the same time; empty when there are none.
+     */
+    val campaigns: List<HomeCampaign>,
+)
+
+data class HomeCampaign(
+    /** One or more, in the notice's order. */
+    val areas: List<CampaignArea>,
+    /** 2 to 9. */
+    val multiplier: Int,
+    val startsAt: Instant,
+    val endsAt: Instant,
 )
 
 data class HomeMainStory(
@@ -72,13 +78,6 @@ data class HomeMainStoryChapter(
     val startsAt: Instant,
     /** The picture of the entry's `pictureKey`; null when it has none, or it is not uploaded or taken down. */
     val pictureUrl: String?,
-)
-
-data class HomeTacticalChallengeNext(
-    val season: Int,
-    val startsAt: Instant,
-    /** Always `forecast`. */
-    val state: ForecastState,
 )
 
 data class HomeBirthday(
@@ -119,19 +118,9 @@ data class HomeStudentFace(
     val imageUrl: String?,
 )
 
-data class HomeUpdateNote(
-    val sourceUrl: String,
-    /** `YYYY-MM-DD`. */
-    val noticeDate: String,
-    /** By start, as the admin schedule view shows them. */
-    val entries: List<ScheduleEntryInput>,
-    /** What these entries point at, as the admin schedule view resolves it. */
-    val names: ScheduleNames,
-)
-
 /**
- * `GET /api/v1/home` (spec 8, home plan 7): the home's birthdays, game update notes, latest main
- * story chapters and predicted next 전술 대회 season. The open items come from `GET /forecast`.
+ * `GET /api/v1/home` (spec 8, home plan 7): the home's birthdays, update news, latest main
+ * story chapters and campaigns. The open items come from `GET /forecast`.
  * Anyone may read it, signed in or not.
  */
 @RestController
@@ -143,9 +132,8 @@ class HomeController(
     @ApiResponse(
         responseCode = "200",
         description =
-            "This Korean month's birthdays, the latest three Korean schedule notices, the latest three update " +
-                "notices per server, the latest main story " +
-                "chapter per region and the predicted next 전술 대회 season.",
+            "This Korean month's birthdays, the latest three update notices per server, the latest main story " +
+                "chapter per region and the running and next campaigns.",
         content = [MediaContent(schema = Schema(implementation = HomeResponse::class))],
     )
     fun home(): HomeResponse = home.home(Instant.now())
@@ -162,11 +150,10 @@ class HomeService(
         val rows = entries.read()
         return HomeResponse(
             birthdays(now),
-            updateNotes(entries, rows),
             updateNews(entries, rows),
             mainStory(rows, now),
-            tacticalChallengeNext(now),
             officialMarks(dsl, assets),
+            campaigns(rows, now),
         )
     }
 
@@ -199,27 +186,6 @@ class HomeService(
                     imageUrl = if (AssetPrefixes.STUDENT_ICON in takenDown) null else assets.urlOf(it.value4()),
                 )
             }.sortedWith(compareBy({ it.day }, { it.id }))
-    }
-
-    /** Home plan 5.1: the latest three `kr` notices by notice date, each with its entries' names. */
-    private fun updateNotes(
-        entries: ScheduleEntries,
-        rows: List<ScheduleEntries.Stored>,
-    ): List<HomeUpdateNote> {
-        // Read in notice date order (newest first), then address, then start.
-        return rows
-            .filter { it.region == ScheduleRegion.KR }
-            .groupBy { it.sourceUrl }
-            .values
-            .take(NOTES)
-            .map { rows ->
-                HomeUpdateNote(
-                    sourceUrl = rows.first().sourceUrl,
-                    noticeDate = rows.first().noticeDate.toString(),
-                    entries = rows.map { entryView(it.startsAt, it.endsAt, it.afterMaintenance, it.details) },
-                    names = entries.names(rows.map { it.details }),
-                )
-            }
     }
 
     /**
@@ -255,8 +221,16 @@ class HomeService(
         sourceUrl = notice.sourceUrl,
         entries = linked.map { entryView(it.startsAt, it.endsAt, it.afterMaintenance, it.details) },
         names = entries.names(linked.map { it.details }),
-        faces = faces(linked.flatMap { (it.details as? PickupDetails)?.studentIds.orEmpty() }.distinct()),
+        faces = faces(linked.flatMap { studentsOf(it.details) }.distinct()),
     )
+
+    /** A pickup's students or a 리콜렉트·앙코르 run's candidates (plan 4.8); none for other kinds. */
+    private fun studentsOf(details: ScheduleDetails): List<Int> =
+        when (details) {
+            is PickupDetails -> details.studentIds
+            is RecollectDetails -> details.studentIds
+            else -> emptyList()
+        }
 
     /** The icons of [ids], in that order, as the birthdays' (none while the icons are taken down). */
     private fun faces(ids: List<Int>): List<HomeStudentFace> {
@@ -310,27 +284,27 @@ class HomeService(
     }
 
     /**
-     * The 미래시's predicted next 전술 대회 season (plan 2026-12-22-tactical-challenge-jp-forecast
-     * 3.2): from the Japanese season's anchor, never the interval of the Korean seasons. Null when
-     * the 미래시 has none.
+     * Spec 4.1 v1.283: the Korean campaigns running at [now] (start not after it, end after it),
+     * ending soonest first, then every campaign of the next start, ending soonest first.
      */
-    private fun tacticalChallengeNext(now: Instant): HomeTacticalChallengeNext? {
-        val item =
-            ForecastCalculator(ForecastSource(dsl).read(now))
-                .calculate()
-                .items
-                .firstOrNull { it.kind == ScheduleKind.TACTICAL_CHALLENGE && it.state == ForecastState.FORECAST }
-                ?: return null
-        return HomeTacticalChallengeNext(
-            season = (item.details as TacticalChallengeDetails).season,
-            startsAt = item.span!!.start,
-            state = ForecastState.FORECAST,
-        )
+    private fun campaigns(
+        rows: List<ScheduleEntries.Stored>,
+        now: Instant,
+    ): List<HomeCampaign> {
+        val all = rows.filter { it.region == ScheduleRegion.KR && it.details is CampaignDetails && it.endsAt != null }
+        val running =
+            all.filter { !it.startsAt.toInstant().isAfter(now) && it.endsAt!!.toInstant().isAfter(now) }
+        val next = all.filter { it.startsAt.toInstant().isAfter(now) }.minOfOrNull { it.startsAt.toInstant() }
+        val upcoming = all.filter { it.startsAt.toInstant() == next }
+        val order = compareBy<ScheduleEntries.Stored>({ it.endsAt!!.toInstant() }, { it.startsAt.toInstant() })
+        return (running.sortedWith(order) + upcoming.sortedWith(order)).map {
+            val details = it.details as CampaignDetails
+            HomeCampaign(details.areas, details.multiplier, it.startsAt.toInstant(), it.endsAt!!.toInstant())
+        }
     }
 
     companion object {
         private val KST: ZoneId = ZoneId.of("Asia/Seoul")
-        private const val NOTES = 3
         private const val NEWS = 3
         private val COSTUME = Regex("""^(.+)\((.+)\)$""")
     }

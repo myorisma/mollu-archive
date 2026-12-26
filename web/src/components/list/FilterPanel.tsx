@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useId, useRef, useState } from 'react';
+import { type ReactNode, useId, useRef, useState } from 'react';
 import type { ArmorType, Boss, Student } from '../../api';
 import {
   ARMOR_TYPE_LABELS,
@@ -37,6 +37,7 @@ import { StudentPicker } from '../editor/StudentPicker';
 import { useGameButton } from '../GameButton';
 import { BossArmorIcon, TerrainIcon } from '../GameIcons';
 import { HeartIcon } from '../icons';
+import { ResetButton } from '../ResetButton';
 import { StudentChip } from '../StudentChip';
 import { type TogglePart, TogglePlate } from '../TogglePlate';
 
@@ -160,18 +161,13 @@ export function FilterPanel({
         {hasConditions(filter) && (
           // Quiet reset at the row's end (direction.md 49.2). It leaves with the press, so the
           // focus goes to the toggle.
-          <button
-            type="button"
-            className="filter-reset"
-            aria-label="조건 초기화"
-            onClick={() => {
+          <ResetButton
+            label="조건 초기화"
+            onReset={() => {
               change(clearConditions(filter));
               toggleRef.current?.focus();
             }}
-          >
-            <span className="filter-reset-icon" aria-hidden="true" />
-            초기화
-          </button>
+          />
         )}
       </div>
       <div id={detailId} className="filter-detail" hidden={!detail.open}>
@@ -217,9 +213,8 @@ export function Segments<T extends string>({
       <span id={labelId} className={labelHidden ? 'visually-hidden' : 'filter-label'}>
         {label}
       </span>
-      <span
-        className="segments toggle-segments is-plate"
-        style={{ '--columns': options.length } as CSSProperties}
+      <TogglePlate
+        radio={name}
         role="radiogroup"
         aria-labelledby={labelId}
         aria-describedby={describedBy}
@@ -229,24 +224,10 @@ export function Segments<T extends string>({
         onKeyUp={() => {
           keyMove.current = false;
         }}
-      >
-        {options.map((option) => (
-          <label
-            key={option.value}
-            className={option.value === value ? 'segment is-on' : 'segment'}
-          >
-            <input
-              type="radio"
-              className="choice-input"
-              name={name}
-              checked={option.value === value}
-              onChange={() => onChange(option.value, keyMove.current)}
-            />
-            {option.icon}
-            {option.label}
-          </label>
-        ))}
-      </span>
+        parts={options}
+        isOn={(each) => each === value}
+        onPress={(each) => onChange(each, keyMove.current)}
+      />
     </span>
   );
 }
@@ -254,7 +235,7 @@ export function Segments<T extends string>({
 const MOVE_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
 
 /** One pressed at most (40.6): pressing another moves the press, the pressed one lets it go. */
-function Toggles<T extends string>({
+export function Toggles<T extends string>({
   label,
   value,
   options,
@@ -424,20 +405,14 @@ function BossConditions({
       {liked && (
         // The joined toggle plate with one part (51.2c), on and off (aria-pressed). It applies at
         // once as the segmented choices do (39.1).
-        <span className="segment-field">
-          <span className="filter-label">좋아요</span>
-          <span className="segments is-plate">
-            <button
-              type="button"
-              className={filter.liked ? 'segment liked-toggle is-on' : 'segment liked-toggle'}
-              aria-pressed={filter.liked}
-              onClick={() => set({ liked: !filter.liked })}
-            >
-              <HeartIcon on={filter.liked} />
-              좋아요한 택틱
-            </button>
-          </span>
-        </span>
+        <Toggles
+          label="좋아요"
+          value={filter.liked ? 'liked' : null}
+          options={[
+            { value: 'liked', label: '좋아요한 택틱', icon: <HeartIcon on={filter.liked} /> },
+          ]}
+          onChange={(value) => set({ liked: value !== null })}
+        />
       )}
     </div>
   );

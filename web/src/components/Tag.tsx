@@ -3,8 +3,8 @@ import type { StudentDetail } from '../api';
 import { RECRUIT_KIND_LABELS } from '../labels';
 
 // The shared tag (direction "1 판", user 2026-12-22): the site's slanted plate in small, a darker
-// notch holding the icon. `solid` for a category (한정, 페스 …), `soft` for a state (예정). The word
-// always carries the meaning; the colour and the icon only help.
+// notch holding the icon. `solid` for a category (한정, 페스 …), `soft` for a state, except 예정
+// (solid, user 2026-12-25). The word always carries the meaning; the colour and the icon only help.
 
 export type TagTone =
   | 'fes'
@@ -13,10 +13,12 @@ export type TagTone =
   | 'welfare'
   | 'archive'
   | 'info'
+  | 'soon'
   | 'good'
+  | 'warn'
   | 'bad'
   | 'muted';
-type Glyph = 'fes' | 'limited' | 'welfare' | 'archive' | 'soon';
+type Glyph = 'fes' | 'limited' | 'welfare' | 'archive' | 'check' | 'up';
 
 /** Each glyph is drawn centred on (6, 6) in a 12 × 12 box. */
 const GLYPHS: Record<Glyph, ReactNode> = {
@@ -48,13 +50,24 @@ const GLYPHS: Record<Glyph, ReactNode> = {
       strokeLinejoin="round"
     />
   ),
-  soon: (
+  check: (
     <path
-      d="M6 1a5 5 0 1 1 0 10A5 5 0 0 1 6 1zM6 3.5V6l2 1.3"
+      d="M1.5 6.5 4.5 9.5 10.5 2.5"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.4"
+      strokeWidth="1.6"
       strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  ),
+  up: (
+    <path
+      d="M6 10.5V1.5M2 5.5l4-4 4 4"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
     />
   ),
 };
@@ -65,15 +78,21 @@ export function Tag({
   look = 'solid',
   glyph,
   size = 'm',
+  hidden,
 }: {
   children: ReactNode;
   tone: TagTone;
   look?: 'solid' | 'soft';
   glyph?: Glyph;
   size?: 'm' | 's';
+  /** For the eye only, where the control already says it. */
+  hidden?: boolean;
 }) {
   return (
-    <span className={`plate-tag is-${tone} is-${look} is-${size}${glyph ? '' : ' is-plain'}`}>
+    <span
+      className={`plate-tag is-${tone} is-${look} is-${size}${glyph ? '' : ' is-plain'}`}
+      aria-hidden={hidden || undefined}
+    >
       {glyph && (
         <span className="plate-tag-icon" aria-hidden="true">
           <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
@@ -98,11 +117,45 @@ export function KindTag({ kind, size }: { kind: Kind | null | undefined; size?: 
   );
 }
 
-/** "예정": a student not yet out in Korea. */
+/** An event's run (direction.md 77): 복각 or 상시 개방 as a soft word tag; a first run has none. */
+export function RunTag({ run, size }: { run: string | null | undefined; size?: 'm' | 's' }) {
+  if (run === 'rerun')
+    return (
+      <Tag tone="archive" look="soft" size={size}>
+        복각
+      </Tag>
+    );
+  if (run === 'permanent')
+    return (
+      <Tag tone="muted" look="soft" size={size}>
+        상시 개방
+      </Tag>
+    );
+  return null;
+}
+
+/** "예정": still ahead for Korea. Solid, no glyph (the one solid state tag, direction.md 69). */
 export function SoonTag({ size }: { size?: 'm' | 's' }) {
   return (
-    <Tag tone="info" look="soft" glyph="soon" size={size}>
+    <Tag tone="soon" look="solid" size={size}>
       예정
+    </Tag>
+  );
+}
+
+/** The server or region (direction.md 69): 한국 info, 일본 warn, soft, no glyph. */
+export function ServerTag({
+  region,
+  size,
+  children,
+}: {
+  region: 'kr' | 'jp';
+  size?: 'm' | 's';
+  children: ReactNode;
+}) {
+  return (
+    <Tag tone={region === 'kr' ? 'info' : 'warn'} look="soft" size={size}>
+      {children}
     </Tag>
   );
 }

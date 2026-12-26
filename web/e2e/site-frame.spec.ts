@@ -46,6 +46,20 @@ const stopsOf = (page: Page) =>
       .map((control) => control.getAttribute('aria-label') ?? control.textContent?.trim()),
   );
 
+/**
+ * The width a fixed box's 100% is while the drawer is open: the window less the scrollbar's room,
+ * which the stable gutter keeps although the page does not scroll.
+ */
+const fixedRoom = (page: Page) =>
+  page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position: fixed; inset: 0 auto auto 0; width: 100%';
+    document.body.append(probe);
+    const width = probe.getBoundingClientRect().width;
+    probe.remove();
+    return width;
+  });
+
 async function boxOf(page: Page, selector: string) {
   return page
     .locator(selector)
@@ -258,8 +272,15 @@ test('the drawer opens over the page with the menu and the foot, and holds the f
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe(
     'hidden',
   );
+  // 3.5rem short of the screen (at most 22.5rem), so 56px of scrim stay to tap it closed.
+  const room = await fixedRoom(page);
   const box = await boxOf(page, '.frame-drawer-dialog');
-  expect(box).toEqual({ x: 0, y: 0, width: 360, height: 800 });
+  expect({ ...box, width: Math.round(box.width) }).toEqual({
+    x: 0,
+    y: 0,
+    width: Math.min(room - 56, 360),
+    height: 800,
+  });
   // The head: × at the right end, the logo centred in the room left of it (31.3).
   const drawerHead = await boxOf(page, '.frame-drawer-head');
   const close = await boxOf(page, '.frame-drawer-close');
@@ -321,9 +342,10 @@ test('the drawer closes by ×, Esc, the scrim, an item, and on a wide screen', a
   await page.keyboard.press('Escape');
   await closed();
 
-  // The scrim: beside the 360px drawer, short of the scrollbar's room, which it leaves undimmed.
+  // The scrim: beside the drawer, short of the scrollbar's room, which it leaves undimmed.
   await menuButton(page).click();
-  await page.mouse.click((360 + (await pageWidth(page))) / 2, 400);
+  const edge = (await boxOf(page, '.frame-drawer-dialog')).width;
+  await page.mouse.click((edge + (await pageWidth(page))) / 2, 400);
   await closed();
 
   await menuButton(page).click();
@@ -368,6 +390,44 @@ test('a failed logout in the drawer leaves it open, with the band in its foot', 
   });
 });
 
+// direction.md 31.3, 5.1: the scrim beside the drawer is a 44px target or more at every phone
+// width, 320 included, where a 22.5rem drawer used to cover the whole screen.
+for (const width of [320, 360, 375, 390]) {
+  test(`at ${width} the drawer leaves at least 56px of scrim, and a tap there closes it`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/future');
+    await menuButton(page).click();
+    const drawer = drawerOf(page);
+    await expect(drawer).toBeVisible();
+    const room = await fixedRoom(page);
+    const box = await boxOf(page, '.frame-drawer-dialog');
+    expect(room - (box.x + box.width)).toBeGreaterThanOrEqual(56);
+    await expectFits(page, width, 'the drawer');
+    // Inside the drawer's own scroll box too, which the page's measure cannot see: nothing runs
+    // past its width, and each tile's word stays on one line.
+    const panel = drawer.locator('.frame-drawer');
+    const overflow = await panel.evaluate((element) => element.scrollWidth - element.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    const tiles = await drawer.locator('[data-group="top"] a .frame-word').evaluateAll((labels) =>
+      labels.map((label) => {
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        return {
+          text: label.textContent,
+          lines: new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size,
+          cut: label.scrollWidth > label.clientWidth,
+        };
+      }),
+    );
+    expect(tiles.length).toBe(4);
+    for (const tile of tiles) expect(tile, tile.text ?? '').toMatchObject({ lines: 1, cut: false });
+    await page.mouse.click((box.x + box.width + room) / 2, 400);
+    await expect(drawer).toBeHidden();
+  });
+}
+
 test('the drawer at 768, and in dark', async ({ page }) => {
   await applyDarkTheme(page);
   await page.setViewportSize({ width: 768, height: 1024 });
@@ -396,7 +456,7 @@ test('the sidebar is the panel with look C, and A is the same markup without the
 
   // C: the four top items are 2×2 tiles, 68px high, two in a row.
   const top = side.locator('[data-group="top"] a');
-  await expect(top).toHaveText(['홈', '미래시', '학생부', '쿠폰']);
+  await expect(top).toHaveText(['홈', '미래시', '학생부', /^쿠폰/]);
   const boxes = await top.evaluateAll((links) =>
     links.map((link) => {
       const { x, y, height } = link.getBoundingClientRect();
@@ -453,7 +513,7 @@ test('a group folds and opens by its head, by pointer and keyboard, and the devi
   const storyItem = sideOf(page).getByRole('link', { name: '메인 스토리' });
 
   // All open on the first visit.
-  for (const name of ['총력전·대결전', '스토리']) {
+  for (const name of ['총·대결전', '스토리']) {
     await expect(headOf(page, name)).toHaveAttribute('aria-expanded', 'true');
   }
   await expect(storyItem).toBeVisible();
@@ -484,7 +544,7 @@ test("the current page's group is always open, its head inert, the stored fold k
 }) => {
   await page.setViewportSize({ width: WIDTH, height: HEIGHT });
   await page.goto('/future');
-  const raids = headOf(page, '총력전·대결전');
+  const raids = headOf(page, '총·대결전');
   await raids.click();
   await expect(raids).toHaveAttribute('aria-expanded', 'false');
 
@@ -589,7 +649,7 @@ test("a group's icon opens its flyout, closed by Esc, a press outside, or leavin
   await page.goto('/future');
   await page.evaluate((key) => localStorage.setItem(key, 'collapsed'), RAIL_KEY);
   await page.reload();
-  const raids = headOf(page, '총력전·대결전');
+  const raids = headOf(page, '총·대결전');
   const tactics = sideOf(page).getByRole('link', { name: '택틱' });
   await expect(tactics).toBeHidden();
 
@@ -899,3 +959,291 @@ for (const role of ['guest', 'member'] as const) {
     }
   });
 }
+
+// The beta tag on a tile (direction.md 86.3): 쿠폰, the fourth top tile, is built in beta; its real
+// tag is measured.
+for (const [width, inDrawer] of [
+  [1920, false],
+  [390, true],
+  [320, true],
+] as const) {
+  test(`at ${width} a beta tag on a tile touches neither its icon nor its name, is not clipped, and moves nothing`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/future');
+    let scope: Locator;
+    if (inDrawer) {
+      await menuButton(page).click();
+      scope = page.locator('.frame-drawer');
+    } else {
+      scope = sideOf(page);
+    }
+    await expect(scope.locator('[data-group="top"] a')).toHaveCount(4);
+    const measure = () =>
+      scope.evaluate((root) => {
+        const tiles = [...root.querySelectorAll<HTMLElement>('[data-group="top"] a')];
+        const tile = tiles[3];
+        const rect = (el: Element) => el.getBoundingClientRect();
+        const icon = rect(tile.querySelector('.frame-nav-icon') as Element);
+        const label = rect(tile.querySelector('.frame-word') as Element);
+        const tag = tile.querySelector('.frame-beta .plate-tag');
+        const tagRect = tag ? rect(tag) : null;
+        const meets = (a: DOMRect, b: DOMRect) =>
+          a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        const aboveTile = tiles.find(
+          (other) =>
+            other !== tile &&
+            rect(other).bottom <= rect(tile).top + 1 &&
+            rect(other).left < rect(tile).right &&
+            rect(tile).left < rect(other).right,
+        );
+        // Every ancestor that clips must hold the whole tag.
+        let clipped = false;
+        if (tagRect) {
+          for (let el = tile.parentElement; el; el = el.parentElement) {
+            const { overflowX, overflowY } = getComputedStyle(el);
+            if (overflowX === 'visible' && overflowY === 'visible') continue;
+            const box = rect(el);
+            if (
+              tagRect.top < box.top - 0.5 ||
+              tagRect.bottom > box.bottom + 0.5 ||
+              tagRect.left < box.left - 0.5 ||
+              tagRect.right > box.right + 0.5
+            )
+              clipped = true;
+          }
+        }
+        return {
+          iconTop: icon.top,
+          neighbourIconTop: rect(tiles[2].querySelector('.frame-nav-icon') as Element).top,
+          hitsIcon: tagRect ? meets(tagRect, icon) : null,
+          // The room between the tag and the icon: the widest of the gaps above, left and right.
+          iconRoom: tagRect
+            ? Math.max(
+                icon.top - tagRect.bottom,
+                icon.left - tagRect.right,
+                tagRect.left - icon.right,
+              )
+            : null,
+          hitsLabel: tagRect ? meets(tagRect, label) : null,
+          clipped,
+          tagAboveTile: tagRect ? rect(tile).top - tagRect.top : null,
+          // The tile above this one, if any, and the room between its foot and the tag (the tag
+          // grown by 2px for its shadow).
+          rowGap: aboveTile ? rect(tile).top - rect(aboveTile).bottom : null,
+          hitsAbove:
+            tagRect && aboveTile
+              ? meets(
+                  new DOMRect(tagRect.x - 2, tagRect.y - 2, tagRect.width + 4, tagRect.height + 4),
+                  rect(aboveTile),
+                )
+              : null,
+        };
+      });
+    await expect(scope.locator('[data-group="top"] a').nth(3)).toHaveAccessibleName(
+      /^쿠폰 ?, beta$/,
+    );
+    // Measured in the site font: the fallback sets the tag lower (it swaps in later).
+    await page.evaluate(() => document.fonts.ready);
+    const after = await measure();
+    expect(after.iconTop).toBe(after.neighbourIconTop);
+    expect(after.hitsIcon).toBe(false);
+    expect(after.iconRoom).toBeGreaterThanOrEqual(0.5);
+    expect(after.hitsLabel).toBe(false);
+    expect(after.clipped).toBe(false);
+    // Where a tile stands above it (the sidebar's second row), the tag and its shadow miss it too.
+    // The sidebar's second row has a tile above it; the drawers' single row has none.
+    if (!inDrawer) expect(after.rowGap).not.toBeNull();
+    if (after.rowGap !== null) expect(after.hitsAbove).toBe(false);
+    expect(after.tagAboveTile).toBeGreaterThan(0);
+  });
+}
+
+// The beta tag on a real item (direction.md 86.3): the menu rows built in beta, and 메인 스토리,
+// still 준비 중, without one. The narrow menu at 390 and the sidebar at 1440, light and dark. 쿠폰
+// is a top tile, not a row: the tile check above ("a beta tag on a tile …") covers its shape.
+const BETA_ROWS = ['시즌·보스 정보', '이벤트 스토리'];
+for (const theme of ['light', 'dark'] as const) {
+  for (const [width, inDrawer] of [
+    [390, true],
+    [1440, false],
+  ] as const) {
+    test(`at ${width} in ${theme} each beta row carries the beta tag on its name's line, 메인 스토리 none`, async ({
+      page,
+    }) => {
+      if (theme === 'dark') await applyDarkTheme(page);
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/future');
+      let scope: Locator;
+      if (inDrawer) {
+        await menuButton(page).click();
+        scope = drawerOf(page);
+      } else {
+        scope = sideOf(page);
+      }
+      for (const name of BETA_ROWS) {
+        // "{이름}, beta"; Chromium reads a space before the hidden comma (the tag is its own box).
+        const beta = scope.getByRole('link', { name: new RegExp(`^${name} ?, beta$`) });
+        await expect(beta).toBeVisible();
+        const tag = beta.locator('.frame-beta .plate-tag');
+        await expect(tag).toBeVisible();
+        await expect(tag).toHaveText('beta');
+        const place = await beta.evaluate((link) => {
+          const label = link.querySelector('.frame-label') as Element;
+          const range = document.createRange();
+          range.selectNodeContents(label.firstChild as Node);
+          const lines = new Set([...range.getClientRects()].map((line) => Math.round(line.top)));
+          const word = label.getBoundingClientRect();
+          const box = (
+            link.querySelector('.frame-beta .plate-tag') as Element
+          ).getBoundingClientRect();
+          return {
+            lines: lines.size,
+            // The name is whole, not cut by its ellipsis.
+            whole: label.scrollWidth <= label.clientWidth,
+            sameLine: box.top < word.bottom && word.top < box.bottom,
+            after: box.left >= word.right,
+          };
+        });
+        expect(place, name).toEqual({ lines: 1, whole: true, sameLine: true, after: true });
+      }
+
+      const soon = scope.getByRole('link', { name: '메인 스토리', exact: true });
+      await expect(soon).toBeVisible();
+      await expect(soon.locator('.frame-beta')).toHaveCount(0);
+    });
+  }
+}
+
+// The toast mark (direction.md 65.4, 2.3): its glyph is a graphic that carries the meaning, so 3:1
+// on its disc in both themes; a white glyph on the dark theme's pale discs was 1.7:1 and 2.0:1.
+for (const theme of ['light', 'dark'] as const) {
+  test(`the toast check and "!" stand out 3:1 on their discs, in ${theme}`, async ({ page }) => {
+    if (theme === 'dark') await applyDarkTheme(page);
+    await page.goto('/future');
+    const ratios = await page.evaluate(() => {
+      const rgb = (text: string) => (text.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+      const luminance = (text: string) => {
+        const [r, g, b] = rgb(text).map((part) => {
+          const c = part / 255;
+          return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      return ['toast', 'toast is-error'].map((kind) => {
+        const toast = document.createElement('div');
+        toast.className = kind;
+        const mark = document.createElement('span');
+        mark.className = 'toast-mark';
+        toast.append(mark);
+        document.body.append(toast);
+        const disc = luminance(getComputedStyle(mark).backgroundColor);
+        const glyph = luminance(getComputedStyle(mark, '::before').backgroundColor);
+        toast.remove();
+        const [light, dark] = [disc, glyph].sort((a, b) => b - a);
+        return (light + 0.05) / (dark + 0.05);
+      });
+    });
+    for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(3);
+  });
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`in forced colors the ${theme} sidebar drops its drawn ground, open and as the rail`, async ({
+    page,
+  }) => {
+    if (theme === 'dark') await applyDarkTheme(page);
+    await page.emulateMedia({ forcedColors: 'active', colorScheme: theme });
+    await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+    await page.goto('/');
+    await expect(sideOf(page)).toHaveCSS('background-image', 'none');
+    await sideOf(page).getByRole('button', { name: '사이드 메뉴 접기' }).click();
+    await expect(sideOf(page)).toHaveAttribute('data-collapsed');
+    await expect(sideOf(page)).toHaveCSS('background-image', 'none');
+  });
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`in forced colors the ${theme} sidebar marks the current item, open and as the rail`, async ({
+    page,
+  }) => {
+    if (theme === 'dark') await applyDarkTheme(page);
+    await page.emulateMedia({ forcedColors: 'active', colorScheme: theme });
+    await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+    await page.goto('/raids');
+    const system = (name: string) =>
+      page.evaluate((color) => {
+        const probe = document.body.appendChild(document.createElement('i'));
+        probe.style.cssText = `forced-color-adjust: none; color: ${color}`;
+        const value = getComputedStyle(probe).color;
+        probe.remove();
+        return value;
+      }, name);
+    const highlight = await system('Highlight');
+    const highlightText = await system('HighlightText');
+    // After the hover's color transition: a read at its start still sees the old plate.
+    const plate = (locator: Locator) =>
+      locator.evaluate(async (element) => {
+        await Promise.all(element.getAnimations({ subtree: true }).map((each) => each.finished));
+        return getComputedStyle(element, '::before').backgroundColor;
+      });
+    const current = sideOf(page).locator('a[aria-current="page"]');
+
+    await expect.poll(() => plate(current)).toBe(highlight);
+    await expect(current).toHaveCSS('color', highlightText);
+    const tag = current.locator('.plate-tag');
+    await expect(tag).toHaveCSS('color', await system('CanvasText'));
+    await expect(tag).toHaveCSS('background-color', await system('Canvas'));
+
+    // A tile: the four top items are drawn apart from the rows.
+    await page.goto('/');
+    await expect.poll(() => plate(current)).toBe(highlight);
+    await expect(current).toHaveCSS('color', highlightText);
+
+    // The rail shows a named group's current page on the group's icon.
+    await sideOf(page).getByRole('button', { name: '사이드 메뉴 접기' }).click();
+    await expect(sideOf(page)).toHaveAttribute('data-collapsed');
+    await expect.poll(() => plate(current)).toBe(highlight);
+    // Hovered, as right after a press: the rail's hover grounds must not take the plate.
+    await current.hover();
+    await expect.poll(() => plate(current)).toBe(highlight);
+    const label = current.locator('.frame-word');
+    await expect(label).toHaveCSS('position', 'fixed');
+    await expect(label).toHaveCSS('color', await system('CanvasText'));
+    await expect(label).toHaveCSS('background-color', await system('Canvas'));
+    await page.goto('/raids');
+    const head = sideOf(page).locator('.frame-nav-group[data-current] > .frame-nav-head');
+    await expect.poll(() => plate(head)).toBe(highlight);
+    await expect(head.locator('.frame-nav-icon')).toHaveCSS('color', highlightText);
+    await head.hover();
+    await expect.poll(() => plate(head)).toBe(highlight);
+    await expect(head.locator('.frame-word')).toHaveCSS('color', await system('CanvasText'));
+    await expect(head.locator('.frame-word')).toHaveCSS('background-color', await system('Canvas'));
+    // The current row in the group's flyout.
+    await head.click();
+    await current.hover();
+    await expect.poll(() => plate(current)).toBe(highlight);
+    await expect(current).toHaveCSS('color', highlightText);
+  });
+}
+
+test('in forced colors the sidebar has an edge that takes no width from the page', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+  await page.goto('/raids');
+  const column = () => boxOf(page, '.site-frame > .page').then(({ x, width }) => ({ x, width }));
+  for (const rail of [false, true]) {
+    if (rail) {
+      await sideOf(page).getByRole('button', { name: '사이드 메뉴 접기' }).click();
+      await expect(sideOf(page)).toHaveAttribute('data-collapsed');
+    }
+    await page.emulateMedia({ forcedColors: 'none' });
+    await expect(sideOf(page)).toHaveCSS('border-right-width', '0px');
+    const plain = await column();
+    await page.emulateMedia({ forcedColors: 'active' });
+    await expect(sideOf(page)).toHaveCSS('border-right-width', '1px');
+    expect(await column()).toEqual(plain);
+  }
+});

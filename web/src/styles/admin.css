@@ -89,14 +89,6 @@
   list-style: none;
 }
 
-.report-chip {
-  padding: 2px var(--space-2);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
-  font-size: var(--size-xs);
-  font-weight: 700;
-}
-
 .report-quotes,
 .reason-notes {
   display: grid;
@@ -181,6 +173,11 @@
   margin: 0;
 }
 
+/* A refusal may name a notice address, one long token: it breaks rather than widen the page. */
+.schedule-problem {
+  overflow-wrap: anywhere;
+}
+
 .schedule-problem ul {
   margin: var(--space-2) 0 0;
   padding-inline-start: 1.25rem;
@@ -188,6 +185,7 @@
 
 /* Only the table scrolls sideways where the column is too narrow for it. */
 .schedule-table-wrap {
+  position: relative;
   overflow-x: auto;
 }
 
@@ -242,21 +240,6 @@
   min-width: 7rem;
 }
 
-.schedule-tag {
-  padding: 2px 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
-  color: var(--ink);
-  font-size: var(--size-xs);
-  font-weight: 700;
-  line-height: 1.4;
-}
-
-.schedule-tag.is-jp {
-  border-style: dashed;
-  color: var(--ink-muted);
-}
-
 /* The notice title sits in a line of text: Bold, as links inside sentences are (WCAG 1.4.1). */
 .update-notice-row a {
   font-weight: 700;
@@ -271,6 +254,16 @@
 
 .update-notice-count.is-none {
   color: var(--warn);
+}
+
+/* A coupon period breaks only between its start and its end; a long picture key breaks anywhere. */
+.coupon-time {
+  white-space: nowrap;
+}
+
+.admin-schedule .schedule-table .coupon-picture-key {
+  min-width: 12rem;
+  overflow-wrap: anywhere;
 }
 
 .schedule-notice {
@@ -335,7 +328,7 @@
 }
 
 /* The name takes one line (ellipsis, the full name in its title); the region tag and picture sit under it. */
-.schedule-picture-pick label {
+.schedule-picture-pick label:not(.check) {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
@@ -367,24 +360,6 @@
   margin-top: 0;
 }
 
-/* The 서버 radios while a notice is sent read off (direction.md 51.4): the word muted, the browser's
-   mark ringed by the dashed --line-off (it cannot be dashed itself), no pointer change. The focus
-   ring replaces the dashes. */
-.admin-schedule .field label:has(> input[type="radio"][aria-disabled="true"]) {
-  color: var(--ink-muted);
-  cursor: default;
-}
-
-.admin-schedule .field input[type="radio"][aria-disabled="true"] {
-  cursor: default;
-}
-
-.admin-schedule .field input[type="radio"][aria-disabled="true"]:not(:focus-visible) {
-  outline: 1.5px dashed var(--line-off);
-  outline-offset: 1px;
-  border-radius: var(--radius-pill);
-}
-
 /* The update notice button's two words in one cell: the button keeps the wider one's width, so
    the row does not move while a notice is sent. */
 .notice-submit-words {
@@ -397,15 +372,4 @@
 
 .notice-submit-words > .is-hidden {
   visibility: hidden;
-}
-
-/* Forced colours: the off word and ring take GrayText, as the other off controls (direction.md 7.3). */
-@media (forced-colors: active) {
-  .admin-schedule .field label:has(> input[type="radio"][aria-disabled="true"]) {
-    color: GrayText;
-  }
-
-  .admin-schedule .field input[type="radio"][aria-disabled="true"]:not(:focus-visible) {
-    outline-color: GrayText;
-  }
 }

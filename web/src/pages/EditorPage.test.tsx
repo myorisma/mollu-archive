@@ -304,10 +304,26 @@ describe('EditorPage', () => {
     expect(ex.map(end)).toEqual(
       ex.map((chip) => [
         ['pal-key', chip.getAttribute('aria-keyshortcuts'), 'true'],
-        ['kind-tag is-ex', 'EX', 'true'],
+        ['plate-tag is-limited is-solid is-s is-plain', 'EX', 'true'],
       ]),
     );
-    expect(basic.map(end)).toEqual(basic.map(() => [['kind-tag is-basic', '기본', 'true']]));
+    expect(basic.map(end)).toEqual(
+      basic.map(() => [['plate-tag is-muted is-soft is-s is-plain', '기본', 'true']]),
+    );
+    // The boss line's difficulty (direction.md 69): a soft m tag, 인세인 and up bad. The content is
+    // a word in its kind ink with the strip piece, not a tag (direction.md 88.7).
+    expect(
+      [...document.querySelectorAll('.boss-line .plate-tag')].map((tag) => [
+        tag.className,
+        tag.textContent,
+      ]),
+    ).toEqual([['plate-tag is-bad is-soft is-m is-plain', '인세인']]);
+    expect(
+      [...document.querySelectorAll('.boss-line .kind-word')].map((word) => [
+        word.className,
+        word.textContent,
+      ]),
+    ).toEqual([['kind-word k-total has-piece', '총력전']]);
     const name = (chip: HTMLElement) => chip.querySelector('.student-name')?.textContent;
     expect(basic.map(name)).toEqual(ex.map(name));
     // direction.md 5.8 "Palette pieces": no 조력자 mark in the palette, seen or heard (the example
@@ -343,7 +359,9 @@ describe('EditorPage', () => {
     // The EX kind tag at the row's end, no keycap and no tab (direction.md 5.8 "Palette rows"),
     // drawn for the eye only: the chip is named by the student and the tag.
     expect(within(family).getByRole('button', { name: '시험학생사 2충전' })).toBe(buttons[2]);
-    expect(buttons[1].querySelector('.kind-tag.is-ex')?.getAttribute('aria-hidden')).toBe('true');
+    expect(buttons[1].querySelector('.plate-tag.is-limited')?.getAttribute('aria-hidden')).toBe(
+      'true',
+    );
     expect(buttons[1].querySelector('.pal-key, .label-tab')).toBeNull();
     // The other members have no tags and no family.
     expect(exGroup().querySelectorAll('.pal-ex-family')).toHaveLength(1);
@@ -390,7 +408,9 @@ describe('EditorPage', () => {
       '시험학생이(수영복)',
     ]);
     for (const chip of chips) {
-      expect(chip.querySelector('.kind-tag.is-copy')?.getAttribute('aria-hidden')).toBe('true');
+      expect(
+        chip.querySelector('.plate-tag.is-archive.is-solid')?.getAttribute('aria-hidden'),
+      ).toBe('true');
     }
 
     // A chip puts a copy of its student at the end of the chosen card.
@@ -2001,7 +2021,7 @@ describe('EditorPage with the automatic draft', () => {
     const panel = document.querySelector('.conflict-panel');
     expect(panel?.contains(document.activeElement)).toBe(true);
     expect(document.activeElement?.textContent).toBe('다시 불러오기');
-    // What editor-bar.css keeps clear of the sticky bar (styles.test.ts).
+    // What editor-bar.css keeps clear of the sticky bar (styles/editor-bar.test.ts).
     expect(document.activeElement?.matches('.editor-panel [data-focus]')).toBe(true);
   });
 
@@ -2180,7 +2200,7 @@ describe('EditorPage: the growth table', () => {
       '능력 개방',
       '성급',
       'Lv',
-      '전용무기 레벨',
+      '전무 레벨',
       '랭크',
       'EX',
       '기본',
@@ -2233,7 +2253,7 @@ describe('EditorPage: the growth table', () => {
     await openEditor();
     pressStar('전무 4');
     enter(`${ME} 레벨 1~90`, '88');
-    enter(`${ME} 전용무기 레벨 1~60`, '60');
+    enter(`${ME} 전무 레벨 1~60`, '60');
     enter(`${ME} EX 스킬 1~5`, '');
     enter(`${ME} 능력 개방 체력 0~25`, '0');
     expect(screen.getByText('저장하지 않은 편집 내용이 있습니다')).toBeTruthy();
@@ -2252,13 +2272,13 @@ describe('EditorPage: the growth table', () => {
   it('clears the weapon level and the potential when the star goes under 5, and turns them off', async () => {
     const { sent } = serveExample();
     await openEditor();
-    enter(`${ME} 전용무기 레벨 1~60`, '50');
+    enter(`${ME} 전무 레벨 1~60`, '50');
     enter(`${ME} 능력 개방 공격력 0~25`, '3');
     pressStar('4성');
 
     // Nothing is said under the table after an action (direction.md 29.4).
     expect(screen.queryByText(/비웠습니다/)).toBeNull();
-    for (const name of ['전용무기 레벨 1~60', '능력 개방 공격력 0~25', '능력 개방 치유력 0~25']) {
+    for (const name of ['전무 레벨 1~60', '능력 개방 공격력 0~25', '능력 개방 치유력 0~25']) {
       const off = cell(`${ME} ${name}`);
       expect(off.value).toBe('');
       expect(off.getAttribute('aria-disabled')).toBe('true');
@@ -2268,7 +2288,7 @@ describe('EditorPage: the growth table', () => {
     // An empty star turns nothing off: pressed again, the lit last star empties the cell.
     pressStar('4성');
     expect(starValue()).toBe('');
-    expect(cell(`${ME} 전용무기 레벨 1~60`).getAttribute('aria-disabled')).toBeNull();
+    expect(cell(`${ME} 전무 레벨 1~60`).getAttribute('aria-disabled')).toBeNull();
     pressStar('3성');
     await save();
     expect(sentMember(sent)?.spec).toEqual({ star: 3, skills: { ex: 5, basic: 10 } });
@@ -2278,13 +2298,13 @@ describe('EditorPage: the growth table', () => {
     const { sent } = serveExample();
     await openEditor();
     pressStar('3성');
-    expect(cell(`${ME} 전용무기 레벨 1~60`).getAttribute('aria-disabled')).toBe('true');
+    expect(cell(`${ME} 전무 레벨 1~60`).getAttribute('aria-disabled')).toBe('true');
     // The 전무 stars are not off on a 3성 row: one press is 5성 and 전무 2, and opens the cells.
     expect(starRadio('전무 2').getAttribute('aria-disabled')).toBeNull();
     pressStar('전무 2');
     expect(starValue()).toBe('w2');
-    expect(cell(`${ME} 전용무기 레벨 1~60`).getAttribute('aria-disabled')).toBeNull();
-    enter(`${ME} 전용무기 레벨 1~60`, '40');
+    expect(cell(`${ME} 전무 레벨 1~60`).getAttribute('aria-disabled')).toBeNull();
+    enter(`${ME} 전무 레벨 1~60`, '40');
     await save();
     expect(sentMember(sent)?.spec).toEqual({
       star: 5,
@@ -2317,7 +2337,7 @@ describe('EditorPage: the growth table', () => {
     // The cells it writes are shut, the bond and the potential stay open (direction.md 27).
     for (const name of [
       '레벨 1~90',
-      '전용무기 레벨 1~60',
+      '전무 레벨 1~60',
       'EX 스킬 1~5',
       '기본 스킬 1~10',
       '강화 스킬 1~10',
@@ -2431,7 +2451,7 @@ describe('EditorPage: the growth table', () => {
     await openEditor();
     expect(specSummary().className).toBe('fold-summary');
     expect(specSummary().textContent).toBe(
-      '학생 상세 스펙 성급, 레벨, 전용무기, 스킬, 장비, 애용품 · 퍼펙트 적용',
+      '학생 상세 스펙 성급, 레벨, 전무, 스킬, 장비, 애용품 · 퍼펙트 적용',
     );
     expect(specFold()?.open).toBe(true);
     const group = screen.getByRole('group', { name: '학생 상세 스펙' });

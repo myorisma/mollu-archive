@@ -12,6 +12,7 @@ import {
   fetchRecruitmentRecord,
   fetchStudents,
   type RecruitmentBanner,
+  type RecruitmentPeriodRecords,
   type RecruitmentRecordPage,
   type Student,
   saveRecruitmentRecord,
@@ -19,10 +20,12 @@ import {
 } from '../api';
 import { ConfirmDialog } from '../components/Dialog';
 import { useGameButton } from '../components/GameButton';
+import { useIcons } from '../components/GameIcons';
 import { GoHome, VisitorGuide } from '../components/Guards';
 import { IgField, IgTextArea } from '../components/IgField';
 import { InlineHelp } from '../components/InlineHelp';
 import { BannerPicker } from '../components/recruitment/BannerPicker';
+import { GuideLink } from '../components/recruitment/GuideLink';
 import {
   ChipFace,
   Dotted,
@@ -34,6 +37,7 @@ import {
 } from '../components/recruitment/RecordParts';
 import { StackGauge } from '../components/recruitment/StackGauge';
 import { StarPicks } from '../components/recruitment/StarPicks';
+import { Tag } from '../components/Tag';
 import { useToast } from '../components/Toast';
 import { TogglePlate } from '../components/TogglePlate';
 import { errorMessage } from '../errorMessages';
@@ -50,6 +54,7 @@ import {
   keptIdOf,
   kindOf,
   type Live,
+  liveCountedParts,
   liveHalfFailures,
   liveOf,
   liveTags,
@@ -62,10 +67,11 @@ import {
   pickupNames,
   type RecordForm,
   rekind,
-  removeCopy,
   requestOf,
   resultSentence,
   SCOPE_LABELS,
+  type Scope,
+  STACK_RULE_LINE,
   scopeOf,
   setNew,
   star3Of,
@@ -75,6 +81,7 @@ import {
   validate,
   warningText,
 } from '../recruitment';
+import { type GemBanner, periodSplits } from '../recruitmentGems';
 import { copulaOf } from '../tactic/particles';
 import { useArrivalFocus } from '../useArrivalFocus';
 import { type AddedStudent, httpText, type SavedState } from './RecruitmentPage';
@@ -100,7 +107,11 @@ export function RecruitmentFormPage() {
   return (
     <>
       <title>모집 기록하기 · 몰루 아카이브</title>
-      <h1>모집 기록하기</h1>
+      {/* The guide is public: the signed-out row has its link too (72.8). */}
+      <div className="rr-head">
+        <h1>모집 기록하기</h1>
+        <GuideLink newTab />
+      </div>
       {account.status === 'loading' && <p role="status">불러오는 중입니다.</p>}
       {account.status === 'failed' && (
         <p role="alert" className="error">
@@ -128,6 +139,8 @@ type Context = {
   pityAuto: boolean;
   /** New 학생을 내 학생에 (72.6). */
   addNewStudents: AddNewStudents;
+  /** The member's periods, for the period's 청휘석 as typed (72.1). */
+  periods: RecruitmentPeriodRecords[];
 };
 
 /** After a save that has New students to offer (72.7): the question in the save area. */
@@ -163,6 +176,11 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
   const [context, setContext] = useState<Context | null>(null);
   const [page, setPage] = useState<RecruitmentRecordPage | null>(null);
   const [form, setForm] = useState<RecordForm>(() => formOf(null, { value: null }));
+  // From 2026-11-10 the member types the banner's total; the form's 청휘석 field holds the rest.
+  const [total, setTotal] = useState('');
+  // The form as last drawn, for a pick whose banner comes back after an edit.
+  const formRef = useRef(form);
+  formRef.current = form;
   const [picking, setPicking] = useState(bannerId === null);
   const [failed, setFailed] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
@@ -202,10 +220,12 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
           ),
           pityAuto: list.pityAuto,
           addNewStudents: list.addNewStudents,
+          periods: list.periods,
         });
         if (opened) {
           setPage(opened);
           setForm(formOf(opened.record, opened.prefill));
+          setTotal(opened.record ? String(opened.record.pulls) : '');
         }
       })
       .catch((error: unknown) => {
@@ -303,6 +323,35 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
         })
       : null;
 
+  // From 2026-11-10 (72.1): the period's 청휘석 with what is typed here, or null for the old fields.
+  const line =
+    page && context && computedGems(page.banner, context.periods)
+      ? periodLine(context.periods, page.banner, {
+          pulls: numberOf(total),
+          otherTicketPulls: numberOf(form.ticketPulls),
+          freePulls: numberOf(form.freePulls),
+        })
+      : null;
+
+  /** The total, 다른 티켓 or 무료 changed: the rest follows (the server's gemPulls from 2026-11-10). */
+  function setPulls(change: { total?: string; ticketPulls?: string; freePulls?: string }) {
+    const next = change.total ?? total;
+    if (change.total !== undefined) setTotal(change.total);
+    // The P5 error goes as soon as the parts fit the total again; none appears while typing.
+    const now = formRef.current;
+    const parts =
+      numberOf(change.ticketPulls ?? now.ticketPulls) + numberOf(change.freePulls ?? now.freePulls);
+    if (parts <= numberOf(next)) {
+      setErrors((before) => before.filter((each) => each.text !== OVER_TOTAL));
+    }
+    setForm((before) => {
+      const ticketPulls = change.ticketPulls ?? before.ticketPulls;
+      const freePulls = change.freePulls ?? before.freePulls;
+      const rest = numberOf(next) - numberOf(ticketPulls) - numberOf(freePulls);
+      return { ...before, ticketPulls, freePulls, gemPulls: String(rest) };
+    });
+  }
+
   async function pick(banner: RecruitmentBanner) {
     // Only the last pick counts: an older answer that comes back later is dropped.
     const sequence = ++picks.current;
@@ -315,8 +364,16 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
       const opened = await fetchRecruitmentRecord(banner.id);
       if (sequence !== picks.current) return;
       setPage(opened);
+      // The old fields show the rest as 청휘석, never below 0 (more 다른 티켓 than pulls).
+      const oldFields = context !== null && !computedGems(opened.banner, context.periods);
+      // The pulls typed so far stay, read as they are now (an edit may land during the fetch):
+      // as the total too, for a banner from 2026-11-10.
+      const now = formRef.current;
+      const sum = numberOf(now.gemPulls) + numberOf(now.ticketPulls) + numberOf(now.freePulls);
+      setTotal(sum > 0 ? String(sum) : '');
       setForm((before) => ({
         ...before,
+        ...(oldFields && numberOf(before.gemPulls) < 0 ? { gemPulls: '0' } : {}),
         students: rekind(before.students, keep(opened.banner.pickups.map((pickup) => pickup.id))),
         startStack: opened.prefill.value == null ? '' : String(opened.prefill.value),
       }));
@@ -332,7 +389,20 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
     event.preventDefault();
     if (busy) return;
     const stack = page ? bannerStack(page.banner) : null;
-    const found = validate(form, stack);
+    // From 2026-11-10 the server refuses 다른 티켓 + 무료 above the banner's total (plan 5.7 P5).
+    const over =
+      line !== null && numberOf(form.ticketPulls) + numberOf(form.freePulls) > numberOf(total);
+    const found: FieldError[] = [
+      ...(over
+        ? [
+            {
+              field: numberOf(form.ticketPulls) > 0 ? 'ticketPulls' : 'freePulls',
+              text: OVER_TOTAL,
+            } as const,
+          ]
+        : []),
+      ...validate(form, stack),
+    ];
     // Drawn at once, so an error that shows only when refused (the picks) can take the focus.
     flushSync(() => setErrors(found));
     if (found.length > 0) {
@@ -344,7 +414,10 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
     setSaveFailed(null);
     try {
       const manual = live !== null && live.reason !== null;
-      const saved = await saveRecruitmentRecord(page.banner.id, requestOf(form, stack, manual));
+      const saved = await saveRecruitmentRecord(page.banner.id, {
+        ...requestOf(form, stack, manual, live?.derived ?? null),
+        ...(line ? { pulls: numberOf(total) } : {}),
+      });
       const offered = saved.newStudents?.offered ?? [];
       const added = saved.newStudents?.added ?? [];
       if (added.length === 0 && offered.length > 0) {
@@ -386,9 +459,13 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
       <Link className="text-action rr-back" to={LIST}>
         <span aria-hidden="true">‹</span> 내 모집 기록
       </Link>
-      <h1 ref={heading} tabIndex={-1}>
-        {title}
-      </h1>
+      {/* From the form the guide opens a new tab, so the typed record stays (72.8; design on R3). */}
+      <div className="rr-head">
+        <h1 ref={heading} tabIndex={-1}>
+          {title}
+        </h1>
+        <GuideLink newTab />
+      </div>
       {failed ? (
         <div role="alert" className="error rr-error">
           <p>
@@ -437,6 +514,9 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
                 otherPickupIds={otherPickupIds}
                 form={form}
                 setForm={setForm}
+                total={total}
+                setPulls={setPulls}
+                line={line}
                 context={context}
                 setContext={setContext}
                 errorOf={errorOf}
@@ -448,6 +528,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
               page={page}
               live={live}
               form={form}
+              line={line}
               context={context}
               busy={busy}
               asked={askState}
@@ -457,12 +538,19 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
                   state: { savedBanner: page?.banner.id } satisfies SavedState,
                 })
               }
+            />
+          </aside>
+          {/* 94.4: the form column's end from 64rem, after 저장할 내용 under it; never on a new record. */}
+          {page?.record && (
+            <DeleteRecord
+              banner={page.banner}
+              busy={busy}
               onDeleted={() => {
                 toast('done', '기록을 삭제했습니다.');
                 navigate(LIST);
               }}
             />
-          </aside>
+          )}
         </form>
       )}
     </div>
@@ -503,12 +591,114 @@ async function periodPickups(banner: RecruitmentBanner): Promise<number[]> {
     .flatMap((each) => each.pickups.map((pickup) => pickup.id));
 }
 
-function Part({ title, meta, children }: { title: string; meta?: ReactNode; children: ReactNode }) {
+/** Plan 5.7 P5: a banner's 다른 티켓 + 무료 above its total, refused by the server. */
+const OVER_TOTAL = '다른 티켓과 무료는 모집 횟수보다 많을 수 없어요.';
+
+/** From the 2026-11-10 maintenance, 11:00 KST, a period's 청휘석 is computed (RecruitmentSplits.computed). */
+const COMPUTED_START = Date.parse('2026-11-10T02:00:00Z');
+
+/** Whether [banner]'s period has the computed 청휘석: a listed period says so by its gems block. */
+function computedGems(banner: RecruitmentBanner, periods: RecruitmentPeriodRecords[]): boolean {
+  const listed = periods.find((period) => period.id === banner.periodId);
+  // shortcut: an unlisted period is placed by the banner's start, which its period's start is at or before.
+  return listed ? listed.gems != null : Date.parse(banner.startsAt) >= COMPUTED_START;
+}
+
+/** The period's 청휘석 for the form (72.1): [paidPulls] × 120, its 남은 티켓, and whether the member split it. */
+type PeriodLine = {
+  paidPulls: number;
+  leftTickets: number;
+  paidBelowZero: boolean;
+  override: boolean;
+};
+
+/**
+ * [banner]'s period result with [typed] in place of its saved record, over the member's computed
+ * periods (the server's periodGems): a period not listed yet takes its place in the chain.
+ */
+function periodLine(
+  periods: RecruitmentPeriodRecords[],
+  banner: RecruitmentBanner,
+  typed: GemBanner,
+): PeriodLine {
+  const chain = periods
+    .filter((period) => period.gems != null)
+    .map((period) => ({
+      id: period.id,
+      startsAt: Date.parse(period.startsAt),
+      banners: period.records
+        .filter((each) => each.banner.id !== banner.id)
+        .map((each) => ({
+          pulls: each.pulls,
+          otherTicketPulls: each.ticketPulls,
+          freePulls: each.freePulls,
+        })),
+      split: period.gems?.override ?? null,
+    }));
+  let own = chain.find((period) => period.id === banner.periodId);
+  if (!own) {
+    own = { id: banner.periodId, startsAt: Date.parse(banner.startsAt), banners: [], split: null };
+    chain.push(own);
+  }
+  own.banners.push(typed);
+  chain.sort((a, b) => a.startsAt - b.startsAt || a.id - b.id);
+  const { computed, split } = periodSplits(chain)[chain.indexOf(own)];
+  // An overridden period shows the member's split and no 남은 티켓 (plan 5.7 P2).
+  return split
+    ? { paidPulls: split.gemPulls, leftTickets: 0, paidBelowZero: false, override: true }
+    : {
+        paidPulls: computed.paidPulls,
+        leftTickets: computed.leftTickets,
+        paidBelowZero: computed.paidBelowZero,
+        override: false,
+      };
+}
+
+/** "{x}개", with " · 남은 티켓 {n}장" when one is left (72.1, D3). */
+function lineText(line: PeriodLine) {
+  return (
+    <>
+      <strong>{gemsCount(line.paidPulls)}개</strong>
+      {line.leftTickets > 0 && ` · 남은 티켓 ${line.leftTickets}장`}
+    </>
+  );
+}
+
+/** Help text 1 (72.5): the 청휘석 from 2026-11-10. */
+const GEMS_HELP = {
+  lines: [
+    '11월 10일부터 마일리지 70, 130, 150, 170, 270, 330, 350, 370에서 10회 모집 티켓을 받아요.',
+    '받은 티켓은 바로 다음 10회 모집에 쓴 것으로 계산해요.',
+    '뒤에 10회가 안 남은 티켓은 다음 기간으로 넘기거나 남은 티켓으로 보여 줘요.',
+    '이 기간 합계 기준으로 계산해서 배너 순서는 묻지 않아요. 값은 직접 고칠 수 있어요.',
+  ],
+  example: '예: 140회 모집 → 티켓 2장(70, 130) → 청휘석은 120회분 14,400개',
+};
+
+function Part({
+  title,
+  help,
+  meta,
+  children,
+}: {
+  title: string;
+  /** An inline "?" right after the h2 (94.2). */
+  help?: ReactNode;
+  meta?: ReactNode;
+  children: ReactNode;
+}) {
   const id = useId();
   return (
     <section className="surface rr-part" aria-labelledby={id}>
-      <div className="rr-surface-head">
-        <h2 id={id}>{title}</h2>
+      <div className={help ? 'rr-surface-head has-help' : 'rr-surface-head'}>
+        {help ? (
+          <span className="rr-surface-title">
+            <h2 id={id}>{title}</h2>
+            {help}
+          </span>
+        ) : (
+          <h2 id={id}>{title}</h2>
+        )}
         {meta && <span className="rr-surface-meta">{meta}</span>}
       </div>
       {children}
@@ -603,12 +793,110 @@ function NumberField({
   );
 }
 
+/**
+ * 모집 횟수 from 2026-11-10 (72.1): the banner's total, 다른 티켓 and 무료 folded under it, and the
+ * period's 청휘석 as typed, with the 63.6 warning row when the tickets and free pulls leave none to pay.
+ */
+function PullsPart({
+  form,
+  total,
+  setPulls,
+  line,
+  errorOf,
+}: {
+  form: RecordForm;
+  total: string;
+  setPulls: (change: { total?: string; ticketPulls?: string; freePulls?: string }) => void;
+  line: PeriodLine;
+  errorOf: (field: FieldName) => string | null;
+}) {
+  const foldId = useId();
+  const [folded, setFolded] = useState(
+    () => numberOf(form.ticketPulls) + numberOf(form.freePulls) === 0,
+  );
+  // An error there holds the fold open, so 저장 can focus its field; the toggle is off meanwhile.
+  const forced = errorOf('ticketPulls') !== null || errorOf('freePulls') !== null;
+  const open = !folded || forced;
+  return (
+    <Part title="모집 횟수" meta="이 배너에서 한 모든 모집">
+      <div className="rr-fields">
+        <NumberField
+          field="gemPulls"
+          label="모집"
+          unit="회"
+          value={total}
+          onChange={(value) => setPulls({ total: value })}
+          error={errorOf('gemPulls')}
+        />
+      </div>
+      <button
+        type="button"
+        className="text-action rr-fold"
+        aria-expanded={open}
+        aria-disabled={forced || undefined}
+        aria-controls={foldId}
+        onClick={() => {
+          if (!forced) setFolded(open);
+        }}
+      >
+        티켓·무료 나눠 적기
+      </button>
+      <div id={foldId} hidden={!open}>
+        <div className="rr-fields">
+          <NumberField
+            field="ticketPulls"
+            label="다른 티켓"
+            unit="회"
+            value={form.ticketPulls}
+            onChange={(ticketPulls) => setPulls({ ticketPulls })}
+            error={errorOf('ticketPulls')}
+          />
+          <NumberField
+            field="freePulls"
+            label="무료"
+            unit="회"
+            value={form.freePulls}
+            onChange={(freePulls) => setPulls({ freePulls })}
+            error={errorOf('freePulls')}
+          />
+        </div>
+        <p className="hint">
+          이벤트로 받은 모집 티켓은 '다른 티켓'에 적어요. 어느 칸에 적어도 청휘석 계산은 같아요.
+        </p>
+      </div>
+      <p className="rr-sum has-help">
+        <span aria-live="polite">이번 기간 쓴 청휘석 {lineText(line)}</span>
+        {line.override && <span className="rr-quiet">직접 입력한 값</span>}
+        <InlineHelp label="청휘석" {...GEMS_HELP} />
+      </p>
+      {line.paidBelowZero && (
+        <ul className="rr-warnings" aria-live="polite">
+          <li tabIndex={-1} className="rr-warning">
+            <span className="rr-warning-mark" aria-hidden="true">
+              !
+            </span>
+            <span>
+              마일리지 티켓과 다른 티켓·무료를 더하면 이번 기간 모집 횟수보다 많아요.
+              <span className="rr-warning-check">
+                이 기간 청휘석은 0개로 계산했어요. 다른 티켓과 무료 횟수를 확인해 주세요.
+              </span>
+            </span>
+          </li>
+        </ul>
+      )}
+    </Part>
+  );
+}
+
 function RecordFields({
   page,
   live,
   otherPickupIds,
   form,
   setForm,
+  total,
+  setPulls,
+  line,
   context,
   setContext,
   errorOf,
@@ -618,6 +906,10 @@ function RecordFields({
   otherPickupIds: number[];
   form: RecordForm;
   setForm: SetForm;
+  total: string;
+  setPulls: (change: { total?: string; ticketPulls?: string; freePulls?: string }) => void;
+  /** The period's 청휘석 from 2026-11-10; null keeps the three old fields. */
+  line: PeriodLine | null;
   context: Context;
   setContext: (change: (before: Context | null) => Context | null) => void;
   errorOf: (field: FieldName) => string | null;
@@ -627,42 +919,46 @@ function RecordFields({
   const memoCount = form.memo.length;
   return (
     <>
-      <Part title="모집 횟수" meta="이 배너에서 한 모든 모집">
-        <div className="rr-fields">
-          <NumberField
-            field="gemPulls"
-            label="청휘석"
-            unit="회"
-            value={form.gemPulls}
-            onChange={(gemPulls) => set({ gemPulls })}
-            error={errorOf('gemPulls')}
-          />
-          <NumberField
-            field="ticketPulls"
-            label="티켓"
-            unit="회"
-            value={form.ticketPulls}
-            onChange={(ticketPulls) => set({ ticketPulls })}
-            error={errorOf('ticketPulls')}
-          />
-          <NumberField
-            field="freePulls"
-            label="무료"
-            unit="회"
-            value={form.freePulls}
-            onChange={(freePulls) => set({ freePulls })}
-            error={errorOf('freePulls')}
-          />
-        </div>
-        <p className="rr-sum">
-          <span>
-            모두 <strong>{pulls}회</strong>
-          </span>
-          <span>
-            쓴 청휘석 <strong>{gemsCount(numberOf(form.gemPulls))}개</strong>
-          </span>
-        </p>
-      </Part>
+      {line ? (
+        <PullsPart form={form} total={total} setPulls={setPulls} line={line} errorOf={errorOf} />
+      ) : (
+        <Part title="모집 횟수" meta="이 배너에서 한 모든 모집">
+          <div className="rr-fields">
+            <NumberField
+              field="gemPulls"
+              label="청휘석"
+              unit="회"
+              value={form.gemPulls}
+              onChange={(gemPulls) => set({ gemPulls })}
+              error={errorOf('gemPulls')}
+            />
+            <NumberField
+              field="ticketPulls"
+              label="티켓"
+              unit="회"
+              value={form.ticketPulls}
+              onChange={(ticketPulls) => set({ ticketPulls })}
+              error={errorOf('ticketPulls')}
+            />
+            <NumberField
+              field="freePulls"
+              label="무료"
+              unit="회"
+              value={form.freePulls}
+              onChange={(freePulls) => set({ freePulls })}
+              error={errorOf('freePulls')}
+            />
+          </div>
+          <p className="rr-sum">
+            <span>
+              모두 <strong>{pulls}회</strong>
+            </span>
+            <span>
+              쓴 청휘석 <strong>{gemsCount(numberOf(form.gemPulls))}개</strong>
+            </span>
+          </p>
+        </Part>
+      )}
       <StarPart
         page={page}
         otherPickupIds={otherPickupIds}
@@ -706,6 +1002,11 @@ function RecordFields({
   );
 }
 
+/** The end of every help bubble (72.5): the guide, in a new tab so the typed record stays. */
+const MORE = (
+  <GuideLink words="자세히 보기" newTab className="text-action is-compact inline-help-more" />
+);
+
 /** Help text 3 (72.5): the 천장 terms, on 나온 ★3 and 천장 계산. */
 const TERMS = {
   lines: [
@@ -737,8 +1038,8 @@ const oldRule = (name: string) => ({
 });
 
 /**
- * 나온 ★3 (direction.md 72.2, 72.3): the head with the derived "★3 n명" and the 학생은 적지 않기
- * switch; then the chosen list and the always-open picker, or with the switch on a typed count.
+ * 모집 학생 목록 (direction.md 94.0, 94.1; 72.2): the head with the derived "★3 n명" and the 학생은
+ * 적지 않기 switch; then the chosen list and the search, or with the switch on a typed count.
  */
 function StarPart({
   page,
@@ -768,14 +1069,18 @@ function StarPart({
     <section className={`surface rr-part rr-star3 ${scopeClass(page.banner)}`} aria-labelledby={id}>
       <div className="rr-star3-head">
         <div className="rr-star3-title has-help">
-          <h2 id={id}>나온 ★3</h2>
-          <InlineHelp label="나온 ★3" lines={TERMS.lines} example={TERMS.example} />
+          <h2 id={id}>모집 학생 목록</h2>
+          <InlineHelp label="모집 학생 목록" {...TERMS} more={MORE} />
           {!form.studentsUnnamed && (
             <output className="rr-tally" aria-live="polite">
               ★3 <strong>{stored ?? star3Of(form)}명</strong>
             </output>
           )}
-          {!form.studentsUnnamed && stored !== null && <span className="rr-stored">저장된 수</span>}
+          {!form.studentsUnnamed && stored !== null && (
+            <Tag tone="muted" look="soft" size="s">
+              저장된 수
+            </Tag>
+          )}
         </div>
         <label className="rr-switch">
           <input
@@ -848,8 +1153,11 @@ function StarPart({
               ),
             }))
           }
-          onRemove={(studentId) =>
-            setForm((before) => ({ ...before, students: removeCopy(before.students, studentId) }))
+          onRemove={(index) =>
+            setForm((before) => ({
+              ...before,
+              students: before.students.filter((_, at) => at !== index),
+            }))
           }
           onNew={(studentId, isNew) =>
             setForm((before) => ({
@@ -917,7 +1225,7 @@ function SettingsPart({
           <div className="rr-setting-row has-help">
             <span className="rr-setting-label">
               <span id={pityId}>{form.studentsUnnamed ? '반천장 실패' : '천장 계산'}</span>
-              <InlineHelp label="천장 계산" lines={TERMS.lines} example={TERMS.example} />
+              <InlineHelp label="천장 계산" {...TERMS} more={MORE} />
             </span>
             {form.studentsUnnamed ? (
               <HalfFailures live={live} form={form} setForm={setForm} labelId={pityId} />
@@ -945,6 +1253,7 @@ function SettingsPart({
                 label="New 학생을 내 학생에"
                 lines={NEW_HELP.lines}
                 example={NEW_HELP.example}
+                more={MORE}
               />
             </span>
             <TogglePlate<AddNewStudents>
@@ -970,7 +1279,11 @@ function SettingsPart({
               </span>
             ))}
             <span className="rr-quiet">11월 10일 이전 규칙</span>
-            <InlineHelp label="11월 10일 이전 규칙" {...oldRule(pickupNames(page.banner))} />
+            <InlineHelp
+              label="11월 10일 이전 규칙"
+              {...oldRule(pickupNames(page.banner))}
+              more={MORE}
+            />
           </div>
         )}
       </div>
@@ -1020,6 +1333,80 @@ function HalfFailures({
       >
         +
       </button>
+    </span>
+  );
+}
+
+/** The form's 스택 bubble (94.2, the user's words): the shared rule line, then where to read it. */
+const STACK_FORM_HELP = [
+  STACK_RULE_LINE,
+  '시작 스택은 모집하기 전, 끝 스택은 모집한 뒤 게임 모집 화면의 숫자를 적어 주세요.',
+];
+
+const STACK_PICTURE_NAME = '게임 모집 화면의 스택 막대: 말풍선 숫자가 스택';
+
+/**
+ * The 스택 bubble's picture (spec 11.1 "Exception: the 스택 help picture", 94.2): the picture of the
+ * game's stack gauge for the banner's scope, wide when the bubble's content is 21.5rem or more and
+ * narrow below (a container query; both lazy, so the hidden one is not fetched). Without an address
+ * (taken down) or when one fails to load (not uploaded, or its file removed), the drawn gauge.
+ */
+function StackHelpPicture({ scope }: { scope: Scope }) {
+  const pictures = useIcons()?.stackHelp;
+  const [failed, setFailed] = useState(false);
+  const wide = scope === 'regular' ? pictures?.normal : pictures?.limited;
+  const narrow = scope === 'regular' ? pictures?.normalNarrow : pictures?.limitedNarrow;
+  if (failed || !wide || !narrow) return <StackPicture scope={scope} />;
+  const fail = () => setFailed(true);
+  return (
+    <span className="rr-stack-help">
+      <img
+        className="rr-stack-help-wide"
+        src={wide}
+        alt={STACK_PICTURE_NAME}
+        width={425}
+        height={111}
+        loading="lazy"
+        onError={fail}
+      />
+      <img
+        className="rr-stack-help-narrow"
+        src={narrow}
+        alt={STACK_PICTURE_NAME}
+        width={315}
+        height={80}
+        loading="lazy"
+        onError={fail}
+      />
+    </span>
+  );
+}
+
+/**
+ * The 스택 bubble's fallback picture (94.2, AI pick): our own drawn gauge, not a game picture, as a help
+ * bubble is no data place. The bar to 200 with its 100 mark, a bubble holding a number only and
+ * outlined with "◀ 이 숫자", the magnifier square and two neutral reward slots; no student face.
+ * The bubble is blue for 통상 and pink for 한정, as the banner's scope.
+ */
+function StackPicture({ scope }: { scope: Scope }) {
+  return (
+    <span className={`rr-stack-picture is-${scope}`} role="img" aria-label={STACK_PICTURE_NAME}>
+      <span className="rr-stack-picture-row" aria-hidden="true">
+        <span className="rr-stack-picture-bubble">
+          <span className="num">37</span>
+        </span>
+        <span className="rr-stack-picture-this">◀ 이 숫자</span>
+      </span>
+      <span className="rr-stack-picture-row" aria-hidden="true">
+        <span className="rr-stack-picture-lens" />
+        <span className="rr-stack-picture-bar">
+          <span className="rr-stack-picture-fill" />
+          <span className="rr-stack-picture-mark is-half">100</span>
+          <span className="rr-stack-picture-mark is-ceiling">200</span>
+        </span>
+        <span className="rr-stack-picture-slot">?</span>
+        <span className="rr-stack-picture-slot">?</span>
+      </span>
     </span>
   );
 }
@@ -1078,7 +1465,17 @@ function StackPart({
   const end = form.endStack === '' ? null : numberOf(form.endStack);
 
   return (
-    <Part title="스택" meta={<ScopeLabel scope={scope} />}>
+    <Part
+      title="스택"
+      help={
+        <InlineHelp
+          label="스택"
+          lines={STACK_FORM_HELP}
+          picture={scope && <StackHelpPicture scope={scope} />}
+        />
+      }
+      meta={<ScopeLabel scope={scope} />}
+    >
       {stack === 'none' && <p className="hint">스택이 없는 배너라 스택을 적지 않아요.</p>}
       {stack === 'endOnly' && (
         <p className="hint">11월 10일에 스택이 생긴 배너라 시작 스택은 적지 않아요.</p>
@@ -1236,20 +1633,35 @@ function ManualTags({
             </div>
           );
         })}
-      {/* With the students unnamed the count sits in 설정 (72.6). */}
-      {!form.studentsUnnamed && (
-        <div className="rr-manual-row">
-          <span className="rr-manual-name" id="rr-half-failures-label">
-            반천장 실패
-          </span>
-          <HalfFailures
-            live={live}
-            form={form}
-            setForm={setForm}
-            labelId="rr-half-failures-label"
-          />
-        </div>
-      )}
+      {/* With the students unnamed the count is typed in 설정 (72.6); named, it is counted (94.3). */}
+      {!form.studentsUnnamed && <CountedFailures live={live} form={form} />}
+    </div>
+  );
+}
+
+/**
+ * The 반천장 실패 of a manual record with named students (94.3): counted from the tags and stacks,
+ * never typed. The tag, "{n}번", then which parts it counted. In the box's live region.
+ */
+function CountedFailures({ live, form }: { live: Live; form: RecordForm }) {
+  const failures = liveHalfFailures(live, form);
+  const parts = liveCountedParts(live, form);
+  const named = [
+    parts.ceilings > 0 && `천장 ${parts.ceilings}번`,
+    parts.end && '끝 스택 100 이상',
+    parts.passed && '픽업 전 100번째',
+  ].filter((part): part is string => typeof part === 'string');
+  return (
+    <div className="rr-manual-row rr-counted" aria-live="polite">
+      <span className="rr-counted-count">
+        <Tag tone="bad" look="soft">
+          반천장 실패
+        </Tag>
+        <strong>{failures}번</strong>
+      </span>
+      <span className="rr-quiet">
+        {named.length > 0 ? `${named.join(', ')}에서 셈 · 직접 적지 않아요` : '직접 적지 않아요'}
+      </span>
     </div>
   );
 }
@@ -1259,30 +1671,24 @@ function Summary({
   page,
   live,
   form,
+  line,
   context,
   busy,
   asked,
   onAnswered,
-  onDeleted,
 }: {
   page: RecruitmentRecordPage | null;
   live: Live | null;
   form: RecordForm;
+  line: PeriodLine | null;
   context: Context;
   busy: boolean;
   asked: AskState['ask'] | null;
   onAnswered: () => void;
-  onDeleted: () => void;
 }) {
   const id = useId();
   const save = useGameButton('final', { small: true });
   const cancel = useGameButton('sub', { small: true });
-  const [confirming, setConfirming] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  // Set at once, before the next press: a second confirm or a press during a save sends nothing.
-  const deletingNow = useRef(false);
-  const deleteOpener = useRef<HTMLButtonElement>(null);
-  const toast = useToast();
   // 72.2: picked students the switch keeps out of the save.
   const dropped = form.studentsUnnamed ? form.students.length : 0;
   const actions = (
@@ -1292,19 +1698,6 @@ function Summary({
       )}
       {dropped > 0 && <p className="rr-dropped">고른 학생 {dropped}명은 저장되지 않아요</p>}
       <p className="rr-actions">
-        {page?.record && (
-          <button
-            ref={deleteOpener}
-            type="button"
-            className="text-action text-action-danger"
-            aria-disabled={deleting || undefined}
-            onClick={() => {
-              if (!deletingNow.current) setConfirming(true);
-            }}
-          >
-            삭제
-          </button>
-        )}
         <Link className={cancel.className} style={cancel.style} to={LIST}>
           취소
         </Link>
@@ -1357,10 +1750,20 @@ function Summary({
           <dt>모집</dt>
           <dd>{pulls}회</dd>
         </div>
-        <div>
-          <dt>쓴 청휘석</dt>
-          <dd>{gemsCount(numberOf(form.gemPulls))}개</dd>
-        </div>
+        {line ? (
+          <div>
+            <dt>이번 기간 쓴 청휘석</dt>
+            <dd>
+              {lineText(line)}
+              {line.override && <small> 직접 입력한 값</small>}
+            </dd>
+          </div>
+        ) : (
+          <div>
+            <dt>쓴 청휘석</dt>
+            <dd>{gemsCount(numberOf(form.gemPulls))}개</dd>
+          </div>
+        )}
         <div>
           <dt>★3</dt>
           <dd>
@@ -1397,6 +1800,43 @@ function Summary({
         </p>
       }
       {actions}
+    </section>
+  );
+}
+
+/**
+ * 이 기록 삭제 (94.4): a dashed hairline, the danger text action and one line, after everything
+ * else; the press opens the confirm (63.8 "Delete") with 취소 first.
+ */
+function DeleteRecord({
+  banner,
+  busy,
+  onDeleted,
+}: {
+  banner: RecruitmentBanner;
+  busy: boolean;
+  onDeleted: () => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  // Set at once, before the next press: a second confirm or a press during a save sends nothing.
+  const deletingNow = useRef(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const toast = useToast();
+  return (
+    <div className="rr-delete">
+      <button
+        ref={opener}
+        type="button"
+        className="text-action text-action-danger"
+        aria-disabled={deleting || undefined}
+        onClick={() => {
+          if (!deletingNow.current) setConfirming(true);
+        }}
+      >
+        {deleting ? '삭제하는 중' : '이 기록 삭제'}
+      </button>
+      <p className="hint">기록과 메모가 지워지고 되돌릴 수 없어요.</p>
       {confirming && (
         <ConfirmDialog
           title="기록 삭제"
@@ -1417,12 +1857,12 @@ function Summary({
             }
           }}
           onCancel={() => setConfirming(false)}
-          returnFocus={deleteOpener}
+          returnFocus={opener}
         >
           <p>{bannerLabel(banner)} 기록을 삭제합니다. 되돌릴 수 없습니다.</p>
         </ConfirmDialog>
       )}
-    </section>
+    </div>
   );
 }
 

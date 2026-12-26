@@ -469,7 +469,10 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/references');
     const links = page.locator('main .references a');
-    await expect(links).toHaveCount(5);
+    // Eight links: the five sources (SchaleDB, 몰루로그, 아카라이브, 나무위키, font license), the 보물찾기
+    // preset source (#494, the user asked for it in the references on 2026-12-24), the recruitment
+    // guide (#418) and the X·YouTube marks note (#412).
+    await expect(links).toHaveCount(8);
     await page.evaluate(() => document.fonts.ready);
     await expectOverrides(page, testInfo.project.metadata.fontOverride !== 'off');
     const rows = await links.evaluateAll((anchors) => {
@@ -513,6 +516,7 @@ for (const width of [390, 1440]) {
       '몰루로그',
       '아카라이브 블루 아카이브 채널',
       '나무위키',
+      'alphaorderly/blueaka_game',
     ]);
     for (const row of rows) {
       expect(row.height, `${row.name}: the box's height`).toBeGreaterThanOrEqual(44);

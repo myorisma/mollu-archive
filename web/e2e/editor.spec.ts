@@ -292,7 +292,7 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
     .getByRole('button', { name: '삭제', exact: true })
     .click();
   await expect(page).toHaveURL('/me/tactics');
-  await expect(page.getByText('택틱을 삭제했습니다.')).toBeVisible();
+  await expect(page.locator('.toast', { hasText: '택틱을 삭제했습니다.' })).toBeVisible();
   await expect(page.getByText('아직 쓴 택틱이 없습니다.')).toBeVisible();
   await page.goto(`/tactics/${publicId}`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('없거나 볼 수 없는 택틱입니다');
@@ -535,8 +535,10 @@ test('the longest party name stays on one line with its pencil and the delete', 
     // Editing: the field takes the name's room, up to the delete, on the same line.
     await pencil.click();
     const field = row.getByRole('textbox', { name: '파티 이름' });
-    const box = await oneLine(field, [remove], `${width} edit`);
-    const gap = (await boxOf(remove)).x - (box.x + box.width);
+    await oneLine(field, [remove], `${width} edit`);
+    // The field's plate (the ig-field round the input) reaches the delete.
+    const plate = await boxOf(row.locator('.ig-field.party-name'));
+    const gap = (await boxOf(remove)).x - (plate.x + plate.width);
     expect(gap, `${width} edit: the field reaches the delete`).toBeLessThanOrEqual(16);
     await field.press('Escape');
   }
@@ -610,8 +612,12 @@ test('the drawer closes on the scrim after a link was dragged out onto it', asyn
   await page.getByRole('button', { name: '메뉴', exact: true }).click();
   const home = await drawer.getByRole('link', { name: '홈' }).boundingBox();
   if (!home) throw new Error('no 홈');
-  // Beside the 360px drawer, short of the scrollbar's room, which the scrim leaves undimmed.
-  const scrim = (360 + (await pageWidth(page))) / 2;
+  // Beside the drawer (3.5rem short of the screen), short of the scrollbar's room, which the scrim
+  // leaves undimmed.
+  const edge = await page
+    .locator('.frame-drawer-dialog')
+    .evaluate((element) => element.getBoundingClientRect().right);
+  const scrim = (edge + (await pageWidth(page))) / 2;
   await page.mouse.move(home.x + 10, home.y + home.height / 2);
   await page.mouse.down();
   await page.mouse.move(scrim, 400, { steps: 6 });
@@ -838,13 +844,13 @@ test('the edit bar joins 공유 설정 and 미리보기, and 저장 waits for an
   expect(saveBox.x - (plate.x + plate.width)).toBeCloseTo(12, 0);
   expect(saveBox.y).toBeCloseTo(plate.y, 0);
   expect(saveBox.width).toBeGreaterThanOrEqual(104);
-  // The leaned line: a 1px border on the second half, 9px off the plate's top and bottom; the
+  // The leaned line: a 1px border on the second half, 13px off the press box's top and bottom (9px off the 36px plate); the
   // plate's edge holds 3:1 on light paper (29.1).
   const line = await preview.evaluate((button) => {
     const style = getComputedStyle(button, '::after');
     return [style.borderInlineStartWidth, style.top, style.bottom, style.borderInlineStartColor];
   });
-  expect(line).toEqual(['1px', '9px', '9px', 'rgb(94, 134, 179)']);
+  expect(line).toEqual(['1px', '13px', '13px', 'rgb(94, 134, 179)']);
   expect(await pair.evaluate((element) => getComputedStyle(element, '::after').boxShadow)).toBe(
     'rgb(94, 134, 179) 0px 0px 0px 1px inset',
   );

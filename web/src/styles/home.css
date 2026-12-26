@@ -1,20 +1,9 @@
-/* The home (direction.md 5.7, 50, 62): the title and the notice at 40rem, then the hero and the
-   panels across the whole content box. Columns follow the content width, not the window
+/* The home (direction.md 5.7, 50, 62): the hidden h1, then the hero and the panels across the
+   whole content box. Columns follow the content width, not the window
    (62.1): one column under 60rem, the battle row and the bottom row 2fr 1fr from 60rem. */
 .home {
   max-width: none;
   container: home / inline-size;
-}
-
-.home-title,
-.home-notice {
-  max-width: 40rem;
-}
-
-.home-notice {
-  margin: 0;
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
 }
 
 .home-now {
@@ -111,13 +100,13 @@
   max-width: 100%;
 }
 
+/* 이벤트 and the run's tag (direction.md 77). */
 .home-hero-tag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
   margin: 0;
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: var(--mist);
-  font-size: var(--size-2xs);
-  font-weight: 700;
 }
 
 .home-hero-name {
@@ -200,12 +189,6 @@
   max-width: 100%;
 }
 
-.home-hero.is-scene .home-hero-tag {
-  background: #fff;
-  color: #1c3d6b;
-  text-shadow: none;
-}
-
 /* The white of .home-hero-text: base.css makes every h3 --ink, unreadable on the scrim. */
 .home-hero.is-scene .home-hero-name {
   color: inherit;
@@ -255,6 +238,11 @@
   font-weight: 700;
 }
 
+/* 이번 달 생일's month sits right after its title (user 2026-12-23: "12월을 제목 바로 오른쪽으로"). */
+.home-birthdays > .home-panel-head {
+  justify-content: flex-start;
+}
+
 .home-panel-note {
   color: var(--ink-muted);
   font-size: var(--size-xs);
@@ -262,24 +250,14 @@
   white-space: nowrap;
 }
 
-/* The dashed "예상" mark after a kind tag or a title (62.5). */
-.home-guess {
-  display: inline-block;
-  margin-left: 6px;
-  padding: 0 6px;
-  border: 1px dashed var(--line-strong);
-  border-radius: 4px;
-  color: var(--ink-muted);
-  font-size: var(--size-2xs);
-  font-weight: 700;
-  line-height: 1.5;
-}
-
 /* 픽업 학생 (62.7): 현재 픽업 always open, its groups side by side and scrolling sideways; 다음 모집
    예정 folded. */
 .home-pickups {
   display: flex;
   flex-direction: column;
+  /* The panel's own corner clips the 현재 픽업 band (99); clip, not hidden, so the panel never
+     becomes a scroll container that focus could scroll. */
+  overflow: clip;
 }
 
 .home-pickups-cols {
@@ -309,7 +287,21 @@
   min-width: 0;
 }
 
+/* "{event name} 픽업" and the run's tag on one row: the name is cut first (62.7, 77). */
+.home-pickup-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.home-pickup-name .plate-tag {
+  flex: none;
+}
+
 .home-pickup-line b {
+  min-width: 0;
   max-width: 100%;
   overflow: hidden;
   font-size: var(--size-xs);
@@ -325,28 +317,104 @@
   white-space: nowrap;
 }
 
-/* The left padding keeps the first "New" sticker (left -6px, tilted) inside the scroller's clip. */
-.home-pickups-scroll {
-  display: flex;
-  gap: var(--space-6);
+/* 현재 픽업 is one band (99): the scroller, in its cue box, runs flush to the panel's inner edges,
+   its groups side by side with no gap between them, so their tinted zones join into one band. The
+   zone's 16px padding keeps the first "New" sticker (left -6px, tilted) inside the scroller's clip. */
+.home-pickups-cue {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
-  padding-left: var(--space-2);
-  overflow-x: auto;
+  margin: 0 -16px;
 }
 
+/* The wide tables' scroll cue (67.2), sized for the portraits: a shade at each side with hidden
+   students, above the scroll bar where it takes room (--bar); no end line. */
+.home-pickups-cue.has-start::before,
+.home-pickups-cue.has-end::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: var(--bar, 0);
+  pointer-events: none;
+}
+
+.home-pickups-cue.has-start::before {
+  left: 0;
+  width: 1.5rem;
+  background: linear-gradient(to right, var(--scroll-cue), transparent);
+}
+
+.home-pickups-cue.has-end::after {
+  right: 0;
+  width: 2rem;
+  background: linear-gradient(to left, var(--scroll-cue), transparent);
+}
+
+/* Forced colors drop the shades: a 2px line at each shaded side stands in. */
+@media (forced-colors: active) {
+  .home-pickups-cue.has-end::after {
+    width: 0;
+    border-right: 2px solid CanvasText;
+    background: none;
+  }
+
+  .home-pickups-cue.has-start::before {
+    width: 0;
+    border-left: 2px solid CanvasText;
+    background: none;
+  }
+}
+
+.home-pickups-scroll {
+  display: flex;
+  min-width: 0;
+  overflow-x: auto;
+  /* Never an up-and-down scroll in the band (PR 485 review). */
+  overflow-y: hidden;
+  container-type: inline-size;
+  /* A portrait the focus scrolls to stops clear of the shades. */
+  scroll-padding-inline: 1.5rem 2rem;
+}
+
+/* Flush to the panel's edge, the focus ring is drawn inside the scroller. */
+.home-pickups-scroll:focus-visible {
+  outline-offset: -2px;
+}
+
+/* A group grows to fill the band, so one student's zone is as wide as the panel. */
 .home-pickup-group {
   display: grid;
-  flex: none;
+  flex: 1 0 auto;
   align-content: start;
+}
+
+/* A group line is at most the scroller's width, so a long name is cut with "…" instead of
+   widening its group; the portraits still set a wider group (62.7, 77). It keeps the panel's
+   16px inset. */
+.home-pickup-group > .home-pickup-line {
+  box-sizing: border-box;
+  max-width: 100cqi;
+  padding-inline: 16px;
 }
 
 .home-pickups-scroll .portraits {
   flex-wrap: nowrap;
 }
 
-/* The zone's line spans every student of the group, past the scroller's visible edge. */
+/* The zone spans every student of the group, past the scroller's visible edge; square, the panel
+   clips it (99). The look is the 미래시's (future.css). */
 .home-pickups-scroll .future-pickups {
+  width: auto;
   max-width: none;
+  margin-top: 50px;
+  padding: 12px 16px 8px;
+}
+
+.home-pickups-scroll .pickup-tab {
+  left: 12px;
 }
 
 .home-pickups-next {
@@ -372,11 +440,17 @@
   margin-right: 6px;
   color: var(--ink-muted);
   content: "▸";
-  transition: transform 0.15s;
 }
 
 .home-pickups-next[open] > summary > .home-pickups-title::before {
   transform: rotate(90deg);
+}
+
+/* The turn answers the press in 120ms, and only for those who have not asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .home-pickups-next > summary > .home-pickups-title::before {
+    transition: transform 120ms;
+  }
 }
 
 .home-pickup-sum {
@@ -434,7 +508,8 @@
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-left: 4px solid var(--kc, var(--ink-muted));
-  border-radius: var(--radius-s);
+  /* A schedule row is a card: 8px, as the 미래시 row and the 캠페인 row (rules §3). */
+  border-radius: var(--radius-m);
   background: var(--paper);
 }
 
@@ -448,6 +523,15 @@
 .home-slot .future-card {
   max-width: none;
   margin: 0;
+}
+
+/* 전술 대회's one slot hugs its card; the panel keeps the row's height (81.2). */
+.home-slots.is-one {
+  align-content: start;
+}
+
+.home-slots.is-one .home-slot {
+  align-self: start;
 }
 
 /* One line of a whole 24px, kept empty when there is no date, so every slot is as tall as the
@@ -508,6 +592,75 @@
 .home-slot-none.is-tbd small {
   font-size: var(--size-xs);
   font-weight: 500;
+}
+
+/* 전술 대회 and 캠페인 side by side, stacked when narrow (81.1). */
+.home-tac-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 24px;
+  min-width: 0;
+}
+
+/* 캠페인 (81.3): one row per running or next campaign, 62.6's row resized for a half panel. */
+.home-camps {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-camp {
+  display: grid;
+  grid-template-columns: 2.6rem minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--kind-pickup);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+}
+
+.home-camp-x {
+  color: color-mix(in srgb, var(--kind-pickup) 35%, var(--ink));
+  font-size: var(--size-md);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.home-camp-what {
+  display: grid;
+  min-width: 0;
+}
+
+.home-camp-area {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.home-camp-run {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.home-camp-day {
+  white-space: nowrap;
+}
+
+.home-camp-left {
+  color: var(--link);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .home-slot-link {
@@ -584,33 +737,6 @@
   mask-image: linear-gradient(to right, transparent, #000 4rem);
 }
 
-/* The server tag (design 69, soft, size s; 71.4, 71.5): 한국 info, 일본 warn. The home's own copy
-   until the shared tag of 69 reaches the code. */
-.home-server-tag {
-  --k: var(--server-tag-kr);
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  box-sizing: border-box;
-  height: 18px;
-  padding: 0 9px 0 7px;
-  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
-  background:
-    linear-gradient(180deg, var(--server-tag-shine) 0 3px, transparent 3px),
-    color-mix(in srgb, var(--k) 16%, var(--surface));
-  color: var(--server-tag-kr-word);
-  font-size: var(--size-2xs);
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: 0.03em;
-  white-space: nowrap;
-}
-
-.home-server-tag.is-jp {
-  --k: var(--server-tag-jp);
-  color: var(--server-tag-jp-word);
-}
-
 /* 메인 스토리 (71.4): one item per server, the chapter key art (or its plate) in a 16:9 box and the
    text. The panel's content width picks the form: two tiles (picture on top) from 28rem; under
    that, one tile per server on a one-column home and rows (7rem picture) on a two-column one,
@@ -674,6 +800,14 @@
 @container home-story (inline-size >= 28rem) {
   .home-story-rows {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 79.2: a line kept empty for the other server only while the two items sit side by side; stacked
+   (one tile per server, or the thumbnail rows), each shows its own lines, no hole between them. */
+@container home-story (inline-size < 28rem) {
+  .home-story-reserved {
+    display: none;
   }
 }
 
@@ -805,6 +939,9 @@
 }
 
 .home-updates-board {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: var(--size-2xs);
   font-weight: 700;
   line-height: 2.75rem;
@@ -838,11 +975,15 @@
   white-space: nowrap;
 }
 
+/* The link is its words (and icon) only, not the row (user 2026-12-23: "아웃링크 마우스 반응이되는
+   영역은 폰트만"). */
 .home-updates-lines > li > a {
   display: flex;
+  justify-self: start;
   align-items: center;
   gap: 4px;
   min-width: 0;
+  max-width: 100%;
   font-size: var(--size-xs);
   font-weight: 700;
   line-height: 2.75rem;
@@ -866,27 +1007,32 @@
   font-size: var(--size-xs);
 }
 
-/* 업데이트 소식 (71.6): a Korean notice with items is a disclosure that opens into them. */
+/* 업데이트 소식 (71.6): a Korean notice with items: the date, the title as its link, and its own
+   toggle (the count and the chevron, 44px) that opens it into them. */
 .home-updates-lines > li.home-note-line {
   display: block;
 }
 
-.home-note > summary {
+.home-note-head {
   display: grid;
-  grid-template-columns: 4.5em minmax(0, 1fr) auto auto;
+  grid-template-columns: 4.5em minmax(0, 1fr) auto;
   gap: var(--space-2);
   align-items: center;
   min-height: 44px;
-  cursor: pointer;
-  list-style: none;
 }
 
-.home-note > summary::-webkit-details-marker {
-  display: none;
+.home-note-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
 }
 
 /* The chevron: 7px, 2px strokes, down when closed and up when open. */
-.home-note > summary::after {
+.home-note-toggle::after {
   content: "";
   width: 7px;
   height: 7px;
@@ -896,16 +1042,11 @@
   transform: rotate(45deg) translateY(-2px);
 }
 
-.home-note[open] > summary::after {
+.home-note-toggle[aria-expanded="true"]::after {
   transform: rotate(-135deg) translateY(-2px);
 }
 
-.home-note > summary:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
-.home-note > summary time {
+.home-note-head time {
   color: var(--ink-muted);
   font-size: var(--size-xs);
   font-weight: 500;
@@ -913,12 +1054,19 @@
 }
 
 .home-note-title {
-  overflow: hidden;
-  color: var(--ink);
+  display: flex;
+  justify-self: start;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
   font-size: var(--size-xs);
   font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 2.75rem;
+}
+
+.home-note-title svg {
+  flex: none;
 }
 
 .home-note-count {
@@ -996,20 +1144,11 @@
 }
 
 .home-note-kind {
-  color: color-mix(in srgb, var(--kc) 35%, var(--ink));
+  /* 총력전 and 대결전 take their kind ink (88.7); the other kinds the 35% mix. */
+  color: var(--kw, color-mix(in srgb, var(--kc) 35%, var(--ink)));
   font-size: var(--size-2xs);
   font-weight: 700;
   white-space: nowrap;
-}
-
-.home-note-run {
-  padding: 0 5px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
-  color: var(--ink);
-  font-size: var(--size-2xs);
-  font-weight: 700;
-  line-height: 16px;
 }
 
 .home-note-until {
@@ -1058,27 +1197,6 @@
   height: 24px;
   border-radius: 50%;
   background: var(--mist);
-}
-
-.home-note-src {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  justify-self: start;
-  font-size: var(--size-2xs);
-  font-weight: 700;
-  line-height: 2.75rem;
-}
-
-.home-note-src svg {
-  width: 12px;
-  height: 12px;
-}
-
-@media (width >= 40rem) {
-  .home-note-src {
-    line-height: 1.75rem;
-  }
 }
 
 /* 이번 달 생일 (62.4): base forms only, so the name keeps one line (no costume line under it). */
@@ -1149,80 +1267,174 @@
   white-space: nowrap;
 }
 
-/* A press target of 44px under a 40rem window and 28px from there, as 공지 게시판 (7.3, 71.5); the
-   negative block margin gives back the extra, so the head row keeps its height (1.7em: the body's). */
+/* A press target of 44px under a 40rem window and 28px from there, as 공지 게시판 (7.3, 71.5). Block
+   padding on an inline link adds to its press area and never to the line, so the head row keeps its
+   height exactly; an inline-block with a negative margin did not, as the engine rounds the row's
+   fractional half-leading and not the link's. */
 .home-panel-note a {
-  display: inline-block;
-  margin-block: calc(0.85em - 1.375rem);
+  padding-block: calc((2.75rem - 1em) / 2);
   font-weight: 700;
-  line-height: 2.75rem;
 }
 
 @media (width >= 40rem) {
   .home-panel-note a {
-    margin-block: calc(0.85em - 0.875rem);
-    line-height: 1.75rem;
+    padding-block: calc((1.75rem - 1em) / 2);
   }
 }
 
-/* The kind tag (공지, 패치 노트), on the home and on /news: as the region tag of 메인 스토리. */
-.news-kind {
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: var(--mist);
-  color: var(--ink);
-  font-size: 11px;
-  font-weight: 700;
-  white-space: nowrap;
+/* 공식 링크 (74.4): a table by country. Under 28rem of the panel's own width one column: the
+   country tag, then each owner's name over its links. From 28rem the country is a column of its
+   own and each owner a row of 7em (name) and its links. */
+.home-links {
+  container-type: inline-size;
 }
 
-/* 공식 링크 (62.9): the country, then its links, one line each, wrapping between links only. */
 .home-links dl {
   display: grid;
-  gap: var(--space-2);
   margin: 0;
-}
-
-.home-links dl > div {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--space-3);
-  align-items: baseline;
 }
 
 .home-links dt {
-  color: var(--ink-muted);
-  font-size: var(--size-2xs);
-  font-weight: 700;
-  line-height: 1.6;
+  padding: 12px 0 6px;
 }
 
+.home-links dl > div:first-child dt {
+  padding-top: 0;
+}
+
+/* The owners: a 2px --line rule on their left, a dotted --hair line between them. */
 .home-links dd {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
+  display: grid;
   margin: 0;
+  padding-left: 12px;
+  border-left: 2px solid var(--line);
 }
 
-/* Each link a press target of 44px under a 40rem window and 28px from there (7.3), as 공지 게시판. */
-.home-links a {
-  font-size: 13px;
+.home-links-owner {
+  display: grid;
+  gap: 0 12px;
+  padding-block: 4px;
+}
+
+.home-links-owner + .home-links-owner {
+  border-top: 1px dotted var(--hair);
+}
+
+.home-links-name {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  color: var(--ink);
+  font-size: var(--size-xs);
   font-weight: 700;
-  line-height: 2.75rem;
   white-space: nowrap;
 }
 
-@media (width >= 40rem) {
+/* Breaks only between links, where a row does not fit (a 320 window). The row starts 8px left, so
+   the first link of every line, a wrapped one too, puts its mark under the name. */
+.home-links-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 4px;
+  margin-left: -8px;
+}
+
+/* Every link, mark or text (74.4): 44px, xs Bold, the mark or icon then the word. */
+.home-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 2.75rem;
+  padding: 0 8px;
+  border-radius: var(--radius-s);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Hover is a 10% --link ground on the box, never on the mark (74.2). */
+.home-links a:hover {
+  background: color-mix(in srgb, var(--link) 10%, transparent);
+}
+
+/* A mark (74.2): the owner's file at its own ratio, never stretched. */
+.home-links-mark img {
+  display: block;
+  width: auto;
+}
+
+.home-links-mark.is-x img {
+  height: 18px;
+}
+
+/* YouTube's file carries its own clear space as transparent padding (43×37 around a 20px icon):
+   the icon 18px tall. */
+.home-links-mark.is-youtube img {
+  height: calc(18px * 37 / 20);
+}
+
+/* The X: the black file in light, the white one in dark (74.2). */
+.home-links-mark .is-light {
+  display: contents;
+}
+
+.home-links-mark .is-dark,
+:root[data-theme="dark"] .home-links-mark .is-light {
+  display: none;
+}
+
+:root[data-theme="dark"] .home-links-mark .is-dark {
+  display: contents;
+}
+
+@container (inline-size >= 28rem) {
+  /* The country beside its owners; a 1px --hair line between the groups, across both columns. */
+  .home-links dl {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .home-links dl > div {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+
+  .home-links dl > div + div {
+    border-top: 1px solid var(--hair);
+  }
+
+  .home-links dt,
+  .home-links dl > div:first-child dt {
+    padding: 15px 12px 0 0;
+  }
+
+  .home-links-owner {
+    grid-template-columns: 7em minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .home-links-name {
+    min-height: 2.75rem;
+  }
+}
+
+@media (forced-colors: active) {
   .home-links a {
-    line-height: 1.75rem;
+    color: LinkText;
+  }
+
+  .home-links dd {
+    border-left-color: CanvasText;
   }
 }
 
 /* From 60rem of content (62.7, 71.2, 71.3): the hero side by side and two-column panels. In the
    battle row both columns end together: the row is as tall as the taller column and each column's
-   last panel takes the rest (전술 대회's slots grow, 업데이트 소식 spreads its servers apart). In
-   the bottom row 이번 달 생일 is as wide as its cards and 공식 링크 takes the rest, dropping under at
-   full width when less than 22rem is left. */
+   last panel takes the rest (전술 대회's slots grow, 업데이트 소식 spreads its servers apart). The
+   bottom row sits on the same two columns, so the panels share their edges and their 24px gaps
+   (user 2026-12-23: "해당 부분 여백 비율이 안 맞아 뒤틀려있어"); 이번 달 생일's cards wrap when
+   they do not fit. */
 @container home (inline-size >= 60rem) {
   .home-hero.is-keyArt,
   .home-hero.is-banner {
@@ -1242,6 +1454,33 @@
     flex: 1;
   }
 
+  /* The band runs down to the panel's foot, so the panel stays 300px (99). */
+  .home-pickups-now,
+  .home-pickup-group {
+    grid-template-rows: auto 1fr;
+    align-content: stretch;
+  }
+
+  .home-pickups-cue {
+    margin-bottom: -16px;
+  }
+
+  /* In the fixed panel the current group's line is one row: only the event name is cut with
+     "…" (its whole text in title, 62.7, 77); the run tag and the period keep their size. */
+  .home-pickup-group > .home-pickup-line {
+    flex-wrap: nowrap;
+  }
+
+  .home-pickup-group > .home-pickup-line > small {
+    flex: none;
+  }
+
+  /* While the band scrolls sideways (the scroller then takes the focus), the students move up 8px
+     so a classic scrollbar on the panel's foot leaves their names whole. */
+  .home-pickups-scroll[tabindex] .future-pickups {
+    padding-top: 4px;
+  }
+
   .home-pickups-cols:has(> .home-pickups-now):has(> .home-pickups-next) {
     grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
   }
@@ -1259,14 +1498,20 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  /* 전술 대회's one slot (81.2). */
+  .home-slots.is-one {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .home-battle-row:has(> .home-left):has(> .home-stack:not(:empty)) {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     align-items: stretch;
   }
 
-  /* While a 업데이트 소식 notice is open (71.6) the balance rule is waived: the right stack grows and
-     the left column keeps its own height instead of stretching its last panel to match. */
-  .home-battle-row:has(> .home-stack .home-note[open]) > .home-left {
+  /* While every 업데이트 소식 notice is closed both columns stretch to the row, the last panel of
+     each taking the rest (71.2). While one is open the left column keeps its own height at the top
+     and a band under it is allowed (71.6): only its bottom edge changes, no left panel moves (79.6). */
+  .home-battle-row:has(.home-note-toggle[aria-expanded="true"]) > .home-left {
     align-self: start;
   }
 
@@ -1278,6 +1523,17 @@
   .home-battle-row > :is(.home-left, .home-stack) > :last-child {
     display: flex;
     flex: 1 1 auto;
+    flex-direction: column;
+  }
+
+  /* The last row of the left column is 전술 대회 and 캠페인 (81.1): it stays a grid, and each panel
+     fills the row's height, the taller one setting it. */
+  .home-battle-row > .home-left > .home-tac-row {
+    display: grid;
+  }
+
+  .home-tac-row > .home-panel {
+    display: flex;
     flex-direction: column;
   }
 
@@ -1306,18 +1562,13 @@
   }
 
   .home-bottom-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: stretch;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   }
 
-  .home-bottom-row > .home-birthdays {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-
-  .home-bottom-row > .home-links {
-    flex: 1000 1 22rem;
+  /* While `GET /home` loads, 공식 링크 already sits in its loaded column, so it does not span the
+     left one and narrow when 이번 달 생일 comes. */
+  .home-bottom-row[aria-busy="true"] > .home-links {
+    grid-column: 2;
   }
 
   .home-birthdays .portraits {
@@ -1325,7 +1576,19 @@
   }
 }
 
-/* Under 90rem of content (1440): 64px birthday portraits, so the largest month stays one row. */
+/* From 35.5rem of content (two 17rem panels and the 24px gap: 81.1) 전술 대회 and 캠페인 sit side
+   by side, in one column or in the battle row's left one. 캠페인's body is then as tall as its three
+   rows whatever it holds (불러오는 중, 일정 없음, one to three rows), so the pair does not grow when
+   the answer comes. A row is two xs lines (the base 1.7 leading), 8px padding and 1px borders; 8px
+   between rows. After the 60rem block, whose dashed-box min-height it overrides. */
+@container home (inline-size >= 35.5rem) {
+  .home-tac-row > .home-campaigns > :last-child {
+    min-height: calc(3 * (2 * 1.7 * var(--size-xs) + 18px) + 2 * 8px);
+  }
+}
+
+/* Under 90rem of content (a window of about 1760px with the sidebar; 1440 is about 70rem): 64px
+   birthday portraits, so the largest month stays one row. */
 @container home (60rem <= inline-size < 90rem) {
   .home-birthdays .portrait-list {
     --portrait-width: 4rem;

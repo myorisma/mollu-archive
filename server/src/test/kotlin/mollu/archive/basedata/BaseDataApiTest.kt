@@ -6,6 +6,10 @@ import mollu.archive.account.PendingReason
 import mollu.archive.account.Provider
 import mollu.archive.account.TestAuthClock
 import mollu.archive.account.TestAuthClockConfiguration
+import mollu.archive.basedata.schaledb.EventStageArmor
+import mollu.archive.basedata.schaledb.EventStageKind
+import mollu.archive.coupon.CouponRewardItem
+import mollu.archive.event.EventStageMark
 import mollu.archive.inquiry.InquiryKind
 import mollu.archive.inquiry.InquiryStatus
 import mollu.archive.jooq.tables.references.BOSSES
@@ -14,6 +18,7 @@ import mollu.archive.jooq.tables.references.RECRUITMENT_PERIODS
 import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.jooq.tables.references.STUDENT_ALIASES
+import mollu.archive.jooq.tables.references.STUDENT_KR_RELEASE_DATES
 import mollu.archive.recruitment.AddNewStudents
 import mollu.archive.recruitment.BannerType
 import mollu.archive.recruitment.EventMatchRule
@@ -24,12 +29,14 @@ import mollu.archive.recruitment.StackScope
 import mollu.archive.recruitment.StudentKind
 import mollu.archive.recruitment.WarningCode
 import mollu.archive.report.ReportReason
+import mollu.archive.schedule.CampaignArea
 import mollu.archive.schedule.DungeonType
 import mollu.archive.schedule.EventRunType
 import mollu.archive.schedule.ForecastGroup
 import mollu.archive.schedule.ForecastState
 import mollu.archive.schedule.MainStoryHalf
 import mollu.archive.schedule.PickupRunType
+import mollu.archive.schedule.RecollectMode
 import mollu.archive.schedule.ScheduleKind
 import mollu.archive.schedule.ScheduleReason
 import mollu.archive.schedule.ScheduleRegion
@@ -52,6 +59,7 @@ import tools.jackson.databind.JsonNode
 import tools.jackson.databind.node.ObjectNode
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import kotlin.test.assertEquals
@@ -475,6 +483,52 @@ class BaseDataApiTest : BaseDataDbTest() {
         assertEquals(true to "2099-01-01", releasedOn(start))
     }
 
+    /** A stored Korean release date wins over the first pickup, else the first pickup, else none (spec 8). */
+    @Test
+    fun `a stored Korean release date wins over the first pickup banner`() {
+        dsl.execute("truncate recruitment_periods restart identity cascade")
+        val early = recruitmentPeriod("2026-01-01T02:00:00Z")
+        val late = recruitmentPeriod("2026-11-18T02:00:00Z")
+        recruitmentBanner(early, 91001, null)
+        recruitmentBanner(late, 91002, null)
+        recruitmentBanner(early, 91004, null)
+        // Later than 91001's pickup, earlier than 91002's; 91003 has no pickup; 91004 has no row.
+        krReleaseDate(91001, "2026-06-01")
+        krReleaseDate(91002, "2025-03-01")
+        krReleaseDate(91003, "2024-05-05")
+
+        val body = getJson("/api/v1/students")
+        assertEquals(true, body.get("anyReleasedOn").booleanValue())
+        val students = body.get("students").values().associateBy { it.get("id").asInt() }
+        assertEquals("2026-06-01", students.getValue(91001).get("releasedOn").stringValue())
+        assertEquals("2025-03-01", students.getValue(91002).get("releasedOn").stringValue())
+        assertEquals("2024-05-05", students.getValue(91003).get("releasedOn").stringValue())
+        assertEquals("2026-01-01", students.getValue(91004).get("releasedOn").stringValue())
+        // The detail carries the same item, unwrapped.
+        assertEquals("2025-03-01", getJson("/api/v1/students/91002").get("releasedOn").stringValue())
+    }
+
+    @Test
+    fun `stored Korean release dates alone make anyReleasedOn true`() {
+        dsl.execute("truncate recruitment_periods restart identity cascade")
+        krReleaseDate(91003, "2024-05-05")
+
+        val body = getJson("/api/v1/students")
+        assertEquals(true, body.get("anyReleasedOn").booleanValue())
+    }
+
+    private fun krReleaseDate(
+        student: Int,
+        day: String,
+    ) {
+        dsl
+            .insertInto(STUDENT_KR_RELEASE_DATES)
+            .set(STUDENT_KR_RELEASE_DATES.STUDENT_ID, student)
+            .set(STUDENT_KR_RELEASE_DATES.RELEASED_ON, LocalDate.parse(day))
+            .set(STUDENT_KR_RELEASE_DATES.SOURCE_URL, "https://example.com/notice/$student")
+            .execute()
+    }
+
     private fun recruitmentPeriod(start: String): Long {
         val startsAt = OffsetDateTime.parse(start)
         return dsl
@@ -528,8 +582,16 @@ class BaseDataApiTest : BaseDataDbTest() {
         assertEquals(true, alpha.get("supportsGrandAssault").asBoolean())
         assertEquals("explosion", alpha.get("attackType").stringValue())
         assertEquals("pierce", alpha.get("attackTypeInsane").stringValue())
+        assertEquals(
+            listOf(180, 180, 180, 180, 240, 240, 270, 270),
+            alpha.get("battleSeconds").values().map { it.asInt() },
+        )
 
         val bravo = bosses.getValue("bravo")
+        assertEquals(0, bravo.get("battleSeconds").size(), "no BattleDuration is an empty list")
+        // No skill name, skill text or profile (spec 11.1; design standard 88.5).
+        val raw = getJson("/api/v1/bosses").toString()
+        listOf("가짜 스킬", "가짜 설명", "가짜 보스 소개").forEach { assertTrue(it !in raw, it) }
         assertEquals("elastic", bravo.get("armorType").stringValue())
         assertEquals("torment", bravo.get("maxDifficultyJp").stringValue())
         assertTrue(bravo.get("maxDifficultyGlobal").isNull, "not released in global")
@@ -829,6 +891,8 @@ class BaseDataApiTest : BaseDataDbTest() {
                     ScheduleRegion.entries,
                     EventRunType.entries,
                     PickupRunType.entries,
+                    // A 리콜렉트·앙코르 run's mode (plan 4.8).
+                    RecollectMode.entries,
                     DungeonType.entries,
                     // The pickup band's kind (design standard 43.5 item 6).
                     RecruitKind.entries,
@@ -836,8 +900,12 @@ class BaseDataApiTest : BaseDataDbTest() {
                     BossAttackType.entries,
                     // A main story chapter's half (spec 6.2 v1.219).
                     MainStoryHalf.entries,
+                    // A campaign entry's areas (spec 6.2 v1.283).
+                    CampaignArea.entries,
                 ).map { entries -> entries.map { it.code } } +
                 listOf(ScheduleReason.entries.map { it.code }) +
+                // 쿠폰's reward kinds (design standard 89.7).
+                listOf(CouponRewardItem.entries.map { it.code }) +
                 // The report reasons (spec 11.4).
                 listOf(ReportReason.entries.map { it.code }) +
                 // 내 모집 기록 (spec 8, Step 11i).
@@ -863,6 +931,10 @@ class BaseDataApiTest : BaseDataDbTest() {
                     TerrainAptitude.entries,
                     SkillKind.entries,
                     GiftGrade.entries,
+                    // 이벤트 스테이지 (spec 7).
+                    EventStageKind.entries,
+                    EventStageArmor.entries,
+                    EventStageMark.entries,
                 ).map { entries -> entries.map { it.code } }
         val enums = enums(document)
         assertTrue(enums.isNotEmpty())
@@ -976,6 +1048,7 @@ class BaseDataApiTest : BaseDataDbTest() {
                 "schoolEmblemUrl",
                 "club",
                 "clubName",
+                "familyName",
                 "profile",
                 "alts",
                 "stats",

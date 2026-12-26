@@ -26,6 +26,7 @@ import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.put
+import tools.jackson.databind.json.JsonMapper
 import java.time.OffsetDateTime
 import kotlin.test.assertEquals
 
@@ -192,7 +193,8 @@ class RecruitmentApiTest : TacticDbTest() {
             jsonPath("$.stats.records") { value(2) }
             jsonPath("$.stats.general.pulls") { value(115) }
             jsonPath("$.stats.general.pickups") { value(1) }
-            jsonPath("$.stats.gemsSpent") { value(115 * 120) }
+            // The mileage ticket at 70 covered November's pulls 71–80 (old-rule plan 5.3).
+            jsonPath("$.stats.gemsSpent") { value(105 * 120) }
             jsonPath("$.stats.halfSuccesses") { value(1) }
         }
 
@@ -340,7 +342,10 @@ class RecruitmentApiTest : TacticDbTest() {
                     "invalidStudents",
                 """{"gemPulls": 1, "students": [{"studentId": $STRIKER_9001}, {"studentId": $STRIKER_9001}]}""" to
                     "invalidStudents",
-                """{"gemPulls": 1, "manualHalfFailures": 100}""" to "invalidHalfFailures",
+                """{"gemPulls": 1, "studentsUnnamed": true, "star3Count": 0, "manualHalfFailures": 100}""" to
+                    "invalidHalfFailures",
+                // A named record counts its own 반천장 실패 (design standard 94.3).
+                """{"gemPulls": 1, "manualHalfFailures": 0}""" to "invalidHalfFailures",
                 """{"gemPulls": 1, "memo": "${"가".repeat(501)}"}""" to "invalidMemo",
             )
         for ((body, code) in cases) save(november, body).andExpect { problem(400, code) }
@@ -534,11 +539,11 @@ class RecruitmentApiTest : TacticDbTest() {
     private fun record(bannerId: Long) = mockMvc.get("/api/v1/me/recruitment/records/$bannerId") { cookie(member) }
 
     @Test
-    fun `sending back the computed tag and count keeps the record auto`() {
-        // c = 100: the rule's tag is half and its count 0. The form sends them back unchanged.
+    fun `sending back the computed tag keeps the record auto`() {
+        // c = 100: the rule's tag is half. The form sends it back unchanged.
         save(
             november,
-            """{"gemPulls": 100, "endStack": 0, "manualHalfFailures": 0,
+            """{"gemPulls": 100, "endStack": 0,
                "students": [{"studentId": $STRIKER_9001, "pityTag": "half"}]}""",
         ).andExpect {
             status { isOk() }
@@ -550,17 +555,93 @@ class RecruitmentApiTest : TacticDbTest() {
     }
 
     @Test
-    fun `a 반천장 실패 count of the member's own alone makes the record manual`() {
+    fun `a manual record with named students counts its 반천장 실패 from its own tags`() {
+        // c = 200 from 0: the rule says 천장 with one failure. The member says 반천장: no failure.
         save(
             november,
-            """{"gemPulls": 100, "endStack": 0, "manualHalfFailures": 1,
-               "students": [{"studentId": $STRIKER_9001}]}""",
+            """{"gemPulls": 250, "endStack": 50,
+               "students": [{"studentId": $STRIKER_9001, "pityTag": "half"}]}""",
         ).andExpect {
             jsonPath("$.record.manualReason") { value("ownChoice") }
+            jsonPath("$.record.halfFailures") { value(0) }
+            jsonPath("$.record.derivedHalfFailures") { value(1) }
+        }
+        // c = 50: the rule says 그냥 나옴. The member says 천장: one failure, and none other ★3 to fail it.
+        save(
+            november,
+            """{"gemPulls": 50, "endStack": 0,
+               "students": [{"studentId": $STRIKER_9001, "pityTag": "ceiling"}]}""",
+        ).andExpect {
             jsonPath("$.record.halfFailures") { value(1) }
             jsonPath("$.record.derivedHalfFailures") { value(0) }
+            jsonPath("$.record.warnings[0].code") { value("halfFailureWithoutOther") }
+            jsonPath("$.record.warnings[0].value") { value(1) }
+        }
+        // With the students unnamed the count is still typed.
+        save(november, """{"gemPulls": 10, "studentsUnnamed": true, "star3Count": 1, "manualHalfFailures": 1}""")
+            .andExpect {
+                status { isOk() }
+                jsonPath("$.record.halfFailures") { value(1) }
+            }
+    }
+
+    // The "saved" vectors, which the form's own test (web recruitmentLive.test.ts) checks too: the tags
+    // the form sends for a manual record with named students give the count its line shows (94.3).
+    @Test
+    fun `a manual record with named students counts what the form counts, from the tags it sends`() {
+        setting(false).andExpect { status { isOk() } }
+        val text =
+            checkNotNull(javaClass.getResource("/recruitment/pity-vectors.json")) {
+                "The test vectors are missing."
+            }.readText()
+        val cases =
+            JsonMapper
+                .builder()
+                .build()
+                .readTree(text)["saved"]
+                .values()
+        for (case in cases) {
+            val students =
+                case["sent"].values().joinToString(",") { tag ->
+                    val sent = if (tag.isNull) "null" else "\"${tag.stringValue()}\""
+                    """{"studentId": $STRIKER_9001, "pityTag": $sent}"""
+                }
+            val body =
+                """{"gemPulls": ${case["n"].intValue()}, "startStack": ${case["s"].intValue()},
+                   "endStack": ${case["e"].intValue()}, "students": [$students]}"""
+            save(november, body).andExpect {
+                status { isOk() }
+                jsonPath("$.record.manualReason") { value("settingOff") }
+                jsonPath("$.record.halfFailures") { value(case["expect"].intValue()) }
+            }
+        }
+    }
+
+    // A pin, then the first copy out and a copy in: the form shows the first copy's 반천장 and the rule's
+    // 그냥 나옴 on the new one, and sends both. The saved count is the count of those tags, as the form's
+    // line, not of the pin's frozen tags by place (review r2 n1).
+    @Test
+    fun `a pinned record re-saved with the tags the form shows counts those tags`() {
+        fun body(
+            first: String,
+            second: String,
+        ) = """{"gemPulls": 40, "startStack": 10, "endStack": 0, "ownChoice": true,
+               "students": [{"studentId": $STRIKER_9001, "pityTag": "$first"},
+                            {"studentId": $STRIKER_9001, "pityTag": "$second"}]}"""
+        save(november, body("ceiling", "half")).andExpect {
+            status { isOk() }
+            jsonPath("$.record.manualReason") { value("ownChoice") }
+            jsonPath("$.record.halfFailures") {
+                value(RecruitmentPity.countedHalfFailures(10, 40, 0, listOf(PityTag.CEILING, PityTag.HALF)))
+            }
+        }
+        save(november, body("half", "natural")).andExpect {
+            status { isOk() }
             jsonPath("$.record.students[0].pityTag") { value("half") }
-            jsonPath("$.record.students[0].tagSource") { value("auto") }
+            jsonPath("$.record.students[1].pityTag") { value("natural") }
+            jsonPath("$.record.halfFailures") {
+                value(RecruitmentPity.countedHalfFailures(10, 40, 0, listOf(PityTag.HALF, PityTag.NATURAL)))
+            }
         }
     }
 
@@ -634,10 +715,10 @@ class RecruitmentApiTest : TacticDbTest() {
     fun `a 직접 고르기 pin keeps its tags when an earlier record changes, until the setting is turned back on`() {
         val october = banner(period("2026-11-11T02:00:00Z", "2026-11-18T02:00:00Z"), "pickup", "regular", STRIKER_10001)
         save(october, """{"gemPulls": 10, "endStack": 0}""")
-        // c = 100 from the prefill 0: the rule says half. The member pins it and sets their own count.
+        // c = 100 from the prefill 0: the rule says half, and the member pins it.
         save(
             november,
-            """{"gemPulls": 100, "endStack": 0, "manualHalfFailures": 2, "ownChoice": true,
+            """{"gemPulls": 100, "endStack": 0, "ownChoice": true,
                "students": [{"studentId": $STRIKER_9001, "pityTag": "half"}]}""",
         ).andExpect { jsonPath("$.record.students[0].pityTag") { value("half") } }
         // The earlier record now ends at 30, so the rule would say natural (c = 130).
@@ -646,17 +727,18 @@ class RecruitmentApiTest : TacticDbTest() {
             jsonPath("$.record.startStack") { value(30) }
             jsonPath("$.record.students[0].pityTag") { value("half") }
             jsonPath("$.record.students[0].tagSource") { value("auto") }
-            jsonPath("$.record.halfFailures") { value(2) }
+            // Counted from the pinned 반천장 (design standard 94.3).
+            jsonPath("$.record.halfFailures") { value(0) }
         }
         setting(false)
         setting(true)
-        // The tag the member left is recomputed; the count they changed stays theirs.
+        // The tag the member left is recomputed, and the record is the rule's again.
         record(november).andExpect {
             jsonPath("$.record.ownChoice") { value(false) }
             jsonPath("$.record.students[0].pityTag") { value("natural") }
-            jsonPath("$.record.halfFailures") { value(2) }
+            jsonPath("$.record.halfFailures") { value(1) }
             jsonPath("$.record.derivedHalfFailures") { value(1) }
-            jsonPath("$.record.manualReason") { value("ownChoice") }
+            jsonPath("$.record.manualReason") { value(null) }
         }
     }
 

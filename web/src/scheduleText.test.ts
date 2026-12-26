@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { ScheduleEntry, ScheduleNames } from './api';
-import { entryText, errorLine, periodText, placeOf, timeText } from './scheduleText';
+import {
+  COUPON_REASON_MESSAGES,
+  entryText,
+  errorLine,
+  periodText,
+  placeOf,
+  timeText,
+} from './scheduleText';
 
 const NAMES: ScheduleNames = {
   students: [{ id: 10001, name: '시로코' }],
@@ -23,6 +30,7 @@ describe('placeOf', () => {
     ['/entries/0', '항목 1'],
     ['/entries/2/studentIds/1', '항목 3 · studentIds[1]'],
     ['/entries/4/eventBound', '항목 5 · eventBound'],
+    ['/coupons/0/rewards/1/amount', '쿠폰 1 · rewards[1].amount'],
   ])('%j reads as %s', (path, words) => {
     expect(placeOf(path)).toBe(words);
   });
@@ -39,6 +47,12 @@ describe('errorLine', () => {
     expect(errorLine({ reason: 'unknownPicture', path: '/entries/0/pictureKey' })).toBe(
       '항목 1 · pictureKey: 올라간 장 그림이 아닙니다(예전 권 그림 포함). 초안에서 pictureKey 줄을 지우고 미리보기한 뒤 그림을 다시 골라 주세요.',
     );
+  });
+
+  it('says a coupon address only needs https, with no region', () => {
+    expect(
+      errorLine({ reason: 'invalidSourceUrl', path: '/sourceUrl' }, COUPON_REASON_MESSAGES),
+    ).toBe('sourceUrl: 공지 주소는 https://로 시작해야 합니다.');
   });
 
   it('names the armor as 방어 타입', () => {
@@ -167,7 +181,31 @@ describe('entryText', () => {
       },
       '시로코, 학생 99999 · 복각 · 이벤트와 같이',
     ],
+    [
+      {
+        kind: 'recollect',
+        startsAt: START,
+        endsAt: END,
+        mode: 'encore',
+        studentIds: [99999, 10001],
+      },
+      '앙코르 · 학생 99999, 시로코',
+    ],
     [{ kind: 'other', startsAt: START, endsAt: END, label: '출석 이벤트' }, '출석 이벤트'],
+    [
+      {
+        kind: 'campaign',
+        startsAt: START,
+        endsAt: END,
+        areas: ['bounty', 'scrimmage'],
+        multiplier: 3,
+      },
+      '현상수배 / 학원교류회 · 3배',
+    ],
+    [
+      { kind: 'campaign', startsAt: START, endsAt: END, areas: ['mission_normal'], multiplier: 2 },
+      '임무(Normal) · 2배',
+    ],
   ])('%j', (entry, words) => {
     expect(entryText(entry, NAMES)).toBe(words);
   });

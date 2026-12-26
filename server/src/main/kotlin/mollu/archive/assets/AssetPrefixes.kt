@@ -60,6 +60,13 @@ object AssetPrefixes {
     const val UI_GIFT_GRADE = "ui/gift-grade/"
 
     /**
+     * The 모집 기록 form's 스택 help pictures (spec 11.1 "Exception: the 스택 help picture", design
+     * standard 94.2): four PNGs at fixed keys, with no row; `GET /icons` names them and the screen
+     * draws its own gauge when one is missing or the prefix is taken down. The server only reads it.
+     */
+    const val UI_STACK_HELP = "ui/stack-help/"
+
+    /**
      * The official X and YouTube marks of the home's 공식 링크 (spec 11.1, design standard 74): the
      * owners' files (PNG, and the X logo's SVG), unmodified, uploaded and filled as the UI sprites ([ClassImageUpload] with the
      * brand kind); the server role may only read and list it. Its own prefix, so that a takedown of
@@ -118,8 +125,8 @@ object AssetPrefixes {
 
     /**
      * The home's event key art (spec 11.1 v1.207), one per SchaleDB event ID: the picture of the
-     * event's official Korean notice, scaled to 1600px wide and encoded as WebP by the upload as
-     * [EVENT_MAIN]. Written only by the upload a person runs ([EventPictureUpload]); the server role
+     * event's official Korean notice, scaled to at most 1600px wide and encoded as WebP by the upload
+     * as [EVENT_MAIN]. Written only by the upload a person runs ([EventPictureUpload]); the server role
      * may only read and list it.
      */
     const val EVENT_KEY_ART = "events/key-art/"
@@ -172,6 +179,13 @@ object AssetPrefixes {
     const val USER_CARD_PICTURES = "user/card-pictures/"
 
     /**
+     * The 쿠폰 pictures (spec 11.1 "쿠폰 pictures"): each coupon notice's coupon picture, as a WebP at
+     * most 1600px wide, keyed by the source file's hash. Written only by the upload a person runs
+     * ([CouponPictureUpload]); the coupon draft names the key, so the server only reads it.
+     */
+    const val COUPON_PICTURE = "coupons/picture/"
+
+    /**
      * Allowed types per prefix: the student pictures are WebP, the UI pictures (step 11d) and
      * the boss pictures (step 11e, spec 11.1) and the 미래시 event pictures PNG, the 준비 중 clip MP4.
      * No HTML. SVG only under brand/, for the owner's X logo: the guard is its SHA-256 pin (no other
@@ -190,6 +204,7 @@ object AssetPrefixes {
             UI_COMING_SOON to setOf("video/mp4"),
             UI_GACHA to setOf("image/png"),
             UI_GIFT_GRADE to setOf("image/png"),
+            UI_STACK_HELP to setOf("image/png"),
             // The X logo for the dark theme is the owner's SVG (spec 11.1); served only through <img>,
             // with the CDN's CSP that runs nothing, and checked by the upload (SvgCheck).
             BRAND to setOf("image/png", "image/svg+xml"),
@@ -215,6 +230,7 @@ object AssetPrefixes {
             ITEM_GEAR to setOf("image/png"),
             ITEM_GIFT to setOf("image/png"),
             USER_CARD_PICTURES to setOf("image/webp", "image/jpeg"),
+            COUPON_PICTURE to setOf("image/webp"),
         )
 
     /** The writable prefix [key] falls under, or null. */

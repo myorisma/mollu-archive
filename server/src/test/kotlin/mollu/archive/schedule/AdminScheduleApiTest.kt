@@ -274,6 +274,69 @@ class AdminScheduleApiTest : TacticDbTest() {
     }
 
     /**
+     * Spec 4.1 "전술 대회 terrain": an optional terrain, one of the three, that agrees with the map
+     * key's prefix when both are given; stored only when given.
+     */
+    @Test
+    fun `a tactical challenge entry takes an optional terrain that agrees with its map key`() {
+        assertEquals(
+            listOf("invalidValue /entries/0/terrain"),
+            refusals(
+                save(
+                    draft(
+                        KR_URL,
+                        entries =
+                            listOf(
+                                """{"kind":"tactical_challenge","startsAt":"$START","season":3,"mapKey":null,"terrain":"sky"}""",
+                            ),
+                    ),
+                ),
+            ),
+        )
+        assertEquals(
+            listOf("invalidValue /entries/0/terrain"),
+            refusals(
+                save(
+                    draft(
+                        KR_URL,
+                        entries =
+                            listOf(
+                                """{"kind":"tactical_challenge","startsAt":"$START","season":3,""" +
+                                    """"mapKey":"Street_02","terrain":"indoor"}""",
+                            ),
+                    ),
+                ),
+            ),
+        )
+        val good =
+            listOf(
+                """{"kind":"tactical_challenge","startsAt":"$START","season":3,"mapKey":null,"terrain":"outdoor"}""",
+                """{"kind":"tactical_challenge","startsAt":"$START","season":4,"mapKey":"Street_02","terrain":"street"}""",
+                """{"kind":"tactical_challenge","startsAt":"$START","season":5,"mapKey":null}""",
+            )
+        val answer = body(preview(draft(KR_URL, entries = good)).andExpect { status { isOk() } }.andReturn().response)
+        assertEquals(
+            listOf("outdoor", "street", "null"),
+            answer["notice"]["entries"].items().map { entry ->
+                entry["terrain"]?.takeUnless { it.isNull }?.asString() ?: "null"
+            },
+        )
+        save(draft(KR_URL, entries = good)).andExpect { status { isOk() } }
+        assertEquals(
+            listOf(
+                """{"mapKey": null, "season": 3, "terrain": "outdoor"}""",
+                """{"mapKey": "Street_02", "season": 4, "terrain": "street"}""",
+                """{"mapKey": null, "season": 5}""",
+            ),
+            dsl
+                .select(SCHEDULE_ENTRIES.DETAILS)
+                .from(SCHEDULE_ENTRIES)
+                .orderBy(SCHEDULE_ENTRIES.ID)
+                .fetch { it.value1()!!.data() },
+        )
+    }
+
+    /**
      * Plan 2026-12-22-tactical-challenge-jp-forecast 3.1, 3.3: a season may have no end; a Japanese
      * season may carry an anchor, exactly one of an event and a pickup's students; a Korean one may not.
      */
@@ -369,6 +432,165 @@ class AdminScheduleApiTest : TacticDbTest() {
                 .select(SCHEDULE_ENTRIES.KIND, SCHEDULE_ENTRIES.DETAILS)
                 .from(SCHEDULE_ENTRIES)
                 .fetch { it.value1()!! to it.value2()!!.data() },
+        )
+    }
+
+    /** Spec 4.1 v1.283: a campaign row is entered, re-entered and deleted as its notice. */
+    @Test
+    fun `a campaign is saved, replaced and deleted with its notice`() {
+        fun campaign(
+            areas: String,
+            multiplier: Int,
+            start: String = "2026-12-22T04:00+09:00",
+            end: String = "2026-12-29T03:59+09:00",
+        ) = """{"kind":"campaign","startsAt":"$start","endsAt":"$end","areas":[$areas],"multiplier":$multiplier}"""
+
+        fun stored() =
+            dsl
+                .select(SCHEDULE_ENTRIES.KIND, SCHEDULE_ENTRIES.DETAILS)
+                .from(SCHEDULE_ENTRIES)
+                .orderBy(SCHEDULE_ENTRIES.STARTS_AT)
+                .fetch { it.value1()!! to it.value2()!!.data() }
+
+        save(draft(KR_URL, entries = listOf(campaign(""""bounty","scrimmage"""", 3))))
+            .andExpect { status { isOk() } }
+        assertEquals(listOf("campaign" to """{"areas": ["bounty", "scrimmage"], "multiplier": 3}"""), stored())
+        val listed =
+            body(
+                mockMvc
+                    .get(SCHEDULE) { with(admin()) }
+                    .andExpect { status { isOk() } }
+                    .andReturn()
+                    .response,
+            )
+        val entry = listed["notices"][0]["entries"][0]
+        assertEquals(listOf("bounty", "scrimmage"), entry["areas"].items().map { it.asString() })
+        assertEquals(3, entry["multiplier"].asInt())
+        assertEquals("2026-12-29T03:59+09:00", entry["endsAt"].asString())
+
+        // Saving the notice again replaces its rows: one period becomes two.
+        save(
+            draft(
+                KR_URL,
+                entries =
+                    listOf(
+                        campaign(""""account_exp"""", 2, "2026-12-26T04:00+09:00", "2026-12-28T03:59+09:00"),
+                        campaign(""""mission_hard"""", 2),
+                    ),
+            ),
+        ).andExpect { status { isOk() } }
+        assertEquals(
+            listOf(
+                "campaign" to """{"areas": ["mission_hard"], "multiplier": 2}""",
+                "campaign" to """{"areas": ["account_exp"], "multiplier": 2}""",
+            ),
+            stored(),
+        )
+
+        mockMvc
+            .delete(SCHEDULE) {
+                with(admin())
+                with(mockMvc.withCsrf())
+                param("sourceUrl", KR_URL)
+            }.andExpect { status { isNoContent() } }
+        assertEquals(0, dsl.fetchCount(SCHEDULE_ENTRIES))
+    }
+
+    @Test
+    fun `a campaign is refused without areas, with a repeat, a multiplier out of range, no end or from Japan`() {
+        val entries =
+            listOf(
+                """{"kind":"campaign","startsAt":"$START","endsAt":"$END","areas":[],"multiplier":2}""",
+                """{"kind":"campaign","startsAt":"$START","endsAt":"$END","areas":["bounty","commission","bounty"],""" +
+                    """"multiplier":2}""",
+                """{"kind":"campaign","startsAt":"$START","endsAt":"$END","areas":["schedule"],"multiplier":1}""",
+                """{"kind":"campaign","startsAt":"$START","endsAt":"$END","areas":["schedule"],"multiplier":10}""",
+                """{"kind":"campaign","startsAt":"$START","endsAt":null,"areas":["schedule"],"multiplier":2}""",
+            )
+        assertEquals(
+            listOf(
+                "invalidValue /entries/0/areas",
+                "duplicateId /entries/1/areas/2",
+                "numberOutOfRange /entries/2/multiplier",
+                "numberOutOfRange /entries/3/multiplier",
+                "endRequired /entries/4/endsAt",
+            ),
+            refusals(preview(draft(KR_URL, entries = entries))),
+        )
+        val bounty = """{"kind":"campaign","startsAt":"$START","endsAt":"$END","areas":["bounty"],"multiplier":2}"""
+        assertEquals(
+            listOf("kindNotForRegion /entries/0/kind"),
+            refusals(save(draft(JP_URL, region = "\"jp\"", entries = listOf(bounty)))),
+        )
+        assertEquals(
+            listOf("invalidValue /entries/0/areas/0"),
+            refusals(preview(draft(KR_URL, entries = listOf(bounty.replace("bounty", "raid"))))),
+        )
+        assertEquals(0, dsl.fetchCount(SCHEDULE_ENTRIES))
+    }
+
+    /** Plan 4.8: a 리콜렉트 or 앙코르 run, from a Korean or a Japanese notice, with its candidates. */
+    @Test
+    fun `a recollect run is saved from Korean and Japanese notices with its candidates in order`() {
+        fun run(
+            mode: String,
+            students: String,
+            end: String? = "\"$END\"",
+        ) = """{"kind":"recollect","startsAt":"$START","endsAt":$end,"mode":"$mode","studentIds":[$students]}"""
+
+        val answer =
+            body(
+                preview(draft(KR_URL, entries = listOf(run("recollect", "20001,10001"))))
+                    .andExpect { status { isOk() } }
+                    .andReturn()
+                    .response,
+            )
+        val entry = answer["notice"]["entries"][0]
+        assertEquals("recollect", entry["mode"].asString())
+        assertEquals(listOf(20001, 10001), entry["studentIds"].items().map { it.asInt() })
+        assertEquals(
+            setOf("학생10001", "학생20001"),
+            answer["names"]["students"].items().map { it["name"].asString() }.toSet(),
+        )
+
+        save(draft(KR_URL, entries = listOf(run("recollect", "20001,10001")))).andExpect { status { isOk() } }
+        save(draft(JP_URL, region = "\"jp\"", entries = listOf(run("encore", "10001")))).andExpect { status { isOk() } }
+        assertEquals(
+            listOf(
+                Triple("kr", "recollect", """{"mode": "recollect", "studentIds": [20001, 10001]}"""),
+                Triple("jp", "recollect", """{"mode": "encore", "studentIds": [10001]}"""),
+            ),
+            dsl
+                .select(SCHEDULE_ENTRIES.REGION, SCHEDULE_ENTRIES.KIND, SCHEDULE_ENTRIES.DETAILS)
+                .from(SCHEDULE_ENTRIES)
+                .orderBy(SCHEDULE_ENTRIES.REGION.desc())
+                .fetch { Triple(it.value1()!!, it.value2()!!, it.value3()!!.data()) },
+        )
+
+        assertEquals(
+            listOf(
+                "endRequired /entries/0/endsAt",
+                "invalidValue /entries/1/studentIds",
+                "duplicateId /entries/2/studentIds/1",
+                "unknownStudent /entries/2/studentIds/2",
+            ),
+            refusals(
+                preview(
+                    draft(
+                        KR_URL,
+                        entries =
+                            listOf(
+                                run("recollect", "10001", end = "null"),
+                                run("encore", ""),
+                                run("encore", "10001,10001,999"),
+                            ),
+                    ),
+                ),
+            ),
+        )
+        assertEquals(
+            listOf("invalidValue /entries/0/mode"),
+            refusals(preview(draft(KR_URL, entries = listOf(run("archive", "10001"))))),
         )
     }
 

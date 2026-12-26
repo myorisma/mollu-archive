@@ -1,6 +1,13 @@
 import type { ArmorType, Home, ScheduleEntry, ScheduleKind } from './api';
 import { dayLabel, kindTone, seoulYear } from './forecast';
-import { DRILL_NAMES, KIND_LABELS, TERRAIN_LABELS } from './labels';
+import {
+  ARMOR_TYPE_LABELS,
+  CAMPAIGN_AREA_LABELS,
+  DRILL_NAMES,
+  KIND_LABELS,
+  RECOLLECT_MODE_LABELS,
+  TERRAIN_LABELS,
+} from './labels';
 import { mainStoryLabel } from './scheduleText';
 
 // 업데이트 소식's Korean notice opened into its items (direction.md 71.6; home update news plan
@@ -21,7 +28,9 @@ const KIND_ORDER: readonly ScheduleKind[] = [
   'grand_assault',
   'multi_floor_raid',
   'pickup',
+  'recollect',
   'tactical_challenge',
+  'campaign',
   'other',
 ];
 
@@ -40,7 +49,7 @@ export type NoteRow = {
   name: string | null;
   /** The quiet line under the name: the chapter title, or the terrain and armour. */
   sub: string | null;
-  /** A pickup's students, in the notice's order, each with its face address or null. */
+  /** A pickup's students or a 리콜렉트·앙코르 run's candidates, in the notice's order, each with its face address or null. */
   students: { id: number; name: string; imageUrl: string | null }[];
 };
 
@@ -78,17 +87,9 @@ function maintenanceText(entry: ScheduleEntry, year: number): string {
   return `${start} ~ ${end}`;
 }
 
-/** The armour as the mock writes it (71.6): "경장갑", "특수장갑". */
-const ARMOUR_WORDS: Record<ArmorType, string> = {
-  light: '경장갑',
-  heavy: '중장갑',
-  special: '특수장갑',
-  elastic: '탄력장갑',
-  composite: '복합장갑',
-};
-
+/** The armour in the site-wide short words (direction.md 51.2c): "경장", "특수". */
 function armour(types: readonly ArmorType[]): string[] {
-  return types.map((type) => ARMOUR_WORDS[type]);
+  return types.map((type) => ARMOR_TYPE_LABELS[type]);
 }
 
 function row(entry: ScheduleEntry, item: UpdateNewsItem, index: number, year: number): NoteRow {
@@ -105,6 +106,12 @@ function row(entry: ScheduleEntry, item: UpdateNewsItem, index: number, year: nu
     students: [] as NoteRow['students'],
   };
   const boss = (key: string) => names.bosses.find((each) => each.key === key)?.name ?? key;
+  const students = (ids: readonly number[]) =>
+    ids.map((id) => ({
+      id,
+      name: names.students.find((each) => each.id === id)?.name ?? `학생 ${id}`,
+      imageUrl: item.faces.find((each) => each.id === id)?.imageUrl ?? null,
+    }));
   switch (entry.kind) {
     case 'event': {
       const name = names.events.find((each) => each.id === entry.eventId)?.name?.trim();
@@ -146,16 +153,24 @@ function row(entry: ScheduleEntry, item: UpdateNewsItem, index: number, year: nu
       return {
         ...base,
         run: entry.runType === 'rerun' ? '복각' : '신규',
-        students: entry.studentIds.map((id) => ({
-          id,
-          name: names.students.find((each) => each.id === id)?.name ?? `학생 ${id}`,
-          imageUrl: item.faces.find((each) => each.id === id)?.imageUrl ?? null,
-        })),
+        students: students(entry.studentIds),
+      };
+    case 'recollect':
+      return {
+        ...base,
+        name: RECOLLECT_MODE_LABELS[entry.mode],
+        students: students(entry.studentIds),
       };
     case 'tactical_challenge':
       return { ...base, name: `시즌 ${entry.season}` };
     case 'other':
       return { ...base, name: entry.label };
+    case 'campaign':
+      return {
+        ...base,
+        name: entry.areas.map((area) => CAMPAIGN_AREA_LABELS[area]).join(' / '),
+        sub: `${entry.multiplier}배`,
+      };
     case 'maintenance':
       return base;
   }
@@ -206,17 +221,4 @@ export function noteBody(item: UpdateNewsItem, now: Date): NoteBody {
         ),
       })),
   };
-}
-
-/**
- * The notice open by default (71.6): the newest Korean notice with items, until the last start
- * among its items has passed; else none (-1). Not remembered.
- */
-export function openNoteIndex(notices: readonly UpdateNewsItem[], now: Date): number {
-  const index = notices.findIndex((notice) => notice.entries.length > 0);
-  if (index < 0) return -1;
-  const last = Math.max(
-    ...notices[index].entries.map((entry) => new Date(entry.startsAt).getTime()),
-  );
-  return now.getTime() < last ? index : -1;
 }

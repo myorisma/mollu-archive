@@ -331,7 +331,8 @@ class RecruitmentPityTest {
         val manual = RecruitmentBook(all, listOf(own), true).evaluate()[0]
         assertEquals(ManualReason.OWN_CHOICE, manual.manualReason)
         assertEquals(EvaluatedEntry(pickup, StudentKind.PICKUP, natural, PitySource.MANUAL), manual.entries[0])
-        assertEquals(1, manual.halfFailures)
+        // A count saved before design standard 94.3 is recounted from the tags: 그냥 나옴 at c = 100 fails nothing.
+        assertEquals(0, manual.halfFailures)
         assertEquals(0, manual.derivedHalfFailures)
 
         val back =

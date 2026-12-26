@@ -42,6 +42,11 @@ class RecruitmentEventProposalTest : TacticDbTest() {
             "insert into game_events (event_id, run_type, jp_starts_at, jp_ends_at, name, created_at, updated_at) " +
                 "values (805, 'first', '2026-11-18T02:00:00Z', '2026-12-02T02:00:00Z', '일본만', now(), now())",
         )
+        // A Korean run with no end yet (the import stores SchaleDB's "no end" as null).
+        dsl.execute(
+            "insert into game_events (event_id, run_type, global_starts_at, name, created_at, updated_at) " +
+                "values (806, 'first', '2027-01-06T11:00+09:00', '끝 없음', now(), now())",
+        )
     }
 
     private fun event(
@@ -72,25 +77,85 @@ class RecruitmentEventProposalTest : TacticDbTest() {
 
     @Test
     fun `a new banner on a change day gets the run that starts that day`() {
+        // The first run ends that morning and does not hold the day.
         get("2026-11-18T11:00+09:00").andExpect {
             status { isOk() }
             jsonPath("$.eventId") { value(10790) }
-            jsonPath("$.rule") { value("sameDayStart") }
-            jsonPath("$.endedBeforeStart") { value(false) }
-            jsonPath("$.candidates.length()") { value(2) }
-            jsonPath("$.candidates[0].eventId") { value(801) }
-            jsonPath("$.candidates[1].name") { value("시험 복각") }
+            jsonPath("$.rule") { value("one") }
+            jsonPath("$.candidates.length()") { value(1) }
+            jsonPath("$.candidates[0].name") { value("시험 복각") }
         }
     }
 
     @Test
-    fun `a run that ended that morning is proposed with the sign that it ended before the banner`() {
-        // The rerun ends 12-02 10:59 and nothing starts that day: the day rule still proposes it.
+    fun `a run that ends on the banner's start day is not proposed`() {
+        // The rerun ends 12-02 10:59 and nothing starts that day.
         get("2026-12-02T11:00+09:00").andExpect {
             status { isOk() }
-            jsonPath("$.eventId") { value(10790) }
+            jsonPath("$.eventId") { doesNotExist() }
+            jsonPath("$.rule") { value("none") }
+            jsonPath("$.candidates.length()") { value(0) }
+        }
+    }
+
+    @Test
+    fun `a run with no end holds the days within two weeks of its start`() {
+        get("2027-01-09T11:00+09:00").andExpect {
+            status { isOk() }
+            jsonPath("$.eventId") { value(806) }
             jsonPath("$.rule") { value("one") }
-            jsonPath("$.endedBeforeStart") { value(true) }
+            jsonPath("$.candidates[0].endsAt") { doesNotExist() }
+        }
+        get("2027-01-26T11:00+09:00").andExpect {
+            status { isOk() }
+            jsonPath("$.eventId") { doesNotExist() }
+            jsonPath("$.rule") { value("none") }
+        }
+    }
+
+    @Test
+    fun `a rerun with no end is proposed under its own ID only within two weeks`() {
+        dsl.execute(
+            "insert into game_events (event_id, run_type, global_starts_at, name, created_at, updated_at) " +
+                "values (808, 'rerun', '2027-02-03T11:00+09:00', '끝 없음 복각', now(), now())",
+        )
+        get("2027-02-06T11:00+09:00").andExpect {
+            status { isOk() }
+            jsonPath("$.eventId") { value(10808) }
+        }
+        get("2027-02-23T11:00+09:00").andExpect {
+            status { isOk() }
+            jsonPath("$.rule") { value("none") }
+        }
+    }
+
+    @Test
+    fun `a permanent row with no end is still not a candidate`() {
+        dsl.execute(
+            "insert into game_events (event_id, run_type, global_starts_at, name, created_at, updated_at) " +
+                "values (809, 'permanent', '2027-04-07T11:00+09:00', '상설 끝 없음', now(), now())",
+        )
+        get("2027-04-10T11:00+09:00").andExpect {
+            status { isOk() }
+            jsonPath("$.rule") { value("none") }
+            jsonPath("$.candidates.length()") { value(0) }
+        }
+    }
+
+    @Test
+    fun `a run an older import stored with the far-off close reads as no end`() {
+        dsl.execute("delete from game_events where event_id = 806")
+        event(807, "first", "2027-01-06T11:00+09:00", "2099-12-31T15:00:00Z", "예전 끝 없음")
+        get("2027-01-09T11:00+09:00").andExpect {
+            status { isOk() }
+            jsonPath("$.eventId") { value(807) }
+            jsonPath("$.rule") { value("one") }
+            jsonPath("$.candidates[0].endsAt") { doesNotExist() }
+        }
+        // Read as no end, it holds only its first two weeks, not every day up to the stored close.
+        get("2027-03-03T11:00+09:00").andExpect {
+            status { isOk() }
+            jsonPath("$.rule") { value("none") }
         }
     }
 
@@ -100,7 +165,6 @@ class RecruitmentEventProposalTest : TacticDbTest() {
             status { isOk() }
             jsonPath("$.eventId") { doesNotExist() }
             jsonPath("$.rule") { value("none") }
-            jsonPath("$.endedBeforeStart") { value(false) }
             jsonPath("$.candidates.length()") { value(0) }
         }
     }
@@ -130,17 +194,23 @@ class RecruitmentEventProposalTest : TacticDbTest() {
                     // Not marked 복각, but the run proposed is a rerun: the note says so.
                     row("2026-11-18T11:00+09:00", STRIKER_10001),
                     row("2026-12-16T11:00+09:00", STRIKER_9001, rerun = true),
+                    row("2027-01-09T11:00+09:00", STRIKER_10001),
+                    // Past the no-end run's two weeks: no candidate.
+                    row("2027-03-03T11:00+09:00", STRIKER_9001),
                 ),
                 out,
             )
         assertEquals(
-            mapOf(EventMatchRule.ONE to 1, EventMatchRule.SAME_DAY_START to 1, EventMatchRule.NONE to 1),
+            mapOf(EventMatchRule.ONE to 3, EventMatchRule.NONE to 2),
             counts,
         )
         val banners = out.readLines().filter { it.startsWith("| ") && it.substringAfter("| ").first().isDigit() }
-        assertThat(banners).hasSize(3)
+        assertThat(banners).hasSize(5)
         assertThat(banners[0]).contains("| 1 | 2026-11-11 11:00 |", "$STRIKER_9001", "| 801 | 시험 이벤트 |", "| one |")
-        assertThat(banners[1]).contains("| 10790 | 시험 복각 |", "| sameDayStart |", "801", "not marked 복각")
+        assertThat(banners[1]).contains("| 10790 | 시험 복각 |", "| one |", "not marked 복각")
         assertThat(banners[2]).contains("| — |", "| none |")
+        assertThat(banners[3]).contains("| 806 | 끝 없음 |", "| one |", "2027-01-06 11:00 – no end", "check: 종료일 없음")
+        assertThat(banners[4]).contains("| — |", "| none |").doesNotContain("종료일 없음")
+        assertThat(banners[0]).doesNotContain("종료일 없음")
     }
 }

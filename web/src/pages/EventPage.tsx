@@ -1,0 +1,221 @@
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
+import { useAccount } from '../account';
+import {
+  ApiError,
+  type EventDetail,
+  fetchEvent,
+  fetchMyStudents,
+  fetchStudents,
+  type MyStudent,
+  type Student,
+} from '../api';
+import { useGameButton } from '../components/GameButton';
+import { GoHome } from '../components/Guards';
+import { tableSaved } from '../components/mystudents/tableEdits';
+import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
+import { RunTag, Tag } from '../components/Tag';
+import {
+  bonusRows,
+  bonusStudents,
+  currencyTitle,
+  drawnCurrencies,
+  eventTitle,
+  fullPeriodLabel,
+  treasurePath,
+} from '../events';
+import { splitEventName } from '../forecast';
+import { ownedMap } from '../myStudents';
+import { presetOf } from '../treasurePresets';
+import { useArrivalFocusOnData } from '../useArrivalFocus';
+import { BonusTag, EventPickups, EventStages } from './EventPageBlocks';
+import { EventArt, EventsFailed } from './EventsPage';
+
+type Answer =
+  | {
+      status: 'loaded';
+      event: EventDetail;
+      students: Student[];
+      /** The member's 내 학생, or null for a guest or a failed read (no one marked, 90.3). */
+      owned: ReadonlyMap<number, MyStudent> | null;
+    }
+  | { status: 'missing' }
+  | { status: 'failed' };
+
+/**
+ * `/stories/events/{eventId}`, one event (direction.md 90.2, 90.3; beta): the picture, the name and
+ * a line per run, 픽업 학생 (90.8), then 보너스 학생 with one section per currency, then 스테이지. An unknown or unreadable
+ * ID is the site's not-found answer (home with its notice). The student list gives the names and
+ * pictures; without it each student is "학생 {ID}" with the drawn shape. An event with a 보물찾기
+ * preset links its simulator under the head. For a member, 내 학생 marks the not-owned students
+ * (90.3); the page waits for the account to know whether to ask for it.
+ */
+export function EventPage({ eventId }: { eventId: string }) {
+  const id = /^\d{1,9}$/.test(eventId) ? Number(eventId) : null;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [answer, setAnswer] = useState<Answer | null>(null);
+  useArrivalFocusOnData(heading, answer?.status === 'loaded');
+  const [reloads, setReloads] = useState(0);
+  const treasureButton = useGameButton('sub', { small: true });
+  const { account } = useAccount();
+  const member = account.status === 'loading' ? null : account.status === 'member';
+  // After 다시 불러오기 the focus waits on the h1 and moves to the event's own h1 once it is drawn.
+  const retried = useRef(false);
+  useEffect(() => {
+    if (answer?.status !== 'loaded' || !retried.current) return;
+    retried.current = false;
+    heading.current?.focus();
+  }, [answer]);
+
+  // [reloads] is in the list to ask again after a failure.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see above
+  useEffect(() => {
+    if (id === null || member === null) return;
+    const controller = new AbortController();
+    Promise.all([
+      fetchEvent(id, controller.signal),
+      fetchStudents(controller.signal).then(
+        (list) => list.students,
+        () => [],
+      ),
+      member
+        ? tableSaved()
+            .then(() => fetchMyStudents(controller.signal))
+            .then(
+              (mine) => ownedMap(mine.students),
+              () => null,
+            )
+        : null,
+    ])
+      .then(([event, students, owned]) => {
+        if (!controller.signal.aborted) setAnswer({ status: 'loaded', event, students, owned });
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        setAnswer({
+          status: error instanceof ApiError && error.status === 404 ? 'missing' : 'failed',
+        });
+      });
+    return () => controller.abort();
+  }, [id, reloads, member]);
+
+  if (id === null || answer?.status === 'missing') return <GoHome notice="missing" />;
+  if (answer?.status !== 'loaded')
+    return (
+      <div className="events">
+        <title>이벤트 스토리 · 몰루 아카이브</title>
+        <div className="ev-title">
+          <h1 ref={heading} tabIndex={-1}>
+            이벤트 스토리
+          </h1>
+          <Tag tone="info" look="soft" size="s">
+            beta
+          </Tag>
+        </div>
+        {answer === null ? (
+          <p role="status">불러오는 중입니다.</p>
+        ) : (
+          <EventsFailed
+            onRetry={() => {
+              retried.current = true;
+              heading.current?.focus();
+              setAnswer(null);
+              setReloads((count) => count + 1);
+            }}
+          />
+        )}
+      </div>
+    );
+
+  const { event, students, owned } = answer;
+  const name = eventTitle(event);
+  const { main, subtitle } = splitEventName(name);
+  const currencies = drawnCurrencies(event.currencies);
+  return (
+    <div className="events ev-page">
+      <title>{`${name} · 몰루 아카이브`}</title>
+      <div className="ev-head">
+        <EventArt event={event} />
+        <div className="ev-head-text">
+          <div className="ev-title">
+            {/* The main name; the subtitle is the line under the row (77: two lines, each one). */}
+            <h1 ref={heading} tabIndex={-1} className="ev-line" title={name}>
+              {main}
+            </h1>
+            <Tag tone="info" look="soft" size="s">
+              beta
+            </Tag>
+          </div>
+          {subtitle && (
+            <p className="ev-line is-sub" title={name}>
+              {subtitle}
+            </p>
+          )}
+          <ul className="ev-runs">
+            {event.runs.map((run) => (
+              <li
+                key={`${run.runType}-${run.global?.startsAt ?? run.jp?.startsAt}`}
+                className="ev-run"
+              >
+                <RunTag run={run.runType} size="m" />
+                {run.global ? (
+                  <span>{fullPeriodLabel(run.global)}</span>
+                ) : (
+                  run.jp && <span>일본 {fullPeriodLabel(run.jp)}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+          {/* Only for an event with a 보물찾기 preset (direction.md 90.2, 92.2). */}
+          {presetOf(event.eventId) && (
+            <p className="ev-treasure">
+              <Link {...treasureButton} to={treasurePath(event.eventId)}>
+                보물찾기 시뮬레이터
+              </Link>
+            </p>
+          )}
+          <EventPickups event={event} students={students} />
+        </div>
+      </div>
+      {/* One h2, a currency per h3 (90.8). */}
+      <section className="ev-block is-first" aria-labelledby="ev-bonus-head">
+        <h2 id="ev-bonus-head">보너스 학생</h2>
+        {currencies.length === 0 ? (
+          <p className="ev-none">이 이벤트는 보너스 학생 정보가 없습니다.</p>
+        ) : (
+          currencies.map((currency) => (
+            <section
+              key={currency.itemId}
+              className="ev-currency"
+              aria-labelledby={`ev-currency-${currency.itemId}`}
+            >
+              <h3 id={`ev-currency-${currency.itemId}`} title={currencyTitle(currency)}>
+                {currencyTitle(currency)}
+              </h3>
+              <StudentPortraits>
+                {bonusRows(bonusStudents(currency, students), owned).map((student) => (
+                  <Fragment key={student.id}>
+                    {student.breakBefore && (
+                      <li className="ev-missing-head" aria-hidden="true">
+                        미보유
+                      </li>
+                    )}
+                    <StudentPortrait
+                      name={student.name}
+                      collectionUrl={student.collectionUrl}
+                      imageUrl={student.imageUrl}
+                      size="list"
+                      missing={student.missing}
+                      caption={<BonusTag bonusBp={student.bonusBp} />}
+                    />
+                  </Fragment>
+                ))}
+              </StudentPortraits>
+            </section>
+          ))
+        )}
+      </section>
+      <EventStages stages={event.stages} />
+    </div>
+  );
+}

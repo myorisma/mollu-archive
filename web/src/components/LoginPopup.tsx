@@ -237,6 +237,7 @@ function LoginPopup({
       title={TITLES[step]}
       className="login-popup"
       closeButton
+      headLogo
       onClose={close}
       // A stray press must not drop the typed name and the ticks, nor the waiting login.
       backdropClose={!pending}
@@ -296,6 +297,7 @@ function LoginStep({
   onConsent: () => Promise<void>;
 }) {
   const noteId = useId();
+  const passkeyButton = useGameButton('sub', { className: 'login-provider is-passkey' });
   const [busy, setBusy] = useState(false);
   const providers = offeredProviders(status);
   const methods = useRef<HTMLDivElement>(null);
@@ -362,7 +364,8 @@ function LoginStep({
         </p>
         <button
           type="button"
-          className="login-provider is-passkey"
+          className={passkeyButton.className}
+          style={passkeyButton.style}
           aria-disabled={busy || undefined}
           aria-describedby={noteId}
           data-autofocus={providers.length === 0 || undefined}
@@ -545,9 +548,6 @@ function SignupStep({
           : '동의에 체크하면 로그인할 수 있어요.'}
       </p>
       <p className="dialog-actions">
-        <button type="button" className={cancel.className} style={cancel.style} onClick={onCancel}>
-          취소
-        </button>
         <button
           type="submit"
           className={confirm.className}
@@ -556,6 +556,9 @@ function SignupStep({
           aria-describedby={hintId}
         >
           {signup ? '가입하기' : '동의하고 로그인'}
+        </button>
+        <button type="button" className={cancel.className} style={cancel.style} onClick={onCancel}>
+          취소
         </button>
       </p>
     </form>
