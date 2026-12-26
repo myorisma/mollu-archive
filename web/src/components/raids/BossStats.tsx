@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useLayoutEffect, useState } from 'react';
 import type { Difficulty } from '../../api';
 import {
   barsText,
@@ -43,10 +43,13 @@ function Unknown({ word }: { word: string }) {
  */
 function useWiderThan(element: HTMLElement | null, rem: number): boolean {
   const [wide, setWide] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!element || typeof ResizeObserver !== 'function') return;
     const root = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-    const observer = new ResizeObserver(() => setWide(element.clientWidth >= rem * root));
+    const measure = () => setWide(element.clientWidth >= rem * root);
+    // Before the first paint, so a wide screen never draws the one table first.
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
   }, [element, rem]);
