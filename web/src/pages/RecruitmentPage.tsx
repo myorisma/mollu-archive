@@ -544,7 +544,7 @@ function AddSetting({
  * After a save with 바로 추가 (direction.md 72.7): the students it added, with 되돌리기, which takes
  * out of 내 학생 only the rows this add made and nothing has changed since (old-rule plan 7.3).
  */
-function AddedNotice({ added }: { added: AddedStudent[] }) {
+export function AddedNotice({ added }: { added: AddedStudent[] }) {
   const toast = useToast();
   const [state, setState] = useState<'shown' | 'undoing' | 'gone'>('shown');
   if (state === 'gone') return null;
@@ -633,6 +633,8 @@ function Records({ data, onList }: { data: Loaded; onList: (list: RecruitmentLis
     firstOld > 0 && shown(periods.slice(0, firstOld)) && shown(periods.slice(firstOld))
       ? firstOld
       : -1;
+  const wholeOf = (period: (typeof periods)[number]) =>
+    data.list.periods.find((each) => each.id === period.id) ?? period;
   const total = data.list.periods.reduce((sum, period) => sum + period.records.length, 0);
   const headingId = useId();
   const saved = (useLocation().state as SavedState | null)?.savedBanner;
@@ -702,7 +704,8 @@ function Records({ data, onList }: { data: Loaded; onList: (list: RecruitmentLis
               )}
               {period.exchanges && (
                 <PeriodExchanges
-                  period={{ ...period, exchanges: period.exchanges }}
+                  // The whole period: the search must not move 초회 onto an exchange (plan 12.1).
+                  period={{ ...wholeOf(period), exchanges: period.exchanges }}
                   students={data.students}
                   onSaved={(exchanges) => exchangesSaved(period.id, exchanges)}
                 />

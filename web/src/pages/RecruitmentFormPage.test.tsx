@@ -549,7 +549,7 @@ describe('설정 and the old rule (72.6)', () => {
     expect(link.closest('.rr-head')?.querySelector('h1')).not.toBeNull();
   });
 
-  it('shows the period’s exchange as its chip', async () => {
+  it('shows the period’s exchanged students as portraits with 초회 and New, and no control', async () => {
     serve({
       'GET /api/v1/me/recruitment': () =>
         Response.json(
@@ -562,8 +562,11 @@ describe('설정 and the old rule (72.6)', () => {
                 pulls: 200,
                 mileageTickets: null,
                 exchanges: {
-                  points: 200,
-                  students: [{ id: 101, name: '학생가(수영복)' }],
+                  points: 400,
+                  students: [
+                    { id: 101, name: '학생가(수영복)', isNew: true },
+                    { id: 101, name: '학생가(수영복)', isNew: false },
+                  ],
                   pointsLeft: 0,
                   canExchange: false,
                   warnings: [],
@@ -579,9 +582,21 @@ describe('설정 and the old rule (72.6)', () => {
         Response.json(page({ banner: OLD, prefill: { value: null } })),
     });
     await open('/me/recruitment/5');
+    const settings = screen.getByRole('region', { name: '설정' });
+    const row = within(settings).getByRole('list', { name: '천장 교환 2명' });
+    const items = within(row).getAllByRole('listitem');
     expect(
-      within(screen.getByRole('region', { name: '설정' })).getByText('천장 교환: 학생가(수영복)'),
-    ).toBeTruthy();
+      items.map((item) => [
+        item.querySelector('.first-mark') !== null,
+        item.querySelector('.pickup-new') !== null,
+      ]),
+    ).toEqual([
+      [true, true],
+      [false, false],
+    ]);
+    // Shown only (72.6): no add, no ×, no New toggle.
+    expect(within(row).queryAllByRole('button')).toHaveLength(0);
+    expect(within(settings).queryByRole('button', { name: '천장 교환 추가' })).toBeNull();
   });
 
   it('saves New 학생을 내 학생에 and 천장 계산 from the form', async () => {
