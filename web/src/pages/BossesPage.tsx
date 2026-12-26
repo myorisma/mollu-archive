@@ -9,7 +9,7 @@ import { BandArt } from '../components/tactic/ArtBand';
 import { ARMOR_TYPE_LABELS, CONTENT_LABELS, TERRAIN_LABELS, TYPE_COLORS } from '../labels';
 import {
   bossPagePath,
-  newestFirst,
+  featuredRow,
   type RaidContent,
   type RaidRow,
   raidRows,
@@ -30,7 +30,8 @@ const supports = (boss: Boss, content: RaidContent) =>
 
 /**
  * `/bosses`, 보스 정보 (spec 7, direction.md 88.12; beta): every boss as a card that leads to its
- * page, filtered by 콘텐츠 (none pressed = both). Each card shows its latest season of that content.
+ * page, filtered by 콘텐츠 (none pressed = both). Each card's 「최근 시즌」 is that content's running
+ * season, else the nearest coming one, else the latest past one (design, PR 557).
  */
 export function BossesPage() {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -61,7 +62,7 @@ export function BossesPage() {
           {answer.data.bosses
             .filter((boss) => content === null || supports(boss, content))
             .map((boss) => {
-              const latest = newestFirst(
+              const latest = featuredRow(
                 raidRows(
                   answer.data.seasons.filter(
                     (season) =>
@@ -72,7 +73,7 @@ export function BossesPage() {
                   now,
                   answer.data.forecast,
                 ),
-              )[0];
+              );
               return <BossCard key={boss.key} boss={boss} latest={latest} now={now} />;
             })}
         </ul>
@@ -132,6 +133,7 @@ function BossCard({ boss, latest, now }: { boss: Boss; latest?: RaidRow; now: Da
               <span className="boss-card-date">
                 {spanText(latest.startsAt, latest.endsAt, now, true)}
               </span>
+              {latest.forecast && <span className="raid-muted">예상</span>}
             </p>
           )}
         </div>

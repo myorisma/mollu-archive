@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../App';
 import type { Boss, BossSkill } from '../api';
 import { fakeServer, notLoggedIn, settle, signupStatus } from '../testing/fakeServer';
-import { boss, run, season } from '../testing/raidFixtures';
+import { boss, forecastItem, run, season } from '../testing/raidFixtures';
 
 // 보스 정보 (direction.md 88.11, 88.12): made-up bosses, numbers and skills on 2026-12-18.
 
@@ -113,6 +113,13 @@ const SKILLS: BossSkill[] = [
   },
   { name: '가짜 스킬 둘', description: '두 번째 가짜 설명', kind: 'passive', descriptions: [] },
   { name: '가짜 스킬 셋', description: '세 번째 가짜 설명', kind: null, descriptions: [] },
+  // On TORMENT only: not shown on NORMAL.
+  {
+    name: '가짜 스킬 넷',
+    description: '네 번째 가짜 설명',
+    kind: 'ex',
+    descriptions: [{ difficulty: 'torment', description: '네 번째 가짜 설명' }],
+  },
 ];
 
 function serve() {
@@ -129,15 +136,32 @@ function serve() {
             content: 'grand_assault',
             global: run('7', '2027-01-05T02:00:00Z'),
           }),
+          // Later than the running one: 「최근 시즌」 stays the running one.
+          season(4, { bossKey: 'solo', global: run('90', '2027-02-01T02:00:00Z') }),
+          // Japan only, with the 미래시's forecast: 「예상」 after its dates.
+          season(5, { bossKey: 'split', jp: run('40', '2026-11-01T02:00:00Z') }),
         ],
       }),
     'GET /api/v1/bosses': () => Response.json({ bosses: BOSSES }),
     'GET /api/v1/forecast': () =>
-      Response.json({ lastImportAt: null, collectingSince: null, hiddenKinds: [], items: [] }),
+      Response.json({
+        lastImportAt: null,
+        collectingSince: null,
+        hiddenKinds: [],
+        items: [
+          forecastItem('forecast', '2027-03-01T02:00:00Z', {
+            bossKey: 'split',
+            jpStart: '2026-11-01T02:00:00Z',
+          }),
+        ],
+      }),
     'GET /api/v1/bosses/solo/skills': () => Response.json({ skills: SKILLS }),
     'GET /api/v1/bosses/pair/skills': () => Response.json({ skills: [] }),
     'GET /api/v1/bosses/split/skills': () => Response.json({ skills: [] }),
-    'GET /api/v1/bosses/bare/skills': () => Response.json({ skills: [] }),
+    'GET /api/v1/bosses/bare/skills': () =>
+      Response.json({
+        skills: [{ name: '가짜 빈 스킬', description: '가짜 설명', kind: null, descriptions: [] }],
+      }),
   });
 }
 
@@ -178,6 +202,14 @@ describe('/bosses', () => {
       '가짜 빈',
     ]);
     expect(cards()[0]?.querySelector('.boss-card-season')?.textContent).toContain('시즌 7');
+    fireEvent.click(screen.getByRole('button', { name: '총력전' }));
+    // The running season over a later one, and 「예상」 after a forecast's dates.
+    expect(cards().map((each) => each.querySelector('.boss-card-season')?.textContent)).toEqual([
+      '최근 시즌총력전시즌 89진행 중2026.12.15 ~ 12.21',
+      undefined,
+      '최근 시즌총력전예정2027.03.01 ~ 03.07예상',
+      undefined,
+    ]);
   });
 });
 
@@ -203,7 +235,12 @@ describe('/raids/{key}', () => {
     ]);
     // From the highest difficulty.
     expect((radios[2] as HTMLInputElement).checked).toBe(true);
-    expect(skillTexts()).toEqual(['토먼트 가짜 설명', '두 번째 가짜 설명', '세 번째 가짜 설명']);
+    expect(skillTexts()).toEqual([
+      '토먼트 가짜 설명',
+      '두 번째 가짜 설명',
+      '세 번째 가짜 설명',
+      '네 번째 가짜 설명',
+    ]);
     expect(document.querySelector('.raid-basis')?.textContent).toBe('TORMENT토먼트 기준');
     expect(document.querySelector('tbody.is-picked th')?.textContent).toContain('TORMENT');
     expect(document.querySelector('.raid-detail-title')?.textContent).toBe(
@@ -211,7 +248,8 @@ describe('/raids/{key}', () => {
     );
 
     fireEvent.click(radios[0] as HTMLElement);
-    expect(skillTexts()[0]).toBe('노멀 가짜 설명');
+    // 가짜 스킬 넷 is TORMENT's only: gone on NORMAL.
+    expect(skillTexts()).toEqual(['노멀 가짜 설명', '두 번째 가짜 설명', '세 번째 가짜 설명']);
     expect(document.querySelector('.raid-basis')?.textContent).toBe('NORMAL노멀 기준');
     expect(document.querySelectorAll('tbody.is-picked')).toHaveLength(1);
     expect(document.querySelector('tbody.is-picked th')?.textContent).toContain('NORMAL');
@@ -227,12 +265,12 @@ describe('/raids/{key}', () => {
       [...document.querySelectorAll('.raid-skills li')].map(
         (each) => each.querySelector('.plate-tag')?.textContent ?? null,
       ),
-    ).toEqual(['EX', '강화', null]);
+    ).toEqual(['EX', '강화', null, 'EX']);
     for (const icon of document.querySelectorAll('.raid-skill-icon'))
       expect(icon.childElementCount).toBe(0);
   });
 
-  it('shows one boss without a 보스 column, with HP bars marked as worked out', async () => {
+  it('shows one boss without a 보스 column, with a worked-out HP bar count as a plain count', async () => {
     serve();
     await open('/raids/solo', '가짜 혼자');
     const section = statTable();
@@ -241,13 +279,13 @@ describe('/raids/{key}', () => {
     expect(rowsOf(section)).toEqual([
       ['NORMAL노멀레벨 17', '17', '500,000', '1,000', '500'],
       ['INSANE인세인레벨 90', '90', '9,000,000', '1,000', '500'],
-      ['TORMENT토먼트레벨 90, 고른 난이도', '90', '35,000,000 (175줄, 계산)', '1,000', '500'],
+      ['TORMENT토먼트레벨 90, 고른 난이도', '90', '35,000,000 (175줄)', '1,000', '500'],
     ]);
     // One boss: 상세 능력치 as a list of cells, 체력 줄 수 first.
     const cells = [...section.querySelectorAll('.raid-detail-grid > div')].map(
       (each) => each.textContent,
     );
-    expect(cells[0]).toBe('체력 줄 수175줄, 계산');
+    expect(cells[0]).toBe('체력 줄 수175줄');
     expect(cells).toContain('그로기 지속시간10초');
   });
 
@@ -281,5 +319,8 @@ describe('/raids/{key}', () => {
     await open('/raids/bare', '가짜 빈');
     expect(rowsOf(statTable())).toHaveLength(1);
     expect(screen.queryByText(/상세 능력치/)).toBeNull();
+    // A skill with no texts per difficulty: its plain text, and no 기준 line.
+    expect(skillTexts()).toEqual(['가짜 설명']);
+    expect(document.querySelector('.raid-basis')).toBeNull();
   });
 });

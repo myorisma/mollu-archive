@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { ApiError, type Boss, type BossSkill, type Difficulty, fetchBossSkills } from '../api';
-import { difficultyOptions, skillText } from '../bossStats';
+import { difficultyOptions, skillsFor, skillText } from '../bossStats';
 import { TerrainIcon, useIcons } from '../components/GameIcons';
 import { KindWord } from '../components/KindWord';
 import { Toggles } from '../components/list/FilterPanel';
@@ -136,6 +136,7 @@ function BossView({
   const options = difficultyOptions(boss.stats, skills);
   const [chosen, setChosen] = useState<Difficulty | null>(null);
   const picked = chosen ?? options.at(-1) ?? null;
+  const shownSkills = skillsFor(skills, picked);
 
   return (
     <div className="raids">
@@ -219,16 +220,17 @@ function BossView({
         </div>
         <div className="raid-main">
           {picked && <DifficultyPicker options={options} value={picked} onChange={setChosen} />}
-          {skills.length > 0 && (
+          {shownSkills.length > 0 && (
             <section className="surface raid-skills">
               <h2>보스 스킬</h2>
-              {picked && (
+              {/* Only where a text follows the difficulty (none before the next import). */}
+              {picked && skills.some((skill) => skill.descriptions.length > 0) && (
                 <p className="raid-basis">
                   <DifficultyWord difficulty={picked} /> 기준
                 </p>
               )}
               <ul>
-                {skills.map((skill) => (
+                {shownSkills.map((skill) => (
                   // Two skills may share a name, never a name and a text (the import drops twins).
                   <li key={`${skill.name}\n${skill.description}`}>
                     {/* The 48px picture column, empty while the icons are not served (88.12). */}

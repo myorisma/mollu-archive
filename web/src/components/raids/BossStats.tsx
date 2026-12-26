@@ -67,8 +67,9 @@ type Part = { stats: DifficultyStats; rows: StatRow[] };
 /**
  * 능력치 (direction.md 88.11, 88.12): a row per difficulty (a row per enemy where it has several,
  * under a 보스 column), [picked]'s marked, then that difficulty's 상세 능력치. From 56rem of the
- * section the table is two side by side: halves for one boss, one per enemy for several. Not
- * drawn without stats.
+ * section the tables go side by side, at most two across (a third wraps to its own row, design on
+ * PR 557): halves for one boss, one per enemy for several. A boss whose enemies differ only by
+ * terrain (페로로지라) is one boss: halves, each keeping its 보스 column. Not drawn without stats.
  */
 export function BossStats({
   stats,
@@ -84,10 +85,12 @@ export function BossStats({
   const several = hasBossColumn(stats);
   const chosen = stats.find((each) => each.difficulty === picked);
 
-  let tables: { title: string | null; parts: Part[] }[];
-  if (!wide) tables = [{ title: null, parts }];
-  else if (!several) tables = halves(parts).map((half) => ({ title: null, parts: half }));
-  else {
+  const byEnemy = several && !stats.some((each) => each.enemies.some((enemy) => enemy.terrain));
+  let tables: { title: string | null; parts: Part[]; who: boolean }[];
+  if (!wide) tables = [{ title: null, parts, who: several }];
+  else if (!byEnemy) {
+    tables = halves(parts).map((half) => ({ title: null, parts: half, who: several }));
+  } else {
     // One table per enemy, by its place in the difficulty (시로 then 쿠로, 88.11).
     const slots = Math.max(...parts.map((part) => part.rows.length));
     tables = Array.from({ length: slots }, (_, at) => {
@@ -95,7 +98,7 @@ export function BossStats({
         const row = part.rows[at];
         return row ? [{ stats: part.stats, rows: [row] }] : [];
       });
-      return { title: own[0]?.rows[0]?.who ?? `보스 ${at + 1}`, parts: own };
+      return { title: own[0]?.rows[0]?.who ?? `보스 ${at + 1}`, parts: own, who: false };
     });
   }
 
@@ -104,14 +107,10 @@ export function BossStats({
       <h2 id="raid-stats-title">능력치</h2>
       <div className={wide ? 'raid-stat-pair' : undefined}>
         {tables.map((table, at) => (
-          <div key={table.title ?? at} className="raid-stat-part">
+          // biome-ignore lint/suspicious/noArrayIndexKey: by place; the import does not promise distinct names.
+          <div key={at} className="raid-stat-part">
             {table.title && <h3>{table.title}</h3>}
-            <StatTable
-              parts={table.parts}
-              picked={picked}
-              bossColumn={several && !wide}
-              scroll={!wide}
-            />
+            <StatTable parts={table.parts} picked={picked} bossColumn={table.who} scroll={!wide} />
           </div>
         ))}
       </div>
@@ -158,7 +157,8 @@ function StatTable({
           {rows.map((row, at) => {
             const bars = barsText(row.enemy.hpBars);
             return (
-              <tr key={row.who}>
+              // biome-ignore lint/suspicious/noArrayIndexKey: rows by place; names may repeat.
+              <tr key={at}>
                 {at === 0 && (
                   <th
                     scope={rows.length > 1 ? 'rowgroup' : 'row'}
@@ -231,8 +231,9 @@ function StatDetails({ stats, wide }: { stats: DifficultyStats; wide: boolean })
       <thead>
         <tr>
           <th scope="col">능력치</th>
-          {columns.map((column) => (
-            <th key={column.who} scope="col">
+          {columns.map((column, place) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: columns by place; names may repeat.
+            <th key={place} scope="col">
               {column.who}
             </th>
           ))}
@@ -242,9 +243,10 @@ function StatDetails({ stats, wide }: { stats: DifficultyStats; wide: boolean })
         {part.map(({ label, at }) => (
           <tr key={label}>
             <th scope="row">{label}</th>
-            {columns.map((column) => {
+            {columns.map((column, place) => {
               const cell = column.cells[at];
-              return <td key={column.who}>{cell ? value(cell) : null}</td>;
+              // biome-ignore lint/suspicious/noArrayIndexKey: columns by place; names may repeat.
+              return <td key={place}>{cell ? value(cell) : null}</td>;
             })}
           </tr>
         ))}

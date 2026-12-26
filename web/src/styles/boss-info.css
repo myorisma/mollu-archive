@@ -110,10 +110,16 @@
   vertical-align: bottom;
 }
 
+/* 8px inside the table's ends, so the marked --sun row's words never touch its edge (design FIX,
+   PR 557). */
 .raid-stat-table tr > :first-child,
 .raid-stat-table th[scope="rowgroup"] {
-  padding-inline-start: 0;
+  padding-inline-start: 8px;
   text-align: start;
+}
+
+.raid-stat-table tr > :last-child {
+  padding-inline-end: 8px;
 }
 
 .raid-stat-table th[scope="row"],
@@ -202,11 +208,21 @@
   color: var(--on-sun);
 }
 
-/* Under 30rem of page: no 레벨 column, 「레벨 N」 under the word, no bar counts (88.11, 88.12). */
+/* Under 30rem of page: no 레벨 column, 「레벨 N」 under the word, no bar counts (88.11, 88.12); 8px
+   between the number columns and no extra gap after the fixed column, so 시로&쿠로 fits 390 with
+   the table ends' 8px (review r1, PR 557). */
 @container raids (inline-size < 30rem) {
   .raid-stat-table .stat-level,
   .raid-stat-table .stat-bars {
     display: none;
+  }
+
+  .raid-stat-table td:not(:first-child) {
+    padding-inline-start: 8px;
+  }
+
+  .raid-stat-scroll th[scope] {
+    padding-inline-end: 0;
   }
 
   .raid-stat-table .stat-level-line {
@@ -225,23 +241,26 @@
   }
 }
 
-/* From 56rem of the section: two tables side by side, a 1px rule between (88.11). */
+/* From 56rem of the section: at most two tables across, a 1px rule only between two side by side;
+   a third wraps to its own row at the left, a half wide, after a 24px gap with no rule (88.11;
+   design on PR 557). */
 .raid-stat-pair {
   display: grid;
   grid-template-columns: 1fr 1fr;
-}
-
-.raid-stat-pair > :last-child {
-  padding-inline-start: 16px;
-  border-inline-start: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  row-gap: 24px;
 }
 
 .raid-stat-pair > * {
   min-width: 0;
 }
 
-.raid-stat-pair > :first-child {
+.raid-stat-pair > :nth-child(odd):not(:last-child) {
   padding-inline-end: 16px;
+}
+
+.raid-stat-pair > :nth-child(even) {
+  padding-inline-start: 16px;
+  border-inline-start: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
 }
 
 .page .raid-stat-part > h3 {

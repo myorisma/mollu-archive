@@ -277,9 +277,7 @@ test('both pages fit with forced colours and reduced motion', async ({ page }) =
   for (const path of ['/raids', '/bosses', '/raids/drum', '/raids/shirokuro']) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(path);
-    await expect(
-      main(page).locator('.raid-row, .raid-seasons, .boss-card').first(),
-    ).toBeVisible();
+    await expect(main(page).locator('.raid-row, .raid-seasons, .boss-card').first()).toBeVisible();
     await expectFits(page, 390, `${path} forced colours`);
     await expectFits(page, 1440, `${path} forced colours`);
   }
@@ -471,14 +469,14 @@ test('several enemies get a 보스 column; alike terrains stay one row', async (
   await expect(stats.locator('tbody.is-picked tr')).toHaveCount(3);
   await expect(stats.locator('tbody.is-picked td.stat-who')).toHaveText([
     '예소드',
-    '가짜 왼손',
-    '가짜 오른손',
+    '가짜 예소드의 왼손 (첫번째)',
+    '가짜 예소드의 오른손 (첫번째)',
   ]);
   await expect(stats.locator('.raid-detail-table thead th')).toHaveText([
     '능력치',
     '예소드',
-    '가짜 왼손',
-    '가짜 오른손',
+    '가짜 예소드의 왼손 (첫번째)',
+    '가짜 예소드의 오른손 (첫번째)',
   ]);
   await page.goto('/raids/perorodzilla');
   await expect(main(page).locator('.raid-stats tbody')).toHaveCount(8);
@@ -511,6 +509,112 @@ test('at 1920 the 능력치 table is two side by side', async ({ page }) => {
   await expect(parts.locator('h3')).toHaveText(['시로', '쿠로']);
   await page.goto('/raids/drum');
   await expect(main(page).locator('.raid-stats > .raid-stat-pair table')).toHaveCount(2);
+});
+
+test('at 1920 예소드 has two tables across and the third on its own row at the left', async ({
+  page,
+}) => {
+  await serve(page);
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  await page.goto('/raids/yesod');
+  const parts = main(page).locator('.raid-stats > .raid-stat-pair > .raid-stat-part');
+  await expect(parts.locator('h3')).toHaveText([
+    '예소드',
+    '가짜 예소드의 왼손 (첫번째)',
+    '가짜 예소드의 오른손 (첫번째)',
+  ]);
+  const boxes = await parts.evaluateAll((all) =>
+    all.map((each) => {
+      const box = each.getBoundingClientRect();
+      const style = getComputedStyle(each);
+      return {
+        x: Math.round(box.x),
+        y: Math.round(box.y),
+        bottom: Math.round(box.bottom),
+        width: Math.round(box.width),
+        rule: style.borderInlineStartWidth,
+        indent: style.paddingInlineStart,
+      };
+    }),
+  );
+  const [first, second, third] = boxes as [(typeof boxes)[0], (typeof boxes)[0], (typeof boxes)[0]];
+  // Two across with the rule between; the third below, at the left, a half wide, no rule or indent.
+  expect(second.y).toBe(first.y);
+  expect(second.rule).toBe('1px');
+  expect(third.x).toBe(first.x);
+  expect(third.width).toBe(first.width);
+  expect(third.y - Math.max(first.bottom, second.bottom)).toBe(24);
+  expect([third.rule, third.indent]).toEqual(['0px', '0px']);
+});
+
+// Long enemy names in the narrowest two-across section (review r1, PR 557): from 1000 to 1500
+// every table stays inside its part and every name on one line.
+test('the side-by-side tables hold long enemy names just above 56rem', async ({ page }) => {
+  test.slow();
+  await serve(page);
+  for (const path of ['/raids/yesod', '/raids/hovercraft'])
+    for (let width = 1000; width <= 1500; width += 20) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(path);
+      await expect(main(page).locator('.raid-stats table').first()).toBeVisible();
+      const spill = await main(page)
+        .locator('.raid-stat-part')
+        .evaluateAll((parts) =>
+          parts
+            .filter((part) => part.scrollWidth > part.clientWidth + 1)
+            .map((part) => part.textContent?.slice(0, 20)),
+        );
+      expect(spill, `${path} at ${width}`).toEqual([]);
+      await expectNamesOneLine(page, `${path} ${width}`);
+    }
+});
+
+// 시로&쿠로 at 390: the table fits with no scroll, with the table ends' 8px (88.11; review r1).
+test('at 390 the 시로&쿠로 table needs no sideways scroll', async ({ page }) => {
+  await serve(page);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/raids/shirokuro');
+  const box = main(page).locator('.raid-stat-scroll').first();
+  await expect(box).toBeVisible();
+  // 1px of rounding (scrollWidth and clientWidth are whole pixels of fractional columns).
+  expect(await box.evaluate((each) => each.scrollWidth - each.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test('at 390 a boss card band is filled by a real-sized picture', async ({ page }) => {
+  await serve(page);
+  await page.route('**/api/v1/bosses', (route) =>
+    route.fulfill({
+      json: {
+        bosses: BOSSES.map((each) =>
+          each.key === 'drum'
+            ? {
+                ...each,
+                bannerUrl: '/images/bosses/banner/drum.png',
+                bannerFace: { x: 60, y: 40, scale: 1 },
+              }
+            : each,
+        ),
+      },
+    }),
+  );
+  // A boss picture at its real size, 923 by 284.
+  await page.route('**/images/bosses/banner/**', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="923" height="284"><rect width="923" height="284" fill="#5a3d7a"/></svg>',
+    }),
+  );
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/bosses');
+  const band = main(page).locator('.boss-card-band').first();
+  await expect(band.locator('.ig-boss')).toBeVisible();
+  const [outer, art, picture] = await Promise.all(
+    [band, band.locator('.ig-art'), band.locator('.ig-boss')].map((each) => each.boundingBox()),
+  );
+  // The art box and the picture stand the band's full 7.5rem (88.12), not the tactic strip's.
+  expect(Math.round(art?.height ?? 0)).toBe(Math.round(outer?.height ?? -1));
+  expect(Math.round(picture?.height ?? 0)).toBe(120);
+  expect(Math.round((art?.y ?? 0) - (outer?.y ?? -1))).toBe(0);
 });
 
 /** Where the screenshots go when the run names a folder (BOSS_SHOTS); none without it. */

@@ -145,6 +145,15 @@ export function raidRows(
 export const newestFirst = (rows: readonly RaidRow[]): RaidRow[] =>
   [...rows].sort((a, b) => b.startsAt - a.startsAt || b.season.id - a.season.id);
 
+/**
+ * A boss card's 「최근 시즌」 (88.12; design, PR 557): the running season, else the nearest coming
+ * one, else the latest past one.
+ */
+export function featuredRow(rows: readonly RaidRow[]): RaidRow | undefined {
+  const groups = groupRows(rows);
+  return groups.now[0] ?? groups.soon[0] ?? groups.past[0];
+}
+
 /** 진행 중 and 예정 by start, soonest first; 지난 시즌 newest first (88.2). */
 export function groupRows(rows: readonly RaidRow[]): Record<RaidState, RaidRow[]> {
   const of = (state: RaidState) => rows.filter((row) => row.state === state);

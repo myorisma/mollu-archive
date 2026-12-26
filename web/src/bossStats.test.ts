@@ -7,6 +7,7 @@ import {
   detailColumns,
   difficultyOptions,
   hasBossColumn,
+  skillsFor,
   skillText,
   statRows,
 } from './bossStats';
@@ -99,9 +100,9 @@ describe('hasBossColumn', () => {
 });
 
 describe('barsText', () => {
-  it('writes the count, marks a computed one, and nothing without a count', () => {
+  it('writes the count, typed or worked out alike, and nothing without a count', () => {
     expect(barsText({ count: 175, source: 'typed' })).toBe('175줄');
-    expect(barsText({ count: 1750, source: 'computed' })).toBe('1,750줄, 계산');
+    expect(barsText({ count: 1750, source: 'computed' })).toBe('1,750줄');
     expect(barsText(null)).toBeNull();
   });
 });
@@ -118,7 +119,7 @@ describe('detailColumns', () => {
     );
     expect(columns).toHaveLength(1);
     const cells = columns?.[0]?.cells ?? [];
-    expect(cells[0]).toEqual({ label: '체력 줄 수', value: '5줄, 계산' });
+    expect(cells[0]).toEqual({ label: '체력 줄 수', value: '5줄' });
     const byLabel = Object.fromEntries(cells.map((cell) => [cell.label, cell.value]));
     expect(byLabel['치명 대미지']).toBe('200%');
     expect(byLabel['치명 대미지 저항률']).toBe('50%');
@@ -150,11 +151,24 @@ describe('difficulty picker', () => {
     expect(options).toEqual(['normal', 'hard', 'insane']);
   });
 
-  it('picks the skill text of that difficulty, else the plain one', () => {
+  it('picks the skill text of that difficulty, and the plain one for a skill with no texts', () => {
     const one = skill([{ difficulty: 'normal', description: '노멀 가짜 설명' }]);
     expect(skillText(one, 'normal')).toBe('노멀 가짜 설명');
-    expect(skillText(one, 'hard')).toBe('가장 높은 난이도의 가짜 설명');
-    expect(skillText(one, null)).toBe('가장 높은 난이도의 가짜 설명');
+    expect(skillText(skill([]), 'hard')).toBe('가장 높은 난이도의 가짜 설명');
+    expect(skillText(skill([]), null)).toBe('가장 높은 난이도의 가짜 설명');
+  });
+
+  // A skill's texts list only the difficulties that have it (review r1 of PR 557).
+  it('leaves out a skill the boss lacks on that difficulty, and keeps one with no texts', () => {
+    const low = { ...skill([{ difficulty: 'normal', description: '노멀' }]), name: '낮은' };
+    const high = { ...skill([{ difficulty: 'lunatic', description: '루나틱' }]), name: '높은' };
+    const bare = { ...skill([]), name: '빈' };
+    expect(skillsFor([low, high, bare], 'normal').map((each) => each.name)).toEqual(['낮은', '빈']);
+    expect(skillsFor([low, high, bare], 'lunatic').map((each) => each.name)).toEqual([
+      '높은',
+      '빈',
+    ]);
+    expect(skillsFor([low, high, bare], null)).toHaveLength(3);
   });
 });
 

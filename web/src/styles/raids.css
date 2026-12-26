@@ -233,6 +233,7 @@
 
   /* A card is at most 50rem (rules §8). */
   .raid-side > *,
+  .raid-picker,
   .raid-skills,
   .raid-stats {
     max-width: 50rem;

@@ -54,12 +54,12 @@ const NUMBER = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 });
 export const numberText = (value: number) => NUMBER.format(value);
 
 /**
- * 「175줄」, and 「175줄, 계산」 for a count worked out from the HP (plan 5: HP ÷ 200,000) rather
- * than read; null where the count is not known (88.12 "HP bars").
+ * 「175줄」, typed or worked out from the HP alike (plan 5: HP ÷ 200,000 is the user's rule);
+ * null where the count is not known (88.12 "HP bars").
  */
 export function barsText(bars: BossEnemy['hpBars']): string | null {
   if (!bars) return null;
-  return `${numberText(bars.count)}줄${bars.source === 'computed' ? ', 계산' : ''}`;
+  return `${numberText(bars.count)}줄`;
 }
 
 /** Rates per 10,000 as a percentage; the groggy time in ms as seconds. */
@@ -138,7 +138,20 @@ export function difficultyOptions(
   return DIFFICULTIES.filter((each) => known.has(each));
 }
 
-/** A skill's text for [difficulty]; the plain text (the highest's) where it has none. */
+/**
+ * The skills the boss has on [difficulty]: a skill's texts list only the difficulties that have it,
+ * so one with texts but none for it is left out. A skill with no texts (before the next import)
+ * stays, with its plain text.
+ */
+export const skillsFor = (skills: readonly BossSkill[], difficulty: Difficulty | null) =>
+  skills.filter(
+    (skill) =>
+      difficulty === null ||
+      skill.descriptions.length === 0 ||
+      skill.descriptions.some((each) => each.difficulty === difficulty),
+  );
+
+/** A skill's text for [difficulty]; the plain text (the highest's) for a skill with no texts. */
 export const skillText = (skill: BossSkill, difficulty: Difficulty | null) =>
   skill.descriptions.find((each) => each.difficulty === difficulty)?.description ??
   skill.description;
