@@ -168,7 +168,7 @@ for (const theme of ['light', 'dark'] as const)
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto(path);
       await expect(
-        main(page).locator('.raid-row, .raid-seasons li, .boss-card').first(),
+        main(page).locator('.raid-row, .raid-seasons, .boss-card').first(),
       ).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       for (const width of [320, 390, 1024, 1280, 1440, 1920]) {
@@ -278,7 +278,7 @@ test('both pages fit with forced colours and reduced motion', async ({ page }) =
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(path);
     await expect(
-      main(page).locator('.raid-row, .raid-seasons li, .boss-card').first(),
+      main(page).locator('.raid-row, .raid-seasons, .boss-card').first(),
     ).toBeVisible();
     await expectFits(page, 390, `${path} forced colours`);
     await expectFits(page, 1440, `${path} forced colours`);
@@ -535,7 +535,7 @@ for (const theme of ['light', 'dark', 'forced'] as const)
         await page.setViewportSize({ width, height: 900 });
         await page.goto(path);
         await expect(
-          main(page).locator('.raid-row, .raid-seasons li, .boss-card').first(),
+          main(page).locator('.raid-row, .raid-seasons, .boss-card').first(),
         ).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
         await expectFits(page, width, `${path} ${theme}`);

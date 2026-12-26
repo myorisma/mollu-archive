@@ -135,7 +135,8 @@
   font-weight: 500;
 }
 
-.raid-stat-table .stat-who {
+/* Also where the 보스 cell starts its row (the second of a pair). */
+.raid-stat-table tr > .stat-who {
   padding-inline-start: 8px;
   text-align: start;
 }
@@ -169,13 +170,16 @@
 .raid-stat-scroll thead th:first-child,
 .raid-stat-scroll th[scope="row"],
 .raid-stat-scroll th[scope="rowgroup"] {
+  padding-inline-end: 8px;
   position: sticky;
   left: 0;
   z-index: 1;
   background: var(--surface);
 }
 
-.table-cue:is(.has-start, .has-end) .raid-stat-scroll :is(thead th:first-child, th[scope]) {
+.table-cue:is(.has-start, .has-end)
+  .raid-stat-scroll
+  :is(thead th:first-child, th[scope="row"], th[scope="rowgroup"]) {
   box-shadow: 2px 0 0 var(--line-strong);
 }
 

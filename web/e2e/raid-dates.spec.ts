@@ -48,7 +48,8 @@ for (const width of [390, 1280]) {
     const seasons = main(page).locator('.raid-seasons');
     const items = seasons.locator('ol > li');
     await expect(items).toHaveCount(9);
-    await expect(seasons.getByRole('link')).toHaveCount(0);
+    // The one link is 「시즌 정보에서 보기」 in the heading row (88.12).
+    await expect(seasons.getByRole('link')).toHaveText(['시즌 정보에서 보기']);
     // The confirmed run ahead: the 예정 tag, the start's year always, no 예상.
     const ahead = items.first();
     await expect(ahead).toContainText('예정');
