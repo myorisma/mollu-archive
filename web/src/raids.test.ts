@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { groupRows, raidFilterQuery, raidRows, readRaidFilter, spanText } from './raids';
+import {
+  featuredRow,
+  groupRows,
+  raidFilterQuery,
+  raidRows,
+  readRaidFilter,
+  spanText,
+} from './raids';
 import { boss, forecastItem, run, season } from './testing/raidFixtures';
 
 const NOW = new Date('2026-12-18T03:00:00Z');
@@ -163,5 +170,29 @@ describe('the filter in the address', () => {
     expect(raidFilterQuery({ content: 'total_assault', boss: 'a' })).toBe(
       '?content=total_assault&boss=a',
     );
+  });
+});
+
+// 보스 정보's 「최근 시즌」 (design, PR 557): the running season, else the nearest coming one, else
+// the latest past one.
+describe('featuredRow', () => {
+  const rows = (...seasons: ReturnType<typeof season>[]) => raidRows(seasons, [boss('a')], NOW, []);
+  const past = season(1, { global: run('80', '2026-10-01T02:00:00Z') });
+  const older = season(2, { global: run('79', '2026-09-01T02:00:00Z') });
+  const now = season(3, { global: run('89', '2026-12-15T02:00:00Z') });
+  const soon = season(4, { global: run('90', '2027-01-05T02:00:00Z') });
+  const later = season(5, { global: run('91', '2027-03-05T02:00:00Z') });
+
+  it('takes the running season over a later one', () => {
+    expect(featuredRow(rows(past, now, soon, later))?.season.id).toBe(3);
+  });
+
+  it('takes the nearest coming season when none runs', () => {
+    expect(featuredRow(rows(past, later, soon))?.season.id).toBe(4);
+  });
+
+  it('takes the latest past season when none runs or comes', () => {
+    expect(featuredRow(rows(older, past))?.season.id).toBe(1);
+    expect(featuredRow([])).toBeUndefined();
   });
 });

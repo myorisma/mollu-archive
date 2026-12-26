@@ -4,7 +4,7 @@ import { serve } from './raids-data';
 import { expectSoonTag, expectSoonTagForced } from './soon-tag';
 import { applyDarkTheme } from './theme-attribute';
 
-// Each season row's Japan and Korean dates on both 시즌·보스 정보 pages (direction.md 88.6): the
+// Each season row's Japan and Korean dates on both 시즌 정보 pages (direction.md 88.6): the
 // Korean run first, the 예정 tag when it is a confirmed run ahead, 「예상」 after a forecast date,
 // nothing once it has started; the Japan run on a second line whenever the season has one. Made-up
 // seasons (raids-data.ts) on a clock of 2026-12-18 (KST).
@@ -48,7 +48,8 @@ for (const width of [390, 1280]) {
     const seasons = main(page).locator('.raid-seasons');
     const items = seasons.locator('ol > li');
     await expect(items).toHaveCount(9);
-    await expect(seasons.getByRole('link')).toHaveCount(0);
+    // The one link is 「시즌 정보에서 보기」 in the heading row (88.12).
+    await expect(seasons.getByRole('link')).toHaveText(['시즌 정보에서 보기']);
     // The confirmed run ahead: the 예정 tag, the start's year always, no 예상.
     const ahead = items.first();
     await expect(ahead).toContainText('예정');

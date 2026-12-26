@@ -134,7 +134,7 @@ test("a guest's foot has 로그인 and the mode button; no hint, no 나의 집�
   await expect(foot.getByRole('button', { name: '로그인' })).toBeVisible();
   await expect(foot.getByText(/로그인하면/)).toHaveCount(0);
   await expect(side.getByText('나의 집무실')).toHaveCount(0);
-  await expect(side.getByRole('link', { name: '시즌·보스 정보' })).toBeVisible();
+  await expect(side.getByRole('link', { name: '시즌 정보' })).toBeVisible();
 
   // 로그인 opens the login popup over the page.
   await foot.getByRole('button', { name: '로그인' }).click();
@@ -293,7 +293,7 @@ test('the drawer opens over the page with the menu and the foot, and holds the f
     .locator('[data-group="top"] a')
     .evaluateAll((links) => links.map((link) => Math.round(link.getBoundingClientRect().y)));
   expect(new Set(tiles).size).toBe(1);
-  for (const name of ['시즌·보스 정보', '메인 스토리']) {
+  for (const name of ['시즌 정보', '메인 스토리']) {
     await expect(drawer.getByRole('link', { name })).toBeVisible();
   }
   // Every row fills its line as the group heads do: the item rows start and end where they do.
@@ -303,7 +303,7 @@ test('the drawer opens over the page with the menu and the foot, and holds the f
       return { left, right };
     });
   const head = await edges(drawer.getByRole('button', { name: '스토리', exact: true }));
-  for (const name of ['시즌·보스 정보', '메인 스토리']) {
+  for (const name of ['시즌 정보', '메인 스토리']) {
     expect(await edges(drawer.getByRole('link', { name })), name).toEqual(head);
   }
   for (const name of ['로그인', '다크 모드']) {
@@ -350,7 +350,7 @@ test('the drawer closes by ×, Esc, the scrim, an item, and on a wide screen', a
   await closed();
 
   await menuButton(page).click();
-  await drawer.getByRole('link', { name: '시즌·보스 정보' }).click();
+  await drawer.getByRole('link', { name: '시즌 정보' }).click();
   await expect(page).toHaveURL('/raids');
   await expect(drawer).toBeHidden();
 
@@ -1064,7 +1064,7 @@ for (const [width, inDrawer] of [
 // The beta tag on a real item (direction.md 86.3): the menu rows built in beta, and 메인 스토리,
 // still 준비 중, without one. The narrow menu at 390 and the sidebar at 1440, light and dark. 쿠폰
 // is a top tile, not a row: the tile check above ("a beta tag on a tile …") covers its shape.
-const BETA_ROWS = ['시즌·보스 정보', '이벤트 스토리'];
+const BETA_ROWS = ['시즌 정보', '보스 정보', '이벤트 스토리'];
 for (const theme of ['light', 'dark'] as const) {
   for (const [width, inDrawer] of [
     [390, true],

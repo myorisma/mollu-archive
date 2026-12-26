@@ -10,8 +10,8 @@ export type SiteNavItem = {
   label: string;
   /** Other paths that mark this item as the current page (the list's 작성 goes to /tactics/new). */
   alsoCurrentOn?: readonly string[];
-  /** Every path under [href] marks this item too (`/raids/{key}`, direction.md 88.3). */
-  currentBelow?: true;
+  /** Every path under this one marks this item too (`/raids/{key}` for 보스 정보, direction.md 88.12). */
+  currentBelow?: string;
   /**
    * The item's 20px line drawing (the menu's tiles and rows, and the rail's icons): path data
    * in a 20×20 box, drawn by us. Items of a named group have none.
@@ -64,13 +64,21 @@ export const SITE_NAV: readonly SiteNavGroup[] = [
       },
       {
         href: '/raids',
-        // Called "총력전·대결전" until 2026-12-07, now its group's name (31.1).
-        label: '시즌·보스 정보',
+        // Called "총력전·대결전" until 2026-12-07, now its group's name (31.1); 시즌·보스 정보
+        // until 2026-12-26, when 보스 정보 got its own item (88.12).
+        label: '시즌 정보',
         // A shield with a line across.
         icon: 'M10 2.5l6 2.5v4.5c0 4-2.6 6.6-6 8-3.4-1.4-6-4-6-8V5z M4.5 9.5h11',
-        // Every boss page /raids/{key} too (direction.md 88.3).
-        currentBelow: true,
         // Built in beta (direction.md 86.3, 88).
+        beta: true,
+      },
+      {
+        href: '/bosses',
+        label: '보스 정보',
+        // A head with two horns.
+        icon: 'M5 3.5l2.2 4.3 M15 3.5l-2.2 4.3 M10 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z M8 11.5v1 M12 11.5v1',
+        // Every boss page /raids/{key} (direction.md 88.12).
+        currentBelow: '/raids',
         beta: true,
       },
       {
@@ -151,7 +159,7 @@ export function isCurrentItem(item: SiteNavItem, path: string): boolean {
   return (
     path === item.href ||
     (item.alsoCurrentOn?.includes(path) ?? false) ||
-    (item.currentBelow === true && path.startsWith(`${item.href}/`))
+    (item.currentBelow !== undefined && path.startsWith(`${item.currentBelow}/`))
   );
 }
 

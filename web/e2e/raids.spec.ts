@@ -18,7 +18,7 @@ test('the list groups every season, pages 지난 시즌 by 20, and links each ro
   await serve(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/raids');
-  await expect(main(page).getByRole('heading', { level: 1, name: '시즌·보스 정보' })).toBeVisible();
+  await expect(main(page).getByRole('heading', { level: 1, name: '시즌 정보' })).toBeVisible();
   // Every beta page: the soft beta tag right after the h1.
   await expect(main(page).locator('h1 + *')).toHaveText('beta');
   // Only there: no card carries one (88.6).
@@ -90,7 +90,7 @@ test('the filters go to the address, come back on reload, and 초기화 clears b
   await expect(page).toHaveURL('/raids');
 });
 
-test('a boss page: facts, boss skills and its seasons, no 난이도; the menu item stays current', async ({
+test('a boss page: facts, boss skills and its seasons; 보스 정보 is the current item', async ({
   page,
 }) => {
   await serve(page);
@@ -101,9 +101,7 @@ test('a boss page: facts, boss skills and its seasons, no 난이도; the menu it
   await expect(main(page).locator('.raid-title > h1 + *')).toHaveText('beta');
   await expect(main(page).getByText('beta', { exact: true })).toHaveCount(1);
   await expect(main(page).locator('.raid-head .future-card h1')).toHaveCount(0);
-  // No 난이도 table and no 최고 난이도 (88.6); the head card keeps its one attack chip.
-  await expect(main(page).getByRole('table')).toHaveCount(0);
-  await expect(main(page).getByRole('heading', { name: '난이도' })).toHaveCount(0);
+  // No 최고 난이도 (88.6); the head card keeps its one attack chip.
   await expect(main(page).locator('.raid-facts dt')).toHaveText(['콘텐츠', '방어 타입', '지형']);
   await expect(main(page).locator('.raid-head .future-card')).toContainText('관통');
   // One tactic link, the page's: no per-season link (88.6).
@@ -115,7 +113,7 @@ test('a boss page: facts, boss skills and its seasons, no 난이도; the menu it
   );
   // The sidebar's menu; the closed drawer holds the same menu.
   await expect(
-    page.locator('.frame-side a[aria-current="page"]', { hasText: '시즌·보스 정보' }),
+    page.locator('.frame-side a[aria-current="page"]', { hasText: '보스 정보' }),
   ).toHaveCount(1);
   // The skill text is in 보스 스킬 only (88.6): nothing else on the page holds it.
   await expect(main(page).getByText(SKILLS[0]?.name ?? '')).toHaveCount(1);
@@ -154,7 +152,14 @@ test('an unknown boss says so and stays at its address', async ({ page }) => {
 });
 
 for (const theme of ['light', 'dark'] as const)
-  for (const path of ['/raids', '/raids/drum', '/raids/kaiten'])
+  for (const path of [
+    '/raids',
+    '/bosses',
+    '/raids/drum',
+    '/raids/kaiten',
+    '/raids/shirokuro',
+    '/raids/yesod',
+  ])
     test(`${path} fits from 320 to 1920 with no wrapped name, ${theme}`, async ({ page }) => {
       // The longest list at six widths; it ran past the default timeout under a loaded machine.
       if (path === '/raids' && theme === 'light') test.slow();
@@ -162,7 +167,9 @@ for (const theme of ['light', 'dark'] as const)
       await serve(page);
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto(path);
-      await expect(main(page).locator('.raid-row, .raid-seasons li').first()).toBeVisible();
+      await expect(
+        main(page).locator('.raid-row, .raid-seasons, .boss-card').first(),
+      ).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       for (const width of [320, 390, 1024, 1280, 1440, 1920]) {
         await expectFits(page, width, `${path} ${theme}`);
@@ -267,10 +274,10 @@ test("the boss page's left part sticks only while it fits the window", async ({ 
 test('both pages fit with forced colours and reduced motion', async ({ page }) => {
   await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
   await serve(page);
-  for (const path of ['/raids', '/raids/drum']) {
+  for (const path of ['/raids', '/bosses', '/raids/drum', '/raids/shirokuro']) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(path);
-    await expect(main(page).locator('.raid-row, .raid-seasons li').first()).toBeVisible();
+    await expect(main(page).locator('.raid-row, .raid-seasons, .boss-card').first()).toBeVisible();
     await expectFits(page, 390, `${path} forced colours`);
     await expectFits(page, 1440, `${path} forced colours`);
   }
@@ -389,3 +396,379 @@ for (const width of [320, 390]) {
     expect(sideways).toBe(0);
   });
 }
+
+// 보스 정보 (direction.md 88.11, 88.12) ------------------------------------------------------------
+
+test('the menu splits 시즌 정보 and 보스 정보; the boss list leads to each boss page', async ({
+  page,
+}) => {
+  await serve(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/bosses');
+  await expect(page).toHaveTitle('보스 정보 · 몰루 아카이브');
+  await expect(main(page).getByRole('heading', { level: 1, name: '보스 정보' })).toBeVisible();
+  const side = page.locator('.frame-side');
+  await expect(side.locator('a[aria-current="page"]')).toContainText('보스 정보');
+  await expect(side.getByRole('link', { name: /^시즌 정보/ })).toHaveAttribute('href', '/raids');
+  const cards = main(page).locator('.boss-card');
+  await expect(cards).toHaveCount(BOSSES.length);
+  // 대결전 only: 드럼통 게 has none.
+  await main(page).getByRole('button', { name: '대결전' }).click();
+  await expect(cards).toHaveCount(BOSSES.length - 1);
+  await cards.filter({ hasText: '시로&쿠로' }).getByRole('link').click();
+  await expect(page).toHaveURL('/raids/shirokuro');
+  await expect(main(page).getByRole('heading', { level: 1, name: '시로&쿠로' })).toBeFocused();
+  // A boss page keeps its address and is 보스 정보's (88.12).
+  await expect(side.locator('a[aria-current="page"]')).toContainText('보스 정보');
+  await expect(main(page).getByRole('link', { name: '‹ 보스 정보' })).toHaveAttribute(
+    'href',
+    '/bosses',
+  );
+  await main(page).getByRole('link', { name: '시즌 정보에서 보기' }).click();
+  await expect(page).toHaveURL('/raids?boss=shirokuro');
+});
+
+test('one difficulty picker drives the skill text, the marked row and 상세 능력치', async ({
+  page,
+}) => {
+  await serve(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/raids/drum');
+  const picker = main(page).getByRole('radiogroup', { name: '난이도' });
+  await expect(picker.getByRole('radio')).toHaveCount(8);
+  // From the highest difficulty.
+  await expect(picker.getByRole('radio', { name: /LUNATIC/ })).toBeChecked();
+  const picked = main(page).locator('tbody.is-picked');
+  await expect(picked).toHaveCount(1);
+  await expect(picked).toContainText('LUNATIC');
+  // The widest number stays on one line.
+  await expect(picked).toContainText('1,250,000,000');
+  await expect(main(page).locator('.raid-detail-title')).toContainText('LUNATIC');
+  const first = main(page).locator('.raid-skills li p').first();
+  await expect(first).toHaveText('가짜 능력치이 오르는 가짜 설명입니다.');
+
+  await picker.getByText('NORMAL').click();
+  await expect(picker.getByRole('radio', { name: /NORMAL/ })).toBeChecked();
+  await expect(picked).toContainText('NORMAL');
+  await expect(main(page).locator('.raid-detail-title')).toContainText('NORMAL');
+  await expect(main(page).locator('.raid-basis')).toContainText('NORMAL');
+  await expect(first).toHaveText('노멀에서 가짜 능력치이 조금 오르는 가짜 설명입니다.');
+  // The marked row is the --sun one.
+  const ground = await picked
+    .locator('th')
+    .evaluate((cell) => getComputedStyle(cell).backgroundColor);
+  expect(ground).toBe('rgb(255, 216, 61)');
+});
+
+test('several enemies get a 보스 column; alike terrains stay one row', async ({ page }) => {
+  await serve(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/raids/yesod');
+  const stats = main(page).locator('.raid-stats');
+  await expect(stats.getByRole('columnheader', { name: '보스' })).toBeVisible();
+  await expect(stats.locator('tbody.is-picked tr')).toHaveCount(3);
+  await expect(stats.locator('tbody.is-picked td.stat-who')).toHaveText([
+    '예소드',
+    '예소드의 가짜 손 (첫번째)',
+    '예소드의 가짜 손 (두번째)',
+  ]);
+  await expect(stats.locator('.raid-detail-table thead th')).toHaveText([
+    '능력치',
+    '예소드',
+    '예소드의 가짜 손 (첫번째)',
+    '예소드의 가짜 손 (두번째)',
+  ]);
+  await page.goto('/raids/perorodzilla');
+  await expect(main(page).locator('.raid-stats tbody')).toHaveCount(8);
+  await expect(main(page).locator('.raid-stats tbody tr')).toHaveCount(8);
+  await expect(main(page).getByRole('columnheader', { name: '보스' })).toHaveCount(0);
+});
+
+test('at 320 the 능력치 table scrolls in its own box with the difficulty column fixed', async ({
+  page,
+}) => {
+  await serve(page);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/raids/shirokuro');
+  const box = main(page).getByRole('group', { name: '난이도별 능력치 표' });
+  await expect(box).toBeVisible();
+  await expect(box.locator('thead th').first()).toHaveCSS('position', 'sticky');
+  const sideways = await page.evaluate(() => {
+    window.scrollTo(9999, 0);
+    return window.scrollX;
+  });
+  expect(sideways).toBe(0);
+});
+
+test('at 1920 the 능력치 table is two side by side', async ({ page }) => {
+  await serve(page);
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  await page.goto('/raids/shirokuro');
+  const parts = main(page).locator('.raid-stats > .raid-stat-pair > .raid-stat-part');
+  await expect(parts).toHaveCount(2);
+  await expect(parts.locator('h3')).toHaveText(['시로', '쿠로']);
+  await page.goto('/raids/drum');
+  await expect(main(page).locator('.raid-stats > .raid-stat-pair table')).toHaveCount(2);
+});
+
+test('at 1920 예소드 has two tables across and the third on its own row at the left', async ({
+  page,
+}) => {
+  await serve(page);
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  await page.goto('/raids/yesod');
+  const parts = main(page).locator('.raid-stats > .raid-stat-pair > .raid-stat-part');
+  await expect(parts.locator('h3')).toHaveText([
+    '예소드',
+    '예소드의 가짜 손 (첫번째)',
+    '예소드의 가짜 손 (두번째)',
+  ]);
+  const boxes = await parts.evaluateAll((all) =>
+    all.map((each) => {
+      const box = each.getBoundingClientRect();
+      const style = getComputedStyle(each);
+      return {
+        x: Math.round(box.x),
+        y: Math.round(box.y),
+        bottom: Math.round(box.bottom),
+        width: Math.round(box.width),
+        rule: style.borderInlineStartWidth,
+        indent: style.paddingInlineStart,
+      };
+    }),
+  );
+  const [first, second, third] = boxes as [(typeof boxes)[0], (typeof boxes)[0], (typeof boxes)[0]];
+  // Two across with the rule between; the third below, at the left, a half wide, no rule or indent.
+  expect(second.y).toBe(first.y);
+  expect(second.rule).toBe('1px');
+  expect(third.x).toBe(first.x);
+  expect(third.width).toBe(first.width);
+  expect(third.y - Math.max(first.bottom, second.bottom)).toBe(24);
+  expect([third.rule, third.indent]).toEqual(['0px', '0px']);
+});
+
+/** 페로로지라 with its INSANE terrain rows apart: its 실외 part one HP higher (review r3). */
+async function serveSplitPerorodzilla(page: Page) {
+  await page.route('**/api/v1/bosses', (route) =>
+    route.fulfill({
+      json: {
+        bosses: BOSSES.map((each) =>
+          each.key !== 'perorodzilla'
+            ? each
+            : {
+                ...each,
+                stats: (each.stats as { difficulty: string; enemies: { hp: number }[] }[]).map(
+                  (stats) =>
+                    stats.difficulty !== 'insane'
+                      ? stats
+                      : {
+                          ...stats,
+                          enemies: stats.enemies.map((enemy, at) =>
+                            at === 1 ? { ...enemy, hp: enemy.hp + 1 } : enemy,
+                          ),
+                        },
+                ),
+              },
+        ),
+      },
+    }),
+  );
+}
+
+// Long enemy names and long HP (review r1 and r2, design on PR 557): from 1280 to 1920 no table of
+// 능력치 or 상세 능력치 scrolls, side by side or not, and every name stays on one line.
+test('no 능력치 table scrolls from 1280 to 1920, with long names and numbers', async ({ page }) => {
+  test.slow();
+  await serve(page);
+  await serveSplitPerorodzilla(page);
+  for (const path of [
+    '/raids/yesod',
+    '/raids/hovercraft',
+    '/raids/shirokuro',
+    '/raids/drum',
+    '/raids/perorodzilla',
+  ])
+    for (let width = 1280; width <= 1920; width += 20) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(path);
+      await expect(main(page).locator('.raid-stats table').first()).toBeVisible();
+      const scrolls = await main(page)
+        .locator('.raid-stats .raid-stat-scroll')
+        .evaluateAll((boxes) =>
+          boxes
+            .filter((box) => box.scrollWidth > box.clientWidth + 1)
+            .map(
+              (box) => `${box.getAttribute('aria-label')} ${box.scrollWidth} in ${box.clientWidth}`,
+            ),
+        );
+      expect(scrolls, `${path} at ${width}`).toEqual([]);
+      await expectNamesOneLine(page, `${path} ${width}`);
+    }
+});
+
+async function shirokuro390(page: Page) {
+  await serve(page);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/raids/shirokuro');
+  const box = main(page).locator('.raid-stat-scroll').first();
+  await expect(box).toBeVisible();
+  return box;
+}
+
+// On a phone the last column's head lines up with its numbers (review r2, PR 557).
+test("at 390 the 능력치 table's last head lines up with its numbers", async ({ page }) => {
+  const box = await shirokuro390(page);
+  const ends = await box.evaluate((each) =>
+    [each.querySelector('thead th:last-child'), each.querySelector('tbody td:last-child')].map(
+      (cell) => {
+        const rect = (cell as HTMLElement).getBoundingClientRect();
+        return Math.round(
+          rect.right - Number.parseFloat(getComputedStyle(cell as HTMLElement).paddingInlineEnd),
+        );
+      },
+    ),
+  );
+  expect(ends[0]).toBe(ends[1]);
+});
+
+// 시로&쿠로 at 390 with no scroll (88.11), with the table ends' 8px and 12px heads (design, PR 557).
+test('at 390 the 시로&쿠로 table needs no sideways scroll', async ({ page }) => {
+  const box = await shirokuro390(page);
+  // 1px of rounding (scrollWidth and clientWidth are whole pixels of fractional columns).
+  expect(await box.evaluate((each) => each.scrollWidth - each.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+// At 390 the 보스 names that leave the numbers no room go above them (design on PR 557); 시로&쿠로's
+// fit and keep the column.
+test('at 390 long 보스 names go above their numbers; short ones keep the column', async ({
+  page,
+}) => {
+  await serve(page);
+  await page.setViewportSize({ width: 390, height: 900 });
+  for (const path of ['/raids/yesod', '/raids/hovercraft']) {
+    await page.goto(path);
+    const box = main(page).locator('.raid-stat-scroll').first();
+    await expect(box.locator('.stat-name').first()).toBeVisible();
+    await expect(box.locator('.stat-who')).toHaveCount(0);
+    expect(
+      await box.evaluate((each) => each.scrollWidth - each.clientWidth),
+      path,
+    ).toBeLessThanOrEqual(1);
+    // Every name whole on one line.
+    const cut = await box
+      .locator('.stat-name > span')
+      .evaluateAll((names) =>
+        names
+          .filter((name) => name.scrollWidth > name.clientWidth + 1)
+          .map((name) => name.textContent),
+      );
+    expect(cut, path).toEqual([]);
+    await expectNamesOneLine(page, `${path} 390`);
+    // The marked difficulty's plate covers its name lines too.
+    const picked = box.locator('tbody.is-picked');
+    const colours = await picked.evaluate((body) =>
+      [...body.querySelectorAll('th, td')]
+        .filter((cell) => getComputedStyle(cell).display !== 'none')
+        .map((cell) => getComputedStyle(cell).backgroundColor),
+    );
+    expect(new Set(colours).size, path).toBe(1);
+    await expect(picked.locator('.stat-name')).toHaveCount(
+      (await picked.locator('tr').count()) / 2,
+    );
+  }
+  await page.goto('/raids/shirokuro');
+  const box = main(page).locator('.raid-stat-scroll').first();
+  await expect(box.locator('td.stat-who').first()).toBeVisible();
+  await expect(box.locator('.stat-name')).toHaveCount(0);
+});
+
+// With the names above, the 레벨 numbers still end under their head (88.11; review r4, PR 557).
+test('at 540 with the names above, the level ends under its head', async ({ page }) => {
+  await serve(page);
+  await page.setViewportSize({ width: 540, height: 900 });
+  await page.goto('/raids/yesod');
+  const box = main(page).locator('.raid-stat-scroll').first();
+  await expect(box.locator('.stat-name').first()).toBeVisible();
+  const ends = await box.evaluate((each) =>
+    [each.querySelector('thead th.stat-level'), each.querySelector('tbody td.stat-level')].map(
+      (cell) => {
+        const range = document.createRange();
+        range.selectNodeContents(cell as Node);
+        return Math.round(range.getBoundingClientRect().right);
+      },
+    ),
+  );
+  expect(ends[1]).toBe(ends[0]);
+});
+
+test('at 390 a boss card band is filled by a real-sized picture', async ({ page }) => {
+  await serve(page);
+  await page.route('**/api/v1/bosses', (route) =>
+    route.fulfill({
+      json: {
+        bosses: BOSSES.map((each) =>
+          each.key === 'drum'
+            ? {
+                ...each,
+                bannerUrl: '/images/bosses/banner/drum.png',
+                bannerFace: { x: 60, y: 40, scale: 1 },
+              }
+            : each,
+        ),
+      },
+    }),
+  );
+  // A boss picture at its real size, 923 by 284.
+  await page.route('**/images/bosses/banner/**', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="923" height="284"><rect width="923" height="284" fill="#5a3d7a"/></svg>',
+    }),
+  );
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/bosses');
+  const band = main(page).locator('.boss-card-band').first();
+  await expect(band.locator('.ig-boss')).toBeVisible();
+  const [outer, art, picture] = await Promise.all(
+    [band, band.locator('.ig-art'), band.locator('.ig-boss')].map((each) => each.boundingBox()),
+  );
+  // The art box and the picture stand the band's full 7.5rem (88.12), not the tactic strip's.
+  expect(Math.round(art?.height ?? 0)).toBe(Math.round(outer?.height ?? -1));
+  expect(Math.round(picture?.height ?? 0)).toBe(120);
+  expect(Math.round((art?.y ?? 0) - (outer?.y ?? -1))).toBe(0);
+});
+
+/** Where the screenshots go when the run names a folder (BOSS_SHOTS); none without it. */
+const SHOT_PAGES = [
+  ['raids', '/raids'],
+  ['bosses', '/bosses'],
+  ['shirokuro', '/raids/shirokuro'],
+  ['hovercraft', '/raids/hovercraft'],
+  ['yesod', '/raids/yesod'],
+  ['perorodzilla', '/raids/perorodzilla'],
+] as const;
+
+for (const theme of ['light', 'dark', 'forced'] as const)
+  test(`the 보스 정보 pages at 390, 1280, 1700 and 1920 (${theme})`, async ({ page }, info) => {
+    test.slow();
+    const folder = process.env.BOSS_SHOTS;
+    if (theme === 'dark') await applyDarkTheme(page);
+    if (theme === 'forced') await page.emulateMedia({ forcedColors: 'active' });
+    await serve(page);
+    for (const [name, path] of SHOT_PAGES)
+      for (const width of theme === 'forced' ? [1280] : [390, 1280, 1700, 1920]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(path);
+        await expect(
+          main(page).locator('.raid-row, .raid-seasons, .boss-card').first(),
+        ).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        await expectFits(page, width, `${path} ${theme}`);
+        await expectNamesOneLine(page, `${path} ${theme} ${width}`);
+        if (folder && info.project.name === 'chromium')
+          await page.screenshot({
+            path: `${folder}/${name}-${width}-${theme}.png`,
+            fullPage: true,
+          });
+      }
+  });

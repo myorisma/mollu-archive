@@ -15,7 +15,7 @@ const shape = (groups: readonly FrameNavGroup[]) =>
 
 // direction.md 31.1 "Menu groups".
 const TOP = [undefined, ['홈 /', '미래시 /future', '학생부 /students', '쿠폰 /coupons']];
-const RAIDS = ['총·대결전', ['시즌·보스 정보 /raids', '택틱 /tactics']];
+const RAIDS = ['총·대결전', ['시즌 정보 /raids', '보스 정보 /bosses', '택틱 /tactics']];
 const STORY = ['스토리', ['메인 스토리 /stories/main', '이벤트 스토리 /stories/events']];
 const OFFICE = [
   '나의 집무실',

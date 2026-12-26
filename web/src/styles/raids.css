@@ -233,7 +233,9 @@
 
   /* A card is at most 50rem (rules §8). */
   .raid-side > *,
-  .raid-skills {
+  .raid-picker,
+  .raid-skills,
+  .raid-stats {
     max-width: 50rem;
   }
 }
@@ -274,7 +276,8 @@
 }
 
 @container raid-main (inline-size >= 52rem) {
-  .raid-main > .raid-skills {
+  .raid-main > .raid-skills,
+  .raid-main > .raid-stats {
     max-width: none;
   }
 

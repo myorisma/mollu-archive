@@ -302,18 +302,19 @@ describe("the menu list's cue", () => {
   };
 
   it('shows at each edge with hidden rows, on scroll, with the answer and with a fold', async () => {
-    // A guest's two groups, 6 rows of 264px, fit the 300px.
+    // A guest's two groups, 7 rows of 308px, fit 310px.
+    room = 310;
     const frame = frameAt('/future');
     expect(cueOf(frame.list)).toBe('');
-    // 나의 집무실 adds 6 rows: 528px.
+    // 나의 집무실 adds 6 rows: 572px.
     await frame.answer(Response.json(member()));
     expect(cueOf(frame.list)).toBe('has-end');
     scrollTo(frame.list, 100);
     expect(cueOf(frame.list)).toBe('has-start has-end');
-    scrollTo(frame.list, 228);
+    scrollTo(frame.list, 262);
     expect(cueOf(frame.list)).toBe('has-start');
     scrollTo(frame.list, 0);
-    room = 528;
+    room = 572;
     frame.press('스토리');
     expect(cueOf(frame.list)).toBe('');
   });
@@ -334,8 +335,8 @@ describe("the menu list's cue", () => {
 });
 
 describe("the current page's row", () => {
-  // 내 학생 is the 9th of a member's 12 rows: 352 to 396px, so 112px down shows it 16px clear.
-  const STUDENTS = 396 + 16 - 300;
+  // 내 학생 is the 10th of a member's 13 rows: 396 to 440px, so 156px down shows it 16px clear.
+  const STUDENTS = 440 + 16 - 300;
 
   it('comes into view when the answer adds it, and the person keeps the scroll after', async () => {
     const frame = frameAt('/me/students');
@@ -350,13 +351,13 @@ describe("the current page's row", () => {
   });
 
   it('comes into view on the first draw and on another page, by the least', async () => {
-    // 택틱 is the 3rd row, 88 to 132px: 48px down in a room of 100px.
+    // 택틱 is the 4th row, 132 to 176px: 92px down in a room of 100px.
     room = 100;
     const frame = frameAt('/tactics');
-    expect(frame.list.scrollTop).toBe(48);
+    expect(frame.list.scrollTop).toBe(92);
     await frame.answer(Response.json(member()));
-    expect(frame.list.scrollTop).toBe(48);
-    // Up again: 시즌·보스 정보 is the 2nd, 44px, less the 16px kept clear.
+    expect(frame.list.scrollTop).toBe(92);
+    // Up again: 시즌 정보 is the 2nd, 44px, less the 16px kept clear.
     frame.moveTo('/raids');
     expect(frame.list.scrollTop).toBe(28);
     // A page with no row in the list leaves it.

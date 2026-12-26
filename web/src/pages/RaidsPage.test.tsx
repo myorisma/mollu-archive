@@ -101,8 +101,8 @@ const rowsOf = (name: string) => [...group(name).querySelectorAll<HTMLElement>('
 describe('/raids', () => {
   it('groups the seasons, pages 지난 시즌 by 20 and links each row', async () => {
     serve();
-    await open('/raids', '시즌·보스 정보');
-    expect(document.title).toBe('시즌·보스 정보 · 몰루 아카이브');
+    await open('/raids', '시즌 정보');
+    expect(document.title).toBe('시즌 정보 · 몰루 아카이브');
     // The beta tag only after the h1, on no card (88.6).
     const main = screen.getByRole('main');
     expect(within(main).getByRole('heading', { level: 1 }).nextElementSibling?.textContent).toBe(
@@ -146,7 +146,7 @@ describe('/raids', () => {
   // direction.md 88.7: the kind is a word in its kind ink, not a tag; the state stays a tag.
   it('names the kind with a plain word in its ink and keeps the state tag', async () => {
     serve();
-    await open('/raids', '시즌·보스 정보');
+    await open('/raids', '시즌 정보');
     const line = (row: HTMLElement) => row.querySelector('.raid-kind') as HTMLElement;
     const now = line(rowsOf('진행 중')[0] as HTMLElement);
     const soon = line(rowsOf('예정')[0] as HTMLElement);
@@ -169,7 +169,7 @@ describe('/raids', () => {
 
   it('writes the filters to the address, reads them back, and 초기화 clears both', async () => {
     serve();
-    const router = await open('/raids?content=grand_assault', '시즌·보스 정보');
+    const router = await open('/raids?content=grand_assault', '시즌 정보');
     expect(screen.getByRole('button', { name: '대결전' }).getAttribute('aria-pressed')).toBe(
       'true',
     );
@@ -197,7 +197,7 @@ describe('/raids', () => {
       'GET /api/v1/forecast': () =>
         Response.json({ lastImportAt: null, collectingSince: null, hiddenKinds: [], items: [] }),
     });
-    await open('/raids', '시즌·보스 정보');
+    await open('/raids', '시즌 정보');
     expect(screen.getByText('아직 불러온 시즌이 없습니다.')).toBeTruthy();
     expect(screen.getByRole('link', { name: '택틱 보기' }).getAttribute('href')).toBe('/tactics');
   });
