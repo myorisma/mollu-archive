@@ -264,8 +264,7 @@ for (const theme of THEMES) {
       expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
       expect.soft(await seriousViolations(page), `${what}: axe`).toEqual([]);
       await expectNamesOneLine(page, what);
-      // Key art at its own size (the test's is 640×360) or smaller to fit, centred on a band the
-      // head's width: never enlarged, never cropped.
+      // Key art whole in a 780:440 box, at most 780px, centred on a band the head's width.
       const art = await main(page)
         .locator('.ev-head > .ev-art > img')
         .evaluate((img) => {
@@ -279,10 +278,46 @@ for (const theme of THEMES) {
             short: head.width - band.width,
           };
         });
-      expect.soft(art.width, `${what}: key art width`).toBeLessThanOrEqual(640);
-      expect.soft(Math.abs(art.ratio - 16 / 9), `${what}: key art whole`).toBeLessThan(0.02);
+      expect.soft(art.width, `${what}: key art width`).toBeLessThanOrEqual(780);
+      expect.soft(Math.abs(art.ratio - 780 / 440), `${what}: key art box`).toBeLessThan(0.02);
       expect.soft(art.offCentre, `${what}: key art centred`).toBeLessThan(1);
       expect.soft(art.short, `${what}: band full width`).toBeLessThan(1);
+    }
+    // Never enlarged or cropped (spec 11.1).
+    await expect(main(page).locator('.ev-head > .ev-art > img')).toHaveCSS(
+      'object-fit',
+      'scale-down',
+    );
+  });
+
+  test(`without key art the head keeps one shape: banner or name card, the words under (${theme})`, async ({
+    page,
+  }) => {
+    const { keyArtUrl: _keyArt, bannerUrl, ...bare } = DETAIL;
+    if (theme === 'dark') await applyDarkTheme(page);
+    for (const [detail, picture] of [
+      [{ ...bare, bannerUrl }, '.ev-art > img'],
+      [bare, '.ev-fallback'],
+    ] as const) {
+      await serve(page, detail);
+      await page.goto('/stories/events/801');
+      const head = main(page).locator('.ev-head');
+      await expect(head.locator(picture)).toBeVisible();
+      for (const width of [390, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        const what = `head ${picture} ${theme} ${width}`;
+        const box = await head.locator(picture).boundingBox();
+        const band = await head.locator('.ev-art').boundingBox();
+        const words = await head.locator('.ev-head-text').boundingBox();
+        const size = await head.boundingBox();
+        if (!box || !band || !words || !size) throw new Error(what);
+        expect.soft(box.width, `${what}: at most 612`).toBeLessThanOrEqual(612);
+        expect
+          .soft(Math.abs(box.width / box.height - 612 / 288), `${what}: shape`)
+          .toBeLessThan(0.02);
+        expect.soft(size.width - band.width, `${what}: band full width`).toBeLessThan(1);
+        expect.soft(words.y, `${what}: words under`).toBeGreaterThanOrEqual(band.y + band.height);
+      }
     }
   });
 

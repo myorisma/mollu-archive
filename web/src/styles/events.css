@@ -98,6 +98,7 @@
 
 .ev-card .ev-art {
   aspect-ratio: 612 / 288;
+  border-bottom: 1px solid var(--line);
 }
 
 /* A banner fills a list card's box; key art standing in for one sits inset on the fog. */

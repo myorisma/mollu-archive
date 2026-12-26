@@ -136,8 +136,6 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
       '.future-htl --week: max(5.5rem, (100cqi - var(--lane-name)) / 8)',
       // The 보물찾기 board's cell, a share of the board's own box (never zoomed; direction.md 92.3).
       '.tr-board-wrap --cell: calc((100cqi - (var(--cols) - 1) * var(--gap)) / var(--cols))',
-      // The event head's key art band holds its height while the picture loads (never zoomed).
-      '.ev-head > .ev-art.is-keyart min-height: min(440px, 100cqw * 440 / 780)',
     ]);
     expect(onlyRule('.fcard-card').get('container-type')).toBe('size');
     expect(onlyRule('.fcard-over').get('container-type')).toBe('size');
