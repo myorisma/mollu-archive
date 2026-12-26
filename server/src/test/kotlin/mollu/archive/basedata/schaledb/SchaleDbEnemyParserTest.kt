@@ -14,12 +14,13 @@ class SchaleDbEnemyParserTest {
     private fun parse(files: SchaleDbFiles = SchaleDbFixtures.files()) = parser.parse(files)
 
     @Test
-    fun `every enemy is read with its stats, names and grade rises, without icons`() {
+    fun `every enemy is read with its stats, names, icons and grade rises`() {
         val stats = assertNotNull(parse().enemyStats)
 
         assertEquals(
             listOf(
-                SchaleDbEnemy(1, "Boss", null, 1000, 1000, 10, 10, 20, 20, DEFAULTS, "가짜 적 하나"),
+                // The icon in lower case; 4's cannot be a picture code, so it has none.
+                SchaleDbEnemy(1, "Boss", null, 1000, 1000, 10, 10, 20, 20, DEFAULTS, "가짜 적 하나", icon = "fake_icon-1"),
                 SchaleDbEnemy(2, "Boss", "TimeAttack", 2000, 101000, 15, 114, 25, 124, DEFAULTS, "가짜 적 둘"),
                 SchaleDbEnemy(4, "Summoned", null, 4_000_000_000, 4_000_000_000, 40, 40, 0, 0, DEFAULTS, "가짜 적 넷"),
                 // In no raid, but an event stage may list it.

@@ -725,6 +725,7 @@ describe('the stage details (90.9)', () => {
     hp: 42858,
     attack: 300,
     defense: 20,
+    iconUrl: null,
     ...more,
   });
   const run = (runType: string, more = {}) => ({
@@ -882,6 +883,57 @@ describe('the stage details (90.9)', () => {
     // A second press on the row closes the details.
     fireEvent.click(within(region).getByRole('button', { name: '가짜 퀘스트 하나' }));
     expect(region.querySelector('.ev-detail')).toBeNull();
+  });
+
+  it('draws an enemy picture in its tile, and its place number when there is none or it fails', async () => {
+    // jsdom loads no image: a stand-in Image keeps each one, and the test fires its error (a 404).
+    const loaded: { onerror: (() => void) | null; src: string }[] = [];
+    vi.stubGlobal(
+      'Image',
+      class {
+        onerror: (() => void) | null = null;
+        crossOrigin: string | null = null;
+        src = '';
+        constructor() {
+          loaded.push(this);
+        }
+      },
+    );
+    try {
+      serveStages({}, () =>
+        Response.json({
+          stageId: 101,
+          runs: [
+            run('first', {
+              enemies: [
+                enemy(1, { iconUrl: '/images/enemies/icon/fake_enemy_1-000000000000.png' }),
+                enemy(2, { level: 7 }),
+              ],
+            }),
+          ],
+        }),
+      );
+      render(<App />);
+      const region = await screen.findByRole('region', { name: '스테이지' });
+      fireEvent.click(within(region).getByRole('button', { name: '가짜 퀘스트 하나' }));
+      const details = under(region);
+      await within(details).findByText('모든 적 격파');
+      const tiles = () => [...details.querySelectorAll('.is-enemies .ev-tile')];
+      expect(tiles().map((tile) => tile.classList.contains('has-picture'))).toEqual([true, false]);
+      expect(tiles()[0].getAttribute('style')).toContain(
+        '/images/enemies/icon/fake_enemy_1-000000000000.png',
+      );
+      // The picture stands for the number; the name line still names the enemy.
+      expect(tiles().map((tile) => tile.textContent)).toEqual(['', '2']);
+      expect(within(details).getByRole('button', { name: 'Lv.6 적 1' })).toBeTruthy();
+      act(() => {
+        for (const image of loaded) image.onerror?.();
+      });
+      expect(tiles().map((tile) => tile.textContent)).toEqual(['1', '2']);
+      expect(tiles()[0].classList.contains('has-picture')).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('leaves out the ★ part of a map stage but keeps its 도전과제; unknown stats read 없음', async () => {

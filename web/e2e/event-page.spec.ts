@@ -323,7 +323,8 @@ function goalOwnLine(page: Page, selector: string) {
 }
 
 // The stage details (direction.md 90.9): made up, with the most rewards and enemies a stage has
-// (17 and 47), random rewards with and without their items, and a 원본 | 복각 switch.
+// (17 and 47), random rewards with and without their items, and a 원본 | 복각 switch. Every
+// third enemy has a picture, the one after it a picture that is not found, the rest none.
 const ARMORS = ['light', 'heavy', 'special', 'elastic', 'normal'] as const;
 const STAGE_DETAIL = {
   stageId: 101,
@@ -373,6 +374,7 @@ const STAGE_DETAIL = {
         hp: 1234567 + index,
         attack: 98765,
         defense: 1234,
+        iconUrl: [`/e2e-enemy/fake-${index}.png`, '/e2e-enemy/missing.png', null][index % 3],
       })),
     },
   ],
@@ -383,7 +385,18 @@ async function serveDetails(page: Page) {
   await page.route('**/api/v1/events/801/stages/*', (route) =>
     route.fulfill({ json: STAGE_DETAIL }),
   );
+  await page.route('**/e2e-enemy/*.png', (route) =>
+    route.request().url().endsWith('/missing.png')
+      ? route.fulfill({ status: 404, body: '' })
+      : route.fulfill({ contentType: 'image/png', body: PIXEL }),
+  );
 }
+
+/** A made-up 1 × 1 PNG standing in for an enemy picture. */
+const PIXEL = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+  'base64',
+);
 
 /** The details place the stylesheet shows: beside the picker, or under the chosen row. */
 const shownPlace = (page: Page) =>
@@ -419,6 +432,18 @@ for (const theme of THEMES) {
     await expect(details.locator('.is-enemies > li')).toHaveCount(12);
     await details.getByRole('button', { name: '35종 더 보기' }).click();
     await expect(details.locator('.is-enemies > li')).toHaveCount(47);
+    // A found picture fills its tile; a missing one falls back to the place number. Every tile
+    // keeps the 56px box, so the rows do not move.
+    const tiles = details.locator('.is-enemies .ev-tile');
+    await expect(tiles.nth(0)).toHaveClass(/has-picture/);
+    await expect(tiles.nth(0)).toHaveText('');
+    await expect(tiles.nth(1)).toHaveText('2');
+    await expect(tiles.nth(2)).toHaveText('3');
+    await expect(details.locator('.is-enemies .ev-tile.has-picture')).toHaveCount(16);
+    const sizes = await tiles.evaluateAll((all: HTMLElement[]) => [
+      ...new Set(all.map((each) => `${each.offsetWidth}x${each.offsetHeight}`)),
+    ]);
+    expect(sizes).toEqual(['56x56']);
     await details.getByRole('button', { name: 'Lv.52 적 47' }).click();
     await expect(details.locator('.ev-pop .ev-stats > div')).toHaveText([
       '체력1,234,613',

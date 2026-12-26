@@ -1,5 +1,6 @@
 package mollu.archive.basedata.schaledb
 
+import mollu.archive.assets.DetailPictureKind
 import mollu.archive.basedata.BossAttackType
 import mollu.archive.basedata.Terrain
 import tools.jackson.core.JacksonException
@@ -12,7 +13,7 @@ import tools.jackson.databind.JsonNode
  * `Raid[].EnemyList`, `Raid[].Terrain` and `Raid[].EnemyExtraStats`, and the enemy's `Name` (spec
  * 11.1 "Exception: enemy names"); also each enemy's `BulletType`, `ArmorType`, `Size` and
  * `Transcendence`, and every other enemy of the file, as the event stages list them (spec 7 "Stage
- * details"). Nothing else: no `Icon`. Lenient per entry: an enemy whose six stats are not all whole
+ * details"), and its `Icon` as its picture's code (11.2 "The Icon name"). Lenient per entry: an enemy whose six stats are not all whole
  * numbers from 0, a list item or an extra stat of another shape is left out; an enemy with an other
  * stat of another shape has no details.
  */
@@ -142,6 +143,8 @@ internal object SchaleDbEnemyParser {
             hpGradeBp = gradeRates(node, HP_ROW),
             details = details(value),
             name = node.text("Name", MAX_NAME),
+            // An Icon that cannot be a picture code is none; the enemy still comes.
+            icon = node.text("Icon", MAX_NAME)?.lowercase()?.takeIf(DetailPictureKind.ENEMY.code::matches),
         )
     }
 
