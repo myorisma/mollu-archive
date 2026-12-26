@@ -1086,7 +1086,11 @@ class BaseDataApiTest : BaseDataDbTest() {
                     // 보스 정보 (boss info plan 6).
                     BossSkillKind.entries,
                     HpBarSource.entries,
-                ).map { entries -> entries.map { it.code } }
+                    // The boss rewards (V82).
+                    RewardKind.entries,
+                    RaidGrade.entries,
+                ).map { entries -> entries.map { it.code } } +
+                listOf(RankServer.entries.map { it.code })
         val enums = enums(document)
         assertTrue(enums.isNotEmpty())
         enums.forEach { assertTrue(it.filterNotNull() in codeLists, "not a list of codes: $it") }
