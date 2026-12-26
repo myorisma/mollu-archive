@@ -161,6 +161,7 @@ class AssetKeysTest {
                 "bosses/skill-icon/" to setOf("image/png"),
                 "user/card-pictures/" to setOf("image/webp", "image/jpeg"),
                 "coupons/picture/" to setOf("image/webp"),
+                "enemies/icon/" to setOf("image/png"),
             ),
             AssetPrefixes.contentTypes,
         )
