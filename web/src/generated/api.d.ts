@@ -1268,6 +1268,21 @@ export interface components {
         BlockIcons: {
             manualControl?: string | null;
         };
+        BossDifficultyStats: {
+            /** @enum {string} */
+            difficulty: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
+            enemies: components["schemas"]["BossEnemyStats"][];
+            /** Format: int32 */
+            level: number;
+        };
+        BossEnemyStats: {
+            /** Format: int64 */
+            attack: number;
+            /** Format: int64 */
+            defense: number;
+            /** Format: int64 */
+            hp: number;
+        };
         BossListResponse: {
             bosses: components["schemas"]["BossResponse"][];
         };
@@ -1295,6 +1310,7 @@ export interface components {
             /** @enum {string|null} */
             maxDifficultyJp?: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic" | null;
             name: string;
+            stats: components["schemas"]["BossDifficultyStats"][];
             /** @enum {string|null} */
             subArmorType?: "light" | "heavy" | "special" | "elastic" | "composite" | null;
             supportsGrandAssault: boolean;
