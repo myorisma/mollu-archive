@@ -440,7 +440,7 @@ class EventPictureFillTest : BaseDataDbTest() {
     fun `every pinned picture is a distinct event and file`() {
         val banners = EventPictureHashes.BANNERS
         val enter = EventPictureHashes.ENTER
-        assertEquals(63, banners.size)
+        assertEquals(67, banners.size)
         assertEquals(62, enter.size)
         val ids = banners.keys + enter.keys
         assertTrue(ids.all { it in EventPicture.EVENT_IDS }, ids.toString())
