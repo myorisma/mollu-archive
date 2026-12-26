@@ -455,8 +455,8 @@ class BaseDataController(
                     val level = BOSS_LEVELS[difficulty.ordinal]
                     val typedHere = (enemies.first()[r.RAID_ID]!! to index) !in unreadable
 
-                    // Linear from level 1 to 100, rounded up. Every raid boss today has the same value at both,
-                    // so the step between is not tested by real data.
+                    // Linear from level 1 to 100, rounded up. Raid bosses today have the same value at both,
+                    // except healing power: 14 have 100 at level 1 and 10,000 at level 100.
                     fun at(
                         lv1: Field<Long?>,
                         lv100: Field<Long?>,
