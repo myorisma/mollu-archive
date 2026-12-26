@@ -519,6 +519,10 @@ test('원본 | 복각 shows only when the rerun differs and opens on the latest 
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 900 });
     expect.soft(await sideways(page), `switch ${width}: no sideways scroll`).toBe(0);
+    for (const name of ['원본', '복각']) {
+      const box = await plate.getByRole('button', { name }).boundingBox();
+      expect.soft(box?.width, `switch ${width}: ${name} press width`).toBeGreaterThanOrEqual(44);
+    }
   }
 });
 

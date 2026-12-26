@@ -14,6 +14,11 @@
   margin: 0;
 }
 
+/* 원본 | 복각: two short words make parts under the 44px press size. */
+.ev-stages-title .segments.toggle-segments > .segment {
+  min-inline-size: var(--control-hit);
+}
+
 .ev-stages-body {
   display: grid;
   gap: var(--space-5);

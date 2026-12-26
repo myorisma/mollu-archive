@@ -217,6 +217,17 @@ describe('the name line', () => {
     expect(splitEventName('앞 ~하나~ ~둘~')).toEqual({ main: '앞 ~하나~', subtitle: '~둘~' });
   });
 
+  // Names from the base data can put an ideographic space (U+3000) before the subtitle.
+  it('takes an ideographic space before the subtitle as a space', () => {
+    for (const subtitle of ['~가짜의 부제~', '～가짜의 부제～']) {
+      expect(splitEventName(`TEST!\u3000${subtitle}`)).toEqual({ main: 'TEST!', subtitle });
+    }
+    expect(splitEventName('\u3000~부제만~')).toEqual({
+      main: '\u3000~부제만~',
+      subtitle: null,
+    });
+  });
+
   it('keeps one line when the marks differ, a tilde is inside, or nothing is left before it', () => {
     const one = (name: string) => ({ main: name, subtitle: null });
     expect(splitEventName('시험 이벤트 ~부제～')).toEqual(one('시험 이벤트 ~부제～'));
