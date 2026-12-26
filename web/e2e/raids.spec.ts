@@ -549,10 +549,45 @@ test('at 1920 예소드 has two tables across and the third on its own row at th
 
 // Long enemy names and long HP (review r1 and r2, design on PR 557): from 1280 to 1920 no table of
 // 능력치 or 상세 능력치 scrolls, side by side or not, and every name stays on one line.
+/** 페로로지라 with its INSANE terrain rows apart: its 실외 part one HP higher (review r3). */
+async function serveSplitPerorodzilla(page: Page) {
+  await page.route('**/api/v1/bosses', (route) =>
+    route.fulfill({
+      json: {
+        bosses: BOSSES.map((each) =>
+          each.key !== 'perorodzilla'
+            ? each
+            : {
+                ...each,
+                stats: (each.stats as { difficulty: string; enemies: { hp: number }[] }[]).map(
+                  (stats) =>
+                    stats.difficulty !== 'insane'
+                      ? stats
+                      : {
+                          ...stats,
+                          enemies: stats.enemies.map((enemy, at) =>
+                            at === 1 ? { ...enemy, hp: enemy.hp + 1 } : enemy,
+                          ),
+                        },
+                ),
+              },
+        ),
+      },
+    }),
+  );
+}
+
 test('no 능력치 table scrolls from 1280 to 1920, with long names and numbers', async ({ page }) => {
   test.slow();
   await serve(page);
-  for (const path of ['/raids/yesod', '/raids/hovercraft', '/raids/shirokuro'])
+  await serveSplitPerorodzilla(page);
+  for (const path of [
+    '/raids/yesod',
+    '/raids/hovercraft',
+    '/raids/shirokuro',
+    '/raids/drum',
+    '/raids/perorodzilla',
+  ])
     for (let width = 1280; width <= 1920; width += 20) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(path);
@@ -601,6 +636,50 @@ test('at 390 the 시로&쿠로 table needs no sideways scroll', async ({ page })
   const box = await shirokuro390(page);
   // 1px of rounding (scrollWidth and clientWidth are whole pixels of fractional columns).
   expect(await box.evaluate((each) => each.scrollWidth - each.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+// At 390 the 보스 names that leave the numbers no room go above them (design on PR 557); 시로&쿠로's
+// fit and keep the column.
+test('at 390 long 보스 names go above their numbers; short ones keep the column', async ({
+  page,
+}) => {
+  await serve(page);
+  await page.setViewportSize({ width: 390, height: 900 });
+  for (const path of ['/raids/yesod', '/raids/hovercraft']) {
+    await page.goto(path);
+    const box = main(page).locator('.raid-stat-scroll').first();
+    await expect(box.locator('.stat-name').first()).toBeVisible();
+    await expect(box.locator('.stat-who')).toHaveCount(0);
+    expect(
+      await box.evaluate((each) => each.scrollWidth - each.clientWidth),
+      path,
+    ).toBeLessThanOrEqual(1);
+    // Every name whole on one line.
+    const cut = await box
+      .locator('.stat-name > span')
+      .evaluateAll((names) =>
+        names
+          .filter((name) => name.scrollWidth > name.clientWidth + 1)
+          .map((name) => name.textContent),
+      );
+    expect(cut, path).toEqual([]);
+    await expectNamesOneLine(page, `${path} 390`);
+    // The marked difficulty's plate covers its name lines too.
+    const picked = box.locator('tbody.is-picked');
+    const colours = await picked.evaluate((body) =>
+      [...body.querySelectorAll('th, td')]
+        .filter((cell) => getComputedStyle(cell).display !== 'none')
+        .map((cell) => getComputedStyle(cell).backgroundColor),
+    );
+    expect(new Set(colours).size, path).toBe(1);
+    await expect(picked.locator('.stat-name')).toHaveCount(
+      (await picked.locator('tr').count()) / 2,
+    );
+  }
+  await page.goto('/raids/shirokuro');
+  const box = main(page).locator('.raid-stat-scroll').first();
+  await expect(box.locator('td.stat-who').first()).toBeVisible();
+  await expect(box.locator('.stat-name')).toHaveCount(0);
 });
 
 test('at 390 a boss card band is filled by a real-sized picture', async ({ page }) => {

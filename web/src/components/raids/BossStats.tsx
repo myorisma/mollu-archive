@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Difficulty } from '../../api';
 import {
   barsText,
@@ -137,6 +137,41 @@ export function BossStats({
   );
 }
 
+/**
+ * Whether the 보스 names leave the numbers no room in [table]'s scroll box (design on PR 557): the
+ * column is drawn, and when its box scrolls, the names go to a line of their own above each
+ * enemy's numbers; they come back once the box is as wide as the column needed.
+ */
+function useNamesAbove(table: HTMLTableElement | null, bossColumn: boolean): boolean {
+  const [above, setAbove] = useState(false);
+  const need = useRef(0);
+  useLayoutEffect(() => {
+    const box = table?.parentElement;
+    if (!bossColumn || !box || typeof ResizeObserver !== 'function') return;
+    const measure = () => {
+      if (!above && box.scrollWidth > box.clientWidth + 1) {
+        need.current = box.scrollWidth;
+        setAbove(true);
+      } else if (above && box.clientWidth >= need.current) setAbove(false);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [table, bossColumn, above]);
+  // A measure taken in the fallback font is not the real one: measure again once the fonts load.
+  useEffect(() => {
+    let live = true;
+    document.fonts?.ready.then(() => {
+      if (live) setAbove(false);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return bossColumn && above;
+}
+
 function StatTable({
   parts,
   picked,
@@ -148,13 +183,16 @@ function StatTable({
   bossColumn: boolean;
   label: string;
 }) {
+  const [element, setElement] = useState<HTMLTableElement | null>(null);
+  const namesAbove = useNamesAbove(element, bossColumn);
+  const column = bossColumn && !namesAbove;
   const table = (
-    <table className="raid-stat-table">
+    <table ref={setElement} className="raid-stat-table">
       <caption className="visually-hidden">난이도별 능력치</caption>
       <thead>
         <tr>
           <th scope="col">난이도</th>
-          {bossColumn && (
+          {column && (
             <th scope="col" className="stat-who">
               보스
             </th>
@@ -174,32 +212,42 @@ function StatTable({
         >
           {rows.map((row, at) => {
             const bars = barsText(row.enemy.hpBars);
+            const span = rows.length * (namesAbove ? 2 : 1);
+            const head = at === 0 && (
+              <th scope={span > 1 ? 'rowgroup' : 'row'} rowSpan={span > 1 ? span : undefined}>
+                <span className="stat-word">
+                  <DifficultyWord difficulty={stats.difficulty} />
+                </span>
+                <span className="stat-level-line">레벨 {stats.level}</span>
+                {stats.difficulty === picked && (
+                  <span className="visually-hidden">, 고른 난이도</span>
+                )}
+              </th>
+            );
             return (
               // biome-ignore lint/suspicious/noArrayIndexKey: rows by place; names may repeat.
-              <tr key={at}>
-                {at === 0 && (
-                  <th
-                    scope={rows.length > 1 ? 'rowgroup' : 'row'}
-                    rowSpan={rows.length > 1 ? rows.length : undefined}
-                  >
-                    <span className="stat-word">
-                      <DifficultyWord difficulty={stats.difficulty} />
-                    </span>
-                    <span className="stat-level-line">레벨 {stats.level}</span>
-                    {stats.difficulty === picked && (
-                      <span className="visually-hidden">, 고른 난이도</span>
-                    )}
-                  </th>
+              <Fragment key={at}>
+                {namesAbove && (
+                  <tr className="stat-name-row">
+                    {head}
+                    {/* 레벨, 체력, 공격력, 방어력. */}
+                    <td className="stat-name" colSpan={4}>
+                      <span title={row.who}>{row.who}</span>
+                    </td>
+                  </tr>
                 )}
-                {bossColumn && <td className="stat-who">{row.who}</td>}
-                <td className="stat-level">{stats.level}</td>
-                <td>
-                  {numberText(row.enemy.hp)}
-                  {bars && <span className="stat-bars"> ({bars})</span>}
-                </td>
-                <td>{numberText(row.enemy.attack)}</td>
-                <td>{numberText(row.enemy.defense)}</td>
-              </tr>
+                <tr>
+                  {!namesAbove && head}
+                  {column && <td className="stat-who">{row.who}</td>}
+                  <td className="stat-level">{stats.level}</td>
+                  <td>
+                    {numberText(row.enemy.hp)}
+                    {bars && <span className="stat-bars"> ({bars})</span>}
+                  </td>
+                  <td>{numberText(row.enemy.attack)}</td>
+                  <td>{numberText(row.enemy.defense)}</td>
+                </tr>
+              </Fragment>
             );
           })}
         </tbody>

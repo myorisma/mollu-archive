@@ -157,6 +157,31 @@
   height: 32px;
 }
 
+/* Where the 보스 names leave the numbers no room (design on PR 557): each enemy's name on a line
+   of its own above its numbers, one line, 「…」 with its title only as a last resort; it adds
+   nothing to the table's width (the zero-width box). */
+.raid-stat-table tr.stat-name-row > td.stat-name {
+  height: 24px;
+  padding: 6px 0 0 8px;
+  color: var(--text);
+  font-size: var(--size-xs);
+  font-weight: 500;
+  text-align: start;
+  vertical-align: bottom;
+}
+
+.stat-name > span {
+  display: block;
+  width: 0;
+  min-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.raid-stat-table tbody.is-picked td.stat-name {
+  color: var(--on-sun);
+}
+
 .raid-stat-table tbody + tbody > tr:first-child > * {
   border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
 }
