@@ -43,6 +43,7 @@ import io.swagger.v3.oas.annotations.media.Content as MediaContent
 @RequestMapping("/api/v1")
 class EventController(
     private val events: EventService,
+    private val stages: EventStageService,
 ) {
     @GetMapping("/events")
     @ApiResponse(
@@ -71,6 +72,27 @@ class EventController(
     fun detail(
         @PathVariable eventId: Int,
     ): EventDetailResponse = events.detail(eventId, Instant.now())
+
+    @GetMapping("/events/{eventId}/stages/{stageId}")
+    @ApiResponse(
+        responseCode = "200",
+        description = "One stage's details: per run, its entry cost, rewards and enemies (spec 7 \"Stage details\").",
+        content = [MediaContent(schema = Schema(implementation = EventStageDetailResponse::class))],
+    )
+    @ApiResponse(
+        responseCode = "404",
+        description = "`code`: `eventStageNotFound`.",
+        content = [
+            MediaContent(
+                mediaType = "application/problem+json",
+                schema = Schema(implementation = ProblemDetail::class),
+            ),
+        ],
+    )
+    fun stage(
+        @PathVariable eventId: Int,
+        @PathVariable stageId: Int,
+    ): EventStageDetailResponse = stages.detail(eventId, stageId, Instant.now())
 }
 
 data class EventPeriodResponse(
