@@ -487,10 +487,8 @@ for (const [width, form] of [
 }
 
 // Design 2026-12-27 (rules §6): an update title is a sentence, so two lines, then "…"; the line
-// stays 44px. No 「전체 보기」 on 메인 스토리 while its page is 준비 중.
-test('at 390 a long update title takes two lines then "…", and 메인 스토리 has no 전체 보기', async ({
-  page,
-}) => {
+// stays 44px.
+test('at 390 a long update title takes two lines then "…"', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const two = '12/22(화) 가짜 업데이트 점검 안내 (11시)';
   const over = '가짜 업데이트 정기점검 예정 안내 '.repeat(6).trim();
@@ -519,7 +517,6 @@ test('at 390 a long update title takes two lines then "…", and 메인 스토�
     { ...line, clamped: false },
   ]);
   await expect(page.getByRole('link', { name: `${over} (새 탭)` })).toHaveAttribute('title', over);
-  await expect(page.getByRole('region', { name: '메인 스토리' }).getByRole('link')).toHaveCount(0);
 });
 
 // 7.3 and 71.5: the head link "전체 보기 ›" is a press target of 44px under a 40rem window and 28px
@@ -533,15 +530,15 @@ for (const [width, least] of [
   }) => {
     await page.setViewportSize({ width, height: 1000 });
     await open(page, home(8, 'none'), tactical(true));
-    const news = page.locator('.home-news');
+    const story = page.getByRole('region', { name: '메인 스토리' });
     const heights = (selector: string) =>
       page
         .locator(selector)
         .evaluateAll((each) => each.map((link) => link.getBoundingClientRect().height));
-    const all = await news.getByRole('link', { name: '전체 보기 ›' }).boundingBox();
+    const all = await story.getByRole('link', { name: '전체 보기 ›' }).boundingBox();
     expect(all?.height).toBeGreaterThanOrEqual(least);
     // The block padding adds to the press area only: the head row is as tall as with a plain link.
-    const head = news
+    const head = story
       .locator('.home-panel-head')
       .filter({ has: page.locator('.home-panel-note a') });
     const tall = await head.evaluate((row) => row.getBoundingClientRect().height);
