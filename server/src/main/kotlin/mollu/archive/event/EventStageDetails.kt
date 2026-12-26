@@ -1,10 +1,14 @@
 package mollu.archive.event
 
+import mollu.archive.assets.AssetTakedown
+import mollu.archive.assets.AssetsProperties
+import mollu.archive.assets.DetailPictureKind
 import mollu.archive.basedata.BaseDataCode
 import mollu.archive.basedata.BossAttackType
 import mollu.archive.basedata.Terrain
 import mollu.archive.basedata.schaledb.EventStageArmor
 import mollu.archive.basedata.schaledb.EventStageKind
+import mollu.archive.jooq.tables.references.DETAIL_PICTURES
 import mollu.archive.jooq.tables.references.ENEMY_STATS
 import mollu.archive.jooq.tables.references.EVENT_STAGES
 import mollu.archive.jooq.tables.references.EVENT_STAGE_ENEMIES
@@ -123,6 +127,8 @@ data class StageEnemyResponse(
     val hp: Long?,
     val attack: Long?,
     val defense: Long?,
+    /** The enemy's picture (`detail_pictures` kind `enemy`); null without one, or while taken down. */
+    val iconUrl: String?,
 )
 
 /** One run of a stage (spec 7 "Stage details"). */
@@ -156,6 +162,7 @@ data class EventStageDetailResponse(
 @Service
 class EventStageService(
     private val dsl: DSLContext,
+    private val assets: AssetsProperties,
 ) {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun detail(
@@ -281,36 +288,40 @@ class EventStageService(
         }
     }
 
-    /** The enemies by run type, with their types and stats at their level. */
+    /** The enemies by run type, with their types, stats at their level and pictures. */
     private fun enemies(stageId: Int): Map<String, List<StageEnemyResponse>> {
         val p = EVENT_STAGE_ENEMIES
         val e = ENEMY_STATS
-        return dsl
-            .select(
-                p.RUN_TYPE,
-                p.FORMATION,
-                p.ENEMY_ID,
-                p.LEVEL,
-                p.GRADE,
-                e.ENEMY_ID,
-                e.STAT_LEVEL_UP_TYPE,
-                e.HP_LV1,
-                e.HP_LV100,
-                e.ATTACK_LV1,
-                e.ATTACK_LV100,
-                e.DEFENSE_LV1,
-                e.DEFENSE_LV100,
-                e.ATTACK_TYPE,
-                e.ARMOR_TYPE,
-                e.SIZE,
-                e.ATTACK_GRADE_BP,
-                e.HP_GRADE_BP,
-            ).from(p)
-            .leftJoin(e)
-            .on(e.ENEMY_ID.eq(p.ENEMY_ID))
-            .where(p.STAGE_ID.eq(stageId))
-            .orderBy(p.RUN_TYPE, p.FORMATION, p.POSITION)
-            .fetch()
+        val rows =
+            dsl
+                .select(
+                    p.RUN_TYPE,
+                    p.FORMATION,
+                    p.ENEMY_ID,
+                    p.LEVEL,
+                    p.GRADE,
+                    e.ENEMY_ID,
+                    e.STAT_LEVEL_UP_TYPE,
+                    e.HP_LV1,
+                    e.HP_LV100,
+                    e.ATTACK_LV1,
+                    e.ATTACK_LV100,
+                    e.DEFENSE_LV1,
+                    e.DEFENSE_LV100,
+                    e.ATTACK_TYPE,
+                    e.ARMOR_TYPE,
+                    e.SIZE,
+                    e.ATTACK_GRADE_BP,
+                    e.HP_GRADE_BP,
+                    e.ICON,
+                ).from(p)
+                .leftJoin(e)
+                .on(e.ENEMY_ID.eq(p.ENEMY_ID))
+                .where(p.STAGE_ID.eq(stageId))
+                .orderBy(p.RUN_TYPE, p.FORMATION, p.POSITION)
+                .fetch()
+        val icons = iconUrls(rows.mapNotNull { it[e.ICON] }.distinct())
+        return rows
             .groupBy({ it[p.RUN_TYPE]!! }) { row ->
                 val level = row[p.LEVEL]!!
                 val grade = row[p.GRADE]!!.toInt()
@@ -337,8 +348,22 @@ class EventStageService(
                     hp = at(e.HP_LV1, e.HP_LV100, e.HP_GRADE_BP),
                     attack = at(e.ATTACK_LV1, e.ATTACK_LV100, e.ATTACK_GRADE_BP),
                     defense = at(e.DEFENSE_LV1, e.DEFENSE_LV100),
+                    iconUrl = row[e.ICON]?.let(icons::get),
                 )
             }
+    }
+
+    /** The shown URL of each icon code that has a filled row, none while the prefix is taken down. */
+    private fun iconUrls(codes: List<String>): Map<String, String> {
+        val kind = DetailPictureKind.ENEMY
+        if (codes.isEmpty() || AssetTakedown.isTakenDown(dsl, kind.prefix)) return emptyMap()
+        val d = DETAIL_PICTURES
+        return dsl
+            .select(d.CODE, d.STORAGE_KEY)
+            .from(d)
+            .where(d.KIND.eq(kind.value), d.CODE.`in`(codes), d.TAKEN_DOWN.isFalse, d.STORAGE_KEY.isNotNull)
+            .fetch()
+            .associate { it.value1()!! to assets.urlOf(it.value2())!! }
     }
 
     private fun opened(

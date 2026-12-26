@@ -576,6 +576,19 @@ tasks.register<BootRun>("fillRaidPictures") {
     args("fill-raid-pictures")
 }
 
+// `mollu enemy-pictures <folder> [store]`: uploads the enemy pictures of the event page (spec 11.1) from
+// a local folder into the asset store, storage/assets/ by default or s3://<bucket>/. No Spring context
+// and no database.
+tasks.register<JavaExec>("uploadEnemyPictures") {
+    description = "Uploads the enemy pictures from a local folder (-PenemyPictureSource)."
+    group = "application"
+    mainClass = "mollu.archive.assets.EnemyPictureUploadKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    providers.gradleProperty("enemyPictureSource").orNull?.let { args("--source=$it") }
+    providers.gradleProperty("enemyPictureStore").orNull?.let { args("--store=$it") }
+}
+
 // `mollu detail-pictures <kind> <folder> [store]`: uploads the student detail pictures of one kind
 // (school, weapon, skill, equipment, gear, gift; and the boss reward kinds, spec 11.1) from a local
 // folder (Step 12 plan A8) into the asset

@@ -1267,7 +1267,9 @@ test('the drawer and 로그아웃 ask before leaving edits not saved', async ({ 
 /** Presses Tab (or Shift+Tab) until [target] has the focus: the keyboard can get there. */
 async function tabTo(page: Page, target: Locator, key: 'Tab' | 'Shift+Tab' = 'Tab') {
   await expect(target).toBeVisible();
-  for (let presses = 0; presses < 120; presses += 1) {
+  // The cap only ends a walk that never arrives. Firefox also stops on the scrolling boxes (the
+  // sidebar list, the palette), so it needs more presses than Chromium.
+  for (let presses = 0; presses < 200; presses += 1) {
     if (await target.evaluate((element) => element === document.activeElement)) {
       expect(
         await target.evaluate((element) => element.matches(':focus-visible')),

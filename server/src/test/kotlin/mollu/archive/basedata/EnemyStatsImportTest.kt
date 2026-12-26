@@ -1,6 +1,8 @@
 package mollu.archive.basedata
 
 import mollu.archive.basedata.schaledb.OptionalFile
+import mollu.archive.basedata.schaledb.SchaleDbEnemy
+import mollu.archive.basedata.schaledb.SchaleDbEnemyStats
 import mollu.archive.basedata.schaledb.SchaleDbFixtures
 import mollu.archive.basedata.schaledb.SchaleDbSource
 import mollu.archive.basedata.schaledb.copy
@@ -45,6 +47,17 @@ class EnemyStatsImportTest : BaseDataDbTest() {
                         "${it.difficultyFrom}-${it.difficultyTo} ${it.labelStacks}"
                 },
         )
+
+    @Test
+    fun `more enemies than one insert of 1,000 rows can bind are all stored`() {
+        // The real file holds well over 1,000 enemies; each row binds every enemy_stats column.
+        val many =
+            (1..1_500).map { id ->
+                SchaleDbEnemy(id, "Minion", null, 1, 2, 3, 4, 5, 6, name = "가짜 적 $id", icon = "fake_icon_$id")
+            }
+        BaseDataTables(dsl).replaceEnemyStats(SchaleDbEnemyStats(many, emptyList(), emptyList()), withNames = true)
+        assertEquals(1_500, dsl.fetchCount(ENEMY_STATS, ENEMY_STATS.ICON.isNotNull))
+    }
 
     @Test
     fun `the import stores the raid enemies' stats and links, and a second run changes nothing`() {
@@ -104,6 +117,7 @@ class EnemyStatsImportTest : BaseDataDbTest() {
             "the fixture has no other stat: the defaults",
         )
         assertEquals("가짜 적 하나", row.name)
+        assertEquals("fake_icon-1", row.icon, "the picture code, in lower case (V85)")
         assertEquals(0, dsl.fetchCount(RAID_ENEMIES, RAID_ENEMIES.TERRAIN.isNotNull), "no difficulty of alternatives")
 
         dsl.execute(
@@ -112,6 +126,8 @@ class EnemyStatsImportTest : BaseDataDbTest() {
         )
         run()
         assertEquals(0, dsl.fetchCount(e, e.NAME.isNotNull), "cleared, and none written")
+        // The picture code is not game text: the name takedown keeps it (pictures go by their prefix).
+        assertEquals(1, dsl.fetchCount(e, e.ICON.isNotNull))
     }
 
     @Test

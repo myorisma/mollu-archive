@@ -139,7 +139,11 @@ object PictureUpload {
                     out("${picture.name}: uploaded $key to $store")
                 }
                 val others = listed.filter { it != key && picture.isFile(it) }
-                if (others.isNotEmpty()) out("${picture.name}: other objects stay and make the fill fail: $others")
+                if (others.isNotEmpty()) {
+                    out(
+                        "${picture.name}: other objects of this picture stay in the store (nothing is removed here): $others",
+                    )
+                }
             }
             out("$label finished. $finished")
             EXIT_OK

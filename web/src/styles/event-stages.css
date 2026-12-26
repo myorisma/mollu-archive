@@ -210,8 +210,8 @@
   font-size: var(--size-xs);
 }
 
-/* Reward and enemy tiles (90.9): with no picture in the details yet, each tile is its text
-   fallback, a reward's kind word or an enemy's place in the list (rules §13). */
+/* Reward and enemy tiles (90.9): a reward tile is its text fallback, its kind word, and an enemy
+   tile its picture or else its place in the list (rules §13). */
 .ev-tiles {
   display: flex;
   flex-wrap: wrap;
@@ -262,6 +262,13 @@
   font-size: var(--size-xs);
   font-weight: 700;
   white-space: nowrap;
+}
+
+/* An enemy's picture, whole in its tile on --fog (90.9); the tile keeps its size, so rows never move. */
+.ev-tile.has-picture {
+  background:
+    var(--enemy-icon) center / contain no-repeat padding-box,
+    var(--fog);
 }
 
 .ev-tiles.is-small .ev-reward {
