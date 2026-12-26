@@ -179,7 +179,8 @@ object DetailPictureUpload {
 fun main(args: Array<String>) {
     val options = PictureUpload.options(args)
     val unknown = options.keys - setOf("kind", "source", "store", "region")
-    val kind = options["kind"]?.let { DetailPictureKind.of(it) }?.takeIf { it != DetailPictureKind.ENEMY }
+    // enemy is not listed in the usage, but run() refuses it with a pointer to enemy-pictures.
+    val kind = options["kind"]?.let { DetailPictureKind.of(it) }
     val source = options["source"]?.takeIf { it.isNotBlank() && it != "file:" }
     if (unknown.isNotEmpty() || kind == null || source == null) {
         System.err.println(

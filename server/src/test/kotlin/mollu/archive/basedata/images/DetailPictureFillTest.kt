@@ -25,6 +25,7 @@ import java.nio.file.Path
 import java.security.MessageDigest
 import java.util.HexFormat
 import kotlin.io.path.writeBytes
+import kotlin.io.path.writeText
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -372,6 +373,28 @@ class DetailPictureFillTest : BaseDataDbTest() {
         assertEquals(1, DetailPictureUpload.run(DetailPictureKind.ENEMY, folder, store, { lines += it }, pictures))
         assertTrue(lines.any { "mollu enemy-pictures" in it }, lines.toString())
         assertEquals(emptyList(), store.list(DetailPictureKind.ENEMY.prefix))
+    }
+
+    @Test
+    fun `the detail-pictures command itself refuses the enemy kind with the pointer, not the usage`() {
+        // main() ends the process, so it runs in a JVM of its own on the test class path. The class
+        // path goes in an argument file: on Windows it is longer than a command line may be.
+        val java = Path.of(System.getProperty("java.home"), "bin", "java").toString()
+        val classPath = root.resolve("classpath.args")
+        classPath.writeText("-cp \"" + System.getProperty("java.class.path").replace("\\", "\\\\") + "\"")
+        val process =
+            ProcessBuilder(
+                java,
+                "@$classPath",
+                "mollu.archive.assets.DetailPictureUploadKt",
+                "--kind=enemy",
+                "--source=$folder",
+                "--store=file:$root/",
+            ).redirectErrorStream(true).start()
+        val output = process.inputStream.bufferedReader().readText()
+        assertEquals(1, process.waitFor(), output)
+        assertTrue("mollu enemy-pictures" in output, output)
+        assertFalse("Usage:" in output, output)
     }
 
     @Test
