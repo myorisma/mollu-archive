@@ -403,7 +403,7 @@ for (const theme of THEMES) {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/stories/events/801');
     const main = page.getByRole('main');
-    const stages = main.getByRole('region', { name: '스테이지' });
+    const stages = main.getByRole('region', { name: '스테이지', exact: true });
     await expect(stages.locator('.ev-detail-hint')).toBeVisible();
     const press = stages.getByRole('button', { name: '가짜 퀘스트 1', exact: true });
     await press.click();
@@ -485,7 +485,7 @@ test('원본 | 복각 shows only when the rerun differs and opens on the latest 
   );
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto('/stories/events/801');
-  const stages = page.getByRole('region', { name: '스테이지' });
+  const stages = page.getByRole('region', { name: '스테이지', exact: true });
   const plate = stages.getByRole('group', { name: '회차' });
   await expect(plate.getByRole('button', { name: '복각' })).toHaveAttribute('aria-pressed', 'true');
   await expect(stages.locator('.ev-stage-name')).toHaveText(['가짜 퀘스트 1', '가짜 퀘스트 3']);
@@ -504,7 +504,7 @@ test('in forced colours the chosen row keeps a 2px edge and the details their bo
   await serveDetails(page);
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto('/stories/events/801');
-  const stages = page.getByRole('region', { name: '스테이지' });
+  const stages = page.getByRole('region', { name: '스테이지', exact: true });
   await stages.getByRole('button', { name: '가짜 퀘스트 1', exact: true }).click();
   const details = stages.locator('.ev-detail-place:visible');
   await details.getByRole('button', { name: 'Lv.6 적 1' }).click();
@@ -537,7 +537,7 @@ test('the presses that remove themselves hand the focus on, by keyboard', async 
   });
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto('/stories/events/801');
-  const stages = page.getByRole('region', { name: '스테이지' });
+  const stages = page.getByRole('region', { name: '스테이지', exact: true });
   const press = stages.getByRole('button', { name: '가짜 퀘스트 1', exact: true });
   await press.focus();
   await page.keyboard.press('Enter');
@@ -556,7 +556,7 @@ test('under 60rem, choosing a lower row while an upper one is open keeps the pre
   await serveDetails(page);
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto('/stories/events/801');
-  const stages = page.getByRole('region', { name: '스테이지' });
+  const stages = page.getByRole('region', { name: '스테이지', exact: true });
   await stages.getByRole('button', { name: '가짜 퀘스트 1', exact: true }).click();
   await expect(stages.locator('.ev-detail-place:visible').getByText('모든 적 격파')).toBeVisible();
   const lower = stages.getByRole('button', { name: '가짜 퀘스트 5', exact: true });
@@ -575,7 +575,7 @@ test('from 60rem a panel taller than the window scrolls inside, by wheel and key
   await serveDetails(page);
   await page.setViewportSize({ width: 1280, height: 600 });
   await page.goto('/stories/events/801');
-  const stages = page.getByRole('region', { name: '스테이지' });
+  const stages = page.getByRole('region', { name: '스테이지', exact: true });
   await stages.getByRole('button', { name: '가짜 퀘스트 1', exact: true }).click();
   const panel = stages.locator('.ev-detail-side');
   await panel.getByRole('button', { name: '35종 더 보기' }).click();
