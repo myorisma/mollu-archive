@@ -699,11 +699,11 @@ describe('after the save: New students and 내 학생 (72.7; old-rule plan 7.3)'
     expect(within(ask).getByText('코토네')).toBeTruthy();
     expect(within(ask).getByText('건너뛰면 이 기록에서는 다시 묻지 않아요.')).toBeTruthy();
     expect(within(ask).getByText('설정에서 다시 바꿀 수 있어요')).toBeTruthy();
-    // Tab order: 추가, the box, 건너뛰기.
+    // Tab order: 추가, 건너뛰기, then the box on its own row (design, 2026-12-26).
     const controls = [
       within(ask).getByRole('button', { name: '추가' }),
-      within(ask).getByRole('checkbox', { name: '앞으로 모든 모집 기록에서 묻지 않고 바로 추가' }),
       within(ask).getByRole('button', { name: '건너뛰기' }),
+      within(ask).getByRole('checkbox', { name: '앞으로 모든 모집 기록에서 묻지 않고 바로 추가' }),
     ];
     const inOrder = [...ask.querySelectorAll('button, input')];
     expect(controls.map((each) => inOrder.indexOf(each))).toEqual([0, 1, 2]);

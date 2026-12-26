@@ -2047,6 +2047,54 @@ describe('the old-rule period block (direction.md 78.1, plan 12.1)', () => {
     expect(group?.textContent).toContain('건너뛰면 이 기간에서는 다시 묻지 않아요.');
   });
 
+  it('keeps a student saved while 추가 is sending asked, with 추가 working again', async () => {
+    const saves = [
+      { students: [{ ...KOTONE, isNew: true }], offered: [7] },
+      {
+        students: [
+          { ...KOTONE, isNew: true },
+          { ...LONG, isNew: true },
+        ],
+        offered: [101],
+      },
+    ];
+    let now = block({ points: 400, students: [] });
+    let finish: () => void = () => {};
+    const { sent } = serve({
+      'GET /api/v1/me/recruitment': () => Response.json(oldList(now, [oldRecord()])),
+      'PUT /api/v1/me/recruitment/periods/20/exchanges': () => {
+        const next = saves.shift();
+        now = block({ points: 400, students: next?.students ?? [] });
+        return Response.json({ ...now, newStudents: { offered: next?.offered ?? [], added: [] } });
+      },
+      'POST /api/v1/me/students/add': () =>
+        sent.filter((each) => each.url.endsWith('/students/add')).length > 1
+          ? Response.json({ students: [] })
+          : new Promise<Response>((resolve) => {
+              finish = () => resolve(Response.json({ students: [] }));
+            }),
+    });
+    await open('/me/recruitment');
+    await pick('코토네');
+    await click(within(ask() as HTMLElement).getByRole('button', { name: '추가' }));
+    await pick('학생가');
+    await act(async () => finish());
+    await act(() => settle());
+    // 코토네 is answered; 학생가, saved meanwhile, is still asked, and 추가 works.
+    const left = ask() as HTMLElement;
+    expect(left.querySelector('.rr-ask-question')?.textContent).toContain('New 학생 1명');
+    expect(left.textContent).toContain('학생가(수영복)');
+    const again = within(left).getByRole('button', { name: '추가' });
+    expect(again.getAttribute('aria-disabled')).toBeNull();
+    await click(again);
+    expect(
+      sent.filter((each) => each.url.endsWith('/students/add')).map((each) => each.body),
+    ).toEqual([
+      { studentIds: [7], star: 3, recruitedOn: '2026-10-27' },
+      { studentIds: [101], star: 3, recruitedOn: '2026-10-27' },
+    ]);
+  });
+
   it('drops a student from the open question once its New is turned off', async () => {
     let now = block({ students: [] });
     serve({

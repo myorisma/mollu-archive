@@ -1935,6 +1935,8 @@ export function AddConfirm({
         toast('error', `설정을 바로 추가로 바꾸지 못했습니다.${httpText(error)}`);
       }
     }
+    // A box that stays open (a student saved meanwhile) keeps a live 추가.
+    setSending(false);
     onAnswered(true);
   }
   return (
@@ -1955,26 +1957,15 @@ export function AddConfirm({
         })}
       </ul>
       <div className="rr-ask-actions">
-        <div className="rr-ask-add">
-          <button
-            type="button"
-            className={add.className}
-            style={add.style}
-            aria-disabled={sending || undefined}
-            onClick={onAdd}
-          >
-            추가
-          </button>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={always}
-              onChange={(event) => setAlways(event.target.checked)}
-            />
-            <span>앞으로 모든 모집 기록에서 묻지 않고 바로 추가</span>
-          </label>
-          <span className="rr-ask-note">설정에서 다시 바꿀 수 있어요</span>
-        </div>
+        <button
+          type="button"
+          className={add.className}
+          style={add.style}
+          aria-disabled={sending || undefined}
+          onClick={onAdd}
+        >
+          추가
+        </button>
         <button
           type="button"
           className={skip.className}
@@ -1983,6 +1974,17 @@ export function AddConfirm({
         >
           건너뛰기
         </button>
+      </div>
+      <div className="rr-ask-auto">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={always}
+            onChange={(event) => setAlways(event.target.checked)}
+          />
+          <span>앞으로 모든 모집 기록에서 묻지 않고 바로 추가</span>
+        </label>
+        <span className="rr-ask-note">설정에서 다시 바꿀 수 있어요</span>
       </div>
       <p className="hint">건너뛰면 {skipScope}에서는 다시 묻지 않아요.</p>
     </div>

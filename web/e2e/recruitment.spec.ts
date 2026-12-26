@@ -2182,6 +2182,20 @@ test('a New exchange asks to add it to 내 학생 for the period, and with 바�
   await expect(ask).toContainText(MISAKI.name);
   await expect(ask).toContainText('건너뛰면 이 기간에서는 다시 묻지 않아요.');
   await expectFits(page, 390, 'exchange question 390');
+  // At 1280 the box keeps the form's 40rem, and 추가 and 건너뛰기 sit inside it (rule 21).
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const fit = await ask.evaluate((box) => {
+    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const outer = box.getBoundingClientRect();
+    const buttons = [...box.querySelectorAll('.rr-ask-actions button')].map((each) =>
+      each.getBoundingClientRect(),
+    );
+    return {
+      width: outer.width <= 40 * rem + 0.5,
+      inside: buttons.length === 2 && buttons.every((each) => each.right <= outer.right + 0.5),
+    };
+  });
+  expect(fit).toEqual({ width: true, inside: true });
   await ask.getByRole('button', { name: '건너뛰기' }).click();
   await expect(ask).toHaveCount(0);
   await expect(add).toBeFocused();
