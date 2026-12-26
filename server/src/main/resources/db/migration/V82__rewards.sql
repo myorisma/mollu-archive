@@ -75,11 +75,12 @@ alter table detail_pictures add constraint detail_pictures_key_check check (
   or (kind = 'raid_grade' and storage_key like 'ui/raid-grade/%')
 );
 
--- The takedown scope of the reward item names (spec 11.1 "Exception: 점수 보상 item names").
+-- The takedown scope of the reward item names (spec 11.1 "Exception: 점수 보상 item names"). The list
+-- keeps every earlier scope, enemy_names (V81) included.
 alter table operation_flags drop constraint operation_flags_scope_check;
 alter table operation_flags add constraint operation_flags_scope_check check (
   (flag = 'game_text_hidden'
     and scope in ('skills', 'weapon', 'profile', 'equipment', 'gear', 'gifts', 'currencies', 'boss_skills',
-      'event_stages', 'rewards'))
+      'event_stages', 'enemy_names', 'rewards'))
   or (flag <> 'game_text_hidden' and (scope = '' or scope like '%/'))
 );
