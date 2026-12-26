@@ -852,12 +852,61 @@ describe('AdminSchedulePage update notices', () => {
     fill('가');
     fireEvent.click(within(section()).getByRole('button', { name: '추가' }));
     await waitFor(() => expect(jp.getAttribute('aria-disabled')).toBe('true'));
+    // The button says it is sending; both words stay in it (it keeps its width), only the shown
+    // one is announced.
+    const sending = within(section()).getByRole('button', { name: '추가하는 중' });
+    expect(isOff(sending)).toBe(true);
+    expect(
+      [...sending.querySelectorAll('.notice-submit-words > span')].map((s) => [
+        s.textContent,
+        s.getAttribute('aria-hidden'),
+      ]),
+    ).toEqual([
+      ['추가', 'true'],
+      ['추가하는 중', null],
+    ]);
     const kr = within(servers).getByRole('radio', { name: '한국' }) as HTMLInputElement;
     expect(kr.disabled).toBe(false);
     fireEvent.click(kr);
     expect(jp.checked).toBe(true);
     answer(Response.json({ ...STORED, region: 'jp' }, { status: 201 }));
     expect(await within(section()).findByText('추가했습니다.')).toBeTruthy();
+    const idle = within(section()).getByRole('button', { name: '추가' });
+    expect(
+      [...idle.querySelectorAll('.notice-submit-words > span')].map((s) =>
+        s.getAttribute('aria-hidden'),
+      ),
+    ).toEqual([null, 'true']);
+  });
+
+  it('keeps 저장하는 중 on the button until the list is back after an edit', async () => {
+    let lists = 0;
+    let listBack: (response: Response) => void = () => {};
+    serve({
+      'GET /api/v1/admin/schedule/notices': () => {
+        lists++;
+        if (lists === 1) return Response.json([STORED]);
+        return new Promise<Response>((resolve) => {
+          listBack = resolve;
+        });
+      },
+      'PUT /api/v1/admin/schedule/notices/7': () =>
+        Response.json({ ...STORED, title: '고친 제목' }),
+    });
+    render(<App />);
+    await within(await screen.findByRole('region', { name: '업데이트 소식' })).findByText(
+      STORED.title,
+    );
+    fireEvent.click(within(section()).getByRole('button', { name: '수정' }));
+    fireEvent.change(within(section()).getByRole('textbox', { name: '제목' }), {
+      target: { value: '고친 제목' },
+    });
+    fireEvent.click(within(section()).getByRole('button', { name: '수정 저장' }));
+    await waitFor(() => expect(lists).toBe(2));
+    expect(within(section()).getByRole('button', { name: '저장하는 중' })).toBeTruthy();
+    listBack(Response.json([{ ...STORED, title: '고친 제목' }]));
+    expect(await within(section()).findByText('수정했습니다.')).toBeTruthy();
+    expect(within(section()).getByRole('button', { name: '추가' })).toBeTruthy();
   });
 
   it('takes a title of 1 to 200 characters, and stops 0 and 201 on the screen', async () => {
