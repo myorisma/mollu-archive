@@ -132,7 +132,8 @@
 }
 
 /* The size on the date alone: the withdraw dialog opens inside the row and keeps its own sizes. */
-.me-joined {
+.me-joined,
+.me-account > .inline-error {
   font-size: var(--size-xs);
 }
 

@@ -4,7 +4,10 @@ import { onlyRule, RULES } from '../testing/styleRules';
 describe('내 정보 (direction.md 97.2)', () => {
   it('sets the xs size on the join date only, so the withdraw dialog keeps its own sizes', () => {
     expect(onlyRule('.me-account').has('font-size')).toBe(false);
-    expect(onlyRule('.me-joined').get('font-size')).toBe('var(--size-xs)');
+    // With 로그아웃's own failure line, which sits in the row.
+    expect(onlyRule('.me-joined, .me-account > .inline-error').get('font-size')).toBe(
+      'var(--size-xs)',
+    );
   });
 
   it('draws 로그아웃 in --link, as the chosen A mock', () => {

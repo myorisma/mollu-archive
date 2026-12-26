@@ -235,13 +235,13 @@ test('at 320, 저장하는 중 leaves the 13-letter 회원 코드 whole', async 
   await expect(code).toHaveValue('A1B2C3D4E5F6G');
   await code.fill('Z9Y8X7W6V5U4T');
   await page.getByRole('button', { name: '저장' }).click();
-  await expect(page.getByRole('button', { name: '저장하는 중' })).toBeVisible();
+  await expect(page.locator('.me-field', { has: code }).getByText('저장하는 중')).toBeVisible();
   const cut = await code.evaluate(
     (input: HTMLInputElement) => input.scrollWidth > input.clientWidth,
   );
   release();
-  await expect(page.getByRole('button', { name: '저장하는 중' })).toBeHidden();
-  expect(cut, '저장하는 중 does not cover the code').toBe(false);
+  await expect(page.locator('.me-field', { has: code }).getByText('저장하는 중')).toBeHidden();
+  expect(cut, 'the code whole while it is sent').toBe(false);
 });
 
 test('forced colours keep the card edges, the rules and the field plates', async ({

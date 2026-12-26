@@ -228,7 +228,10 @@ describe('MePage, the A form (direction.md 97.2)', () => {
     const send = save();
     expect(isOff(send)).toBe(false);
     fireEvent.click(send);
-    expect(send.textContent).toBe('저장하는 중');
+    // The status on the line under the field, so the button keeps its width (a 13-letter code at
+    // 320 stays whole); 저장 stays where it was.
+    expect(send.textContent).toBe('저장');
+    expect(described(field('닉네임')).at(-1)).toBe('저장하는 중');
     expect(send.disabled).toBe(false);
     expect(field('닉네임').readOnly).toBe(true);
     fireEvent.click(send);

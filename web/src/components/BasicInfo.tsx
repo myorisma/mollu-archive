@@ -305,7 +305,7 @@ function SettingField({
         end={
           dirty ? (
             <button type="submit" className="text-action">
-              {sending ? '저장하는 중' : '저장'}
+              저장
             </button>
           ) : (
             saved?.(() => input.current)
@@ -324,7 +324,8 @@ function SettingField({
       )}
       {dirty && (
         <p id={keysId} className="hint">
-          Enter로 저장 · Esc로 취소
+          {/* The status here, not on 저장: a wider button would cut a 13-letter code at 320. */}
+          {sending ? '저장하는 중' : 'Enter로 저장 · Esc로 취소'}
         </p>
       )}
     </form>

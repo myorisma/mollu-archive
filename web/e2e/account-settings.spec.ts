@@ -343,7 +343,7 @@ test('an empty code saves from its own field, and the result is a toast under th
   const hit = await copy.boundingBox();
   const face = await copy.locator('.copy-face').boundingBox();
   expect([hit?.width, hit?.height, face?.width, face?.height]).toEqual([44, 44, 32, 32]);
-  // "저장하는 중" stays inside the field, also beside a 13-character code at 320.
+  // "저장하는 중" shows on the line under the field, the code whole beside 저장 at 320.
   await page.setViewportSize({ width: 320, height: 800 });
   const member = page.getByRole('textbox', { name: '회원 코드' });
   await member.fill('a1b2c3d4e5f6g');
@@ -355,17 +355,13 @@ test('an empty code saves from its own field, and the result is a toast under th
     });
     await route.fallback();
   });
-  const sending = page
-    .locator('.me-field-plate.is-code')
-    .getByRole('button', { name: '저장하는 중' });
+  const sending = page.locator('.me-field', { has: member }).getByText('저장하는 중');
   await page.locator('.me-field-plate.is-code').getByRole('button', { name: '저장' }).click();
   await expect(sending).toBeVisible();
-  const plate = await page.locator('.me-field-plate.is-code', { has: member }).boundingBox();
-  const busy = await sending.boundingBox();
-  if (!plate || !busy) throw new Error('no plate or 저장하는 중');
-  expect(busy.x + busy.width, '저장하는 중 inside the field').toBeLessThanOrEqual(
-    plate.x + plate.width + 1,
-  );
+  expect(
+    await member.evaluate((input: HTMLInputElement) => input.scrollWidth <= input.clientWidth),
+    'the code whole while it is sent',
+  ).toBe(true);
   release();
   await expect(page.locator('.toast', { hasText: '회원 코드를 수정했습니다.' })).toBeVisible();
   await page.unroute('**/api/v1/me');
