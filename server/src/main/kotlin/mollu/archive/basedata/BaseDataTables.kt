@@ -395,7 +395,7 @@ internal class BaseDataTables(
             ).execute()
     }
 
-    /** Makes the three enemy tables [stats] (V76): every row is replaced. */
+    /** Makes the three enemy tables [stats] (V76, types V83): every row is replaced. */
     fun replaceEnemyStats(stats: SchaleDbEnemyStats) {
         val e = ENEMY_STATS
         val r = RAID_ENEMIES
@@ -403,7 +403,7 @@ internal class BaseDataTables(
         dsl.deleteFrom(e).execute()
         dsl.deleteFrom(r).execute()
         dsl.deleteFrom(x).execute()
-        // At most 9 binds a row: chunks keep each statement far under PostgreSQL's 32,767 binds.
+        // At most 12 binds a row: chunks keep each statement far under PostgreSQL's 32,767 binds.
         for (chunk in stats.enemies.chunked(ROWS_PER_INSERT)) {
             val insert =
                 dsl.insertInto(
@@ -417,6 +417,9 @@ internal class BaseDataTables(
                     e.ATTACK_LV100,
                     e.DEFENSE_LV1,
                     e.DEFENSE_LV100,
+                    e.ATTACK_TYPE,
+                    e.ARMOR_TYPE,
+                    e.SIZE,
                 )
             for (it in chunk) {
                 insert.values(
@@ -429,6 +432,9 @@ internal class BaseDataTables(
                     it.attackLv100,
                     it.defenseLv1,
                     it.defenseLv100,
+                    it.attackType,
+                    it.armorType,
+                    it.size,
                 )
             }
             insert.execute()
