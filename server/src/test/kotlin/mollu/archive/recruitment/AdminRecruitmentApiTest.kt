@@ -260,8 +260,7 @@ class AdminRecruitmentApiTest : TacticDbTest() {
                     RECRUITMENT_EXCHANGES.STUDENT_ID,
                     RECRUITMENT_EXCHANGES.IS_NEW,
                     RECRUITMENT_EXCHANGES.ADD_OFFERED,
-                )
-                .from(RECRUITMENT_EXCHANGES)
+                ).from(RECRUITMENT_EXCHANGES)
                 .where(RECRUITMENT_EXCHANGES.PERIOD_ID.eq(newPeriod))
                 .orderBy(RECRUITMENT_EXCHANGES.POSITION)
                 .fetch { Triple(it.value1()!!, it.value2()!!, it.value3()!!) },
