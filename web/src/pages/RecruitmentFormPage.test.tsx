@@ -599,6 +599,47 @@ describe('설정 and the old rule (72.6)', () => {
     expect(within(settings).queryByRole('button', { name: '천장 교환 추가' })).toBeNull();
   });
 
+  it('starts a pulled student New-off when an exchange of the period already marks it (12.1)', async () => {
+    const server = serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(
+          list({
+            periods: [
+              {
+                id: 20,
+                startsAt: OLD.startsAt,
+                endsAt: OLD.endsAt,
+                pulls: 0,
+                mileageTickets: null,
+                exchanges: {
+                  points: 200,
+                  students: [{ id: 101, name: '학생가(수영복)', isNew: true }],
+                  pointsLeft: 0,
+                  canExchange: false,
+                  warnings: [],
+                  checkNeeded: false,
+                  pickups: [{ id: 101, name: '학생가(수영복)' }],
+                },
+                records: [],
+              },
+            ],
+          }),
+        ),
+      'GET /api/v1/me/recruitment/records/5': () =>
+        Response.json(page({ banner: OLD, prefill: { value: null } })),
+      'PUT /api/v1/me/recruitment/records/5': () =>
+        Response.json(page({ banner: { ...OLD, recorded: true }, record: record() })),
+    });
+    await open('/me/recruitment/5');
+    type('청휘석', '10');
+    await add('학생가');
+    expect(
+      screen.getByRole('button', { name: '학생가(수영복) New 표시' }).getAttribute('aria-pressed'),
+    ).toBe('false');
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(putOf(server)?.students).toEqual([{ studentId: 101, pityTag: null, isNew: false }]);
+  });
+
   it('saves New 학생을 내 학생에 and 천장 계산 from the form', async () => {
     const server = serve({
       'PUT /api/v1/me/recruitment/settings': (request) =>

@@ -1975,10 +1975,16 @@ const OLD_BANNER = banner(4, LONG_STUDENT, {
 
 /**
  * Serves a period before 2026-11-10 with [points] and the exchanges a PUT leaves, in place of the
- * list; a student is New on its first exchange unless the PUT turns it off.
+ * list; a student is New on its first exchange unless the PUT turns it off. [state.answer] gives the
+ * save's newStudents from the students it added.
  */
 async function serveOldPeriod(page: Page, start: { points: number; students: number[] }) {
-  const state = { ...start, offNew: new Set<number>() };
+  type NewStudents = { offered: number[]; added: { studentId: number; updatedAt: string }[] };
+  const state = {
+    ...start,
+    offNew: new Set<number>(),
+    answer: (_added: number[]): NewStudents => ({ offered: [], added: [] }),
+  };
   const pickups = [LONG.pickups[0], { id: MISAKI.id, name: MISAKI.name, collectionUrl: ART }];
   const block = () => {
     const allowed = Math.floor(state.points / 200);
@@ -2012,9 +2018,11 @@ async function serveOldPeriod(page: Page, start: { points: number; students: num
     const sent = (
       route.request().postDataJSON() as { students: { studentId: number; isNew?: boolean }[] }
     ).students;
+    const before = new Set(state.students);
     state.students = sent.map((each) => each.studentId);
     for (const each of sent) if (each.isNew === false) state.offNew.add(each.studentId);
-    return route.fulfill({ json: { ...block(), newStudents: { offered: [], added: [] } } });
+    const added = [...new Set(state.students)].filter((id) => !before.has(id));
+    return route.fulfill({ json: { ...block(), newStudents: state.answer(added) } });
   });
   return state;
 }
@@ -2149,6 +2157,44 @@ for (const scheme of ['light', 'dark'] as const) {
     await expectExchangeRowFits(page, `past the cap ${scheme}`);
   });
 }
+
+test('a New exchange asks to add it to 내 학생 for the period, and with 바로 추가 says it was added (72.7)', async ({
+  page,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  await serve(page, { more: [MISAKI], gacha: true });
+  const state = await serveOldPeriod(page, { points: 400, students: [] });
+  state.answer = (added) => ({ offered: added, added: [] });
+  await page.goto('/me/recruitment');
+  const block = page.locator('.rr-period:has(.is-points)');
+  const add = block.getByRole('button', { name: '천장 교환 추가' });
+  const pick = async (query: string, name: string) => {
+    await add.click();
+    const dialog = page.getByRole('dialog', { name: /천장 교환$/ });
+    await dialog.getByRole('combobox').fill(query);
+    await dialog.getByRole('option', { name: new RegExp(name.replace(/[()]/g, '\\$&')) }).click();
+    await expect(dialog).toHaveCount(0);
+  };
+
+  await pick('쇼쿠호', MISAKI.name);
+  const ask = block.getByRole('group', { name: /New 학생 1명을 내 학생에도 추가할까요/ });
+  await expect(ask).toContainText(MISAKI.name);
+  await expect(ask).toContainText('건너뛰면 이 기간에서는 다시 묻지 않아요.');
+  await expectFits(page, 390, 'exchange question 390');
+  await ask.getByRole('button', { name: '건너뛰기' }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(add).toBeFocused();
+
+  state.answer = (added) => ({
+    offered: [],
+    added: added.map((studentId) => ({ studentId, updatedAt: '2026-12-26T00:00:00Z' })),
+  });
+  await pick('세리나', LONG_STUDENT);
+  const notice = block.locator('.rr-added');
+  await expect(notice).toContainText('내 학생에 추가했어요.');
+  await notice.getByRole('button', { name: '되돌리기' }).click();
+  await expect(notice).toHaveCount(0);
+});
 
 test('the form of an old banner shows the period’s exchanged students and no control for them (72.6)', async ({
   page,

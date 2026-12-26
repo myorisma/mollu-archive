@@ -90,7 +90,7 @@
 .rr-exchange-remove::after {
   content: "";
   position: absolute;
-  inset: -10px;
+  inset: -11px;
 }
 
 .rr-exchange-remove:hover {

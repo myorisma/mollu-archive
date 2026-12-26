@@ -1151,8 +1151,12 @@ function StarPart({
                 before.students,
                 studentId,
                 kindOf(studentId, pickupIds, otherPickupIds),
-                // New by default when the student is not in 내 학생 (old-rule plan 7.3).
-                !context.owned.has(studentId),
+                // New by default when the student is not in 내 학생 (old-rule plan 7.3), and not when
+                // an exchange of the period already marks it (plan 12.1 "the other way round").
+                !context.owned.has(studentId) &&
+                  !(context.exchanges.get(page.banner.periodId) ?? []).some(
+                    (tile) => tile.id === studentId && tile.isNew,
+                  ),
               ),
             }))
           }
@@ -1892,15 +1896,18 @@ function DeleteRecord({
  * The add-to-내 학생 confirmation (direction.md 72.7; old-rule plan 7.3), in the save area after a
  * save with New students to offer: 추가 (★3, the banner's start) with the box that turns 바로 추가
  * on, or 건너뛰기. The server marked them offered at the save, so the question never comes back.
+ * [skipScope] names where it is not asked again: this record, or the list's period.
  */
 export function AddConfirm({
   asked,
   students,
   onAnswered,
+  skipScope = '이 기록',
 }: {
   asked: NonNullable<AskState['ask']>;
   students: ReadonlyMap<number, Student>;
-  onAnswered: () => void;
+  onAnswered: (added: boolean) => void;
+  skipScope?: '이 기록' | '이 기간';
 }) {
   const id = useId();
   const add = useGameButton('final', { small: true });
@@ -1928,7 +1935,7 @@ export function AddConfirm({
         toast('error', `설정을 바로 추가로 바꾸지 못했습니다.${httpText(error)}`);
       }
     }
-    onAnswered();
+    onAnswered(true);
   }
   return (
     // biome-ignore lint/a11y/useSemanticElements: the question reads as a paragraph, not a legend
@@ -1968,11 +1975,16 @@ export function AddConfirm({
           </label>
           <span className="rr-ask-note">설정에서 다시 바꿀 수 있어요</span>
         </div>
-        <button type="button" className={skip.className} style={skip.style} onClick={onAnswered}>
+        <button
+          type="button"
+          className={skip.className}
+          style={skip.style}
+          onClick={() => onAnswered(false)}
+        >
           건너뛰기
         </button>
       </div>
-      <p className="hint">건너뛰면 이 기록에서는 다시 묻지 않아요.</p>
+      <p className="hint">건너뛰면 {skipScope}에서는 다시 묻지 않아요.</p>
     </div>
   );
 }

@@ -237,7 +237,12 @@ class RecruitmentExchangeApiTest : TacticDbTest() {
             jsonPath("$.newStudents.offered[0]") { value(STRIKER_9001) }
             jsonPath("$.newStudents.added.length()") { value(0) }
         }
-        // Turned off, it stays off when nothing is sent; offered once only.
+        // Saved again, still New and not owned: not offered a second time.
+        exchange(oldPeriod, STRIKER_9001, SPECIAL_20001, STRIKER_9001).andExpect {
+            jsonPath("$.students[0].isNew") { value(true) }
+            jsonPath("$.newStudents.offered.length()") { value(0) }
+        }
+        // Turned off, it stays off when nothing is sent.
         exchangeBody(
             oldPeriod,
             """{"students": [{"studentId": $STRIKER_9001, "isNew": false}, {"studentId": $SPECIAL_20001}]}""",

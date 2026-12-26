@@ -8,7 +8,6 @@ import {
   digitsOnly,
   eventGroups,
   eventLine,
-  exchangeCap,
   exchangeTiles,
   filterPeriods,
   formOf,
@@ -224,10 +223,6 @@ describe('the periods', () => {
 });
 
 describe('the exchanges (old-rule plan 12.1)', () => {
-  it('caps them at one per 200 recorded pulls', () => {
-    expect([0, 199, 200, 399, 400].map(exchangeCap)).toEqual([0, 0, 1, 1, 2]);
-  });
-
   it('gives 초회 once per student, to a pulled copy first, and New on the first exchange only', () => {
     const pulled = record({
       students: [

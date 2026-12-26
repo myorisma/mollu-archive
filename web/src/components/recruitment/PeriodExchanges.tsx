@@ -7,7 +7,7 @@ import {
 } from '../../api';
 import { AddConfirm, recruitedOnOf } from '../../pages/RecruitmentFormPage';
 import { AddedNotice, type AddedStudent } from '../../pages/RecruitmentPage';
-import { exchangeCap, exchangeTiles, periodText } from '../../recruitment';
+import { exchangeTiles, periodText } from '../../recruitment';
 import { TacticNames } from '../../tactic/names';
 import { StudentPicker } from '../editor/StudentPicker';
 import { useGameButton } from '../GameButton';
@@ -32,10 +32,13 @@ export function PeriodExchanges({
   period,
   students,
   onSaved,
+  onRefresh,
 }: {
   period: RecruitmentPeriodRecords & { exchanges: RecruitmentPeriodExchanges };
   students: Map<number, Student>;
   onSaved: (exchanges: RecruitmentPeriodExchanges) => void;
+  /** The list again, after 추가 in the question: it may have turned 바로 추가 on. */
+  onRefresh: () => void;
 }) {
   const block = period.exchanges;
   const toast = useToast();
@@ -49,6 +52,8 @@ export function PeriodExchanges({
   const removed = useRef<{ at: number; period: Element | null } | null>(null);
   const [picking, setPicking] = useState(false);
   const [saving, setSaving] = useState(false);
+  // One save at a time; the add button opens nothing meanwhile, so no pick is dropped.
+  const inFlight = useRef(false);
   const [failed, setFailed] = useState(false);
   // After a save with New students to offer: the question (매번 묻기) or the added rows (바로 추가).
   const [asked, setAsked] = useState<number[] | null>(null);
@@ -82,11 +87,18 @@ export function PeriodExchanges({
   }, [block]);
 
   if (period.records.length === 0 && block.students.length === 0 && !block.checkNeeded) return null;
-  const full = block.students.length >= exchangeCap(block.points);
+  const full = !block.canExchange;
   const tiles = exchangeTiles({ records: period.records, exchanges: block });
 
-  async function save(list: { studentId: number; isNew?: boolean }[]) {
-    if (saving) return;
+  /** Saves [list]; [focus] says where the focus goes once the saved block is drawn. */
+  async function save(
+    list: { studentId: number; isNew?: boolean }[],
+    focus: 'added' | { at: number; period: Element | null } | null = null,
+  ) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    added.current = focus === 'added';
+    removed.current = focus !== 'added' ? focus : null;
     setSaving(true);
     setFailed(false);
     try {
@@ -95,6 +107,12 @@ export function PeriodExchanges({
       toast('done', '천장 교환을 저장했습니다.');
       const offered = saved.newStudents?.offered ?? [];
       const rows = saved.newStudents?.added ?? [];
+      // An open question keeps its students and takes the new ones, but only those still New here.
+      const stillNew = new Set(saved.students.filter((each) => each.isNew).map((each) => each.id));
+      setAsked((before) => {
+        const next = [...new Set([...(before ?? []), ...offered])].filter((id) => stillNew.has(id));
+        return next.length > 0 ? next : null;
+      });
       if (rows.length > 0) {
         setAutoAdded(
           rows.map((each) => ({
@@ -103,23 +121,22 @@ export function PeriodExchanges({
             updatedAt: each.updatedAt,
           })),
         );
-      } else if (offered.length > 0) {
-        setAsked(offered);
       }
     } catch {
       added.current = false;
       removed.current = null;
       setFailed(true);
     } finally {
+      inFlight.current = false;
       setSaving(false);
     }
   }
-  // The list as shown; each student's New rides on its first portrait, the one with the toggle.
+  // The list as shown. New goes only with the student it was toggled on; the server keeps the others.
   const firstOf = (index: number) =>
     tiles.findIndex((each) => each.id === tiles[index].id) === index;
-  const entries = tiles.map((tile, index) =>
-    firstOf(index) ? { studentId: tile.id, isNew: tile.isNew } : { studentId: tile.id },
-  );
+  const entries: { studentId: number; isNew?: boolean }[] = tiles.map((tile) => ({
+    studentId: tile.id,
+  }));
 
   return (
     <div className="rr-exchanges" aria-busy={saving || undefined}>
@@ -182,13 +199,12 @@ export function PeriodExchanges({
                         className="rr-exchange-remove"
                         aria-label={`${name} 교환 지우기`}
                         title="교환 지우기"
-                        onClick={(event) => {
-                          removed.current = {
-                            at: index,
-                            period: event.currentTarget.closest('.rr-period'),
-                          };
-                          save(entries.filter((_, at) => at !== index));
-                        }}
+                        onClick={(event) =>
+                          save(
+                            entries.filter((_, at) => at !== index),
+                            { at: index, period: event.currentTarget.closest('.rr-period') },
+                          )
+                        }
                       >
                         <span aria-hidden="true">×</span>
                       </button>
@@ -209,7 +225,7 @@ export function PeriodExchanges({
               aria-disabled={full || undefined}
               aria-describedby={full ? reasonId : undefined}
               onClick={() => {
-                if (!full) setPicking(true);
+                if (!full && !inFlight.current) setPicking(true);
               }}
             >
               천장 교환 추가
@@ -242,14 +258,28 @@ export function PeriodExchanges({
         <AddConfirm
           asked={{ studentIds: asked, recruitedOn: recruitedOnOf(period) }}
           students={students}
-          onAnswered={() => {
+          skipScope="이 기간"
+          onAnswered={(addedThem) => {
             setAsked(null);
-            // The box may have turned 바로 추가 on: the list comes again with the setting.
-            onSaved(block);
+            // The box goes; the focus goes to the add button (else the period heading).
+            if (opener.current) opener.current.focus();
+            else
+              row.current
+                ?.closest('.rr-period')
+                ?.querySelector<HTMLElement>('.rr-period-head')
+                ?.focus();
+            // 추가 may have turned 바로 추가 on: the list comes again with the setting.
+            if (addedThem) onRefresh();
           }}
         />
       )}
-      {autoAdded.length > 0 && <AddedNotice added={autoAdded} />}
+      {autoAdded.length > 0 && (
+        // A new key per add: a notice undone once shows again for the next automatic add.
+        <AddedNotice
+          key={autoAdded.map((each) => `${each.studentId}@${each.updatedAt}`).join()}
+          added={autoAdded}
+        />
+      )}
       {picking && (
         <StudentPicker
           title={`${periodText(period.startsAt, period.endsAt)} 천장 교환`}
@@ -258,8 +288,7 @@ export function PeriodExchanges({
           toNamed={(student) => names.student(student.id)}
           onPick={(student) => {
             setPicking(false);
-            added.current = true;
-            save([...entries, { studentId: student.id }]);
+            save([...entries, { studentId: student.id }], 'added');
           }}
           onClose={() => setPicking(false)}
           returnFocus={opener}

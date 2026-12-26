@@ -232,6 +232,7 @@ class AdminRecruitmentApiTest : TacticDbTest() {
                 .set(RECRUITMENT_EXCHANGES.POSITION, 0.toShort())
                 .set(RECRUITMENT_EXCHANGES.STUDENT_ID, student)
                 .set(RECRUITMENT_EXCHANGES.IS_NEW, student == STRIKER_9001)
+                .set(RECRUITMENT_EXCHANGES.ADD_OFFERED, student == STRIKER_9001)
                 .set(RECRUITMENT_EXCHANGES.CREATED_AT, OffsetDateTime.parse("2026-10-02T00:00:00Z"))
                 .execute()
             period
@@ -251,15 +252,15 @@ class AdminRecruitmentApiTest : TacticDbTest() {
         assertEquals(2, dsl.fetchCount(RECRUITMENT_EXCHANGES))
 
         correct(moved, body("$STRIKER_9001", start = newTimes[0], end = newTimes[1])).andExpect { status { isOk() } }
-        // New goes with the moved row.
+        // New and offered go with the moved row.
         assertEquals(
-            listOf(STRIKER_10001 to false, STRIKER_9001 to true),
+            listOf(Triple(STRIKER_10001, false, false), Triple(STRIKER_9001, true, true)),
             dsl
-                .select(RECRUITMENT_EXCHANGES.STUDENT_ID, RECRUITMENT_EXCHANGES.IS_NEW)
+                .select(RECRUITMENT_EXCHANGES.STUDENT_ID, RECRUITMENT_EXCHANGES.IS_NEW, RECRUITMENT_EXCHANGES.ADD_OFFERED)
                 .from(RECRUITMENT_EXCHANGES)
                 .where(RECRUITMENT_EXCHANGES.PERIOD_ID.eq(newPeriod))
                 .orderBy(RECRUITMENT_EXCHANGES.POSITION)
-                .fetch { it.value1()!! to it.value2()!! },
+                .fetch { Triple(it.value1()!!, it.value2()!!, it.value3()!!) },
         )
         assertEquals(newPeriod, dsl.fetchValue(RECRUITMENT_EXCHANGE_CHECKS.PERIOD_ID))
         assertEquals(0, dsl.fetchCount(RECRUITMENT_PERIODS, RECRUITMENT_PERIODS.ID.eq(oldPeriod)))
