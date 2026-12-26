@@ -136,9 +136,12 @@
   font-weight: 700;
 }
 
+/* End-aligned also where it starts its row (the names above, review r4). */
 .raid-stat-table td.stat-level {
+  padding-inline-start: 12px;
   color: var(--text);
   font-weight: 500;
+  text-align: end;
 }
 
 /* Also where the 보스 cell starts its row (the second of a pair). */

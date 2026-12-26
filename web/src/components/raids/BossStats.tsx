@@ -157,6 +157,8 @@ function useNamesAbove(table: HTMLTableElement | null, bossColumn: boolean): boo
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(box);
+    // The table too: it can grow without the box changing (the fonts loading).
+    if (table) observer.observe(table);
     return () => observer.disconnect();
   }, [table, bossColumn, above]);
   // A measure taken in the fallback font is not the real one: measure again once the fonts load.

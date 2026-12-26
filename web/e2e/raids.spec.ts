@@ -547,8 +547,6 @@ test('at 1920 예소드 has two tables across and the third on its own row at th
   expect([third.rule, third.indent]).toEqual(['0px', '0px']);
 });
 
-// Long enemy names and long HP (review r1 and r2, design on PR 557): from 1280 to 1920 no table of
-// 능력치 or 상세 능력치 scrolls, side by side or not, and every name stays on one line.
 /** 페로로지라 with its INSANE terrain rows apart: its 실외 part one HP higher (review r3). */
 async function serveSplitPerorodzilla(page: Page) {
   await page.route('**/api/v1/bosses', (route) =>
@@ -577,6 +575,8 @@ async function serveSplitPerorodzilla(page: Page) {
   );
 }
 
+// Long enemy names and long HP (review r1 and r2, design on PR 557): from 1280 to 1920 no table of
+// 능력치 or 상세 능력치 scrolls, side by side or not, and every name stays on one line.
 test('no 능력치 table scrolls from 1280 to 1920, with long names and numbers', async ({ page }) => {
   test.slow();
   await serve(page);
@@ -680,6 +680,25 @@ test('at 390 long 보스 names go above their numbers; short ones keep the colum
   const box = main(page).locator('.raid-stat-scroll').first();
   await expect(box.locator('td.stat-who').first()).toBeVisible();
   await expect(box.locator('.stat-name')).toHaveCount(0);
+});
+
+// With the names above, the 레벨 numbers still end under their head (88.11; review r4, PR 557).
+test('at 540 with the names above, the level ends under its head', async ({ page }) => {
+  await serve(page);
+  await page.setViewportSize({ width: 540, height: 900 });
+  await page.goto('/raids/yesod');
+  const box = main(page).locator('.raid-stat-scroll').first();
+  await expect(box.locator('.stat-name').first()).toBeVisible();
+  const ends = await box.evaluate((each) =>
+    [each.querySelector('thead th.stat-level'), each.querySelector('tbody td.stat-level')].map(
+      (cell) => {
+        const range = document.createRange();
+        range.selectNodeContents(cell as Node);
+        return Math.round(range.getBoundingClientRect().right);
+      },
+    ),
+  );
+  expect(ends[1]).toBe(ends[0]);
 });
 
 test('at 390 a boss card band is filled by a real-sized picture', async ({ page }) => {
