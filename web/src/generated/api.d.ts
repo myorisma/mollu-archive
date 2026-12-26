@@ -484,6 +484,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/events/{eventId}/stages/{stageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/forecast": {
         parameters: {
             query?: never;
@@ -1644,6 +1660,11 @@ export interface components {
             /** @enum {string} */
             runType: "first" | "rerun" | "permanent";
         };
+        EventStageDetailResponse: {
+            runs: components["schemas"]["StageRunResponse"][];
+            /** Format: int32 */
+            stageId: number;
+        };
         EventStageResponse: {
             armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite" | "normal")[];
             /** @enum {string} */
@@ -2707,6 +2728,18 @@ export interface components {
             /** Format: int32 */
             removed: number;
         };
+        RewardGroupItemResponse: {
+            /** Format: int32 */
+            amountMax: number;
+            /** Format: int32 */
+            amountMin: number;
+            /** Format: int32 */
+            chanceBp?: number | null;
+            /** Format: int32 */
+            itemId: number;
+            /** @enum {string} */
+            kind: "item" | "equipment" | "currency" | "furniture" | "character" | "group";
+        };
         RoleIcons: {
             special?: string | null;
             striker?: string | null;
@@ -2878,6 +2911,69 @@ export interface components {
             fromBannerId?: number | null;
             /** Format: int32 */
             value?: number | null;
+        };
+        StageEnemyResponse: {
+            /** @enum {string|null} */
+            armorType?: "light" | "heavy" | "special" | "elastic" | "composite" | "normal" | null;
+            /** Format: int64 */
+            attack?: number | null;
+            /** @enum {string|null} */
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
+            /** Format: int64 */
+            defense?: number | null;
+            /** Format: int32 */
+            enemyId: number;
+            /** Format: int32 */
+            formation: number;
+            /** Format: int64 */
+            hp?: number | null;
+            /** Format: int32 */
+            level: number;
+            /** @enum {string|null} */
+            size?: "small" | "medium" | "large" | null;
+        };
+        StageEntryCostResponse: {
+            /** Format: int32 */
+            amount: number;
+            /** Format: int32 */
+            itemId: number;
+            /** @enum {string} */
+            kind: "item" | "equipment" | "currency" | "furniture" | "character" | "group";
+        };
+        StageRewardResponse: {
+            /** Format: int32 */
+            amount: number;
+            /** Format: int32 */
+            amountMax?: number | null;
+            /** Format: int32 */
+            amountMin?: number | null;
+            /** Format: int32 */
+            chanceBp?: number | null;
+            groupItems?: components["schemas"]["RewardGroupItemResponse"][] | null;
+            /** Format: int32 */
+            itemId: number;
+            /** @enum {string} */
+            kind: "item" | "equipment" | "currency" | "furniture" | "character" | "group";
+            /** @enum {string} */
+            rewardType: "default" | "first_clear" | "three_star";
+        };
+        StageRunResponse: {
+            armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite" | "normal")[];
+            enemies: components["schemas"]["StageEnemyResponse"][];
+            entryCost?: components["schemas"]["StageEntryCostResponse"] | null;
+            /** Format: int32 */
+            level: number;
+            rewards: components["schemas"]["StageRewardResponse"][];
+            /** @enum {string} */
+            runType: "first" | "rerun" | "permanent";
+            /** Format: int32 */
+            seconds?: number | null;
+            /** Format: int32 */
+            starSeconds?: number | null;
+            /** @enum {string} */
+            terrain: "street" | "outdoor" | "indoor";
+            /** Format: int32 */
+            turns?: number | null;
         };
         StartHp: {
             bars?: number | null;
@@ -4938,6 +5034,38 @@ export interface operations {
                 };
             };
             /** @description `code`: `eventNotFound`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    stage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: number;
+                stageId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One stage's details: per run, its entry cost, rewards and enemies (spec 7 "Stage details"). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventStageDetailResponse"];
+                };
+            };
+            /** @description `code`: `eventStageNotFound`. */
             404: {
                 headers: {
                     [name: string]: unknown;
