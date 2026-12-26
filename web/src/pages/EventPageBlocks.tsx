@@ -134,14 +134,17 @@ export function BalancedParty({ bonus, students }: { bonus: StageBonus; students
             예상
           </Tag>
         )}
+        {/* The check's rate form: a long name ends in "…", the rate stays whole, and the line
+            breaks only between currencies (the comma stays with the rate before it). */}
         {bonus.currencies.map((currency, index) => (
           <Fragment key={currency.itemId}>
-            {index > 0 && ', '}
-            <span className="ev-party-rate" title={currencyTitle(currency)}>
-              <span className="ev-party-rate-name">{currencyTitle(currency)}</span>{' '}
-              <span className="ev-party-rate-value">
+            {index > 0 && ' '}
+            <span className="ev-rate" title={currencyTitle(currency)}>
+              <span className="ev-rate-name">{currencyTitle(currency)}</span>{' '}
+              <span className="ev-rate-value">
                 {bonusLabel(rates.rates.get(currency.itemId) ?? 0)}
               </span>
+              {index < bonus.currencies.length - 1 && <span className="ev-party-comma">,</span>}
             </span>
           </Fragment>
         ))}

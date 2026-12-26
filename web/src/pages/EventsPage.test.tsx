@@ -1246,7 +1246,8 @@ describe('the stage details (90.9)', () => {
           // A costume name is drawn on two lines and read once, whole, from hidden text.
           .map((li) => li.querySelector('.visually-hidden')?.textContent ?? li.textContent);
       const rates = (root: Element, selector: string) =>
-        [...root.querySelectorAll(selector)].map((each) => each.textContent);
+        // The party's line keeps a comma after each rate but the last.
+        [...root.querySelectorAll(selector)].map((each) => each.textContent?.replace(/,$/, ''));
 
       it('shows a member the party after the currencies, its totals the check’s rates', async () => {
         const costumed = {
@@ -1291,7 +1292,7 @@ describe('the stage details (90.9)', () => {
         // The same numbers as 「균형 파티 기준」 on the stage's check.
         fireEvent.click(check(details));
         expect(rateLine(details)).toContain('균형 파티 기준');
-        expect(rates(party, '.ev-party-rate')).toEqual(rates(details, '.ev-rate'));
+        expect(rates(party, '.ev-rate')).toEqual(rates(details, '.ev-rate'));
       });
 
       it('marks a forecast list 「예상」 at the head of the totals, as the check does', async () => {

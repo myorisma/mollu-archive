@@ -733,7 +733,23 @@ for (const theme of THEMES) {
 }
 
 // 균형 파티 (direction.md 90.4): owned strikers 10, 11, 12 and special 14, the longest names, so
-// one striker slot and one special slot stay empty.
+// one striker slot and one special slot stay empty. A second currency, so the totals line has two.
+const PARTY_EVENT = {
+  ...BONUS_EVENT,
+  currencies: [
+    ...BONUS_EVENT.currencies,
+    {
+      ...DETAIL.currencies[0],
+      itemId: 80102,
+      order: 2,
+      name: '가짜 재화 B',
+      students: [
+        { studentId: 10, bonusBp: 2000 },
+        { studentId: 14, bonusBp: 1000 },
+      ],
+    },
+  ],
+};
 async function serveMember(page: Page) {
   await page.route('**/api/v1/me', (route) =>
     route.fulfill({
@@ -767,16 +783,21 @@ for (const theme of THEMES) {
   }) => {
     test.setTimeout(120_000);
     await serveBonus(page);
+    await page.route('**/api/v1/events/*', (route) => route.fulfill({ json: PARTY_EVENT }));
     await serveMember(page);
     if (theme === 'dark') await applyDarkTheme(page);
     await page.setViewportSize({ width: 1280, height: 900 });
     const { details, check } = await openBonusStage(page);
     const bonus = page.getByRole('region', { name: '보너스 학생', exact: true });
     const party = bonus.getByRole('region', { name: '균형 파티', exact: true });
-    // 50 + 30 + 25 + 15 = 120%, the same as the check's 「균형 파티 기준」.
-    await expect(party.locator('.ev-party-total')).toHaveText(`${LONG_CURRENCY} +120%`);
+    // 50 + 30 + 25 + 15 = 120% and 20 + 10 = 30%, the same as the check's 「균형 파티 기준」.
+    await expect(party.locator('.ev-party-total')).toHaveText(
+      `${LONG_CURRENCY} +120%, 가짜 재화 B +30%`,
+    );
     await check.click();
-    await expect(details.locator('.ev-rates')).toHaveText(`균형 파티 기준${LONG_CURRENCY} +120%`);
+    await expect(details.locator('.ev-rates')).toHaveText(
+      `균형 파티 기준${LONG_CURRENCY} +120%가짜 재화 B +30%`,
+    );
     // Each filled slot links to its student, named by the whole name; empty ones are no links.
     const strikers = party.getByRole('list', { name: '스트라이커' });
     const links = party.getByRole('link');
@@ -815,6 +836,31 @@ for (const theme of THEMES) {
           .map((line) => line.textContent),
       );
       expect.soft(cut, `${what}: no slot name cut`).toEqual([]);
+      // The totals line: every rate whole and inside the block, each currency on one line (a
+      // long name ends in "…" first); the line breaks only between currencies.
+      const total = await party.locator('.ev-party-total').evaluate((line) => {
+        const box = line.getBoundingClientRect();
+        return [...line.querySelectorAll<HTMLElement>('[title]')].map((item) => {
+          const value = [...item.querySelectorAll<HTMLElement>('span')].find((each) =>
+            /^\+[\d.]+%$/.test(each.textContent ?? ''),
+          );
+          const rect = value?.getBoundingClientRect();
+          const shown = item.getBoundingClientRect();
+          return {
+            value: value?.textContent,
+            whole:
+              !!rect &&
+              rect.right <= shown.right + 0.5 &&
+              rect.right <= box.right + 0.5 &&
+              rect.left >= box.left - 0.5,
+            oneLine: item.getClientRects().length === 1 && (rect?.height ?? 99) < 40,
+          };
+        });
+      });
+      expect.soft(total, `${what}: totals line`).toEqual([
+        { value: '+120%', whole: true, oneLine: true },
+        { value: '+30%', whole: true, oneLine: true },
+      ]);
       // All six the same size: two columns (2 + 2, then 2) under 28rem of content, 4 + 2 from
       // there, one row from 52rem.
       const layout = await party.evaluate((root) => {

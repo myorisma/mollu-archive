@@ -11,6 +11,10 @@
 /* 균형 파티 (90.4): the totals line, md Bold, the rates --link; a long currency name ends in "…"
    (whole in the title), and the line breaks only between currencies. */
 .ev-party-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.25em;
   margin: var(--space-2) 0 0;
   font-size: var(--size-md);
   font-weight: 700;
@@ -20,17 +24,13 @@
   margin-inline-end: var(--space-2);
 }
 
-.ev-party-rate {
-  display: inline-block;
-  max-width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  vertical-align: bottom;
+.ev-party-total .ev-rate-value {
+  flex-shrink: 0;
 }
 
-.ev-party-rate-value {
-  color: var(--link);
+/* Against the rate, not the item gap away. */
+.ev-party-comma {
+  margin-inline-start: -0.25em;
 }
 
 /* Six slots on 7rem tracks: 4 + 2, the specials under the strikers; from 52rem of content one row;
