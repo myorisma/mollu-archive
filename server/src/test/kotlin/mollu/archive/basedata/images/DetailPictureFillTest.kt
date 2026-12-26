@@ -7,6 +7,8 @@ import mollu.archive.assets.ClassImageUpload
 import mollu.archive.assets.DetailPicture
 import mollu.archive.assets.DetailPictureKind
 import mollu.archive.assets.DetailPictureUpload
+import mollu.archive.assets.EnemyPictureHashes
+import mollu.archive.assets.EnemyPictureUpload
 import mollu.archive.assets.LocalFolderAssetStore
 import mollu.archive.assets.TestPng
 import mollu.archive.basedata.BaseDataCli
@@ -23,6 +25,7 @@ import java.nio.file.Path
 import java.security.MessageDigest
 import java.util.HexFormat
 import kotlin.io.path.writeBytes
+import kotlin.io.path.writeText
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -63,6 +66,7 @@ class DetailPictureFillTest : BaseDataDbTest() {
             DetailPictureKind.REWARD_FURNITURE to "99005",
             DetailPictureKind.RAID_GRADE to "gold",
             DetailPictureKind.BOSS_SKILL to "fake_boss_skill_01",
+            DetailPictureKind.ENEMY to "fake_enemy-01",
         )
 
     @BeforeEach
@@ -89,7 +93,12 @@ class DetailPictureFillTest : BaseDataDbTest() {
     private fun upload(
         kind: DetailPictureKind,
         pictures: List<DetailPicture>,
-    ) = DetailPictureUpload.run(kind, folder, store, { lines += it }, pictures)
+    ) = if (kind == DetailPictureKind.ENEMY) {
+        // The enemy pictures have their own upload (mollu enemy-pictures); the made-up codes are lower case.
+        EnemyPictureUpload.run(folder, store, { lines += it }, pictures.associate { it.code to it.sha256 })
+    } else {
+        DetailPictureUpload.run(kind, folder, store, { lines += it }, pictures)
+    }
 
     private fun row(
         kind: DetailPictureKind,
@@ -305,6 +314,7 @@ class DetailPictureFillTest : BaseDataDbTest() {
                 "items/reward/furniture/",
                 "ui/raid-grade/",
                 "bosses/skill-icon/",
+                "enemies/icon/",
             ),
             DetailPictureKind.entries.map { it.prefix },
         )
@@ -338,6 +348,11 @@ class DetailPictureFillTest : BaseDataDbTest() {
         assertFalse(emblem.isFile(key.replace("/fakeschool-", "/fakeschools-")))
         assertEquals("fakeschool", DetailPicture.nameOf(DetailPictureKind.SCHOOL, key))
         assertNull(DetailPicture.nameOf(DetailPictureKind.WEAPON, key))
+        // An enemy code may hold a hyphen: the name is all before the hash.
+        assertEquals(
+            "enemyinfo_fake_pan-pan",
+            DetailPicture.nameOf(DetailPictureKind.ENEMY, "enemies/icon/enemyinfo_fake_pan-pan-0123456789ab.png"),
+        )
         for ((kind, bad) in listOf(
             DetailPictureKind.EQUIPMENT to "Hat_T11",
             DetailPictureKind.EQUIPMENT to "Hat1",
@@ -346,9 +361,40 @@ class DetailPictureFillTest : BaseDataDbTest() {
             DetailPictureKind.SCHOOL to "Fake_School",
             DetailPictureKind.SKILL to "fake-icon",
             DetailPictureKind.BOSS_SKILL to "Fake_Boss_Skill",
+            DetailPictureKind.ENEMY to "EnemyInfo_Fake",
         )) {
             assertThrows<IllegalArgumentException>("$kind $bad") { DetailPicture(kind, bad, "0".repeat(64)) }
         }
+    }
+
+    @Test
+    fun `the detail picture upload refuses the enemy kind and points to its own command`() {
+        val pictures = folder(DetailPictureKind.ENEMY, codes.getValue(DetailPictureKind.ENEMY))
+        assertEquals(1, DetailPictureUpload.run(DetailPictureKind.ENEMY, folder, store, { lines += it }, pictures))
+        assertTrue(lines.any { "mollu enemy-pictures" in it }, lines.toString())
+        assertEquals(emptyList(), store.list(DetailPictureKind.ENEMY.prefix))
+    }
+
+    @Test
+    fun `the detail-pictures command itself refuses the enemy kind with the pointer, not the usage`() {
+        // main() ends the process, so it runs in a JVM of its own on the test class path. The class
+        // path goes in an argument file: on Windows it is longer than a command line may be.
+        val java = Path.of(System.getProperty("java.home"), "bin", "java").toString()
+        val classPath = root.resolve("classpath.args")
+        classPath.writeText("-cp \"" + System.getProperty("java.class.path").replace("\\", "\\\\") + "\"")
+        val process =
+            ProcessBuilder(
+                java,
+                "@$classPath",
+                "mollu.archive.assets.DetailPictureUploadKt",
+                "--kind=enemy",
+                "--source=$folder",
+                "--store=file:$root/",
+            ).redirectErrorStream(true).start()
+        val output = process.inputStream.bufferedReader().readText()
+        assertEquals(1, process.waitFor(), output)
+        assertTrue("mollu enemy-pictures" in output, output)
+        assertFalse("Usage:" in output, output)
     }
 
     @Test
@@ -378,5 +424,10 @@ class DetailPictureFillTest : BaseDataDbTest() {
         assertEquals(109, bossSkills.size)
         assertTrue(bossSkills.keys.none { it.startsWith("skillicon_en0023") })
         assertEquals(bossSkills["skillicon_en0022_1p_exskill03"], bossSkills["skillicon_en0022_2p_exskill01"])
+        // The enemy pictures are the upload's 325 pins, by the code in lower case.
+        assertEquals(
+            EnemyPictureHashes.ICON.mapKeys { it.key.lowercase() },
+            DetailPictureKind.ENEMY.pictures.associate { it.code to it.sha256 },
+        )
     }
 }

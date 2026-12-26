@@ -179,6 +179,8 @@ data class SchaleDbEnemy(
     val attackGradeBp: List<Int>? = null,
     /** The HP row, as [attackGradeBp]. */
     val hpGradeBp: List<Int>? = null,
+    /** `Icon` in lower case, the code of its picture (spec 11.2 "The Icon name"); null when absent or unusable. */
+    val icon: String? = null,
 )
 
 /**

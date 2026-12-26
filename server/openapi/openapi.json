@@ -9642,6 +9642,9 @@
             "type" : [ "integer", "null" ],
             "format" : "int64"
           },
+          "iconUrl" : {
+            "type" : [ "string", "null" ]
+          },
           "level" : {
             "type" : "integer",
             "format" : "int32"

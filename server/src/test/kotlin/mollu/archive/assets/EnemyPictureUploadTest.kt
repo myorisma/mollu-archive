@@ -63,4 +63,19 @@ class EnemyPictureUploadTest {
         }
         assertEquals(emptyList(), store.list(AssetPrefixes.ENEMY_ICON))
     }
+
+    @Test
+    fun `a pinned file over 1 MB uploads nothing`() {
+        val store = LocalFolderAssetStore(root)
+        // A real PNG padded past 1 MB with one ancillary chunk; its own hash is the pin.
+        val bytes = TestPng.bytes(extra = listOf("zZzZ" to ByteArray(1024 * 1024)))
+        folder.resolve("EnemyInfo_Big.png").writeBytes(bytes)
+
+        assertEquals(
+            1,
+            EnemyPictureUpload.run(folder, store, { lines += it }, mapOf("EnemyInfo_Big" to AssetKeys.sha256(bytes))),
+        )
+        assertTrue(lines.any { "larger than" in it }, lines.toString())
+        assertEquals(emptyList(), store.list(AssetPrefixes.ENEMY_ICON))
+    }
 }
