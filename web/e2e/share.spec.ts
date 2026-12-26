@@ -536,6 +536,58 @@ test('below 40rem the video button sits right after the like', async ({ page }) 
   }
 });
 
+// Forced colours: liked and not liked stay apart in the popup's mark by shape, not colour alone. The
+// drawn heart is CanvasText, filled or an outline; the game's picture gives way to it.
+for (const [scheme, ink] of [
+  ['light', 'rgb(0, 0, 0)'],
+  ['dark', 'rgb(255, 255, 255)'],
+] as const)
+  for (const [kind, picture] of [
+    ['drawn', null],
+    // The run uploads no game heart; the test serves a made-up one.
+    ['game', '/images/ui/sprite/test-heart.png'],
+  ] as const)
+    for (const liked of [true, false])
+      test(`in forced ${scheme} the popup's ${kind} heart, liked ${liked}`, async ({
+        page,
+        browserName,
+      }) => {
+        test.skip(browserName !== 'chromium', 'only Chromium paints forced colours');
+        await page.route('**/api/v1/icons', async (route) => {
+          const icons = await (await route.fetch()).json();
+          await route.fulfill({ json: { ...icons, common: { undo: null, heart: picture } } });
+        });
+        await page.route('**/images/ui/sprite/test-heart.png', (route) =>
+          route.fulfill({
+            contentType: 'image/svg+xml',
+            body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><path d="M16 29 3 14a7 7 0 0 1 13-7 7 7 0 0 1 13 7z" fill="#e2457a"/></svg>',
+          }),
+        );
+        await page.route(`**/api/v1/tactics/${READ_EXAMPLE_ID}`, async (route) => {
+          const tactic = await (await route.fetch()).json();
+          await route.fulfill({ json: { ...tactic, liked, likeCount: liked ? 1 : 0 } });
+        });
+        await page.emulateMedia({ forcedColors: 'active', colorScheme: scheme });
+        await page.goto(`${readPath(READ_EXAMPLE_ID)}/popup`);
+        const mark = page.locator('.read-strip .read-like-mark');
+        // The game picture, once the icons are in, is there but not shown.
+        if (picture) {
+          await expect(mark.locator('.like-heart')).toHaveCount(1);
+          await expect(mark.locator('.like-heart')).toBeHidden();
+        }
+        const heart = mark.locator('.react-icon');
+        await expect(heart).toBeVisible();
+        // The band alone: a full-page shot paints without the forced colours.
+        const folder = process.env.SR_SHOTS;
+        const state = liked ? 'liked' : 'not-liked';
+        if (folder)
+          await page.locator('.read-band').screenshot({
+            path: join(folder, `popup-${kind}-${state}-heart-forced-${scheme}.png`),
+          });
+        await expect(heart).toHaveCSS('color', ink);
+        await expect(heart.locator('path')).toHaveCSS('fill', liked ? ink : 'none');
+      });
+
 /** The player's link and 영상 닫기 on one line, neither past the bar (direction.md 5.10c). */
 async function expectBarFits(page: Page, where: string) {
   const bar = await page.locator('.read-player .video-bar').evaluate((element) => {
