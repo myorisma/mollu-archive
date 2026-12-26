@@ -217,11 +217,11 @@
     display: none;
   }
 
-  .raid-stat-table td:not(:first-child) {
+  .raid-stat-table :is(td, th):not(:first-child) {
     padding-inline-start: 8px;
   }
 
-  .raid-stat-scroll th[scope] {
+  .raid-stat-scroll tbody th[scope] {
     padding-inline-end: 0;
   }
 
@@ -242,7 +242,8 @@
 }
 
 /* From 56rem of the section: at most two tables across, a 1px rule only between two side by side;
-   a third wraps to its own row at the left, a half wide, after a 24px gap with no rule (88.11;
+   a third wraps to its own row at the left, a half wide and ending where the first does, after a
+   24px gap with no rule (88.11;
    design on PR 557). */
 .raid-stat-pair {
   display: grid;
@@ -254,7 +255,7 @@
   min-width: 0;
 }
 
-.raid-stat-pair > :nth-child(odd):not(:last-child) {
+.raid-stat-pair > :nth-child(odd) {
   padding-inline-end: 16px;
 }
 

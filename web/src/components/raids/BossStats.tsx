@@ -1,4 +1,4 @@
-import { Fragment, useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import type { Difficulty } from '../../api';
 import {
   barsText,
@@ -110,7 +110,12 @@ export function BossStats({
           // biome-ignore lint/suspicious/noArrayIndexKey: by place; the import does not promise distinct names.
           <div key={at} className="raid-stat-part">
             {table.title && <h3>{table.title}</h3>}
-            <StatTable parts={table.parts} picked={picked} bossColumn={table.who} scroll={!wide} />
+            <StatTable
+              parts={table.parts}
+              picked={picked}
+              bossColumn={table.who}
+              label={tables.length > 1 ? `난이도별 능력치 표 ${at + 1}` : '난이도별 능력치 표'}
+            />
           </div>
         ))}
       </div>
@@ -123,12 +128,12 @@ function StatTable({
   parts,
   picked,
   bossColumn,
-  scroll,
+  label,
 }: {
   parts: readonly Part[];
   picked: Difficulty | null;
   bossColumn: boolean;
-  scroll: boolean;
+  label: string;
 }) {
   const table = (
     <table className="raid-stat-table">
@@ -188,9 +193,10 @@ function StatTable({
       ))}
     </table>
   );
-  if (!scroll) return table;
+  // Each table in its own scroll box, side by side too: a half of a 56rem section can be narrower
+  // than a long name or number (review r2, PR 557).
   return (
-    <TableScroll className="raid-stat-scroll" label="난이도별 능력치 표" sticky="thead th">
+    <TableScroll className="raid-stat-scroll" label={label} sticky="thead th">
       {table}
     </TableScroll>
   );
@@ -259,7 +265,14 @@ function StatDetails({ stats, wide }: { stats: DifficultyStats; wide: boolean })
       {wide ? (
         <div className="raid-stat-pair">
           {halves(rows).map((half, at) => (
-            <Fragment key={half[0]?.label ?? at}>{table(half)}</Fragment>
+            <TableScroll
+              key={half[0]?.label ?? at}
+              className="raid-stat-scroll"
+              label={`상세 능력치 표 ${at + 1}`}
+              sticky="thead th"
+            >
+              {table(half)}
+            </TableScroll>
           ))}
         </div>
       ) : (
