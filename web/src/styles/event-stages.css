@@ -1,0 +1,351 @@
+/* 이벤트 스토리 스테이지 from 2026-12-26 (direction.md 90.9), after events.css: the h2 with 원본 | 복각 at its right, then the picker and the
+   chosen stage's details: beside it from 60rem of content (the panel sticky, 16px from the top),
+   under the chosen row below that. Both places are drawn; one shows. */
+.ev-stages-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.page .ev-stages-title > h2 {
+  margin: 0;
+}
+
+.ev-stages-body {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.ev-detail-side {
+  display: none;
+}
+
+@container events (inline-size >= 60rem) {
+  .ev-stages-body {
+    grid-template-columns: minmax(20rem, 28rem) minmax(0, 1fr);
+  }
+
+  .ev-detail-side {
+    position: sticky;
+    top: var(--space-4);
+    display: block;
+    align-self: start;
+    min-width: 0;
+  }
+
+  .ev-detail-place.is-under {
+    display: none;
+  }
+}
+
+/* A row is one press over its whole box (at least 44px): the name's button stretches over it. */
+.ev-pick {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.ev-pick::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.ev-pick:focus-visible {
+  outline: none;
+}
+
+.ev-pick:focus-visible::after {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.ev-stage:hover,
+.ev-challenge:hover {
+  background: var(--fog);
+}
+
+/* The chosen stage (90.9): --sun at 28% on --surface with the 2px --sun-edge inset. */
+.ev-stage.is-chosen,
+.ev-challenge.is-chosen {
+  background: color-mix(in srgb, var(--sun) 28%, var(--surface));
+  box-shadow: inset 0 0 0 2px var(--sun-edge);
+}
+
+/* --ink-muted is 3.9:1 on that fill in dark: the chosen row's quiet words take --text. */
+.is-chosen :is(.ev-facts, .ev-stage-no, .is-number) {
+  color: var(--text);
+}
+
+/* Under 60rem the details open inside the chosen row, over its press. */
+.ev-detail-place.is-under {
+  position: relative;
+  z-index: 1;
+  grid-column: 1 / -1;
+  margin: var(--space-2) 0 var(--space-1);
+  cursor: auto;
+}
+
+.ev-challenge > .ev-detail-place.is-under {
+  margin-top: var(--space-3);
+}
+
+.ev-detail-hint {
+  margin: 0;
+  padding: var(--space-4);
+  border: 2px dotted var(--line);
+  border-radius: var(--radius-m);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.ev-detail {
+  container: detail / inline-size;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--text);
+}
+
+@container events (inline-size < 40rem) {
+  .ev-detail {
+    padding: var(--space-3);
+  }
+}
+
+.page .ev-detail-head {
+  display: flex;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0 0 var(--space-1);
+  font-size: var(--size-md);
+  white-space: nowrap;
+}
+
+.ev-detail-no {
+  flex: none;
+  color: var(--ink-muted);
+}
+
+.ev-detail-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ev-detail-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: var(--space-3) 0 0;
+}
+
+.ev-detail-facts dt,
+.ev-stats dt {
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 500;
+}
+
+.ev-detail-facts dd,
+.ev-stats dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.page .ev-detail-part {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--size-sm);
+}
+
+.ev-stars {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--size-sm);
+}
+
+.ev-detail-goal {
+  margin: var(--space-2) 0 0;
+  font-size: var(--size-sm);
+  font-weight: 700;
+}
+
+.ev-detail-none {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+/* Reward and enemy tiles (90.9): with no picture in the details yet, each tile is its text
+   fallback, a reward's kind word or an enemy's place in the list (rules §13). */
+.ev-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ev-reward,
+.ev-enemy {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+}
+
+.ev-reward {
+  width: 56px;
+}
+
+.ev-enemy {
+  width: 72px;
+  cursor: pointer;
+}
+
+.ev-reward.is-random {
+  cursor: pointer;
+}
+
+.ev-tile {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 56px;
+  height: 56px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--fog);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ev-tiles.is-small .ev-reward {
+  width: 44px;
+}
+
+.ev-tiles.is-small .ev-tile {
+  width: 44px;
+  height: 44px;
+  font-size: var(--size-2xs);
+}
+
+/* The pressed enemy or random reward: its tile edged, as its panel is open below. */
+:is(.ev-enemy, .ev-reward)[aria-expanded="true"] .ev-tile {
+  border: 2px solid var(--ink);
+}
+
+.ev-amount {
+  font-size: var(--size-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ev-chance {
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  white-space: nowrap;
+}
+
+.ev-enemy-line {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--size-2xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ev-more-enemies {
+  margin: var(--space-3) 0 0;
+}
+
+/* The panel of a pressed enemy or random reward (90.9), one at a time. */
+.ev-pop {
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--fog);
+}
+
+.ev-pop-name {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--size-md);
+  font-weight: 700;
+}
+
+.ev-pop-line {
+  margin: var(--space-1) 0 0;
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.ev-pop-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ev-pop-types .sd-badge {
+  height: 24px;
+}
+
+.ev-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
+  gap: var(--space-2) var(--space-3);
+  margin: var(--space-3) 0 0;
+}
+
+@media (forced-colors: active) {
+  .ev-stage.is-chosen,
+  .ev-challenge.is-chosen {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  :is(.ev-enemy, .ev-reward)[aria-expanded="true"] .ev-tile {
+    border-color: Highlight;
+  }
+}

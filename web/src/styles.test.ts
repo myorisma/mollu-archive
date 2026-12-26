@@ -244,6 +244,10 @@ describe('the type', () => {
       '.tr-pct small: var(--size-2xs)',
       '.tr-top-word: var(--size-2xs)',
       '@container (width < 2.5rem) .tr-pct, .tr-cell.is-hit .tr-face, .tr-cell.is-item .tr-face: var(--size-2xs)',
+      '.ev-detail-facts dt, .ev-stats dt: var(--size-2xs)',
+      '.ev-tiles.is-small .ev-tile: var(--size-2xs)',
+      '.ev-chance: var(--size-2xs)',
+      '.ev-enemy-line: var(--size-2xs)',
       // A report's note with its time on the admin's report list (direction.md 59.2).
       '.report-quote: var(--size-2xs)',
       // 제안/문의's body counter (direction.md 66.2).

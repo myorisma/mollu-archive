@@ -92,7 +92,7 @@ export function StageDetails({
   return (
     <section className="ev-detail" aria-labelledby={`${id}-head`}>
       <h4 id={`${id}-head`} className="ev-detail-head">
-        <span className="ev-detail-kind">{stageNumberName(stage)}</span>{' '}
+        <span className="ev-detail-no">{stageNumberName(stage)}</span>{' '}
         {stage.name && (
           <span className="ev-detail-name" title={stage.name}>
             {stage.name}
