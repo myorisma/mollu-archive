@@ -343,6 +343,8 @@ data class BossSkillText(
     val kind: BossSkillKind? = null,
     /** The text on each difficulty that has the skill, by difficulty index (0 = Normal). */
     val descriptions: Map<Int, String> = emptyMap(),
+    /** `Icon` in lower case, the code of its `detail_pictures` row (V84); null when absent or unusable. */
+    val icon: String? = null,
 )
 
 /** `region/content/external_id`, which is also the season key of a correction. */

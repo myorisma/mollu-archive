@@ -158,6 +158,7 @@ class AssetKeysTest {
                 "items/gift/" to setOf("image/png"),
                 "items/reward/" to setOf("image/png"),
                 "ui/raid-grade/" to setOf("image/png"),
+                "bosses/skill-icon/" to setOf("image/png"),
                 "user/card-pictures/" to setOf("image/webp", "image/jpeg"),
                 "coupons/picture/" to setOf("image/webp"),
             ),

@@ -58,6 +58,11 @@
   height: 44px;
 }
 
+/* Whole as it comes, 44px high (about 47 × 44), no frame or ground of ours. */
+.raid-skill-icon.has-picture {
+  background: var(--skill-icon) left center / contain no-repeat;
+}
+
 .raid-skill-body {
   min-width: 0;
 }

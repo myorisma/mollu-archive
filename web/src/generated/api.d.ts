@@ -1408,6 +1408,7 @@ export interface components {
         BossSkillResponse: {
             description: string;
             descriptions: components["schemas"]["BossSkillDifficultyText"][];
+            iconUrl?: string | null;
             /** @enum {string|null} */
             kind?: "ex" | "passive" | null;
             name: string;

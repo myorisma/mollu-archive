@@ -181,6 +181,12 @@ object AssetPrefixes {
     const val UI_RAID_GRADE = "ui/raid-grade/"
 
     /**
+     * The 보스 스킬 icons (spec 11.1 "Boss skill pictures"), by the skill's `Icon`. PNG. Uploaded and
+     * filled as the detail pictures ([DetailPictureUpload]); the server role may only read and list them.
+     */
+    const val BOSS_SKILL_ICON = "bosses/skill-icon/"
+
+    /**
      * Pictures members put on tactic cards (Step 14b, card pictures plan 3.3): the large picture and,
      * under `thumb/`, its thumbnail. Unlike every other prefix the keys are random, not content
      * hashes, and still never rewritten. WebP; JPEG only on a host where the WebP encoder cannot load.
@@ -240,6 +246,7 @@ object AssetPrefixes {
             ITEM_GIFT to setOf("image/png"),
             ITEM_REWARD to setOf("image/png"),
             UI_RAID_GRADE to setOf("image/png"),
+            BOSS_SKILL_ICON to setOf("image/png"),
             USER_CARD_PICTURES to setOf("image/webp", "image/jpeg"),
             COUPON_PICTURE to setOf("image/webp"),
         )

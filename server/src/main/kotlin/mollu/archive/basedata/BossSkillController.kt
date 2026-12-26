@@ -2,9 +2,13 @@ package mollu.archive.basedata
 
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
+import mollu.archive.assets.AssetTakedown
+import mollu.archive.assets.AssetsProperties
+import mollu.archive.assets.DetailPictureKind
 import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.BOSS_SKILLS
 import mollu.archive.jooq.tables.references.BOSS_SKILL_DESCRIPTIONS
+import mollu.archive.jooq.tables.references.DETAIL_PICTURES
 import org.jooq.DSLContext
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
@@ -35,6 +39,8 @@ data class BossSkillResponse(
     val kind: BossSkillKind?,
     /** The text on each difficulty that has the skill, NORMAL first; empty before the next import. */
     val descriptions: List<BossSkillDifficultyText>,
+    /** The skill's icon (`detail_pictures` kind `boss_skill`); null without one, or while taken down. */
+    val iconUrl: String?,
 )
 
 data class BossSkillDifficultyText(
@@ -47,6 +53,7 @@ data class BossSkillDifficultyText(
 @RequestMapping("/api/v1")
 class BossSkillController(
     private val dsl: DSLContext,
+    private val assets: AssetsProperties,
 ) {
     @GetMapping("/bosses/{key}/skills")
     @ApiResponse(
@@ -84,19 +91,36 @@ class BossSkillController(
                     val difficulty = Difficulty.fromSchaleDb(row.difficulty!!.toInt()) ?: return@mapNotNull null
                     row.position!! to BossSkillDifficultyText(difficulty, row.description!!)
                 }.groupBy({ it.first }, { it.second })
-        return BossSkillListResponse(
+        val rows =
             dsl
                 .selectFrom(BOSS_SKILLS)
                 .where(BOSS_SKILLS.BOSS_KEY.eq(key))
                 .orderBy(BOSS_SKILLS.POSITION.asc())
-                .fetch {
-                    BossSkillResponse(
-                        it.name!!,
-                        it.description!!,
-                        it.kind?.let(BossSkillKind::fromCode),
-                        texts[it.position!!].orEmpty(),
-                    )
-                },
+                .fetch()
+        val icons = iconUrls(rows.mapNotNull { it.icon })
+        return BossSkillListResponse(
+            rows.map {
+                BossSkillResponse(
+                    it.name!!,
+                    it.description!!,
+                    it.kind?.let(BossSkillKind::fromCode),
+                    texts[it.position!!].orEmpty(),
+                    it.icon?.let(icons::get),
+                )
+            },
         )
+    }
+
+    /** The shown URL of each icon code that has a filled row, none while the prefix is taken down. */
+    private fun iconUrls(codes: List<String>): Map<String, String> {
+        val kind = DetailPictureKind.BOSS_SKILL
+        if (codes.isEmpty() || AssetTakedown.isTakenDown(dsl, kind.prefix)) return emptyMap()
+        val p = DETAIL_PICTURES
+        return dsl
+            .select(p.CODE, p.STORAGE_KEY)
+            .from(p)
+            .where(p.KIND.eq(kind.value), p.CODE.`in`(codes), p.TAKEN_DOWN.isFalse, p.STORAGE_KEY.isNotNull)
+            .fetch()
+            .associate { it.value1()!! to assets.urlOf(it.value2())!! }
     }
 }
