@@ -371,7 +371,7 @@
     flex: 1;
   }
 
-  /* 320: five 44px stars need 220px; after a 4rem head (능력 개방 whole) 224 are left. */
+  /* A 4rem head keeps 능력 개방 whole. */
   .mys-pop-row {
     grid-template-columns: 4rem minmax(0, 1fr) auto;
   }
