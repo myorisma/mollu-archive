@@ -4,7 +4,6 @@ import {
   type Boss,
   fetchBossRewards,
   type RaidGrade,
-  type RewardItem,
   type BossRewards as Rewards,
 } from '../../api';
 import { CONTENT_LABELS } from '../../labels';
@@ -42,17 +41,22 @@ export function BossRewards({
 }) {
   const [rewards, setRewards] = useState<Rewards | 'failed' | null>(null);
   const [reloads, setReloads] = useState(0);
+  const [retrying, setRetrying] = useState(false);
   // [reloads] is in the list to ask again after a failure.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useEffect(() => {
     const controller = new AbortController();
-    setRewards(null);
+    // A retry keeps the failed panel, busy, until the answer comes (rules §12).
+    setRewards((before) => (before === 'failed' ? before : null));
     fetchBossRewards(boss.key, controller.signal)
       .then((answer) => {
-        if (!controller.signal.aborted) setRewards(answer);
+        if (controller.signal.aborted) return;
+        setRewards(answer);
+        setRetrying(false);
       })
       .catch((error) => {
         if (controller.signal.aborted) return;
+        setRetrying(false);
         // An unknown boss is a 404: the page says so from the boss list, so nothing here.
         setRewards(
           error instanceof ApiError && error.status === 404
@@ -66,14 +70,22 @@ export function BossRewards({
   if (rewards === null) return null;
   if (rewards === 'failed')
     return (
-      <section className="surface raid-rewards">
+      <section className="surface raid-rewards" aria-busy={retrying || undefined}>
         <div className="list-failed">
           <p role="alert" className="error">
             보상 정보를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.
           </p>
           <p>
-            <button type="button" className="text-action" onClick={() => setReloads((n) => n + 1)}>
-              다시 불러오기
+            <button
+              type="button"
+              className="text-action"
+              onClick={() => {
+                if (retrying) return;
+                setRetrying(true);
+                setReloads((n) => n + 1);
+              }}
+            >
+              {retrying ? '불러오는 중' : '다시 불러오기'}
             </button>
           </p>
         </div>
@@ -202,9 +214,10 @@ function RankKind({
                   {japan && <Band server="일본" from={japan.fromRank} to={japan.toRank} />}
                 </span>
                 <span className="raid-rewards-items">
-                  {named(grade.rewards).map((each) => (
+                  {grade.rewards.map((each, index) => (
                     <Reward
-                      key={`${each.kind}-${each.id}`}
+                      // biome-ignore lint/suspicious/noArrayIndexKey: the server's order is the key; a set may repeat a score or an item
+                      key={`${index}-${each.kind}-${each.id}`}
                       name={each.name}
                       amount={each.amount}
                       url={each.imageUrl}
@@ -259,18 +272,17 @@ function Band({
   );
 }
 
-/** No reward line shows without its name (spec 4.1): unnamed ones are left out. */
-const named = (items: readonly RewardItem[]) =>
-  items.filter((each): each is RewardItem & { name: string } => Boolean(each.name));
-
-/** 「{picture} {name} ×{amount}」 as one unit that never wraps inside (88.9). */
+/**
+ * 「{picture} {name} ×{amount}」 as one unit that never wraps inside (88.9). With the names taken
+ * down, the picture and the amount alone (spec 11.1 "Takedown").
+ */
 function Reward({
   name,
   amount,
   url,
   expires = false,
 }: {
-  name: string;
+  name: string | null | undefined;
   amount: number;
   url: string | null | undefined;
   expires?: boolean;
@@ -287,9 +299,11 @@ function Reward({
         style={picture}
         aria-hidden="true"
       />
-      <span className="raid-reward-name" title={name}>
-        {name}
-      </span>
+      {name && (
+        <span className="raid-reward-name" title={name}>
+          {name}
+        </span>
+      )}
       <b>×{number(amount)}</b>
       {expires && <span className="raid-reward-expires">기한 있음</span>}
     </span>
@@ -321,11 +335,9 @@ function ScoreRewards({
   const more = useGameButton('sub');
   const row = rows.find((each) => each.season.id === picked);
   const name = (each: RaidRow) =>
-    `${CONTENT_LABELS[each.season.content]} 시즌 ${each.display ?? ''}`.trim();
+    `${CONTENT_LABELS[each.season.content]}${each.display ? ` 시즌 ${each.display}` : ''}`;
   const tiers = (row && tiersOf.get(row.season.id)) ?? [];
-  const shown = (all ? tiers : tiers.slice(0, FIRST_TIERS))
-    .map((tier) => ({ ...tier, rewards: named(tier.rewards) }))
-    .filter((tier) => tier.rewards.length > 0);
+  const shown = all ? tiers : tiers.slice(0, FIRST_TIERS);
   return (
     <>
       <h2 className="raid-score-title">점수 보상</h2>
@@ -335,7 +347,8 @@ function ScoreRewards({
           value={picked}
           options={rows.map((each) => ({
             value: each.season.id,
-            label: `${name(each)} ${spanText(each.startsAt, each.endsAt, now, true)}`,
+            // 「예상」 after a forecast, as the season list (88.6).
+            label: `${name(each)} ${spanText(each.startsAt, each.endsAt, now, true)}${each.forecast ? ' 예상' : ''}`,
           }))}
           onChange={(value) => {
             setPicked(value);
@@ -353,16 +366,18 @@ function ScoreRewards({
           </div>
           {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it */}
           <ol className="raid-scores" role="list" aria-label={`${name(row)} 점수 보상`}>
-            {shown.map((tier) => (
-              <li key={tier.score}>
+            {shown.map((tier, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: the server's order is the key; a set may repeat a score or an item
+              <li key={`${index}-${tier.score}`}>
                 <span className="raid-score">
                   {number(tier.score)}
                   <span className="visually-hidden">점 이상</span>
                 </span>
                 <span className="raid-rewards-items">
-                  {tier.rewards.map((each) => (
+                  {tier.rewards.map((each, index) => (
                     <Reward
-                      key={`${each.kind}-${each.id}`}
+                      // biome-ignore lint/suspicious/noArrayIndexKey: the server's order is the key; a set may repeat a score or an item
+                      key={`${index}-${each.kind}-${each.id}`}
                       name={each.name}
                       amount={each.amount}
                       url={each.imageUrl}

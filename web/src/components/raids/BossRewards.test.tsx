@@ -2,9 +2,9 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { createMemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../../App';
-import type { BossRewards, RewardItem, Season } from '../../api';
+import type { BossRewards, ForecastItem, RewardItem, Season } from '../../api';
 import { fakeServer, notLoggedIn, problem, settle, signupStatus } from '../../testing/fakeServer';
-import { boss, run, season } from '../../testing/raidFixtures';
+import { boss, forecastItem, run, season } from '../../testing/raidFixtures';
 
 // The boss page's 순위 보상 and 점수 보상 (spec 4.1; direction.md 88.8 to 88.10): rows of picture,
 // name and amount, the text fallback, the fold of the other kind, and the season picker. Made-up
@@ -103,14 +103,23 @@ const SEASONS: Season[] = [
   season(200, { global: run('89', '2026-12-15T02:00:00Z') }),
 ];
 
-function serve(rewards: () => Response = () => Response.json(REWARDS), seasons = SEASONS) {
+function serve(
+  rewards: () => Response | Promise<Response> = () => Response.json(REWARDS),
+  seasons = SEASONS,
+  forecast: ForecastItem[] = [],
+) {
   return fakeServer({
     'GET /api/v1/me': notLoggedIn,
     'GET /api/v1/signup': () => Response.json(signupStatus()),
     'GET /api/v1/seasons': () => Response.json({ seasons }),
     'GET /api/v1/bosses': () => Response.json({ bosses: [boss('a', { name: '가짜 보스' })] }),
     'GET /api/v1/forecast': () =>
-      Response.json({ lastImportAt: null, collectingSince: null, hiddenKinds: [], items: [] }),
+      Response.json({
+        lastImportAt: null,
+        collectingSince: null,
+        hiddenKinds: [],
+        items: forecast,
+      }),
     'GET /api/v1/bosses/a/skills': () => Response.json({ skills: [] }),
     'GET /api/v1/bosses/a/rewards': rewards,
   });
@@ -219,12 +228,16 @@ describe('점수 보상', () => {
     expect(rewardsOf(first as HTMLElement)).toEqual([
       { text: '가짜 재료 1×10', picture: 'raid-reward-picture has-picture' },
     ]);
-    // A missing picture is the square beside the name; a reward with no name is left out.
+    // A missing picture is the square beside the name.
     expect(rewardsOf(second as HTMLElement)[1]).toEqual({
       text: '가짜 그림 없는 재료×20',
       picture: 'raid-reward-picture',
     });
-    expect(rewardsOf(third as HTMLElement)).toHaveLength(1);
+    // A reward with no name keeps its picture and amount (spec 11.1 "Takedown").
+    expect(rewardsOf(third as HTMLElement)[1]).toEqual({
+      text: '×5',
+      picture: 'raid-reward-picture has-picture',
+    });
     expect(screen.getByText('12 / 15')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: '모든 구간 보기' }));
@@ -278,6 +291,118 @@ describe('the rewards section', () => {
     );
     fail = false;
     fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
+    await act(() => settle());
+    expect(screen.getByRole('heading', { level: 2, name: '순위 보상' })).toBeTruthy();
+  });
+});
+
+describe('which kind opens and which season the picker shows', () => {
+  it('with no current or next season, the kind of the newest season opens', async () => {
+    serve(undefined, [
+      season(100, { global: run('1', '2024-06-01T02:00:00Z') }),
+      season(101, { content: 'grand_assault', global: run('2', '2025-06-01T02:00:00Z') }),
+    ]);
+    await open();
+    expect(screen.getByRole('button', { name: '총력전 순위 보상 보기' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '대결전 순위 보상 보기' })).toBeNull();
+  });
+
+  it('with both kinds live, both are open and nothing folds', async () => {
+    serve(undefined, [
+      ...SEASONS,
+      season(300, { content: 'grand_assault', global: run('3', '2027-01-10T02:00:00Z') }),
+    ]);
+    await open();
+    expect(screen.queryByRole('button', { name: /순위 보상 보기/ })).toBeNull();
+    expect(rows(rankList('총력전'))).toHaveLength(4);
+    expect(rows(rankList('대결전'))).toHaveLength(4);
+  });
+
+  it('with no season on now, the picker opens on the newest season that has tiers', async () => {
+    serve(undefined, [
+      season(100, { global: run('1', '2024-06-01T02:00:00Z') }),
+      season(101, { content: 'grand_assault', global: run('2', '2025-06-01T02:00:00Z') }),
+      // Newer, but without tiers.
+      season(400, { global: run('88', '2026-11-01T02:00:00Z') }),
+    ]);
+    await open();
+    expect(screen.getByRole('combobox', { name: '시즌' }).textContent).toBe(
+      '대결전 시즌 2 2025.06.01 ~ 06.07',
+    );
+  });
+
+  it('marks a forecast season 예상, as the season list, and leaves out 시즌 without a number', async () => {
+    serve(
+      undefined,
+      [
+        ...SEASONS,
+        season(202, { content: 'grand_assault', jp: run('41', '2026-10-01T02:00:00Z') }),
+      ],
+      [
+        forecastItem('forecast', '2027-01-21T02:00:00Z', {
+          kind: 'grand_assault',
+          jpStart: '2026-10-01T02:00:00Z',
+        }),
+      ],
+    );
+    await open();
+    fireEvent.click(screen.getByRole('combobox', { name: '시즌' }));
+    expect(screen.getAllByRole('option')[0]?.textContent).toBe('대결전 2027.01.21 ~ 01.27 예상');
+  });
+});
+
+describe('with the names taken down (spec 11.1 "Takedown")', () => {
+  it('both blocks keep the pictures and amounts, with no names', async () => {
+    const hide = (items: RewardItem[]) => items.map((each) => ({ ...each, name: null }));
+    serve(() =>
+      Response.json({
+        ...REWARDS,
+        rankRewards: REWARDS.rankRewards.map((each) => ({
+          ...each,
+          grades: each.grades.map((grade) => ({ ...grade, rewards: hide(grade.rewards) })),
+        })),
+        scoreRewards: REWARDS.scoreRewards.map((each) => ({
+          ...each,
+          tiers: each.tiers.map((tier) => ({ ...tier, rewards: hide(tier.rewards) })),
+        })),
+      }),
+    );
+    await open();
+    const [platinum] = rows(rankList('총력전'));
+    expect(
+      rewardsOf(platinum as HTMLElement)
+        .slice(0, 3)
+        .map((each) => each.text),
+    ).toEqual(['×1,200', '×300', '가짜 보스 플래티넘 트로피×1']);
+    const list = screen.getByRole('list', { name: '총력전 시즌 89 점수 보상' });
+    expect(rows(list)).toHaveLength(12);
+    expect(rewardsOf(rows(list)[0] as HTMLElement)).toEqual([
+      { text: '×10', picture: 'raid-reward-picture has-picture' },
+    ]);
+  });
+});
+
+describe('다시 불러오기', () => {
+  it('keeps the failed panel busy, the focus on its button, until the answer comes', async () => {
+    let answer: (response: Response) => void = () => {};
+    let calls = 0;
+    serve(() => {
+      calls += 1;
+      return calls === 1
+        ? problem(500)
+        : new Promise<Response>((done) => {
+            answer = done;
+          });
+    });
+    await open();
+    const button = screen.getByRole('button', { name: '다시 불러오기' });
+    button.focus();
+    fireEvent.click(button);
+    await act(() => settle());
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(button.closest('section')?.getAttribute('aria-busy')).toBe('true');
+    expect(document.activeElement).toBe(button);
+    answer(Response.json(REWARDS));
     await act(() => settle());
     expect(screen.getByRole('heading', { level: 2, name: '순위 보상' })).toBeTruthy();
   });
