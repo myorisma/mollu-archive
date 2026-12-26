@@ -247,6 +247,8 @@ describe('the type', () => {
       '.ev-detail-facts dt, .ev-stats dt: var(--size-2xs)',
       '.ev-tiles.is-small .ev-tile: var(--size-2xs)',
       '.ev-chance: var(--size-2xs)',
+      // The event bonus 「+9」 under a reward's amount (direction.md 90.9).
+      '.ev-plus: var(--size-2xs)',
       '.ev-enemy-line: var(--size-2xs)',
       // A report's note with its time on the admin's report list (direction.md 59.2).
       '.report-quote: var(--size-2xs)',
