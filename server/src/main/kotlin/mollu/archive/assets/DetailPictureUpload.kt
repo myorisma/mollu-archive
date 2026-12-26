@@ -153,8 +153,13 @@ object DetailPictureUpload {
         store: AssetStore,
         out: (String) -> Unit = ::println,
         pictures: List<DetailPicture> = kind.pictures,
-    ): Int =
-        PictureUpload.run(
+    ): Int {
+        // The enemy files keep SchaleDB's spelling (EnemyInfo_….png); this upload would read them in lower case.
+        if (kind == DetailPictureKind.ENEMY) {
+            out("${kind.label} upload failed: upload the enemy pictures with mollu enemy-pictures <folder> [store]")
+            return PictureUpload.EXIT_FAILED
+        }
+        return PictureUpload.run(
             "${kind.label} upload",
             kind.prefix,
             DetailPictureKind.MAX_BYTES,
@@ -164,6 +169,7 @@ object DetailPictureUpload {
             out,
             "Now run fill-detail-pictures on the server (mollu detail-pictures-fill here).",
         )
+    }
 }
 
 /**
@@ -173,11 +179,13 @@ object DetailPictureUpload {
 fun main(args: Array<String>) {
     val options = PictureUpload.options(args)
     val unknown = options.keys - setOf("kind", "source", "store", "region")
-    val kind = options["kind"]?.let { DetailPictureKind.of(it) }
+    val kind = options["kind"]?.let { DetailPictureKind.of(it) }?.takeIf { it != DetailPictureKind.ENEMY }
     val source = options["source"]?.takeIf { it.isNotBlank() && it != "file:" }
     if (unknown.isNotEmpty() || kind == null || source == null) {
         System.err.println(
-            "Usage: --kind=${DetailPictureKind.entries.joinToString("|") { it.value }} --source=<local folder with " +
+            "Usage: --kind=${(DetailPictureKind.entries - DetailPictureKind.ENEMY).joinToString(
+                "|",
+            ) { it.value }} --source=<local folder with " +
                 "<code>.png files> [--store=file:storage/assets/|s3://<bucket>/] [--region=ap-northeast-2]",
         )
         exitProcess(PictureUpload.EXIT_FAILED)

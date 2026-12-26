@@ -8,6 +8,7 @@ import mollu.archive.assets.DetailPicture
 import mollu.archive.assets.DetailPictureKind
 import mollu.archive.assets.DetailPictureUpload
 import mollu.archive.assets.EnemyPictureHashes
+import mollu.archive.assets.EnemyPictureUpload
 import mollu.archive.assets.LocalFolderAssetStore
 import mollu.archive.assets.TestPng
 import mollu.archive.basedata.BaseDataCli
@@ -91,7 +92,12 @@ class DetailPictureFillTest : BaseDataDbTest() {
     private fun upload(
         kind: DetailPictureKind,
         pictures: List<DetailPicture>,
-    ) = DetailPictureUpload.run(kind, folder, store, { lines += it }, pictures)
+    ) = if (kind == DetailPictureKind.ENEMY) {
+        // The enemy pictures have their own upload (mollu enemy-pictures); the made-up codes are lower case.
+        EnemyPictureUpload.run(folder, store, { lines += it }, pictures.associate { it.code to it.sha256 })
+    } else {
+        DetailPictureUpload.run(kind, folder, store, { lines += it }, pictures)
+    }
 
     private fun row(
         kind: DetailPictureKind,
@@ -358,6 +364,14 @@ class DetailPictureFillTest : BaseDataDbTest() {
         )) {
             assertThrows<IllegalArgumentException>("$kind $bad") { DetailPicture(kind, bad, "0".repeat(64)) }
         }
+    }
+
+    @Test
+    fun `the detail picture upload refuses the enemy kind and points to its own command`() {
+        val pictures = folder(DetailPictureKind.ENEMY, codes.getValue(DetailPictureKind.ENEMY))
+        assertEquals(1, DetailPictureUpload.run(DetailPictureKind.ENEMY, folder, store, { lines += it }, pictures))
+        assertTrue(lines.any { "mollu enemy-pictures" in it }, lines.toString())
+        assertEquals(emptyList(), store.list(DetailPictureKind.ENEMY.prefix))
     }
 
     @Test

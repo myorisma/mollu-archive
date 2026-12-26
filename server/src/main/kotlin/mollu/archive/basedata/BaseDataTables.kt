@@ -426,7 +426,6 @@ internal class BaseDataTables(
         dsl.deleteFrom(e).execute()
         dsl.deleteFrom(r).execute()
         dsl.deleteFrom(x).execute()
-        // At most 32 binds a row: chunks keep each statement under PostgreSQL's 32,767 binds.
         val columns =
             listOf<Pair<Field<*>, (SchaleDbEnemy) -> Any?>>(
                 e.ENEMY_ID to { it.id },
@@ -463,7 +462,8 @@ internal class BaseDataTables(
                 e.HP_GRADE_BP to { it.hpGradeBp?.map<Int, Int?> { bp -> bp }?.toTypedArray() },
                 e.ICON to { it.icon },
             )
-        for (chunk in stats.enemies.chunked(ROWS_PER_INSERT)) {
+        // One bind per column a row (33 from V85): chunks keep each statement under PostgreSQL's 32,767 binds.
+        for (chunk in stats.enemies.chunked(MAX_BINDS / columns.size)) {
             val insert = dsl.insertInto(e, columns.map { it.first })
             for (enemy in chunk) insert.values(columns.map { (_, value) -> value(enemy) })
             insert.execute()
@@ -1341,3 +1341,6 @@ internal inline fun <reified E> code(text: String?): E where E : Enum<E>, E : Ba
 
 /** Rows per enemy-table insert ([BaseDataTables.replaceEnemyStats]). */
 private const val ROWS_PER_INSERT = 1000
+
+/** PostgreSQL's limit of binds in one statement. */
+private const val MAX_BINDS = 32_767

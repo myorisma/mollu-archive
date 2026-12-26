@@ -358,6 +358,22 @@ class EventStageApiTest {
     }
 
     @Test
+    fun `an enemy takes only an enemy row with a key, not another kind's row of the same code`() {
+        dsl.execute("update enemy_stats set icon = 'fake_enemy_' || enemy_id where enemy_id in (1, 2)")
+        dsl.execute("delete from detail_pictures where code in ('fake_enemy_1', 'fake_enemy_2')")
+        dsl.execute(
+            "insert into detail_pictures (kind, code, storage_key, created_at, updated_at) values " +
+                "('boss_skill', 'fake_enemy_1', 'bosses/skill-icon/fake_enemy_1-000000000000.png', now(), now()), " +
+                "('enemy', 'fake_enemy_2', null, now(), now())",
+        )
+        try {
+            assertEquals(listOf(null, null, null, null), iconUrls())
+        } finally {
+            dsl.execute("delete from detail_pictures where code in ('fake_enemy_1', 'fake_enemy_2')")
+        }
+    }
+
+    @Test
     fun `V85 keeps an enemy picture's key under enemies icon`() {
         val error =
             kotlin
