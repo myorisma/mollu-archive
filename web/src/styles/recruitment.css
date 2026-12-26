@@ -632,9 +632,8 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
   /* The notices' pictures are 701px wide and more, so contain never enlarges one here. */
-  background:
-    var(--rr-pickpic) center / contain no-repeat padding-box,
-    var(--fog);
+  object-fit: contain;
+  background: var(--fog);
 }
 
 /* Narrow: under the text in its column. */

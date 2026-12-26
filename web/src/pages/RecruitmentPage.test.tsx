@@ -534,55 +534,39 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
   });
 
   it('shows the pickup picture on a card whose head has no event banner, and drops it when it fails', async () => {
-    // jsdom loads no image: a stand-in Image keeps each one, and the test fires its error (a 404).
-    const loaded: { onerror: (() => void) | null; src: string }[] = [];
-    vi.stubGlobal(
-      'Image',
-      class {
-        onerror: (() => void) | null = null;
-        crossOrigin: string | null = null;
-        src = '';
-        constructor() {
-          loaded.push(this);
-        }
-      },
-    );
     const pick = (id: number) => `/images/recruitment/pickup/100000${id}-101-0123456789ab.png`;
     const card = (id: number, event: RecruitmentBanner['event']) =>
       record({ banner: banner({ id, recorded: true, event, pickupPictureUrl: pick(id) }) });
-    try {
-      serve({
-        'GET /api/v1/me/recruitment': () =>
-          Response.json(
-            list({
-              periods: [
-                {
-                  ...list().periods[0],
-                  records: [
-                    card(1, { id: 5, name: '배너 있는 이벤트', bannerUrl: BANNER_ART }),
-                    card(2, { id: 6, name: '배너 없는 이벤트' }),
-                    card(3, null),
-                  ],
-                },
-              ],
-            }),
-          ),
-      });
-      await open('/me/recruitment');
-      const slot = (id: number) => document.querySelector(`#record-${id} > .rr-pickpic`);
-      expect([1, 2, 3].map((id) => slot(id) !== null)).toEqual([false, true, true]);
-      expect(slot(2)?.getAttribute('style')).toContain(pick(2));
-      expect(slot(2)?.getAttribute('aria-hidden')).toBe('true');
-      expect(document.getElementById('record-3')?.classList.contains('has-pickpic')).toBe(true);
-      act(() => {
-        for (const image of loaded) if (image.src === pick(3)) image.onerror?.();
-      });
-      expect(slot(3)).toBeNull();
-      expect(document.getElementById('record-3')?.classList.contains('has-pickpic')).toBe(false);
-      expect(slot(2)).not.toBeNull();
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(
+          list({
+            periods: [
+              {
+                ...list().periods[0],
+                records: [
+                  card(1, { id: 5, name: '배너 있는 이벤트', bannerUrl: BANNER_ART }),
+                  card(2, { id: 6, name: '배너 없는 이벤트' }),
+                  card(3, null),
+                ],
+              },
+            ],
+          }),
+        ),
+    });
+    await open('/me/recruitment');
+    const slot = (id: number) =>
+      document.querySelector<HTMLImageElement>(`#record-${id} > img.rr-pickpic`);
+    expect([1, 2, 3].map((id) => slot(id) !== null)).toEqual([false, true, true]);
+    // Lazy: up to 171 pictures of about 1 MB each, so only the cards near the screen load theirs.
+    expect(slot(2)?.getAttribute('src')).toBe(pick(2));
+    expect(slot(2)?.getAttribute('loading')).toBe('lazy');
+    expect(slot(2)?.getAttribute('alt')).toBe('');
+    expect(document.getElementById('record-3')?.classList.contains('has-pickpic')).toBe(true);
+    fireEvent.error(slot(3) as HTMLImageElement);
+    expect(slot(3)).toBeNull();
+    expect(document.getElementById('record-3')?.classList.contains('has-pickpic')).toBe(false);
+    expect(slot(2)).not.toBeNull();
   });
 
   it('shows the kinds, the scopes and the results as shared tags with no glyph, and no 복각', async () => {

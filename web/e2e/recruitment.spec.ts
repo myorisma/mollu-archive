@@ -1116,12 +1116,24 @@ test('a card under a head with no event banner shows its pickup picture; a 404 l
       body: url.endsWith(PICK_21) ? pickSvg(701, 351) : pickSvg(1280, 720),
     });
   });
-  await page.setViewportSize({ width: 1280, height: 900 });
+  // Tall enough that every card is on screen: the pictures are lazy.
+  await page.setViewportSize({ width: 1280, height: 3000 });
   await page.goto('/me/recruitment');
   const card = (id: number) => page.locator(`#record-${id}`);
   await expect(card(51).locator('.rr-pickpic')).toBeVisible();
   const before = await card(51).boundingBox();
   release();
+  // Painted, not only placed: the picture itself arrived.
+  for (const id of [51, 52])
+    await expect
+      .poll(
+        () =>
+          card(id)
+            .locator('img.rr-pickpic')
+            .evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0),
+        { message: `card ${id} painted its picture` },
+      )
+      .toBe(true);
   await expect(card(53)).not.toHaveClass(/has-pickpic/);
   await page.waitForLoadState('networkidle');
   expect(await card(51).boundingBox(), 'the load moves nothing').toEqual(before);
@@ -1161,6 +1173,41 @@ test('a card under a head with no event banner shows its pickup picture; a 404 l
     if (process.env.MOLLU_SCREENSHOTS)
       await page.screenshot({ path: testInfo.outputPath(`pickup-${width}.png`), fullPage: true });
   }
+});
+
+test('a pickup picture far below the screen is not asked for until its card comes near (63.4)', async ({
+  page,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  // Up to 171 pictures of about 1 MB each: only the cards near the screen may load theirs.
+  const ids = Array.from({ length: 30 }, (_, index) => 60 + index);
+  const url = (id: number) => `/e2e-made-up/pickup-lazy-${id}.svg`;
+  await serve(page, {
+    records: ids.map((id) =>
+      record(banner(id, `학생${id}`, { event: null, pickupPictureUrl: url(id) })),
+    ),
+  });
+  const asked = new Set<string>();
+  await page.route('**/e2e-made-up/pickup-lazy-*.svg', (route) => {
+    asked.add(new URL(route.request().url()).pathname);
+    return route.fulfill({ contentType: 'image/svg+xml', body: pickSvg(1280, 720) });
+  });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/me/recruitment');
+  const last = page.locator(`#record-${ids[ids.length - 1]}`);
+  await expect(last.locator('img.rr-pickpic')).toHaveCount(1);
+  await page.waitForLoadState('networkidle');
+  expect(asked.has(url(ids[ids.length - 1])), 'the far card has not asked').toBe(false);
+  expect(asked.size, 'the near cards have').toBeGreaterThan(0);
+  await last.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() =>
+      last
+        .locator('img.rr-pickpic')
+        .evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0),
+    )
+    .toBe(true);
+  expect(asked.has(url(ids[ids.length - 1]))).toBe(true);
 });
 
 test('the list is tabbed in the order it is read: stacks, records, 통계, the setting', async ({
