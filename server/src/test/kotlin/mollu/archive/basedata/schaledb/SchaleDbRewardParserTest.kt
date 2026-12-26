@@ -6,6 +6,7 @@ import mollu.archive.basedata.Region
 import mollu.archive.basedata.RewardKind
 import mollu.archive.basedata.Terrain
 import org.junit.jupiter.api.Test
+import tools.jackson.databind.node.ObjectNode
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -46,7 +47,10 @@ class SchaleDbRewardParserTest {
             tiers[SeasonKey(Region.GLOBAL, Content.GRAND_ASSAULT, 1)],
             "대결전 from EliminateRewardSets",
         )
-        assertEquals(emptyList(), data.rewardProblems())
+        assertEquals(
+            listOf("raids: 1 score rewards of an unknown kind left out (Bogus)"),
+            data.rewardProblems().map { it.message },
+        )
     }
 
     @Test
@@ -91,5 +95,40 @@ class SchaleDbRewardParserTest {
         assertTrue(problems.any { "currency" in it && "refused" in it })
         assertTrue(problems.any { "furniture" in it })
         assertTrue(problems.any { "EliminateRewardSets" in it })
+    }
+
+    @Test
+    fun `a currency file with no usable name keeps the stored names`() {
+        for (json in listOf("[]", """[{"Id": 1, "Title": "가짜 크레딧"}]""")) {
+            val data = parse(SchaleDbFixtures.files().copy(currency = SchaleDbFixtures.text(json)))
+
+            assertNull(data.rewards.names[RewardKind.CURRENCY], json)
+            assertNotNull(data.rewards.names[RewardKind.ITEM], json)
+            assertTrue(data.rewardProblems().any { "currency: no entry" in it.message }, json)
+        }
+    }
+
+    @Test
+    fun `a furniture file whose trophy names all changed keeps the stored trophies`() {
+        val furniture = String(SchaleDbFixtures.read("furniture.min.json")).replace(") ", ")  ")
+        val data = parse(SchaleDbFixtures.files().copy(furniture = SchaleDbFixtures.text(furniture)))
+
+        assertNull(data.rewards.trophies)
+        assertTrue(data.rewardProblems().any { "no boss trophy name matched" in it.message })
+    }
+
+    @Test
+    fun `set lists with no tier keep the stored tiers`() {
+        val root = SchaleDbParser.mapper.readTree(SchaleDbFixtures.read("raids.min.json"))
+        for (slot in root.get("RaidSeasons").values()) {
+            if (!slot.has("RewardSets")) continue
+            (slot as ObjectNode).putObject("RewardSets")
+            slot.putObject("EliminateRewardSets")
+        }
+        val empty = SchaleDbParser.mapper.writeValueAsBytes(root)
+        val data = parse(SchaleDbFixtures.files().copy(raids = empty))
+
+        assertNull(data.rewards.scoreTiers)
+        assertTrue(data.rewardProblems().any { "no score tier in any season" in it.message })
     }
 }

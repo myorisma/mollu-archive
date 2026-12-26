@@ -31,6 +31,13 @@ internal object SchaleDbRewardParser {
         bosses: List<SchaleDbBoss>,
     ): Pair<SchaleDbRewards, List<ScheduleProblem>> {
         val problems = mutableListOf<ScheduleProblem>()
+        val onProblem = { message: String -> problems += ScheduleProblem(REWARDS, message) }
+
+        /** A part that reads but gives nothing keeps the stored rows, as one that does not read. */
+        fun <T : Any> T.orNone(
+            empty: Boolean,
+            message: String,
+        ): T? = if (empty) null.also { onProblem(message) } else this
         val names =
             listOf(
                 RewardKind.ITEM to files.items,
@@ -42,11 +49,17 @@ internal object SchaleDbRewardParser {
                     root(file, kind.code) {
                         if (kind == RewardKind.CURRENCY) problems += ScheduleProblem(REWARDS, it)
                     } ?: return@mapNotNull null
-                kind to names(root)
+                val byId = names(root)
+                byId.orNone(byId.isEmpty(), "${kind.code}: no entry with a usable Id and Name")?.let { kind to it }
             }.toMap()
-        val furniture = root(files.furniture, "furniture") { problems += ScheduleProblem(REWARDS, it) }
-        val tiers = scoreTiers(raidSeasons) { problems += ScheduleProblem(REWARDS, it) }
-        return SchaleDbRewards(tiers, names, furniture?.let { trophies(it, bosses) }) to problems
+        val trophies =
+            root(files.furniture, "furniture", onProblem)
+                ?.let { trophies(it, bosses) }
+                ?.let { it.orNone(it.isEmpty(), "furniture: no boss trophy name matched") }
+        val tiers =
+            scoreTiers(raidSeasons, onProblem)
+                ?.let { it.orNone(it.values.all(List<*>::isEmpty), "raids: no score tier in any season") }
+        return SchaleDbRewards(tiers, names, trophies) to problems
     }
 
     /** The file's top-level JSON (an object, or a list for the currencies); null after [onProblem]. */
@@ -85,6 +98,7 @@ internal object SchaleDbRewardParser {
         onProblem: (String) -> Unit,
     ): Map<SeasonKey, List<SchaleDbScoreTier>>? {
         val tiers = linkedMapOf<SeasonKey, List<SchaleDbScoreTier>>()
+        val unknown = mutableListOf<String>()
         for (region in Region.entries) {
             val slot = raidSeasons.get(region.schaleDbIndex)
             for (content in Content.entries) {
@@ -99,15 +113,22 @@ internal object SchaleDbRewardParser {
                     val set =
                         season.get("RewardSet")?.takeIf(::isId)?.let { sets.get(it.intValue().toString()) } ?: continue
                     val max = season.get("RewardSetMax")?.takeIf(::isId)?.intValue() ?: Int.MAX_VALUE
-                    tiers[SeasonKey(region, content, id)] = set.values().take(max).mapNotNull(::tier)
+                    tiers[SeasonKey(region, content, id)] = set.values().take(max).mapNotNull { tier(it, unknown) }
                 }
             }
+        }
+        if (unknown.isNotEmpty()) {
+            val kinds = unknown.toSortedSet().joinToString()
+            onProblem("raids: ${unknown.size} score rewards of an unknown kind left out ($kinds)")
         }
         return tiers
     }
 
     /** `[score, [[kind, id, amount], …]]`. */
-    private fun tier(node: JsonNode): SchaleDbScoreTier? {
+    private fun tier(
+        node: JsonNode,
+        unknown: MutableList<String>,
+    ): SchaleDbScoreTier? {
         if (!node.isArray || node.size() != 2) return null
         val score =
             node.get(0).takeIf { it.isIntegralNumber && it.canConvertToLong() && it.longValue() > 0 } ?: return null
@@ -116,7 +137,9 @@ internal object SchaleDbRewardParser {
             score.longValue(),
             rewards.values().mapNotNull { reward ->
                 if (!reward.isArray || reward.size() != 3) return@mapNotNull null
-                val kind = reward.get(0).takeIf { it.isString }?.let { RewardKind.fromSchaleDb(it.stringValue()) }
+                val kindName = reward.get(0).takeIf { it.isString }?.stringValue()
+                val kind = kindName?.let(RewardKind::fromSchaleDb)
+                if (kindName != null && kind == null) unknown += kindName
                 val id = reward.get(1).takeIf(::isId)?.intValue()
                 val amount = reward.get(2).takeIf(::isId)?.intValue()
                 if (kind == null || id == null || amount == null) null else SchaleDbReward(kind, id, amount)

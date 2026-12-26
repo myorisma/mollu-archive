@@ -136,6 +136,20 @@ class BossRewardsTest : BaseDataDbTest() {
     }
 
     @Test
+    fun `a season or boss the run does not give keeps its rewards`() {
+        runImport()
+        val stored = Triple(tiers(), names(), trophies())
+        val raids =
+            String(SchaleDbFixtures.read("raids.min.json"))
+                .replace(""""End": 1600500000, "RewardSet": 1""", """"End": 1600500000, "RewardSet": 9""")
+                .toByteArray()
+
+        runImport(SchaleDbSource { SchaleDbFixtures.files().copy(raids = raids) })
+
+        assertEquals(stored, Triple(tiers(), names(), trophies()), "Japan 1 names a set that is not there")
+    }
+
+    @Test
     fun `a run without a usable file or set list keeps that part`() {
         runImport()
         val stored = Triple(tiers(), names(), trophies())

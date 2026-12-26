@@ -50,7 +50,8 @@ internal class BaseDataImportRun(
 
     /**
      * Last: the boss page's rewards (spec 4.1 "점수 보상", "Reward pictures and 순위 보상"), after the
-     * bosses and seasons they point at. Each part a file or list could not give keeps its stored rows.
+     * bosses and seasons they point at. Each part a file or list could not give keeps its stored rows,
+     * and so does each season or boss this run does not give.
      * While `game_text_hidden` `rewards` is on, no name is written and every stored one is deleted.
      */
     private fun importRewards() {
@@ -63,6 +64,7 @@ internal class BaseDataImportRun(
         rewards.trophies?.let { trophies ->
             val keys = tables.bossKeysByExternalId()
             tables.replaceBossTrophies(
+                data.bosses.items.mapNotNull { keys[it.externalId] }.toSet(),
                 trophies.mapNotNull { t ->
                     keys[t.raidId]?.let { StoredTrophy(it, t.terrain, t.grade, t.furnitureId) }
                 },

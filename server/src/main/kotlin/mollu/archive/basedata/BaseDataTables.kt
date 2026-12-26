@@ -506,10 +506,11 @@ internal class BaseDataTables(
         }
     }
 
-    /** Makes `season_score_rewards` [tiers], by season row id: every row is replaced. */
+    /** Replaces the `season_score_rewards` of each season row id in [tiers]; other seasons keep theirs. */
     fun replaceScoreRewards(tiers: Map<Long, List<SchaleDbScoreTier>>) {
         val t = SEASON_SCORE_REWARDS
-        dsl.deleteFrom(t).execute()
+        if (tiers.isEmpty()) return
+        dsl.deleteFrom(t).where(t.SEASON_ID.`in`(tiers.keys)).execute()
         val rows =
             tiers.flatMap { (seasonId, list) ->
                 list.flatMapIndexed { tier, it ->
@@ -534,10 +535,14 @@ internal class BaseDataTables(
         }
     }
 
-    /** Makes `boss_trophies` [trophies] (boss key, terrain, grade, furniture id): every row is replaced. */
-    fun replaceBossTrophies(trophies: List<StoredTrophy>) {
+    /** Replaces the `boss_trophies` of each boss in [bossKeys] with its [trophies]; other bosses keep theirs. */
+    fun replaceBossTrophies(
+        bossKeys: Set<String>,
+        trophies: List<StoredTrophy>,
+    ) {
         val t = BOSS_TROPHIES
-        dsl.deleteFrom(t).execute()
+        if (bossKeys.isEmpty()) return
+        dsl.deleteFrom(t).where(t.BOSS_KEY.`in`(bossKeys)).execute()
         for (chunk in trophies.chunked(ROWS_PER_INSERT)) {
             val insert = dsl.insertInto(t, t.BOSS_KEY, t.TERRAIN, t.GRADE, t.FURNITURE_ID)
             for (it in chunk) insert.values(it.bossKey, it.terrain.code, it.grade.code, it.furnitureId)
