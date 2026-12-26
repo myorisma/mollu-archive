@@ -5,8 +5,12 @@
 -- and no pictures here: reward names and enemy names live in their own tables, behind their takedowns.
 
 -- EntryCost's one [id, amount] pair; entry_cost_kind 'item' when the ID is an item of items.min.json,
--- else 'currency' (AP is currency 5). All three null when the stage lists none.
+-- else 'currency' (AP is currency 5); without the items, by the ID (under 1000 a currency). All three
+-- null when the stage lists none. in_first and in_rerun: SchaleDB's Versions has Original, Rerun (no
+-- Versions: the first run only); the API shows only those runs.
 alter table event_stages
+  add column in_first          boolean not null default true,
+  add column in_rerun          boolean not null default false,
   add column entry_cost_kind   varchar(16),
   add column entry_cost_id     int,
   add column entry_cost_amount int,
@@ -15,7 +19,7 @@ alter table event_stages
       or (entry_cost_kind in ('item', 'currency') and entry_cost_id > 0 and entry_cost_amount > 0));
 
 -- A stage whose rerun differs (VersionData.Rerun): the rerun's values with its overrides applied, so
--- every column is the rerun's own. No row: the rerun is the same as the first run.
+-- every column is the rerun's own. No row on an in_rerun stage: the rerun has event_stages' values.
 create table event_stage_reruns (
   stage_id          int           primary key references event_stages (stage_id) on delete cascade,
   level             int           not null,
@@ -34,8 +38,9 @@ create table event_stage_reruns (
       or (entry_cost_kind in ('item', 'currency') and entry_cost_id > 0 and entry_cost_amount > 0))
 );
 
--- Rewards: run_type 'first' (with the Global server's ServerData.Global.Rewards applied) and, for a
--- stage with an event_stage_reruns row, 'rerun'; position the index in SchaleDB's list. kind is the
+-- Rewards: run_type 'first' on an in_first stage (with the Global server's ServerData.Global.Rewards
+-- applied) and 'rerun' on an in_rerun one; position the index in SchaleDB's list once the entries that
+-- do not read are left out. kind is the
 -- SchaleDB reward Type in lower case, 'group' for a GachaGroup (its items: reward_group_items).
 -- amount_min and amount_max: a ranged amount; chance_bp: Chance per 10,000, null for a sure reward.
 -- reward_type: 'default', 'first_clear' (RewardType FirstClear) or 'three_star' (ThreeStar).
@@ -59,9 +64,10 @@ create table event_stage_rewards (
     item_id > 0 and amount >= 0 and chance_bp between 1 and 10000)
 );
 
--- Enemies: Formations[formation].EnemyList[position], per run as for the rewards. level is the
--- formation's level for the enemy's Rank (LevelMinion, LevelElite, …), LevelMinion when the formation
--- has none for it. No foreign key to enemy_stats, which each run replaces.
+-- Enemies: Formations[formation].EnemyList[position], per run as for the rewards. level and grade (★,
+-- from 1) are the formation's for the enemy's Rank (LevelMinion, GradeElite, …), the Minion values when
+-- the formation has none for it; grade 1 without any. No foreign key to enemy_stats, which each run
+-- replaces.
 create table event_stage_enemies (
   stage_id  int         not null references event_stages (stage_id) on delete cascade,
   run_type  varchar(16) not null,
@@ -69,13 +75,16 @@ create table event_stage_enemies (
   position  smallint    not null,
   enemy_id  int         not null,
   level     int         not null,
+  grade     smallint    not null,
   primary key (stage_id, run_type, formation, position),
-  constraint event_stage_enemies_run_type_check check (run_type in ('first', 'rerun'))
+  constraint event_stage_enemies_run_type_check check (run_type in ('first', 'rerun')),
+  constraint event_stage_enemies_grade_check check (grade between 1 and 5)
 );
 
--- The items of the groups an event stage lists, from groups.min.json (ItemsGlobal when present, else
--- Items); position the index there. chance_bp: Chance per 10,000; null in a Recursive group, whose
--- chances SchaleDB gives as 0 (meaning not known). Each run with a readable file replaces the rows.
+-- The items of the groups an event stage reward names, from groups.min.json (ItemsGlobal when present,
+-- else Items); position the index there. chance_bp: Chance per 10,000; null in a Recursive group, whose
+-- chances SchaleDB gives as 0 (meaning not known). Each run with a readable file replaces the groups it
+-- has; a group no stored reward names is deleted, one the file lacks stays.
 create table reward_group_items (
   group_id   int         not null,
   position   smallint    not null,
@@ -90,13 +99,17 @@ create table reward_group_items (
     item_id > 0 and amount_min >= 0 and amount_max >= amount_min and chance_bp between 0 and 10000)
 );
 
--- The enemy's types beside its stats (V76), for the event stages' enemies as well as the raids': codes
--- as in the API (attack: BossAttackType, armour: EventStageArmor, size: small, medium, large); null
--- when SchaleDB has none or one we have no code for.
+-- The enemy's types beside its stats (V76), for every enemy of the file now, not only the raids':
+-- codes as in the API (attack: BossAttackType, armour: EventStageArmor, size: small, medium, large);
+-- null when SchaleDB has none or one we have no code for. attack_grade_bp and hp_grade_bp: SchaleDB's
+-- Transcendence rows, per ★ from ★1 the rise per 10,000 it adds (a ★n enemy has the sum of the
+-- first n); null when SchaleDB has none.
 alter table enemy_stats
-  add column attack_type varchar(16),
-  add column armor_type  varchar(16),
-  add column size        varchar(16);
+  add column attack_type     varchar(16),
+  add column armor_type      varchar(16),
+  add column size            varchar(16),
+  add column attack_grade_bp int[],
+  add column hp_grade_bp     int[];
 
 -- jOOQ's parser reads `level` as its LEVEL keyword (V79): the checks add no column.
 /* [jooq ignore start] */

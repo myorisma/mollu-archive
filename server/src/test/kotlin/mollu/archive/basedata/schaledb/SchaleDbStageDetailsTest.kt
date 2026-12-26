@@ -9,20 +9,22 @@ class SchaleDbStageDetailsTest {
     private fun json(text: String) = SchaleDbParser.mapper.readTree(text)
 
     @Test
-    fun `the entry cost is an item when the items file has its ID, else a currency, and none without the items`() {
+    fun `the entry cost is an item when the items file has its ID, else a currency, without the items by the ID`() {
         val row = json("""{"EntryCost": [[80001, 15]]}""")
+        val ap = json("""{"EntryCost": [[5, 10]]}""")
         assertEquals(StageEntryCost("item", 80001, 15), SchaleDbStageDetails.entryCost(row, setOf(80001)))
-        assertEquals(
-            StageEntryCost("currency", 5, 10),
-            SchaleDbStageDetails.entryCost(json("""{"EntryCost": [[5, 10]]}"""), setOf(80001)),
-        )
-        assertNull(SchaleDbStageDetails.entryCost(row, null))
+        assertEquals(StageEntryCost("currency", 5, 10), SchaleDbStageDetails.entryCost(ap, setOf(80001)))
+        // No items file, or an empty one: never "no cost", never an event item read as a currency.
+        for (items in listOf(null, emptySet<Int>())) {
+            assertEquals(StageEntryCost("item", 80001, 15), SchaleDbStageDetails.entryCost(row, items))
+            assertEquals(StageEntryCost("currency", 5, 10), SchaleDbStageDetails.entryCost(ap, items))
+        }
         assertNull(SchaleDbStageDetails.entryCost(json("""{"EntryCost": []}"""), setOf(80001)))
         assertNull(SchaleDbStageDetails.entryCost(json("""{"EntryCost": [[5, "많이"]]}"""), setOf(80001)))
     }
 
     @Test
-    fun `rewards keep their kind, amounts, chance and reward type, and one of another shape is left out`() {
+    fun `rewards keep their kind, amounts, chance and reward type, and those of another shape are counted`() {
         val row =
             json(
                 """{"Rewards": [
@@ -45,7 +47,7 @@ class SchaleDbStageDetailsTest {
                 StageReward("item", 13, 1, null, null, null, "default"),
                 StageReward("item", 80000, 50, null, null, null, "first_clear"),
                 StageReward("currency", 3, 50, null, null, null, "three_star"),
-            ),
+            ) to 3,
             SchaleDbStageDetails.rewards(row),
         )
     }
@@ -58,33 +60,42 @@ class SchaleDbStageDetailsTest {
                   "ServerData": {"Global": {"Rewards": [{"Type": "Item", "Id": 21, "Amount": 2}]}}}""",
             )
         assertEquals(
-            listOf(StageReward("item", 21, 2, null, null, null, "default")),
+            listOf(StageReward("item", 21, 2, null, null, null, "default")) to 0,
             SchaleDbStageDetails.rewards(row),
         )
     }
 
     @Test
-    fun `every formation's places come with that formation's levels, and the rank picks the level`() {
+    fun `every formation's places come with that formation's levels and grades, and the rank picks them`() {
         val row =
             json(
                 """{"Formations": [
-                  {"Id": 1, "LevelMinion": 15, "LevelChampion": 6, "GradeMinion": 1, "EnemyList": [9, 1]},
+                  {"Id": 1, "LevelMinion": 15, "LevelChampion": 6, "GradeMinion": 1, "GradeChampion": 2,
+                   "EnemyList": [9, 1]},
                   {"Id": 2, "LevelMinion": 30, "EnemyList": [9, "x", 0]}
                 ]}""",
             )
         val places = SchaleDbStageDetails.enemies(row)
+        val grades = mapOf("Minion" to 1, "Champion" to 2)
         assertEquals(
             listOf(
-                StageEnemyPlace(0, 0, 9, mapOf("Minion" to 15, "Champion" to 6)),
-                StageEnemyPlace(0, 1, 1, mapOf("Minion" to 15, "Champion" to 6)),
+                StageEnemyPlace(0, 0, 9, mapOf("Minion" to 15, "Champion" to 6), grades),
+                StageEnemyPlace(0, 1, 1, mapOf("Minion" to 15, "Champion" to 6), grades),
                 StageEnemyPlace(1, 0, 9, mapOf("Minion" to 30)),
             ),
             places,
         )
         assertEquals(6, places[1].levelFor("Champion"))
-        // No LevelElite in the formation: the minions' level.
+        assertEquals(2, places[1].gradeFor("Champion"))
+        // No LevelElite or GradeElite in the formation: the minions'; no grade at all: ★1.
         assertEquals(15, places[1].levelFor("Elite"))
-        assertEquals(15, places[0].levelFor(null))
+        assertEquals(1, places[1].gradeFor("Elite"))
+        assertEquals(1, places[2].gradeFor("Minion"))
+        // Past ★5 (the column's range): no grade, so the place is left out rather than failing the run.
+        assertNull(StageEnemyPlace(0, 0, 9, mapOf("Minion" to 1), mapOf("Minion" to 6)).gradeFor("Minion"))
+        // An enemy with no known rank has no level: not silently the minions'.
+        assertNull(places[0].levelFor(null))
+        assertNull(places[0].gradeFor(null))
     }
 
     @Test
@@ -106,7 +117,7 @@ class SchaleDbStageDetailsTest {
                 .intValue(),
         )
         assertEquals(
-            listOf(StageReward("item", 31, 3, null, null, null, "default")),
+            listOf(StageReward("item", 31, 3, null, null, null, "default")) to 0,
             SchaleDbStageDetails.rewards(rerun),
         )
         // Without its own rewards the rerun keeps the Global ones.
@@ -120,9 +131,8 @@ class SchaleDbStageDetailsTest {
     }
 
     @Test
-    fun `groups give their items, ItemsGlobal first, a Recursive group without chances, and only the wanted ones`() {
-        val (groups, problem) =
-            SchaleDbStageDetails.groups(SchaleDbFixtures.optional("groups.min.json"), setOf(900, 901, 902, 903))
+    fun `groups give their items, ItemsGlobal first, a Recursive group without chances, every group of the file`() {
+        val (groups, problem) = SchaleDbStageDetails.groups(SchaleDbFixtures.optional("groups.min.json"))
         assertNull(problem)
         assertEquals(
             mapOf(
@@ -133,6 +143,7 @@ class SchaleDbStageDetailsTest {
                     ),
                 901 to listOf(RewardGroupItem(0, "item", 7003, null, 1, 1)),
                 902 to listOf(RewardGroupItem(0, "item", 7005, 10000, 4, 4)),
+                999 to listOf(RewardGroupItem(0, "item", 7999, 10000, 1, 1)),
             ),
             groups,
         )
@@ -140,16 +151,16 @@ class SchaleDbStageDetailsTest {
 
     @Test
     fun `a groups file that cannot be had or read is one problem line`() {
-        val (none, unavailable) = SchaleDbStageDetails.groups(OptionalFile.Unavailable("GET failed"), setOf(900))
+        val (none, unavailable) = SchaleDbStageDetails.groups(OptionalFile.Unavailable("GET failed"))
         assertNull(none)
         assertEquals(ScheduleProblem(SchaleDbStageDetails.GROUPS, "GET failed"), unavailable)
         assertEquals(
             "groups: the top level is not a JSON object",
-            SchaleDbStageDetails.groups(SchaleDbFixtures.text("[]"), setOf(900)).second!!.message,
+            SchaleDbStageDetails.groups(SchaleDbFixtures.text("[]")).second!!.message,
         )
         assertEquals(
-            "groups: no group of any event stage could be read",
-            SchaleDbStageDetails.groups(SchaleDbFixtures.text("{}"), setOf(900)).second!!.message,
+            "groups: no group could be read",
+            SchaleDbStageDetails.groups(SchaleDbFixtures.text("{}")).second!!.message,
         )
     }
 }

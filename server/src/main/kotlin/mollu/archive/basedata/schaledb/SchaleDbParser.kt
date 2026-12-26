@@ -65,24 +65,8 @@ class SchaleDbParser(
                 files.items,
                 welfareStudents(students),
             )
-        val stages =
-            schedule.eventStages
-                ?.stages
-                .orEmpty()
-                .flatMap { listOfNotNull(it, it.rerun) }
-        val (enemyStats, enemyProblem) =
-            SchaleDbEnemyParser.parse(files.enemies, raids, stages.flatMap { it.enemies }.map { it.enemyId }.toSet())
-        // Without stages there is nothing to want, and the stored groups stay.
-        val (rewardGroups, groupProblem) =
-            schedule.eventStages?.let {
-                val wanted =
-                    stages
-                        .flatMap { it.rewards }
-                        .filter { it.kind == GROUP_KIND }
-                        .map { it.id }
-                        .toSet()
-                SchaleDbStageDetails.groups(files.groups, wanted)
-            } ?: (null to null)
+        val (enemyStats, enemyProblem) = SchaleDbEnemyParser.parse(files.enemies, raids)
+        val (rewardGroups, groupProblem) = SchaleDbStageDetails.groups(files.groups)
 
         return SchaleDbData(
             sourceVersion = sourceVersion(config),
@@ -654,9 +638,6 @@ class SchaleDbParser(
 
         /** The detail problems that come from the localization file. */
         private val LOCALIZATION_PROBLEMS = setOf(SchaleDbDetailParser.CLUBS, SchaleDbDetailParser.SKILL_MARKS)
-
-        /** `event_stage_rewards.kind` of a random reward group. */
-        private const val GROUP_KIND = "group"
 
         /** `import_runs.source_version`. */
         private const val MAX_SOURCE_VERSION = 32

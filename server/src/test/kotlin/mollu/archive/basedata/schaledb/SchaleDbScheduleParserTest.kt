@@ -578,6 +578,8 @@ class SchaleDbScheduleParserTest {
                     listOf(120, 1),
                     75,
                     null,
+                    rewards = listOf(StageReward("item", 7001, 1, null, null, null, "default")),
+                    enemies = listOf(StageEnemyPlace(0, 0, 9, mapOf("Minion" to 23))),
                 ),
                 SchaleDbEventStage(
                     9010102,
@@ -723,6 +725,9 @@ class SchaleDbScheduleParserTest {
                 "events: 3 stage rows not read: 1 (Terrain), 2 (Level), 4 (ArmorTypes)",
                 "events: stage 3 has a name over 100 characters",
                 "events: stage 5 has a Stage label we do not show: SP",
+                // None of these rows lists a reward or an enemy.
+                "events: no stage gives a reward: the stored stay",
+                "events: no stage gives an enemy: the stored stay",
             ),
             lines,
         )
@@ -746,5 +751,42 @@ class SchaleDbScheduleParserTest {
         val missing = parse(SchaleDbFixtures.files(events = OptionalFile.Unavailable("test")))
         assertNull(missing.eventStages)
         assertTrue(missing.problems.none { it.source == SchaleDbScheduleParser.EVENT_STAGE })
+    }
+
+    @Test
+    fun `Versions tells the runs, an unread rerun keeps the first run, and left-out rewards are counted`() {
+        val reward =
+            """"Rewards": [{"Type": "Item", "Id": 7, "Amount": 1}, {"Type": "Sticker", "Id": 1, "Amount": 1}], """
+        val enemy = """"Formations": [{"Id": 1, "LevelMinion": 9, "EnemyList": [9]}]"""
+        val base = """"EventId": 905, "Level": 9, "Terrain": "Street", "ArmorTypes": []"""
+        val schedule =
+            stages(
+                """{"Events": [], "Stages": {""" +
+                    """"1": {"Id": 1, "Difficulty": 2, "Stage": 1, $base, "Versions": ["Rerun"], $reward$enemy}, """ +
+                    """"2": {"Id": 2, "Difficulty": 1, "Stage": 1, $base, "Versions": ["Original", "Rerun"], """ +
+                    """$reward$enemy, "VersionData": {"Rerun": {"Terrain": "Moon"}}}, """ +
+                    """"3": {"Id": 3, "Difficulty": 1, "Stage": 2, $base, "Versions": ["Later"]}, """ +
+                    """"4": {"Id": 4, "Difficulty": 1, "Stage": 3, $base}}}""",
+            )
+        val read = assertNotNull(schedule.eventStages)
+
+        assertEquals(mapOf(3 to "Versions"), read.unread)
+        assertEquals(
+            listOf(Triple(1, false, true), Triple(2, true, true), Triple(4, true, false)),
+            read.stages.map { Triple(it.stageId, it.inFirst, it.inRerun) },
+        )
+        val both = read.stages.first { it.stageId == 2 }
+        assertNull(both.rerun)
+        assertEquals("Terrain", both.rerunUnread)
+        assertEquals(listOf(StageReward("item", 7, 1, null, null, null, "default")), both.rewards)
+        assertEquals(1, both.skippedRewards)
+        assertEquals(
+            listOf(
+                "events: 1 stage rows not read: 3 (Versions)",
+                "events: stage 2's rerun not read (Terrain): its stored rerun stays",
+                "events: 2 stage rewards left out (unknown Type or shape)",
+            ),
+            schedule.problems.filter { it.source == SchaleDbScheduleParser.EVENT_STAGE }.map { it.message },
+        )
     }
 }

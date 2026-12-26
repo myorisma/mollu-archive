@@ -15,7 +15,10 @@ internal object SchaleDbStageDetails {
     /** The [ScheduleProblem.source] of an unusable groups file. */
     const val GROUPS = "reward_groups"
 
-    /** See [StageEntryCost]; null without a usable pair or without [itemIds] to tell its kind. */
+    /**
+     * See [StageEntryCost]; null without a usable pair. Without the items (no file, or none in it) the ID
+     * tells the kind: currencies are below [CURRENCY_ID_LIMIT] (AP is 5), the event items far above.
+     */
     fun entryCost(
         row: JsonNode,
         itemIds: Set<Int>?,
@@ -24,19 +27,21 @@ internal object SchaleDbStageDetails {
         if (!pair.isArray || pair.size() != 2) return null
         val id = positive(pair.get(0)) ?: return null
         val amount = positive(pair.get(1)) ?: return null
-        // shortcut: on a day the items file fails (already an ERROR line), every stage's entry cost is
-        // written as none until the next run reads it; keeping the stored ones needs a flag per run.
-        itemIds ?: return null
-        return StageEntryCost(if (id in itemIds) "item" else "currency", id, amount)
+        val item = if (itemIds.isNullOrEmpty()) id >= CURRENCY_ID_LIMIT else id in itemIds
+        return StageEntryCost(if (item) "item" else "currency", id, amount)
     }
 
-    /** `ServerData.Global.Rewards` when present (the Korean server is Global), else `Rewards`. */
-    fun rewards(row: JsonNode): List<StageReward> {
+    /**
+     * `ServerData.Global.Rewards` when present (the Korean server is Global), else `Rewards`, and how many
+     * entries were left out (an unknown `Type` or `RewardType`, or another shape).
+     */
+    fun rewards(row: JsonNode): Pair<List<StageReward>, Int> {
         val list =
             row.at("/ServerData/Global/Rewards").takeIf { it.isArray }
                 ?: row.get("Rewards")?.takeIf { it.isArray }
-                ?: return emptyList()
-        return list.values().mapNotNull(::reward)
+                ?: return emptyList<StageReward>() to 0
+        val read = list.values().mapNotNull(::reward)
+        return read to list.size() - read.size
     }
 
     private fun reward(node: JsonNode): StageReward? {
@@ -84,21 +89,28 @@ internal object SchaleDbStageDetails {
             .orEmpty()
             .flatMapIndexed { formation, node ->
                 if (!node.isObject) return@flatMapIndexed emptyList()
-                val levels =
-                    node
-                        .properties()
-                        .filter { (key, value) -> key.startsWith(LEVEL) && key.length > LEVEL.length && isInt(value) }
-                        .associate { (key, value) -> key.removePrefix(LEVEL) to value.intValue() }
-                        .filterValues { it > 0 }
+                val levels = byRank(node, LEVEL)
+                val grades = byRank(node, GRADE)
                 node
                     .get("EnemyList")
                     ?.takeIf { it.isArray }
                     ?.values()
                     .orEmpty()
                     .mapIndexedNotNull { position, id ->
-                        positive(id)?.let { StageEnemyPlace(formation, position, it, levels) }
+                        positive(id)?.let { StageEnemyPlace(formation, position, it, levels, grades) }
                     }
             }
+
+    /** The formation's `{prefix}{Rank}` whole numbers from 1, by rank. */
+    private fun byRank(
+        formation: JsonNode,
+        prefix: String,
+    ): Map<String, Int> =
+        formation
+            .properties()
+            .filter { (key, value) -> key.startsWith(prefix) && key.length > prefix.length && isInt(value) }
+            .associate { (key, value) -> key.removePrefix(prefix) to value.intValue() }
+            .filterValues { it > 0 }
 
     /**
      * The row as the rerun has it: `VersionData.Rerun`'s fields put over the row's. Its own rewards
@@ -114,13 +126,11 @@ internal object SchaleDbStageDetails {
     }
 
     /**
-     * The items of [wanted] groups, by group ID, or the one-line reason there are none. `ItemsGlobal`
-     * when present, else `Items`; an item of another shape is left out, a group with none is too.
+     * The items of every group, by group ID, or the one-line reason there are none; the import keeps
+     * those a stored reward names. `ItemsGlobal` when present, else `Items`; an item of another shape is
+     * left out, a group with none is too.
      */
-    fun groups(
-        file: OptionalFile,
-        wanted: Set<Int>,
-    ): Pair<Map<Int, List<RewardGroupItem>>?, ScheduleProblem?> {
+    fun groups(file: OptionalFile): Pair<Map<Int, List<RewardGroupItem>>?, ScheduleProblem?> {
         val bytes =
             when (file) {
                 is OptionalFile.Read -> file.bytes
@@ -136,8 +146,9 @@ internal object SchaleDbStageDetails {
             return null to ScheduleProblem(GROUPS, "groups: the top level is not a JSON object")
         }
         val read =
-            wanted.sorted().mapNotNull { id ->
-                val group = root.get(id.toString())?.takeIf { it.isObject } ?: return@mapNotNull null
+            root.properties().mapNotNull { (key, group) ->
+                val id = key.toIntOrNull()?.takeIf { it > 0 && it.toString() == key } ?: return@mapNotNull null
+                if (!group.isObject) return@mapNotNull null
                 val list =
                     (group.get("ItemsGlobal") ?: group.get("Items"))?.takeIf { it.isArray } ?: return@mapNotNull null
                 // SchaleDB gives a Recursive group's chances as 0: not known.
@@ -145,9 +156,7 @@ internal object SchaleDbStageDetails {
                 val items = list.values().mapIndexedNotNull { position, node -> groupItem(position, node, recursive) }
                 items.takeIf { it.isNotEmpty() }?.let { id to it }
             }
-        if (read.isEmpty() && wanted.isNotEmpty()) {
-            return null to ScheduleProblem(GROUPS, "groups: no group of any event stage could be read")
-        }
+        if (read.isEmpty()) return null to ScheduleProblem(GROUPS, "groups: no group could be read")
         return read.toMap() to null
     }
 
@@ -193,6 +202,10 @@ internal object SchaleDbStageDetails {
     private fun isInt(node: JsonNode): Boolean = node.isIntegralNumber && node.canConvertToInt()
 
     private const val LEVEL = "Level"
+    private const val GRADE = "Grade"
+
+    /** Below it an entry cost's ID is a currency when the items are not known; the event items start at 80000. */
+    private const val CURRENCY_ID_LIMIT = 1000
     private const val BP = 10_000
 
     /** SchaleDB reward `Type` to `event_stage_rewards.kind`. */

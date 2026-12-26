@@ -56,6 +56,8 @@ class EnemyStatsImportTest : BaseDataDbTest() {
                     "1 Boss null 1000/1000 10/10 20/20",
                     "2 Boss TimeAttack 2000/101000 15/114 25/124",
                     "4 Summoned null 4000000000/4000000000 40/40 0/0",
+                    // In no raid: every enemy of the file is stored, for the event stages.
+                    "9 Minion null 9/9 9/9 9/9",
                 ),
                 listOf("801 0 0 1", "801 1 0 2", "802 0 0 3", "803 0 0 4"),
                 listOf("803 4 0 MaxHP_Base 1000 1-2 null", "803 4 1 MaxHP_Coefficient 20000 null-null 3"),

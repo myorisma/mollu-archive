@@ -13,7 +13,7 @@ class SchaleDbEnemyParserTest {
     private fun parse(files: SchaleDbFiles = SchaleDbFixtures.files()) = parser.parse(files)
 
     @Test
-    fun `the raid enemies are read with their stats, without names or icons`() {
+    fun `every enemy is read with its stats and grade rises, without names or icons`() {
         val stats = assertNotNull(parse().enemyStats)
 
         assertEquals(
@@ -21,9 +21,23 @@ class SchaleDbEnemyParserTest {
                 SchaleDbEnemy(1, "Boss", null, 1000, 1000, 10, 10, 20, 20),
                 SchaleDbEnemy(2, "Boss", "TimeAttack", 2000, 101000, 15, 114, 25, 124),
                 SchaleDbEnemy(4, "Summoned", null, 4_000_000_000, 4_000_000_000, 40, 40, 0, 0),
+                // In no raid, but an event stage may list it.
+                SchaleDbEnemy(
+                    9,
+                    "Minion",
+                    null,
+                    9,
+                    9,
+                    9,
+                    9,
+                    9,
+                    9,
+                    attackGradeBp = listOf(0, 3000, 0, 0, 0),
+                    hpGradeBp = listOf(0, 40000, 0, 0, 0),
+                ),
             ),
             stats.enemies,
-            "3 has an unreadable stat and 9 is in no raid",
+            "3 has an unreadable stat",
         )
         assertEquals(
             listOf(
@@ -52,7 +66,7 @@ class SchaleDbEnemyParserTest {
                 OptionalFile.Unavailable("refused"),
                 SchaleDbFixtures.text("<html>"),
                 SchaleDbFixtures.text("""{"Skills": {}}"""),
-                // Readable, but no enemy of any raid: a changed format, not an empty game.
+                // Readable, but no enemy: a changed format, not an empty game.
                 SchaleDbFixtures.text("""{"Enemies": {"9": {"Id": 9, "MaxHP1": 1}}}"""),
             )
         for (file in cases) {

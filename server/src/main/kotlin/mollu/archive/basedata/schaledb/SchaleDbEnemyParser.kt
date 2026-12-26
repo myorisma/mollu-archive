@@ -8,7 +8,8 @@ import tools.jackson.databind.JsonNode
  * Reads what the boss stats need (spec 11.2 "Enemy stats from SchaleDB"): from `enemies.min.json`
  * each raid enemy's `Rank`, `StatLevelUpType` and level 1 and 100 HP, attack and defense, and
  * from `raids.min.json` `Raid[].EnemyList` and `Raid[].EnemyExtraStats`; also each enemy's `BulletType`,
- * `ArmorType` and `Size`, and the enemies the event stages list. Nothing else: no `Name`,
+ * `ArmorType`, `Size` and `Transcendence`, and every other enemy of the file, as the event stages
+ * list them (spec 7 "Stage details"). Nothing else: no `Name`,
  * no `Icon`. Lenient per entry: an enemy whose six stats are not all whole numbers from 0, a list
  * item or an extra stat of another shape is left out.
  */
@@ -20,8 +21,6 @@ internal object SchaleDbEnemyParser {
     fun parse(
         file: OptionalFile,
         raids: JsonNode,
-        /** The enemies the event stages list (spec 7 "Stage details"), read beside the raids' ones. */
-        stageEnemies: Set<Int> = emptySet(),
     ): Pair<SchaleDbEnemyStats?, ScheduleProblem?> {
         val root = readRoot(file) { return null to ScheduleProblem(ENEMIES, it) }
         val enemies =
@@ -39,15 +38,17 @@ internal object SchaleDbEnemyParser {
                 .values
                 .flatten()
         val raidEnemies = raidList.flatMap(::raidEnemies)
-        val wanted = raidEnemies.map { it.enemyId }.toSet() + stageEnemies
+        // Every enemy: the event stages list far more than the raids. Only plain-number keys.
+        val ids = enemies.propertyNames().mapNotNull { key -> key.toIntOrNull()?.takeIf { it > 0 && "$it" == key } }
         val read =
-            wanted.sorted().mapNotNull { id ->
+            ids.sorted().mapNotNull { id ->
                 enemies.get(id.toString())?.takeIf { it.isObject }?.let { enemy(id, it) }
             }
         if (read.isEmpty()) {
-            return null to ScheduleProblem(ENEMIES, "enemies: no enemy of any raid could be read")
+            return null to ScheduleProblem(ENEMIES, "enemies: no enemy could be read")
         }
-        return SchaleDbEnemyStats(read, raidEnemies, raidList.flatMap(::extraStats), wanted.size - read.size) to null
+        val dropped = raidEnemies.map { it.enemyId }.toSet() - read.map { it.id }.toSet()
+        return SchaleDbEnemyStats(read, raidEnemies, raidList.flatMap(::extraStats), dropped.size) to null
     }
 
     /** The file's top-level object; [onProblem] gets the reason there is none. */
@@ -87,8 +88,22 @@ internal object SchaleDbEnemyParser {
             attackType = node.text("BulletType", MAX_RANK)?.let(BossAttackType::fromSchaleDb)?.code,
             armorType = node.text("ArmorType", MAX_RANK)?.let(EventStageArmor::fromSchaleDb)?.code,
             size = node.text("Size", MAX_RANK)?.lowercase()?.takeIf { it in SIZES },
+            attackGradeBp = gradeRates(node, ATTACK_ROW),
+            hpGradeBp = gradeRates(node, HP_ROW),
         )
     }
+
+    /** `Transcendence[row]`: the per-10,000 rise each ★ adds, from ★1; null without five whole numbers. */
+    private fun gradeRates(
+        node: JsonNode,
+        row: Int,
+    ): List<Int>? =
+        node
+            .get("Transcendence")
+            ?.get(row)
+            ?.takeIf { it.isArray && it.size() == GRADES }
+            ?.values()
+            ?.map { v -> v.takeIf { isInt(it) && it.intValue() >= 0 }?.intValue() ?: return null }
 
     private fun raidEnemies(raid: JsonNode): List<SchaleDbRaidEnemy> {
         val raidId = raid.get("Id")?.takeIf(::isInt)?.intValue() ?: return emptyList()
@@ -167,6 +182,11 @@ internal object SchaleDbEnemyParser {
     private const val MAX_RANK = 16
     private const val MAX_LEVEL_UP_TYPE = 32
     private const val MAX_STAT = 40
+
+    /** `Transcendence` rows: attack, then HP (the third, healing, is not shown); five ★ each. */
+    private const val ATTACK_ROW = 0
+    private const val HP_ROW = 1
+    private const val GRADES = 5
 
     /** `enemy_stats.size`: SchaleDB `Size` in lower case. */
     private val SIZES = setOf("small", "medium", "large")

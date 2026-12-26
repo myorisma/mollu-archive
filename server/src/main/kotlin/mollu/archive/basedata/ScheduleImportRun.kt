@@ -8,6 +8,7 @@ import mollu.archive.basedata.schaledb.RewardGroupItem
 import mollu.archive.basedata.schaledb.SchaleDbData
 import mollu.archive.basedata.schaledb.SchaleDbEventRun
 import mollu.archive.basedata.schaledb.SchaleDbEventStage
+import mollu.archive.basedata.schaledb.SchaleDbEventStages
 import mollu.archive.basedata.schaledb.SchaleDbPickup
 import mollu.archive.basedata.schaledb.ScheduleProblem
 import mollu.archive.jooq.tables.records.EventStagesRecord
@@ -57,7 +58,7 @@ data class ScheduleCounts(
 
 /** One schedule item not written; its row keeps its previous state. */
 data class ScheduleFailure(
-    /** `gameEvent` or `eventName`. */
+    /** `gameEvent`, `eventName` or `eventStageEnemy` (with no key). */
     val entity: String,
     /** `<event ID>/<run type>` or the event ID; null when not even the ID could be read. */
     val key: String?,
@@ -158,11 +159,12 @@ internal class ScheduleImportRun(
             observations = ScheduleCounts(added = added, unchanged = unchanged),
             jpOnlyTimeAttacks = importJpOnlyTimeAttacks(),
             welfareStudents = importWelfareStudents(),
-            failures = failures.take(ImportReport.MAX_LIST),
-            problems = schedule.problems.take(ImportReport.MAX_LIST),
             timeAttackRules = importTimeAttackRules(),
             eventCurrencies = importEventCurrencies(),
             eventStages = importEventStages(),
+            // After the imports above: the event stages add their own failure lines.
+            failures = failures.take(ImportReport.MAX_LIST),
+            problems = schedule.problems.take(ImportReport.MAX_LIST),
         )
     }
 
@@ -262,7 +264,7 @@ internal class ScheduleImportRun(
      *
      * The details of each read stage (V83: rerun, rewards, enemies) are replaced with it; a stage that
      * did not read keeps its own. An enemy's level goes by its rank in `enemy_stats` as it is now.
-     * The reward groups are replaced when `groups.min.json` read, else kept.
+     * The reward groups are replaced when `groups.min.json` read, also without readable stages.
      */
     private fun importEventStages(): ScheduleCounts {
         val s = EVENT_STAGES
@@ -278,8 +280,11 @@ internal class ScheduleImportRun(
                 .where(s.NAME.isNotNull)
                 .execute()
         }
-        val read = data.schedule.eventStages ?: return ScheduleCounts()
-        data.rewardGroups?.let(::replaceRewardGroups)
+        val read = data.schedule.eventStages
+        if (read == null) {
+            data.rewardGroups?.let(::replaceRewardGroups)
+            return ScheduleCounts()
+        }
         val stored = dsl.selectFrom(s).fetch().associateBy { it.stageId!! }
         var counts = ScheduleCounts()
         for (stage in read.stages) {
@@ -302,6 +307,8 @@ internal class ScheduleImportRun(
                     entryCostKind = stage.entryCost?.kind
                     entryCostId = stage.entryCost?.id
                     entryCostAmount = stage.entryCost?.amount
+                    inFirst = stage.inFirst
+                    inRerun = stage.inRerun
                 }
             val row = stored[stage.stageId]
             counts =
@@ -325,23 +332,58 @@ internal class ScheduleImportRun(
         }
         val gone = stored.keys - read.stages.map { it.stageId }.toSet() - read.unread.keys
         if (gone.isNotEmpty()) dsl.deleteFrom(s).where(s.STAGE_ID.`in`(gone)).execute()
-        replaceStageDetails(read.stages)
+        replaceStageDetails(read)
+        data.rewardGroups?.let(::replaceRewardGroups)
         return counts.copy(failed = read.unread.size, removed = gone.size)
     }
 
-    /** The reruns, rewards and enemies of [stages] (V83), each table's rows of those stages replaced. */
-    private fun replaceStageDetails(stages: List<SchaleDbEventStage>) {
-        val ids = stages.map { it.stageId }
+    /**
+     * The reruns, rewards and enemies of the read stages (V83), each table's rows of those stages
+     * replaced: the rerun's only when it read, the rewards and the enemies only when some stage gave any.
+     */
+    private fun replaceStageDetails(read: SchaleDbEventStages) {
+        val stages = read.stages
         val rerun = EVENT_STAGE_RERUNS
         val reward = EVENT_STAGE_REWARDS
         val enemy = EVENT_STAGE_ENEMIES
-        for (chunk in ids.chunked(DETAIL_ROWS_PER_INSERT)) {
+        val first = EventRunType.FIRST.code
+        val again = EventRunType.RERUN.code
+        val rerunRead = stages.filter { it.rerunUnread == null }.map { it.stageId }
+        for (chunk in stages.map { it.stageId }.chunked(DETAIL_ROWS_PER_INSERT)) {
+            if (read.rewardsRead) {
+                dsl
+                    .deleteFrom(
+                        reward,
+                    ).where(reward.STAGE_ID.`in`(chunk), reward.RUN_TYPE.eq(first))
+                    .execute()
+            }
+            if (read.enemiesRead) {
+                dsl
+                    .deleteFrom(
+                        enemy,
+                    ).where(enemy.STAGE_ID.`in`(chunk), enemy.RUN_TYPE.eq(first))
+                    .execute()
+            }
+        }
+        for (chunk in rerunRead.chunked(DETAIL_ROWS_PER_INSERT)) {
             dsl.deleteFrom(rerun).where(rerun.STAGE_ID.`in`(chunk)).execute()
-            dsl.deleteFrom(reward).where(reward.STAGE_ID.`in`(chunk)).execute()
-            dsl.deleteFrom(enemy).where(enemy.STAGE_ID.`in`(chunk)).execute()
+            if (read.rewardsRead) {
+                dsl
+                    .deleteFrom(
+                        reward,
+                    ).where(reward.STAGE_ID.`in`(chunk), reward.RUN_TYPE.eq(again))
+                    .execute()
+            }
+            if (read.enemiesRead) {
+                dsl
+                    .deleteFrom(
+                        enemy,
+                    ).where(enemy.STAGE_ID.`in`(chunk), enemy.RUN_TYPE.eq(again))
+                    .execute()
+            }
         }
         for (stage in stages) {
-            val r = stage.rerun ?: continue
+            val r = stage.rerun?.takeIf { stage.inRerun && stage.rerunUnread == null } ?: continue
             dsl
                 .insertInto(rerun)
                 .set(rerun.STAGE_ID, stage.stageId)
@@ -357,14 +399,22 @@ internal class ScheduleImportRun(
                 .set(rerun.ENTRY_COST_AMOUNT, r.entryCost?.amount)
                 .execute()
         }
-        // Each run of each stage: its run type code and its values.
+        // Each run a stage is in: its run type code and its values (the rerun's own, or the stage's).
         val runs =
             stages.flatMap { stage ->
                 listOfNotNull(
-                    Triple(stage.stageId, EventRunType.FIRST.code, stage),
-                    stage.rerun?.let { Triple(stage.stageId, EventRunType.RERUN.code, it) },
+                    Triple(stage.stageId, first, stage).takeIf { stage.inFirst },
+                    Triple(stage.stageId, again, stage.rerun ?: stage).takeIf {
+                        stage.inRerun && stage.rerunUnread == null
+                    },
                 )
             }
+        if (read.rewardsRead) insertRewards(runs)
+        if (read.enemiesRead) insertEnemies(runs)
+    }
+
+    private fun insertRewards(runs: List<Triple<Int, String, SchaleDbEventStage>>) {
+        val reward = EVENT_STAGE_REWARDS
         val rewards = runs.flatMap { (id, run, stage) -> stage.rewards.mapIndexed { i, r -> Triple(id, run, i) to r } }
         for (chunk in rewards.chunked(DETAIL_ROWS_PER_INSERT)) {
             val insert =
@@ -398,18 +448,39 @@ internal class ScheduleImportRun(
             }
             insert.execute()
         }
-        // The rank picks the formation's level: this run's enemies when the base data committed, else the stored.
+    }
+
+    /**
+     * The rank picks the formation's level and grade: this run's enemies when the base data committed,
+     * else the stored. A place whose enemy has no stored rank, or a grade past ★5, is left out, with one
+     * failure line.
+     */
+    private fun insertEnemies(runs: List<Triple<Int, String, SchaleDbEventStage>>) {
+        val enemy = EVENT_STAGE_ENEMIES
         val ranks =
             dsl
                 .select(ENEMY_STATS.ENEMY_ID, ENEMY_STATS.RANK)
                 .from(ENEMY_STATS)
                 .fetchMap(ENEMY_STATS.ENEMY_ID, ENEMY_STATS.RANK)
+        val unranked = sortedSetOf<Int>()
         val places =
             runs.flatMap { (id, run, stage) ->
                 stage.enemies.mapNotNull { place ->
-                    place.levelFor(ranks[place.enemyId])?.let { level -> Triple(id, run, place) to level }
+                    val rank = ranks[place.enemyId]
+                    val level = place.levelFor(rank)
+                    val grade = place.gradeFor(rank)
+                    if (level == null || grade == null) {
+                        unranked += place.enemyId
+                        return@mapNotNull null
+                    }
+                    Triple(id, run, place) to (level to grade)
                 }
             }
+        if (unranked.isNotEmpty()) {
+            val ids = unranked.take(ImportReport.MAX_LIST)
+            val message = "${unranked.size} enemies with no stored rank, or no usable level or grade, left out: $ids"
+            failures += ScheduleFailure(STAGE_ENEMY, null, message)
+        }
         for (chunk in places.chunked(DETAIL_ROWS_PER_INSERT)) {
             val insert =
                 dsl.insertInto(
@@ -420,20 +491,40 @@ internal class ScheduleImportRun(
                     enemy.POSITION,
                     enemy.ENEMY_ID,
                     enemy.LEVEL,
+                    enemy.GRADE,
                 )
-            for ((key, level) in chunk) {
+            for ((key, value) in chunk) {
                 val (id, run, place) = key
-                insert.values(id, run, place.formation.toShort(), place.position.toShort(), place.enemyId, level)
+                val (level, grade) = value
+                insert.values(
+                    id,
+                    run,
+                    place.formation.toShort(),
+                    place.position.toShort(),
+                    place.enemyId,
+                    level,
+                    grade.toShort(),
+                )
             }
             insert.execute()
         }
     }
 
-    /** `reward_group_items`: every row replaced by [groups]. */
+    /**
+     * `reward_group_items`: the groups of [groups] replaced, those no stored reward names deleted, and
+     * only the named ones written. A group the file lacks stays while a reward names it.
+     */
     private fun replaceRewardGroups(groups: Map<Int, List<RewardGroupItem>>) {
         val g = REWARD_GROUP_ITEMS
-        dsl.deleteFrom(g).execute()
-        val rows = groups.flatMap { (id, items) -> items.map { id to it } }
+        val r = EVENT_STAGE_REWARDS
+        val named =
+            dsl
+                .selectDistinct(r.ITEM_ID)
+                .from(r)
+                .where(r.KIND.eq(GROUP_KIND))
+                .fetchSet(r.ITEM_ID)
+        dsl.deleteFrom(g).where(g.GROUP_ID.`in`(groups.keys).or(g.GROUP_ID.notIn(named))).execute()
+        val rows = groups.filterKeys { it in named }.flatMap { (id, items) -> items.map { id to it } }
         for (chunk in rows.chunked(DETAIL_ROWS_PER_INSERT)) {
             val insert =
                 dsl.insertInto(g, g.GROUP_ID, g.POSITION, g.KIND, g.ITEM_ID, g.CHANCE_BP, g.AMOUNT_MIN, g.AMOUNT_MAX)
@@ -464,6 +555,8 @@ internal class ScheduleImportRun(
             entryCostKind,
             entryCostId,
             entryCostAmount,
+            inFirst,
+            inRerun,
         )
 
     /**
@@ -839,6 +932,12 @@ internal class ScheduleImportRun(
 
         /** At most 10 binds a row in the V83 detail tables. */
         private const val DETAIL_ROWS_PER_INSERT = 1000
+
+        /** [ScheduleFailure.entity] of the event stage enemies left out. */
+        const val STAGE_ENEMY = "eventStageEnemy"
+
+        /** `event_stage_rewards.kind` of a random reward group. */
+        private const val GROUP_KIND = "group"
 
         private const val GAME_EVENT = "gameEvent"
         private const val EVENT_NAME = "eventName"

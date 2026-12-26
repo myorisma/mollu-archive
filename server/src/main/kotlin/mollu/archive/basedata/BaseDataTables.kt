@@ -403,7 +403,7 @@ internal class BaseDataTables(
         dsl.deleteFrom(e).execute()
         dsl.deleteFrom(r).execute()
         dsl.deleteFrom(x).execute()
-        // At most 12 binds a row: chunks keep each statement far under PostgreSQL's 32,767 binds.
+        // At most 14 binds a row: chunks keep each statement far under PostgreSQL's 32,767 binds.
         for (chunk in stats.enemies.chunked(ROWS_PER_INSERT)) {
             val insert =
                 dsl.insertInto(
@@ -420,6 +420,8 @@ internal class BaseDataTables(
                     e.ATTACK_TYPE,
                     e.ARMOR_TYPE,
                     e.SIZE,
+                    e.ATTACK_GRADE_BP,
+                    e.HP_GRADE_BP,
                 )
             for (it in chunk) {
                 insert.values(
@@ -435,6 +437,8 @@ internal class BaseDataTables(
                     it.attackType,
                     it.armorType,
                     it.size,
+                    it.attackGradeBp?.map<Int, Int?> { bp -> bp }?.toTypedArray(),
+                    it.hpGradeBp?.map<Int, Int?> { bp -> bp }?.toTypedArray(),
                 )
             }
             insert.execute()

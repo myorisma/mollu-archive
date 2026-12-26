@@ -102,7 +102,7 @@ data class SchaleDbData(
 
 /** What the boss stats are computed from (spec 11.2 "Enemy stats from SchaleDB"). */
 data class SchaleDbEnemyStats(
-    /** Only the enemies some `Raid[].EnemyList` or event stage (`Formations`) names, by ID. */
+    /** Every enemy of the file whose stats read, by ID. */
     val enemies: List<SchaleDbEnemy>,
     val raidEnemies: List<SchaleDbRaidEnemy>,
     val extraStats: List<SchaleDbEnemyExtraStat>,
@@ -129,6 +129,10 @@ data class SchaleDbEnemy(
     val armorType: String? = null,
     /** `Size` in lower case (small, medium, large); null when absent or another. */
     val size: String? = null,
+    /** `Transcendence`'s attack row: per ★ from ★1, the per-10,000 rise it adds; null when absent. */
+    val attackGradeBp: List<Int>? = null,
+    /** The HP row, as [attackGradeBp]. */
+    val hpGradeBp: List<Int>? = null,
 )
 
 /** `Raid[].EnemyList[difficulty][position]`; [raidId] is `Raid.Id`, difficulty 0 Normal. */
