@@ -46,9 +46,12 @@ function counts<T extends { file: string }>(files: T[], measure: (f: T) => numbe
 const declarations = (css: string) =>
   [...css.matchAll(/([\w-]+)\s*:\s*([^;{}]+)(?=[;}])/g)].map((m) => [m[1], m[2].trim()] as const);
 
-/** The attribute text of every intrinsic JSX element, with `{…}` expressions left out. */
-function intrinsicAttributes(text: string): { tag: string; attributes: string }[] {
-  return [...text.matchAll(/<([a-z][\w-]*)\b/g)].map((m) => {
+/**
+ * The attribute text of every intrinsic JSX element, and of the components that pass their props on
+ * to one (IgField, IgTextArea, HelpButton), with `{…}` expressions left out.
+ */
+function jsxAttributes(text: string): { tag: string; attributes: string }[] {
+  return [...text.matchAll(/<([a-z][\w-]*|IgField|IgTextArea|HelpButton)\b/g)].map((m) => {
     let depth = 0;
     let attributes = '';
     for (let i = m.index + m[0].length; i < text.length; i++) {
@@ -104,7 +107,9 @@ const OFF =
   'use aria-disabled={off || undefined} and ignore the press (ig-*, text-action, pager-item draw it).';
 const lineCount = (raw: string) => raw.split('\n').length - (raw.endsWith('\n') ? 1 : 0);
 const isRadius = (p: string, v: string) =>
-  /^border(-[a-z]+)*-radius$/.test(p) && !v.includes('var(--radius-') && !/^(0|inherit)$/.test(v);
+  /^border(-[a-z]+)*-radius$/.test(p) &&
+  !/var\(--radius-(?!pill\b)/.test(v) &&
+  !/^(0|inherit)$/.test(v);
 const AREA_STYLES = STYLES.filter(({ file }) => file !== 'styles/tokens.css');
 
 // Ratchets: [baseline key, count per file, what to use instead].
@@ -125,7 +130,8 @@ const RATCHETS: [keyof typeof baseline, Record<string, number>, string][] = [
   ],
   [
     'T10 lines over 600',
-    counts(STYLES, ({ raw }) => (lineCount(raw) > 600 ? lineCount(raw) : 0)),
+    // tokens.css is left out: light-dark() stays in it alone (card rule 2), so it cannot split.
+    counts(AREA_STYLES, ({ raw }) => (lineCount(raw) > 600 ? lineCount(raw) : 0)),
     'Move rules to a new area file, in order, imported from styles.css; at most 600 lines (2.6).',
   ],
   [
@@ -135,7 +141,8 @@ const RATCHETS: [keyof typeof baseline, Record<string, number>, string][] = [
   ],
   [
     'T13 inline style',
-    counts(SOURCES, ({ text }) => text.split('style={{').length - 1),
+    // Also `style={` with the object on the next line (`{ … } as CSSProperties`).
+    counts(SOURCES, ({ text }) => text.split(/style=\{\s*\{/).length - 1),
     'Put the look in the area style file; pass a value as a CSS variable (2.6).',
   ],
 ];
@@ -177,7 +184,7 @@ describe('design lint', () => {
 
   it('T5 has no native disabled: aria-disabled keeps the focus (51.4)', () => {
     const markup = SOURCES.flatMap(({ file, text }) =>
-      intrinsicAttributes(text)
+      jsxAttributes(text)
         .filter(({ attributes }) => /(^|\s)disabled(?![\w-])/.test(attributes))
         .map(({ tag }) => `${file}: <${tag} disabled>: ${OFF}`),
     );

@@ -66,8 +66,7 @@
     "styles/my-students.css": 903,
     "styles/my-tactics.css": 665,
     "styles/recruitment.css": 2168,
-    "styles/student-detail.css": 1569,
-    "styles/tokens.css": 663
+    "styles/student-detail.css": 1569
   },
   "T13 raw img": {
     "components/BossPicker.tsx": 1,
@@ -112,7 +111,8 @@
     "components/student/ProfileTab.tsx": 1,
     "components/student/StatTab.tsx": 1,
     "components/student/ZoomFrame.tsx": 1,
-    "pages/FutureTimeline.tsx": 1,
+    "components/tactic/FormationCard.tsx": 1,
+    "pages/FutureTimeline.tsx": 3,
     "pages/HomeOngoing.tsx": 1,
     "pages/StudentDetailPage.tsx": 2,
     "pages/TreasurePage.tsx": 3

@@ -8,7 +8,7 @@ marked [T]; its counts that may only go down live in `src/testing/design-baselin
 
 1. Find the need in the table below and use that component or class. Do not write a new look for it.
 2. No row fits? Say so in the PR body ("new shared look: …") and ask design; do not invent one in an area file.
-3. New CSS goes in the area file of the screen; a file stays at most 600 lines [T]; a new file is added to
+3. New CSS goes in the area file of the screen; a file stays at most 600 lines [T] (not `src/styles/tokens.css`, which rule 2 keeps whole); a new file is added to
    `src/styles.css` in order.
 
 ## Need → use
@@ -18,7 +18,7 @@ marked [T]; its counts that may only go down live in `src/testing/design-baselin
 | Button that commits / steps / ordinary / removes | `useGameButton('final' \| 'ok' \| 'sub' \| 'danger')` on a `<button>`                   | src/components/GameButton.tsx                                         |
 | Form submit                                      | `<SubmitButton>` (stays enabled; focuses the wrong field)                               | src/components/SubmitButton.tsx                                       |
 | Quiet action in a row, back link, 초기화         | class `text-action`                                                                     | src/styles/controls.css                                               |
-| Editor or admin tool                             | class `tool-button` (nowhere else)                                                      | src/styles/editor-controls.css                                        |
+| Editor or admin tool                             | class `tool-button` (nowhere else but the read screen's edit link)                      | src/styles/editor-controls.css                                        |
 | Copy a value                                     | `<CopyButton>` (icon, never a word) [T]                                                 | src/components/CopyButton.tsx                                         |
 | Open in a new window                             | `<PopupButton>`                                                                         | src/components/PopupButton.tsx                                        |
 | Help                                             | `<HelpButton>` beside the h1, `<InlineHelp>` in content                                 | src/components/HelpButton.tsx, src/components/InlineHelp.tsx          |
@@ -26,6 +26,7 @@ marked [T]; its counts that may only go down live in `src/testing/design-baselin
 | Value edited in place                            | `<InlineEdit>` + `<EditButton>`                                                         | src/components/InlineEdit.tsx                                         |
 | Pick one of a list of words                      | `<Dropdown>` (no native select [T])                                                     | src/components/Dropdown.tsx                                           |
 | Pick a boss / a season                           | `<BossPicker>` / `<SeasonPicker>`                                                       | src/components/BossPicker.tsx, src/components/editor/SeasonPicker.tsx |
+| Number with − and +                              | `<Stepper>` (off at a limit: symbol `--sub-off`, never dashed)                          | src/components/Stepper.tsx                                            |
 | Segmented choice, filter group                   | `<TogglePlate>`                                                                         | src/components/TogglePlate.tsx                                        |
 | Short label: kind, state, ×n                     | `<Tag>`, `<KindTag>`, `<SoonTag>` (no new *-tag, *-chip, *-badge, *-kind class [T])     | src/components/Tag.tsx                                                |
 | EX step mark on a face                           | `<ExTagBadge>` / class `label-tab`                                                      | src/components/ExTagBadge.tsx                                         |
@@ -33,7 +34,7 @@ marked [T]; its counts that may only go down live in `src/testing/design-baselin
 | Student picture only (same fallbacks)            | `<PortraitPicture>`                                                                     | src/components/StudentPortrait.tsx                                    |
 | Student face icon                                | `<StudentFace>`; with a name bubble `<FaceTile>`                                        | src/components/StudentFace.tsx, src/components/NameBubble.tsx         |
 | Student face + name chip                         | `<StudentChip>`                                                                         | src/components/StudentChip.tsx                                        |
-| Student name in text                             | `<StudentName>` (one line, variant in brackets)                                         | src/components/StudentName.tsx                                        |
+| Student name in text                             | `<StudentName>` (variant in brackets; breaks only before the bracket)                   | src/components/StudentName.tsx                                        |
 | 편성 card                                        | `<FormationCard>`                                                                       | src/components/tactic/FormationCard.tsx                               |
 | Terrain, armor, attack type icon                 | `<TerrainIcon>`, `<BossArmorIcon>`, `<BossAttackIcon>` (mask + token)                   | src/components/GameIcons.tsx                                          |
 | Line icon (share, pencil, play, flag, heart)     | the icons there                                                                         | src/components/icons.tsx                                              |
@@ -64,9 +65,9 @@ Colour
     Controls
 12. One `final` (yellow) per screen or dialog; `ok` only before the commit; `sub` for the rest; `danger` for the yes that removes. §5.2
 13. Dialog foot: the yes by role, then 취소 as `sub`; the first focus on the safe button. §5.2, §5.8
-14. Off = `aria-disabled`, never `disabled`; dashed `--line-off`, no opacity, no not-allowed cursor; prefer enabled + a reason on press [T]. §51.4
+14. Off = `aria-disabled`, never `disabled`; dashed `--line-off` (the Stepper's symbol takes `--sub-off` instead), no opacity, no not-allowed cursor; prefer enabled + a reason on press [T]. §51.4
 15. No native select, datalist, date, time or colour input [T]. §40.4
-16. Filter controls are 44px on the shared plate, apply at once, have no "전체". §40, §51.2c
+16. Filter controls are a 36px plate in a 44px press box on the shared plate (§96), apply at once, have no "전체". §40, §51.2c
 17. A link has no underline, `--link`; an external link has the icon before it and "(새 탭)" in its name; no "→". §51.2b
     Names and width
 18. A name never wraps: one size down from the threshold, then "…" with the full name in `title`; never `overflow-wrap: anywhere` on a name. Test with 미사카 미코토, 쇼쿠호 미사키, KAITEN FX Mk.0. §36, §44, §53
