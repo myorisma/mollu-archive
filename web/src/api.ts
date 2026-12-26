@@ -1132,6 +1132,7 @@ export type RecruitmentList = components['schemas']['RecruitmentResponse'];
 export type RecruitmentPeriodRecords = components['schemas']['RecruitmentPeriodRecords'];
 export type RecruitmentRecord = components['schemas']['RecruitmentRecord'];
 export type RecruitmentPeriodExchanges = components['schemas']['RecruitmentPeriodExchanges'];
+export type RecruitmentExchangeRequest = components['schemas']['RecruitmentExchangeRequest'];
 export type RecruitmentBanner = components['schemas']['RecruitmentBanner'];
 export type RecruitmentBanners = components['schemas']['RecruitmentBannersResponse'];
 export type RecruitmentRecordPage = components['schemas']['RecruitmentRecordPage'];
@@ -1204,16 +1205,20 @@ export function saveRecruitmentSettings(
  * The old rule's exchanges of a period before 2026-11-10, the whole list in order (empty clears it);
  * answers the period's block again.
  *
- * @throws ApiError 400 `invalidExchange` (a student who is no pickup of the period), `noExchange`.
+ * New per student as `isNew` (left out: as stored, or the automatic rule); the answer has the New
+ * students offered for 내 학생 (old-rule plan 12.1).
+ *
+ * @throws ApiError 400 `invalidExchange` (a student who is no pickup of the period), `tooManyExchanges`
+ * (more than one per 200 recorded pulls, or than are stored), `noExchange`.
  */
 export function saveRecruitmentExchanges(
   periodId: number,
-  studentIds: number[],
+  students: RecruitmentExchangeRequest[],
 ): Promise<RecruitmentPeriodExchanges> {
   return sendJson<RecruitmentPeriodExchanges>(
     'PUT',
     `/api/v1/me/recruitment/periods/${periodId}/exchanges`,
-    { studentIds },
+    { students },
   );
 }
 

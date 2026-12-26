@@ -32,11 +32,11 @@ object RecruitmentPity {
         val pointsLeft: Int,
         /** Whether the points allow one more exchange. */
         val canExchange: Boolean,
-        /** More exchanges than floor(points / 200), with that floor as `value`; never a refusal. */
+        /** More exchanges than floor(points / 200), with that floor as `value`: left after a record change. */
         val warning: RecruitmentWarning?,
     )
 
-    /** Plan 3.2: [points] the period's recorded pulls, [count] the exchanges made; no cap. */
+    /** Plan 3.2: [points] the period's recorded pulls, [count] the exchanges made; a save holds the cap (12.1). */
     fun exchanges(
         points: Int,
         count: Int,
