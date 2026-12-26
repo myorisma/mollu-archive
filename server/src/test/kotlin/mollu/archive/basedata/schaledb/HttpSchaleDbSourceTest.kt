@@ -180,7 +180,10 @@ class HttpSchaleDbSourceTest {
         )
         assertEquals(1, requests.getValue(EVENTS).get(), "no retry")
         assertEquals(null, requests[LOCALIZATION], "no request after the refusal")
-        assertEquals(HttpSchaleDbSource.SKIPPED_AFTER_EVENTS, assertIs<OptionalFile.Unavailable>(files.items).reason)
+        assertEquals(
+            HttpSchaleDbSource.SKIPPED_AFTER_LOCALIZATION,
+            assertIs<OptionalFile.Unavailable>(files.items).reason,
+        )
         assertEquals(null, requests[ITEMS])
         assertEquals(HttpSchaleDbSource.SKIPPED_AFTER_ITEMS, assertIs<OptionalFile.Unavailable>(files.equipment).reason)
         assertEquals(null, requests[EQUIPMENT])
@@ -232,8 +235,22 @@ class HttpSchaleDbSourceTest {
     }
 
     @Test
-    fun `from the equipment file on, a 403 or 429 on one file stops every request after it`() {
-        val chain = listOf(EQUIPMENT, ENEMIES, CURRENCY, FURNITURE, GROUPS)
+    fun `a 403 or 429 on any file stops every request after it`() {
+        // In the order they are asked for.
+        val chain =
+            listOf(
+                CONFIG,
+                STUDENTS,
+                RAIDS,
+                EVENTS,
+                LOCALIZATION,
+                ITEMS,
+                EQUIPMENT,
+                ENEMIES,
+                CURRENCY,
+                FURNITURE,
+                GROUPS,
+            )
         val served = chain.associateWith { answers.getValue(it) }
         for ((index, refused) in chain.withIndex()) {
             for (status in listOf(403, 429)) {
@@ -241,7 +258,8 @@ class HttpSchaleDbSourceTest {
                 answers.putAll(served)
                 answers[refused] = { respond(it, status, "application/json", "{}".toByteArray()) }
 
-                source().fetch()
+                // A refused needed file (config, students, raids) fails the fetch.
+                runCatching { source().fetch() }
 
                 assertEquals(1, requests.getValue(refused).get(), "$refused $status")
                 chain.drop(index + 1).forEach { assertEquals(null, requests[it], "$it after $refused $status") }
