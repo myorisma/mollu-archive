@@ -341,8 +341,14 @@ test('the block copy stays under the pointer beside the open sidebar or the rail
 });
 
 test('the mouse drags a block in its card and to another card', async ({ page, context }) => {
+  // The cards below sit in the bottom fifth of a 2400px window, where the library scrolls the page
+  // under a still pointer: a slow release then landed past d (QA 343). This window has no scroll.
+  await page.setViewportSize({ width: 1280, height: 3200 });
   const drafts = await open(page, context);
   await chooseFirstCard(page);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(
+    true,
+  );
 
   // A press that hardly moves chooses the block.
   const a = await center(blockButton(page, 'a'));
