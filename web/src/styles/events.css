@@ -314,17 +314,12 @@
   left: 6px;
 }
 
-/* 스테이지 (90.8): 퀘스트 and 챌린지 side by side from 60rem of content, else one under the other. */
+/* 스테이지 (90.9): 퀘스트 over 챌린지 in the picker column. */
 .ev-halves {
   display: grid;
+  align-content: start;
   gap: var(--space-5);
-  margin-top: var(--space-3);
-}
-
-@container events (inline-size >= 60rem) {
-  .ev-halves {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
+  min-width: 0;
 }
 
 .ev-half {
@@ -373,9 +368,14 @@
   align-items: center;
 }
 
+/* A row is a press of at least 44px (90.9), so it keeps a little room inside its chosen edge. */
 .ev-stage {
-  padding: var(--space-2) 0;
+  position: relative;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: var(--space-2);
   border-top: 1px solid var(--line);
+  transition: background-color 120ms;
 }
 
 .ev-stage:last-child {
@@ -482,12 +482,14 @@
 }
 
 .ev-challenge {
+  position: relative;
   box-sizing: border-box;
   min-width: 0;
   padding: var(--space-3) var(--space-4) var(--space-4);
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
   background: var(--surface);
+  transition: background-color 120ms;
 }
 
 .ev-guides-none {

@@ -297,6 +297,7 @@ class EventPageApiTest {
         starSeconds,
         // No Versions stored: the first run only.
         listOf(EventRunType.FIRST),
+        rerun = null,
     )
 
     private fun stage(

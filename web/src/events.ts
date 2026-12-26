@@ -6,6 +6,8 @@ import type {
   EventRun,
   ForecastItem,
   ForecastStudent,
+  StageEnemy,
+  StageReward,
   Student,
 } from './api';
 import { dayLabel, seoulYear, studentName } from './forecast';
@@ -307,4 +309,54 @@ export function stageGoal(stage: Pick<EventStage, 'seconds' | 'turns'>): string 
     stage.turns ? `${stage.turns}턴` : null,
   ].filter((part) => part !== null);
   return parts.length > 0 ? parts.join(', ') : null;
+}
+
+/**
+ * The run the stage picker opens on (90.9 원본 | 복각; plan 8.3): the latest run started in Korea,
+ * as the bonus list does; 원본 when no 원본 or 복각 run has started there.
+ */
+export function stageStartRun(event: Pick<EventDetail, 'runs'>, now: Date): 'first' | 'rerun' {
+  const started = event.runs
+    .filter(
+      (run) =>
+        run.global &&
+        new Date(run.global.startsAt) <= now &&
+        (run.runType === 'first' || run.runType === 'rerun'),
+    )
+    .sort((a, b) => (b.global?.startsAt ?? '').localeCompare(a.global?.startsAt ?? ''));
+  return started[0]?.runType === 'rerun' ? 'rerun' : 'first';
+}
+
+const AMOUNT = new Intl.NumberFormat('ko-KR');
+
+/**
+ * A reward's amount under its tile (90.9): 「1,200」, or 「3~5」 for a range, which may break after
+ * the 「~」 (a zero-width space) in a narrow tile.
+ */
+export function rewardAmount(
+  reward: Pick<StageReward, 'amount' | 'amountMin' | 'amountMax'>,
+): string {
+  const { amountMin: min, amountMax: max } = reward;
+  if (min != null && max != null && min !== max)
+    return `${AMOUNT.format(min)}~\u200b${AMOUNT.format(max)}`;
+  return AMOUNT.format(reward.amount);
+}
+
+/** A chance per 10,000 as 「12.5%」 (90.9 "only where the data has it"). */
+export function chanceText(chanceBp: number): string {
+  return `${Number((chanceBp / 100).toFixed(2))}%`;
+}
+
+/**
+ * The enemies of 적 정보 (90.9): one per enemy, level and ★ in formation order. The API lists
+ * every place of every formation, so the same enemy often comes again.
+ */
+export function stageEnemies(enemies: readonly StageEnemy[]): StageEnemy[] {
+  const seen = new Set<string>();
+  return enemies.filter((enemy) => {
+    const key = `${enemy.enemyId}-${enemy.level}-${enemy.grade}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
