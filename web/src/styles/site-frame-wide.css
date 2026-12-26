@@ -226,9 +226,13 @@
       color: CanvasText;
     }
 
-    /* The rail's name label, under none with its row: the colors of every other label. */
-    .frame-side.panel[data-collapsed] .frame-nav a[aria-current="page"] .frame-word,
-    .frame-side.panel[data-collapsed] .frame-nav-group[data-current] > .frame-nav-head .frame-word {
+    /* A shown rail name label: the ink plate is repainted as the page, so it takes an outline; the
+       current row's label is under none with its row and takes the same colors. */
+    .frame-side.panel[data-collapsed]
+      :not([data-open])
+      > [data-tip]:is(:hover, :focus-visible)
+      > :is(.frame-word, .rail-tip, .theme-toggle-label) {
+      border: 1px solid CanvasText;
       background: Canvas;
       color: CanvasText;
     }
@@ -500,7 +504,7 @@
     padding-inline-start: 0.625rem;
   }
 
-  .frame-side[data-collapsed] .frame-nav-group > ul a:hover::before {
+  .frame-side[data-collapsed] .frame-nav-group > ul a:not([aria-current="page"]):hover::before {
     background: var(--fog);
   }
 

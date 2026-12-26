@@ -1580,8 +1580,9 @@ function UpdateNoticesSection() {
       if (editing) await editUpdateNotice(editing.id, request);
       else await addUpdateNotice(request);
       setDone(editing ? '수정했습니다.' : '추가했습니다.');
-      reset();
+      // After the list is back, so the button keeps saying what is being sent until then.
       await reload();
+      reset();
     } catch (error) {
       setProblem(noticeProblemOf(error, failed, notices ?? [], request.sourceUrl));
     } finally {
@@ -1654,7 +1655,17 @@ function UpdateNoticesSection() {
         </div>
         <p className="admin-actions">
           <SubmitButton busy={busy} describedBy={ids.hint} kind="final">
-            {editing ? '수정 저장' : '추가'}
+            {/* Busy is written on the button; the locked 서버 row keeps its look (direction.md 51.4).
+                Both words share one cell, so the button keeps the longer width; only the shown one is
+                read. */}
+            <span className="notice-submit-words">
+              <span aria-hidden={busy || undefined} className={busy ? 'is-hidden' : undefined}>
+                {editing ? '수정 저장' : '추가'}
+              </span>
+              <span aria-hidden={!busy || undefined} className={busy ? undefined : 'is-hidden'}>
+                {editing ? '저장하는 중' : '추가하는 중'}
+              </span>
+            </span>
           </SubmitButton>
           {editing && (
             <button

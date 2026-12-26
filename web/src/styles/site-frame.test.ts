@@ -38,6 +38,31 @@ describe('the frame, the home and 제안/문의 after the 2026-12-24 drift pass'
   });
 });
 
+describe("the drawer's current item in forced colors", () => {
+  const forced = ['@media (forced-colors: active)'];
+  const item = '.frame-drawer.panel .frame-nav a[aria-current="page"]';
+
+  it('is the Highlight plate, with its icon and words HighlightText', () => {
+    expect([...onlyRule(item, forced)]).toEqual([
+      ['forced-color-adjust', 'none'],
+      ['color', 'highlighttext'],
+    ]);
+    expect([...onlyRule(`${item}::before`, forced)]).toEqual([
+      ['border-color', 'highlight'],
+      ['background', 'highlight'],
+      ['box-shadow', 'none'],
+    ]);
+    expect(onlyRule(`${item} .frame-nav-icon`, forced).get('color')).toBe('highlighttext');
+  });
+
+  it('keeps the focus ring CanvasText, and the beta tag and badge CanvasText on Canvas', () => {
+    const ring = `${item}:focus-visible, ${item}:focus-visible::before`;
+    expect(onlyRule(ring, forced).get('outline-color')).toBe('canvastext');
+    const tags = onlyRule(`${item} :is(.plate-tag, .nav-badge)`, forced);
+    expect([tags.get('background'), tags.get('color')]).toEqual(['canvas', 'canvastext']);
+  });
+});
+
 // direction.md 31.1 "Account place, one height" and "More below, more above".
 describe('the sidebar account place and the menu list cue', () => {
   const wide = ['@media (width >= 64rem)'];

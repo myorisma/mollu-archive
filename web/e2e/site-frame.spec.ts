@@ -1164,6 +1164,23 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
+/** A system color as forced colors paint it. */
+const systemColor = (page: Page, name: string) =>
+  page.evaluate((color) => {
+    const probe = document.body.appendChild(document.createElement('i'));
+    probe.style.cssText = `forced-color-adjust: none; color: ${color}`;
+    const value = getComputedStyle(probe).color;
+    probe.remove();
+    return value;
+  }, name);
+
+/** The color of [locator]'s plate, after the hover's transition: at its start the old one shows. */
+const plate = (locator: Locator) =>
+  locator.evaluate(async (element) => {
+    await Promise.all(element.getAnimations({ subtree: true }).map((each) => each.finished));
+    return getComputedStyle(element, '::before').backgroundColor;
+  });
+
 for (const theme of ['light', 'dark'] as const) {
   test(`in forced colors the ${theme} sidebar marks the current item, open and as the rail`, async ({
     page,
@@ -1172,22 +1189,9 @@ for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ forcedColors: 'active', colorScheme: theme });
     await page.setViewportSize({ width: WIDTH, height: HEIGHT });
     await page.goto('/raids');
-    const system = (name: string) =>
-      page.evaluate((color) => {
-        const probe = document.body.appendChild(document.createElement('i'));
-        probe.style.cssText = `forced-color-adjust: none; color: ${color}`;
-        const value = getComputedStyle(probe).color;
-        probe.remove();
-        return value;
-      }, name);
+    const system = (name: string) => systemColor(page, name);
     const highlight = await system('Highlight');
     const highlightText = await system('HighlightText');
-    // After the hover's color transition: a read at its start still sees the old plate.
-    const plate = (locator: Locator) =>
-      locator.evaluate(async (element) => {
-        await Promise.all(element.getAnimations({ subtree: true }).map((each) => each.finished));
-        return getComputedStyle(element, '::before').backgroundColor;
-      });
     const current = sideOf(page).locator('a[aria-current="page"]');
 
     await expect.poll(() => plate(current)).toBe(highlight);
@@ -1245,5 +1249,141 @@ test('in forced colors the sidebar has an edge that takes no width from the page
     await page.emulateMedia({ forcedColors: 'active' });
     await expect(sideOf(page)).toHaveCSS('border-right-width', '1px');
     expect(await column()).toEqual(plain);
+  }
+});
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`in forced colors the ${theme} drawer marks the current item, its tag and ring kept`, async ({
+    page,
+  }) => {
+    if (theme === 'dark') await applyDarkTheme(page);
+    await page.emulateMedia({ forcedColors: 'active', colorScheme: theme });
+    await page.setViewportSize({ width: 390, height: 800 });
+    const system = (name: string) => systemColor(page, name);
+    const highlight = await system('Highlight');
+    const current = drawerOf(page).locator('a[aria-current="page"]');
+
+    // A tile, a row with the beta tag, and 제안/문의 under the list.
+    for (const path of ['/', '/raids', '/inquiry']) {
+      await page.goto(path);
+      await menuButton(page).click();
+      await expect.poll(() => plate(current), path).toBe(highlight);
+      await current.hover();
+      await expect.poll(() => plate(current), path).toBe(highlight);
+      await expect(current).toHaveCSS('color', await system('HighlightText'));
+      // A group's row has no icon; the tiles and 제안/문의 do.
+      const icon = current.locator('.frame-nav-icon');
+      await expect(icon).toHaveCount(path === '/raids' ? 0 : 1);
+      if (path !== '/raids') await expect(icon).toHaveCSS('color', await system('HighlightText'));
+      if (path === '/raids') {
+        const tag = current.locator('.plate-tag');
+        await expect(tag).toHaveCSS('color', await system('CanvasText'));
+        await expect(tag).toHaveCSS('background-color', await system('Canvas'));
+      }
+      // A key press first, so that the focus() shows the ring. A tile's ring is on its plate.
+      await page.keyboard.press('Tab');
+      await current.focus();
+      const ring = await current.evaluate((element, tile) => {
+        const style = getComputedStyle(element, tile ? '::before' : null);
+        return [style.outlineStyle, style.outlineColor];
+      }, path === '/');
+      expect(ring, path).toEqual(['solid', await system('CanvasText')]);
+    }
+  });
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`in ${theme} the current item keeps its sky plate under the pointer, rail and open`, async ({
+    page,
+  }) => {
+    if (theme === 'dark') await applyDarkTheme(page);
+    await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+    const current = sideOf(page).locator('a[aria-current="page"]');
+    // The rail marks a group's current page on the group's icon.
+    const head = sideOf(page).locator('.frame-nav-group[data-current] > .frame-nav-head');
+    const look = (item = current) =>
+      item.evaluate(async (element) => {
+        await Promise.all(element.getAnimations({ subtree: true }).map((each) => each.finished));
+        const icon = element.querySelector('.frame-nav-icon');
+        return {
+          plate: getComputedStyle(element, '::before').backgroundColor,
+          word: getComputedStyle(element).color,
+          icon: icon && getComputedStyle(icon).color,
+        };
+      });
+    const contrast = (a: string, b: string) => {
+      const [light, dark] = [a, b]
+        .map((color) => {
+          const [r, g, b] = (color.match(/[\d.]+/g) ?? []).slice(0, 3).map((part) => {
+            const c = Number(part) / 255;
+            return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        })
+        .sort((x, y) => y - x);
+      return (light + 0.05) / (dark + 0.05);
+    };
+
+    // A tile ('/') and a group's row ('/raids'), which in the rail is in the group's flyout.
+    for (const rail of [false, true]) {
+      for (const path of ['/', '/raids']) {
+        const at = `${path} ${rail ? 'rail' : 'open'}`;
+        await page.goto(path);
+        const collapsed = (await sideOf(page).getAttribute('data-collapsed')) !== null;
+        if (collapsed !== rail) {
+          await sideOf(page)
+            .getByRole('button', { name: /사이드 메뉴 (접기|펼치기)/ })
+            .click();
+        }
+        await expect(sideOf(page).and(page.locator('[data-collapsed]'))).toHaveCount(rail ? 1 : 0);
+        if (rail && path === '/raids') {
+          await page.mouse.move(WIDTH - 1, HEIGHT - 1);
+          const marked = await look(head);
+          await head.hover();
+          expect(await look(head), `${at} head`).toEqual(marked);
+          const ratio = contrast(marked.icon as string, marked.plate);
+          console.log(`${theme} ${at} head: icon ${ratio.toFixed(2)}`);
+          expect(ratio, `${at} head`).toBeGreaterThanOrEqual(3);
+          await head.click();
+        }
+        await page.mouse.move(WIDTH - 1, HEIGHT - 1);
+        const rest = await look();
+        await current.hover();
+        expect(await look(), at).toEqual(rest);
+        const words = contrast(rest.word, rest.plate);
+        const icon = rest.icon === null ? null : contrast(rest.icon, rest.plate);
+        console.log(
+          `${theme} ${at}: words ${words.toFixed(2)}, icon ${icon?.toFixed(2) ?? 'none'}`,
+        );
+        expect(words, at).toBeGreaterThanOrEqual(4.5);
+        if (icon !== null) expect(icon, at).toBeGreaterThanOrEqual(3);
+        expect(icon === null, at).toBe(path === '/raids');
+      }
+    }
+  });
+}
+
+test('in forced colors every shown rail name label is outlined', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active', colorScheme: 'light' });
+  await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+  await page.goto('/raids');
+  await sideOf(page).getByRole('button', { name: '사이드 메뉴 접기' }).click();
+  await expect(sideOf(page)).toHaveAttribute('data-collapsed');
+  const canvas = await systemColor(page, 'Canvas');
+  const text = await systemColor(page, 'CanvasText');
+  const named = sideOf(page)
+    .locator(':is(a, button):has(> :is(.frame-word, .rail-tip, .theme-toggle-label))')
+    .filter({ visible: true });
+  const count = await named.count();
+  // The tiles, the group icons, 제안/문의 and the foot's three.
+  expect(count).toBeGreaterThanOrEqual(8);
+  for (let index = 0; index < count; index++) {
+    const icon = named.nth(index);
+    await icon.hover();
+    const label = icon.locator('> :is(.frame-word, .rail-tip, .theme-toggle-label)');
+    await expect(label).toHaveCSS('position', 'fixed');
+    await expect(label).toHaveCSS('border-top', `1px solid ${text}`);
+    await expect(label).toHaveCSS('background-color', canvas);
+    await expect(label).toHaveCSS('color', text);
   }
 });

@@ -518,3 +518,32 @@
     display: none;
   }
 }
+
+/* Forced colors drop the drawer's sky plate: the current item takes the sidebar's Highlight plate
+   (site-frame-wide.css), its beta tag, badge and focus ring staying the page's colors. */
+@media (forced-colors: active) {
+  .frame-drawer.panel .frame-nav a[aria-current="page"] {
+    forced-color-adjust: none;
+    color: HighlightText;
+  }
+
+  .frame-drawer.panel .frame-nav a[aria-current="page"]::before {
+    border-color: Highlight;
+    background: Highlight;
+    box-shadow: none;
+  }
+
+  .frame-drawer.panel .frame-nav a[aria-current="page"] .frame-nav-icon {
+    color: HighlightText;
+  }
+
+  .frame-drawer.panel .frame-nav a[aria-current="page"]:focus-visible,
+  .frame-drawer.panel .frame-nav a[aria-current="page"]:focus-visible::before {
+    outline-color: CanvasText;
+  }
+
+  .frame-drawer.panel .frame-nav a[aria-current="page"] :is(.plate-tag, .nav-badge) {
+    background: Canvas;
+    color: CanvasText;
+  }
+}
