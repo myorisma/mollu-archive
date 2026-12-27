@@ -85,7 +85,7 @@ export function PartyNotice({
   if (bonus.mine === 'loading')
     return (
       <p role="status" className="ev-party-notice">
-        내 학생을 불러오는 중입니다.
+        학생 목록을 불러오는 중입니다.
       </p>
     );
   if (bonus.mine === 'failed')

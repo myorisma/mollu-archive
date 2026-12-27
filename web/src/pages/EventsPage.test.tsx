@@ -1440,7 +1440,9 @@ describe('the stage details (90.9)', () => {
         await act(async () => {
           fireEvent.click(within(bonus).getByRole('button', { name: '다시 불러오기' }));
         });
-        expect(within(bonus).getByRole('status').textContent).toBe('내 학생을 불러오는 중입니다.');
+        expect(within(bonus).getByRole('status').textContent).toBe(
+          '학생 목록을 불러오는 중입니다.',
+        );
         expect(within(bonus).queryByRole('alert')).toBeNull();
         await act(async () => answer(problem(500, 'internal')));
         expect(within(bonus).getByRole('alert').textContent).toBe(
