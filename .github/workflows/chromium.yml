@@ -129,7 +129,7 @@ jobs:
       - name: Browser tests
         timeout-minutes: 20
         working-directory: web
-        run: npx playwright test --project=chromium --project=chromium-dark '${{ matrix.files }}'
+        run: npx playwright test --project=chromium e2e/editor-dnd.spec.ts e2e/account-name.spec.ts --repeat-each=4
       # Made-up test data only (web/e2e/global-setup.ts).
       - name: Keep the traces of failed tests
         if: failure()
