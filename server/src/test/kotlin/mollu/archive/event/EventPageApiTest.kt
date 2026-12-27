@@ -45,14 +45,15 @@ class EventPageApiTest {
         // Only in Japan: its pickups come from the 미래시's forecast row.
         event(844, "rerun", "2026-10-01T11:00", null)
         event(846, "first", "2026-06-01T11:00", "2026-09-01T11:00")
-        for (id in 10001..10004) student(id)
-        // The rerun's Japan pickup starts with it, so the 미래시 draws it in the rerun's row.
+        for (id in listOf(10001, 10002, 10003, 10004, 10009)) student(id)
+        // The rerun's Japan pickup starts with it, so the 미래시 draws it in the rerun's row. 10009 has
+        // no Korean banner and no stored date.
         dsl.execute(
             "insert into schedule_observations (region, kind, source_id, starts_at, ends_at, details, observed_at) " +
-                "values ('jp', 'pickup', '10003-10004', $T, $T, cast(? as jsonb), $T)",
+                "values ('jp', 'pickup', '10003-10004-10009', $T, $T, cast(? as jsonb), $T)",
             ts("2026-10-01T11:00"),
             ts("2026-10-15T11:00"),
-            """{"studentIds": [10003, 10004], "runType": "first"}""",
+            """{"studentIds": [10003, 10004, 10009], "runType": "first"}""",
             ts("2026-10-01T12:00"),
         )
         dsl.execute(
@@ -96,8 +97,18 @@ class EventPageApiTest {
         assertEquals(
             listOf(
                 EventPickupResponse(EventRunType.FIRST, ForecastState.CONFIRMED, firsts(10001, 10002)),
-                // The forecast keeps the 미래시's own run of each student: a debut in a rerun.
-                EventPickupResponse(EventRunType.RERUN, ForecastState.FORECAST, firsts(10003, 10004)),
+                // The forecast keeps the 미래시's own run of each student: firsts in a rerun. 10003 and
+                // 10004 were out in Korea (their 2026-11-10 banners) before the forecast start, so
+                // they are not New; 10009, with no releasedOn, is.
+                EventPickupResponse(
+                    EventRunType.RERUN,
+                    ForecastState.FORECAST,
+                    listOf(
+                        EventPickupStudentResponse(10003, PickupRunType.FIRST, isNew = false),
+                        EventPickupStudentResponse(10004, PickupRunType.FIRST, isNew = false),
+                        EventPickupStudentResponse(10009, PickupRunType.FIRST, isNew = true),
+                    ),
+                ),
             ),
             events.detail(844, now).pickups,
         )
@@ -119,25 +130,29 @@ class EventPageApiTest {
         // entry (first wins), one released before in a first banner and a rerun entry (first, not new),
         // and a launch-day student in its first banner (first, not new).
         event(860, "first", "2026-06-01T11:00", "2026-11-10T11:00")
+        // Periods 2 (not started), 3 and 4 (later than period 1).
+        for ((start, end) in listOf(
+            "2027-02-01" to "2027-02-15",
+            "2026-12-01" to "2026-12-15",
+            "2026-12-20" to "2027-01-03",
+        )) {
+            dsl.execute(
+                "insert into recruitment_periods (starts_at, ends_at) values ($T, $T)",
+                ts("${start}T11:00"),
+                ts("${end}T11:00"),
+            )
+        }
+        // The debut's earliest first banner counts, read neither first nor last: a later one before
+        // it and another after it keep it New.
+        banner("pickup", 860, 10001, period = 3)
         banner("pickup", 860, 10001)
         banner("pickup", 860, 10002, rerun = true)
         banner("pickup", 860, 10005, rerun = true)
         banner("pickup", 860, 10006)
         banner("pickup", 860, 10008)
         // No releasedOn (no stored date, its only banner not started yet): the step does nothing.
-        dsl.execute(
-            "insert into recruitment_periods (starts_at, ends_at) values ($T, $T)",
-            ts("2027-02-01T11:00"),
-            ts("2027-02-15T11:00"),
-        )
         banner("pickup", 860, 10007, period = 2)
-        // A later first banner of the debut in the same run keeps it New (the earliest one counts).
-        dsl.execute(
-            "insert into recruitment_periods (starts_at, ends_at) values ($T, $T)",
-            ts("2026-12-01T11:00"),
-            ts("2026-12-15T11:00"),
-        )
-        banner("pickup", 860, 10001, period = 3)
+        banner("pickup", 860, 10001, period = 4)
         entry(N3, "event", """{"eventId": 860, "runType": "first"}""")
         entry(N3, "pickup", """{"studentIds": [10005], "runType": "first", "eventBound": true}""")
         entry(N3, "pickup", """{"studentIds": [10006], "runType": "rerun", "eventBound": true}""")

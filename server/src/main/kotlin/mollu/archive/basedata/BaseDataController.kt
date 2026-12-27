@@ -13,15 +13,11 @@ import mollu.archive.jooq.tables.references.BOSS_LOBBY_BACKGROUNDS
 import mollu.archive.jooq.tables.references.BOSS_TERRAINS
 import mollu.archive.jooq.tables.references.ENEMY_STATS
 import mollu.archive.jooq.tables.references.RAID_ENEMIES
-import mollu.archive.jooq.tables.references.RECRUITMENT_BANNERS
-import mollu.archive.jooq.tables.references.RECRUITMENT_PERIODS
 import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.SEASON_ARMOR_TYPES
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.jooq.tables.references.STUDENT_ALIASES
 import mollu.archive.jooq.tables.references.STUDENT_EX_TAGS
-import mollu.archive.jooq.tables.references.STUDENT_KR_RELEASE_DATES
-import mollu.archive.schedule.KST
 import mollu.archive.schedule.openEnd
 import mollu.archive.security.AuthClock
 import mollu.archive.tactic.PortraitFace
@@ -42,8 +38,6 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 import tools.jackson.core.JacksonException
-import java.time.LocalDate
-import java.time.ZoneOffset
 import io.swagger.v3.oas.annotations.media.Content as MediaContent
 
 /**
@@ -183,24 +177,7 @@ class BaseDataController(
                 .fetch()
                 .groupBy({ it.value1()!! }, { it.value2()!! })
         val exTags = dsl.exTags(STUDENT_EX_TAGS.ENABLED.isTrue).groupBy({ it.studentId }, { it.tag })
-        val releasedOn = mutableMapOf<Int, LocalDate>()
-        dsl
-            .select(
-                RECRUITMENT_BANNERS.PICKUP_STUDENT_ID,
-                RECRUITMENT_BANNERS.SECOND_PICKUP_STUDENT_ID,
-                RECRUITMENT_PERIODS.STARTS_AT,
-            ).from(RECRUITMENT_BANNERS)
-            .join(RECRUITMENT_PERIODS)
-            .on(RECRUITMENT_PERIODS.ID.eq(RECRUITMENT_BANNERS.PERIOD_ID))
-            // A pickup that has happened: a 미래시 banner is no release yet.
-            .where(RECRUITMENT_PERIODS.STARTS_AT.le(clock.now().atOffset(ZoneOffset.UTC)))
-            .fetch()
-            .forEach { r ->
-                val day = r.value3()!!.atZoneSameInstant(KST).toLocalDate()
-                listOfNotNull(r.value1(), r.value2()).forEach { releasedOn.merge(it, day, ::minOf) }
-            }
-        // A stored Korean release date wins over the first pickup (spec 8).
-        dsl.selectFrom(STUDENT_KR_RELEASE_DATES).fetch().forEach { releasedOn[it.studentId!!] = it.releasedOn!! }
+        val releasedOn = dsl.krReleaseDays(clock.now())
         // The upper-body picture as GET /home and GET /forecast send it, and the full-body one: hidden
         // by a takedown flag.
         val takenDown =
