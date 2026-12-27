@@ -380,12 +380,12 @@ test('with names that keep the 학생 column at its 136px minimum, the table fit
   const size = await scroller.evaluate((e) => ({
     over: e.scrollWidth - e.clientWidth,
     who: e.querySelector('.growth-who')?.getBoundingClientRect().width,
-    end: e.parentElement?.classList.contains('has-end'),
   }));
   // 136px plus its 2px end line, and the rounding of the engines.
   expect(size.who, 'the 학생 column at its minimum').toBeLessThanOrEqual(140);
   expect(size.over, 'table scroll at 1440').toBeLessThanOrEqual(0);
-  expect(size.end, 'no end cue').toBe(false);
+  // Waited for: the cue follows the layout by a ResizeObserver and a render.
+  await expect(scroller.locator('..'), 'no end cue').not.toHaveClass(/has-end/);
 });
 
 test('with short names only, the last cell focused at 320 is whole and no columns are left', async ({
