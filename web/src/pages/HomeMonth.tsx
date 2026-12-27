@@ -78,7 +78,7 @@ function ServerName({ server }: { server: 'kr' | 'jp' }) {
 /**
  * 업데이트 소식 (design 71.5, home update news plan 3.4): one block per server, 한국 then 일본: the
  * server tag and "공식 공지 게시판" to its official board, then up to three official notices, newest
- * first, each the date and the title as it is (one line, cut with "…", the whole title in `title`
+ * first, each the date and the title as it is (two lines at most, then "…", the whole title in `title`
  * and the link's name), opening in a new tab. A server with none keeps its head and says so.
  * A Korean notice with schedule items under its address also opens into them (71.6), closed at
  * first (user 2026-12-23: "드롭다운 기본으로 모두 닫아놔").

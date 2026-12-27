@@ -2,7 +2,14 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import type { EventDetail, EventItem } from '../api';
-import { member, notLoggedIn, openAt, problem } from '../testing/fakeServer';
+import {
+  clearCsrfCookie,
+  member,
+  notLoggedIn,
+  openAt,
+  problem,
+  setCsrfCookie,
+} from '../testing/fakeServer';
 
 // 이벤트 스토리 on screen (direction.md 90.1–90.3, 90.5), with made-up events and students.
 
@@ -1069,5 +1076,244 @@ describe('the stage details (90.9)', () => {
     fireEvent.click(other);
     expect(await within(under(region)).findByText('모든 적 격파')).toBeTruthy();
     expect(document.activeElement).toBe(other);
+  });
+
+  describe('「이벤트 보너스 적용」 (spec 7; 90.9)', () => {
+    // 가짜 재화 A: strikers 1 (30%) and 2 (15%), special 3 (20%); 가짜 재화 B: special 3 (10%).
+    const currencies = [
+      {
+        itemId: 10,
+        order: 1,
+        name: '가짜 재화 A',
+        region: 'global',
+        list: 'rerun',
+        students: [
+          { studentId: 1, bonusBp: 3000 },
+          { studentId: 2, bonusBp: 1500 },
+          { studentId: 3, bonusBp: 2000 },
+        ],
+      },
+      {
+        itemId: 12,
+        order: 2,
+        name: '가짜 재화 B',
+        region: 'global',
+        list: 'rerun',
+        students: [{ studentId: 3, bonusBp: 1000 }],
+      },
+    ];
+    const students = {
+      anyReleasedOn: false,
+      students: [
+        { id: 1, name: '하나', role: 'striker' },
+        { id: 2, name: '두리', role: 'striker' },
+        { id: 3, name: '세리', role: 'special' },
+      ],
+    };
+    const rewards = [
+      { kind: 'item', itemId: 10, amount: 20, rewardType: 'default' },
+      { kind: 'item', itemId: 12, amount: 7, rewardType: 'default' },
+      { kind: 'item', itemId: 10, amount: 40, rewardType: 'first_clear' },
+      { kind: 'item', itemId: 10, amount: 5, rewardType: 'three_star' },
+      { kind: 'item', itemId: 10, amount: 1, amountMin: 1, amountMax: 3, rewardType: 'default' },
+      { kind: 'item', itemId: 1, amount: 1200, rewardType: 'default' },
+    ];
+    const mine = (...ids: number[]) => ({
+      students: ids.map((studentId) => ({
+        studentId,
+        spec: {},
+        updatedAt: '2026-12-01T00:00:00Z',
+      })),
+    });
+
+    async function openStage(
+      more: Record<string, Answer> = {},
+      event: object = {},
+      stageRewards: object[] = rewards,
+    ) {
+      serveStages(
+        { currencies, ...event },
+        () => Response.json({ stageId: 101, runs: [run('rerun', { rewards: stageRewards })] }),
+        { '/api/v1/students': () => Response.json(students), ...more },
+      );
+      render(<App />);
+      const region = await screen.findByRole('region', { name: '스테이지' });
+      fireEvent.click(within(region).getByRole('button', { name: '가짜 퀘스트 하나' }));
+      await within(under(region)).findByText('모든 적 격파');
+      return under(region);
+    }
+    const check = (details: HTMLElement) =>
+      within(details).getByRole('checkbox', { name: '이벤트 보너스 적용' }) as HTMLInputElement;
+    const pluses = (details: HTMLElement) =>
+      [...details.querySelectorAll('.ev-plus')].map((plus) => plus.textContent);
+    const rateLine = (details: HTMLElement) => details.querySelector('.ev-rates')?.textContent;
+
+    it('gives a guest the highest rates, rounded up, on default currency rewards only, and the login link', async () => {
+      const details = await openStage();
+      expect(check(details).checked).toBe(false);
+      expect(pluses(details)).toEqual([]);
+      fireEvent.click(check(details));
+      expect(check(details).checked).toBe(true);
+      // 20 × 65% = 13; 7 × 10% = 0.7, up to 1. First clear, ★3, a range and other items: none.
+      expect(pluses(details)).toEqual(['보너스 +13', '보너스 +1']);
+      expect(rateLine(details)).toBe('최대 배율 기준가짜 재화 A +65%가짜 재화 B +10%');
+      fireEvent.click(
+        within(details).getByRole('button', { name: '로그인하면 내 균형 파티로 계산해요' }),
+      );
+      expect(await screen.findByRole('dialog', { name: '로그인' })).toBeTruthy();
+    });
+
+    it('shows the base amounts again when the check is off', async () => {
+      const details = await openStage();
+      fireEvent.click(check(details));
+      fireEvent.click(check(details));
+      expect(pluses(details)).toEqual([]);
+      expect(rateLine(details)).toBeUndefined();
+    });
+
+    it('gives a member the totals of the 균형 파티, without the login link', async () => {
+      const details = await openStage({
+        '/api/v1/me': () => Response.json(member()),
+        '/api/v1/me/students': () => Response.json(mine(2, 3)),
+      });
+      fireEvent.click(check(details));
+      // 균형 파티 2 and 3: A 15% + 20% = 35%, B 10%. 20 × 35% = 7.
+      expect(rateLine(details)).toBe('균형 파티 기준가짜 재화 A +35%가짜 재화 B +10%');
+      expect(pluses(details)).toEqual(['보너스 +7', '보너스 +1']);
+      expect(within(details).queryByRole('button', { name: /로그인하면/ })).toBeNull();
+    });
+
+    it('gives a member with none of the bonus students the highest rates, without the login link', async () => {
+      const details = await openStage({
+        '/api/v1/me': () => Response.json(member()),
+        '/api/v1/me/students': () => Response.json(mine(42)),
+      });
+      fireEvent.click(check(details));
+      expect(rateLine(details)).toBe('최대 배율 기준가짜 재화 A +65%가짜 재화 B +10%');
+      expect(within(details).queryByRole('button', { name: /로그인하면/ })).toBeNull();
+    });
+
+    // `jp` on a list means only that the item has no Global list (90.3): no forecast by itself.
+    const jpLists = currencies.map((each) => ({ ...each, region: 'jp' }));
+
+    it('gives a jp list no 「예상」 once a Korean run has started', async () => {
+      const details = await openStage({}, { currencies: jpLists });
+      fireEvent.click(check(details));
+      expect(rateLine(details)).toBe('최대 배율 기준가짜 재화 A +65%가짜 재화 B +10%');
+    });
+
+    it('marks 「예상」 while no run has started in Korea', async () => {
+      const details = await openStage(
+        {},
+        {
+          currencies: jpLists,
+          runs: [{ runType: 'first', global: null, jp: span('2026-10-01T02:00:00Z') }],
+        },
+      );
+      fireEvent.click(check(details));
+      expect(rateLine(details)).toBe('예상최대 배율 기준가짜 재화 A +65%가짜 재화 B +10%');
+    });
+
+    it('has no check when the student list cannot be read', async () => {
+      const details = await openStage({ '/api/v1/students': () => problem(500, 'internal') });
+      expect(within(details).queryByRole('checkbox')).toBeNull();
+    });
+
+    it('treats a 401 from 내 학생 as a session that ended: the guest check works', async () => {
+      const details = await openStage({
+        '/api/v1/me': () => Response.json(member()),
+        '/api/v1/me/students': () => problem(401, 'unauthenticated'),
+      });
+      await vi.waitFor(() => expect(check(details).getAttribute('aria-disabled')).toBeNull());
+      fireEvent.click(check(details));
+      expect(rateLine(details)).toBe('최대 배율 기준가짜 재화 A +65%가짜 재화 B +10%');
+      expect(
+        within(details).getByRole('button', { name: '로그인하면 내 균형 파티로 계산해요' }),
+      ).toBeTruthy();
+    });
+
+    it('drops a late 내 학생 answer after a logout', async () => {
+      let calls = 0;
+      let answer: (response: Response) => void = () => {};
+      let signedIn = true;
+      setCsrfCookie('test-token');
+      const details = await openStage({
+        '/api/v1/me': () => (signedIn ? Response.json(member()) : problem(401, 'unauthenticated')),
+        '/logout': () => {
+          signedIn = false;
+          return new Response(null, { status: 204 });
+        },
+        '/api/v1/me/students': () => {
+          calls += 1;
+          if (calls === 1) return problem(500, 'internal');
+          return new Promise<Response>((resolve) => {
+            answer = resolve;
+          });
+        },
+      });
+      fireEvent.click(check(details));
+      fireEvent.click(within(details).getByRole('button', { name: '다시 불러오기' }));
+      const sidebar = document.querySelector('.frame-side') as HTMLElement;
+      await act(async () => {
+        fireEvent.click(within(sidebar).getByRole('button', { name: '로그아웃' }));
+      });
+      const region = () => screen.getByRole('region', { name: '스테이지' });
+      await vi.waitFor(() =>
+        expect(check(under(region())).getAttribute('aria-disabled')).toBeNull(),
+      );
+      // The former member's answer comes late: the guest's page keeps no 내 학생.
+      await act(async () => answer(Response.json(mine(2, 3))));
+      fireEvent.click(check(under(region())));
+      expect(rateLine(under(region()))).toBe('최대 배율 기준가짜 재화 A +65%가짜 재화 B +10%');
+      clearCsrfCookie();
+    });
+
+    it('has no check on a stage where no reward can get a bonus', async () => {
+      const details = await openStage({}, {}, rewards.slice(2));
+      expect(within(details).queryByRole('checkbox')).toBeNull();
+    });
+
+    it('has no check on an event with no currency list', async () => {
+      const details = await openStage({}, { currencies: [] });
+      expect(within(details).queryByRole('checkbox')).toBeNull();
+    });
+
+    it('keeps the check off while 내 학생 failed or is loading, and says why on a press', async () => {
+      let calls = 0;
+      let answer: (response: Response) => void = () => {};
+      const details = await openStage({
+        '/api/v1/me': () => Response.json(member()),
+        '/api/v1/me/students': () => {
+          calls += 1;
+          if (calls === 1) return problem(500, 'internal');
+          return new Promise<Response>((resolve) => {
+            answer = resolve;
+          });
+        },
+      });
+      // Failed: off in the aria-disabled form, never `disabled`; a press keeps it off and says why.
+      expect(check(details).getAttribute('aria-disabled')).toBe('true');
+      expect(check(details).disabled).toBe(false);
+      fireEvent.click(check(details));
+      expect(check(details).checked).toBe(false);
+      expect(pluses(details)).toEqual([]);
+      expect(rateLine(details)).toBeUndefined();
+      expect(within(details).getByRole('status').textContent).toBe('내 학생을 불러오지 못했어요');
+      // The retry reads 내 학생 again: loading, still off, with its own reason.
+      fireEvent.click(within(details).getByRole('button', { name: '다시 불러오기' }));
+      // The press removed itself: the focus waits on the check box.
+      expect(document.activeElement).toBe(check(details));
+      expect(check(details).getAttribute('aria-disabled')).toBe('true');
+      fireEvent.click(check(details));
+      expect(check(details).checked).toBe(false);
+      expect(pluses(details)).toEqual([]);
+      expect(within(details).getByRole('status').textContent).toBe('내 학생을 불러오는 중이에요');
+      // Read: the check works, with the member's 균형 파티.
+      await act(async () => answer(Response.json(mine(2, 3))));
+      expect(check(details).getAttribute('aria-disabled')).toBeNull();
+      fireEvent.click(check(details));
+      expect(check(details).checked).toBe(true);
+      expect(pluses(details)).toEqual(['보너스 +7', '보너스 +1']);
+    });
   });
 });

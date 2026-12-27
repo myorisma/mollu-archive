@@ -16,6 +16,7 @@ import {
 } from '../events';
 import { STAGE_ARMOR_LABELS, TERRAIN_LABELS } from '../labels';
 import {
+  type StageBonus,
   type StageDetailState,
   StageDetails,
   type StageOpen,
@@ -157,14 +158,18 @@ const shownPlace = (body: HTMLElement | null) =>
  */
 export function EventStages({
   event,
+  bonus,
 }: {
   event: Pick<EventDetail, 'eventId' | 'stages' | 'rerunDiffers' | 'runs'>;
+  bonus: StageBonus | null;
 }) {
   const [run, setRun] = useState(() => stageStartRun(event, new Date()));
   const [chosen, setChosen] = useState<number | null>(null);
   const [reloads, setReloads] = useState(0);
   const [open, setOpen] = useState<StageOpen>(null);
   const [allEnemies, setAllEnemies] = useState(false);
+  const [bonusOn, setBonusOn] = useState(false);
+  const [bonusAsked, setBonusAsked] = useState(false);
   const [overflows, setOverflows] = useState(false);
   const answer = useStageDetail(event.eventId, chosen, reloads);
   const body = useRef<HTMLDivElement>(null);
@@ -235,6 +240,10 @@ export function EventStages({
       focusMore.current = true;
       setAllEnemies(true);
     },
+    bonusOn,
+    setBonusOn,
+    bonusAsked,
+    askBonus: () => setBonusAsked(true),
   };
   const details = (place: 'side' | 'under') =>
     chosenStage && (
@@ -244,6 +253,7 @@ export function EventStages({
           answer={answer}
           run={run}
           state={state}
+          bonus={bonus}
           onRetry={() => {
             // 다시 불러오기 removes itself; the h4 stays through loading and a second failure.
             shownPlace(body.current)?.querySelector<HTMLElement>('.ev-detail-head')?.focus();

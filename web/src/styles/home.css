@@ -977,7 +977,8 @@
 
 /* The link is its words (and icon) only, not the row (user 2026-12-23: "아웃링크 마우스 반응이되는
    영역은 폰트만"). */
-.home-updates-lines > li > a {
+.home-updates-lines > li > a,
+.home-note-title {
   display: flex;
   justify-self: start;
   align-items: center;
@@ -986,13 +987,19 @@
   max-width: 100%;
   font-size: var(--size-xs);
   font-weight: 700;
-  line-height: 2.75rem;
+  min-height: 2.75rem;
+  line-height: 1.25rem;
 }
 
+/* A sentence: two lines, then "…" (rules §6); the whole title is the link's `title`. */
 .home-updates-title {
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: break-word;
 }
 
 .home-updates-lines > li > a svg {
@@ -1051,18 +1058,6 @@
   font-size: var(--size-xs);
   font-weight: 500;
   white-space: nowrap;
-}
-
-.home-note-title {
-  display: flex;
-  justify-self: start;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  max-width: 100%;
-  font-size: var(--size-xs);
-  font-weight: 700;
-  line-height: 2.75rem;
 }
 
 .home-note-title svg {
