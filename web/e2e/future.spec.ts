@@ -207,39 +207,58 @@ test("at 320 the home's slot dates are one line inside their slots", async ({ pa
   expect(longest.over).toBeLessThanOrEqual(0);
 });
 
-// The home's square art (62.5): 1.05 × the 8rem strip × its scale, its face point at 82% across. At
-// 320 it is smaller, at the strip's foot, clear of the words.
-for (const [width, side] of [
-  [1920, 128],
-  [390, 128],
-  [320, 68],
+// The home's square art (62.5, 2026-12-27): 1.6 × the 8rem strip × its scale, its face point at
+// 80% across. At 320 it keeps the old look: 1.05 × the 4.25rem foot at 82%, 세트의 분노 at its old
+// face point and scale 1, at the strip's foot and clear of the words (「일반」).
+for (const [width, side, size, across] of [
+  [1920, 128, 1.6, 0.8],
+  [390, 128, 1.6, 0.8],
+  [320, 68, 1.05, 0.82],
 ] as const) {
   test(`at ${width} the home's drill and 세트의 분노 art is sized by its strip`, async ({
     page,
   }) => {
     await serveForecast(page);
     await serveRaidPictures(page);
-    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: raidForecast() }));
+    const forecast = raidForecast();
+    const floor = forecast.items.find((each) => each.kind === 'multi_floor_raid')?.multiFloorRaid;
+    if (!floor) throw new Error('no 제약해제결전');
+    Object.assign(floor, { attackType: 'normal', portraitFace: { x: 44, y: 24, scale: 1.4 } });
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
     const arts = page.locator('.home-slot .is-square-art img.ig-boss');
     await expect(arts).toHaveCount(2);
     for (const art of await arts.all()) {
       const drawn = await art.evaluate((image) => {
+        const card = image.closest('.future-card') as HTMLElement;
         const strip = (image.closest('.ig-art') as HTMLElement).getBoundingClientRect();
         const box = image.getBoundingClientRect();
-        const fx = Number.parseFloat(getComputedStyle(image).getPropertyValue('--sq-fx'));
+        const style = getComputedStyle(image);
+        const fx = Number.parseFloat(style.getPropertyValue('--sq-fx'));
+        const words = [...card.querySelectorAll('.ig-meta > *')]
+          .map((each) => each.getBoundingClientRect())
+          .filter((each) => each.bottom > box.top && each.top < box.bottom);
         return {
+          k: Number.parseFloat(style.getPropertyValue('--sq-k')),
           width: box.width,
           height: box.height,
           at: (box.left + (fx / 100) * box.width - strip.left) / strip.width,
           foot: strip.bottom - box.bottom,
+          top: box.top - strip.top,
+          clear: box.left - Math.max(strip.left, ...words.map((each) => each.right)),
         };
       });
-      expect(drawn.width).toBeCloseTo(1.05 * side, 0);
-      expect(drawn.height).toBeCloseTo(1.05 * side, 0);
-      expect(drawn.at).toBeCloseTo(0.82, 2);
-      if (width === 320) expect(Math.abs(drawn.foot)).toBeLessThan(1);
+      const k = width === 320 ? 1 : drawn.k;
+      expect(drawn.width).toBeCloseTo(size * k * side, 0);
+      expect(drawn.height).toBeCloseTo(size * k * side, 0);
+      expect(drawn.at).toBeCloseTo(across, 2);
+      if (width === 320) {
+        expect(drawn.k).toBe(1);
+        expect(Math.abs(drawn.foot)).toBeLessThan(1);
+        expect(drawn.top).toBeGreaterThanOrEqual(-0.5);
+        expect(drawn.clear).toBeGreaterThanOrEqual(0);
+      }
     }
   });
 }

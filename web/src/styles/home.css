@@ -683,11 +683,11 @@
    home has not. The art is over the scrim, so it keeps its colours, and faint under the words. */
 .home-slot .future-card.is-square-art {
   --sq-h: var(--card-h);
-  --sq-tx: 82%;
+  --sq-tx: 80%;
 }
 
 .home-slot .future-card.is-square-art .ig-boss {
-  --sq-s: calc(1.05 * var(--sq-k, 1) * var(--sq-h));
+  --sq-s: calc(1.6 * var(--sq-k, 1) * var(--sq-h));
 }
 
 .home-slot .future-card.is-square-art .ig-scrim {
@@ -710,11 +710,20 @@
 @media (width < 22rem) {
   .home-slot .future-card.is-square-art {
     --sq-h: 4.25rem;
+    --sq-tx: 82%;
   }
 
   .home-slot .future-card.is-square-art .ig-boss {
+    --sq-s: calc(1.05 * var(--sq-k, 1) * var(--sq-h));
     top: auto;
     bottom: 0;
+  }
+
+  /* 세트의 분노 keeps its old face point here: the wider one runs into its 「일반」. */
+  .home-slot .future-card.is-boss.is-square-art .ig-boss {
+    --sq-fx: 52;
+    --sq-fy: 22;
+    --sq-k: 1;
   }
 
   .home-slot .future-card.is-square-art .ig-art {

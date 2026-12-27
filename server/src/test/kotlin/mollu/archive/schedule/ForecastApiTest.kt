@@ -273,7 +273,7 @@ class ForecastApiTest {
             val set = rows[1000102]!!
             assertEquals("/images/multi-floor-raids/set-0123456789ab.png", set.portraitUrl)
             assertEquals("/images/multi-floor-raids/lobby-bg-0123456789ab.webp", set.lobbyBgUrl)
-            assertEquals(PortraitFace(52, 22, 1.0), set.portraitFace)
+            assertEquals(PortraitFace(44, 24, 1.4), set.portraitFace)
             // No picture uploaded: no address, and the face point is the centre's.
             val chokmah = rows[1000101]!!
             assertNull(chokmah.portraitUrl)

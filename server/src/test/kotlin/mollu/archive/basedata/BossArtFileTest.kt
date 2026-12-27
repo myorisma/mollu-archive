@@ -50,25 +50,25 @@ class BossArtFileTest {
         // Design standard 52.3: the 제약해제결전 bosses by their PathName stem.
         assertEquals(
             mapOf(
-                "chokmah" to MultiFloorRaidFace(30, 52, BigDecimal("2.00")),
+                "chokmah" to MultiFloorRaidFace(40, 50, BigDecimal("2.60")),
                 "tiphareth" to MultiFloorRaidFace(46, 50, BigDecimal("1.40")),
-                "set" to MultiFloorRaidFace(52, 22, BigDecimal("1.00")),
+                "set" to MultiFloorRaidFace(44, 24, BigDecimal("1.40")),
             ),
             BossArtFile.readMultiFloorRaids(BossArtFile.DEFAULT_LOCATION),
         )
     }
 
     @Test
-    fun `a 제약해제결전 face point is read by stem, with a scale up to 2`() {
-        val text = """{"points": [], "multiFloorRaids": {"set": {"x": 50, "y": 55, "scale": 2}}}"""
+    fun `a 제약해제결전 face point is read by stem, with a scale up to 3`() {
+        val text = """{"points": [], "multiFloorRaids": {"set": {"x": 50, "y": 55, "scale": 3}}}"""
         assertEquals(
-            mapOf("set" to MultiFloorRaidFace(50, 55, BigDecimal("2.00"))),
+            mapOf("set" to MultiFloorRaidFace(50, 55, BigDecimal("3.00"))),
             BossArtFile.parseMultiFloorRaids(text.toByteArray()),
         )
         assertEquals(emptyList(), parse(text), "the points are read as before")
         fails(
-            """{"points": [], "multiFloorRaids": {"set": {"x": 50, "y": 55, "scale": 2.5}}}""",
-            "multiFloorRaids.set: scale 2.5 is outside",
+            """{"points": [], "multiFloorRaids": {"set": {"x": 50, "y": 55, "scale": 3.5}}}""",
+            "multiFloorRaids.set: scale 3.5 is outside",
         )
         fails(
             """{"points": [], "multiFloorRaids": {"Set": {"x": 50, "y": 55, "scale": 1}}}""",
