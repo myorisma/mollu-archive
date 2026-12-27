@@ -592,12 +592,13 @@ test('names are whole, and panels, sheet and dialog keep their ends in view', as
           };
           const [start, end] = [drawn('::before'), drawn('::after')];
           return {
+            // + 0 turns a -0 (a distance just under 0, rounded) into 0, which toEqual tells apart.
             start: start && [
               Math.round(
                 frame.getBoundingClientRect().left +
                   Number.parseFloat(start.left) -
                   names.getBoundingClientRect().right,
-              ),
+              ) + 0,
               start.width,
             ],
             end: end && [end.right, end.width, end.borderRightWidth],
