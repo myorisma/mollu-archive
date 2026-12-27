@@ -17,6 +17,7 @@ import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait
 import { RunTag, Tag } from '../components/Tag';
 import { BandArt, BandWhere } from '../components/tactic/ArtBand';
 import { useToggletip } from '../components/useToggletip';
+import type { PanelStudent } from '../events';
 import {
   byMonth,
   type DatePart,
@@ -398,7 +399,7 @@ export function PickupPortraits({
   students,
   candidates = false,
 }: {
-  students: ForecastItem['students'];
+  students: readonly PanelStudent[];
   candidates?: boolean;
 }) {
   const gacha = useIcons()?.gacha;

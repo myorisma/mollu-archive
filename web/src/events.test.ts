@@ -10,11 +10,13 @@ import {
   eventCards,
   eventTitle,
   fullPeriodLabel,
+  pickupPanels,
   rewardAmount,
   stageEnemies,
   stageNumberName,
   stageStartRun,
 } from './events';
+import { isNewPickup, pickupBand } from './forecast';
 
 // 이벤트 스토리's rules (direction.md 90.1–90.3, 90.5), on made-up events.
 
@@ -366,5 +368,106 @@ describe('the stage details (90.9)', () => {
         (each) => `${each.enemyId}-${each.level}-${each.grade}`,
       ),
     ).toEqual(['1-10-1', '2-10-1', '1-12-1', '2-10-2']);
+  });
+});
+
+describe('pickupPanels: each student has its own run (90.8, docs PR 746)', () => {
+  const runs = [
+    {
+      runType: 'first' as const,
+      global: span('2026-06-01T02:00:00Z'),
+      jp: span('2025-06-01T02:00:00Z'),
+    },
+    {
+      runType: 'rerun' as const,
+      global: span('2026-11-10T02:00:00Z'),
+      jp: span('2026-06-01T02:00:00Z'),
+    },
+  ];
+  const known = [1, 2, 3].map((id) => ({ id, name: `학생${id}`, recruitKind: 'limited' as const }));
+  const bands = (panel: ReturnType<typeof pickupPanels>[number]) =>
+    panel.students.map((student) => [student.id, pickupBand(student), isNewPickup(student)]);
+
+  it('a first run (the 860 shape): a debut is 신규, a 복각 student 복각, a launch-day first only its kind', () => {
+    const panels = pickupPanels(
+      {
+        runs,
+        pickups: [
+          {
+            runType: 'first',
+            state: 'confirmed',
+            students: [
+              { id: 1, runType: 'first', isNew: true },
+              { id: 2, runType: 'rerun', isNew: false },
+              { id: 3, runType: 'first', isNew: false },
+            ],
+          },
+        ],
+      },
+      known,
+    );
+    expect(panels.map(bands)).toEqual([
+      [
+        [1, '신규 한정', true],
+        [2, '복각 한정', false],
+        [3, '한정', false],
+      ],
+    ]);
+  });
+
+  it('a rerun run (the 848 shape) with a debut: the student is 신규, the line still 복각', () => {
+    const panels = pickupPanels(
+      {
+        runs,
+        pickups: [
+          {
+            runType: 'first',
+            state: 'confirmed',
+            students: [{ id: 1, runType: 'first', isNew: true }],
+          },
+          {
+            runType: 'rerun',
+            state: 'confirmed',
+            students: [{ id: 2, runType: 'first', isNew: true }],
+          },
+        ],
+      },
+      known,
+    );
+    expect(panels.map((panel) => panel.line?.runType)).toEqual(['first', 'rerun']);
+    expect(panels.map(bands)).toEqual([[[1, '신규 한정', true]], [[2, '신규 한정', true]]]);
+  });
+
+  it('joined runs: first and New when any run gives them', () => {
+    const panels = pickupPanels(
+      {
+        runs,
+        pickups: [
+          {
+            runType: 'first',
+            state: 'confirmed',
+            students: [
+              { id: 1, runType: 'rerun', isNew: false },
+              { id: 2, runType: 'first', isNew: false },
+            ],
+          },
+          {
+            runType: 'rerun',
+            state: 'confirmed',
+            students: [
+              { id: 2, runType: 'rerun', isNew: false },
+              { id: 1, runType: 'first', isNew: true },
+            ],
+          },
+        ],
+      },
+      known,
+    );
+    expect(panels.map(bands)).toEqual([
+      [
+        [1, '신규 한정', true],
+        [2, '한정', false],
+      ],
+    ]);
   });
 });

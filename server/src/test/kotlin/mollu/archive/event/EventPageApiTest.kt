@@ -6,6 +6,7 @@ import mollu.archive.basedata.schaledb.EventStageKind
 import mollu.archive.schedule.EventRunType
 import mollu.archive.schedule.ForecastState
 import mollu.archive.schedule.KST
+import mollu.archive.schedule.PickupRunType
 import org.jooq.DSLContext
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -44,14 +45,15 @@ class EventPageApiTest {
         // Only in Japan: its pickups come from the 미래시's forecast row.
         event(844, "rerun", "2026-10-01T11:00", null)
         event(846, "first", "2026-06-01T11:00", "2026-09-01T11:00")
-        for (id in 10001..10004) student(id)
-        // The rerun's Japan pickup starts with it, so the 미래시 draws it in the rerun's row.
+        for (id in listOf(10001, 10002, 10003, 10004, 10009)) student(id)
+        // The rerun's Japan pickup starts with it, so the 미래시 draws it in the rerun's row. 10009 has
+        // no Korean banner and no stored date.
         dsl.execute(
             "insert into schedule_observations (region, kind, source_id, starts_at, ends_at, details, observed_at) " +
-                "values ('jp', 'pickup', '10003-10004', $T, $T, cast(? as jsonb), $T)",
+                "values ('jp', 'pickup', '10003-10004-10009', $T, $T, cast(? as jsonb), $T)",
             ts("2026-10-01T11:00"),
             ts("2026-10-15T11:00"),
-            """{"studentIds": [10003, 10004], "runType": "first"}""",
+            """{"studentIds": [10003, 10004, 10009], "runType": "first"}""",
             ts("2026-10-01T12:00"),
         )
         dsl.execute(
@@ -94,14 +96,90 @@ class EventPageApiTest {
     fun `pickups come from the event's banners and bound entries, and a run not in Korea from the 미래시`() {
         assertEquals(
             listOf(
-                EventPickupResponse(EventRunType.FIRST, ForecastState.CONFIRMED, listOf(10001, 10002)),
-                EventPickupResponse(EventRunType.RERUN, ForecastState.FORECAST, listOf(10003, 10004)),
+                EventPickupResponse(EventRunType.FIRST, ForecastState.CONFIRMED, firsts(10001, 10002)),
+                // The forecast keeps the 미래시's own run of each student: firsts in a rerun. 10003 and
+                // 10004 were out in Korea (their 2026-11-10 banners) before the forecast start, so
+                // they are not New; 10009, with no releasedOn, is.
+                EventPickupResponse(
+                    EventRunType.RERUN,
+                    ForecastState.FORECAST,
+                    listOf(
+                        EventPickupStudentResponse(10003, PickupRunType.FIRST, isNew = false),
+                        EventPickupStudentResponse(10004, PickupRunType.FIRST, isNew = false),
+                        EventPickupStudentResponse(10009, PickupRunType.FIRST, isNew = true),
+                    ),
+                ),
             ),
             events.detail(844, now).pickups,
         )
         assertEquals(
-            listOf(EventPickupResponse(EventRunType.FIRST, ForecastState.CONFIRMED, listOf(10004))),
+            listOf(EventPickupResponse(EventRunType.FIRST, ForecastState.CONFIRMED, firsts(10004))),
             events.detail(846, now).pickups,
+        )
+    }
+
+    @Test
+    fun `each pickup student has its own run, and one released before its banner is not new`() {
+        for (id in 10005..10008) student(id)
+        dsl.execute(
+            "insert into student_kr_release_dates (student_id, released_on, source_url) " +
+                "values (10006, date '2021-11-09', 'https://example.test/release/10006'), " +
+                "(10008, date '2021-11-09', 'https://example.test/release/10008')",
+        )
+        // A first run (the 860 shape): a debut, a 복각 student, one in a rerun banner and a first
+        // entry (first wins), one released before in a first banner and a rerun entry (first, not new),
+        // and a launch-day student in its first banner (first, not new).
+        event(860, "first", "2026-06-01T11:00", "2026-11-10T11:00")
+        // Periods 2 (not started), 3 and 4 (later than period 1).
+        for ((start, end) in listOf(
+            "2027-02-01" to "2027-02-15",
+            "2026-12-01" to "2026-12-15",
+            "2026-12-20" to "2027-01-03",
+        )) {
+            dsl.execute(
+                "insert into recruitment_periods (starts_at, ends_at) values ($T, $T)",
+                ts("${start}T11:00"),
+                ts("${end}T11:00"),
+            )
+        }
+        // The debut's earliest first banner counts, read neither first nor last: a later one before
+        // it and another after it keep it New.
+        banner("pickup", 860, 10001, period = 3)
+        banner("pickup", 860, 10001)
+        banner("pickup", 860, 10002, rerun = true)
+        banner("pickup", 860, 10005, rerun = true)
+        banner("pickup", 860, 10006)
+        banner("pickup", 860, 10008)
+        // No releasedOn (no stored date, its only banner not started yet): the step does nothing.
+        banner("pickup", 860, 10007, period = 2)
+        banner("pickup", 860, 10001, period = 4)
+        entry(N3, "event", """{"eventId": 860, "runType": "first"}""")
+        entry(N3, "pickup", """{"studentIds": [10005], "runType": "first", "eventBound": true}""")
+        entry(N3, "pickup", """{"studentIds": [10006], "runType": "rerun", "eventBound": true}""")
+        // A rerun run (the 848 shape) with a debut.
+        event(848, "first", "2025-01-01T11:00", "2025-06-01T11:00")
+        event(848, "rerun", "2026-06-01T11:00", "2026-11-10T11:00")
+        banner("pickup", 10848, 10003)
+        assertEquals(
+            listOf(
+                EventPickupResponse(
+                    EventRunType.FIRST,
+                    ForecastState.CONFIRMED,
+                    listOf(
+                        EventPickupStudentResponse(10001, PickupRunType.FIRST, isNew = true),
+                        EventPickupStudentResponse(10002, PickupRunType.RERUN, isNew = false),
+                        EventPickupStudentResponse(10005, PickupRunType.FIRST, isNew = true),
+                        EventPickupStudentResponse(10006, PickupRunType.FIRST, isNew = false),
+                        EventPickupStudentResponse(10008, PickupRunType.FIRST, isNew = false),
+                        EventPickupStudentResponse(10007, PickupRunType.FIRST, isNew = true),
+                    ),
+                ),
+            ),
+            events.detail(860, now).pickups,
+        )
+        assertEquals(
+            listOf(EventPickupResponse(EventRunType.RERUN, ForecastState.CONFIRMED, firsts(10003))),
+            events.detail(848, now).pickups,
         )
     }
 
@@ -180,7 +258,9 @@ class EventPageApiTest {
             status { isOk() }
             jsonPath("$.pickups[1].runType") { value("rerun") }
             jsonPath("$.pickups[1].state") { value("forecast") }
-            jsonPath("$.pickups[0].studentIds[1]") { value(10002) }
+            jsonPath("$.pickups[0].students[1].id") { value(10002) }
+            jsonPath("$.pickups[0].students[1].runType") { value("first") }
+            jsonPath("$.pickups[0].students[1].isNew") { value(true) }
             jsonPath("$.stages[0].kind") { value("quest") }
             jsonPath("$.stages[0].terrain") { value("outdoor") }
             jsonPath("$.stages[1].armorTypes[0]") { value("heavy") }
@@ -244,14 +324,18 @@ class EventPageApiTest {
         type: String,
         eventId: Int,
         studentId: Int,
+        rerun: Boolean = false,
+        period: Int = 1,
     ) {
         dsl.execute(
             "insert into recruitment_banners (period_id, type, rerun, event_id, pickup_student_id, stack_scope, " +
-                "source_url, created_at, updated_at) values (1, ?, false, ?, ?, 'regular', ?, now(), now())",
+                "source_url, created_at, updated_at) values (?, ?, ?, ?, ?, 'regular', ?, now(), now())",
+            period,
             type,
+            rerun,
             eventId,
             studentId,
-            "https://example.test/banner/$type/$eventId/$studentId",
+            "https://example.test/banner/$type/$eventId/$studentId/$period",
         )
     }
 
@@ -335,11 +419,14 @@ class EventPageApiTest {
             .plusDays(plusDays)
             .toString()
 
+    private fun firsts(vararg ids: Int) = ids.map { EventPickupStudentResponse(it, PickupRunType.FIRST, isNew = true) }
+
     private fun kst(local: String): Instant = LocalDateTime.parse(local).atOffset(KST).toInstant()
 
     private companion object {
         const val T = "cast(? as timestamptz)"
         const val N1 = "https://forum.nexon.com/bluearchive/board_view?board=1076&thread=1"
         const val N2 = "https://forum.nexon.com/bluearchive/board_view?board=1076&thread=2"
+        const val N3 = "https://forum.nexon.com/bluearchive/board_view?board=1076&thread=3"
     }
 }

@@ -435,9 +435,24 @@ describe('the event page (90.2, 90.3)', () => {
             { runType: 'permanent', global: null, jp: span('2027-01-01T02:00:00Z') },
           ],
           pickups: [
-            { runType: 'first', state: 'confirmed', studentIds: [1] },
-            { runType: 'rerun', state: 'confirmed', studentIds: [2, 9] },
-            { runType: 'permanent', state: 'forecast', studentIds: [1] },
+            {
+              runType: 'first',
+              state: 'confirmed',
+              students: [{ id: 1, runType: 'first', isNew: true }],
+            },
+            {
+              runType: 'rerun',
+              state: 'confirmed',
+              students: [
+                { id: 2, runType: 'rerun', isNew: false },
+                { id: 9, runType: 'rerun', isNew: false },
+              ],
+            },
+            {
+              runType: 'permanent',
+              state: 'forecast',
+              students: [{ id: 1, runType: 'first', isNew: true }],
+            },
           ],
         }),
       '/api/v1/students': () => Response.json(STUDENTS),
@@ -466,8 +481,22 @@ describe('the event page (90.2, 90.3)', () => {
         Response.json({
           ...DETAIL,
           pickups: [
-            { runType: 'first', state: 'confirmed', studentIds: [1, 2] },
-            { runType: 'rerun', state: 'confirmed', studentIds: [2, 1] },
+            {
+              runType: 'first',
+              state: 'confirmed',
+              students: [
+                { id: 1, runType: 'first', isNew: true },
+                { id: 2, runType: 'first', isNew: true },
+              ],
+            },
+            {
+              runType: 'rerun',
+              state: 'confirmed',
+              students: [
+                { id: 2, runType: 'rerun', isNew: false },
+                { id: 1, runType: 'rerun', isNew: false },
+              ],
+            },
           ],
         }),
       '/api/v1/students': () => Response.json(STUDENTS),

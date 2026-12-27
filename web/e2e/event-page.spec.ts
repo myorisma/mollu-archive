@@ -63,8 +63,23 @@ const DETAIL = {
     },
   ],
   pickups: [
-    { runType: 'first', state: 'confirmed', studentIds: [10, 11] },
-    { runType: 'rerun', state: 'forecast', studentIds: [12, 13, 14] },
+    {
+      runType: 'first',
+      state: 'confirmed',
+      students: [
+        { id: 10, runType: 'first', isNew: true },
+        { id: 11, runType: 'first', isNew: true },
+      ],
+    },
+    {
+      runType: 'rerun',
+      state: 'forecast',
+      students: [
+        { id: 12, runType: 'rerun', isNew: false },
+        { id: 13, runType: 'rerun', isNew: false },
+        { id: 14, runType: 'rerun', isNew: false },
+      ],
+    },
   ],
   stages: [
     ...Array.from({ length: 12 }, (_, index) =>
