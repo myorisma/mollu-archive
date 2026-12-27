@@ -475,10 +475,10 @@ for (const width of [1920, 390, 320]) {
 const APT_FACE =
   '<svg xmlns="http://www.w3.org/2000/svg" width="76" height="76"><circle cx="38" cy="38" r="36"/></svg>';
 
-// The row stacks only under 22.25rem (356px), what icon, face, SS and padding need on one line.
-// The part-1 column at 1920 and phone widths are narrower; WebKit at 390 (358px) is just wider.
-for (const width of [1920, 1440, 1280, 390, 360, 320]) {
-  test(`the terrain aptitude faces (SS, S, D) at ${width}: one row from 356px, else stacked`, async ({
+// The row stacks under what icon, face, SS and padding need on one line, with a little room:
+// 376px (23.5rem) where the icon is 36px (windows from 40rem), 360px (22.5rem) below.
+for (const width of [1920, 1440, 1280, 750, 740, 390, 360, 320]) {
+  test(`the terrain aptitude faces (SS, S, D) at ${width}: one row when it fits, else stacked`, async ({
     page,
   }) => {
     await serve(page);
@@ -522,7 +522,7 @@ for (const width of [1920, 1440, 1280, 390, 360, 320]) {
       );
     console.log(`terrain row at ${width}: ${tiles[0].row}px`);
     expect(new Set(tiles.map((t) => t.height)).size).toBe(1);
-    const stacked = tiles[0].row < 356;
+    const stacked = tiles[0].row < (width >= 640 ? 376 : 360);
     for (const each of tiles) {
       expect(each.inside).toBe(true);
       expect(each.iconAndFace).toBe(true);
