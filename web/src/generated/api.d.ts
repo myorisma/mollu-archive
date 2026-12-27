@@ -6190,7 +6190,9 @@ export interface operations {
     };
     record: {
         parameters: {
-            query?: never;
+            query?: {
+                movedFrom?: number;
+            };
             header?: never;
             path: {
                 bannerId: number;
@@ -6217,8 +6219,17 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description `code`: `bannerNotFound`, no such banner or it has not started. */
+            /** @description `code`: `bannerNotFound`, no such banner or it has not started; `recordNotFound`, the member has no record at `movedFrom`. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `bannerRecorded`, with `movedFrom`: the member already recorded this banner. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6230,7 +6241,9 @@ export interface operations {
     };
     save: {
         parameters: {
-            query?: never;
+            query?: {
+                movedFrom?: number;
+            };
             header?: never;
             path: {
                 bannerId: number;
@@ -6279,8 +6292,17 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description `code`: `bannerNotFound`. */
+            /** @description `code`: `bannerNotFound`; `recordNotFound`, the member has no record at `movedFrom`. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `bannerRecorded`, with `movedFrom`: the member already recorded this banner; nothing moves. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

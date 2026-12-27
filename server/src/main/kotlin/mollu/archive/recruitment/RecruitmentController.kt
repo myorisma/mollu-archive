@@ -81,12 +81,21 @@ class RecruitmentController(
     )
     @ApiResponse(
         responseCode = "404",
-        description = "`code`: `bannerNotFound`, no such banner or it has not started.",
+        description =
+            "`code`: `bannerNotFound`, no such banner or it has not started; `recordNotFound`, the member has " +
+                "no record at `movedFrom`.",
+        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    @ApiResponse(
+        responseCode = "409",
+        description = "`code`: `bannerRecorded`, with `movedFrom`: the member already recorded this banner.",
         content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
     )
     fun record(
         @PathVariable bannerId: Long,
-    ): RecruitmentRecordPage = service.page(memberId(), bannerId)
+        // The saved banner of a record moving here (plan 4.4): the prefill leaves that record out.
+        @RequestParam(required = false) movedFrom: Long?,
+    ): RecruitmentRecordPage = service.page(memberId(), bannerId, movedFrom)
 
     @PutMapping("/records/{bannerId}")
     @ApiResponse(
@@ -114,13 +123,21 @@ class RecruitmentController(
     )
     @ApiResponse(
         responseCode = "404",
-        description = "`code`: `bannerNotFound`.",
+        description = "`code`: `bannerNotFound`; `recordNotFound`, the member has no record at `movedFrom`.",
+        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    @ApiResponse(
+        responseCode = "409",
+        description =
+            "`code`: `bannerRecorded`, with `movedFrom`: the member already recorded this banner; nothing moves.",
         content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
     )
     fun save(
         @PathVariable bannerId: Long,
+        // The record's saved banner: the save moves that record here, in one transaction (plan 4.4).
+        @RequestParam(required = false) movedFrom: Long?,
         @RequestBody body: RecruitmentRecordRequest,
-    ): RecruitmentRecordPage = service.save(memberId(), bannerId, body)
+    ): RecruitmentRecordPage = service.save(memberId(), bannerId, body, movedFrom)
 
     @PutMapping("/periods/{periodId}/exchanges")
     @ApiResponse(

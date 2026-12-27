@@ -2750,6 +2750,14 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "in" : "query",
+          "name" : "movedFrom",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -2780,7 +2788,17 @@
                 }
               }
             },
-            "description" : "`code`: `bannerNotFound`, no such banner or it has not started."
+            "description" : "`code`: `bannerNotFound`, no such banner or it has not started; `recordNotFound`, the member has no record at `movedFrom`."
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `bannerRecorded`, with `movedFrom`: the member already recorded this banner."
           }
         },
         "tags" : [ "recruitment-controller" ]
@@ -2791,6 +2809,14 @@
           "in" : "path",
           "name" : "bannerId",
           "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "movedFrom",
+          "required" : false,
           "schema" : {
             "type" : "integer",
             "format" : "int64"
@@ -2855,7 +2881,17 @@
                 }
               }
             },
-            "description" : "`code`: `bannerNotFound`."
+            "description" : "`code`: `bannerNotFound`; `recordNotFound`, the member has no record at `movedFrom`."
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `bannerRecorded`, with `movedFrom`: the member already recorded this banner; nothing moves."
           }
         },
         "tags" : [ "recruitment-controller" ]
