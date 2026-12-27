@@ -697,8 +697,8 @@ for (const theme of THEMES) {
       expect(measured.ruleWidth).toBe('0px');
       expect(measured.blocks).toEqual(Array(2).fill({ filled: true, border: '0px' }));
       expect(measured.blockGap).toBeCloseTo(8, 0);
-      // 74.5 asks for one line at 390. At 1280 the column is 3.5px short of the row: it wraps.
-      if (width === 390) expect(measured.firstRowLines).toBe(1);
+      // 74.5: the longest row on one line; at 320 it may break, between links only (`wrapped`).
+      if (width >= 390) expect(measured.firstRowLines).toBe(1);
       expect(measured.sideways).toBe(false);
       expect(measured.past).toEqual([]);
       expect(await pageSideways(page)).toBe(0);
