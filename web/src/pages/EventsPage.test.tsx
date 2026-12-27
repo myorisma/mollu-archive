@@ -1338,6 +1338,9 @@ describe('the stage details (90.9)', () => {
           '/students/3',
         );
         expect(within(party).getAllByRole('link')).toHaveLength(2);
+        // No face here: each slot keeps the face's box, so the names line up (rules 13).
+        for (const link of within(party).getAllByRole('link'))
+          expect(link.querySelectorAll('.student-face.ev-slot-face')).toHaveLength(1);
         expect(slots(party, '스페셜')).toEqual(['세리', '빈 자리']);
         expect(party.textContent).toContain('내 학생에 기록된 학생만 씁니다.');
         expect(party.textContent).not.toContain('SchaleDB');
@@ -1382,9 +1385,7 @@ describe('the stage details (90.9)', () => {
       it('tells a member with no 내 학생 once, above the first currency', async () => {
         const bonus = await openBonus(asMember(mine()));
         const empty = bonus.querySelector('.list-empty') as HTMLElement;
-        expect(empty.textContent).toBe(
-          '내 학생에 기록한 학생이 없습니다.기록한 학생으로 재화마다 가장 높은 배율의 파티를 추천합니다.내 학생 기록하기',
-        );
+        expect(empty.textContent).toBe('내 학생에 기록한 학생이 없습니다.내 학생 기록하기');
         expect(
           within(empty).getByRole('link', { name: '내 학생 기록하기' }).getAttribute('href'),
         ).toBe('/me/students');
@@ -1421,6 +1422,78 @@ describe('the stage details (90.9)', () => {
         expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
         expect(await within(bonus).findByRole('region', { name: '균형 파티' })).toBeTruthy();
         expect(within(bonus).queryByRole('alert')).toBeNull();
+      });
+
+      it('says 내 학생 loads while a retry runs, and fails again on a failed retry', async () => {
+        let calls = 0;
+        let answer: (response: Response) => void = () => {};
+        const bonus = await openBonus({
+          '/api/v1/me': () => Response.json(member()),
+          '/api/v1/me/students': () => {
+            calls += 1;
+            if (calls === 1) return problem(500, 'internal');
+            return new Promise<Response>((resolve) => {
+              answer = resolve;
+            });
+          },
+        });
+        await act(async () => {
+          fireEvent.click(within(bonus).getByRole('button', { name: '다시 불러오기' }));
+        });
+        expect(within(bonus).getByRole('status').textContent).toBe('내 학생을 불러오는 중입니다.');
+        expect(within(bonus).queryByRole('alert')).toBeNull();
+        await act(async () => answer(problem(500, 'internal')));
+        expect(within(bonus).getByRole('alert').textContent).toBe(
+          '내 학생을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.',
+        );
+        expect(within(bonus).queryByRole('status')).toBeNull();
+      });
+
+      it('treats a 401 on a retry as a guest at once, not a failed read', async () => {
+        let mineCalls = 0;
+        let studentCalls = 0;
+        const bonus = await openBonus({
+          '/api/v1/me': () =>
+            mineCalls < 2 ? Response.json(member()) : problem(401, 'unauthenticated'),
+          '/api/v1/me/students': () => {
+            mineCalls += 1;
+            return mineCalls === 1 ? problem(500, 'internal') : problem(401, 'unauthenticated');
+          },
+          // The page's own read after the session ended never comes back: it must not wait on it.
+          '/api/v1/students': () => {
+            studentCalls += 1;
+            return studentCalls === 1 ? Response.json(students) : new Promise<Response>(() => {});
+          },
+        });
+        await act(async () => {
+          fireEvent.click(within(bonus).getByRole('button', { name: '다시 불러오기' }));
+        });
+        await vi.waitFor(() => expect(within(bonus).getByRole('note')).toBeTruthy());
+        expect(within(bonus).queryByRole('alert')).toBeNull();
+      });
+
+      it('says the student list failed, for a guest and a member alike, and reads it again', async () => {
+        for (const more of [{}, asMember(mine(2, 3))]) {
+          let calls = 0;
+          const bonus = await openBonus({
+            ...more,
+            '/api/v1/students': () => {
+              calls += 1;
+              return calls === 1 ? problem(500, 'internal') : Response.json(students);
+            },
+          });
+          expect(within(bonus).getByRole('alert').textContent).toBe(
+            '학생 목록을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.',
+          );
+          expect(within(bonus).queryByRole('note')).toBeNull();
+          expect(within(bonus).queryByRole('region', { name: '균형 파티' })).toBeNull();
+          await act(async () => {
+            fireEvent.click(within(bonus).getByRole('button', { name: '다시 불러오기' }));
+          });
+          const again = await screen.findByRole('region', { name: '보너스 학생' });
+          await vi.waitFor(() => expect(within(again).queryByRole('alert')).toBeNull());
+          cleanup();
+        }
       });
 
       it('draws neither the notice nor the party on an event with no currency list', async () => {

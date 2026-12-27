@@ -134,6 +134,12 @@
   border: 2px dashed var(--line);
 }
 
+/* A slot with no face keeps the face's 40px frame (rules 13). */
+.ev-slot-face {
+  width: 40px;
+  height: 40px;
+}
+
 .ev-slot-link .portrait-name {
   max-width: 100%;
   height: calc(2 * 1.25 * var(--size-2xs));

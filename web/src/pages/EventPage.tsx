@@ -69,10 +69,12 @@ export function EventPage({ eventId }: { eventId: string }) {
   // The check's own read of 내 학생 (readMine), stopped with the page's read so a late answer
   // never lands on a page that changed hands (a logout) or went away.
   const mineRead = useRef<AbortController | null>(null);
-  // A 401 from 내 학생 is a session that ended (as on the other pages), not a failed read.
+  // A 401 from 내 학생 is a session that ended (as on the other pages), not a failed read: no
+  // 내 학생 (null), as for a guest.
   const mineFailed = (error: unknown) => {
-    if (error instanceof ApiError && error.status === 401) setSessionEnded();
-    return 'failed' as const;
+    if (!(error instanceof ApiError && error.status === 401)) return 'failed' as const;
+    setSessionEnded();
+    return null;
   };
   useEffect(() => {
     if (answer?.status !== 'loaded' || !retried.current) return;
@@ -164,7 +166,10 @@ export function EventPage({ eventId }: { eventId: string }) {
     update({ mine: 'loading' });
     fetchMyStudents(controller.signal).then(
       (list) => update({ owned: ownedMap(list.students), mine: 'ready' }),
-      (error) => update({ mine: mineFailed(error) }),
+      (error) => {
+        const failed = mineFailed(error);
+        update(failed ? { mine: failed } : { owned: null, mine: 'ready' });
+      },
     );
   };
   const bonus: StageBonus | null =
@@ -233,6 +238,29 @@ export function EventPage({ eventId }: { eventId: string }) {
       {/* One h2, a currency per h3 (90.8), then the 균형 파티 (90.4). */}
       <section className="ev-block is-first" aria-labelledby="ev-bonus-head">
         <h2 id="ev-bonus-head">보너스 학생</h2>
+        {/* Without the student list there are no rates: one failed box, guest and member alike
+            (no login notice), and 다시 불러오기 reads the page again. */}
+        {currencies.length > 0 && students.length === 0 && (
+          <div className="list-failed ev-party-notice">
+            <p role="alert" className="error">
+              학생 목록을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.
+            </p>
+            <p>
+              <button
+                type="button"
+                className="text-action"
+                onClick={() => {
+                  retried.current = true;
+                  heading.current?.focus();
+                  setAnswer(null);
+                  setReloads((count) => count + 1);
+                }}
+              >
+                다시 불러오기
+              </button>
+            </p>
+          </div>
+        )}
         {bonus && (
           <PartyNotice
             bonus={bonus}

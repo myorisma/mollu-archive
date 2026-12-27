@@ -81,6 +81,13 @@ export function PartyNotice({
         </button>
       </p>
     );
+  // Only a retry loads 내 학생 on a drawn page (the first read waits for the page).
+  if (bonus.mine === 'loading')
+    return (
+      <p role="status" className="ev-party-notice">
+        내 학생을 불러오는 중입니다.
+      </p>
+    );
   if (bonus.mine === 'failed')
     return (
       <div className="list-failed ev-party-notice">
@@ -102,11 +109,6 @@ export function PartyNotice({
           ? '이 이벤트의 보너스 학생이 내 학생에 없습니다.'
           : '내 학생에 기록한 학생이 없습니다.'}
       </p>
-      {!ownsAny && (
-        <p className="list-empty-hint">
-          기록한 학생으로 재화마다 가장 높은 배율의 파티를 추천합니다.
-        </p>
-      )}
       <p>
         <Link className="text-action" to="/me/students">
           내 학생 기록하기
@@ -172,7 +174,7 @@ function PartySlots({ kind, members }: { kind: Student['role']; members: (Studen
             <PartySlot key={student.id} student={student} />
           ) : (
             // biome-ignore lint/suspicious/noArrayIndexKey: empty slots have nothing else to tell them apart
-            <li key={index} className="ev-slot is-empty">
+            <li key={`empty-${index}`} className="ev-slot is-empty">
               <span className="visually-hidden">빈 자리</span>
             </li>
           ),
@@ -188,7 +190,12 @@ function PartySlot({ student }: { student: Student }) {
   return (
     <li className="ev-slot">
       <Link className="ev-slot-link" to={detailHref(student.id, 'stat')}>
-        <StudentFace face={face} size={40} className="student-face" />
+        {face.src ? (
+          <StudentFace face={face} size={40} className="student-face" />
+        ) : (
+          // No face (or it failed): the face's frame, empty, so the names line up (rules 13).
+          <span className="student-face ev-slot-face" aria-hidden="true" />
+        )}
         <PortraitName name={studentName(student)} />
       </Link>
     </li>
