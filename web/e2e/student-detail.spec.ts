@@ -431,6 +431,7 @@ for (const width of [1920, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/students/96001');
     await expect(main(page).getByRole('list', { name: '지형 적성' })).toBeVisible();
+    await expect(main(page).locator('.sd-terrain-tile .terrain-icon')).toHaveCount(3);
     const offsets = await main(page)
       .locator('.sd-terrain-tile')
       .evaluateAll((tiles) =>
@@ -445,6 +446,15 @@ for (const width of [1920, 390, 320]) {
             under:
               word.top >=
               (tile.querySelector('.sd-grade') as Element).getBoundingClientRect().bottom - 1,
+            // With no face the letter stays beside the icon (68.17): the stack is for faces only.
+            beside: (() => {
+              const icon = (tile.querySelector('.terrain-icon') as Element).getBoundingClientRect();
+              const letter = (tile.querySelector('.sd-grade') as Element).getBoundingClientRect();
+              return (
+                letter.left >= icon.right - 0.5 &&
+                Math.abs(letter.top + letter.height / 2 - (icon.top + icon.height / 2)) <= 4
+              );
+            })(),
           };
         }),
       );
@@ -452,6 +462,7 @@ for (const width of [1920, 390, 320]) {
     for (const each of offsets) {
       expect(each.word).toBeLessThanOrEqual(1);
       expect(each.under).toBe(true);
+      expect(each.beside).toBe(true);
     }
     // The letter-only fallback, coloured by grade (S, A and D differ).
     const colours = await main(page)

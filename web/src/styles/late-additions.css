@@ -96,13 +96,14 @@
 }
 
 /* The row is too narrow for icon, face and letter on one line under 23rem (68.17, design pick):
-   then every tile stacks alike, the icon and face, the letter centred under them, the word. */
+   then, when any face shows, every tile stacks alike: the icon and face, the letter centred under
+   them, the word. With no face the row stays icon and letter on one line. */
 .sd-terrain {
   container: sd-terrain / inline-size;
 }
 
 @container sd-terrain (width < 23rem) {
-  .sd-terrain-tile > .sd-grade {
+  .sd-terrain:has(.sd-terrain-face) .sd-terrain-tile > .sd-grade {
     flex-basis: 100%;
     text-align: center;
   }
