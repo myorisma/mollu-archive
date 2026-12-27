@@ -110,6 +110,26 @@ class MainStoryApiTest {
     }
 
     @Test
+    fun `the forecast is the shown Japanese entry's, not a later entry's`() {
+        entry("kr", "thread=1", 2, "Vol.1 시험 편", 1, "2026-08-14T16:00")
+        entry("jp", "1", 2, "Vol.1 시험 편", 1, "2026-07-01T11:00")
+        // The earlier entry's forecast (2026-12-08) has passed; the later one's (2027-01-23) has not.
+        entry("jp", "2", 2, "Vol.1 시험 편", 2, "2026-10-25T11:00")
+        entry("jp", "3", 2, "Vol.1 시험 편", 2, "2026-12-10T11:00")
+
+        val chapter =
+            stories
+                .main(now)
+                .parts
+                .single()
+                .volumes
+                .single()
+                .chapters[1]
+        assertEquals(kst("2026-10-25T11:00"), chapter.jp?.startsAt)
+        assertNull(chapter.krForecast)
+    }
+
+    @Test
     fun `the Korean entry's title and key art win over the Japanese`() {
         val kr = """, "chapterTitle": "한국 제목", "pictureKey": "stories/main-chapter/kr-p2-vol1-test-c1""""
         val jp = """, "chapterTitle": "일본 제목", "pictureKey": "stories/main-chapter/jp-p2-vol1-test-c1""""

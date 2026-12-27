@@ -131,13 +131,13 @@ class MainStoryService(
             forecasts
                 .forecast(now)
                 .items
-                // A late forecast's day has passed: the page prints no past 「한국 예상」.
-                .filter { it.kind == ScheduleKind.MAIN_STORY && it.state == ForecastState.FORECAST && !it.late }
+                .filter { it.kind == ScheduleKind.MAIN_STORY && it.state == ForecastState.FORECAST }
                 .mapNotNull { item ->
                     val s = item.mainStory ?: return@mapNotNull null
-                    item.startsAt?.let { Key(s.part, s.volume, s.chapter, s.half) to it }
-                }.groupBy({ it.first }, { it.second })
-                .mapValues { (_, starts) -> starts.min() }
+                    // A late forecast's day has passed: the page prints no past 「한국 예상」.
+                    val start = item.startsAt?.takeUnless { item.late }
+                    item.jpStartsAt?.let { (Key(s.part, s.volume, s.chapter, s.half) to it) to start }
+                }.toMap()
         val takenDown =
             AssetTakedown.takenDownOf(
                 dsl,
@@ -165,7 +165,12 @@ class MainStoryService(
                 pictureUrl = assets.urlOf(both.firstNotNullOfOrNull { it.details.pictureKey?.let(chapterArt::get) }),
                 kr = kr?.let { MainStoryDateResponse(it.startsAt) },
                 jp = jp?.let { MainStoryDateResponse(it.startsAt) },
-                krForecast = forecast[key]?.takeIf { kr == null }?.let(::MainStoryDateResponse),
+                // The forecast of the Japanese entry shown, so a later entry's never stands in for it.
+                krForecast =
+                    jp
+                        ?.takeIf { kr == null }
+                        ?.let { forecast[key to it.startsAt] }
+                        ?.let(::MainStoryDateResponse),
                 events =
                     links
                         .filter { it.part == key.part && it.volume == key.volume && it.chapter == key.chapter }
