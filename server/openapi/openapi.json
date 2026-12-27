@@ -5888,6 +5888,9 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "pictureUrl" : {
+            "type" : [ "string", "null" ]
+          },
           "region" : {
             "type" : "string",
             "enum" : [ "jp", "global" ]

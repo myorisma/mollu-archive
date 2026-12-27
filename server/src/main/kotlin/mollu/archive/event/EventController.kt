@@ -2,6 +2,7 @@ package mollu.archive.event
 
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
+import mollu.archive.assets.AssetPrefixes
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
 import mollu.archive.assets.EventPictureHashes
@@ -147,6 +148,12 @@ data class EventCurrencyResponse(
     val list: EventRunType,
     /** Bonus high to low, then student ID. */
     val students: List<EventBonusStudentResponse>,
+    /**
+     * `items/currency/<item ID>.png` (11.1 "Currency pictures"), a fixed key with no row: a file not
+     * uploaded yet answers 404 and the screen draws its square. Null while the prefix is taken down or
+     * while the event has no Korean run.
+     */
+    val pictureUrl: String?,
 )
 
 data class EventDetailResponse(
@@ -285,6 +292,9 @@ class EventService(
                     null,
                 )
         val item = Pictures().item(runs)
+        // Only currencies of events with a Korean run (11.1 "Currency pictures").
+        val pictures =
+            runs.any { it.globalStartsAt != null } && !AssetTakedown.isTakenDown(dsl, AssetPrefixes.ITEM_CURRENCY)
         // The rerun list only once a rerun has started in Korea; a Japan-only rerun keeps the first lists.
         val rerun =
             runs.any { run ->
@@ -338,6 +348,8 @@ class EventService(
                             students
                                 .sortedWith(compareBy({ -it.bonusBp!! }, { it.studentId }))
                                 .map { EventBonusStudentResponse(it.studentId!!, it.bonusBp!!) },
+                        pictureUrl =
+                            if (pictures) assets.urlOf("${AssetPrefixes.ITEM_CURRENCY}${currency.itemId}.png") else null,
                     )
                 }
         return EventDetailResponse(

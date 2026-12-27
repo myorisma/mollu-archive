@@ -134,6 +134,7 @@ class EventApiTest {
                     Region.GLOBAL,
                     EventRunType.FIRST,
                     listOf(EventBonusStudentResponse(10001, 1500)),
+                    "/images/items/currency/80001.png",
                 ),
                 // No Global list: EventBonus Jp, without 10002, who is not out in Korea.
                 EventCurrencyResponse(
@@ -143,11 +144,12 @@ class EventApiTest {
                     Region.JP,
                     EventRunType.FIRST,
                     listOf(EventBonusStudentResponse(10001, 1000)),
+                    "/images/items/currency/80002.png",
                 ),
             ),
             events.detail(901, now).currencies,
         )
-        // The Global list as it is, a student not out in Korea included.
+        // The Global list as it is, a student not out in Korea included; no picture before a Korean run (11.1).
         assertEquals(
             listOf(
                 EventCurrencyResponse(
@@ -157,6 +159,7 @@ class EventApiTest {
                     Region.GLOBAL,
                     EventRunType.FIRST,
                     listOf(EventBonusStudentResponse(10002, 500)),
+                    null,
                 ),
             ),
             events.detail(903, now).currencies,
@@ -175,9 +178,18 @@ class EventApiTest {
                     Region.JP,
                     EventRunType.RERUN,
                     listOf(EventBonusStudentResponse(10001, 900), EventBonusStudentResponse(10003, 900)),
+                    "/images/items/currency/80004.png",
                 ),
                 // No rerun list, and nobody left after the filter: sent empty, its order kept.
-                EventCurrencyResponse(80006, null, 2, Region.JP, EventRunType.FIRST, emptyList()),
+                EventCurrencyResponse(
+                    80006,
+                    null,
+                    2,
+                    Region.JP,
+                    EventRunType.FIRST,
+                    emptyList(),
+                    "/images/items/currency/80006.png",
+                ),
             ),
             events.detail(904, now).currencies,
         )
@@ -190,10 +202,20 @@ class EventApiTest {
                     Region.JP,
                     EventRunType.FIRST,
                     listOf(EventBonusStudentResponse(10003, 700)),
+                    "/images/items/currency/80005.png",
                 ),
             ),
             events.detail(905, now).currencies,
         )
+    }
+
+    @Test
+    fun `the currency pictures go with their prefix taken down`() {
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values ('assets_taken_down', 'items/currency/', 'test', now())",
+        )
+
+        assertEquals(listOf(null, null), events.detail(901, now).currencies.map { it.pictureUrl })
     }
 
     @Test

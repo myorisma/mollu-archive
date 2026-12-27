@@ -1658,6 +1658,7 @@ export interface components {
             name?: string | null;
             /** Format: int32 */
             order: number;
+            pictureUrl?: string | null;
             /** @enum {string} */
             region: "jp" | "global";
             students: components["schemas"]["EventBonusStudentResponse"][];
