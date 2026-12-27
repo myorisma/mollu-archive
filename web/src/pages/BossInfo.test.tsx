@@ -163,6 +163,14 @@ function serve() {
       Response.json({
         skills: [{ name: '가짜 빈 스킬', description: '가짜 설명', kind: null, descriptions: [] }],
       }),
+    'GET /api/v1/bosses/solo/rewards': () =>
+      Response.json({ rankRewards: [], trophies: [], scoreRewards: [] }),
+    'GET /api/v1/bosses/pair/rewards': () =>
+      Response.json({ rankRewards: [], trophies: [], scoreRewards: [] }),
+    'GET /api/v1/bosses/split/rewards': () =>
+      Response.json({ rankRewards: [], trophies: [], scoreRewards: [] }),
+    'GET /api/v1/bosses/bare/rewards': () =>
+      Response.json({ rankRewards: [], trophies: [], scoreRewards: [] }),
   });
 }
 

@@ -271,6 +271,10 @@ export async function serve(page: Page, skills: typeof SKILLS | null = SKILLS): 
     if (!BOSSES.some((each) => each.key === key)) return route.fulfill({ status: 404, json: {} });
     return route.fulfill({ json: { skills: key === 'drum' ? skills : [] } });
   });
+  // No rewards unless a spec routes its own (boss-rewards.spec.ts).
+  await page.route('**/api/v1/bosses/*/rewards', (route) =>
+    route.fulfill({ json: { rankRewards: [], trophies: [], scoreRewards: [] } }),
+  );
   await page.route('**/e2e-boss-skill/*.png', (route) =>
     route.request().url().endsWith('/fake-ex.png')
       ? route.fulfill({ contentType: 'image/png', body: PIXEL })

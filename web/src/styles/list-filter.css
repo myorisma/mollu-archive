@@ -250,6 +250,39 @@
   cursor: pointer;
 }
 
+/* The opt-in narrow form (88.8): under 19rem of field the box shows the short words, and a row the
+   short words over a muted xs detail line. Wider, the whole value on one line as before. */
+.dropdown.has-short {
+  container: dropdown / inline-size;
+}
+
+.dropdown .is-short,
+.dropdown .dropdown-two {
+  display: none;
+}
+
+@container dropdown (inline-size < 19rem) {
+  .dropdown .is-full {
+    display: none;
+  }
+
+  .dropdown .is-short {
+    display: inline;
+  }
+
+  .dropdown .dropdown-two {
+    display: flex;
+    flex-direction: column;
+    padding-block: var(--space-1);
+  }
+}
+
+.dropdown-detail {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 500;
+}
+
 .dropdown-option[aria-selected="true"] {
   background: var(--mist);
   box-shadow: inset 0 0 0 2px var(--focus);
