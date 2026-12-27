@@ -25,7 +25,10 @@ object MainStoryLists {
      */
     val VOLUMES: List<MainStoryVolume> = emptyList()
 
-    /** The labels must match the `main_story` entries exactly, or the link does not show. */
+    /**
+     * The labels must match the `main_story` entries exactly, or the link does not show. 「최종편」 is a
+     * placeholder until 1부's labels are read from their notices (the volume list's pass).
+     */
     val EVENT_LINKS: List<MainStoryEventLink> =
         listOf(
             MainStoryEventLink(821, 1, "최종편", 2),

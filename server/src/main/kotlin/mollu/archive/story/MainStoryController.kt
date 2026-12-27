@@ -40,7 +40,7 @@ data class MainStoryPartResponse(
 data class MainStoryVolumeResponse(
     /** The label as entered ("Vol.4 카르바노그의 토끼 편"). */
     val volume: String,
-    /** The Japanese original of a provisional [volume]; null when there is none. */
+    /** The Japanese original of a provisional [volume]; null when none, or once Korea has any chapter (91.1). */
     val volumeOriginal: String?,
     /** The list's banner; null when the volume has none there, or it is not uploaded or taken down. */
     val bannerUrl: String?,
@@ -53,6 +53,7 @@ data class MainStoryChapterResponse(
     /** Null when the chapter is not split. */
     val half: MainStoryHalf?,
     val chapterTitle: String?,
+    /** The Japanese original of [chapterTitle]; null when none, or once Korea has the chapter (91.1). */
     val chapterTitleOriginal: String?,
     /** The chapter key art (`stories/main-chapter/`); null when none, not uploaded or taken down. */
     val pictureUrl: String?,
@@ -130,11 +131,13 @@ class MainStoryService(
             forecasts
                 .forecast(now)
                 .items
-                .filter { it.kind == ScheduleKind.MAIN_STORY && it.state == ForecastState.FORECAST }
+                // A late forecast's day has passed: the page prints no past 「한국 예상」.
+                .filter { it.kind == ScheduleKind.MAIN_STORY && it.state == ForecastState.FORECAST && !it.late }
                 .mapNotNull { item ->
                     val s = item.mainStory ?: return@mapNotNull null
                     item.startsAt?.let { Key(s.part, s.volume, s.chapter, s.half) to it }
-                }.toMap()
+                }.groupBy({ it.first }, { it.second })
+                .mapValues { (_, starts) -> starts.min() }
         val takenDown =
             AssetTakedown.takenDownOf(
                 dsl,
@@ -157,7 +160,7 @@ class MainStoryService(
                 chapter = key.chapter,
                 half = key.half,
                 chapterTitle = both.firstNotNullOfOrNull { it.details.chapterTitle },
-                chapterTitleOriginal = both.firstNotNullOfOrNull { it.details.chapterTitleOriginal },
+                chapterTitleOriginal = jp?.details?.chapterTitleOriginal?.takeIf { kr == null },
                 // Only a chapter key art; an older volume key names none (plan 2).
                 pictureUrl = assets.urlOf(both.firstNotNullOfOrNull { it.details.pictureKey?.let(chapterArt::get) }),
                 kr = kr?.let { MainStoryDateResponse(it.startsAt) },
@@ -191,7 +194,10 @@ class MainStoryService(
                     response =
                         MainStoryVolumeResponse(
                             volume = volumeKey.second,
-                            volumeOriginal = rows.firstNotNullOfOrNull { it.details.volumeOriginal },
+                            volumeOriginal =
+                                rows
+                                    .takeIf { r -> r.none { it.region == ScheduleRegion.KR } }
+                                    ?.firstNotNullOfOrNull { it.details.volumeOriginal },
                             bannerUrl = place?.second?.bannerSlug?.let { assets.urlOf(banners[it]) },
                             chapters =
                                 rows

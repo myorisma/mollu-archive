@@ -15,7 +15,6 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -63,18 +62,20 @@ class MainStoryApiTest {
         assertEquals(kst("2026-10-01T11:00"), first.kr?.startsAt)
         assertEquals(kst("2026-07-01T11:00"), first.jp?.startsAt)
         assertEquals("가짜 제목", first.chapterTitle)
-        assertEquals("仮の題", first.chapterTitleOriginal)
+        assertNull(first.chapterTitleOriginal)
         assertNull(first.krForecast)
         assertNull(chapters[1].kr)
         assertNull(chapters[2].jp)
     }
 
     @Test
-    fun `a Japan-only chapter carries the 미래시's Korean forecast`() {
-        // One pair gives the lag.
-        entry("kr", "thread=1", 2, "Vol.1 시험 편", 1, "2026-10-01T11:00")
+    fun `a Japan-only chapter carries the 미래시's Korean forecast, the earliest entry's`() {
+        // One pair gives the lag: 44 days 5 hours.
+        entry("kr", "thread=1", 2, "Vol.1 시험 편", 1, "2026-08-14T16:00")
         entry("jp", "1", 2, "Vol.1 시험 편", 1, "2026-07-01T11:00")
-        entry("jp", "2", 2, "Vol.1 시험 편", 2, "2026-12-01T11:00")
+        // Chapter 2 entered twice in Japan: the earlier start is the chapter's, for both dates.
+        entry("jp", "3", 2, "Vol.1 시험 편", 2, "2026-12-12T11:00")
+        entry("jp", "2", 2, "Vol.1 시험 편", 2, "2026-12-10T11:00")
 
         val chapter =
             stories
@@ -85,9 +86,69 @@ class MainStoryApiTest {
                 .single()
                 .chapters[1]
         assertNull(chapter.kr)
-        assertEquals(kst("2026-12-01T11:00"), chapter.jp?.startsAt)
-        assertNotNull(chapter.krForecast)
-        assertTrue(chapter.krForecast!!.startsAt > kst("2026-12-01T11:00"))
+        assertEquals(kst("2026-12-10T11:00"), chapter.jp?.startsAt)
+        assertEquals(kst("2027-01-23T16:00"), chapter.krForecast?.startsAt)
+    }
+
+    @Test
+    fun `a forecast whose day has passed is left out`() {
+        entry("kr", "thread=1", 2, "Vol.1 시험 편", 1, "2026-08-14T16:00")
+        entry("jp", "1", 2, "Vol.1 시험 편", 1, "2026-07-01T11:00")
+        // Forecast for 2026-12-08 16:00, a week before now: the 미래시 still shows it, late.
+        entry("jp", "2", 2, "Vol.1 시험 편", 2, "2026-10-25T11:00")
+
+        val chapter =
+            stories
+                .main(now)
+                .parts
+                .single()
+                .volumes
+                .single()
+                .chapters[1]
+        assertEquals(kst("2026-10-25T11:00"), chapter.jp?.startsAt)
+        assertNull(chapter.krForecast)
+    }
+
+    @Test
+    fun `the Korean entry's title and key art win over the Japanese`() {
+        val kr = """, "chapterTitle": "한국 제목", "pictureKey": "stories/main-chapter/kr-p2-vol1-test-c1""""
+        val jp = """, "chapterTitle": "일본 제목", "pictureKey": "stories/main-chapter/jp-p2-vol1-test-c1""""
+        entry("jp", "1", 2, "Vol.1 시험 편", 1, "2026-07-01T11:00", more = jp)
+        entry("kr", "thread=1", 2, "Vol.1 시험 편", 1, "2026-10-01T11:00", more = kr)
+        chapterPicture("kr-p2-vol1-test-c1")
+        chapterPicture("jp-p2-vol1-test-c1")
+
+        val chapter =
+            stories
+                .main(now)
+                .parts
+                .single()
+                .volumes
+                .single()
+                .chapters.single()
+        assertEquals("한국 제목", chapter.chapterTitle)
+        assertEquals("/images/stories/main-chapter/kr-p2-vol1-test-c1-0123456789ab.webp", chapter.pictureUrl)
+    }
+
+    /** Design 91.1: a chapter's original only until Korea has it; a volume's only until Korea has any chapter. */
+    @Test
+    fun `the Japanese originals go once Korea has the chapter`() {
+        val originals = """, "volumeOriginal": "テスト編", "chapterTitleOriginal": "仮の題""""
+        entry("jp", "1", 2, "Vol.1 시험 편", 1, "2026-07-01T11:00", more = originals)
+        entry("kr", "thread=1", 2, "Vol.1 시험 편", 1, "2026-10-01T11:00", more = originals)
+        entry("jp", "2", 2, "Vol.1 시험 편", 2, "2026-08-01T11:00", more = originals)
+        entry("jp", "3", 2, "Vol.2 시험 편", 1, "2026-09-01T11:00", more = originals)
+
+        val (released, japanOnly) =
+            stories
+                .main(now)
+                .parts
+                .single()
+                .volumes
+        assertNull(released.volumeOriginal)
+        assertEquals(listOf(null, "仮の題"), released.chapters.map { it.chapterTitleOriginal })
+        assertEquals("テスト編", japanOnly.volumeOriginal)
+        assertEquals("仮の題", japanOnly.chapters.single().chapterTitleOriginal)
     }
 
     @Test
@@ -162,11 +223,7 @@ class MainStoryApiTest {
                 "values ('main-volume', 'part2-vol-1', 'stories/main-volume/part2-vol-1-0123456789ab.webp', " +
                 "'upload', 'upload', now(), now())",
         )
-        dsl.execute(
-            "insert into story_pictures (name, kind, storage_key, source_url, created_at, updated_at) values " +
-                "('kr-p2-vol1-test-c1', 'main_chapter', " +
-                "'stories/main-chapter/kr-p2-vol1-test-c1-0123456789ab.webp', 'https://example.com/n', now(), now())",
-        )
+        chapterPicture("kr-p2-vol1-test-c1")
         val volumes = listOf(MainStoryVolume(2, "Vol.1 시험 편", "part2-vol-1"))
 
         val (listed, unlisted) =
@@ -182,20 +239,16 @@ class MainStoryApiTest {
         )
         assertNull(unlisted.bannerUrl)
 
-        // Taken down: the rows stay, the pictures go.
-        dsl.execute(
-            "insert into operation_flags (flag, scope, note, set_at) values " +
-                "('assets_taken_down', 'stories/main-volume/', 'test', now()), " +
-                "('assets_taken_down', 'stories/main-chapter/', 'test', now())",
-        )
-        val down =
-            stories
-                .main(now, volumes)
-                .parts
-                .single()
-                .volumes[0]
-        assertNull(down.bannerUrl)
-        assertEquals(listOf(null, null), down.chapters.map { it.pictureUrl })
+        // Taken down, one prefix at a time: the rows stay, only that prefix's pictures go.
+        takeDown("stories/main-volume/")
+        val noBanner = firstVolume(volumes)
+        assertNull(noBanner.bannerUrl)
+        assertEquals(listed.chapters.map { it.pictureUrl }, noBanner.chapters.map { it.pictureUrl })
+        dsl.execute("truncate table operation_flags")
+        takeDown("stories/main-chapter/")
+        val noArt = firstVolume(volumes)
+        assertEquals(listed.bannerUrl, noArt.bannerUrl)
+        assertEquals(listOf(null, null), noArt.chapters.map { it.pictureUrl })
     }
 
     @Test
@@ -300,6 +353,29 @@ class MainStoryApiTest {
             LocalDateTime.parse(jp).atOffset(ZoneOffset.ofHours(9)).toString(),
             LocalDateTime.parse(jp).atOffset(ZoneOffset.ofHours(9)).toString(),
             name,
+        )
+    }
+
+    private fun firstVolume(volumes: List<MainStoryVolume>) =
+        stories
+            .main(now, volumes)
+            .parts
+            .single()
+            .volumes[0]
+
+    private fun chapterPicture(name: String) {
+        dsl.execute(
+            "insert into story_pictures (name, kind, storage_key, source_url, created_at, updated_at) values " +
+                "(?, 'main_chapter', ?, 'https://example.com/n', now(), now())",
+            name,
+            "stories/main-chapter/$name-0123456789ab.webp",
+        )
+    }
+
+    private fun takeDown(prefix: String) {
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values ('assets_taken_down', ?, 'test', now())",
+            prefix,
         )
     }
 
