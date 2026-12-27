@@ -320,6 +320,30 @@ describe('NewTacticPage', () => {
     expect(screen.queryByText('방어 타입을 골라 주세요.')).toBeNull();
   });
 
+  it('says a grand assault has no LUNATIC, after the boss highest TORMENT', async () => {
+    fakeServer({
+      'GET /api/v1/me': () => Response.json(member()),
+      'GET /api/v1/bosses': () =>
+        Response.json({ bosses: [{ ...ALPHA, maxDifficultyJp: 'lunatic' }] }),
+    });
+    openNew();
+
+    await screen.findByRole('group', { name: '콘텐츠' });
+    pick('콘텐츠', '대결전');
+    pickBoss(document.body, '알파');
+    const why = screen
+      .getByRole('group', { name: '난이도' })
+      .parentElement?.querySelector('.choice-why');
+    expect(why?.textContent).toBe(
+      '이 보스는 TORMENT토먼트까지 있습니다. 더 높은 난이도는 고를 수 없습니다. 대결전에는 LUNATIC루나틱 난이도가 없습니다.',
+    );
+    expect(
+      [...(why?.querySelectorAll('[lang="en"][aria-hidden="true"]') ?? [])].map(
+        (each) => each.textContent,
+      ),
+    ).toEqual(['TORMENT', 'LUNATIC']);
+  });
+
   it('makes the tactic without the video and hands the video to the editor', async () => {
     const server = editServer({
       'GET /api/v1/bosses': () => Response.json({ bosses: [ALPHA] }),

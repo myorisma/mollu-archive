@@ -519,6 +519,11 @@ describe('the filter controls (direction.md 40)', () => {
     await act(() => settle());
     expect(box.textContent).toBe('전체');
     expect(box.className).not.toContain('is-set');
+    // Typing ahead finds a row by its drawn English word: "i" lands on INSANE.
+    fireEvent.keyDown(box, { key: 'ArrowDown' });
+    fireEvent.keyDown(box, { key: 'i' });
+    const active = document.getElementById(box.getAttribute('aria-activedescendant') ?? '');
+    expect(active?.textContent).toBe('INSANE인세인');
   });
 
   it("makes a chip's grade the star group: a star applies, the lit one again or Delete clears", async () => {

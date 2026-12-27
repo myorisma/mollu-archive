@@ -700,7 +700,7 @@ export function FoldedPanel({
           {chips.map((chip) => (
             <li key={chip.key} className="cond">
               {chip.key === 'difficulty' && filter.difficulty !== null ? (
-                <DifficultyWord difficulty={filter.difficulty} />
+                <DifficultyWord difficulty={filter.difficulty} control />
               ) : (
                 chip.text
               )}
