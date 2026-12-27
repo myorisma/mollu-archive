@@ -83,9 +83,7 @@ test('the references page names the data source and links the font license', asy
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('참고 자료');
   const main = page.getByRole('main');
   await expect(
-    main.getByText(
-      '학생·보스·시즌·일정·이벤트 스테이지 정보와 이벤트 보너스 학생·이벤트 재화 이름, 능력치 계산 수치, 학생 아이콘·상반신 이미지, 지형·타입 아이콘: SchaleDB',
-    ),
+    main.getByText('학생·보스·일정·이벤트 등 게임 정보 전반과 학생 그림, 아이콘'),
   ).toBeVisible();
   await expect(main.getByRole('link', { name: 'SchaleDB' })).toHaveAttribute(
     'href',
@@ -95,7 +93,8 @@ test('the references page names the data source and links the font license', asy
     'href',
     '/licenses/fonts.txt',
   );
-  await expect(page.getByText('분류 글자 그림')).toHaveCount(0);
+  await expect(main.locator('a[href*="arca.live"], a[href*="namu.wiki"]')).toHaveCount(0);
+  await expect(main.locator('a[href="/licenses/javascript.txt"]')).toHaveCount(0);
 });
 
 // MIT asks that the copyright and permission notice go with every copy. Vite writes the file from
