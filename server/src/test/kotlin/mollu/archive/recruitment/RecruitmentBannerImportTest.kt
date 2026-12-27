@@ -227,9 +227,8 @@ class RecruitmentBannerImportTest : TacticDbTest() {
     }
 
     @Test
-    fun `the shipped banner file loads with one period per start and end, while it has no 리콜렉트 or 앙코르 rows`() {
-        // Holds only while the file has no recollect, encore or pool rows: the first such rows add
-        // periods of their own, and this count must change with them on purpose.
+    fun `the shipped banner file loads with one period per start, end and pool`() {
+        // A 리콜렉트 or 앙코르 run is its own period beside the usual one of the same dates (plan 3.1).
         val resource = DefaultResourceLoader().getResource(RecruitmentBannerImport.LOCATION)
         val bytes = resource.inputStream.use { it.readBytes() }
         val file = RecruitmentBannerImport.parse(bytes)
@@ -250,7 +249,9 @@ class RecruitmentBannerImportTest : TacticDbTest() {
         assertEquals(0, import.run())
         assertEquals(file.banners.size, dsl.fetchCount(RECRUITMENT_BANNERS))
         assertEquals(
-            file.banners.distinctBy { it.start.toInstant() to it.end.toInstant() }.size,
+            file.banners
+                .distinctBy { Triple(it.start.toInstant(), it.end.toInstant(), RecruitmentPool.of(it.type)) }
+                .size,
             dsl.fetchCount(RECRUITMENT_PERIODS),
         )
     }
