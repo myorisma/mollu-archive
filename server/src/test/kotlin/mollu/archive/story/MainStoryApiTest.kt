@@ -125,7 +125,8 @@ class MainStoryApiTest {
                 .single()
                 .volumes
                 .single()
-                .chapters.single()
+                .chapters
+                .single()
         assertEquals("한국 제목", chapter.chapterTitle)
         assertEquals("/images/stories/main-chapter/kr-p2-vol1-test-c1-0123456789ab.webp", chapter.pictureUrl)
     }
