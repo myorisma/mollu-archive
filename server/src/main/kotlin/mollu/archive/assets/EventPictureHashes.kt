@@ -231,6 +231,7 @@ object EventPictureHashes {
                 KeyArtPin(
                     sha256 = "9f582e6b3aeb71a91b6f3695132854a58cabd666d69571bf006db8ae07cd6ce5",
                     noticeUrl = "https://forum.nexon.com/bluearchive/board_view?board=1053&thread=1862616",
+                    focusY = 15,
                 ),
             848 to
                 KeyArtPin(
@@ -255,8 +256,13 @@ object EventPictureHashes {
         )
 }
 
-/** One key art pin: the stored WebP's SHA-256 and the notice address it came from. */
+/**
+ * One key art pin: the stored WebP's SHA-256 and the notice address it came from. [focusY] is the
+ * vertical point, in percent from the top, kept in view where the 이벤트 스토리 list card crops the
+ * key art into the banner's frame (direction 90.1); 100 keeps the foot.
+ */
 data class KeyArtPin(
     val sha256: String,
     val noticeUrl: String,
+    val focusY: Int = 100,
 )

@@ -1699,6 +1699,8 @@ export interface components {
             enterUrl?: string | null;
             /** Format: int32 */
             eventId: number;
+            /** Format: int32 */
+            keyArtFocusY?: number | null;
             keyArtUrl?: string | null;
             name?: string | null;
             runs: components["schemas"]["EventRunResponse"][];

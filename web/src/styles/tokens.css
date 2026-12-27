@@ -237,6 +237,8 @@
     0 1px 0 light-dark(rgb(19 41 75 / 0.08), transparent),
     0 8px 20px -8px light-dark(rgb(19 41 75 / 0.32), rgb(2 8 18 / 0.7));
   --scrim: light-dark(rgb(19 41 75 / 0.5), rgb(2 8 18 / 0.7));
+  /* The drop under key art cut to a banner's frame, as a banner draws its own (direction.md 90.1). */
+  --banner-drop: 0 3px 6px rgb(19 41 75 / 0.4);
   /* A table's edge with hidden columns (direction.md 67.2 "Scroll cue"): a shadow in light, a pale
      band in dark, where a shadow cannot show. */
   --scroll-cue: light-dark(rgb(12 30 47 / 0.22), rgb(140 190 240 / 0.24));

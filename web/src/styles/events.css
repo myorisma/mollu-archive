@@ -106,11 +106,19 @@
   border-bottom: 1px solid var(--line);
 }
 
-/* A banner fills a list card's box; key art standing in for one sits inset on the fog. */
-.ev-card .ev-art.is-keyArt > img {
-  inset: var(--space-3);
-  width: calc(100% - 2 * var(--space-3));
-  height: calc(100% - 2 * var(--space-3));
+/* A banner fills a list card's box. Key art standing in for one is cut to the banner's own frame,
+   at the same place and corners, at its event's vertical focus (90.1); forced colours drop the
+   shadow by themselves, and the card's lines stay. */
+.ev-card .ev-art.is-framed > img {
+  inset: auto;
+  left: 1.634%;
+  top: 21.53%;
+  width: 97.06%;
+  height: 72.22%;
+  object-fit: cover;
+  object-position: 50% var(--ev-focus-y, 100%);
+  border-radius: 2.7% / 7.7%;
+  box-shadow: var(--banner-drop);
 }
 
 .ev-fallback {
