@@ -209,9 +209,16 @@ async function dropped(page: Page): Promise<void> {
   );
 }
 
-/** Waits for the draft of an edit and gives every draft sent until then. */
+/**
+ * Waits for the draft of an edit and gives every draft sent until then. Once sent, the note says
+ * 임시저장하는 중 until the server answers, which a busy machine can hold for seconds (CI: 4.7 s):
+ * that wait is for the answer, as long as the test may run.
+ */
 async function draftKept(page: Page): Promise<void> {
-  await expect(page.locator('.draft-note')).toHaveText(/^임시저장됨 \d\d:\d\d$/);
+  const note = page.locator('.draft-note');
+  await expect(note).not.toHaveText('임시저장 전');
+  await expect(note).not.toHaveText('임시저장하는 중', { timeout: 0 });
+  await expect(note).toHaveText(/^임시저장됨 \d\d:\d\d$/);
 }
 
 // A tall window: no drag has to scroll. Drops stay out of the window's bottom fifth, where dnd-kit
