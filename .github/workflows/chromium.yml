@@ -1,0 +1,141 @@
+# Every browser test in Chromium, on every pull request and every push to develop. Not required:
+# the branch ruleset requires only `check` (check.yml), and deploy.yml does not call this workflow.
+name: chromium
+
+on:
+  pull_request:
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+jobs:
+  # Six shards. Playwright's --shard cuts the file list in order by test count, which puts the slow
+  # files together, so each shard lists its files, balanced by measured seconds (about 380 s of tests
+  # each). This job fails when a spec file is in no shard or in two, and hands the list to the shards.
+  # Rebalance by hand when a shard drifts past about 10 minutes.
+  chromium-shards:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.shards.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Every spec file is in exactly one shard
+        id: shards
+        run: |
+          shards=(
+            'e2e/(raids|editor-dnd|editor-block-tools|kind-word|editor-pictures|control-height|account-name|admin-card-pictures|editor-ex-tags|formation-card-name|guest-me)\.spec\.ts$'
+            'e2e/(future|student-detail|site-frame|editor-spec|sidebar-place|editor-fill|account-settings|inquiry|recruitment-first-copy|game-icons|login-return|screens|student-icons|tag-colours)\.spec\.ts$'
+            'e2e/(my-students-import|event-page|widths|read|boss-rewards|student-book|home-tactics-card|boss-banners|editor-autosave|login-popup-look|raid-skills|year-dates)\.spec\.ts$'
+            'e2e/(recruitment|list|home-balance|editor-party|rail|admin-schedule|my-info-layout|account|home-campaign|editor-palette|editor-wrap|passkey-add)\.spec\.ts$'
+            'e2e/(my-students-save|editor-finish|share|theme|events|treasure|home-update-note|editor-card-side|editor-palette-names|home|display-name-reset|theme-toggle)\.spec\.ts$'
+            'e2e/(editor|my-students|editor-open|font-metrics|editor-steps|coupons|growth-name|recruitment-guide|news-update-tag|raid-dates|home-tc-terrain|my-students-scrollbar)\.spec\.ts$'
+          )
+          bad=0
+          # Every depth, like Playwright's testDir and testMatch.
+          shopt -s globstar
+          for file in web/e2e/**/*.spec.ts; do
+            count=0
+            for re in "${shards[@]}"; do
+              if [[ ${file#web/} =~ $re ]]; then count=$((count + 1)); fi
+            done
+            if [ "$count" -ne 1 ]; then
+              echo "::error file=$file::in $count Chromium shards; list it in exactly one"
+              bad=1
+            fi
+          done
+          [ "$bad" = 0 ]
+          matrix=$(jq -nc '$ARGS.positional | to_entries | map({shard: (.key + 1), files: .value}) | {include: .}' --args "${shards[@]}")
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  # Same database and server setup as the WebKit jobs in check.yml.
+  chromium:
+    needs: chromium-shards
+    name: chromium ${{ matrix.shard }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.chromium-shards.outputs.matrix) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    concurrency:
+      group: check-chromium-${{ matrix.shard }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: mollu_test
+          POSTGRES_PASSWORD: mollu_test
+          POSTGRES_DB: mollu_archive_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mollu_test -d mollu_archive_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      TEST_DB_URL: jdbc:postgresql://localhost:5432/mollu_archive_test
+      TEST_DB_USER: mollu_test
+      TEST_DB_PASSWORD: mollu_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Build the JAR
+        run: ./server/gradlew -p server --console=plain bootJar
+      # Slow apt mirrors: see the WebKit job in check.yml.
+      - name: Keep apt downloads in the cache folder
+        id: apt-cache
+        run: |
+          mkdir -p "$HOME/apt-archives/partial"
+          printf 'Dir::Cache::Archives "%s/apt-archives/";\nAPT::Keep-Downloaded-Packages "true";\n' "$HOME" \
+            | sudo tee /etc/apt/apt.conf.d/99-apt-archives-cache > /dev/null
+          echo "image=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/apt-archives/*.deb
+          key: apt-chromium-${{ steps.apt-cache.outputs.image }}
+          restore-keys: apt-chromium-
+      - name: Install Chromium system packages
+        timeout-minutes: 15
+        working-directory: web
+        run: |
+          npx playwright install-deps chromium
+          sudo apt-get autoclean -qq
+      - name: Install Chromium
+        timeout-minutes: 12
+        working-directory: web
+        run: |
+          for try in 1 2; do
+            timeout 5m npx playwright install chromium && exit 0
+            echo "::warning::Chromium install try $try failed or timed out"
+          done
+          exit 1
+      # chromium-dark runs only theme.spec.ts (playwright.config.ts), so only its shard runs it.
+      - name: Browser tests
+        timeout-minutes: 20
+        working-directory: web
+        run: npx playwright test --project=chromium --project=chromium-dark '${{ matrix.files }}'
+      # Made-up test data only (web/e2e/global-setup.ts).
+      - name: Keep the traces of failed tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chromium-traces-${{ matrix.shard }}
+          path: web/test-results/
+          retention-days: 3
+          if-no-files-found: ignore
