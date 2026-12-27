@@ -2192,9 +2192,11 @@ describe('the old-rule period block (direction.md 78.1, plan 12.1)', () => {
   it('shows the exchanged students as portraits under the label, then the add button', async () => {
     serve({ 'GET /api/v1/me/recruitment': () => Response.json(oldList(block())) });
     await open('/me/recruitment');
+    // Points do not carry over: the heading gives only the recorded pulls (user, 2026-12-27).
     expect(oldPeriod().querySelector('.rr-period-head')?.textContent).toContain(
-      '기록한 모집 450회 · 모집 포인트 250 / 200',
+      '기록한 모집 450회',
     );
+    expect(oldPeriod().querySelector('.rr-period-head')?.textContent).not.toContain('모집 포인트');
     expect(row().querySelector('.rr-exchange-label')?.textContent).toBe('천장 교환 1명');
     const items = within(row()).getAllByRole('listitem');
     expect(items.map((item) => item.querySelector('.portrait-name')?.textContent)).toEqual([
