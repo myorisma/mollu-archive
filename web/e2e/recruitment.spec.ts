@@ -2291,9 +2291,9 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.goto('/me/recruitment');
     // The list is the real (empty) one with this period added.
     const block = page.locator('.rr-period:has(.is-points)');
-    await expect(block.locator('.rr-period-head')).toContainText(
-      '기록한 모집 650회 · 모집 포인트 450 / 200',
-    );
+    // Points do not carry over: the heading gives only the recorded pulls (user, 2026-12-27).
+    await expect(block.locator('.rr-period-head')).toContainText('기록한 모집 650회');
+    await expect(block.locator('.rr-period-head')).not.toContainText('모집 포인트');
     const row = block.getByRole('group', { name: /천장 교환/ });
     await expect(row.locator('.rr-exchange-label')).toHaveText('천장 교환 1명');
     const add = block.getByRole('button', { name: '천장 교환 추가' });
@@ -2332,7 +2332,8 @@ for (const scheme of ['light', 'dark'] as const) {
     await add.focus();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(block.locator('.rr-period-head')).toContainText('모집 포인트 50 / 200');
+    // The off press adds none: still three.
+    await expect(row.locator('.rr-exchange-label')).toHaveText('천장 교환 3명');
     await expectExchangeRowFits(page, `three exchanges ${scheme}`);
 
     // New turned off on the portrait stays off.

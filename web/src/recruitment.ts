@@ -151,10 +151,13 @@ export function periodBefore(period: Pick<RecruitmentPeriodRecords, 'endsAt'>): 
   return Date.parse(period.endsAt) <= STACK_START;
 }
 
-/** The old rule's points of a period before 2026-11-10 (direction.md 78.1); null from then on. */
+/**
+ * The heading line of a period before 2026-11-10 (direction.md 78.1): the recorded pulls only, as
+ * points do not carry over (user, 2026-12-27); null from then on.
+ */
 export function pointsText(period: RecruitmentPeriodRecords): string | null {
   if (!period.exchanges) return null;
-  return `기록한 모집 ${count(period.pulls)}회 · 모집 포인트 ${count(period.exchanges.pointsLeft)} / 200`;
+  return `기록한 모집 ${count(period.pulls)}회`;
 }
 
 export function totalPulls(
