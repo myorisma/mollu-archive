@@ -419,7 +419,8 @@
 }
 
 /* --band-hover barely shows on the white plate, and in dark it is the ground: the foot's line. */
-.frame-drawer-close:hover {
+.frame-drawer-close:hover,
+.frame-drawer .frame-account .link-button:where(:not([aria-disabled="true"])):hover {
   background: var(--panel-foot-line);
 }
 

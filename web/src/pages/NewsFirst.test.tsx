@@ -47,7 +47,7 @@ describe('the first 몰루 아카이브 소식 entry (2026-12-23)', () => {
     expect(within(lists[0]).getAllByRole('listitem')[1].textContent).toMatch(/^미래시: /);
     expect(within(lists[2]).getByRole('listitem').textContent).toBe('메인 스토리');
     expect(within(entry).getByText('공지')).toBeTruthy();
-    expect(within(entry).getByText('2026.12.23')).toBeTruthy();
+    expect(within(entry).getByText('2026년 12월 23일')).toBeTruthy();
   });
 
   it('links the three newest bundled entries on the home 소식 line', async () => {

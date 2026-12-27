@@ -1534,7 +1534,7 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
-// 소식 over 제안/문의 (design sheet 51): a quiet row in the sidebar, the rail and the drawer.
+// 소식 over 제안/문의 (design sheet 51), under the menu list in the sidebar, the rail and the drawer.
 test('소식 stands over 제안/문의, marked on /news with a hash too, and keeps one line at 320', async ({
   page,
 }) => {

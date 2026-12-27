@@ -342,7 +342,8 @@ function HowTo({ memberCode }: { memberCode: string | null | undefined }) {
         )}
       </div>
       <p className="cp-muted">
-        안내는 넥슨 공식 쿠폰 페이지와 공지를 보고 정리했어요. {CHECKED} 확인
+        안내는 넥슨 공식 쿠폰 페이지와 공지를 보고 정리했어요.{' '}
+        <span className="nowrap">{CHECKED}</span> 확인
       </p>
     </section>
   );
