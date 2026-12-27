@@ -151,14 +151,17 @@
   outline-offset: 2px;
 }
 
+/* 「공략 영상」 and the channel: one line when there is room, else the channel moves whole under the
+   tag (design, 2026-12-27; as the 출시 예정 line), cut with "…" past the width beside the plate. */
 .ev-guide-credit {
   display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: 2px 6px;
   min-width: 0;
   margin: 0;
   font-size: var(--size-xs);
-  white-space: nowrap;
 }
 
 .ev-guide-credit > .plate-tag {
@@ -166,7 +169,10 @@
 }
 
 .ev-guide-channel {
+  min-width: 0;
+  max-width: 100%;
   overflow: hidden;
+  white-space: nowrap;
   color: var(--text);
   font-weight: 700;
   text-overflow: ellipsis;

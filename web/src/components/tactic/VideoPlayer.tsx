@@ -65,15 +65,37 @@ export function useVideo() {
 type Kept = { anchor: Element; top: number };
 
 /**
- * The first element after the player's place and its top on the screen, when the place is above
- * the view; null when it is not, as then the content on the screen does not move.
+ * Content on the screen and its top, when the player's place is above the view; null when it is
+ * not, as then the content on the screen does not move. The content is what lies a third down the
+ * window under the place's middle (a place in a grid may reflow its neighbours, so the element
+ * right after it can move by less than what is on the screen); where the browser cannot say, the
+ * first element after the place.
  */
 function keptPlace(slot: HTMLElement | null): Kept | null {
-  if (!slot || slot.getBoundingClientRect().bottom > 0) return null;
-  let node: Element | null = slot;
-  while (node && !node.nextElementSibling) node = node.parentElement;
-  const anchor = node?.nextElementSibling;
+  if (!slot) return null;
+  const { bottom, left, right } = slot.getBoundingClientRect();
+  if (bottom > 0) return null;
+  let anchor: Element | null | undefined =
+    typeof document.elementsFromPoint === 'function'
+      ? document
+          .elementsFromPoint((left + right) / 2, window.innerHeight / 3)
+          .find((element) => !element.contains(slot) && !inStuckBox(element))
+      : null;
+  if (!anchor) {
+    let node: Element | null = slot;
+    while (node && !node.nextElementSibling) node = node.parentElement;
+    anchor = node?.nextElementSibling;
+  }
   return anchor ? { anchor, top: anchor.getBoundingClientRect().top } : null;
+}
+
+/** Whether the element or one of its ancestors stays put as the page moves (fixed or sticky). */
+function inStuckBox(element: Element): boolean {
+  for (let node: Element | null = element; node; node = node.parentElement) {
+    const { position } = getComputedStyle(node);
+    if (position === 'fixed' || position === 'sticky') return true;
+  }
+  return false;
 }
 
 export type Video = ReturnType<typeof useVideo>;

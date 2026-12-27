@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { OFFICIAL_VIDEOS } from '../src/eventVideos';
+import { eventVideoHalves, OFFICIAL_VIDEOS } from '../src/eventVideos';
 import { seriousViolations } from './editor';
 
 // 영상 on the event page (direction.md 90.8, 90.9; rework plan 7.4) at 390 and 1280: nothing of
@@ -59,6 +59,10 @@ for (const width of WIDTHS) {
   }) => {
     test.skip(!VIDEO, 'no official video entered yet');
     const eventId = VIDEO.eventIds[0];
+    // The first plate drawn: 한국 before 일본.
+    const halves = eventVideoHalves(eventId);
+    const first = halves?.kr[0] ?? halves?.jp[0];
+    if (!first) throw new Error('no video for the event');
     const youTube: string[] = [];
     await serve(page, eventId, youTube);
     await page.setViewportSize({ width, height: 800 });
@@ -75,7 +79,7 @@ for (const width of WIDTHS) {
     const frame = page.locator('iframe.video-player');
     await expect(frame).toHaveAttribute(
       'src',
-      `https://www.youtube-nocookie.com/embed/${VIDEO.videoId}?autoplay=1`,
+      `https://www.youtube-nocookie.com/embed/${first.videoId}?autoplay=1`,
     );
     await expect(frame).toBeFocused();
     const player = page.locator('.read-player');
@@ -111,5 +115,17 @@ for (const width of WIDTHS) {
       return window.scrollX;
     });
     expect(sideways, 'no sideways scroll').toBe(0);
+
+    // Closed from the small player, the stage row on the screen stays where it was, also where
+    // the plates after the open one reflow (two or more in its half).
+    await plate.click();
+    await page.mouse.wheel(0, 2400);
+    await expect(player).toHaveClass(/is-mini is-dock/);
+    const row = main.locator('.ev-stage').nth(15);
+    await row.scrollIntoViewIfNeeded();
+    const before = (await row.boundingBox())?.y ?? Number.NaN;
+    await page.getByRole('button', { name: '영상 닫기' }).click();
+    await expect(page.locator('iframe')).toHaveCount(0);
+    expect((await row.boundingBox())?.y ?? Number.NaN).toBeCloseTo(before, 0);
   });
 }

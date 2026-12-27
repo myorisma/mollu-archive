@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { EventDetail } from '../api';
 import { PlayIcon } from '../components/icons';
 import { Tag } from '../components/Tag';
@@ -16,6 +16,18 @@ const MINI_NOTE = '작은 플레이어에서 재생 중';
 export function useEventVideo() {
   const video = useVideo();
   const [current, setCurrent] = useState<string | null>(null);
+  // The pressed plate's place and its top on the screen, at a move to another plate.
+  const kept = useRef<{ place: Element; top: number } | null>(null);
+  // The open player closes as the new one opens: content above the pressed place may change
+  // height, and where the browser does not hold the content (Safari) the place would jump.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each move to another plate
+  useLayoutEffect(() => {
+    const place = kept.current;
+    kept.current = null;
+    if (!place?.place.isConnected) return;
+    const shift = place.place.getBoundingClientRect().top - place.top;
+    if (Math.abs(shift) >= 1) window.scrollBy({ top: shift, behavior: 'instant' });
+  }, [current]);
   // useVideo moves the focus only when the player opens or closes; a move to another plate keeps
   // it open, so the new player takes the focus here.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each move to another plate
@@ -25,7 +37,9 @@ export function useEventVideo() {
   return {
     video,
     current,
-    play: (key: string) => {
+    play: (key: string, pressed: Element) => {
+      const place = pressed.closest('li') ?? pressed;
+      if (video.open) kept.current = { place, top: place.getBoundingClientRect().top };
       setCurrent(key);
       if (!video.open) video.toggle();
     },
@@ -55,6 +69,17 @@ function Plate({
 }) {
   const { video, current, play } = eventVideo;
   const mine = current === playKey;
+  // A plate that goes while its video plays (its card left with a 원본 | 복각 switch) closes the
+  // player, so it never comes back playing without a press.
+  const playing = useRef(false);
+  playing.current = mine && video.open;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when the plate goes
+  useEffect(
+    () => () => {
+      if (playing.current) video.close();
+    },
+    [],
+  );
   if (mine && video.open)
     return (
       <VideoPlayer
@@ -71,7 +96,7 @@ function Plate({
       type="button"
       className={className}
       aria-expanded={false}
-      onClick={() => play(playKey)}
+      onClick={(press) => play(playKey, press.currentTarget)}
     >
       {picture}
       <span className="read-play" aria-hidden="true">
@@ -113,11 +138,20 @@ export function EventVideos({ event, eventVideo }: { event: EventDetail; eventVi
                         playKey={playKey}
                         videoId={videoId}
                         name={`${REGION_WORD[region]} ${label}`}
-                        picture={<EventArt event={event} />}
+                        picture={
+                          // No picture: the plain plate, not the name card (design, 2026-12-27).
+                          event.keyArtUrl || event.bannerUrl ? (
+                            <EventArt event={event} />
+                          ) : (
+                            <span className="ev-art is-plain" />
+                          )
+                        }
                         className="ev-video-plate"
                         eventVideo={eventVideo}
                       />
-                      <p className="ev-video-label">{label}</p>
+                      <p className="ev-video-label" title={label}>
+                        {label}
+                      </p>
                     </li>
                   );
                 })}
@@ -140,7 +174,7 @@ export function ChallengeGuides({
   eventVideo,
 }: {
   eventId: number;
-  stage: Parameters<typeof challengeGuides>[1];
+  stage: Parameters<typeof challengeGuides>[1] & { stageId: number };
   eventVideo: EventVideo;
 }) {
   const guides = challengeGuides(eventId, stage);
@@ -149,7 +183,7 @@ export function ChallengeGuides({
   return (
     <ul className="ev-guides">
       {guides.map((guide) => {
-        const playKey = `guide-${guide.eventId}-${guide.number}-${guide.videoId}`;
+        const playKey = `guide-${stage.stageId}-${guide.videoId}`;
         const open = video.open && current === playKey;
         return (
           <li key={guide.videoId} className={open ? 'ev-guide is-open' : 'ev-guide'}>

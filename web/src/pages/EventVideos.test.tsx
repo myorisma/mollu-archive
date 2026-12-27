@@ -50,12 +50,12 @@ const DETAIL = {
   rerunDiffers: false,
 } as unknown as EventDetail;
 
-function openEvent() {
+function openEvent(detail: EventDetail = DETAIL) {
   openAt('/stories/events/801');
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const answers: Record<string, () => Response> = {
       '/api/v1/me': notLoggedIn,
-      '/api/v1/events/801': () => Response.json(DETAIL),
+      '/api/v1/events/801': () => Response.json(detail),
       '/api/v1/students': () =>
         Response.json({ anyReleasedOn: false, students: [{ id: 1, name: '하나' }] }),
     };
@@ -86,6 +86,9 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
+  // Set by a test where jsdom has none.
+  delete (document as { elementsFromPoint?: unknown }).elementsFromPoint;
   vi.useRealTimers();
   vi.unstubAllGlobals();
   OFFICIAL_VIDEOS.splice(0, Infinity, ...entered.official);
@@ -222,5 +225,141 @@ describe('챌린지 guides (90.8)', () => {
     ]);
     // The guide's press is not the stage's: the card is not chosen.
     expect(second.className).toBe('ev-challenge');
+  });
+});
+
+/**
+ * Made-up boxes for jsdom, which lays nothing out: each element of [boxes] gives its first box on
+ * the first read and its second on every later one (before and after a change of the page).
+ */
+function fakeBoxes(boxes: [Element, Partial<DOMRect>, Partial<DOMRect>][]) {
+  const reads = new Map<Element, number>();
+  const real = Element.prototype.getBoundingClientRect;
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const box = boxes.find(([element]) => element === this);
+    if (!box) return real.call(this);
+    const count = reads.get(this) ?? 0;
+    reads.set(this, count + 1);
+    return {
+      top: 0,
+      bottom: 0,
+      left: 0,
+      right: 390,
+      ...(count === 0 ? box[1] : box[2]),
+    } as DOMRect;
+  });
+}
+
+describe('the page stays put (review of code PR 603)', () => {
+  it('keeps the stage row on the screen where it was when the small player closes', async () => {
+    OFFICIAL_VIDEOS.push(
+      { eventIds: [801], region: 'kr', kind: 'pv', videoId: 'aaaaaaaaaaa' },
+      { eventIds: [801], region: 'kr', kind: 'pv', videoId: 'bbbbbbbbbbb' },
+    );
+    await openEvent();
+    fireEvent.click(screen.getByRole('button', { name: '참고 영상 재생: 한국 PV 1' }));
+    const slot = document.querySelector('.read-player-slot') as Element;
+    const label = document.querySelector('.ev-video-label') as Element;
+    const row = document.querySelector('.ev-stage') as Element;
+    // The player's place is above the view. Closing it, PV 2 comes back beside PV 1: the label
+    // moves up by less than the content below it, which moves a row more.
+    fakeBoxes([
+      [slot, { top: -900, bottom: -500 }, { top: -900, bottom: -500 }],
+      [label, { top: -480 }, { top: -615 }],
+      [row, { top: 300 }, { top: 30 }],
+    ]);
+    vi.stubGlobal('innerHeight', 800);
+    document.elementsFromPoint = vi.fn(() => [row, document.body, document.documentElement]);
+    const scrollBy = vi.fn();
+    vi.stubGlobal('scrollBy', scrollBy);
+    fireEvent.click(screen.getByRole('button', { name: '영상 닫기' }));
+    expect(scrollBy).toHaveBeenCalledWith({ top: -270, behavior: 'instant' });
+  });
+
+  it('keeps the pressed plate where it was when the player moves to it', async () => {
+    OFFICIAL_VIDEOS.push(
+      { eventIds: [801], region: 'kr', kind: 'pv', videoId: 'aaaaaaaaaaa' },
+      { eventIds: [801], region: 'kr', kind: 'pv', videoId: 'bbbbbbbbbbb' },
+    );
+    await openEvent();
+    fireEvent.click(screen.getByRole('button', { name: '참고 영상 재생: 한국 PV 1' }));
+    const second = screen.getByRole('button', { name: '참고 영상 재생: 한국 PV 2' });
+    const place = second.closest('li') as Element;
+    // PV 1's player closes above it: without a fix the pressed place jumps up by 200.
+    fakeBoxes([[place, { top: 400 }, { top: 200 }]]);
+    const scrollBy = vi.fn();
+    vi.stubGlobal('scrollBy', scrollBy);
+    fireEvent.click(second);
+    expect(scrollBy).toHaveBeenCalledWith({ top: -200, behavior: 'instant' });
+  });
+});
+
+describe('a guide on a run switch (review of code PR 603)', () => {
+  it('closes with its card and does not come back playing', async () => {
+    const only = (runs: string[], more: object) => ({ ...stage('challenge', 1), runs, ...more });
+    const detail = {
+      ...DETAIL,
+      runs: [
+        { runType: 'first', global: span('2024-03-05T02:00:00Z', '2024-03-19T02:00:00Z') },
+        { runType: 'rerun', global: span('2026-12-03T02:00:00Z', '2026-12-17T02:00:00Z') },
+      ],
+      stages: [
+        only(['rerun'], { stageId: 201 }),
+        only(['first', 'rerun'], { stageId: 202, number: 2, name: '가짜 챌린지 2' }),
+      ],
+      rerunDiffers: true,
+    } as unknown as EventDetail;
+    GUIDE_VIDEOS.push({ eventId: 801, number: 1, videoId: 'ggggggggggg', channel: '가짜 채널' });
+    await openEvent(detail);
+    fireEvent.click(screen.getByRole('button', { name: '참고 영상 재생: 공략 영상 가짜 채널' }));
+    expect(frames()).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: '원본' }));
+    expect(frames()).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: '복각' }));
+    expect(frames()).toHaveLength(0);
+    screen.getByRole('button', { name: '참고 영상 재생: 공략 영상 가짜 채널' });
+  });
+});
+
+describe('small points (review of code PR 603; design, 2026-12-27)', () => {
+  it('opens one player for one of two Ex challenges with the same guide', async () => {
+    const detail = {
+      ...DETAIL,
+      stages: [
+        { ...stage('challenge', 1, 'ex'), stageId: 251 },
+        { ...stage('challenge', 2, 'ex'), stageId: 252, name: '다른 가짜 Ex' },
+      ],
+    } as unknown as EventDetail;
+    GUIDE_VIDEOS.push({ eventId: 801, number: 'ex', videoId: 'ggggggggggg', channel: '가짜 채널' });
+    await openEvent(detail);
+    const plates = screen.getAllByRole('button', { name: '참고 영상 재생: 공략 영상 가짜 채널' });
+    expect(plates).toHaveLength(2);
+    fireEvent.click(plates[0]);
+    expect(frames()).toHaveLength(1);
+  });
+
+  it('gives a label cut with "…" its whole text in title', async () => {
+    OFFICIAL_VIDEOS.push({
+      eventIds: [801],
+      region: 'kr',
+      kind: 'character_song',
+      videoId: 'aaaaaaaaaaa',
+      title: '캐릭터 송 · 아주 긴 가짜 학생 이름',
+    });
+    await openEvent();
+    expect(document.querySelector('.ev-video-label')?.getAttribute('title')).toBe(
+      '캐릭터 송 · 아주 긴 가짜 학생 이름',
+    );
+  });
+
+  it('shows the plain plate, not the name card, for an event with no picture', async () => {
+    OFFICIAL_VIDEOS.push({ eventIds: [801], region: 'kr', kind: 'pv', videoId: 'aaaaaaaaaaa' });
+    await openEvent({ ...DETAIL, bannerUrl: null, keyArtUrl: null });
+    const plate = screen.getByRole('button', { name: '참고 영상 재생: 한국 PV' });
+    expect(plate.querySelector('.ev-fallback')).toBeNull();
+    expect(plate.querySelector('img')).toBeNull();
+    expect(plate.querySelector('.ev-art.is-plain')).not.toBeNull();
+    // The head keeps its name card.
+    expect(document.querySelector('.ev-head .ev-fallback')).not.toBeNull();
   });
 });
