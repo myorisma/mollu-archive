@@ -404,12 +404,13 @@ test('with short names only, the last cell focused at 320 is whole and no column
   expect(
     await date.evaluate((cell) => {
       const box = cell.closest('.growth-scroll') as HTMLElement;
-      return {
-        inside: cell.getBoundingClientRect().right <= box.getBoundingClientRect().right,
-        shade: box.parentElement?.classList.contains('has-end'),
-      };
+      return cell.getBoundingClientRect().right <= box.getBoundingClientRect().right;
     }),
-  ).toEqual({ inside: true, shade: false });
+    'the cell inside the box',
+  ).toBe(true);
+  await expect(main.locator('.growth-scroll').locator('..'), 'no end cue').not.toHaveClass(
+    /has-end/,
+  );
 });
 
 test('the focus stays on the filter when the pressed part goes', async ({ page }) => {
