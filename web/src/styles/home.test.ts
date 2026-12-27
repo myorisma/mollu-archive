@@ -40,8 +40,8 @@ describe('the home after the user feedback of 2026-12-23', () => {
   });
 
   it('makes only the words of an update line its link, not the whole row', () => {
-    expect(onlyRule('.home-updates-lines > li > a').get('justify-self')).toBe('start');
-    expect(onlyRule('.home-note-title').get('justify-self')).toBe('start');
+    const link = onlyRule('.home-updates-lines > li > a, .home-note-title');
+    expect(link.get('justify-self')).toBe('start');
   });
 
   it('lays the battle row and the bottom row on the same two columns', () => {

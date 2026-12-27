@@ -519,6 +519,10 @@ test('원본 | 복각 shows only when the rerun differs and opens on the latest 
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 900 });
     expect.soft(await sideways(page), `switch ${width}: no sideways scroll`).toBe(0);
+    for (const name of ['원본', '복각']) {
+      const box = await plate.getByRole('button', { name }).boundingBox();
+      expect.soft(box?.width, `switch ${width}: ${name} press width`).toBeGreaterThanOrEqual(44);
+    }
   }
 });
 
@@ -667,3 +671,205 @@ for (const { main, width, size } of [
     expect(await sideways(page)).toBe(0);
   });
 }
+
+// 「이벤트 보너스 적용」 (spec 7; direction.md 90.9): made-up currency rewards of 20 and 7 on the
+// stage, a first clear one and another item that never change.
+const LONG_CURRENCY = '아주 길고 긴 이름의 가짜 이벤트 재화 A';
+const BONUS_EVENT = {
+  ...DETAIL,
+  currencies: [{ ...DETAIL.currencies[0], name: LONG_CURRENCY }],
+};
+// IDs 10–13 strikers, 14–15 specials.
+const ROLE_STUDENTS = STUDENTS.map((student, index) => ({
+  ...student,
+  role: index < 4 ? 'striker' : 'special',
+}));
+const BONUS_STAGE = {
+  ...STAGE_DETAIL,
+  runs: [
+    {
+      ...STAGE_DETAIL.runs[0],
+      rewards: [
+        { kind: 'item', itemId: 80101, amount: 20, rewardType: 'default' },
+        { kind: 'item', itemId: 80101, amount: 40, rewardType: 'first_clear' },
+        { kind: 'item', itemId: 80101, amount: 7, rewardType: 'default' },
+        { kind: 'item', itemId: 1, amount: 1200, rewardType: 'default' },
+      ],
+    },
+  ],
+};
+
+async function serveBonus(page: Page) {
+  await serveDetails(page);
+  await page.route('**/api/v1/events/*', (route) => route.fulfill({ json: BONUS_EVENT }));
+  await page.route('**/api/v1/students', (route) =>
+    route.fulfill({ json: { anyReleasedOn: false, students: ROLE_STUDENTS } }),
+  );
+  await page.route('**/api/v1/events/801/stages/*', (route) =>
+    route.fulfill({ json: BONUS_STAGE }),
+  );
+}
+
+async function openBonusStage(page: Page) {
+  await page.goto('/stories/events/801');
+  const stages = page.getByRole('region', { name: '스테이지', exact: true });
+  await stages.getByRole('button', { name: '가짜 퀘스트 1', exact: true }).click();
+  const details = stages.locator('.ev-detail-place:visible');
+  await expect(details.getByText('120초 안에 클리어')).toBeVisible();
+  return {
+    stages,
+    details,
+    check: details.getByRole('checkbox', { name: '이벤트 보너스 적용' }),
+    pluses: details.locator('.ev-plus'),
+  };
+}
+
+for (const theme of THEMES) {
+  test(`a guest's 이벤트 보너스 적용 shows the highest rates and fits at each width (${theme})`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await serveBonus(page);
+    if (theme === 'dark') await applyDarkTheme(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const { stages, details, check, pluses } = await openBonusStage(page);
+    await expect(check).not.toBeChecked();
+    await expect(pluses).toHaveCount(0);
+    await check.click();
+    await expect(check).toBeChecked();
+    // 50 + 30 + 25 + 22 + 15 + 10 = 152%: 20 → +31 (30.4 up), 7 → +11 (10.64 up).
+    await expect(pluses).toHaveText(['보너스 +31', '보너스 +11']);
+    await expect(details.locator('.ev-rates')).toHaveText(`최대 배율 기준${LONG_CURRENCY} +152%`);
+    await expect(
+      details.getByRole('button', { name: '로그인하면 내 균형 파티로 계산해요' }),
+    ).toBeVisible();
+    // Space toggles it like a click: off shows the base amounts only.
+    await check.focus();
+    await page.keyboard.press('Space');
+    await expect(check).not.toBeChecked();
+    await expect(pluses).toHaveCount(0);
+    await page.keyboard.press('Space');
+    await expect(check).toBeChecked();
+
+    for (const width of [320, 390, 1280, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      const what = `bonus check ${theme} ${width}`;
+      expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
+      expect.soft(await seriousViolations(page), `${what}: axe`).toEqual([]);
+      await expectNamesOneLine(page, what);
+      // The check stays on the 보상 heading's line, at its right end, inside the card.
+      const head = await stages
+        .locator('.ev-detail-place:visible .ev-reward-head')
+        .evaluate((row) => {
+          const h5 = (row.querySelector('h5') as HTMLElement).getBoundingClientRect();
+          const box = (row.querySelector('.check') as HTMLElement).getBoundingClientRect();
+          const card = (row.closest('.ev-detail') as HTMLElement).getBoundingClientRect();
+          return {
+            sameLine: Math.abs(h5.top + h5.height / 2 - (box.top + box.height / 2)) < 4,
+            inside: box.right <= card.right + 0.5,
+          };
+        });
+      expect.soft(head, `${what}: check on the heading line`).toEqual({
+        sameLine: true,
+        inside: true,
+      });
+      // The login link's words start where the rate line does; its padding stays its press area.
+      const link = await stages.locator('.ev-detail-place:visible').evaluate((place) => {
+        const rates = (place.querySelector('.ev-rates') as HTMLElement).getBoundingClientRect();
+        const button = place.querySelector('.ev-bonus-login button') as HTMLElement;
+        const box = button.getBoundingClientRect();
+        const pad = Number.parseFloat(getComputedStyle(button).paddingLeft);
+        return { offset: Math.round(box.left + pad - rates.left), padded: pad >= 12 };
+      });
+      expect.soft(link, `${what}: login link lined up`).toEqual({ offset: 0, padded: true });
+      if (width !== 320)
+        await stages.screenshot({ path: test.info().outputPath(`bonus-${width}-${theme}.png`) });
+    }
+  });
+}
+
+test('while 내 학생 failed or is loading the check stays off on a click and on Space, and says why', async ({
+  page,
+  browserName,
+}) => {
+  await serveBonus(page);
+  await page.route('**/api/v1/me', (route) =>
+    route.fulfill({
+      json: {
+        displayName: '테스트선생',
+        role: 'member',
+        joinedAt: '2026-11-27T01:00:00Z',
+        identities: [{ provider: 'google' }],
+        namecardBackground: 'sky',
+        namecardLineMode: 'official',
+      },
+    }),
+  );
+  // The first read fails; the retry waits until the test answers it.
+  let calls = 0;
+  let waiting: (() => Promise<void>) | null = null;
+  await page.route('**/api/v1/me/students', (route) => {
+    calls += 1;
+    if (calls === 1) return route.fulfill({ status: 500, json: { title: 'internal' } });
+    // Owned: striker 12 (25%) and special 14 (15%).
+    waiting = () =>
+      route.fulfill({
+        json: {
+          students: [12, 14].map((studentId) => ({
+            studentId,
+            spec: {},
+            updatedAt: '2026-12-01T00:00:00Z',
+          })),
+        },
+      });
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const { details, check, pluses } = await openBonusStage(page);
+  const reason = details.getByRole('status');
+
+  async function staysOff(message: string) {
+    await expect(check).toHaveAttribute('aria-disabled', 'true');
+    // Never the `disabled` property; Playwright counts aria-disabled as disabled, so the mouse
+    // press skips its wait for an enabled box (still a real click at the box).
+    expect(await check.evaluate((box) => (box as HTMLInputElement).disabled)).toBe(false);
+    await check.click({ force: true });
+    await expect(check).not.toBeChecked();
+    await expect(reason).toHaveText(message);
+    await check.focus();
+    await page.keyboard.press('Space');
+    await expect(check).not.toBeChecked();
+    await expect(pluses).toHaveCount(0);
+    await expect(details.locator('.ev-rates')).toHaveCount(0);
+    // The dashed off line, never a fade.
+    expect(
+      await check.evaluate((box) => {
+        const style = getComputedStyle(box);
+        return [style.borderTopStyle, style.opacity];
+      }),
+    ).toEqual(['dashed', '1']);
+  }
+
+  await staysOff('내 학생을 불러오지 못했어요');
+  // Forced colours give the browser's own box back: the off state keeps a dashed edge around the
+  // whole check, which the forced palette cannot take away (Chromium emulates the mode).
+  if (browserName === 'chromium') {
+    await page.emulateMedia({ forcedColors: 'active' });
+    expect(
+      await details
+        .locator('.ev-reward-head .check')
+        .evaluate((label) => getComputedStyle(label).borderTopStyle),
+    ).toBe('dashed');
+    await page.emulateMedia({ forcedColors: 'none' });
+  }
+  await details.getByRole('button', { name: '다시 불러오기' }).click();
+  await expect.poll(() => waiting !== null).toBe(true);
+  await staysOff('내 학생을 불러오는 중이에요');
+  await (waiting as unknown as () => Promise<void>)();
+  await expect(check).not.toHaveAttribute('aria-disabled');
+  await check.click();
+  await expect(check).toBeChecked();
+  // 균형 파티 12 and 14: 40%. 20 → +8, 7 → +3 (2.8 up).
+  await expect(details.locator('.ev-rates')).toHaveText(`균형 파티 기준${LONG_CURRENCY} +40%`);
+  await expect(pluses).toHaveText(['보너스 +8', '보너스 +3']);
+  await expect(details.getByRole('button', { name: /로그인하면/ })).toHaveCount(0);
+});

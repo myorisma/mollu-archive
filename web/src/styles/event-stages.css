@@ -14,6 +14,11 @@
   margin: 0;
 }
 
+/* 원본 | 복각: two short words make parts under the 44px press size. */
+.ev-stages-title .segments.toggle-segments > .segment {
+  min-inline-size: var(--control-hit);
+}
+
 .ev-stages-body {
   display: grid;
   gap: var(--space-5);
@@ -299,6 +304,112 @@
   color: var(--ink-muted);
   font-size: var(--size-2xs);
   white-space: nowrap;
+}
+
+/* 「이벤트 보너스 적용」 (90.9): the site check at the right end of the 보상 heading. */
+.ev-reward-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--space-3);
+  margin: var(--space-2) 0 0;
+}
+
+.page .ev-reward-head .ev-detail-part {
+  margin: 0;
+}
+
+.ev-reward-head .check {
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+/* While it is on: the tags, then each currency with its rate; the line breaks only between
+   currencies, and a long name ends in "…" (its title has it whole). */
+.ev-rates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin: 0 0 var(--space-2);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.ev-rates-basis {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.ev-rate {
+  display: inline-flex;
+  gap: 0.25em;
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+.ev-rate-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ev-rate-value,
+.ev-plus {
+  color: var(--link);
+}
+
+.ev-plus {
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ev-bonus-login,
+.ev-bonus-why {
+  margin: 0 0 var(--space-2);
+}
+
+.ev-bonus-why {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+  font-size: var(--size-xs);
+}
+
+.ev-bonus-why p {
+  margin: 0;
+}
+
+/* The login link's words start under the rate line; the 12px padding keeps its press area. */
+.ev-bonus-login .text-action {
+  margin-inline-start: -12px;
+}
+
+/* Before a press the status line is empty and takes no room. */
+.ev-bonus-why:has(> p:empty) {
+  margin: 0;
+}
+
+/* Forced colours give the browser's own box back (controls.css), so the dashed off edge would go:
+   while 내 학생 is not there, the whole check keeps a dashed GrayText edge instead. */
+@media (forced-colors: active) {
+  .ev-reward-head .check:has(> input[aria-disabled="true"]) {
+    padding-inline: var(--space-1);
+    border: 1px dashed GrayText;
+    border-radius: var(--radius-s);
+  }
+}
+
+/* On a phone the tags take their own line. */
+@container events (inline-size < 40rem) {
+  .ev-rates-basis {
+    flex-basis: 100%;
+  }
 }
 
 .ev-enemy-line {
