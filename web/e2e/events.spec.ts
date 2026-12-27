@@ -339,9 +339,10 @@ for (const theme of THEMES) {
       await page.setViewportSize({ width, height: 900 });
       const what = `long currency ${theme} ${width}`;
       await page.evaluate(() => document.fonts.ready);
-      const tops = await heading.evaluate((h2) => {
+      // The words only: the picture box before them (90.3) is centred on the row, with its own top.
+      const tops = await heading.locator('.ev-currency-name').evaluate((words) => {
         const range = document.createRange();
-        range.selectNodeContents(h2);
+        range.selectNodeContents(words);
         return new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => r.top))
           .size;
       });
