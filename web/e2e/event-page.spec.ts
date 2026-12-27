@@ -645,6 +645,33 @@ test('from 60rem a panel taller than the window scrolls inside, by wheel and key
   await expect(panel).not.toHaveAttribute('role');
 });
 
+// The h1 is the page title, 2xl (direction.md 3.3); a long main name is xl and one line, cut with
+// "…" past that (design rules §6). The subtitle keeps its own line. Made-up names.
+for (const { main, width, size } of [
+  { main: '가짜 축제', width: 1280, size: '30px' },
+  { main: '가짜 여름 축제 대작전', width: 390, size: '30px' }, // 12 characters
+  { main: '가짜 여름 축제 대작전!', width: 390, size: '24px' }, // 13
+  { main: '가짜 여름 대작전! 사라진 모형을 찾는 긴긴 하루', width: 390, size: '24px' },
+]) {
+  test(`the event h1 is ${size} on one line for "${main}" at ${width}px`, async ({ page }) => {
+    await serve(page);
+    const name = `${main} ~가짜의 부제~`;
+    await page.route('**/api/v1/events/*', (route) => route.fulfill({ json: { ...DETAIL, name } }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/stories/events/801');
+    const title = page.getByRole('heading', { level: 1 });
+    await expect(title).toHaveText(main);
+    await expect(title).toHaveAttribute('title', name);
+    await expect(title).toHaveCSS('font-size', size);
+    await expect(title).toHaveCSS('white-space', 'nowrap');
+    await expect(title).toHaveCSS('text-overflow', 'ellipsis');
+    const subtitle = page.locator('.ev-title + p');
+    await expect(subtitle).toHaveText('~가짜의 부제~');
+    await expect(subtitle).toHaveCSS('font-size', '14px');
+    expect(await sideways(page)).toBe(0);
+  });
+}
+
 // 「이벤트 보너스 적용」 (spec 7; direction.md 90.9): made-up currency rewards of 20 and 7 on the
 // stage, a first clear one and another item that never change.
 const LONG_CURRENCY = '아주 길고 긴 이름의 가짜 이벤트 재화 A';

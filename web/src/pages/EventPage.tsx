@@ -33,6 +33,9 @@ import { BonusTag, EventPickups, EventStages } from './EventPageBlocks';
 import type { StageBonus } from './EventStageDetails';
 import { EventArt, EventsFailed } from './EventsPage';
 
+/** A main name of this many characters or more is one size down in the h1 (design rules §6). */
+const LONG_EVENT_NAME = 13;
+
 type Answer =
   | {
       status: 'loaded';
@@ -190,7 +193,12 @@ export function EventPage({ eventId }: { eventId: string }) {
           <div className="ev-head-words">
             <div className="ev-title">
               {/* The main name; the subtitle is the line under the row (77: two lines, each one). */}
-              <h1 ref={heading} tabIndex={-1} className="ev-line" title={name}>
+              <h1
+                ref={heading}
+                tabIndex={-1}
+                className={[...main].length >= LONG_EVENT_NAME ? 'ev-line is-long' : 'ev-line'}
+                title={name}
+              >
                 {main}
               </h1>
               <Tag tone="info" look="soft" size="s">
