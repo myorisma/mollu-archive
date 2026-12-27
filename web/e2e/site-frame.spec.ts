@@ -1494,6 +1494,13 @@ test('소식 stands over 제안/문의, marked on /news with a hash too, and kee
   await sideOf(page).getByRole('button', { name: '사이드 메뉴 접기' }).click();
   await expect(sideOf(page)).toHaveAttribute('data-collapsed');
   await expectAbove(news, inquiry);
+  // 6px apart, as the rail's other icons.
+  const [newsBox, inquiryBox] = await Promise.all(
+    [news, inquiry].map((each) =>
+      each.evaluate((element) => element.getBoundingClientRect().toJSON()),
+    ),
+  );
+  expect(inquiryBox.top - newsBox.bottom).toBeCloseTo(6, 0);
   const tip = news.locator('.frame-word');
   await news.hover();
   await expect(news).toHaveAttribute('data-tip', '');

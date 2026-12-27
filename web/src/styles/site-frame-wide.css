@@ -388,6 +388,13 @@
     padding: 0;
   }
 
+  /* 소식 and 제안/문의: 6px apart, as the other icons. */
+  .frame-side[data-collapsed] .frame-inquiry {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
   .frame-side[data-collapsed] .frame-nav-group[data-group="top"] a,
   .frame-side[data-collapsed] .frame-inquiry-link,
   .frame-side[data-collapsed] .frame-nav-head {

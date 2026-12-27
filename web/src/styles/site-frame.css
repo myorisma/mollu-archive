@@ -467,8 +467,9 @@
   }
 }
 
-/* 제안/문의 (66.1): a quiet 36px item under the menu list, outside every group: a 16px speech
-   bubble and the word in xs Medium --ink-muted; the current page marks it as the other items. */
+/* 소식 and 제안/문의 (design sheet 51, 66.1): quiet 36px items under the menu list, outside every
+   group: a 16px megaphone or speech bubble and the word in xs Medium --ink-muted; the current page
+   marks them as the other items. */
 .frame-inquiry {
   flex: none;
   margin-block-start: var(--space-2);
