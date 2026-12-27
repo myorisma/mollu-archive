@@ -1699,6 +1699,8 @@ export interface components {
             enterUrl?: string | null;
             /** Format: int32 */
             eventId: number;
+            /** Format: int32 */
+            keyArtFocusY?: number | null;
             keyArtUrl?: string | null;
             name?: string | null;
             runs: components["schemas"]["EventRunResponse"][];
@@ -1717,7 +1719,14 @@ export interface components {
             runType: "first" | "rerun" | "permanent";
             /** @enum {string} */
             state: "confirmed" | "forecast";
-            studentIds: number[];
+            students: components["schemas"]["EventPickupStudentResponse"][];
+        };
+        EventPickupStudentResponse: {
+            /** Format: int32 */
+            id: number;
+            isNew: boolean;
+            /** @enum {string} */
+            runType: "first" | "rerun";
         };
         EventRun: {
             /** Format: date-time */
@@ -2548,6 +2557,7 @@ export interface components {
             id: number;
             /** Format: int64 */
             periodId: number;
+            pickupPictureUrl?: string | null;
             pickups: components["schemas"]["RecruitmentPickup"][];
             recorded: boolean;
             rerun: boolean;
@@ -2855,10 +2865,12 @@ export interface components {
             amountMin: number;
             /** Format: int32 */
             chanceBp?: number | null;
+            imageUrl?: string | null;
             /** Format: int32 */
             itemId: number;
             /** @enum {string} */
             kind: "item" | "equipment" | "currency" | "furniture" | "character" | "group";
+            name?: string | null;
         };
         RewardItemResponse: {
             /** Format: int32 */
@@ -3072,6 +3084,7 @@ export interface components {
             grade: number;
             /** Format: int64 */
             hp?: number | null;
+            iconUrl?: string | null;
             /** Format: int32 */
             level: number;
             /** @enum {string|null} */
@@ -3084,6 +3097,7 @@ export interface components {
             itemId: number;
             /** @enum {string} */
             kind: "item" | "equipment" | "currency" | "furniture" | "character" | "group";
+            name?: string | null;
         };
         StageRewardResponse: {
             /** Format: int32 */
@@ -3095,10 +3109,12 @@ export interface components {
             /** Format: int32 */
             chanceBp?: number | null;
             groupItems?: components["schemas"]["RewardGroupItemResponse"][] | null;
+            imageUrl?: string | null;
             /** Format: int32 */
             itemId: number;
             /** @enum {string} */
             kind: "item" | "equipment" | "currency" | "furniture" | "character" | "group";
+            name?: string | null;
             /** @enum {string} */
             rewardType: "default" | "first_clear" | "three_star";
         };

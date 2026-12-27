@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import { expectFits, expectNamesOneLine } from './editor';
 import { BOSSES, SEASONS, SKILLS, serve } from './raids-data';
@@ -292,6 +293,57 @@ test('both pages fit with forced colours and reduced motion', async ({ page }) =
   }
 });
 
+// Forced colours repaint a boss card's words CanvasText and drop the navy fade (a gradient), which
+// leaves them on the boss picture: they stand on a Canvas plate instead, in both card layouts.
+for (const [scheme, canvas] of [
+  ['light', 'rgb(255, 255, 255)'],
+  ['dark', 'rgb(0, 0, 0)'],
+] as const)
+  for (const [place, path] of [
+    ['hero', '/raids/shirokuro'],
+    ['list', '/raids'],
+  ] as const)
+    test(`the ${place} card's words are on a Canvas plate in forced ${scheme}`, async ({
+      page,
+      browserName,
+    }) => {
+      test.skip(browserName !== 'chromium', 'only Chromium paints forced colours');
+      await page.emulateMedia({ forcedColors: 'active', colorScheme: scheme });
+      await serve(page);
+      await page.route('**/api/v1/bosses', (route) =>
+        route.fulfill({
+          json: {
+            bosses: BOSSES.map((each) => ({ ...each, bannerUrl: '/images/bosses/banner/any.png' })),
+          },
+        }),
+      );
+      // A dark and a light half, to show what the words would stand on.
+      await page.route('**/images/bosses/banner/**', (route) =>
+        route.fulfill({
+          contentType: 'image/svg+xml',
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="923" height="284"><rect width="923" height="284" fill="#5a3d7a"/><rect width="461" height="284" fill="#d8c9a8"/></svg>',
+        }),
+      );
+      await page.goto(path);
+      const cards = main(page).locator('.future-card');
+      for (const width of [390, 1280, 1920]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(cards.first()).toBeVisible();
+        const folder = process.env.BOSS_SHOTS;
+        const name = place === 'hero' ? 'hero' : 'cards-raids';
+        // The list's first two stand for the rest.
+        for (const [index, card] of (await cards.all()).slice(0, 2).entries())
+          if (folder)
+            await card.screenshot({
+              path: `${folder}/${name}-${width}-forced-${scheme}${place === 'list' ? `-${index + 1}` : ''}.png`,
+            });
+        for (const [index, words] of (await cards.locator('.ig-text').all()).entries())
+          await expect
+            .soft(words, `card ${index + 1} at ${width}`)
+            .toHaveCSS('background-color', canvas);
+      }
+    });
+
 test("the boss page's 콘텐츠 toggles are in the system colours in forced dark", async ({
   page,
 }) => {
@@ -492,6 +544,34 @@ test('several enemies get a 보스 column; alike terrains stay one row', async (
   await expect(main(page).locator('.raid-stats tbody tr')).toHaveCount(8);
   await expect(main(page).getByRole('columnheader', { name: '보스' })).toHaveCount(0);
 });
+
+// The frozen label column of 상세 능력치 keeps 8px before its divider at every width; the difficulty
+// column of 능력치 keeps none under 30rem, so 시로&쿠로 fits 390 (88.12; design, 2026-12-27).
+for (const width of [390, 1280])
+  test(`at ${width} the 상세 능력치 labels end 8px before their column does`, async ({ page }) => {
+    await serve(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/raids/yesod');
+    const labels = main(page).locator('.raid-detail-table tr > :first-child');
+    await expect(labels.first()).toBeVisible();
+    const ends = await labels.evaluateAll((cells) =>
+      cells.map((cell) => {
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        return {
+          padding: getComputedStyle(cell).paddingInlineEnd,
+          gap: cell.getBoundingClientRect().right - range.getBoundingClientRect().right,
+        };
+      }),
+    );
+    expect(new Set(ends.map((end) => end.padding))).toEqual(new Set(['8px']));
+    // Less half a pixel for fractional column widths.
+    expect(Math.min(...ends.map((end) => end.gap))).toBeGreaterThanOrEqual(7.5);
+    if (width === 390)
+      await expect(
+        main(page).locator('.raid-stat-table:not(.raid-detail-table) tbody th').first(),
+      ).toHaveCSS('padding-inline-end', '0px');
+  });
 
 test('at 320 the 능력치 table scrolls in its own box with the difficulty column fixed', async ({
   page,
@@ -781,3 +861,56 @@ for (const theme of ['light', 'dark', 'forced'] as const)
           });
       }
   });
+
+// One grid, one picture box: the pictures are one size, and the face points the import writes
+// (the curation file) draw none of them larger than the rest. The bosses stay made up; "kaiten"
+// takes the face of the one entry that once had its own scale.
+const ART = JSON.parse(
+  readFileSync(
+    new URL('../../server/src/main/resources/base-data/boss-art.json', import.meta.url),
+    'utf8',
+  ),
+) as {
+  points: { boss: string; variant: string; faceX: number; faceY: number; scale?: number }[];
+};
+const bannerFaceOf = (key: string) => {
+  const point = ART.points.find((each) => each.boss === key && each.variant === 'normal');
+  return { x: point?.faceX ?? 50, y: point?.faceY ?? 50, scale: point?.scale ?? 1 };
+};
+
+for (const width of [1280, 390]) {
+  test(`every banner in a grid draws in the same box at ${width}px`, async ({ page }) => {
+    await serve(page);
+    await page.route('**/api/v1/bosses', (route) =>
+      route.fulfill({
+        json: {
+          bosses: BOSSES.map((each) => ({
+            ...each,
+            bannerUrl: `/images/bosses/banner/${each.key}.png`,
+            bannerFace: bannerFaceOf(each.key === 'kaiten' ? 'nightmare' : each.key),
+          })),
+        },
+      }),
+    );
+    await page.route('**/images/bosses/banner/**', (route) =>
+      route.fulfill({
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="923" height="284"><rect width="923" height="284" fill="#5a3d7a"/></svg>',
+      }),
+    );
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of ['/bosses', '/raids']) {
+      await page.goto(path);
+      const pictures = main(page).locator('.ig-boss');
+      await expect(pictures.first()).toBeVisible();
+      const boxes = await pictures.evaluateAll((all) =>
+        all.map((each) => {
+          const box = each.getBoundingClientRect();
+          return `${Math.round(box.width)}x${Math.round(box.height)}`;
+        }),
+      );
+      expect(boxes.length, path).toBeGreaterThan(2);
+      expect([...new Set(boxes)], path).toHaveLength(1);
+    }
+  });
+}

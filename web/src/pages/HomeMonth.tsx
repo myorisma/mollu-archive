@@ -6,7 +6,8 @@ import { useFace } from '../components/StudentFace';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
 import { ServerTag, Tag, type TagTone } from '../components/Tag';
 import { homeBirthdays, mainStoryLines } from '../forecast';
-import { KIND_LABEL, KIND_TAG, NEWS, NEWS_PATH, NEWS_TITLE, newsDay, newsLine } from '../news';
+import { KIND_LABEL, KIND_TAG, NEWS, NEWS_PATH, NEWS_TITLE, newsLine } from '../news';
+import { dateText } from '../tactic/format';
 import { type NoteRow, noteBody, type UpdateNewsItem } from '../updateNote';
 import { HomePanel } from './HomeOngoing';
 
@@ -60,12 +61,6 @@ export const UPDATE_SERVERS = [
   { key: 'jp', label: '일본', board: 'https://bluearchive.jp/news/newsJump', lang: 'ja' },
 ] as const;
 
-/** "M월 D일" of a `YYYY-MM-DD` day, read from the text itself. */
-function monthDay(date: string): string {
-  const [, month, day] = date.split('-').map(Number);
-  return `${month}월 ${day}일`;
-}
-
 /** The server tag (design 69, size s). */
 function ServerName({ server }: { server: 'kr' | 'jp' }) {
   return (
@@ -78,7 +73,7 @@ function ServerName({ server }: { server: 'kr' | 'jp' }) {
 /**
  * 업데이트 소식 (design 71.5, home update news plan 3.4): one block per server, 한국 then 일본: the
  * server tag and "공식 공지 게시판" to its official board, then up to three official notices, newest
- * first, each the date and the title as it is (one line, cut with "…", the whole title in `title`
+ * first, each the date and the title as it is (two lines at most, then "…", the whole title in `title`
  * and the link's name), opening in a new tab. A server with none keeps its head and says so.
  * A Korean notice with schedule items under its address also opens into them (71.6), closed at
  * first (user 2026-12-23: "드롭다운 기본으로 모두 닫아놔").
@@ -118,7 +113,7 @@ export function HomeUpdates({ news, now }: { news: Home['updateNews']; now: Date
                       </li>
                     ) : (
                       <li key={notice.sourceUrl}>
-                        <time dateTime={notice.noticeDate}>{monthDay(notice.noticeDate)}</time>
+                        <time dateTime={notice.noticeDate}>{dateText(notice.noticeDate)}</time>
                         <a
                           href={notice.sourceUrl}
                           target="_blank"
@@ -157,7 +152,7 @@ function UpdateNote({ notice, now }: { notice: UpdateNewsItem; now: Date }) {
   return (
     <div className="home-note">
       <div className="home-note-head">
-        <time dateTime={notice.noticeDate}>{monthDay(notice.noticeDate)}</time>
+        <time dateTime={notice.noticeDate}>{dateText(notice.noticeDate)}</time>
         <a
           className="home-note-title"
           href={notice.sourceUrl}
@@ -285,7 +280,7 @@ function chapterKeyArt(url: string | null | undefined): string | undefined {
 }
 
 /**
- * 메인 스토리 (design 71.4, spec 11.1): "전체 보기 ›" to the 메인 스토리 page at the top right, then
+ * 메인 스토리 (design 71.4, spec 11.1): no "전체 보기 ›" while /stories/main is 준비 중; then
  * one row per server, 한국 first: its picture, the server tag, the name, the chapter title in quotes,
  * the Japanese original and the date. One row with both tags and the Korean picture when both are
  * the same chapter. The picture is the row's `pictureUrl` when it is chapter key art
@@ -300,12 +295,7 @@ export function HomeMainStory({ story, now }: { story: Home['mainStory']; now: D
   const reserveTitle = lines.some((line) => line.title);
   const reserveOriginal = lines.some((line) => line.original);
   return (
-    <HomePanel
-      id="home-story"
-      title="메인 스토리"
-      note={<Link to="/stories/main">전체 보기 ›</Link>}
-      className="home-story"
-    >
+    <HomePanel id="home-story" title="메인 스토리" className="home-story">
       <ul className="home-story-rows">
         {lines.map((line) => {
           const servers: ('kr' | 'jp')[] =
@@ -529,7 +519,7 @@ export function HomeNews() {
           const line = newsLine(entry);
           return (
             <li key={entry.id}>
-              <time dateTime={entry.date}>{newsDay(entry.date)}</time>
+              <time dateTime={entry.date}>{dateText(entry.date)}</time>
               <Tag look="soft" size="s" {...KIND_TAG[entry.kind]}>
                 {KIND_LABEL[entry.kind]}
               </Tag>

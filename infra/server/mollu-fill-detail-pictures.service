@@ -1,9 +1,14 @@
-# Managed by infra/server/install.sh. Records the student detail pictures (Step 12 plan A8,
-# detail_pictures): school emblems (ui/school/), weapon pictures (students/weapon/), skill icons
+# Managed by infra/server/install.sh. Records the pictures of detail_pictures: the student detail's
+# (Step 12 plan A8) school emblems (ui/school/), weapon pictures (students/weapon/), skill icons
 # (students/skill-icon/), equipment icons (items/equipment/), 애용품 pictures (items/gear/) and gift
-# icons (items/gift/). It downloads nothing: a person uploads the files from a local folder first
-# (mollu detail-pictures <kind> <folder> s3://<bucket>/, the private operations guide), and this unit
-# lists each prefix in the asset bucket, checks each object and writes its row. It needs no other row,
+# icons (items/gift/); the boss page's reward pictures (items/reward/item/, items/reward/equipment/,
+# items/reward/currency/, items/reward/furniture/) and rank grade pictures (ui/raid-grade/); the
+# boss skill icons (bosses/skill-icon/); the event stage enemy pictures (enemies/icon/); and the
+# official pickup pictures of the recruitment record (recruitment/pickup/, PNG or JPEG). It
+# downloads nothing: a person uploads the files from a local folder first (mollu detail-pictures
+# <kind> <folder> s3://<bucket>/, the enemy pictures mollu enemy-pictures <folder> s3://<bucket>/, the
+# pickup pictures mollu pickup-pictures <folder> s3://<bucket>/; the private operations guide), and this unit lists each prefix in the asset bucket, checks each object
+# and writes its row. It needs no other row,
 # so it may run before or after mollu-import. Not enabled and no timer: a person starts it after the
 # upload.
 #
@@ -37,7 +42,9 @@ LogsDirectory=mollu-copy
 LogsDirectoryMode=0750
 Environment=LOGGING_FILE_NAME=/var/log/mollu-copy/detail-pictures.log
 ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/mollu/current.jar fill-detail-pictures
-# Eleven lists and one read per picture (about 1,200 at most) of the bucket.
+# Fourteen lists and one read per picture of the bucket: 1,325 pinned pictures, so about 1,400 reads at
+# most. The 325 enemy pictures are about 33 MB and the 171 pickup pictures about 155 MB (at most 2 MB
+# each, one in memory at a time); a few minutes, far inside 15 minutes.
 TimeoutStartSec=15min
 NoNewPrivileges=yes
 PrivateTmp=yes

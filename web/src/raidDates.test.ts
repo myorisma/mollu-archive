@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RaidRow } from './raids';
-import { newestFirst, raidRows, seasonDates, spanText } from './raids';
+import { newestFirst, raidRows, seasonDates } from './raids';
 import { boss, forecastItem, run, season } from './testing/raidFixtures';
 
 // Each season row's Japan and Korean dates (direction.md 88.6): the Korean run is 예정 when it is
@@ -135,17 +135,5 @@ describe('newestFirst', () => {
       [forecastItem('forecast', '2027-01-20T02:00:00Z', { jpStart: '2026-10-01T02:00:00Z' })],
     );
     expect(newestFirst(rows).map((row) => row.season.id)).toEqual([2, 4, 3, 1]);
-  });
-});
-
-describe('spanText with the full year (the boss page, 88.6)', () => {
-  it("writes the start's year always, the end's only when it crosses a year", () => {
-    expect(spanText(at('2026-09-01T02:00:00Z'), at('2026-09-07T02:00:00Z'), NOW, true)).toBe(
-      '2026.09.01 ~ 09.07',
-    );
-    expect(spanText(at('2026-12-30T02:00:00Z'), at('2027-01-05T02:00:00Z'), NOW, true)).toBe(
-      '2026.12.30 ~ 2027.01.05',
-    );
-    expect(spanText(at('2026-12-15T02:00:00Z'), null, NOW, true)).toBe('2026.12.15 ~');
   });
 });

@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
+import mollu.archive.assets.EventPictureHashes
 import mollu.archive.assets.EventPictureKind
 import mollu.archive.basedata.BaseDataCode
 import mollu.archive.basedata.EVENT_STAGES_SCOPE
@@ -120,6 +121,8 @@ data class EventItemResponse(
     val bannerUrl: String?,
     val enterUrl: String?,
     val keyArtUrl: String?,
+    /** With [keyArtUrl]: the point kept in view when the list card frames it (90.1), 0–100 from the top. */
+    val keyArtFocusY: Int?,
 )
 
 data class EventListResponse(
@@ -490,6 +493,7 @@ class EventService(
 
         fun item(runs: List<GameEventsRecord>): EventItemResponse {
             val id = runs.first().eventId!!
+            val keyArtUrl = url(id, EventPictureKind.KEY_ART)
             return EventItemResponse(
                 eventId = id,
                 name = runs.firstNotNullOfOrNull { it.name },
@@ -503,7 +507,8 @@ class EventService(
                     },
                 bannerUrl = url(id, EventPictureKind.BANNER),
                 enterUrl = url(id, EventPictureKind.ENTER),
-                keyArtUrl = url(id, EventPictureKind.KEY_ART),
+                keyArtUrl = keyArtUrl,
+                keyArtFocusY = keyArtUrl?.let { EventPictureHashes.KEY_ART[id]?.focusY ?: 100 },
             )
         }
     }

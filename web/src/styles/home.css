@@ -679,49 +679,6 @@
   outline-offset: 2px;
 }
 
-/* The square art on the home (62.5): the 미래시 sizes it by its card-column container, which the
-   home has not. The art is over the scrim, so it keeps its colours, and faint under the words. */
-.home-slot .future-card.is-square-art {
-  --sq-h: var(--card-h);
-  --sq-tx: 82%;
-}
-
-.home-slot .future-card.is-square-art .ig-boss {
-  --sq-s: calc(1.05 * var(--sq-k, 1) * var(--sq-h));
-}
-
-.home-slot .future-card.is-square-art .ig-scrim {
-  background: linear-gradient(
-    to right,
-    rgb(13 35 66 / 0.86) 0,
-    rgb(13 35 66 / 0.78) 11rem,
-    rgb(13 35 66 / 0.1) 16rem
-  );
-  mask-image: none;
-}
-
-.home-slot .future-card.is-square-art .ig-art {
-  z-index: 1;
-  mask-image: linear-gradient(to right, rgb(0 0 0 / 0.2) 10.5rem, #000 12rem);
-}
-
-/* On a 320px phone the words take the strip's whole width: the art is smaller, at the strip's foot
-   right of line 2, where it can be in full colour. */
-@media (width < 22rem) {
-  .home-slot .future-card.is-square-art {
-    --sq-h: 4.25rem;
-  }
-
-  .home-slot .future-card.is-square-art .ig-boss {
-    top: auto;
-    bottom: 0;
-  }
-
-  .home-slot .future-card.is-square-art .ig-art {
-    mask-image: linear-gradient(to right, rgb(0 0 0 / 0.2) 6.5rem, #000 8rem);
-  }
-}
-
 /* The boss face on the home cards (62.5): the art box is the whole strip and the face point sits at
    75% of its width, held so that the right edge is never empty. The picture may start inside the
    strip: its left edge fades into the lobby background. */
@@ -962,7 +919,7 @@
 
 .home-updates-lines > li {
   display: grid;
-  grid-template-columns: 4.5em minmax(0, 1fr);
+  grid-template-columns: 5.25em minmax(0, 1fr);
   gap: var(--space-2);
   align-items: center;
   border-top: 1px solid var(--line);
@@ -977,7 +934,8 @@
 
 /* The link is its words (and icon) only, not the row (user 2026-12-23: "아웃링크 마우스 반응이되는
    영역은 폰트만"). */
-.home-updates-lines > li > a {
+.home-updates-lines > li > a,
+.home-note-title {
   display: flex;
   justify-self: start;
   align-items: center;
@@ -986,13 +944,19 @@
   max-width: 100%;
   font-size: var(--size-xs);
   font-weight: 700;
-  line-height: 2.75rem;
+  min-height: 2.75rem;
+  line-height: 1.25rem;
 }
 
+/* A sentence: two lines, then "…" (rules §6); the whole title is the link's `title`. */
 .home-updates-title {
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: break-word;
 }
 
 .home-updates-lines > li > a svg {
@@ -1015,7 +979,7 @@
 
 .home-note-head {
   display: grid;
-  grid-template-columns: 4.5em minmax(0, 1fr) auto;
+  grid-template-columns: 5.25em minmax(0, 1fr) auto;
   gap: var(--space-2);
   align-items: center;
   min-height: 44px;
@@ -1051,18 +1015,6 @@
   font-size: var(--size-xs);
   font-weight: 500;
   white-space: nowrap;
-}
-
-.home-note-title {
-  display: flex;
-  justify-self: start;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  max-width: 100%;
-  font-size: var(--size-xs);
-  font-weight: 700;
-  line-height: 2.75rem;
 }
 
 .home-note-title svg {
@@ -1236,7 +1188,7 @@
   background: var(--mist);
 }
 
-/* 몰루 아카이브 소식 (50.5): one line an entry, the date in 4.5em, the kind tag, then the link,
+/* 몰루 아카이브 소식 (50.5): one line an entry, the date in 5.25em (102), the kind tag, then the link,
    cut with "…" (the whole in its title), never wrapped. Each line is a 44px press row. */
 .home-news-lines {
   margin: 0;
@@ -1246,7 +1198,7 @@
 
 .home-news-lines li {
   display: grid;
-  grid-template-columns: 4.5em auto minmax(0, 1fr);
+  grid-template-columns: 5.25em auto minmax(0, 1fr);
   gap: var(--space-2);
   align-items: center;
 }

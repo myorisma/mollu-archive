@@ -90,7 +90,7 @@ test('a guest sees each card whole, the 로그인 line, and no checkbox', async 
   const first = cards(page).first();
   await expect(first.getByRole('img', { name: '쿠폰 안내 그림' })).toBeVisible();
   await expect(first.getByRole('button', { name: '쿠폰 코드 복사' })).toBeVisible();
-  await expect(first.locator('.cp-until')).toHaveText('12월 31일 23:59까지 · 3일 남음');
+  await expect(first.locator('.cp-until')).toHaveText('2026.12.31 23:59까지 · 3일 남음');
   await expect(first.getByRole('link', { name: '공지 보기 (새 탭)' })).toHaveAttribute(
     'target',
     '_blank',

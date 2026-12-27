@@ -1,10 +1,21 @@
-import { useEffect, useId, useState } from 'react';
-import { type EventStageDetail, fetchEventStage, type StageReward, type StageRun } from '../api';
+import { type CSSProperties, type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import {
+  type EventCurrency,
+  type EventStageDetail,
+  fetchEventStage,
+  type StageReward,
+  type StageRun,
+} from '../api';
 import { useGameButton } from '../components/GameButton';
 import { TerrainIcon, useIcons } from '../components/GameIcons';
+import { useLoginPopup } from '../components/LoginPopup';
+import { usePicture } from '../components/StudentFace';
 import { Tag } from '../components/Tag';
+import { type BonusRates, bonusAdded, isBonusReward } from '../eventBonus';
 import {
+  bonusLabel,
   chanceText,
+  currencyTitle,
   type EventStage,
   rewardAmount,
   stageEnemies,
@@ -24,8 +35,8 @@ import { StageArmors } from './EventPageBlocks';
 import { TypeBadge } from './StudentDetailPage';
 
 // The details of one chosen stage (direction.md 90.9; spec 7 "Stage details"). The stage details
-// carry no names or pictures of rewards and enemies yet, so every tile is the text fallback of
-// rules §13: a reward's kind word, an enemy's place in the list.
+// carry no enemy names yet: an enemy tile without a picture shows its place in the list (rules §13).
+// A reward tile shows its picture, else its name's first letter, else its kind word.
 
 export type StageAnswer =
   | { stageId: number; status: 'loading' }
@@ -67,6 +78,25 @@ export type StageDetailState = {
   setOpen: (open: StageOpen) => void;
   allEnemies: boolean;
   showAllEnemies: () => void;
+  bonusOn: boolean;
+  setBonusOn: (on: boolean) => void;
+  /** The check was pressed while it could not work: its reason shows. */
+  bonusAsked: boolean;
+  askBonus: () => void;
+};
+
+/**
+ * What 「이벤트 보너스 적용」 works with (spec 7; 90.9): the page's currencies, how the member's 내
+ * 학생 read went, and the rates once it is ready; [retry] reads 내 학생 again.
+ */
+export type StageBonus = {
+  currencies: readonly EventCurrency[];
+  mine: 'ready' | 'loading' | 'failed';
+  rates: BonusRates | null;
+  guest: boolean;
+  /** No run has started in Korea yet: the list is the forecast one (「예상」). */
+  forecast: boolean;
+  retry: () => void;
 };
 
 const ENEMIES_FIRST = 12;
@@ -80,12 +110,14 @@ export function StageDetails({
   answer,
   run,
   state,
+  bonus,
   onRetry,
 }: {
   stage: EventStage;
   answer: StageAnswer | null;
   run: 'first' | 'rerun';
   state: StageDetailState;
+  bonus: StageBonus | null;
   onRetry: () => void;
 }) {
   const id = useId();
@@ -118,16 +150,27 @@ export function StageDetails({
             answer.detail.runs.find((each) => each.runType === run) ?? answer.detail.runs[0] ?? null
           }
           state={state}
+          bonus={bonus}
         />
       )}
     </section>
   );
 }
 
-function RunDetails({ run, state }: { run: StageRun | null; state: StageDetailState }) {
+function RunDetails({
+  run,
+  state,
+  bonus,
+}: {
+  run: StageRun | null;
+  state: StageDetailState;
+  bonus: StageBonus | null;
+}) {
   const id = useId();
   const more = useGameButton('sub', { small: true });
   const icons = useIcons();
+  const openLogin = useLoginPopup();
+  const bonusBox = useRef<HTMLInputElement>(null);
   // A panel opens after the whole list: bring it into view when the press left it below (90.9).
   useEffect(() => {
     if (state.open) document.getElementById(`${id}-pop`)?.scrollIntoView?.({ block: 'nearest' });
@@ -143,6 +186,12 @@ function RunDetails({ run, state }: { run: StageRun | null; state: StageDetailSt
   const openReward = state.open?.kind === 'reward' ? run.rewards[state.open.index] : undefined;
   const openEnemy = state.open?.kind === 'enemy' ? enemies[state.open.index] : undefined;
   const rewardHead = openReward && rewardLine(openReward);
+  const currencyIds = new Set(bonus?.currencies.map((currency) => currency.itemId));
+  const hasCheck =
+    bonus !== null && run.rewards.some((reward) => isBonusReward(reward, currencyIds));
+  const rates = bonus?.rates ?? null;
+  // aria-disabled does not stop a native box: while 내 학생 is not ready the press only asks why.
+  const bonusOn = state.bonusOn && rates !== null;
   return (
     <>
       {/* Under the h4 only the enemies' armour (docs 726); level, terrain and the goal are below. */}
@@ -165,7 +214,7 @@ function RunDetails({ run, state }: { run: StageRun | null; state: StageDetailSt
         </div>
         <div>
           <dt>입장 비용</dt>
-          <dd>{entryCost(run.entryCost)}</dd>
+          <dd className="ev-cost">{entryCost(run.entryCost)}</dd>
         </div>
       </dl>
       {/* A map stage has no ★ part and no empty heading (plan 8.3); its 도전과제 keeps its line. */}
@@ -186,9 +235,82 @@ function RunDetails({ run, state }: { run: StageRun | null; state: StageDetailSt
           {goal}
         </p>
       )}
-      <h5 className="ev-detail-part">
-        보상 <span className="ev-count">{run.rewards.length}개</span>
-      </h5>
+      <div className="ev-reward-head">
+        <h5 className="ev-detail-part">
+          보상 <span className="ev-count">{run.rewards.length}개</span>
+        </h5>
+        {hasCheck && (
+          <label className="check">
+            <input
+              ref={bonusBox}
+              type="checkbox"
+              checked={bonusOn}
+              aria-disabled={rates === null || undefined}
+              aria-describedby={rates === null && state.bonusAsked ? `${id}-why` : undefined}
+              onChange={(event) =>
+                rates === null ? state.askBonus() : state.setBonusOn(event.target.checked)
+              }
+            />
+            이벤트 보너스 적용
+          </label>
+        )}
+      </div>
+      {/* The status line waits on the page, empty, so a screen reader reads the reason it gets. */}
+      {bonus && hasCheck && bonus.mine !== 'ready' && (
+        <div className="ev-bonus-why">
+          <p id={`${id}-why`} role="status">
+            {!state.bonusAsked
+              ? null
+              : bonus.mine === 'loading'
+                ? '내 학생을 불러오는 중이에요'
+                : '내 학생을 불러오지 못했어요'}
+          </p>
+          {state.bonusAsked && bonus.mine === 'failed' && (
+            <button
+              type="button"
+              className="text-action"
+              onClick={() => {
+                // 다시 불러오기 removes itself: the focus waits on the check box.
+                bonusBox.current?.focus();
+                bonus.retry();
+              }}
+            >
+              다시 불러오기
+            </button>
+          )}
+        </div>
+      )}
+      {bonus && rates && hasCheck && bonusOn && (
+        <>
+          <p className="ev-rates">
+            <span className="ev-rates-basis">
+              {bonus.forecast && (
+                <Tag tone="muted" look="soft" size="s">
+                  예상
+                </Tag>
+              )}
+              <Tag tone="muted" look="soft" size="s">
+                {rates.basis === 'party' ? '균형 파티 기준' : '최대 배율 기준'}
+              </Tag>
+            </span>
+            {bonus.currencies.map((currency) => (
+              <span key={currency.itemId} className="ev-rate" title={currencyTitle(currency)}>
+                <span className="ev-rate-name">{currencyTitle(currency)}</span>{' '}
+                <span className="ev-rate-value">
+                  {bonusLabel(rates.rates.get(currency.itemId) ?? 0)}
+                </span>
+              </span>
+            ))}
+          </p>
+          {bonus.guest && (
+            <p className="ev-bonus-login">
+              <button type="button" className="text-action" onClick={() => openLogin()}>
+                로그인하면 내 균형 파티로 계산해요
+              </button>
+            </p>
+          )}
+        </>
+      )}
       {run.rewards.length === 0 ? (
         <p className="ev-detail-none">보상 정보가 없어요.</p>
       ) : (
@@ -215,9 +337,10 @@ function RunDetails({ run, state }: { run: StageRun | null; state: StageDetailSt
                   <RewardTags reward={reward} />
                 </button>
               ) : (
-                <span className="ev-reward" title={REWARD_KIND_LABELS[reward.kind]}>
-                  <span className="ev-tile">{REWARD_KIND_LABELS[reward.kind]}</span>
+                <span className="ev-reward" title={rewardTitle(reward)}>
+                  <RewardFace kind={reward.kind} name={reward.name} url={reward.imageUrl} />
                   <span className="ev-amount">{rewardAmount(reward)}</span>
+                  <BonusPlus added={rates && bonusOn ? bonusAdded(reward, rates.rates) : 0} />
                   {reward.chanceBp != null && (
                     <span className="ev-chance">{chanceText(reward.chanceBp)}</span>
                   )}
@@ -237,11 +360,12 @@ function RunDetails({ run, state }: { run: StageRun | null; state: StageDetailSt
             <ul className="ev-tiles is-small">
               {openReward.groupItems.map((item, index) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: a group's items keep their order
-                <li key={index} className="ev-reward" title={REWARD_KIND_LABELS[item.kind]}>
-                  <span className="ev-tile">{REWARD_KIND_LABELS[item.kind]}</span>
+                <li key={index} className="ev-reward" title={rewardTitle(item)}>
+                  <RewardFace kind={item.kind} name={item.name} url={item.imageUrl} nameShown />
                   <span className="ev-amount">
                     {rewardAmount({ amount: item.amountMin, ...item })}
                   </span>
+                  {item.name && <span className="ev-reward-name">{item.name}</span>}
                   {item.chanceBp != null && (
                     <span className="ev-chance">{chanceText(item.chanceBp)}</span>
                   )}
@@ -267,9 +391,7 @@ function RunDetails({ run, state }: { run: StageRun | null; state: StageDetailSt
                 aria-controls={`${id}-pop`}
                 onClick={() => press('enemy', index)}
               >
-                <span className="ev-tile" aria-hidden="true">
-                  {index + 1}
-                </span>
+                <EnemyTile url={enemy.iconUrl} place={index + 1} />
                 <span className="ev-enemy-line">Lv.{enemy.level}</span>{' '}
                 <span className="ev-enemy-line">적 {index + 1}</span>
               </button>
@@ -345,6 +467,64 @@ function RunDetails({ run, state }: { run: StageRun | null; state: StageDetailSt
 
 const STAT = new Intl.NumberFormat('ko-KR');
 
+/** 「+9」 under a reward's amount while the check is on (90.9); an added 0 is not drawn. */
+function BonusPlus({ added }: { added: number }) {
+  if (added === 0) return null;
+  return (
+    <span className="ev-plus">
+      <span className="visually-hidden">보너스 </span>+{STAT.format(added)}
+    </span>
+  );
+}
+
+/** A 56px tile (90.9): [src] whole, or [text] in the same box when there is none or it fails. */
+function Tile({ src, text }: { src: string | null; text: ReactNode }) {
+  const picture = src
+    ? ({ '--tile-picture': `url(${JSON.stringify(src)})` } as CSSProperties)
+    : undefined;
+  return (
+    <span className={src ? 'ev-tile has-picture' : 'ev-tile'} style={picture} aria-hidden="true">
+      {src ? null : text}
+    </span>
+  );
+}
+
+/** An enemy's tile (90.9): its picture, or its place in the list when it has none or it fails. */
+function EnemyTile({ url, place }: { url: string | null | undefined; place: number }) {
+  return <Tile src={usePicture(url)} text={place} />;
+}
+
+/** A reward's name, else its kind word (90.9). */
+function rewardTitle(reward: { kind: StageReward['kind']; name?: string | null }) {
+  return reward.name ?? REWARD_KIND_LABELS[reward.kind];
+}
+
+/**
+ * A reward's tile (90.9): its picture, else its name's first letter, else its kind word. The name
+ * (or the kind word under a picture) is read as hidden text; with [nameShown] the caller shows the name.
+ */
+function RewardFace({
+  kind,
+  name,
+  url,
+  nameShown = false,
+}: {
+  kind: StageReward['kind'];
+  name: string | null | undefined;
+  url: string | null | undefined;
+  nameShown?: boolean;
+}) {
+  const src = usePicture(url);
+  const word = REWARD_KIND_LABELS[kind];
+  if (!src && !name) return <span className="ev-tile">{word}</span>;
+  return (
+    <>
+      <Tile src={src} text={name ? Array.from(name)[0] : word} />
+      {!(name && nameShown) && <span className="visually-hidden">{name ?? word}</span>}
+    </>
+  );
+}
+
 /** 「초회」 on a first clear reward (90.9); 「★3」 on a three-star one (AI pick), read in words. */
 function RewardTags({ reward }: { reward: StageReward }) {
   if (reward.rewardType === 'first_clear')
@@ -363,7 +543,7 @@ function RewardTags({ reward }: { reward: StageReward }) {
   return null;
 }
 
-/** 입장 비용 (90.9): AP (currency 5, spec 7) by its word, another cost by its kind; none 「—」. */
+/** 입장 비용 (90.9): AP (currency 5, spec 7) by its word, another cost by its name or kind; none 「—」. */
 function entryCost(cost: StageRun['entryCost']) {
   if (!cost)
     return (
@@ -374,7 +554,15 @@ function entryCost(cost: StageRun['entryCost']) {
     );
   const amount = STAT.format(cost.amount);
   if (cost.kind === 'currency' && cost.itemId === 5) return `AP ${amount}`;
-  return `${REWARD_KIND_LABELS[cost.kind]} ${amount}개`;
+  const name = cost.name ?? REWARD_KIND_LABELS[cost.kind];
+  return (
+    <>
+      <span className="ev-cost-name" title={name}>
+        {name}
+      </span>{' '}
+      {amount}개
+    </>
+  );
 }
 
 /** A random reward's own amount when it is not 1, and its chance when known, at its panel's top. */

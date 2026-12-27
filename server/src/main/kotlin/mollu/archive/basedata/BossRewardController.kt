@@ -2,13 +2,10 @@ package mollu.archive.basedata
 
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
-import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
 import mollu.archive.assets.DetailPictureKind
 import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.BOSS_TROPHIES
-import mollu.archive.jooq.tables.references.DETAIL_PICTURES
-import mollu.archive.jooq.tables.references.REWARD_ITEMS
 import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.SEASON_SCORE_REWARDS
 import org.jooq.DSLContext
@@ -152,10 +149,12 @@ class BossRewardController(
         val wanted =
             rank.flatMap { table -> table.grades.flatMap { grade -> grade.rewards.map { it.kind to it.id } } } +
                 scores.map { code<RewardKind>(it.value5()) to it.value6()!! }
-        val names = if (BaseDataTables(dsl).rewardsHidden()) emptyMap() else names(wanted)
+        val names = rewardNames(dsl, wanted)
         val pictures =
-            pictureUrls(
-                wanted.map { (kind, id) -> PICTURE_KINDS.getValue(kind).value to id.toString() } +
+            detailPictureUrls(
+                dsl,
+                assets,
+                wanted.map { (kind, id) -> REWARD_PICTURE_KINDS.getValue(kind).value to id.toString() } +
                     trophies.map { DetailPictureKind.REWARD_FURNITURE.value to it.third.toString() } +
                     RaidGrade.entries.map { DetailPictureKind.RAID_GRADE.value to it.code },
             )
@@ -170,7 +169,7 @@ class BossRewardController(
             id,
             amount,
             names[kind to id],
-            pictures[PICTURE_KINDS.getValue(kind).value to id.toString()],
+            pictures[REWARD_PICTURE_KINDS.getValue(kind).value to id.toString()],
             expires,
         )
 
@@ -212,46 +211,5 @@ class BossRewardController(
                         )
                     },
         )
-    }
-
-    private fun names(wanted: List<Pair<RewardKind, Int>>): Map<Pair<RewardKind, Int>, String> {
-        if (wanted.isEmpty()) return emptyMap()
-        val t = REWARD_ITEMS
-        return dsl
-            .select(t.KIND, t.ITEM_ID, t.NAME)
-            .from(t)
-            .where(DSL.row(t.KIND, t.ITEM_ID).`in`(wanted.distinct().map { DSL.row(it.first.code, it.second) }))
-            .fetch()
-            .associate { (code<RewardKind>(it.value1()) to it.value2()!!) to it.value3()!! }
-    }
-
-    /** The shown URL of each wanted (picture kind, code) that has one, as the student detail's pictures. */
-    private fun pictureUrls(wanted: List<Pair<String, String>>): Map<Pair<String, String>, String> {
-        val p = DETAIL_PICTURES
-        val rows =
-            dsl
-                .select(p.KIND, p.CODE, p.STORAGE_KEY)
-                .from(p)
-                .where(
-                    DSL.row(p.KIND, p.CODE).`in`(wanted.distinct().map { DSL.row(it.first, it.second) }),
-                    p.TAKEN_DOWN.isFalse,
-                    p.STORAGE_KEY.isNotNull,
-                ).fetch()
-        val kinds = PICTURE_KINDS.values + DetailPictureKind.RAID_GRADE
-        val takenDown = AssetTakedown.takenDownOf(dsl, kinds.map { it.prefix })
-        val hidden = kinds.filter { it.prefix in takenDown }.map { it.value }
-        return rows
-            .filter { it.value1() !in hidden }
-            .associate { (it.value1()!! to it.value2()!!) to assets.urlOf(it.value3())!! }
-    }
-
-    companion object {
-        private val PICTURE_KINDS =
-            mapOf(
-                RewardKind.ITEM to DetailPictureKind.REWARD_ITEM,
-                RewardKind.EQUIPMENT to DetailPictureKind.REWARD_EQUIPMENT,
-                RewardKind.CURRENCY to DetailPictureKind.REWARD_CURRENCY,
-                RewardKind.FURNITURE to DetailPictureKind.REWARD_FURNITURE,
-            )
     }
 }

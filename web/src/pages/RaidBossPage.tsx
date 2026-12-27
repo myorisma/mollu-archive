@@ -5,6 +5,7 @@ import { difficultyOptions, skillsFor, skillText } from '../bossStats';
 import { TerrainIcon, useIcons } from '../components/GameIcons';
 import { KindWord } from '../components/KindWord';
 import { Toggles } from '../components/list/FilterPanel';
+import { BossRewards } from '../components/raids/BossRewards';
 import { BossSeasons } from '../components/raids/BossSeasons';
 import { BossStats, DifficultyWord } from '../components/raids/BossStats';
 import { DifficultyPicker } from '../components/raids/DifficultyPicker';
@@ -29,8 +30,8 @@ import { TypeBadge } from './StudentDetailPage';
 
 /**
  * `/raids/{bossKey}`, one boss of 시즌·보스 정보 (spec 7, direction.md 88.3, 88.6; beta): the title
- * row, the head card, the facts, the boss skills (spec 11.1 "Exception: boss skill text") and the
- * boss's seasons. No profile or rules text (spec 11.1). An unknown key stays at its address with
+ * row, the head card, the facts, the boss skills (spec 11.1 "Exception: boss skill text"), the
+ * boss's seasons and its 순위 보상 and 점수 보상 (88.8 to 88.10). No profile or rules text (spec 11.1). An unknown key stays at its address with
  * "없는 보스입니다.".
  */
 export function RaidBossPage({ bossKey }: { bossKey: string }) {
@@ -124,12 +125,13 @@ function BossView({
   const terrain = boss.terrains[0] ?? 'street';
   const pictures = bossPictures(boss, 'normal', terrain);
   const both = boss.supportsTotalAssault && boss.supportsGrandAssault;
-  const seasons = raidRows(
+  const rows = raidRows(
     data.seasons.filter((season) => season.bossKey === boss.key),
     data.bosses,
     now,
     data.forecast,
-  ).filter((row) => content === null || row.season.content === content);
+  );
+  const seasons = rows.filter((row) => content === null || row.season.content === content);
   const contents = (Object.keys(CONTENT_LABELS) as RaidContent[]).filter((each) =>
     each === 'total_assault' ? boss.supportsTotalAssault : boss.supportsGrandAssault,
   );
@@ -279,11 +281,12 @@ function BossView({
               </div>
             )}
             {seasons.length > 0 ? (
-              <BossSeasons key={content ?? ''} rows={seasons} now={now} />
+              <BossSeasons key={content ?? ''} rows={seasons} />
             ) : (
               <p className="raid-muted">이 보스의 한국 시즌이 아직 없습니다.</p>
             )}
           </section>
+          <BossRewards boss={boss} rows={rows} />
         </div>
       </div>
     </div>

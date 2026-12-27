@@ -1,5 +1,6 @@
 package mollu.archive.assets
 
+import mollu.archive.basedata.images.ImageFormat
 import org.springframework.util.unit.DataSize
 import java.nio.file.Path
 import kotlin.system.exitProcess
@@ -60,6 +61,18 @@ enum class DetailPictureKind(
 
     /** A 보스 스킬 icon by the skill's `Icon` in lower case (V84). */
     BOSS_SKILL("boss_skill", AssetPrefixes.BOSS_SKILL_ICON, "Boss skill icon", Regex("[a-z0-9_]{1,100}")),
+
+    /**
+     * An event stage enemy's picture by its `Icon` in lower case (V85), some with a hyphen. Uploaded by
+     * [EnemyPictureUpload], which keeps SchaleDB's spelling for the file name; filled here.
+     */
+    ENEMY("enemy", AssetPrefixes.ENEMY_ICON, "Enemy picture", Regex("[a-z0-9_-]{1,100}")),
+
+    /**
+     * A banner's official pickup picture by `<notice number>-<first pickup student ID>` (V86; spec 11.1
+     * "Pickup pictures on 내 모집 기록"), PNG or JPEG as posted. Uploaded by [PickupPictureUpload]; filled here.
+     */
+    PICKUP("pickup", AssetPrefixes.RECRUITMENT_PICKUP, "Pickup picture", Regex("[1-9][0-9]{0,9}-[1-9][0-9]{0,8}")),
     ;
 
     /** Every picture of this kind the code knows ([DetailPictureHashes]). */
@@ -67,18 +80,38 @@ enum class DetailPictureKind(
         get() =
             when (this) {
                 SCHOOL -> DetailPictureHashes.SCHOOL
+
                 WEAPON -> DetailPictureHashes.WEAPON
+
                 SKILL -> DetailPictureHashes.SKILL
+
                 EQUIPMENT -> DetailPictureHashes.EQUIPMENT
+
                 GEAR -> DetailPictureHashes.GEAR
+
                 GIFT -> DetailPictureHashes.GIFT
+
                 REWARD_ITEM -> RewardPictureHashes.ITEM
+
                 REWARD_EQUIPMENT -> RewardPictureHashes.EQUIPMENT
+
                 REWARD_CURRENCY -> RewardPictureHashes.CURRENCY
+
                 REWARD_FURNITURE -> RewardPictureHashes.FURNITURE
+
                 RAID_GRADE -> RewardPictureHashes.RAID_GRADE
+
                 BOSS_SKILL -> BossSkillPictureHashes.ICON
+
+                ENEMY -> EnemyPictureHashes.ICON.mapKeys { it.key.lowercase() }
+
+                PICKUP -> return PickupPictureHashes.FILE.map { (file, sha256) ->
+                    DetailPicture.ofFile(this, file, sha256)
+                }
             }.map { (code, sha256) -> DetailPicture(this, code, sha256) }
+
+    /** The largest file: the notices' pickup pictures are posted at up to about 1.8 MB, the rest 1 MB (spec 11.1). */
+    val maxBytes: DataSize get() = if (this == PICKUP) DataSize.ofMegabytes(2) else MAX_BYTES
 
     companion object {
         /** The largest picture accepted (spec 11.1: each file at most 1 MB). */
@@ -92,29 +125,44 @@ enum class DetailPictureKind(
  * One detail picture: the kind, the code as SchaleDB spells it (the row's `code`) and the SHA-256 its
  * file must have. The file is `<code>.png` at the top of the upload folder, the key
  * `<prefix><code in lower case>-<first 12 hex digits of SHA-256>.png`: keys are lower case only, so
- * two codes of one kind that differ only in case cannot both be pinned.
+ * two codes of one kind that differ only in case cannot both be pinned. A pickup picture may be a
+ * JPEG, `.jpg` in both ([format]).
  */
 data class DetailPicture(
     val kind: DetailPictureKind,
     val code: String,
     val sha256: String,
+    val format: ImageFormat = ImageFormat.PNG,
 ) {
     init {
         require(kind.code.matches(code)) { "${kind.value} code $code does not match ${kind.code}" }
     }
 
     /** The file at the top of the upload folder. */
-    val fileName: String get() = "$code.png"
+    val fileName: String get() = "$code.${format.extension}"
 
-    fun key(bytes: ByteArray): String = AssetKeys.uiIcon(kind.prefix, code.lowercase(), bytes)
+    fun key(bytes: ByteArray): String = AssetKeys.uiIcon(kind.prefix, code.lowercase(), bytes, format.extension)
 
     /** Whether [key] is a picture of exactly this kind and code, with any hash. */
-    fun isFile(key: String): Boolean = AssetKeys.isUiIconFile(kind.prefix, code.lowercase(), key)
+    fun isFile(key: String): Boolean = AssetKeys.isUiIconFile(kind.prefix, code.lowercase(), key, format.extension)
 
     override fun toString(): String = "${kind.value} $code"
 
     companion object {
-        private val KEY_NAME = Regex("^([a-z0-9_]{1,100})-[0-9a-f]{12}\\.png$")
+        private val KEY_NAME = Regex("^([a-z0-9_-]{1,100})-[0-9a-f]{12}\\.(png|jpg)$")
+
+        /** A picture pinned by its file name, `<code>.png` or `<code>.jpg`. */
+        fun ofFile(
+            kind: DetailPictureKind,
+            file: String,
+            sha256: String,
+        ): DetailPicture =
+            DetailPicture(
+                kind,
+                file.substringBeforeLast('.'),
+                sha256,
+                if (file.endsWith(".jpg")) ImageFormat.JPEG else ImageFormat.PNG,
+            )
 
         /** The lower case code a key under [kind]'s prefix carries, or null for any other key. */
         fun nameOf(
@@ -146,8 +194,18 @@ object DetailPictureUpload {
         store: AssetStore,
         out: (String) -> Unit = ::println,
         pictures: List<DetailPicture> = kind.pictures,
-    ): Int =
-        PictureUpload.run(
+    ): Int {
+        // The enemy files keep SchaleDB's spelling (EnemyInfo_….png); this upload would read them in lower case.
+        if (kind == DetailPictureKind.ENEMY) {
+            out("${kind.label} upload failed: upload the enemy pictures with mollu enemy-pictures <folder> [store]")
+            return PictureUpload.EXIT_FAILED
+        }
+        // The pickup pictures are the notices' files as posted, PNG or JPEG, with their own check.
+        if (kind == DetailPictureKind.PICKUP) {
+            out("${kind.label} upload failed: upload the pickup pictures with mollu pickup-pictures <folder> [store]")
+            return PictureUpload.EXIT_FAILED
+        }
+        return PictureUpload.run(
             "${kind.label} upload",
             kind.prefix,
             DetailPictureKind.MAX_BYTES,
@@ -157,6 +215,7 @@ object DetailPictureUpload {
             out,
             "Now run fill-detail-pictures on the server (mollu detail-pictures-fill here).",
         )
+    }
 }
 
 /**
@@ -166,11 +225,13 @@ object DetailPictureUpload {
 fun main(args: Array<String>) {
     val options = PictureUpload.options(args)
     val unknown = options.keys - setOf("kind", "source", "store", "region")
+    // enemy and pickup are not listed in the usage, but run() refuses them with a pointer to their own command.
     val kind = options["kind"]?.let { DetailPictureKind.of(it) }
     val source = options["source"]?.takeIf { it.isNotBlank() && it != "file:" }
     if (unknown.isNotEmpty() || kind == null || source == null) {
+        val kinds = DetailPictureKind.entries - DetailPictureKind.ENEMY - DetailPictureKind.PICKUP
         System.err.println(
-            "Usage: --kind=${DetailPictureKind.entries.joinToString("|") { it.value }} --source=<local folder with " +
+            "Usage: --kind=${kinds.joinToString("|") { it.value }} --source=<local folder with " +
                 "<code>.png files> [--store=file:storage/assets/|s3://<bucket>/] [--region=ap-northeast-2]",
         )
         exitProcess(PictureUpload.EXIT_FAILED)

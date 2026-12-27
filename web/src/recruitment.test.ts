@@ -38,9 +38,9 @@ type RecruitmentPeriodGems = NonNullable<RecruitmentPeriodRecords['gems']>;
 
 describe('dates', () => {
   it('writes a period and a saved day in Korean time', () => {
-    expect(periodText('2026-12-08T02:00:00Z', '2026-12-22T01:59:00Z')).toBe('12월 8일 ~ 12월 22일');
+    expect(periodText('2026-12-08T02:00:00Z', '2026-12-22T01:59:00Z')).toBe('2026.12.08 ~ 12.22');
     // 16:00 UTC is the next day in Korea.
-    expect(savedText('2026-12-15T16:00:00Z')).toBe('12월 16일 기록');
+    expect(savedText('2026-12-15T16:00:00Z')).toBe('2026.12.16 기록');
   });
 });
 

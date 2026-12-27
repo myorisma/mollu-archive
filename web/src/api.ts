@@ -89,6 +89,7 @@ export type GimmickList = components['schemas']['GimmickListResponse'];
 export type Gimmick = components['schemas']['GimmickResponse'];
 /** A boss skill of the boss page's 보스 스킬 (spec 11.1 "Exception: boss skill text"). */
 export type BossSkill = components['schemas']['BossSkillResponse'];
+export type RaidGrade = components['schemas']['TrophyResponse']['grade'];
 
 // The 미래시 (spec 7, 8 `GET /forecast`; plan section 5).
 export type Forecast = components['schemas']['ForecastResponse'];
@@ -342,6 +343,14 @@ export function fetchBossSkills(
     `/api/v1/bosses/${encodeURIComponent(bossKey)}/skills`,
     signal,
   ).then((list) => list.skills ?? null);
+}
+
+export type BossRewards = components['schemas']['BossRewardsResponse'];
+export type RewardItem = components['schemas']['RewardItemResponse'];
+
+/** A boss's 순위 보상 and 점수 보상 (spec 4.1). @throws ApiError 404 for no such boss. */
+export function fetchBossRewards(bossKey: string, signal?: AbortSignal): Promise<BossRewards> {
+  return getJson<BossRewards>(`/api/v1/bosses/${encodeURIComponent(bossKey)}/rewards`, signal);
 }
 
 export function fetchIcons(signal?: AbortSignal): Promise<Icons> {

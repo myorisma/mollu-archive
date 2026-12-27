@@ -97,6 +97,8 @@ describe('the display name reset notice', () => {
     const field = screen.getByRole('textbox', { name: '닉네임' }) as HTMLInputElement;
     expect(document.activeElement).toBe(field);
     expect(field.value).toBe('블평4821');
+    // The name selected whole, to type over.
+    expect(field.value.slice(field.selectionStart ?? 0, field.selectionEnd ?? 0)).toBe('블평4821');
   });
 
   it('while writing is suspended, says the name waits for the suspension and offers only 확인', async () => {

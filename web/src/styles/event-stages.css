@@ -14,6 +14,11 @@
   margin: 0;
 }
 
+/* 원본 | 복각: two short words make parts under the 44px press size. */
+.ev-stages-title .segments.toggle-segments > .segment {
+  min-inline-size: var(--control-hit);
+}
+
 .ev-stages-body {
   display: grid;
   gap: var(--space-5);
@@ -164,6 +169,22 @@
   margin: var(--space-3) 0 0;
 }
 
+/* A long item name in 입장 비용 ends in "…" before 「3개」, told in full by its title (90.9). */
+.ev-detail-facts > div {
+  min-width: 0;
+}
+
+.ev-detail-facts .ev-cost {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.ev-cost-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .ev-detail-facts dt,
 .ev-stats dt {
   color: var(--ink-muted);
@@ -210,8 +231,8 @@
   font-size: var(--size-xs);
 }
 
-/* Reward and enemy tiles (90.9): with no picture in the details yet, each tile is its text
-   fallback, a reward's kind word or an enemy's place in the list (rules §13). */
+/* Reward and enemy tiles (90.9): a picture, or the text fallback of rules §13 in the same box: a
+   reward's first letter of its name or its kind word, an enemy's place in the list. */
 .ev-tiles {
   display: flex;
   flex-wrap: wrap;
@@ -264,8 +285,24 @@
   white-space: nowrap;
 }
 
+/* A picture, whole in its tile on --fog (90.9); the tile keeps its size, so rows never move. */
+.ev-tile.has-picture {
+  background:
+    var(--tile-picture) center / contain no-repeat padding-box,
+    var(--fog);
+}
+
+/* A group's item: a 44px tile, and its name on one line under it, as wide as an enemy's (AI pick). */
 .ev-tiles.is-small .ev-reward {
-  width: 44px;
+  width: 72px;
+}
+
+.ev-reward-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--size-2xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ev-tiles.is-small .ev-tile {
@@ -292,6 +329,112 @@
   color: var(--ink-muted);
   font-size: var(--size-2xs);
   white-space: nowrap;
+}
+
+/* 「이벤트 보너스 적용」 (90.9): the site check at the right end of the 보상 heading. */
+.ev-reward-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--space-3);
+  margin: var(--space-2) 0 0;
+}
+
+.page .ev-reward-head .ev-detail-part {
+  margin: 0;
+}
+
+.ev-reward-head .check {
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+/* While it is on: the tags, then each currency with its rate; the line breaks only between
+   currencies, and a long name ends in "…" (its title has it whole). */
+.ev-rates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin: 0 0 var(--space-2);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.ev-rates-basis {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.ev-rate {
+  display: inline-flex;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+.ev-rate-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ev-rate-value,
+.ev-plus {
+  color: var(--link);
+}
+
+.ev-plus {
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ev-bonus-login,
+.ev-bonus-why {
+  margin: 0 0 var(--space-2);
+}
+
+.ev-bonus-why {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+  font-size: var(--size-xs);
+}
+
+.ev-bonus-why p {
+  margin: 0;
+}
+
+/* The login link's words start under the rate line; the 12px padding keeps its press area. */
+.ev-bonus-login .text-action {
+  margin-inline-start: -12px;
+}
+
+/* Before a press the status line is empty and takes no room. */
+.ev-bonus-why:has(> p:empty) {
+  margin: 0;
+}
+
+/* Forced colours give the browser's own box back (controls.css), so the dashed off edge would go:
+   while 내 학생 is not there, the whole check keeps a dashed GrayText edge instead. */
+@media (forced-colors: active) {
+  .ev-reward-head .check:has(> input[aria-disabled="true"]) {
+    padding-inline: var(--space-1);
+    border: 1px dashed GrayText;
+    border-radius: var(--radius-s);
+  }
+}
+
+/* On a phone the tags take their own line. */
+@container events (inline-size < 40rem) {
+  .ev-rates-basis {
+    flex-basis: 100%;
+  }
 }
 
 .ev-enemy-line {

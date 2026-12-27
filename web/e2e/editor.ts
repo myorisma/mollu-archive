@@ -482,6 +482,8 @@ const NAME_SELECTOR = [
   '.ev-line',
   '.ev-stage-name',
   '.ev-stage-title',
+  '.ev-reward-name',
+  '.ev-cost-name',
   '.ev-pickup-line',
   '.rr-event-name',
   '.account-name',

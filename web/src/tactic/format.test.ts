@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   clockText,
+  dateRangeText,
   dateText,
   noticeClockText,
   partyName,
@@ -80,6 +81,43 @@ describe('the tactic facts', () => {
     // 2026-11-28 15:30 UTC is already the 29th in Seoul.
     expect(dateText('2026-11-28T15:30:00Z')).toBe('2026.11.29');
     expect(dateText('2026-11-28T01:00:00Z')).toBe('2026.11.28');
+  });
+});
+
+// A year on every date (direction.md 102): one day formatter for the whole service.
+describe('dateText and dateRangeText', () => {
+  it('drops the year only when asked, for a row under a month head', () => {
+    expect(dateText('2027-01-05T19:00:00Z', false)).toBe('01.06');
+    // A `YYYY-MM-DD` day and epoch milliseconds are the same Korean day.
+    expect(dateText('2026-12-27')).toBe('2026.12.27');
+    expect(dateText(Date.parse('2026-09-15T15:00:00Z'))).toBe('2026.09.16');
+  });
+
+  it('writes the end without its year in the same year', () => {
+    expect(dateRangeText('2026-12-22T02:00:00Z', '2026-12-29T02:00:00Z')).toBe(
+      '2026.12.22 ~ 12.29',
+    );
+    expect(dateRangeText('2027-01-05T19:00:00Z', '2027-02-09T02:00:00Z', false)).toBe(
+      '01.06 ~ 02.09',
+    );
+  });
+
+  it('writes the end year when the range crosses into another year', () => {
+    expect(dateRangeText('2026-12-29T02:00:00Z', '2027-01-05T02:00:00Z')).toBe(
+      '2026.12.29 ~ 2027.01.05',
+    );
+    // 2026-12-31 15:00 UTC is already 2027 in Seoul.
+    expect(dateRangeText('2026-12-22T02:00:00Z', '2026-12-31T15:00:00Z', false)).toBe(
+      '12.22 ~ 2027.01.01',
+    );
+  });
+
+  it('writes one day for a range that starts and ends on the same Korean day', () => {
+    expect(dateRangeText('2026-12-22T02:00:00Z', '2026-12-22T14:59:00Z')).toBe('2026.12.22');
+  });
+
+  it('leaves the end open when there is none', () => {
+    expect(dateRangeText('2026-12-22T02:00:00Z', null)).toBe('2026.12.22 ~');
   });
 });
 

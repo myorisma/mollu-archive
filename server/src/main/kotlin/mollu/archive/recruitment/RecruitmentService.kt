@@ -5,7 +5,9 @@ import mollu.archive.account.AccountException
 import mollu.archive.assets.AssetPrefixes
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
+import mollu.archive.assets.DetailPictureKind
 import mollu.archive.assets.EventPictureKind
+import mollu.archive.jooq.tables.references.DETAIL_PICTURES
 import mollu.archive.jooq.tables.references.EVENT_PICTURES
 import mollu.archive.jooq.tables.references.GAME_EVENTS
 import mollu.archive.jooq.tables.references.MEMBER_STUDENTS
@@ -53,6 +55,8 @@ class RecruitmentService(
         val periodEndsAt: Instant,
         val rerun: Boolean,
         val eventId: Int?,
+        /** Its pickup picture's code, `<notice number>-<first pickup student>`; null for a source with no thread number. */
+        val pictureCode: String?,
     )
 
     /** A record as stored, with its derived columns, to write only what a recalculation changes. */
@@ -80,6 +84,7 @@ class RecruitmentService(
         private val keyArts = eventPictures(EventPictureKind.KEY_ART, banners.values.mapNotNull { it.eventId }.toSet())
         private val eventBanners =
             eventPictures(EventPictureKind.BANNER, banners.values.mapNotNull { it.eventId }.toSet())
+        private val pickupPictures = pickupPictures(banners.values.mapNotNull { it.pictureCode }.toSet())
 
         fun pickup(id: Int): RecruitmentPickup {
             val (name, key) = names.getValue(id)
@@ -107,6 +112,7 @@ class RecruitmentService(
                         )
                     },
                 pickups = b.shownPickupIds.map(::pickup),
+                pickupPictureUrl = assets.urlOf(b.pictureCode?.let(pickupPictures::get)),
                 recorded = id in records,
             )
         }
@@ -1103,6 +1109,7 @@ class RecruitmentService(
                 banner.periodEndsAt,
                 banner.rerun,
                 banner.eventId,
+                banner.pictureCode,
             )
         }
     }
@@ -1127,6 +1134,7 @@ class RecruitmentService(
                 RECRUITMENT_BANNERS.SECOND_PICKUP_STUDENT_ID,
                 RECRUITMENT_BANNERS.RERUN,
                 RECRUITMENT_BANNERS.EVENT_ID,
+                RECRUITMENT_BANNERS.SOURCE_URL,
             ).from(RECRUITMENT_BANNERS)
             .join(RECRUITMENT_PERIODS)
             .on(RECRUITMENT_PERIODS.ID.eq(RECRUITMENT_BANNERS.PERIOD_ID))
@@ -1151,6 +1159,7 @@ class RecruitmentService(
                         periodEndsAt = endsAt,
                         rerun = r.value9()!!,
                         eventId = r.value10(),
+                        pictureCode = THREAD.find(r.value11()!!)?.let { "${it.groupValues[1]}-${r.value7()}" },
                     )
             }
     }
@@ -1278,6 +1287,19 @@ class RecruitmentService(
             .associate { it.value1()!! to it.value2()!! }
     }
 
+    /** The pickup picture's storage key per code (spec 11.1), none when taken down. */
+    private fun pickupPictures(codes: Set<String>): Map<String, String> {
+        val kind = DetailPictureKind.PICKUP
+        if (codes.isEmpty() || AssetTakedown.isTakenDown(dsl, kind.prefix)) return emptyMap()
+        val p = DETAIL_PICTURES
+        return dsl
+            .select(p.CODE, p.STORAGE_KEY)
+            .from(p)
+            .where(p.KIND.eq(kind.value), p.CODE.`in`(codes), p.TAKEN_DOWN.isFalse, p.STORAGE_KEY.isNotNull)
+            .fetch()
+            .associate { it.value1()!! to it.value2()!! }
+    }
+
     private fun aliases(): Map<Int, List<String>> =
         dsl
             .select(STUDENT_ALIASES.STUDENT_ID, STUDENT_ALIASES.ALIAS)
@@ -1295,6 +1317,9 @@ class RecruitmentService(
 
     companion object {
         const val PERIODS_PER_PAGE = 10
+
+        /** The notice number in a banner's source address, the first half of its pickup picture's code. */
+        private val THREAD = Regex("[?&]thread=(\\d+)")
         const val PAGE_MAX = 100_000
 
         /** ★3 entries per record: far above any real banner, and it bounds one save. */

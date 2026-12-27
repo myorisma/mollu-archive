@@ -237,3 +237,30 @@ async function expectGapFromBanner(row: Locator, textShare: number): Promise<voi
   const bannerStart = rowBox.x + rowBox.width * textShare;
   expect(textBox.x + textBox.width).toBeLessThanOrEqual(bannerStart - 8);
 }
+
+// Filter parts write 14px (direction.md 96): the boss box's words as the 난이도 box's, empty and
+// picked.
+for (const width of [1280, 390]) {
+  test(`the boss box writes its words as the 난이도 box does at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const sizes = (name: string) =>
+      page.getByRole('combobox', { name }).evaluate((element) => {
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        const found = new Set<string>();
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const holder = node.parentElement as Element;
+          if (node.textContent?.trim() && holder.getClientRects().length > 0)
+            found.add(getComputedStyle(holder).fontSize);
+        }
+        return [...found];
+      });
+    for (const query of ['', `?boss=${READ_BOSS.key}`]) {
+      await page.goto(`/tactics${query}`);
+      await waitFilterReady(page);
+      if (width < 768) await page.locator('details.filter-fold > summary').click();
+      await expect(box(page)).toContainText(query ? READ_BOSS.name : '전체');
+      expect(await sizes('난이도'), query).toEqual(['14px']);
+      expect(await sizes('보스'), query).toEqual(['14px']);
+    }
+  });
+}

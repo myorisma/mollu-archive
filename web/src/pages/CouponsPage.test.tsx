@@ -82,7 +82,7 @@ describe('/coupons for a guest', () => {
     expect(
       [...within(card).getByRole('list', { name: '보상' }).children].map((li) => li.textContent),
     ).toEqual(['청휘석 ×300', '크레딧 ×100,000']);
-    expect(card.querySelector('.cp-until')?.textContent).toBe('12월 31일 23:59까지 · 3일 남음');
+    expect(card.querySelector('.cp-until')?.textContent).toBe('2026.12.31 23:59까지 · 3일 남음');
     expect(card.querySelector('.cp-until b')?.textContent).toBe('3일 남음');
     const source = within(card).getByRole('link', { name: '공지 보기 (새 탭)' });
     expect(source.getAttribute('href')).toBe('https://example.test/notice/GOOD1');
@@ -268,7 +268,7 @@ describe('/coupons for a member', () => {
       vi.advanceTimersByTime(30_000);
     });
     expect(until().classList.contains('is-ended')).toBe(true);
-    expect(until().textContent).toBe('12월 28일 12:00까지종료');
+    expect(until().textContent).toBe('2026.12.28 12:00까지종료');
   });
 
   it('keeps the unticked box of an ended coupon off: no request, no toast, the reason told', async () => {

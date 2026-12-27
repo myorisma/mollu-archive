@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router';
 import { Tag } from '../components/Tag';
-import { KIND_LABEL, KIND_TAG, NEWS, NEWS_TITLE, newsDay, patchGroups } from '../news';
+import { KIND_LABEL, KIND_TAG, NEWS, NEWS_TITLE, patchGroups } from '../news';
+import { dateText } from '../tactic/format';
 import { useArrivalFocus } from '../useArrivalFocus';
 
 /**
@@ -30,9 +31,7 @@ export function NewsPage() {
             {entry.title}
           </h2>
           <p className="news-meta">
-            <time dateTime={entry.date}>
-              {entry.date.slice(0, 4)}년 {newsDay(entry.date)}
-            </time>
+            <time dateTime={entry.date}>{dateText(entry.date)}</time>
             <Tag look="soft" size="s" {...KIND_TAG[entry.kind]}>
               {KIND_LABEL[entry.kind]}
             </Tag>

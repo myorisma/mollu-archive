@@ -111,12 +111,12 @@ describe('the type', () => {
       '.help-button-face: 17px',
       '.help-button.is-inline .help-button-face: 13px',
       '.fcard-digit: calc(20.8 * var(--fc-ch))',
-      // The 명함 꾸미기 pill, 13px Bold, and the swatch names, 11px Bold (direction.md 5.10b).
+      // The 명함 꾸미기 button, 13px Bold, and the swatch names, 11px Bold (direction.md 5.10b).
       '.namecard-decorate > span: 13px',
       '.namecard-swatch-name: 11px',
       // The 명함's name, shrunk with the card so the longest name stays one line, and its 대표
       // 대사 at 15px (direction.md 5.10b "Name fit").
-      '.namecard-name: min(var(--size-lg), (100cqi - 32px) / 17)',
+      '.namecard-name: min(var(--size-lg), 100cqi / 17)',
       '.namecard-quote p: 15px',
       // The home's event hero: the name and the time left as a share of the content width, the
       // run 15px (13px on the scene at a phone) (direction.md 62.2).
@@ -245,8 +245,11 @@ describe('the type', () => {
       '.tr-top-word: var(--size-2xs)',
       '@container (width < 2.5rem) .tr-pct, .tr-cell.is-hit .tr-face, .tr-cell.is-item .tr-face: var(--size-2xs)',
       '.ev-detail-facts dt, .ev-stats dt: var(--size-2xs)',
+      '.ev-reward-name: var(--size-2xs)',
       '.ev-tiles.is-small .ev-tile: var(--size-2xs)',
       '.ev-chance: var(--size-2xs)',
+      // The event bonus 「+9」 under a reward's amount (direction.md 90.9).
+      '.ev-plus: var(--size-2xs)',
       '.ev-enemy-line: var(--size-2xs)',
       // A report's note with its time on the admin's report list (direction.md 59.2).
       '.report-quote: var(--size-2xs)',

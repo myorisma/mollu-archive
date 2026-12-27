@@ -94,7 +94,7 @@ async function settled(): Promise<void> {
 }
 
 describe('내 정보 account settings', () => {
-  it('has the 명함, then 인증 및 보안 with 연결된 계정 and 패스키, and no 계정 group', async () => {
+  it('has the 명함 and 기본 정보, then 인증 및 보안 with 연결된 계정 and 패스키, and no 계정 group', async () => {
     serve();
     render(<App />);
     await settled();
@@ -105,6 +105,7 @@ describe('내 정보 account settings', () => {
     expect(headings).toEqual([
       'H1 내 정보',
       'H2 명함',
+      'H2 기본 정보',
       'H2 인증 및 보안',
       'H3 연결된 계정',
       'H3 패스키',

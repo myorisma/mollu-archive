@@ -1,8 +1,10 @@
 package mollu.archive.event
 
+import mollu.archive.basedata.krReleaseDays
 import mollu.archive.jooq.tables.records.GameEventsRecord
 import mollu.archive.jooq.tables.records.ScheduleEntriesRecord
 import mollu.archive.jooq.tables.references.RECRUITMENT_BANNERS
+import mollu.archive.jooq.tables.references.RECRUITMENT_PERIODS
 import mollu.archive.jooq.tables.references.SCHEDULE_ENTRIES
 import mollu.archive.schedule.EntryRegion
 import mollu.archive.schedule.EventDetails
@@ -10,12 +12,15 @@ import mollu.archive.schedule.EventIds
 import mollu.archive.schedule.EventRunType
 import mollu.archive.schedule.ForecastService
 import mollu.archive.schedule.ForecastState
+import mollu.archive.schedule.KST
 import mollu.archive.schedule.PickupDetails
+import mollu.archive.schedule.PickupRunType
 import mollu.archive.schedule.ScheduleJson
 import mollu.archive.schedule.ScheduleKind
 import mollu.archive.schedule.UnreadableDetailsException
 import org.jooq.DSLContext
 import java.time.Instant
+import java.time.LocalDate
 
 /** One run's pickup students (spec 7 "픽업 학생"). */
 data class EventPickupResponse(
@@ -23,7 +28,22 @@ data class EventPickupResponse(
     /** `confirmed` from our banners and entries; `forecast` from the 미래시 row of a run not yet in Korea. */
     val state: ForecastState,
     /** Each once, banners first, then entries, in their order. */
-    val studentIds: List<Int>,
+    val students: List<EventPickupStudentResponse>,
+)
+
+/**
+ * One pickup student with its own run (docs PR 746): a 복각 student may be in a first run, a debut in
+ * a rerun. Seen both ways in one run, first.
+ */
+data class EventPickupStudentResponse(
+    val id: Int,
+    val runType: PickupRunType,
+    /**
+     * First, and not out in Korea before: no `releasedOn` (spec 8) on a day before the start day of
+     * the run's earliest first banner, entry or 미래시 pickup naming the student (so a launch
+     * student's first banner is not New).
+     */
+    val isNew: Boolean,
 )
 
 /**
@@ -41,38 +61,77 @@ internal class EventPickups(
         runs: List<GameEventsRecord>,
         now: Instant,
     ): List<EventPickupResponse> {
-        val confirmed = mutableMapOf<EventRunType, LinkedHashSet<Int>>()
-        bannerStudents(eventId).forEach { (run, ids) -> confirmed.getOrPut(run) { linkedSetOf() } += ids }
-        entryStudents(eventId).forEach { (run, ids) -> confirmed.getOrPut(run) { linkedSetOf() } += ids }
+        val releasedOn = dsl.krReleaseDays(now)
+        val confirmed = students(bannerStudents(eventId) + entryStudents(eventId), releasedOn)
         val forecastRuns =
             runs
                 .map { EventRunType.fromCode(it.runType!!)!! to it }
                 .filter { (run, row) -> run !in confirmed && row.globalStartsAt == null }
                 .map { it.first }
-        val predicted = if (forecastRuns.isEmpty()) emptyMap() else predicted(eventId, forecastRuns, now)
+        val predicted =
+            if (forecastRuns.isEmpty()) emptyMap() else students(predicted(eventId, forecastRuns, now), releasedOn)
         return EventRunType.entries.mapNotNull { run ->
-            confirmed[run]?.let { EventPickupResponse(run, ForecastState.CONFIRMED, it.toList()) }
+            confirmed[run]?.let { EventPickupResponse(run, ForecastState.CONFIRMED, it) }
                 ?: predicted[run]?.let { EventPickupResponse(run, ForecastState.FORECAST, it) }
         }
     }
 
-    private fun bannerStudents(eventId: Int): List<Pair<EventRunType, List<Int>>> {
+    /** One banner's, entry's or 미래시 pickup's students in [run], with its own rerun flag and start. */
+    private class Pickup(
+        val run: EventRunType,
+        val studentIds: List<Int>,
+        val rerun: Boolean,
+        val startsAt: Instant,
+    )
+
+    /**
+     * Per run, each student once in first-seen order, first when either way gave first, and New
+     * unless out in Korea before the start day of its earliest first pickup (a launch student's
+     * first banner).
+     */
+    private fun students(
+        pickups: List<Pickup>,
+        releasedOn: Map<Int, LocalDate>,
+    ): Map<EventRunType, List<EventPickupStudentResponse>> {
+        val firstDays = mutableMapOf<EventRunType, LinkedHashMap<Int, LocalDate?>>()
+        for (pickup in pickups) {
+            val day = if (pickup.rerun) null else pickup.startsAt.atZone(KST).toLocalDate()
+            for (id in pickup.studentIds) {
+                val days = firstDays.getOrPut(pickup.run) { linkedMapOf() }
+                days[id] = listOfNotNull(days[id], day).minOrNull()
+            }
+        }
+        return firstDays.mapValues { (_, days) ->
+            days.map { (id, day) ->
+                EventPickupStudentResponse(
+                    id,
+                    if (day == null) PickupRunType.RERUN else PickupRunType.FIRST,
+                    isNew = day != null && releasedOn[id]?.isBefore(day) != true,
+                )
+            }
+        }
+    }
+
+    private fun bannerStudents(eventId: Int): List<Pickup> {
         val b = RECRUITMENT_BANNERS
+        val p = RECRUITMENT_PERIODS
         return dsl
-            .select(b.EVENT_ID, b.PICKUP_STUDENT_ID, b.SECOND_PICKUP_STUDENT_ID)
+            .select(b.EVENT_ID, b.PICKUP_STUDENT_ID, b.SECOND_PICKUP_STUDENT_ID, b.RERUN, p.STARTS_AT)
             .from(b)
+            .join(p)
+            .on(p.ID.eq(b.PERIOD_ID))
             .where(
                 b.EVENT_ID.`in`(eventId, eventId + EventIds.RERUN_ID_OFFSET),
                 b.TYPE.`in`(BANNER_TYPES),
             ).orderBy(b.ID)
             .fetch()
-            .map { (id, first, second) ->
+            .map { (id, first, second, rerun, startsAt) ->
                 val run = if (id!! in EventIds.RERUN_IDS) EventRunType.RERUN else EventRunType.FIRST
-                run to listOfNotNull(first, second)
+                Pickup(run, listOfNotNull(first, second), rerun!!, startsAt!!.toInstant())
             }
     }
 
-    private fun entryStudents(eventId: Int): List<Pair<EventRunType, List<Int>>> {
+    private fun entryStudents(eventId: Int): List<Pickup> {
         val e = SCHEDULE_ENTRIES
         val rows =
             dsl
@@ -103,16 +162,16 @@ internal class EventPickups(
             val details = details(row) as? PickupDetails ?: return@mapNotNull null
             if (details.eventBound != true) return@mapNotNull null
             val run = events[row.sourceUrl!! to row.startsAt!!.toInstant()] ?: return@mapNotNull null
-            run to details.studentIds
+            Pickup(run, details.studentIds, details.runType == PickupRunType.RERUN, row.startsAt!!.toInstant())
         }
     }
 
-    /** The students of the 미래시's forecast event rows of [runs], each once. */
+    /** The pickups of the 미래시's forecast event rows of [runs], one per student with its own run. */
     private fun predicted(
         eventId: Int,
         runs: List<EventRunType>,
         now: Instant,
-    ): Map<EventRunType, List<Int>> =
+    ): List<Pickup> =
         forecasts
             .forecast(now)
             .items
@@ -121,9 +180,13 @@ internal class EventPickups(
                     it.state == ForecastState.FORECAST &&
                     it.event?.eventId == eventId &&
                     it.event.runType in runs
-            }.groupBy({ it.event!!.runType }) { item -> item.pickups.flatMap { p -> p.students.map { it.id } } }
-            .mapValues { (_, ids) -> ids.flatten().distinct() }
-            .filterValues { it.isNotEmpty() }
+            }.flatMap { item ->
+                item.pickups.flatMap { pickup ->
+                    pickup.students.map {
+                        Pickup(item.event!!.runType, listOf(it.id), it.runType == PickupRunType.RERUN, pickup.startsAt)
+                    }
+                }
+            }
 
     private companion object {
         /** A 리콜렉트 or 앙코르 run is not the event's (spec 7). */

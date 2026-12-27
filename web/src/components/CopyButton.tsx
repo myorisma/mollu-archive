@@ -3,7 +3,7 @@ import { CopyIcon } from './icons';
 import { useToast } from './Toast';
 
 /** What a copy says when the clipboard is refused (direction.md 5.10b, 66.8). */
-export const COPY_FAILED = '복사하지 못했습니다. 길게 눌러 복사해 주세요.';
+const COPY_FAILED = '복사하지 못했습니다. 길게 눌러 복사해 주세요.';
 
 /**
  * The copy icon (direction.md 66.8), right after the value it copies; [label] says what it copies.

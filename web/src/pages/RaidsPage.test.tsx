@@ -84,6 +84,12 @@ function serve(skills: BossSkill[] | null = SKILLS) {
     'GET /api/v1/bosses/drum/skills': () => Response.json({ skills }),
     'GET /api/v1/bosses/kaiten/skills': () => Response.json({ skills: [] }),
     'GET /api/v1/bosses/nope/skills': () => new Response(null, { status: 404 }),
+    'GET /api/v1/bosses/drum/rewards': () =>
+      Response.json({ rankRewards: [], trophies: [], scoreRewards: [] }),
+    'GET /api/v1/bosses/kaiten/rewards': () =>
+      Response.json({ rankRewards: [], trophies: [], scoreRewards: [] }),
+    'GET /api/v1/bosses/nope/rewards': () =>
+      Response.json({ rankRewards: [], trophies: [], scoreRewards: [] }),
   });
 }
 
@@ -128,7 +134,7 @@ describe('/raids', () => {
     expect(within(soon).getByRole('link', { name: '이 보스 택틱 보기' }).getAttribute('href')).toBe(
       '/tactics?boss=kaiten',
     );
-    expect(soon.textContent).toContain('일본 09.01 ~ 09.07');
+    expect(soon.textContent).toContain('일본 2026.09.01 ~ 09.07');
     expect(within(soon).getByRole('list', { name: '방어 타입별 열린 난이도' }).textContent).toBe(
       '경장 토먼트중장 인세인',
     );

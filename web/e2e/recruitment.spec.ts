@@ -1,6 +1,7 @@
 import zlib from 'node:zlib';
 import { expect, type Page, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
+import { expectDatesOneLine } from './dates';
 import { expectFits } from './editor';
 import { applyDarkTheme } from './theme-attribute';
 
@@ -54,6 +55,7 @@ const banner = (id: number, name: string, over: Record<string, unknown> = {}) =>
   pickups: [{ id: 90_000 + id, name, collectionUrl: ART }],
   recorded: true,
   event: { id: 5, name: LONG_EVENT, bannerUrl: ART },
+  pickupPictureUrl: null as string | null,
   ...over,
 });
 
@@ -345,6 +347,12 @@ test('the list shows the stacks, 통계, the setting and the cards, names on one
     await expectFits(page, width, `list ${width}`);
     await expectOneLine(page, `list ${width}`);
     await expectNoTrailingDot(page, `list ${width}`);
+    // Each date with its year, on one line (direction.md 102).
+    for (const date of await expectDatesOneLine(
+      main.locator('.rr-period-days, .rr-card-meta > span:last-child'),
+      `list ${width} dates`,
+    ))
+      expect.soft(date).toMatch(/^\d{4}\.\d{2}\.\d{2}( ~ (\d{4}\.)?\d{2}\.\d{2}| 기록)$/);
     // The page title keeps one line; 기록하기 drops below it instead (QA 12-23: two lines at 320 on Chromium).
     const titleLines = await main.getByRole('heading', { level: 1 }).evaluate((h) => {
       const range = document.createRange();
@@ -1077,6 +1085,195 @@ test('each record wears its banner kind rim, and only the pickup tile shares it 
       ]),
     );
   }
+});
+
+// The pickup picture (63.4): made-up stand-ins at the notices' ratios, 16:9 and the early 2:1.
+const PICK_169 = '/e2e-made-up/pickup-169.svg';
+const PICK_21 = '/e2e-made-up/pickup-21.svg';
+const PICK_GONE = '/e2e-made-up/pickup-gone.svg';
+const pickSvg = (width: number, height: number) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="#5aa0e6"/><circle cx="${width / 2}" cy="${height / 2}" r="${height / 3}" fill="#f2b14a"/></svg>`;
+
+test('a card under a head with no event banner shows its pickup picture; a 404 leaves no box and a load moves nothing (63.4)', async ({
+  page,
+}, testInfo) => {
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  const loose = (id: number, name: string, url: string) =>
+    record(banner(id, name, { event: null, pickupPictureUrl: url }));
+  await serve(page, {
+    records: [
+      // A head with its event's banner: the card keeps no pickup picture.
+      record({ ...LONG, pickupPictureUrl: PICK_169 }),
+      loose(51, '학생와이드', PICK_169),
+      loose(52, LONG_STUDENT, PICK_21),
+      loose(53, '학생없음', PICK_GONE),
+    ],
+  });
+  // The 16:9 picture waits until released, to see that its load moves nothing.
+  let release = () => {};
+  const held = new Promise<void>((done) => {
+    release = done;
+  });
+  await page.route('**/e2e-made-up/pickup-*.svg', async (route) => {
+    const url = route.request().url();
+    if (url.endsWith(PICK_GONE)) return route.fulfill({ status: 404, body: '' });
+    if (url.endsWith(PICK_169)) await held;
+    return route.fulfill({
+      contentType: 'image/svg+xml',
+      body: url.endsWith(PICK_21) ? pickSvg(701, 351) : pickSvg(1280, 720),
+    });
+  });
+  // Tall enough that every card is on screen: the pictures are lazy.
+  await page.setViewportSize({ width: 1280, height: 3000 });
+  await page.goto('/me/recruitment');
+  const card = (id: number) => page.locator(`#record-${id}`);
+  await expect(card(51).locator('.rr-pickpic')).toBeVisible();
+  const before = await card(51).boundingBox();
+  release();
+  // Painted, not only placed: the picture itself arrived.
+  for (const id of [51, 52])
+    await expect
+      .poll(
+        () =>
+          card(id)
+            .locator('img.rr-pickpic')
+            .evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0),
+        { message: `card ${id} painted its picture` },
+      )
+      .toBe(true);
+  await expect(card(53)).not.toHaveClass(/has-pickpic/);
+  await page.waitForLoadState('networkidle');
+  expect(await card(51).boundingBox(), 'the load moves nothing').toEqual(before);
+
+  for (const width of [390, 1280]) {
+    await expectFits(page, width, `pickup pictures ${width}`);
+    await expect(page.locator('.rr-pickpic')).toHaveCount(2);
+    await expect(card(1).locator('.rr-pickpic')).toHaveCount(0);
+    await expect(card(53).locator('.rr-pickpic')).toHaveCount(0);
+    const placed = await page.evaluate(() =>
+      [51, 52].map((id) => {
+        const box = (selector: string) =>
+          document.querySelector(`#record-${id} ${selector}`)?.getBoundingClientRect() as DOMRect;
+        const slot = box('> .rr-pickpic');
+        return {
+          size: `${Math.round(slot.width)}x${Math.round(slot.height)}`,
+          // Wide: level with the portrait's top. Narrow: under the text, at its left.
+          top: Math.round(slot.top - box('> .rr-left').top),
+          left: Math.round(slot.left - box('> .rr-card-text').left),
+          below: Math.round(slot.top - box('> .rr-card-text').bottom),
+          inside: slot.right <= box('').right ? 'in' : 'out',
+        };
+      }),
+    );
+    for (const each of placed) {
+      if (width === 1280) {
+        expect(each.size).toBe('160x90');
+        expect(each.top).toBe(0);
+      } else {
+        expect(each.size).toBe('120x68');
+        expect(each.left).toBe(0);
+        expect(each.below).toBeGreaterThanOrEqual(0);
+      }
+      expect(each.inside).toBe('in');
+    }
+    await expectOneLine(page, `pickup pictures ${width}`);
+    if (process.env.MOLLU_SCREENSHOTS)
+      await page.screenshot({ path: testInfo.outputPath(`pickup-${width}.png`), fullPage: true });
+  }
+});
+
+test('the longest real names stay whole beside the pickup picture at every list width from 480 to 530 (63.4)', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  const names = ['세리나(크리스마스)', '하나에(크리스마스)', '스미레(아르바이트)'];
+  await serve(page, {
+    records: names.map((name, index) =>
+      record(banner(70 + index, name, { event: null, pickupPictureUrl: PICK_169 })),
+    ),
+  });
+  await page.route('**/e2e-made-up/pickup-*.svg', (route) =>
+    route.fulfill({ contentType: 'image/svg+xml', body: pickSvg(1280, 720) }),
+  );
+  await page.setViewportSize({ width: 1280, height: 1200 });
+  await page.goto('/me/recruitment');
+  await expect(page.locator('.rr-card.has-pickpic')).toHaveCount(names.length);
+  // Every width in one evaluate: reading the layout lays the page out again (WebKit is slow per call).
+  const widths = await page.evaluate(() => {
+    const style = document.head.appendChild(document.createElement('style'));
+    return Array.from({ length: 51 }, (_, index) => {
+      const width = 480 + index;
+      style.textContent = `.page > .rr-page { box-sizing: content-box !important; width: ${width}px !important; padding-inline: 0 !important; }`;
+      return {
+        width,
+        list: Number.parseFloat(
+          getComputedStyle(document.querySelector('.rr-page') as Element).width,
+        ),
+        cards: [...document.querySelectorAll<HTMLElement>('.rr-card.has-pickpic')].map((card) => {
+          const name = card.querySelector('.rr-name') as HTMLElement;
+          const slot = (card.querySelector('.rr-pickpic') as HTMLElement).getBoundingClientRect();
+          const portrait = (card.querySelector('.rr-left') as HTMLElement).getBoundingClientRect();
+          const text = (card.querySelector('.rr-card-text') as HTMLElement).getBoundingClientRect();
+          return {
+            name: name.textContent,
+            cut: name.scrollWidth - name.clientWidth,
+            // The portrait fills its column: the whole column gap stays between it and the text.
+            gap: Math.round(
+              text.left - portrait.right - Number.parseFloat(getComputedStyle(card).columnGap),
+            ),
+            size: `${Math.round(slot.width)}x${Math.round(slot.height)}`,
+          };
+        }),
+      };
+    });
+  });
+  for (const { width, ...seen } of widths) {
+    expect(seen.list, 'the list is as wide as asked').toBe(width);
+    for (const card of seen.cards) {
+      expect.soft(card.cut, `${card.name} whole at ${width}`).toBeLessThanOrEqual(0);
+      expect.soft(card.gap, `${card.name} portrait in its column at ${width}`).toBe(0);
+      // The 160 × 90 picture from a 32rem list; 120 × 68 under it.
+      expect
+        .soft(card.size, `${card.name} picture at ${width}`)
+        .toBe(width >= 512 ? '160x90' : '120x68');
+    }
+  }
+});
+
+test('a pickup picture far below the screen is not asked for until its card comes near (63.4)', async ({
+  page,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  // Up to 171 pictures of about 1 MB each: only the cards near the screen may load theirs.
+  const ids = Array.from({ length: 30 }, (_, index) => 60 + index);
+  const url = (id: number) => `/e2e-made-up/pickup-lazy-${id}.svg`;
+  await serve(page, {
+    records: ids.map((id) =>
+      record(banner(id, `학생${id}`, { event: null, pickupPictureUrl: url(id) })),
+    ),
+  });
+  const asked = new Set<string>();
+  await page.route('**/e2e-made-up/pickup-lazy-*.svg', (route) => {
+    asked.add(new URL(route.request().url()).pathname);
+    return route.fulfill({ contentType: 'image/svg+xml', body: pickSvg(1280, 720) });
+  });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/me/recruitment');
+  const last = page.locator(`#record-${ids[ids.length - 1]}`);
+  await expect(last.locator('img.rr-pickpic')).toHaveCount(1);
+  await page.waitForLoadState('networkidle');
+  expect(asked.has(url(ids[ids.length - 1])), 'the far card has not asked').toBe(false);
+  expect(asked.size, 'the near cards have').toBeGreaterThan(0);
+  await last.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() =>
+      last
+        .locator('img.rr-pickpic')
+        .evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0),
+    )
+    .toBe(true);
+  expect(asked.has(url(ids[ids.length - 1]))).toBe(true);
 });
 
 test('the list is tabbed in the order it is read: stacks, records, 통계, the setting', async ({
@@ -2463,7 +2660,7 @@ for (const scheme of ['light', 'dark'] as const) {
     // gutter, under the browser's modal cap (100% − 6px − 2em), so not exactly clientWidth − 32.
     await page.setViewportSize({ width: 390, height: 800 });
     await fix.click();
-    const dialog = page.getByRole('dialog', { name: '12월 8일 ~ 12월 22일 청휘석 고치기' });
+    const dialog = page.getByRole('dialog', { name: '2026.12.08 ~ 12.22 청휘석 고치기' });
     await expect(dialog).toBeVisible();
     const narrow = await dialog.evaluate((box) => {
       const rect = box.getBoundingClientRect();

@@ -23,7 +23,8 @@ import org.springframework.stereotype.Service
  * site and never writes to the store. Per kind, the rules of [RaidPictureFiller]: the codes looked at
  * are those the code knows, those with a row and those an object names; no object is `noSource`, more
  * than one `ambiguousFile`, a code the code does not know `sourceNotAllowed`; one is read back and
- * recorded only when it is a PNG of at most 1 MB whose bytes match the hash in its key and the SHA-256
+ * recorded only when it is a PNG (a pickup picture also a JPEG) of at most the kind's size (1 MB, a pickup
+ * picture 2 MB) whose bytes match the hash in its key and the SHA-256
  * in the code, with one statement that applies only when the row is not taken down and no takedown
  * flag covers the prefix.
  *
@@ -68,7 +69,7 @@ class DetailPictureFiller(
                 log,
                 label,
                 kind.prefix,
-                DetailPictureKind.MAX_BYTES,
+                kind.maxBytes,
                 "the ${kind.value} pictures are taken down (an operation_flags ${AssetTakedown.FLAG} row " +
                     "covers ${kind.prefix})",
                 "picture",
@@ -92,6 +93,8 @@ class DetailPictureFiller(
                             row?.takenDown == true,
                             { key -> record(kind, code, key) },
                             { reason, message -> DetailPictureFailure(kind, code, reason, message) },
+                            // A pickup picture may be a JPEG; a code the code does not know fails before its bytes are read.
+                            known[code]?.format ?: ImageFormat.PNG,
                         )
                     }
                 },

@@ -52,6 +52,8 @@
 
 .ev-head .ev-title {
   flex-wrap: nowrap;
+  /* The h1 cuts with "…"; a grid item would otherwise take its whole width. */
+  min-width: 0;
   margin-bottom: 0;
 }
 

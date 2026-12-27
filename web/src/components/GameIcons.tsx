@@ -243,15 +243,25 @@ export function UndoIcon({ redo = false, drawn = false }: { redo?: boolean; draw
  * (`GET /icons` common.heart) on the pressed like button and the tactic list card's like mark. It
  * keeps its own colors, so it is a background, not a mask. Without the picture (not uploaded, taken
  * down, or it fails to load) the drawn filled heart stands in. Decorative: the names stay the words.
+ * [drawnToo] also draws the drawn heart after the picture, for a place that shows it instead in
+ * forced colors (the popup's mark).
  */
-export function LikeHeart() {
+export function LikeHeart({ drawnToo = false }: { drawnToo?: boolean }) {
   const url = usePicture(useIcons()?.common?.heart);
   if (!url) return <HeartIcon on />;
-  return (
+  const picture = (
     <span
       className="like-heart"
       style={{ backgroundImage: `url(${JSON.stringify(url)})` }}
       aria-hidden="true"
     />
+  );
+  return drawnToo ? (
+    <>
+      {picture}
+      <HeartIcon on />
+    </>
+  ) : (
+    picture
   );
 }

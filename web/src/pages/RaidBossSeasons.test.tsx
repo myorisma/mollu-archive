@@ -70,6 +70,8 @@ function serve() {
         ],
       }),
     'GET /api/v1/bosses/a/skills': () => Response.json({ skills: [] }),
+    'GET /api/v1/bosses/a/rewards': () =>
+      Response.json({ rankRewards: [], trophies: [], scoreRewards: [] }),
   });
 }
 

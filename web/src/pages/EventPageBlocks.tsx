@@ -1,11 +1,17 @@
-import { type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import type { EventDetail, EventStageArmor, Student } from '../api';
 import { StageArmorIcon, TerrainIcon } from '../components/GameIcons';
+import { useLoginPopup } from '../components/LoginPopup';
+import { StudentFace, useFace } from '../components/StudentFace';
+import { PortraitName } from '../components/StudentPortrait';
 import { RunTag, Tag } from '../components/Tag';
 import { TogglePlate } from '../components/TogglePlate';
+import { partySlots } from '../eventBonus';
 import {
   bonusLabel,
   bonusStep,
+  currencyTitle,
   type EventStage,
   fullPeriodLabel,
   pickupPanels,
@@ -14,8 +20,11 @@ import {
   stageNumberName,
   stageStartRun,
 } from '../events';
-import { STAGE_ARMOR_LABELS, TERRAIN_LABELS } from '../labels';
+import { studentName } from '../forecast';
+import { ROLE_LABELS, STAGE_ARMOR_LABELS, TERRAIN_LABELS } from '../labels';
+import { detailHref } from '../studentDetail';
 import {
+  type StageBonus,
   type StageDetailState,
   StageDetails,
   type StageOpen,
@@ -23,7 +32,8 @@ import {
 } from './EventStageDetails';
 import { PickupPortraits } from './FuturePage';
 
-// The event page's blocks of direction.md 90.8 and 90.9: the rate tags, 픽업 학생 and 스테이지.
+// The event page's blocks of direction.md 90.4, 90.8 and 90.9: the rate tags, the party, 픽업 학생
+// and 스테이지.
 
 /**
  * A bonus "+25%" in its step's tag (90.8 "Rate tags"): steps 1–3 soft, 4–5 solid; the number is the
@@ -37,6 +47,158 @@ export function BonusTag({ bonusBp }: { bonusBp: number }) {
         {bonusLabel(bonusBp)}
       </Tag>
     </span>
+  );
+}
+
+/**
+ * Above the first currency (90.4): a guest's login notice; a member's load error with 다시
+ * 불러오기 ([onRetry]); or, for a member with no party, one empty box (no 내 학생, or none of the
+ * bonus students). Nothing while 내 학생 loads or once there is a party.
+ */
+export function PartyNotice({
+  bonus,
+  ownsAny,
+  onRetry,
+}: {
+  bonus: StageBonus;
+  ownsAny: boolean;
+  onRetry: () => void;
+}) {
+  const openLogin = useLoginPopup();
+  const login = useRef<HTMLButtonElement>(null);
+  if (bonus.guest)
+    return (
+      <p role="note" className="read-notice ev-party-notice">
+        로그인하면 내 학생으로 가장 높은 배율의 파티를 추천해 드려요.{' '}
+        <button
+          ref={login}
+          type="button"
+          className="link-button text-link"
+          aria-haspopup="dialog"
+          onClick={() => openLogin({ returnFocus: login })}
+        >
+          로그인
+        </button>
+      </p>
+    );
+  // Only a retry loads 내 학생 on a drawn page (the first read waits for the page).
+  if (bonus.mine === 'loading')
+    return (
+      <p role="status" className="ev-party-notice">
+        내 학생을 불러오는 중입니다.
+      </p>
+    );
+  if (bonus.mine === 'failed')
+    return (
+      <div className="list-failed ev-party-notice">
+        <p role="alert" className="error">
+          내 학생을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.
+        </p>
+        <p>
+          <button type="button" className="text-action" onClick={onRetry}>
+            다시 불러오기
+          </button>
+        </p>
+      </div>
+    );
+  if (bonus.rates?.basis !== 'max') return null;
+  return (
+    <div className="list-empty ev-party-notice">
+      <p className="list-empty-title">
+        {ownsAny
+          ? '이 이벤트의 보너스 학생이 내 학생에 없습니다.'
+          : '내 학생에 기록한 학생이 없습니다.'}
+      </p>
+      <p>
+        <Link className="text-action" to="/me/students">
+          내 학생 기록하기
+        </Link>
+      </p>
+    </div>
+  );
+}
+
+/**
+ * 균형 파티 (90.4, 90.9), the last h3 of 보너스 학생: the totals line, the rates of the stage
+ * check's 「균형 파티 기준」 (one function, [bonusRates]), then 4 striker and 2 special slots with
+ * the face and the name only, an empty slot dashed, and the note. Only a member with a party.
+ */
+export function BalancedParty({ bonus, students }: { bonus: StageBonus; students: Student[] }) {
+  const rates = bonus.rates;
+  if (rates?.basis !== 'party') return null;
+  const { strikers, specials } = partySlots(rates.party, students);
+  return (
+    <section className="ev-currency ev-party" aria-labelledby="ev-party-head">
+      <h3 id="ev-party-head">균형 파티</h3>
+      <p className="ev-party-total">
+        {bonus.forecast && (
+          <Tag tone="muted" look="soft" size="s">
+            예상
+          </Tag>
+        )}
+        {/* The check's rate form: a long name ends in "…", the rate stays whole, and the line
+            breaks only between currencies (the comma stays with the rate before it). */}
+        {bonus.currencies.map((currency, index) => (
+          <Fragment key={currency.itemId}>
+            {index > 0 && ' '}
+            <span className="ev-rate" title={currencyTitle(currency)}>
+              <span className="ev-rate-name">{currencyTitle(currency)}</span>{' '}
+              <span className="ev-rate-value">
+                {bonusLabel(rates.rates.get(currency.itemId) ?? 0)}
+              </span>
+              {index < bonus.currencies.length - 1 && <span className="ev-party-comma">,</span>}
+            </span>
+          </Fragment>
+        ))}
+      </p>
+      <div className="ev-party-slots">
+        <PartySlots kind="striker" members={strikers} />
+        <PartySlots kind="special" members={specials} />
+      </div>
+      <p className="ev-party-note">내 학생에 기록된 학생만 씁니다.</p>
+    </section>
+  );
+}
+
+/** One row of slots with its label, 「스트라이커」 or 「스페셜」, naming the list. */
+function PartySlots({ kind, members }: { kind: Student['role']; members: (Student | null)[] }) {
+  const id = `ev-party-${kind}`;
+  return (
+    <div className={`ev-party-group is-${kind}`}>
+      <p id={id} className="ev-party-role">
+        {ROLE_LABELS[kind]}
+      </p>
+      <ul className={`ev-slots is-${kind}`} aria-labelledby={id}>
+        {members.map((student, index) =>
+          student ? (
+            <PartySlot key={student.id} student={student} />
+          ) : (
+            // biome-ignore lint/suspicious/noArrayIndexKey: empty slots have nothing else to tell them apart
+            <li key={`empty-${index}`} className="ev-slot is-empty">
+              <span className="visually-hidden">빈 자리</span>
+            </li>
+          ),
+        )}
+      </ul>
+    </div>
+  );
+}
+
+/** A filled slot: a link to the student (rules 2), the face, then the base name and the costume. */
+function PartySlot({ student }: { student: Student }) {
+  const face = useFace(student.imageUrl);
+  return (
+    <li className="ev-slot">
+      <Link className="ev-slot-link" to={detailHref(student.id, 'stat')}>
+        {face.src ? (
+          <StudentFace face={face} size={40} className="student-face" />
+        ) : (
+          // No face (or it failed): the face's frame, empty, so the names line up (rules 13).
+          <span className="student-face ev-slot-face" aria-hidden="true" />
+        )}
+        <PortraitName name={studentName(student)} />
+      </Link>
+    </li>
   );
 }
 
@@ -157,14 +319,18 @@ const shownPlace = (body: HTMLElement | null) =>
  */
 export function EventStages({
   event,
+  bonus,
 }: {
   event: Pick<EventDetail, 'eventId' | 'stages' | 'rerunDiffers' | 'runs'>;
+  bonus: StageBonus | null;
 }) {
   const [run, setRun] = useState(() => stageStartRun(event, new Date()));
   const [chosen, setChosen] = useState<number | null>(null);
   const [reloads, setReloads] = useState(0);
   const [open, setOpen] = useState<StageOpen>(null);
   const [allEnemies, setAllEnemies] = useState(false);
+  const [bonusOn, setBonusOn] = useState(false);
+  const [bonusAsked, setBonusAsked] = useState(false);
   const [overflows, setOverflows] = useState(false);
   const answer = useStageDetail(event.eventId, chosen, reloads);
   const body = useRef<HTMLDivElement>(null);
@@ -235,6 +401,10 @@ export function EventStages({
       focusMore.current = true;
       setAllEnemies(true);
     },
+    bonusOn,
+    setBonusOn,
+    bonusAsked,
+    askBonus: () => setBonusAsked(true),
   };
   const details = (place: 'side' | 'under') =>
     chosenStage && (
@@ -244,6 +414,7 @@ export function EventStages({
           answer={answer}
           run={run}
           state={state}
+          bonus={bonus}
           onRetry={() => {
             // 다시 불러오기 removes itself; the h4 stays through loading and a second failure.
             shownPlace(body.current)?.querySelector<HTMLElement>('.ev-detail-head')?.focus();

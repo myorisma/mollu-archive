@@ -6,7 +6,6 @@ import { isRaidContent, KindWord } from '../components/KindWord';
 import { useFace } from '../components/StudentFace';
 import { RunTag, Tag } from '../components/Tag';
 import {
-  dayLabel,
   dDay,
   eventName,
   homeEvents,
@@ -21,7 +20,6 @@ import {
   pickupRunLine,
   raidCard,
   recollectTitle,
-  seoulYear,
   slotFromLabel,
   slotTbd,
   slotUntilLabel,
@@ -30,6 +28,7 @@ import {
 } from '../forecast';
 import { CAMPAIGN_AREA_LABELS, KIND_LABELS } from '../labels';
 import { scrollCue } from '../myStudents';
+import { dateRangeText, dateText } from '../tactic/format';
 import { splitStudentName } from '../tactic/studentName';
 import { PickupPortraits, RaidCardView } from './FuturePage';
 
@@ -116,7 +115,6 @@ function Hero({ item, now }: { item: ForecastItem; now: Date }) {
   );
   const fail = (each: HeroPicture) => () => setFailed((list) => [...list, each]);
   const name = event ? eventName(event) : KIND_LABELS.event;
-  const year = seoulYear(now);
 
   if (picture === 'main') {
     return (
@@ -142,7 +140,7 @@ function Hero({ item, now }: { item: ForecastItem; now: Date }) {
           </h3>
           {item.endsAt && (
             <p className="home-hero-run">
-              <b>{untilLabel(item.endsAt, now)}</b> <span>{timeLeft(item.endsAt, now)}</span>
+              <b>{untilLabel(item.endsAt)}</b> <span>{timeLeft(item.endsAt, now)}</span>
             </p>
           )}
         </div>
@@ -164,8 +162,8 @@ function Hero({ item, now }: { item: ForecastItem; now: Date }) {
         {item.startsAt && (
           <p className="home-hero-run">
             {item.endsAt
-              ? `${dayLabel(item.startsAt, year)} ~ ${dayLabel(item.endsAt, year)}`
-              : `${dayLabel(item.startsAt, year)}부터`}
+              ? dateRangeText(item.startsAt, item.endsAt)
+              : `${dateText(item.startsAt)}부터`}
           </p>
         )}
         {item.endsAt && <p className="home-hero-left">{timeLeft(item.endsAt, now)}</p>}
@@ -490,9 +488,12 @@ export function HomeTactical({ items, now }: { items: ForecastItem[]; now: Date 
   );
 }
 
-/** "12월 22일": a campaign's day, never with the year (design 81.3, 62.5). */
-function campaignDay(time: string): string {
-  return dayLabel(time, seoulYear(new Date(time)));
+/**
+ * A campaign's run as whole days, "2026.12.22 ~" and "12.29" (design 81.3, 102); one day is one
+ * date, "2026.12.22".
+ */
+function campaignDays(row: HomeCampaign): string[] {
+  return dateRangeText(row.startsAt, row.endsAt).split(' ~ ');
 }
 
 /**
@@ -515,6 +516,7 @@ export function HomeCampaigns({ campaigns, now }: { campaigns: HomeCampaign[] | 
           {rows.map((row) => {
             const area = row.areas.map((each) => CAMPAIGN_AREA_LABELS[each]).join(' · ');
             const running = new Date(row.startsAt).getTime() <= now.getTime();
+            const [from, to] = campaignDays(row);
             return (
               <li key={`${row.areas.join()}-${row.startsAt}`} className="home-camp">
                 <b className="home-camp-x slant">{row.multiplier}배</b>
@@ -524,8 +526,14 @@ export function HomeCampaigns({ campaigns, now }: { campaigns: HomeCampaign[] | 
                   </b>
                   {/* Each day whole; a narrow row breaks after "~" (design review, 320). */}
                   <small className="home-camp-run">
-                    <span className="home-camp-day">{campaignDay(row.startsAt)} ~</span>{' '}
-                    <span className="home-camp-day">{campaignDay(row.endsAt)}</span>
+                    {to ? (
+                      <>
+                        <span className="home-camp-day">{from} ~</span>{' '}
+                        <span className="home-camp-day">{to}</span>
+                      </>
+                    ) : (
+                      <span className="home-camp-day">{from}</span>
+                    )}
                   </small>
                 </span>
                 <small className="home-camp-left">

@@ -7,7 +7,10 @@ import mollu.archive.assets.ClassImageUpload
 import mollu.archive.assets.DetailPicture
 import mollu.archive.assets.DetailPictureKind
 import mollu.archive.assets.DetailPictureUpload
+import mollu.archive.assets.EnemyPictureHashes
+import mollu.archive.assets.EnemyPictureUpload
 import mollu.archive.assets.LocalFolderAssetStore
+import mollu.archive.assets.PickupPictureUpload
 import mollu.archive.assets.TestPng
 import mollu.archive.basedata.BaseDataCli
 import mollu.archive.basedata.BaseDataCommand
@@ -19,10 +22,14 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import org.springframework.beans.factory.annotation.Autowired
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
 import java.nio.file.Path
 import java.security.MessageDigest
 import java.util.HexFormat
+import javax.imageio.ImageIO
 import kotlin.io.path.writeBytes
+import kotlin.io.path.writeText
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -63,6 +70,8 @@ class DetailPictureFillTest : BaseDataDbTest() {
             DetailPictureKind.REWARD_FURNITURE to "99005",
             DetailPictureKind.RAID_GRADE to "gold",
             DetailPictureKind.BOSS_SKILL to "fake_boss_skill_01",
+            DetailPictureKind.ENEMY to "fake_enemy-01",
+            DetailPictureKind.PICKUP to "1000001-10001",
         )
 
     @BeforeEach
@@ -89,7 +98,14 @@ class DetailPictureFillTest : BaseDataDbTest() {
     private fun upload(
         kind: DetailPictureKind,
         pictures: List<DetailPicture>,
-    ) = DetailPictureUpload.run(kind, folder, store, { lines += it }, pictures)
+    ) = if (kind == DetailPictureKind.ENEMY) {
+        // The enemy pictures have their own upload (mollu enemy-pictures); the made-up codes are lower case.
+        EnemyPictureUpload.run(folder, store, { lines += it }, pictures.associate { it.code to it.sha256 })
+    } else if (kind == DetailPictureKind.PICKUP) {
+        PickupPictureUpload.run(folder, store, { lines += it }, pictures)
+    } else {
+        DetailPictureUpload.run(kind, folder, store, { lines += it }, pictures)
+    }
 
     private fun row(
         kind: DetailPictureKind,
@@ -305,6 +321,8 @@ class DetailPictureFillTest : BaseDataDbTest() {
                 "items/reward/furniture/",
                 "ui/raid-grade/",
                 "bosses/skill-icon/",
+                "enemies/icon/",
+                "recruitment/pickup/",
             ),
             DetailPictureKind.entries.map { it.prefix },
         )
@@ -312,7 +330,9 @@ class DetailPictureFillTest : BaseDataDbTest() {
             // The reward kinds share the items/reward/ prefix, one folder each.
             val prefix = AssetPrefixes.prefixOf("${kind.prefix}x-000000000000.png")
             assertTrue(prefix != null && kind.prefix.startsWith(prefix), kind.value)
-            assertEquals(setOf("image/png"), AssetPrefixes.contentTypes[prefix], kind.value)
+            // The pickup pictures are the notices' files as posted, PNG or JPEG (spec 11.1).
+            val types = if (kind == DetailPictureKind.PICKUP) setOf("image/png", "image/jpeg") else setOf("image/png")
+            assertEquals(types, AssetPrefixes.contentTypes[prefix], kind.value)
             assertThrows<AssetStoreException>(kind.value) {
                 AssetPrefixes.checkContentType("${kind.prefix}x-000000000000.webp", "image/webp")
             }
@@ -338,6 +358,11 @@ class DetailPictureFillTest : BaseDataDbTest() {
         assertFalse(emblem.isFile(key.replace("/fakeschool-", "/fakeschools-")))
         assertEquals("fakeschool", DetailPicture.nameOf(DetailPictureKind.SCHOOL, key))
         assertNull(DetailPicture.nameOf(DetailPictureKind.WEAPON, key))
+        // An enemy code may hold a hyphen: the name is all before the hash.
+        assertEquals(
+            "enemyinfo_fake_pan-pan",
+            DetailPicture.nameOf(DetailPictureKind.ENEMY, "enemies/icon/enemyinfo_fake_pan-pan-0123456789ab.png"),
+        )
         for ((kind, bad) in listOf(
             DetailPictureKind.EQUIPMENT to "Hat_T11",
             DetailPictureKind.EQUIPMENT to "Hat1",
@@ -346,9 +371,80 @@ class DetailPictureFillTest : BaseDataDbTest() {
             DetailPictureKind.SCHOOL to "Fake_School",
             DetailPictureKind.SKILL to "fake-icon",
             DetailPictureKind.BOSS_SKILL to "Fake_Boss_Skill",
+            DetailPictureKind.ENEMY to "EnemyInfo_Fake",
+            DetailPictureKind.PICKUP to "1000001",
+            DetailPictureKind.PICKUP to "01000001-10001",
         )) {
             assertThrows<IllegalArgumentException>("$kind $bad") { DetailPicture(kind, bad, "0".repeat(64)) }
         }
+    }
+
+    @Test
+    fun `a pickup JPEG is filled under its jpg key, and a taken down pickup row or flag keeps it out`() {
+        val bytes =
+            ByteArrayOutputStream()
+                .also { ImageIO.write(BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), "jpeg", it) }
+                .toByteArray()
+        folder.resolve("1000001-10002.jpg").writeBytes(bytes)
+        val pickups =
+            folder(DetailPictureKind.PICKUP, "1000001-10001") +
+                DetailPicture.ofFile(DetailPictureKind.PICKUP, "1000001-10002.jpg", sha256(bytes))
+        assertEquals(0, upload(DetailPictureKind.PICKUP, pickups), lines.toString())
+        dsl.execute(
+            "insert into detail_pictures (kind, code, taken_down, created_at, updated_at) " +
+                "values ('pickup', '1000001-10001', true, now(), now())",
+        )
+        val known = { kind: DetailPictureKind -> if (kind == DetailPictureKind.PICKUP) pickups else emptyList() }
+
+        val result = filler.run(store, known)
+        assertEquals(0, result.exitCode, result.toString())
+        assertEquals(
+            listOf(1, 1),
+            listOf(result.filled(DetailPictureKind.PICKUP), result.takenDown(DetailPictureKind.PICKUP)),
+        )
+        assertEquals(
+            "recruitment/pickup/1000001-10002-${sha256(bytes).take(12)}.jpg",
+            row(DetailPictureKind.PICKUP, "1000001-10002")!!.storageKey,
+        )
+        assertNull(row(DetailPictureKind.PICKUP, "1000001-10001")!!.storageKey)
+
+        dsl.execute("truncate table detail_pictures")
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) " +
+                "values ('assets_taken_down', 'recruitment/pickup/', 'test', now())",
+        )
+        assertTrue("taken down" in filler.run(store, known).error(DetailPictureKind.PICKUP)!!)
+        assertEquals(0, dsl.fetchCount(DETAIL_PICTURES))
+    }
+
+    @Test
+    fun `the detail picture upload refuses the enemy kind and points to its own command`() {
+        val pictures = folder(DetailPictureKind.ENEMY, codes.getValue(DetailPictureKind.ENEMY))
+        assertEquals(1, DetailPictureUpload.run(DetailPictureKind.ENEMY, folder, store, { lines += it }, pictures))
+        assertTrue(lines.any { "mollu enemy-pictures" in it }, lines.toString())
+        assertEquals(emptyList(), store.list(DetailPictureKind.ENEMY.prefix))
+    }
+
+    @Test
+    fun `the detail-pictures command itself refuses the enemy kind with the pointer, not the usage`() {
+        // main() ends the process, so it runs in a JVM of its own on the test class path. The class
+        // path goes in an argument file: on Windows it is longer than a command line may be.
+        val java = Path.of(System.getProperty("java.home"), "bin", "java").toString()
+        val classPath = root.resolve("classpath.args")
+        classPath.writeText("-cp \"" + System.getProperty("java.class.path").replace("\\", "\\\\") + "\"")
+        val process =
+            ProcessBuilder(
+                java,
+                "@$classPath",
+                "mollu.archive.assets.DetailPictureUploadKt",
+                "--kind=enemy",
+                "--source=$folder",
+                "--store=file:$root/",
+            ).redirectErrorStream(true).start()
+        val output = process.inputStream.bufferedReader().readText()
+        assertEquals(1, process.waitFor(), output)
+        assertTrue("mollu enemy-pictures" in output, output)
+        assertFalse("Usage:" in output, output)
     }
 
     @Test
@@ -361,9 +457,10 @@ class DetailPictureFillTest : BaseDataDbTest() {
             assertEquals(pictures.size, pictures.map { it.code.lowercase() }.toSet().size, kind.value)
             assertTrue(pictures.all { Regex("[0-9a-f]{64}").matches(it.sha256) }, kind.value)
         }
-        // The approved reward list (spec 11.1 "Upload list approved"): 191 files.
+        // The approved reward lists (spec 11.1 "Upload list approved"): 191 files, then the event stage
+        // rewards' 294 (249 item, 45 equipment).
         assertEquals(
-            listOf(93, 4, 2, 88, 4),
+            listOf(93 + 249, 4 + 45, 2, 88, 4),
             listOf(
                 DetailPictureKind.REWARD_ITEM,
                 DetailPictureKind.REWARD_EQUIPMENT,
@@ -372,11 +469,24 @@ class DetailPictureFillTest : BaseDataDbTest() {
                 DetailPictureKind.RAID_GRADE,
             ).map { it.pictures.size },
         )
+        val items = DetailPictureKind.REWARD_ITEM.pictures.associate { it.code to it.sha256 }
+        val equipment = DetailPictureKind.REWARD_EQUIPMENT.pictures.associate { it.code to it.sha256 }
+        assertTrue(items.keys.containsAll(listOf("2", "3000", "4083", "16008", "80000", "80872")))
+        assertTrue(equipment.keys.containsAll(listOf("101001", "109004", "501000", "509000")))
+        // Not held, so not pinned.
+        assertFalse("80141" in items)
+        // Ids that share one file are each pinned.
+        assertEquals(items.getValue("80000"), items.getValue("80020"))
         // The approved boss skill icon list (spec 11.1 "Boss skill pictures"): 109 files. The 9 of 악몽
         // 열차 are not in it, and two 드럼통 게 skills share one file.
         val bossSkills = DetailPictureKind.BOSS_SKILL.pictures.associate { it.code to it.sha256 }
         assertEquals(109, bossSkills.size)
         assertTrue(bossSkills.keys.none { it.startsWith("skillicon_en0023") })
         assertEquals(bossSkills["skillicon_en0022_1p_exskill03"], bossSkills["skillicon_en0022_2p_exskill01"])
+        // The enemy pictures are the upload's 325 pins, by the code in lower case.
+        assertEquals(
+            EnemyPictureHashes.ICON.mapKeys { it.key.lowercase() },
+            DetailPictureKind.ENEMY.pictures.associate { it.code to it.sha256 },
+        )
     }
 }

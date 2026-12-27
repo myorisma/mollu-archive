@@ -123,6 +123,9 @@ const RECRUITMENT = /[\\/]recruitment(-first-copy)?\.spec\.ts$/;
 /** Signing up, 내 정보 and logging out. */
 const ACCOUNT = /[\\/]account\.spec\.ts$/;
 
+/** 내 정보 in the A form (direction.md 97): its layout in WebKit too. */
+const MY_INFO = /[\\/]my-info-layout\.spec\.ts$/;
+
 /** The account's answer moves nothing in the sidebar; its menu list scrolls: WebKit's timing too. */
 const SIDEBAR_PLACE = /[\\/]sidebar-place\.spec\.ts$/;
 
@@ -174,6 +177,12 @@ const BOSS_SKILLS = /[\\/]raid-skills\.spec\.ts$/;
 /** 시즌·보스 정보's season dates (direction.md 88.6): the date lines at 390, where Safari is the phone. */
 const RAID_DATES = /[\\/]raid-dates\.spec\.ts$/;
 
+/** 순위 보상 and 점수 보상 (direction.md 88.8 to 88.10): names on one line at 320 and 390, Safari's phone widths. */
+const BOSS_REWARDS = /[\\/]boss-rewards\.spec\.ts$/;
+
+/** A year on every date, one line each (direction.md 102): home, /raids and 미래시. */
+const YEAR_DATES = /[\\/]year-dates\.spec\.ts$/;
+
 export default defineConfig({
   testDir: './e2e',
   // Browser tests only: e2e/*.test.ts are Vitest's unit tests of the helpers here.
@@ -222,6 +231,7 @@ export default defineConfig({
         FUTURE,
         PASSKEY_ADD,
         ACCOUNT,
+        MY_INFO,
         MY_STUDENTS,
         STUDENT_BOOK,
         STUDENT_DETAIL,
@@ -237,6 +247,8 @@ export default defineConfig({
         EVENTS,
         BOSS_SKILLS,
         RAID_DATES,
+        BOSS_REWARDS,
+        YEAR_DATES,
       ],
     },
     {

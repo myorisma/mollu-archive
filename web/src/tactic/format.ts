@@ -88,14 +88,31 @@ const DATE = new Intl.DateTimeFormat('en-US', {
 });
 
 /**
- * A day by Korea's calendar, written with dots: "2026.11.28" (the read screen head's 수정일,
- * direction.md 5.10c).
+ * A day by Korea's calendar, written with dots: "2026.11.28", the service's one day form
+ * (direction.md 102). [withYear] false gives "11.28", for a row under a head that names the year.
  */
-export function dateText(iso: string): string {
+export function dateText(time: string | number, withYear = true): string {
   const parts = Object.fromEntries(
-    DATE.formatToParts(new Date(iso)).map((part) => [part.type, part.value]),
+    DATE.formatToParts(new Date(time)).map((part) => [part.type, part.value]),
   );
-  return `${parts.year}.${parts.month}.${parts.day}`;
+  return `${withYear ? `${parts.year}.` : ''}${parts.month}.${parts.day}`;
+}
+
+/**
+ * A period (direction.md 102): "2026.12.22 ~ 12.29", the end's year only when it differs
+ * ("2026.12.29 ~ 2027.01.05"); one day for the same Korean day; "2026.12.22 ~" with no end.
+ * [withYear] as [dateText], for the start.
+ */
+export function dateRangeText(
+  start: string | number,
+  end: string | number | null,
+  withYear = true,
+): string {
+  const head = dateText(start, withYear);
+  if (end === null) return `${head} ~`;
+  const [from, to] = [dateText(start), dateText(end)];
+  if (from === to) return head;
+  return `${head} ~ ${dateText(end, from.slice(0, 4) !== to.slice(0, 4))}`;
 }
 
 const SEOUL_PARTS = new Intl.DateTimeFormat('en-US', {

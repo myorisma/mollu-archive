@@ -19,6 +19,7 @@ import {
   derive,
   pityWarnings,
 } from './recruitmentPity';
+import { dateRangeText, dateText } from './tactic/format';
 import { copulaOf, subjectOf, withOf } from './tactic/particles';
 import { costumeFirst } from './tactic/studentSearch';
 
@@ -96,21 +97,14 @@ export function eventLine(banner: RecruitmentBanner): string | null {
   return name ? `${name} 픽업` : null;
 }
 
-const KST = 9 * 60 * 60 * 1000;
-
-function dayText(iso: string): string {
-  const at = new Date(Date.parse(iso) + KST);
-  return `${at.getUTCMonth() + 1}월 ${at.getUTCDate()}일`;
-}
-
-/** "12월 8일 ~ 12월 22일", in Korean time. */
+/** "2026.12.08 ~ 12.22", in Korean time (direction.md 102). */
 export function periodText(startsAt: string, endsAt: string): string {
-  return `${dayText(startsAt)} ~ ${dayText(endsAt)}`;
+  return dateRangeText(startsAt, endsAt);
 }
 
-/** "12월 16일 기록": the day the record was saved. */
+/** "2026.12.16 기록": the day the record was saved. */
 export function savedText(updatedAt: string): string {
-  return `${dayText(updatedAt)} 기록`;
+  return `${dateText(updatedAt)} 기록`;
 }
 
 export const count = (value: number) => value.toLocaleString('ko-KR');

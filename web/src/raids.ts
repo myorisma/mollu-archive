@@ -165,34 +165,6 @@ export function groupRows(rows: readonly RaidRow[]): Record<RaidState, RaidRow[]
   };
 }
 
-const KST = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Asia/Seoul',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
-
-const kst = (at: number) => KST.format(new Date(at)).split('-');
-
-/**
- * "12.09 ~ 12.16" in Korean days; the year is written on a date not in this Korean year, and on
- * the end when it is in another year than the start ("12.29 ~ 2027.01.05"). No end: "12.09 ~".
- * [fullYear] writes the start's year always (the boss page's dated list, 88.6).
- */
-export function spanText(
-  startsAt: number,
-  endsAt: number | null,
-  now: Date,
-  fullYear = false,
-): string {
-  const [thisYear] = kst(now.getTime());
-  const [year, month, day] = kst(startsAt);
-  const head = year === thisYear && !fullYear ? `${month}.${day}` : `${year}.${month}.${day}`;
-  if (endsAt === null) return `${head} ~`;
-  const [endYear, endMonth, endDay] = kst(endsAt);
-  return `${head} ~ ${endYear !== year ? `${endYear}.` : ''}${endMonth}.${endDay}`;
-}
-
 /** A run in epoch milliseconds; [endsAt] null for no end. */
 export type RunSpan = { startsAt: number; endsAt: number | null };
 

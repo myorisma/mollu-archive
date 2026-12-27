@@ -15,7 +15,7 @@ import {
   totalPulls,
 } from '../../recruitment';
 import { useIcons } from '../GameIcons';
-import { useFace } from '../StudentFace';
+import { type Face, useFace } from '../StudentFace';
 import { PortraitPicture, type Rim, StudentPortrait } from '../StudentPortrait';
 import { Tag, type TagTone } from '../Tag';
 import { FirstMark } from './FirstMark';
@@ -48,30 +48,39 @@ export function EventRecords({
   students: ReadonlyMap<number, Student>;
 }) {
   const name = group.event?.name ?? null;
+  const art = useFace(group.event?.bannerUrl);
   return (
     <div className="rr-event-group">
       {name === null ? (
         <h3 className="rr-event-head is-none">이벤트 없는 모집</h3>
       ) : (
         <h3 className="rr-event-head" title={name}>
-          <EventArt url={group.event?.bannerUrl} />
+          <EventArt face={art} className="rr-event-art" />
           <span className="rr-event-name">{name}</span>
         </h3>
       )}
       <div className="rr-cards">
         {group.records.map((record) => (
-          <RecordCard key={record.banner.id} record={record} students={students} />
+          <RecordCard
+            key={record.banner.id}
+            record={record}
+            students={students}
+            // A head with the event's banner stands for every card: no pickup picture then (63.4).
+            pickupPicture={!group.event?.bannerUrl}
+          />
         ))}
       </div>
     </div>
   );
 }
 
-/** The event's banner (63.0), gone when missing or failed. alt="": the name follows. */
-function EventArt({ url }: { url: string | null | undefined }) {
-  const art = useFace(url);
-  if (art.src === null) return null;
-  return <img className="rr-event-art" src={art.src} alt="" loading="lazy" onError={art.fail} />;
+/**
+ * An event's banner (63.0) or a card's pickup picture (63.4), lazy, gone when missing or failed.
+ * alt="": the name says whose it is.
+ */
+function EventArt({ face, className }: { face: Face; className: string }) {
+  if (face.src === null) return null;
+  return <img className={className} src={face.src} alt="" loading="lazy" onError={face.fail} />;
 }
 
 /**
@@ -83,11 +92,15 @@ function EventArt({ url }: { url: string | null | undefined }) {
 export function RecordCard({
   record,
   students,
+  pickupPicture,
 }: {
   record: RecruitmentRecord;
   students: ReadonlyMap<number, Student>;
+  pickupPicture: boolean;
 }) {
   const { banner } = record;
+  // The banner's official pickup picture (63.4), gone when missing or failed: the card is then the built one.
+  const picture = useFace(pickupPicture ? banner.pickupPictureUrl : null);
   const name = pickupNames(banner);
   const stack = bannerStack(banner);
   const scope = scopeOf(banner);
@@ -99,7 +112,7 @@ export function RecordCard({
   const result = tags.length > 0 || manual || stackShown || record.memo;
   return (
     <article
-      className={`rr-card ${scopeClass(banner)}`}
+      className={`rr-card ${scopeClass(banner)}${picture.src !== null ? ' has-pickpic' : ''}`}
       id={`record-${banner.id}`}
       aria-labelledby={`record-${banner.id}-name`}
     >
@@ -156,6 +169,7 @@ export function RecordCard({
           </p>
         )}
       </div>
+      <EventArt face={picture} className="rr-pickpic" />
       <ResultRow record={record} students={students} />
     </article>
   );

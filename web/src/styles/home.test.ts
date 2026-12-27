@@ -4,10 +4,20 @@ import { onlyRule, RULES } from '../testing/styleRules';
 describe('the pictures of the home raid cards (direction.md 62.5, 2026-12-21)', () => {
   it('gives the square art its height and place, as the home has no card-column container', () => {
     const card = onlyRule('.home-slot .future-card.is-square-art');
-    expect([card.get('--sq-h'), card.get('--sq-tx')]).toEqual(['var(--card-h)', '82%']);
+    expect([card.get('--sq-h'), card.get('--sq-tx')]).toEqual(['var(--card-h)', '80%']);
     expect(onlyRule('.home-slot .future-card.is-square-art .ig-boss').get('--sq-s')).toBe(
+      'calc(1.6 * var(--sq-k, 1) * var(--sq-h))',
+    );
+  });
+
+  it('keeps the old size and place under 22rem, 세트의 분노 at its old face point (2026-12-27)', () => {
+    const narrow = ['@media (width < 22rem)'];
+    expect(onlyRule('.home-slot .future-card.is-square-art', narrow).get('--sq-tx')).toBe('82%');
+    expect(onlyRule('.home-slot .future-card.is-square-art .ig-boss', narrow).get('--sq-s')).toBe(
       'calc(1.05 * var(--sq-k, 1) * var(--sq-h))',
     );
+    const set = onlyRule('.home-slot .future-card.is-boss.is-square-art .ig-boss', narrow);
+    expect([set.get('--sq-fx'), set.get('--sq-fy'), set.get('--sq-k')]).toEqual(['52', '22', '1']);
   });
 
   it('puts the boss face at 75%, held at the right edge only', () => {
@@ -40,8 +50,8 @@ describe('the home after the user feedback of 2026-12-23', () => {
   });
 
   it('makes only the words of an update line its link, not the whole row', () => {
-    expect(onlyRule('.home-updates-lines > li > a').get('justify-self')).toBe('start');
-    expect(onlyRule('.home-note-title').get('justify-self')).toBe('start');
+    const link = onlyRule('.home-updates-lines > li > a, .home-note-title');
+    expect(link.get('justify-self')).toBe('start');
   });
 
   it('lays the battle row and the bottom row on the same two columns', () => {

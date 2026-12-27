@@ -15,6 +15,7 @@ import { GoHome } from '../components/Guards';
 import { tableSaved } from '../components/mystudents/tableEdits';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
 import { RunTag, Tag } from '../components/Tag';
+import { bonusRates } from '../eventBonus';
 import {
   bonusRows,
   bonusStudents,
@@ -28,8 +29,12 @@ import { splitEventName } from '../forecast';
 import { ownedMap } from '../myStudents';
 import { presetOf } from '../treasurePresets';
 import { useArrivalFocusOnData } from '../useArrivalFocus';
-import { BonusTag, EventPickups, EventStages } from './EventPageBlocks';
+import { BalancedParty, BonusTag, EventPickups, EventStages, PartyNotice } from './EventPageBlocks';
+import type { StageBonus } from './EventStageDetails';
 import { EventArt, EventsFailed } from './EventsPage';
+
+/** A main name of this many characters or more is one size down in the h1 (design rules §6). */
+const LONG_EVENT_NAME = 13;
 
 type Answer =
   | {
@@ -38,13 +43,16 @@ type Answer =
       students: Student[];
       /** The member's 내 학생, or null for a guest or a failed read (no one marked, 90.3). */
       owned: ReadonlyMap<number, MyStudent> | null;
+      /** How the member's 내 학생 read went; a guest's is ready (spec 7 「이벤트 보너스 적용」). */
+      mine: StageBonus['mine'];
     }
   | { status: 'missing' }
   | { status: 'failed' };
 
 /**
  * `/stories/events/{eventId}`, one event (direction.md 90.2, 90.3; beta): the picture, the name and
- * a line per run, 픽업 학생 (90.8), then 보너스 학생 with one section per currency, then 스테이지. An unknown or unreadable
+ * a line per run, 픽업 학생 (90.8), then 보너스 학생 with one section per currency and a member's
+ * 균형 파티 (90.4), then 스테이지. An unknown or unreadable
  * ID is the site's not-found answer (home with its notice). The student list gives the names and
  * pictures; without it each student is "학생 {ID}" with the drawn shape. An event with a 보물찾기
  * preset links its simulator under the head. For a member, 내 학생 marks the not-owned students
@@ -57,10 +65,20 @@ export function EventPage({ eventId }: { eventId: string }) {
   useArrivalFocusOnData(heading, answer?.status === 'loaded');
   const [reloads, setReloads] = useState(0);
   const treasureButton = useGameButton('sub', { small: true });
-  const { account } = useAccount();
+  const { account, setSessionEnded } = useAccount();
   const member = account.status === 'loading' ? null : account.status === 'member';
   // After 다시 불러오기 the focus waits on the h1 and moves to the event's own h1 once it is drawn.
   const retried = useRef(false);
+  // The check's own read of 내 학생 (readMine), stopped with the page's read so a late answer
+  // never lands on a page that changed hands (a logout) or went away.
+  const mineRead = useRef<AbortController | null>(null);
+  // A 401 from 내 학생 is a session that ended (as on the other pages), not a failed read: no
+  // 내 학생 (null), as for a guest.
+  const mineFailed = (error: unknown) => {
+    if (!(error instanceof ApiError && error.status === 401)) return 'failed' as const;
+    setSessionEnded();
+    return null;
+  };
   useEffect(() => {
     if (answer?.status !== 'loaded' || !retried.current) return;
     retried.current = false;
@@ -81,14 +99,19 @@ export function EventPage({ eventId }: { eventId: string }) {
       member
         ? tableSaved()
             .then(() => fetchMyStudents(controller.signal))
-            .then(
-              (mine) => ownedMap(mine.students),
-              () => null,
-            )
+            .then((mine) => ownedMap(mine.students), mineFailed)
         : null,
     ])
       .then(([event, students, owned]) => {
-        if (!controller.signal.aborted) setAnswer({ status: 'loaded', event, students, owned });
+        if (controller.signal.aborted) return;
+        const failed = owned === 'failed';
+        setAnswer({
+          status: 'loaded',
+          event,
+          students,
+          owned: failed ? null : owned,
+          mine: failed ? 'failed' : 'ready',
+        });
       })
       .catch((error) => {
         if (controller.signal.aborted) return;
@@ -96,7 +119,10 @@ export function EventPage({ eventId }: { eventId: string }) {
           status: error instanceof ApiError && error.status === 404 ? 'missing' : 'failed',
         });
       });
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      mineRead.current?.abort();
+    };
   }, [id, reloads, member]);
 
   if (id === null || answer?.status === 'missing') return <GoHome notice="missing" />;
@@ -127,10 +153,43 @@ export function EventPage({ eventId }: { eventId: string }) {
       </div>
     );
 
-  const { event, students, owned } = answer;
+  const { event, students, owned, mine } = answer;
   const name = eventTitle(event);
   const { main, subtitle } = splitEventName(name);
   const currencies = drawnCurrencies(event.currencies);
+  // The check's 다시 불러오기 reads 내 학생 alone; the page stays as it is meanwhile.
+  const readMine = () => {
+    mineRead.current?.abort();
+    const controller = new AbortController();
+    mineRead.current = controller;
+    const update = (changes: Partial<Extract<Answer, { status: 'loaded' }>>) => {
+      if (controller.signal.aborted) return;
+      setAnswer((now) => (now?.status === 'loaded' ? { ...now, ...changes } : now));
+    };
+    update({ mine: 'loading' });
+    fetchMyStudents(controller.signal).then(
+      (list) => update({ owned: ownedMap(list.students), mine: 'ready' }),
+      (error) => {
+        const failed = mineFailed(error);
+        update(failed ? { mine: failed } : { owned: null, mine: 'ready' });
+      },
+    );
+  };
+  const bonus: StageBonus | null =
+    // Without the student list no student has a role, so no rate could be worked out.
+    currencies.length === 0 || students.length === 0
+      ? null
+      : {
+          currencies,
+          mine,
+          rates: mine === 'ready' ? bonusRates(currencies, students, owned) : null,
+          guest: mine === 'ready' && owned === null,
+          // A forecast list until a run has started in Korea (90.3); `jp` alone is no forecast.
+          forecast: !event.runs.some(
+            (run) => run.global && Date.parse(run.global.startsAt) <= Date.now(),
+          ),
+          retry: readMine,
+        };
   return (
     <div className="events ev-page">
       <title>{`${name} · 몰루 아카이브`}</title>
@@ -140,7 +199,12 @@ export function EventPage({ eventId }: { eventId: string }) {
           <div className="ev-head-words">
             <div className="ev-title">
               {/* The main name; the subtitle is the line under the row (77: two lines, each one). */}
-              <h1 ref={heading} tabIndex={-1} className="ev-line" title={name}>
+              <h1
+                ref={heading}
+                tabIndex={-1}
+                className={[...main].length >= LONG_EVENT_NAME ? 'ev-line is-long' : 'ev-line'}
+                title={name}
+              >
                 {main}
               </h1>
               <Tag tone="info" look="soft" size="s">
@@ -179,9 +243,43 @@ export function EventPage({ eventId }: { eventId: string }) {
           <EventPickups event={event} students={students} />
         </div>
       </div>
-      {/* One h2, a currency per h3 (90.8). */}
+      {/* One h2, a currency per h3 (90.8), then the 균형 파티 (90.4). */}
       <section className="ev-block is-first" aria-labelledby="ev-bonus-head">
         <h2 id="ev-bonus-head">보너스 학생</h2>
+        {/* Without the student list there are no rates: one failed box, guest and member alike
+            (no login notice), and 다시 불러오기 reads the page again. */}
+        {currencies.length > 0 && students.length === 0 && (
+          <div className="list-failed ev-party-notice">
+            <p role="alert" className="error">
+              학생 목록을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.
+            </p>
+            <p>
+              <button
+                type="button"
+                className="text-action"
+                onClick={() => {
+                  retried.current = true;
+                  heading.current?.focus();
+                  setAnswer(null);
+                  setReloads((count) => count + 1);
+                }}
+              >
+                다시 불러오기
+              </button>
+            </p>
+          </div>
+        )}
+        {bonus && (
+          <PartyNotice
+            bonus={bonus}
+            ownsAny={(owned?.size ?? 0) > 0}
+            // The pressed 다시 불러오기 goes away while 내 학생 loads: the h1 keeps the focus (90.7).
+            onRetry={() => {
+              heading.current?.focus();
+              bonus.retry();
+            }}
+          />
+        )}
         {currencies.length === 0 ? (
           <p className="ev-none">이 이벤트는 보너스 학생 정보가 없습니다.</p>
         ) : (
@@ -216,8 +314,9 @@ export function EventPage({ eventId }: { eventId: string }) {
             </section>
           ))
         )}
+        {bonus && <BalancedParty bonus={bonus} students={students} />}
       </section>
-      <EventStages event={event} />
+      <EventStages event={event} bonus={bonus} />
     </div>
   );
 }

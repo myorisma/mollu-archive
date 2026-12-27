@@ -237,6 +237,8 @@
     0 1px 0 light-dark(rgb(19 41 75 / 0.08), transparent),
     0 8px 20px -8px light-dark(rgb(19 41 75 / 0.32), rgb(2 8 18 / 0.7));
   --scrim: light-dark(rgb(19 41 75 / 0.5), rgb(2 8 18 / 0.7));
+  /* The drop under key art cut to a banner's frame, as a banner draws its own (direction.md 90.1). */
+  --banner-drop: 0 3px 6px rgb(19 41 75 / 0.4);
   /* A table's edge with hidden columns (direction.md 67.2 "Scroll cue"): a shadow in light, a pale
      band in dark, where a shadow cannot show. */
   --scroll-cue: light-dark(rgb(12 30 47 / 0.22), rgb(140 190 240 / 0.24));
@@ -335,6 +337,8 @@
   --sub-plate: #f4f8fc;
   --sub-edge: light-dark(#5e86b3, #b9cbe0);
   --sub-ink: #2d4664;
+  /* The focus edge on the plate, which stays light in dark (direction.md 51.2a). */
+  --sub-focus: #0b6fd6;
   --sub-drop: light-dark(rgb(45 70 100 / 0.25), rgb(0 0 0 / 0.55));
   /* The off part of a joined stepper (direction.md 68.18): about 2.2:1 on the plate, an inactive
      control exempt from 1.4.11; aria-disabled and the hidden text carry the state. */
@@ -474,6 +478,8 @@
   --radius-pill: 999px;
   /* A raised surface (direction.md 51.1). */
   --radius-surface: 14px;
+  /* A banner's own frame corners, for key art cut to it (direction.md 90.1). */
+  --radius-banner: 2.7% / 7.7%;
 
   /* One control height (direction.md 96): every button, field and filter part keeps a 44px press
      box and draws its plate --control-h (36px) tall inside it, on a --control-foot drop band. */

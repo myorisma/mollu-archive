@@ -91,9 +91,9 @@ describe('the home panels (direction.md 62, home plan 2)', () => {
     expect(next.map((group) => [group.eventName, group.state])).toEqual([
       ['시험이벤트', 'forecast'],
     ]);
-    expect(pickupRunLine(current[1], now)).toBe('12월 8일 ~ 12월 22일 · 6일 남음');
-    expect(pickupRunLine(current[0], now)).toBe('12월 15일 ~ 12월 17일 · 1일 남음');
-    expect(pickupRunLine(next[0], now)).toBe('12월 22일부터 · D-6');
+    expect(pickupRunLine(current[1], now)).toBe('2026.12.08 ~ 12.22 · 6일 남음');
+    expect(pickupRunLine(current[0], now)).toBe('2026.12.15 ~ 12.17 · 1일 남음');
+    expect(pickupRunLine(next[0], now)).toBe('2026.12.22부터 · D-6');
   });
 
   // The 미래시's kind order (an event's pickups before a stand-alone one, plan 5) is not the
@@ -194,7 +194,7 @@ describe('the home panels (direction.md 62, home plan 2)', () => {
     });
     const { next } = homePickups([late, confirmed], now);
     expect(next.map((group) => group.students[0].id)).toEqual([5]);
-    expect(pickupRunLine(next[0], now)).toBe('12월 18일부터 · D-2');
+    expect(pickupRunLine(next[0], now)).toBe('2026.12.18부터 · D-2');
   });
 
   // The update day: the forecast rerun and its pickup were due at 11:00, maintenance ran until
@@ -327,8 +327,8 @@ describe('the home panels (direction.md 62, home plan 2)', () => {
     expect(timeLeft('2026-12-21T19:00:00Z', now)).toBe('6일 남음');
     // 12월 16일 17:00 in Korea, five hours after 12:00.
     expect(timeLeft('2026-12-16T08:00:00Z', now)).toBe('5시간 남음');
-    expect(slotFromLabel('2026-12-28T15:00:00Z')).toBe('12월 29일부터');
-    expect(slotFromLabel('2027-01-12T02:00:00Z')).toBe('1월 12일부터');
+    expect(slotFromLabel('2026-12-28T15:00:00Z')).toBe('2026.12.29부터');
+    expect(slotFromLabel('2027-01-12T02:00:00Z')).toBe('2027.01.12부터');
   });
 
   it('writes the latest main story per region, one line when both are the same chapter', () => {
@@ -349,7 +349,7 @@ describe('the home panels (direction.md 62, home plan 2)', () => {
         name: '2부 Vol.4 시험 편 3장',
         title: null,
         original: null,
-        date: '12월 9일 업데이트',
+        date: '2026.12.09 업데이트',
         ago: '7일 전',
       },
       {
@@ -357,7 +357,7 @@ describe('the home panels (direction.md 62, home plan 2)', () => {
         name: '2부 Vol.4 시험 편 4장 전반',
         title: '가짜 제목',
         original: '仮の編 第4章「仮の題」',
-        date: '11월 25일 업데이트',
+        date: '2026.11.25 업데이트',
         ago: '21일 전',
       },
     ]);
@@ -368,7 +368,7 @@ describe('the home panels (direction.md 62, home plan 2)', () => {
         name: '2부 Vol.4 시험 편 3장',
         title: null,
         original: null,
-        date: '12월 9일 업데이트',
+        date: '2026.12.09 업데이트',
         ago: '7일 전',
       },
     ]);
@@ -381,12 +381,12 @@ describe('the home panels (direction.md 62, home plan 2)', () => {
 
   it('writes the date and the ends in Korean time', () => {
     const now = new Date('2026-12-16T03:00:00Z');
-    expect(asOfLabel(now)).toBe('12월 16일 기준');
-    expect(slotUntilLabel('2026-12-21T19:00:00Z')).toBe('12월 22일 04:00까지');
-    // A slot drops the year; the event's end keeps it.
-    expect(slotUntilLabel('2027-01-04T19:00:00Z')).toBe('1월 5일 04:00까지');
-    expect(untilLabel('2026-12-21T19:00:00Z', now)).toBe('12월 22일까지');
-    expect(untilLabel('2027-01-04T19:00:00Z', now)).toBe('2027년 1월 5일까지');
+    expect(asOfLabel(now)).toBe('2026.12.16 기준');
+    expect(slotUntilLabel('2026-12-21T19:00:00Z')).toBe('2026.12.22 04:00까지');
+    // Every date writes its year (102).
+    expect(slotUntilLabel('2027-01-04T19:00:00Z')).toBe('2027.01.05 04:00까지');
+    expect(untilLabel('2026-12-21T19:00:00Z')).toBe('2026.12.22까지');
+    expect(untilLabel('2027-01-04T19:00:00Z')).toBe('2027.01.05까지');
   });
 
   it('links a 총력전 with every type, a 대결전 without', () => {
@@ -415,7 +415,7 @@ describe('the maintenance line (direction.md 50.2)', () => {
     // 12월 15일 00:00 KST: 3 days before.
     expect(at('2026-12-14T15:00:00Z')).toMatchObject({
       head: '점검 D-3',
-      when: '12월 18일 03:00 ~ 08:00',
+      when: '2026.12.18 03:00 ~ 08:00',
       during: false,
     });
     expect(at('2026-12-17T17:59:00Z')?.head).toBe('점검 D-day');
@@ -437,7 +437,11 @@ describe('the maintenance line (direction.md 50.2)', () => {
       endsAt: '2026-12-18T18:00:00Z',
     });
     expect(maintenanceLine([long], new Date('2026-12-16T00:00:00Z'))?.when).toBe(
-      '12월 18일 03:00 ~ 12월 19일 03:00',
+      '2026.12.18 03:00 ~ 12.19 03:00',
+    );
+    // During it no start is shown, so an end on another day writes its year (102).
+    expect(maintenanceLine([long], new Date('2026-12-18T00:00:00Z'))?.when).toBe(
+      '2026.12.19 03:00까지',
     );
     expect(
       maintenanceLine([{ ...window, state: 'forecast' }], new Date('2026-12-17T00:00:00Z')),

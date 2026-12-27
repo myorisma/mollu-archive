@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { type EventItem, type ForecastItem, fetchEvents, fetchForecast } from '../api';
 import { useGameButton } from '../components/GameButton';
@@ -259,7 +259,8 @@ const BANNER_FIRST: Picture[] = ['banner', 'keyArt'];
  * The picture box (90.1): one 16:9 box; the banner whole on `--fog` on a list card (`bannerFirst`),
  * the key art first in the page head (90.2), else the fallback card of 5.14 (the round picture
  * inside it when the event has one). A picture that fails gives way to the next. Pictures are
- * alt=""; the name is text beside them.
+ * alt=""; the name is text beside them. On a list card, key art standing in for a banner is
+ * cropped into the banner's frame (`is-framed`, 90.1), at its vertical focus (default 100%).
  */
 export function EventArt({ event, bannerFirst }: { event: EventItem; bannerFirst?: boolean }) {
   const [failed, setFailed] = useState<Picture[]>([]);
@@ -270,11 +271,17 @@ export function EventArt({ event, bannerFirst }: { event: EventItem; bannerFirst
   const picture = (bannerFirst ? BANNER_FIRST : KEY_ART_FIRST).find(
     (each) => urls[each] && !failed.includes(each),
   );
+  const framed = bannerFirst && picture === 'keyArt';
   if (picture)
     return (
-      <span className={`ev-art is-${picture}`}>
+      <span className={`ev-art is-${picture}${framed ? ' is-framed' : ''}`}>
         <img
           src={urls[picture] ?? undefined}
+          style={
+            framed
+              ? ({ '--ev-focus-y': `${event.keyArtFocusY ?? 100}%` } as CSSProperties)
+              : undefined
+          }
           alt=""
           loading="lazy"
           onError={() => setFailed((list) => [...list, picture])}

@@ -5,7 +5,10 @@ import { useSelectOnly } from './useSelectOnly';
  * The site dropdown (direction.md 40.2): a pick from a list of words, in place of a native select
  * (40.4). A select-only combobox in the boss picker's family, with its keys (useSelectOnly): the
  * focus stays on the box, arrows on the closed box only open the list, and a pick commits on
- * Enter, Space, Tab or a press. [empty] is the first row, the value null ("전체", "제한 없음").
+ * Enter, Space, Tab or a press. [empty] is the first row, the value null ("전체", "제한 없음");
+ * without it every row is an option (the boss page's 시즌, 88.8). An option with [short] and [detail]
+ * opts into a narrow form: under 19rem of field the box shows [short], and the row [short] over a
+ * muted [detail]; the row's name stays [label].
  */
 export function Dropdown<T extends string | number>({
   label,
@@ -18,14 +21,16 @@ export function Dropdown<T extends string | number>({
   label: string;
   labelHidden?: boolean;
   value: T | null;
-  empty: string;
-  options: readonly { value: T; label: string }[];
+  empty?: string;
+  options: readonly { value: T; label: string; short?: string; detail?: string }[];
   onChange: (value: T | null) => void;
 }) {
   const id = useId();
   const labelId = `${id}-label`;
   const listId = `${id}-list`;
-  const rows = [{ value: null, label: empty }, ...options];
+  const rows: readonly { value: T | null; label: string; short?: string; detail?: string }[] =
+    empty === undefined ? options : [{ value: null, label: empty }, ...options];
+  const narrow = options.some((option) => option.short !== undefined);
   const pickedIndex = Math.max(
     0,
     rows.findIndex((row) => row.value === value),
@@ -48,7 +53,7 @@ export function Dropdown<T extends string | number>({
   const { list, atEnd } = useListAtEnd(open);
 
   return (
-    <div className="mini-field dropdown">
+    <div className={narrow ? 'mini-field dropdown has-short' : 'mini-field dropdown'}>
       <span id={labelId} className={labelHidden ? 'visually-hidden' : undefined}>
         {label}
       </span>
@@ -66,7 +71,14 @@ export function Dropdown<T extends string | number>({
           onKeyDown={onKeyDown}
           onBlur={close}
         >
-          {rows[pickedIndex].label}
+          {rows[pickedIndex].short === undefined ? (
+            rows[pickedIndex].label
+          ) : (
+            <>
+              <span className="dropdown-line is-full">{rows[pickedIndex].label}</span>
+              <span className="dropdown-line is-short">{rows[pickedIndex].short}</span>
+            </>
+          )}
         </div>
         <div
           ref={list}
@@ -87,6 +99,7 @@ export function Dropdown<T extends string | number>({
                   role="option"
                   tabIndex={-1}
                   aria-selected={index === pickedIndex}
+                  aria-label={row.short === undefined ? undefined : row.label}
                   className={index === active ? 'dropdown-option is-active' : 'dropdown-option'}
                   // A move, not mouseenter: a list opening under a resting pointer keeps the
                   // keyboard's row.
@@ -95,7 +108,17 @@ export function Dropdown<T extends string | number>({
                     if (pick(index)) close();
                   }}
                 >
-                  {row.label}
+                  {row.short === undefined ? (
+                    row.label
+                  ) : (
+                    <>
+                      <span className="dropdown-line is-full">{row.label}</span>
+                      <span className="dropdown-two">
+                        <span className="dropdown-line">{row.short}</span>
+                        <span className="dropdown-line dropdown-detail">{row.detail}</span>
+                      </span>
+                    </>
+                  )}
                 </div>
               ))
             : null}

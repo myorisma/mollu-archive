@@ -106,7 +106,21 @@ class EventApiTest {
         assertEquals("/images/events/banner/901-0123456789ab.png", event.bannerUrl)
         assertNull(event.enterUrl)
         assertNull(event.keyArtUrl)
+        assertNull(event.keyArtFocusY)
         assertNull(list[0].name)
+    }
+
+    @Test
+    fun `key art comes with its pinned focus, else the foot`() {
+        event(811, "first", "2025-06-01T11:00", "2025-09-01T11:00", null)
+        picture(811, "key_art")
+        picture(903, "key_art")
+
+        val byId = events.list(now).events.associateBy { it.eventId }
+
+        assertEquals(15, byId.getValue(811).keyArtFocusY)
+        assertEquals(100, byId.getValue(903).keyArtFocusY)
+        assertNull(byId.getValue(901).keyArtFocusY)
     }
 
     @Test
@@ -232,7 +246,7 @@ class EventApiTest {
                 "created_at, updated_at) values (?, ?, ?, 'upload', 'upload', now(), now())",
             id,
             kind,
-            "events/$kind/$id-0123456789ab.png",
+            "events/${kind.replace('_', '-')}/$id-0123456789ab.png",
         )
     }
 

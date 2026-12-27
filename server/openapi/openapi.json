@@ -5993,6 +5993,10 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "keyArtFocusY" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
           "keyArtUrl" : {
             "type" : [ "string", "null" ]
           },
@@ -6045,15 +6049,31 @@
             "type" : "string",
             "enum" : [ "confirmed", "forecast" ]
           },
-          "studentIds" : {
+          "students" : {
             "type" : "array",
             "items" : {
-              "type" : "integer",
-              "format" : "int32"
+              "$ref" : "#/components/schemas/EventPickupStudentResponse"
             }
           }
         },
-        "required" : [ "runType", "state", "studentIds" ]
+        "required" : [ "runType", "state", "students" ]
+      },
+      "EventPickupStudentResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "isNew" : {
+            "type" : "boolean"
+          },
+          "runType" : {
+            "type" : "string",
+            "enum" : [ "first", "rerun" ]
+          }
+        },
+        "required" : [ "id", "isNew", "runType" ]
       },
       "EventRun" : {
         "type" : "object",
@@ -8222,6 +8242,9 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "pickupPictureUrl" : {
+            "type" : [ "string", "null" ]
+          },
           "pickups" : {
             "type" : "array",
             "items" : {
@@ -9000,6 +9023,9 @@
             "type" : [ "integer", "null" ],
             "format" : "int32"
           },
+          "imageUrl" : {
+            "type" : [ "string", "null" ]
+          },
           "itemId" : {
             "type" : "integer",
             "format" : "int32"
@@ -9007,6 +9033,9 @@
           "kind" : {
             "type" : "string",
             "enum" : [ "item", "equipment", "currency", "furniture", "character", "group" ]
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
           }
         },
         "required" : [ "amountMax", "amountMin", "itemId", "kind" ]
@@ -9642,6 +9671,9 @@
             "type" : [ "integer", "null" ],
             "format" : "int64"
           },
+          "iconUrl" : {
+            "type" : [ "string", "null" ]
+          },
           "level" : {
             "type" : "integer",
             "format" : "int32"
@@ -9667,6 +9699,9 @@
           "kind" : {
             "type" : "string",
             "enum" : [ "item", "equipment", "currency", "furniture", "character", "group" ]
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
           }
         },
         "required" : [ "amount", "itemId", "kind" ]
@@ -9696,6 +9731,9 @@
               "$ref" : "#/components/schemas/RewardGroupItemResponse"
             }
           },
+          "imageUrl" : {
+            "type" : [ "string", "null" ]
+          },
           "itemId" : {
             "type" : "integer",
             "format" : "int32"
@@ -9703,6 +9741,9 @@
           "kind" : {
             "type" : "string",
             "enum" : [ "item", "equipment", "currency", "furniture", "character", "group" ]
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
           },
           "rewardType" : {
             "type" : "string",

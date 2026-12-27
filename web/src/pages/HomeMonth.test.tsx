@@ -191,8 +191,8 @@ describe('the home 이번 달 생일 and 업데이트 소식 (direction.md 62.4,
 
     const lines = within(korea).getAllByRole('listitem');
     expect(lines.map((line) => line.querySelector('time')?.textContent)).toEqual([
-      '12월 21일',
-      '12월 14일',
+      '2026.12.21',
+      '2026.12.14',
     ]);
     // The whole official title in the link's name and its title, however it is cut on screen.
     const cutLink = within(lines[1]).getByRole('link', {
@@ -260,7 +260,7 @@ describe('the home 이번 달 생일 and 업데이트 소식 (direction.md 62.4,
     const body = (note: Element) => note.querySelector('.home-note-body') as HTMLElement;
     expect(notes.map((note) => body(note).hidden)).toEqual([true, true]);
     expect(toggles[0].getAttribute('aria-controls')).toBe(body(notes[0]).id);
-    expect(notes[0].querySelector('time')?.textContent).toBe('12월 21일');
+    expect(notes[0].querySelector('time')?.textContent).toBe('2026.12.21');
     // The title is the outside link, whole in its title and name (user 2026-12-23: "드롭다운
     // 있는 메뉴도 폰트를 누르면 아웃링크로 보내"); the toggle is the count and the chevron.
     const title = within(notes[0]).getByRole('link', {
@@ -368,7 +368,7 @@ describe('the home 이번 달 생일 and 업데이트 소식 (direction.md 62.4,
 });
 
 describe('the home 메인 스토리 and 공식 링크 (direction.md 71.4, 62.9)', () => {
-  it('shows one row per server with its chapter plate, never the old volume banner, and 전체 보기', async () => {
+  it('shows one row per server with its chapter plate, never the old volume banner, and no 전체 보기', async () => {
     stubFetch({
       mainStory: {
         kr: {
@@ -397,8 +397,8 @@ describe('the home 메인 스토리 and 공식 링크 (direction.md 71.4, 62.9)'
     // The words (the plate is hidden from readers).
     expect(rows.map((each) => each.querySelector('.home-story-text')?.textContent)).toEqual([
       // A line the other server has stays reserved, empty and hidden (design 79.2).
-      '한국2부 Vol.4 시험 편 3장 전반“가짜 제목”\u00a012월 9일 업데이트 · 7일 전',
-      '일본2부 Ex. 시험 편 4장\u00a0仮の編 第4章11월 25일 업데이트 · 21일 전',
+      '한국2부 Vol.4 시험 편 3장 전반“가짜 제목”\u00a02026.12.09 업데이트 · 7일 전',
+      '일본2부 Ex. 시험 편 4장\u00a0仮の編 第4章2026.11.25 업데이트 · 21일 전',
     ]);
     expect(rows[0].querySelector('.home-story-original')?.getAttribute('aria-hidden')).toBe('true');
     expect(rows[1].querySelector('.home-story-title')?.getAttribute('aria-hidden')).toBe('true');
@@ -430,9 +430,8 @@ describe('the home 메인 스토리 and 공식 링크 (direction.md 71.4, 62.9)'
     expect(rows[0].querySelector('.home-story-text b')?.getAttribute('title')).toBe(
       '2부 Vol.4 시험 편 3장 전반',
     );
-    expect(within(block).getByRole('link', { name: '전체 보기 ›' }).getAttribute('href')).toBe(
-      '/stories/main',
-    );
+    // No 「전체 보기」 while /stories/main is the 준비 중 page.
+    expect(within(block).queryByRole('link', { name: '전체 보기 ›' })).toBeNull();
     expect(within(block).queryByRole('link', { name: '메인 스토리 ›' })).toBeNull();
   });
 

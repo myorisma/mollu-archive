@@ -63,8 +63,23 @@ const DETAIL = {
     },
   ],
   pickups: [
-    { runType: 'first', state: 'confirmed', studentIds: [10, 11] },
-    { runType: 'rerun', state: 'forecast', studentIds: [12, 13, 14] },
+    {
+      runType: 'first',
+      state: 'confirmed',
+      students: [
+        { id: 10, runType: 'first', isNew: true },
+        { id: 11, runType: 'first', isNew: true },
+      ],
+    },
+    {
+      runType: 'rerun',
+      state: 'forecast',
+      students: [
+        { id: 12, runType: 'rerun', isNew: false },
+        { id: 13, runType: 'rerun', isNew: false },
+        { id: 14, runType: 'rerun', isNew: false },
+      ],
+    },
   ],
   stages: [
     ...Array.from({ length: 12 }, (_, index) =>
@@ -323,7 +338,8 @@ function goalOwnLine(page: Page, selector: string) {
 }
 
 // The stage details (direction.md 90.9): made up, with the most rewards and enemies a stage has
-// (17 and 47), random rewards with and without their items, and a 원본 | 복각 switch.
+// (17 and 47), random rewards with and without their items, and a 원본 | 복각 switch. Every
+// third enemy has a picture, the one after it a picture that is not found, the rest none.
 const ARMORS = ['light', 'heavy', 'special', 'elastic', 'normal'] as const;
 const STAGE_DETAIL = {
   stageId: 101,
@@ -336,7 +352,13 @@ const STAGE_DETAIL = {
       seconds: 75,
       turns: null,
       starSeconds: 120,
-      entryCost: { kind: 'currency', itemId: 5, amount: 20 },
+      // A long item name: it ends in "…" before 「3개」 at 320.
+      entryCost: {
+        kind: 'item',
+        itemId: 80001,
+        amount: 3,
+        name: '가짜 아주 긴 이름의 이벤트 입장권 (가짜 학교 특별반 한정)',
+      },
       rewards: [
         ...Array.from({ length: 14 }, (_, index) => ({
           kind: ['item', 'equipment', 'currency', 'furniture'][index % 4],
@@ -345,6 +367,10 @@ const STAGE_DETAIL = {
           ...(index === 5 && { amountMin: 400, amountMax: 1600 }),
           ...(index === 6 && { chanceBp: 1250 }),
           rewardType: index === 1 ? 'first_clear' : index === 2 ? 'three_star' : 'default',
+          // Names on the first half: a picture on 0, a missing one on 3 (its first letter), none after.
+          name: index < 7 ? `가짜 보상 ${index + 1}` : null,
+          imageUrl:
+            ['/e2e-reward/fake-0.png', null, null, '/e2e-reward/missing.png'][index] ?? null,
         })),
         {
           kind: 'group',
@@ -357,6 +383,8 @@ const STAGE_DETAIL = {
             amountMin: 1,
             amountMax: index + 1,
             chanceBp: index % 2 ? null : 1111,
+            name: index % 2 ? null : `가짜 아주 긴 이름의 기술 노트 ${index + 1} (가짜 학교)`,
+            imageUrl: index === 0 ? '/e2e-reward/fake-group.png' : null,
           })),
         },
         { kind: 'group', itemId: 501, amount: 1, rewardType: 'default', groupItems: null },
@@ -373,6 +401,7 @@ const STAGE_DETAIL = {
         hp: 1234567 + index,
         attack: 98765,
         defense: 1234,
+        iconUrl: [`/e2e-enemy/fake-${index}.png`, '/e2e-enemy/missing.png', null][index % 3],
       })),
     },
   ],
@@ -383,7 +412,18 @@ async function serveDetails(page: Page) {
   await page.route('**/api/v1/events/801/stages/*', (route) =>
     route.fulfill({ json: STAGE_DETAIL }),
   );
+  await page.route(/\/e2e-(enemy|reward)\/.*\.png$/, (route) =>
+    route.request().url().endsWith('/missing.png')
+      ? route.fulfill({ status: 404, body: '' })
+      : route.fulfill({ contentType: 'image/png', body: PIXEL }),
+  );
 }
+
+/** A made-up 1 × 1 PNG standing in for an enemy picture. */
+const PIXEL = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+  'base64',
+);
 
 /** The details place the stylesheet shows: beside the picker, or under the chosen row. */
 const shownPlace = (page: Page) =>
@@ -419,6 +459,18 @@ for (const theme of THEMES) {
     await expect(details.locator('.is-enemies > li')).toHaveCount(12);
     await details.getByRole('button', { name: '35종 더 보기' }).click();
     await expect(details.locator('.is-enemies > li')).toHaveCount(47);
+    // A found picture fills its tile; a missing one falls back to the place number. Every tile
+    // keeps the 56px box, so the rows do not move.
+    const tiles = details.locator('.is-enemies .ev-tile');
+    await expect(tiles.nth(0)).toHaveClass(/has-picture/);
+    await expect(tiles.nth(0)).toHaveText('');
+    await expect(tiles.nth(1)).toHaveText('2');
+    await expect(tiles.nth(2)).toHaveText('3');
+    await expect(details.locator('.is-enemies .ev-tile.has-picture')).toHaveCount(16);
+    const sizes = await tiles.evaluateAll((all: HTMLElement[]) => [
+      ...new Set(all.map((each) => `${each.offsetWidth}x${each.offsetHeight}`)),
+    ]);
+    expect(sizes).toEqual(['56x56']);
     await details.getByRole('button', { name: 'Lv.52 적 47' }).click();
     await expect(details.locator('.ev-pop .ev-stats > div')).toHaveText([
       '체력1,234,613',
@@ -428,6 +480,19 @@ for (const theme of THEMES) {
     await details.getByRole('button', { name: '랜덤 보상' }).first().click();
     await expect(details.locator('.ev-pop')).toHaveCount(1);
     await expect(details.locator('.ev-pop li')).toHaveCount(9);
+    // A reward: its picture, else its name's first letter (also for a missing picture), else its kind
+    // word; the name is in the title. In the panel a name shows on one line.
+    const rewardTiles = details.locator('.ev-tiles:not(.is-enemies, .is-small) .ev-tile');
+    await expect(rewardTiles.nth(0)).toHaveClass(/has-picture/);
+    await expect(rewardTiles.nth(1)).toHaveText('가');
+    await expect(rewardTiles.nth(3)).toHaveText('가');
+    await expect(rewardTiles.nth(3)).not.toHaveClass(/has-picture/);
+    await expect(rewardTiles.nth(8)).toHaveText('아이템');
+    await expect(
+      details.locator('.ev-tiles:not(.is-small) > li > .ev-reward').first(),
+    ).toHaveAttribute('title', '가짜 보상 1');
+    await expect(details.locator('.ev-pop .ev-tile').first()).toHaveClass(/has-picture/);
+    await expect(details.locator('.ev-pop .ev-reward-name')).toHaveCount(5);
 
     for (const width of [320, 390, 768, 1280, 1920]) {
       await page.setViewportSize({ width, height: 900 });
@@ -443,14 +508,14 @@ for (const theme of THEMES) {
         const box = card.getBoundingClientRect();
         return [
           ...card.querySelectorAll<HTMLElement>(
-            '.ev-tile, .ev-amount, .ev-enemy-line, .ev-stats dd',
+            '.ev-tile, .ev-amount, .ev-enemy-line, .ev-reward-name, .ev-detail-facts dd, .ev-stats dd',
           ),
         ]
           .map((each) => each.getBoundingClientRect())
           .filter((r) => r.left < box.left - 0.5 || r.right > box.right + 0.5).length;
       });
       expect.soft(out, `${what}: nothing outside the card`).toBe(0);
-      if (width === 390 || width === 1280)
+      if (width !== 768)
         await stages.screenshot({ path: test.info().outputPath(`stages-${width}-${theme}.png`) });
     }
     // A chosen 챌린지 with its name taken down: its quiet words read on the chosen fill (axe).
@@ -494,6 +559,10 @@ test('원본 | 복각 shows only when the rerun differs and opens on the latest 
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 900 });
     expect.soft(await sideways(page), `switch ${width}: no sideways scroll`).toBe(0);
+    for (const name of ['원본', '복각']) {
+      const box = await plate.getByRole('button', { name }).boundingBox();
+      expect.soft(box?.width, `switch ${width}: ${name} press width`).toBeGreaterThanOrEqual(44);
+    }
   }
 });
 
@@ -614,4 +683,452 @@ test('from 60rem a panel taller than the window scrolls inside, by wheel and key
   await page.setViewportSize({ width: 1280, height: 1600 });
   await expect(panel).not.toHaveAttribute('tabindex');
   await expect(panel).not.toHaveAttribute('role');
+});
+
+// The h1 is the page title, 2xl (direction.md 3.3); a long main name is xl and one line, cut with
+// "…" past that (design rules §6). The subtitle keeps its own line. Made-up names.
+for (const { main, width, size } of [
+  { main: '가짜 축제', width: 1280, size: '30px' },
+  { main: '가짜 여름 축제 대작전', width: 390, size: '30px' }, // 12 characters
+  { main: '가짜 여름 축제 대작전!', width: 390, size: '24px' }, // 13
+  { main: '가짜 여름 대작전! 사라진 모형을 찾는 긴긴 하루', width: 390, size: '24px' },
+]) {
+  test(`the event h1 is ${size} on one line for "${main}" at ${width}px`, async ({ page }) => {
+    await serve(page);
+    const name = `${main} ~가짜의 부제~`;
+    await page.route('**/api/v1/events/*', (route) => route.fulfill({ json: { ...DETAIL, name } }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/stories/events/801');
+    const title = page.getByRole('heading', { level: 1 });
+    await expect(title).toHaveText(main);
+    await expect(title).toHaveAttribute('title', name);
+    await expect(title).toHaveCSS('font-size', size);
+    await expect(title).toHaveCSS('white-space', 'nowrap');
+    await expect(title).toHaveCSS('text-overflow', 'ellipsis');
+    const subtitle = page.locator('.ev-title + p');
+    await expect(subtitle).toHaveText('~가짜의 부제~');
+    await expect(subtitle).toHaveCSS('font-size', '14px');
+    expect(await sideways(page)).toBe(0);
+  });
+}
+
+// 「이벤트 보너스 적용」 (spec 7; direction.md 90.9): made-up currency rewards of 20 and 7 on the
+// stage, a first clear one and another item that never change.
+const LONG_CURRENCY = '아주 길고 긴 이름의 가짜 이벤트 재화 A';
+const BONUS_EVENT = {
+  ...DETAIL,
+  currencies: [{ ...DETAIL.currencies[0], name: LONG_CURRENCY }],
+};
+// IDs 10–13 strikers, 14–15 specials.
+const ROLE_STUDENTS = STUDENTS.map((student, index) => ({
+  ...student,
+  role: index < 4 ? 'striker' : 'special',
+}));
+const BONUS_STAGE = {
+  ...STAGE_DETAIL,
+  runs: [
+    {
+      ...STAGE_DETAIL.runs[0],
+      rewards: [
+        { kind: 'item', itemId: 80101, amount: 20, rewardType: 'default' },
+        { kind: 'item', itemId: 80101, amount: 40, rewardType: 'first_clear' },
+        { kind: 'item', itemId: 80101, amount: 7, rewardType: 'default' },
+        { kind: 'item', itemId: 1, amount: 1200, rewardType: 'default' },
+      ],
+    },
+  ],
+};
+
+async function serveBonus(page: Page) {
+  await serveDetails(page);
+  await page.route('**/api/v1/events/*', (route) => route.fulfill({ json: BONUS_EVENT }));
+  await page.route('**/api/v1/students', (route) =>
+    route.fulfill({ json: { anyReleasedOn: false, students: ROLE_STUDENTS } }),
+  );
+  await page.route('**/api/v1/events/801/stages/*', (route) =>
+    route.fulfill({ json: BONUS_STAGE }),
+  );
+}
+
+async function openBonusStage(page: Page) {
+  await page.goto('/stories/events/801');
+  const stages = page.getByRole('region', { name: '스테이지', exact: true });
+  await stages.getByRole('button', { name: '가짜 퀘스트 1', exact: true }).click();
+  const details = stages.locator('.ev-detail-place:visible');
+  await expect(details.getByText('120초 안에 클리어')).toBeVisible();
+  return {
+    stages,
+    details,
+    check: details.getByRole('checkbox', { name: '이벤트 보너스 적용' }),
+    pluses: details.locator('.ev-plus'),
+  };
+}
+
+for (const theme of THEMES) {
+  test(`a guest's 이벤트 보너스 적용 shows the highest rates and fits at each width (${theme})`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await serveBonus(page);
+    if (theme === 'dark') await applyDarkTheme(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const { stages, details, check, pluses } = await openBonusStage(page);
+    await expect(check).not.toBeChecked();
+    await expect(pluses).toHaveCount(0);
+    await check.click();
+    await expect(check).toBeChecked();
+    // 50 + 30 + 25 + 22 + 15 + 10 = 152%: 20 → +31 (30.4 up), 7 → +11 (10.64 up).
+    await expect(pluses).toHaveText(['보너스 +31', '보너스 +11']);
+    await expect(details.locator('.ev-rates')).toHaveText(`최대 배율 기준${LONG_CURRENCY} +152%`);
+    await expect(
+      details.getByRole('button', { name: '로그인하면 내 균형 파티로 계산해요' }),
+    ).toBeVisible();
+    // Space toggles it like a click: off shows the base amounts only.
+    await check.focus();
+    await page.keyboard.press('Space');
+    await expect(check).not.toBeChecked();
+    await expect(pluses).toHaveCount(0);
+    await page.keyboard.press('Space');
+    await expect(check).toBeChecked();
+
+    for (const width of [320, 390, 1280, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      const what = `bonus check ${theme} ${width}`;
+      expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
+      expect.soft(await seriousViolations(page), `${what}: axe`).toEqual([]);
+      await expectNamesOneLine(page, what);
+      // The check stays on the 보상 heading's line, at its right end, inside the card.
+      const head = await stages
+        .locator('.ev-detail-place:visible .ev-reward-head')
+        .evaluate((row) => {
+          const h5 = (row.querySelector('h5') as HTMLElement).getBoundingClientRect();
+          const box = (row.querySelector('.check') as HTMLElement).getBoundingClientRect();
+          const card = (row.closest('.ev-detail') as HTMLElement).getBoundingClientRect();
+          return {
+            sameLine: Math.abs(h5.top + h5.height / 2 - (box.top + box.height / 2)) < 4,
+            inside: box.right <= card.right + 0.5,
+          };
+        });
+      expect.soft(head, `${what}: check on the heading line`).toEqual({
+        sameLine: true,
+        inside: true,
+      });
+      // The login link's words start where the rate line does; its padding stays its press area.
+      const link = await stages.locator('.ev-detail-place:visible').evaluate((place) => {
+        const rates = (place.querySelector('.ev-rates') as HTMLElement).getBoundingClientRect();
+        const button = place.querySelector('.ev-bonus-login button') as HTMLElement;
+        const box = button.getBoundingClientRect();
+        const pad = Number.parseFloat(getComputedStyle(button).paddingLeft);
+        return { offset: Math.round(box.left + pad - rates.left), padded: pad >= 12 };
+      });
+      expect.soft(link, `${what}: login link lined up`).toEqual({ offset: 0, padded: true });
+      if (width !== 320)
+        await stages.screenshot({ path: test.info().outputPath(`bonus-${width}-${theme}.png`) });
+    }
+  });
+}
+
+// 균형 파티 (direction.md 90.4): owned strikers 10, 11, 12 and special 14, the longest names, so
+// one striker slot and one special slot stay empty. A second currency, so the totals line has two.
+const PARTY_EVENT = {
+  ...BONUS_EVENT,
+  currencies: [
+    ...BONUS_EVENT.currencies,
+    {
+      ...DETAIL.currencies[0],
+      itemId: 80102,
+      order: 2,
+      name: '가짜 재화 B',
+      students: [
+        { studentId: 10, bonusBp: 2000 },
+        { studentId: 14, bonusBp: 1000 },
+      ],
+    },
+  ],
+};
+async function serveMember(page: Page) {
+  await page.route('**/api/v1/me', (route) =>
+    route.fulfill({
+      json: {
+        displayName: '테스트선생',
+        role: 'member',
+        joinedAt: '2026-11-27T01:00:00Z',
+        identities: [{ provider: 'google' }],
+        namecardBackground: 'sky',
+        namecardLineMode: 'official',
+      },
+    }),
+  );
+  await page.route('**/api/v1/me/students', (route) =>
+    route.fulfill({
+      json: {
+        students: [10, 11, 12, 14].map((studentId) => ({
+          studentId,
+          spec: {},
+          updatedAt: '2026-12-01T00:00:00Z',
+        })),
+      },
+    }),
+  );
+}
+
+for (const theme of THEMES) {
+  test(`a member's 균형 파티 fits at each width, its totals the check's rates (${theme})`, async ({
+    page,
+    browserName,
+  }) => {
+    test.setTimeout(120_000);
+    await serveBonus(page);
+    await page.route('**/api/v1/events/*', (route) => route.fulfill({ json: PARTY_EVENT }));
+    // 미사카 미코토 (11) has a face; the others keep the face's frame empty.
+    await page.route('**/api/v1/students', (route) =>
+      route.fulfill({
+        json: {
+          anyReleasedOn: false,
+          students: ROLE_STUDENTS.map((student) =>
+            student.id === 11 ? { ...student, imageUrl: '/e2e-enemy/face-11.png' } : student,
+          ),
+        },
+      }),
+    );
+    await serveMember(page);
+    if (theme === 'dark') await applyDarkTheme(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const { details, check } = await openBonusStage(page);
+    const bonus = page.getByRole('region', { name: '보너스 학생', exact: true });
+    const party = bonus.getByRole('region', { name: '균형 파티', exact: true });
+    // 50 + 30 + 25 + 15 = 120% and 20 + 10 = 30%, the same as the check's 「균형 파티 기준」.
+    await expect(party.locator('.ev-party-total')).toHaveText(
+      `${LONG_CURRENCY} +120%, 가짜 재화 B +30%`,
+    );
+    await check.click();
+    await expect(details.locator('.ev-rates')).toHaveText(
+      `균형 파티 기준${LONG_CURRENCY} +120%가짜 재화 B +30%`,
+    );
+    // Each filled slot links to its student, named by the whole name; empty ones are no links.
+    const strikers = party.getByRole('list', { name: '스트라이커' });
+    const links = party.getByRole('link');
+    await expect(links).toHaveCount(4);
+    await expect(
+      strikers.getByRole('link', { name: '스나오오카미 시로코(라이딩)', exact: true }),
+    ).toHaveAttribute('href', '/students/12');
+    await expect(strikers.getByText('빈 자리')).toHaveCount(1);
+    await expect(party.getByRole('list', { name: '스페셜' }).getByText('빈 자리')).toHaveCount(1);
+    // By keyboard: Tab from one slot to the next shows the focus ring. Playwright's WebKit does not
+    // Tab to links (and a focus by script draws no ring there): it only checks the focus moves.
+    await links.first().focus();
+    if (browserName === 'webkit') await links.nth(1).focus();
+    else await page.keyboard.press('Tab');
+    await expect(links.nth(1)).toBeFocused();
+    if (browserName !== 'webkit')
+      expect(
+        await links.nth(1).evaluate((link) => {
+          const style = getComputedStyle(link);
+          return [style.outlineStyle, style.outlineWidth];
+        }),
+      ).toEqual(['solid', '2px']);
+    // One face drawn, and every slot's face box 40px with the names at one height in a row.
+    await expect(
+      strikers
+        .getByRole('link', { name: '미사카 미코토', exact: true })
+        .locator('img.student-face'),
+    ).toBeVisible();
+    await expect(party.locator('.ev-slot-face')).toHaveCount(3);
+    // The shots below show the slots at rest.
+    await links.nth(1).evaluate((link) => (link as HTMLElement).blur());
+
+    // The tightest 4-column place: just over 28rem of content, where 스나오오카미 시로코 is at its
+    // narrowest slot; its viewport width comes from 390's gutter (content = viewport - gutter).
+    await page.setViewportSize({ width: 390, height: 900 });
+    const gutter = 390 - (await page.locator('.ev-page').evaluate((root) => root.clientWidth));
+    const tight = 28 * 16 + 2 + gutter;
+    const seen = new Set<number>();
+    for (const width of [320, 390, tight, 768, 1280, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      const what = `party ${theme} ${width}`;
+      expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
+      expect.soft(await seriousViolations(page), `${what}: axe`).toEqual([]);
+      await expectNamesOneLine(page, what);
+      // Two lines, base then costume, neither cut at any width (90.4).
+      const cut = await party.evaluate((root) =>
+        [...root.querySelectorAll<HTMLElement>('.portrait-base, .portrait-costume')]
+          .filter((line) => line.scrollWidth > line.clientWidth + 1)
+          .map((line) => line.textContent),
+      );
+      expect.soft(cut, `${what}: no slot name cut`).toEqual([]);
+      // The totals line: every rate whole and inside the block, each currency on one line (a
+      // long name ends in "…" first); the line breaks only between currencies.
+      const total = await party.locator('.ev-party-total').evaluate((line) => {
+        const box = line.getBoundingClientRect();
+        return [...line.querySelectorAll<HTMLElement>('[title]')].map((item) => {
+          const value = [...item.querySelectorAll<HTMLElement>('span')].find((each) =>
+            /^\+[\d.]+%$/.test(each.textContent ?? ''),
+          );
+          const rect = value?.getBoundingClientRect();
+          const shown = item.getBoundingClientRect();
+          return {
+            value: value?.textContent,
+            whole:
+              !!rect &&
+              rect.right <= shown.right + 0.5 &&
+              rect.right <= box.right + 0.5 &&
+              rect.left >= box.left - 0.5,
+            oneLine: item.getClientRects().length === 1 && (rect?.height ?? 99) < 40,
+          };
+        });
+      });
+      expect.soft(total, `${what}: totals line`).toEqual([
+        { value: '+120%', whole: true, oneLine: true },
+        { value: '+30%', whole: true, oneLine: true },
+      ]);
+      // All six the same size: two columns (2 + 2, then 2) under 28rem of content, 4 + 2 from
+      // there, one row from 52rem.
+      const layout = await party.evaluate((root) => {
+        const boxes = (role: string) =>
+          [...root.querySelectorAll(`.ev-slots.is-${role} > li`)].map((li) =>
+            li.getBoundingClientRect(),
+          );
+        const strikers = boxes('striker');
+        const specials = boxes('special');
+        const all = [...strikers, ...specials];
+        const content = (root.closest('.ev-page') as HTMLElement).clientWidth;
+        const columns = new Set(all.map((box) => Math.round(box.left))).size;
+        return {
+          columns,
+          strikersOneRow: strikers.every((box) => Math.abs(box.top - strikers[0].top) < 1),
+          specialsOneRow: specials.every((box) => Math.abs(box.top - specials[0].top) < 1),
+          sameSize: all.every(
+            (box) =>
+              Math.abs(box.width - all[0].width) < 1 && Math.abs(box.height - all[0].height) < 1,
+          ),
+          oneRow: Math.abs(strikers[0].top - specials[0].top) < 1,
+          // Face boxes 40px and names level along each row of slots.
+          faces: [...root.querySelectorAll('.ev-slot-link')].every((link) => {
+            const face = link.querySelector('.student-face')?.getBoundingClientRect();
+            return !!face && Math.round(face.width) === 40 && Math.round(face.height) === 40;
+          }),
+          namesLevel: [...root.querySelectorAll('.ev-slots')].every((row) => {
+            const tops = [...row.querySelectorAll('.ev-slot-link')].map((link) => ({
+              row: Math.round(link.getBoundingClientRect().top),
+              name: (link.querySelector('.portrait-name') as HTMLElement).getBoundingClientRect()
+                .top,
+            }));
+            return tops.every((each) =>
+              tops
+                .filter((other) => other.row === each.row)
+                .every((other) => Math.abs(other.name - each.name) < 1),
+            );
+          }),
+          content,
+          narrow: content < 28 * 16,
+          wide: content >= 52 * 16,
+        };
+      });
+      seen.add(layout.columns);
+      if (width === tight)
+        expect.soft(layout.content, `${what}: just over 28rem of content`).toBe(28 * 16 + 2);
+      expect.soft(layout, `${what}: slots`).toEqual({
+        content: layout.content,
+        faces: true,
+        namesLevel: true,
+        columns: layout.narrow ? 2 : layout.wide ? 6 : 4,
+        strikersOneRow: !layout.narrow,
+        specialsOneRow: true,
+        sameSize: true,
+        oneRow: layout.wide,
+        narrow: layout.narrow,
+        wide: layout.wide,
+      });
+      if (width !== 1440)
+        await bonus.screenshot({ path: test.info().outputPath(`party-${width}-${theme}.png`) });
+    }
+    // 2 + 2 then 2, 4 + 2, and one row of 6 each ran.
+    expect([...seen].sort()).toEqual([2, 4, 6]);
+  });
+}
+
+test('while 내 학생 failed or is loading the check stays off on a click and on Space, and says why', async ({
+  page,
+  browserName,
+}) => {
+  await serveBonus(page);
+  await page.route('**/api/v1/me', (route) =>
+    route.fulfill({
+      json: {
+        displayName: '테스트선생',
+        role: 'member',
+        joinedAt: '2026-11-27T01:00:00Z',
+        identities: [{ provider: 'google' }],
+        namecardBackground: 'sky',
+        namecardLineMode: 'official',
+      },
+    }),
+  );
+  // The first read fails; the retry waits until the test answers it.
+  let calls = 0;
+  let waiting: (() => Promise<void>) | null = null;
+  await page.route('**/api/v1/me/students', (route) => {
+    calls += 1;
+    if (calls === 1) return route.fulfill({ status: 500, json: { title: 'internal' } });
+    // Owned: striker 12 (25%) and special 14 (15%).
+    waiting = () =>
+      route.fulfill({
+        json: {
+          students: [12, 14].map((studentId) => ({
+            studentId,
+            spec: {},
+            updatedAt: '2026-12-01T00:00:00Z',
+          })),
+        },
+      });
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const { details, check, pluses } = await openBonusStage(page);
+  const reason = details.getByRole('status');
+
+  async function staysOff(message: string) {
+    await expect(check).toHaveAttribute('aria-disabled', 'true');
+    // Never the `disabled` property; Playwright counts aria-disabled as disabled, so the mouse
+    // press skips its wait for an enabled box (still a real click at the box).
+    expect(await check.evaluate((box) => (box as HTMLInputElement).disabled)).toBe(false);
+    await check.click({ force: true });
+    await expect(check).not.toBeChecked();
+    await expect(reason).toHaveText(message);
+    await check.focus();
+    await page.keyboard.press('Space');
+    await expect(check).not.toBeChecked();
+    await expect(pluses).toHaveCount(0);
+    await expect(details.locator('.ev-rates')).toHaveCount(0);
+    // The dashed off line, never a fade.
+    expect(
+      await check.evaluate((box) => {
+        const style = getComputedStyle(box);
+        return [style.borderTopStyle, style.opacity];
+      }),
+    ).toEqual(['dashed', '1']);
+  }
+
+  await staysOff('내 학생을 불러오지 못했어요');
+  // Forced colours give the browser's own box back: the off state keeps a dashed edge around the
+  // whole check, which the forced palette cannot take away (Chromium emulates the mode).
+  if (browserName === 'chromium') {
+    await page.emulateMedia({ forcedColors: 'active' });
+    expect(
+      await details
+        .locator('.ev-reward-head .check')
+        .evaluate((label) => getComputedStyle(label).borderTopStyle),
+    ).toBe('dashed');
+    await page.emulateMedia({ forcedColors: 'none' });
+  }
+  await details.getByRole('button', { name: '다시 불러오기' }).click();
+  await expect.poll(() => waiting !== null).toBe(true);
+  await staysOff('내 학생을 불러오는 중이에요');
+  await (waiting as unknown as () => Promise<void>)();
+  await expect(check).not.toHaveAttribute('aria-disabled');
+  await check.click();
+  await expect(check).toBeChecked();
+  // 균형 파티 12 and 14: 40%. 20 → +8, 7 → +3 (2.8 up).
+  await expect(details.locator('.ev-rates')).toHaveText(`균형 파티 기준${LONG_CURRENCY} +40%`);
+  await expect(pluses).toHaveText(['보너스 +8', '보너스 +3']);
+  await expect(details.getByRole('button', { name: /로그인하면/ })).toHaveCount(0);
 });

@@ -58,9 +58,15 @@ describe('dayLabel', () => {
 describe('dateCell (43.1)', () => {
   it('in 진행 중: the period and the days left, or from the start for an item with no end', () => {
     const [event, , story] = groupForecast(sampleForecast()).ongoing;
-    expect(cellText(event)).toBe('11/24 ~ 12/8|4일 남음');
-    expect(cellText(event, new Date('2026-12-07T16:00:00Z'))).toBe('11/24 ~ 12/8|오늘까지');
-    expect(cellText(story)).toBe('11/24부터');
+    expect(cellText(event)).toBe('2026.11.24 ~ 12.08|4일 남음');
+    expect(cellText(event, new Date('2026-12-07T16:00:00Z'))).toBe('2026.11.24 ~ 12.08|오늘까지');
+    expect(cellText(story)).toBe('2026.11.24부터');
+  });
+
+  it('writes one day for a row that starts and ends on the same Korean day (102)', () => {
+    const row = item({ startsAt: '2026-12-22T02:00:00Z', endsAt: '2026-12-22T14:00:00Z' });
+    expect(dateCell(row, NOW).main.map((part) => part.text)).toEqual(['12.22']);
+    expect(cellText({ ...row, group: 'ongoing' })).toBe('2026.12.22|18일 남음');
   });
 
   it('a confirmed start: the period, D-N in Korean days, 점검 후', () => {
@@ -69,14 +75,14 @@ describe('dateCell (43.1)', () => {
       endsAt: '2026-12-22T02:00:00Z',
       afterMaintenance: true,
     });
-    expect(cellText(row)).toBe('12/8 ~ 12/22|D-4|점검 후');
+    expect(cellText(row)).toBe('12.08 ~ 12.22|D-4|점검 후');
     // 15:00 UTC on 12-07 is already 12-08 in Korea.
-    expect(cellText(row, new Date('2026-12-07T15:00:00Z'))).toBe('12/8 ~ 12/22|D-day|점검 후');
+    expect(cellText(row, new Date('2026-12-07T15:00:00Z'))).toBe('12.08 ~ 12.22|D-day|점검 후');
   });
 
   it('a forecast: no 점검 후, the Japan start; a late one says so instead of D-N', () => {
     const late = groupForecast(sampleForecast()).upcoming[0];
-    expect(cellText(late)).toBe('12/1 ~ 12/8|예상보다 늦어지고 있습니다|일본 9/2');
+    expect(cellText(late)).toBe('12.01 ~ 12.08|예상보다 늦어지고 있습니다|일본 09.02');
     const across = item({
       state: 'forecast',
       startsAt: '2026-12-18T02:00:00Z',
@@ -84,14 +90,14 @@ describe('dateCell (43.1)', () => {
       afterMaintenance: true,
       jpStartsAt: '2026-09-23T02:00:00Z',
     });
-    expect(cellText(across)).toBe('12/18 ~ 1/1|D-14|일본 9/23');
+    expect(cellText(across)).toBe('12.18 ~ 2027.01.01|D-14|일본 09.23');
   });
 
-  it('a fallback line: "M월 D일까지", or once passed the date over "예상이 지났음" (43.4)', () => {
+  it('a fallback line: "MM.DD까지" under its month head, or once passed the date over "예상이 지났음" (43.4)', () => {
     const line = item({ state: 'forecast', kind: 'pickup', startsBy: '2027-01-20T15:00:00Z' });
-    expect(cellText(line)).toBe('2027년 1월 21일까지');
+    expect(cellText(line)).toBe('01.21까지');
     expect(cellText({ ...line, late: true }, new Date('2027-01-22T03:00:00Z'))).toBe(
-      '1월 21일|예상이 지났음',
+      '01.21|예상이 지났음',
     );
     expect(dateCell(line, NOW).main[0].time).toBe('2027-01-20T15:00:00Z');
   });
@@ -125,49 +131,68 @@ describe('pickupHeadLine', () => {
 
   it('says "이벤트와 같이 시작" when the days are the event\'s', () => {
     // Another hour of the same Korean day is the same day.
-    expect(pickupHeadLine(event, pickup({ startsAt: '2026-12-08T03:00:00Z' }), 2026)).toBe(
+    expect(pickupHeadLine(event, pickup({ startsAt: '2026-12-08T03:00:00Z' }), false)).toBe(
       '이벤트와 같이 시작',
     );
   });
 
   it('says its own dates when they differ', () => {
-    expect(pickupHeadLine(event, pickup({ endsAt: '2026-12-15T02:00:00Z' }), 2026)).toBe(
-      '~12월 15일',
-    );
-    expect(pickupHeadLine(event, pickup({ startsAt: '2026-12-10T02:00:00Z' }), 2026)).toBe(
-      '12월 10일부터',
+    expect(pickupHeadLine(event, pickup({ endsAt: '2026-12-15T02:00:00Z' }), false)).toBe('~12.15');
+    expect(pickupHeadLine(event, pickup({ startsAt: '2026-12-10T02:00:00Z' }), false)).toBe(
+      '12.10부터',
     );
     expect(
       pickupHeadLine(
         event,
         pickup({ startsAt: '2026-12-10T02:00:00Z', endsAt: '2027-01-02T02:00:00Z' }),
-        2026,
+        false,
       ),
-    ).toBe('12월 10일 ~ 2027년 1월 2일');
+    ).toBe('12.10 ~ 2027.01.02');
+    // Both days differ and the pickup starts in the next year: the start writes its year.
+    const late = item({
+      kind: 'event',
+      startsAt: '2026-12-29T02:00:00Z',
+      endsAt: '2027-01-12T02:00:00Z',
+    });
+    expect(
+      pickupHeadLine(
+        late,
+        pickup({ startsAt: '2027-01-05T02:00:00Z', endsAt: '2027-01-19T02:00:00Z' }),
+        false,
+      ),
+    ).toBe('2027.01.05 ~ 01.19');
+    // An end in the next year says its year under a December head.
+    expect(pickupHeadLine(event, pickup({ endsAt: '2027-01-05T02:00:00Z' }), false)).toBe(
+      '~2027.01.05',
+    );
+    // A 진행 중 row has no month head: the year is written (102).
+    expect(pickupHeadLine(event, pickup({ startsAt: '2026-12-10T02:00:00Z' }), true)).toBe(
+      '2026.12.10부터',
+    );
   });
 
   it('ends with " · 예상" when its state differs from the event\'s', () => {
-    expect(pickupHeadLine(event, pickup({ state: 'forecast' }), 2026)).toBe(
+    expect(pickupHeadLine(event, pickup({ state: 'forecast' }), false)).toBe(
       '이벤트와 같이 시작 · 예상',
     );
     expect(
-      pickupHeadLine(event, pickup({ state: 'forecast', endsAt: '2026-12-15T02:00:00Z' }), 2026),
-    ).toBe('~12월 15일 · 예상');
+      pickupHeadLine(event, pickup({ state: 'forecast', endsAt: '2026-12-15T02:00:00Z' }), false),
+    ).toBe('~12.15 · 예상');
   });
 });
 
 describe('statusLine', () => {
   it('says when the last import was, and that the records are being collected', () => {
-    expect(statusLine(sampleForecast(), 2026)).toBe(
-      '마지막 갱신 12월 4일 06:10 · 일본 기록을 모으는 중(11월 30일부터)',
+    expect(statusLine(sampleForecast())).toBe(
+      '마지막 갱신 2026년 12월 4일 06:10 · 일본 기록을 모으는 중(2026년 11월 30일부터)',
     );
-    expect(statusLine(sampleForecast({ collectingSince: null }), 2026)).toBe(
-      '마지막 갱신 12월 4일 06:10',
+    expect(statusLine(sampleForecast({ collectingSince: null }))).toBe(
+      '마지막 갱신 2026년 12월 4일 06:10',
     );
   });
 
   it('is not drawn before any import applied the schedule', () => {
-    expect(statusLine(sampleForecast({ lastImportAt: null }), 2026)).toBeNull();
+    expect(statusLine(sampleForecast({ lastImportAt: null }))).toBeNull();
   });
 });
 
@@ -215,6 +240,17 @@ describe('the name line', () => {
     });
     // The last such part when there are two.
     expect(splitEventName('앞 ~하나~ ~둘~')).toEqual({ main: '앞 ~하나~', subtitle: '~둘~' });
+  });
+
+  // Names from the base data can put an ideographic space (U+3000) before the subtitle.
+  it('takes an ideographic space before the subtitle as a space', () => {
+    for (const subtitle of ['~가짜의 부제~', '～가짜의 부제～']) {
+      expect(splitEventName(`TEST!\u3000${subtitle}`)).toEqual({ main: 'TEST!', subtitle });
+    }
+    expect(splitEventName('\u3000~부제만~')).toEqual({
+      main: '\u3000~부제만~',
+      subtitle: null,
+    });
   });
 
   it('keeps one line when the marks differ, a tilde is inside, or nothing is left before it', () => {
@@ -292,21 +328,21 @@ describe('timeline (43.5 item 5)', () => {
       null,
       null,
       null,
-      '1월',
+      '2027년',
       null,
       null,
     ]);
     expect(weeks.map((week) => week.monday)).toEqual([
-      '11/30',
-      '12/7',
-      '12/14',
-      '12/21',
-      '12/28',
-      '1/4',
-      '1/11',
-      '1/18',
+      '11.30',
+      '12.07',
+      '12.14',
+      '12.21',
+      '12.28',
+      '01.04',
+      '01.11',
+      '01.18',
     ]);
-    expect(span).toEqual({ from: '11월 30일', to: '1월 24일' });
+    expect(span).toBe('2026.11.30 ~ 2027.01.24');
   });
 
   it('lays the bars in six lanes, clipped to the weeks; a fallback line has none', () => {
@@ -499,8 +535,8 @@ describe('timeline (43.5 item 5)', () => {
       );
     });
 
-    it('is read as the whole name, the day in 월 and 일, and 공개', () => {
-      expect(markLabel(story('2027-01-08T02:00:00Z'))).toBe('2부 Vol.1 4장, 1월 8일 공개');
+    it('is read as the whole name, the day in 년, 월 and 일, and 공개', () => {
+      expect(markLabel(story('2027-01-08T02:00:00Z'))).toBe('2부 Vol.1 4장, 2027년 1월 8일 공개');
     });
 
     // direction.md 77: the bar shows no run word, so the read-aloud text keeps it.
@@ -512,17 +548,17 @@ describe('timeline (43.5 item 5)', () => {
           endsAt: '2026-12-22T02:00:00Z',
           event: { eventId: 9001, runType, name: '시험 이벤트', bannerUrl: null, enterUrl: null },
         });
-      expect(markLabel(event('rerun'))).toBe('시험 이벤트 복각, 12월 8일 공개');
-      expect(markLabel(event('permanent'))).toBe('시험 이벤트 상시 개방, 12월 8일 공개');
-      expect(markLabel(event('first'))).toBe('시험 이벤트, 12월 8일 공개');
-      expect(barLabel(event('rerun'))).toBe('이벤트 복각, 12/8 ~ 12/22');
-      expect(barLabel(event('permanent'))).toBe('이벤트 상시 개방, 12/8 ~ 12/22');
-      expect(barLabel(event('first'))).toBe('이벤트, 12/8 ~ 12/22');
+      expect(markLabel(event('rerun'))).toBe('시험 이벤트 복각, 2026년 12월 8일 공개');
+      expect(markLabel(event('permanent'))).toBe('시험 이벤트 상시 개방, 2026년 12월 8일 공개');
+      expect(markLabel(event('first'))).toBe('시험 이벤트, 2026년 12월 8일 공개');
+      expect(barLabel(event('rerun'))).toBe('이벤트 복각, 2026년 12월 8일 ~ 12월 22일');
+      expect(barLabel(event('permanent'))).toBe('이벤트 상시 개방, 2026년 12월 8일 ~ 12월 22일');
+      expect(barLabel(event('first'))).toBe('이벤트, 2026년 12월 8일 ~ 12월 22일');
     });
 
     it('is read as 공개 예상 when it is a forecast (direction.md 43.6)', () => {
       const forecast = { ...story('2027-01-08T02:00:00Z'), state: 'forecast' as const };
-      expect(markLabel(forecast)).toBe('2부 Vol.1 4장, 1월 8일 공개 예상');
+      expect(markLabel(forecast)).toBe('2부 Vol.1 4장, 2027년 1월 8일 공개 예상');
     });
 
     it('puts two marks of one day in one sub-row, one name each side of the day', () => {
@@ -569,7 +605,7 @@ describe('timeline (43.5 item 5)', () => {
     });
     const forecast = sampleForecast({ items: [late, following], hiddenKinds: [] });
     expect(groupForecast(forecast).upcoming).toEqual([late, following]);
-    expect(cellText(late, now)).toBe('12/22 ~ 1/5|예상보다 늦어지고 있습니다');
+    expect(cellText(late, now)).toBe('12.22 ~ 2027.01.05|예상보다 늦어지고 있습니다');
     const bars = timeline(forecast.items, now).lanes.flatMap((lane) => lane.bars);
     expect(bars.map((bar) => bar.item)).toEqual([late, following]);
   });
