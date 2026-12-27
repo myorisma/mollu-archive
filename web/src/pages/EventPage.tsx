@@ -29,7 +29,7 @@ import { splitEventName } from '../forecast';
 import { ownedMap } from '../myStudents';
 import { presetOf } from '../treasurePresets';
 import { useArrivalFocusOnData } from '../useArrivalFocus';
-import { BonusTag, EventPickups, EventStages } from './EventPageBlocks';
+import { BalancedParty, BonusTag, EventPickups, EventStages, PartyNotice } from './EventPageBlocks';
 import type { StageBonus } from './EventStageDetails';
 import { EventArt, EventsFailed } from './EventsPage';
 
@@ -51,7 +51,8 @@ type Answer =
 
 /**
  * `/stories/events/{eventId}`, one event (direction.md 90.2, 90.3; beta): the picture, the name and
- * a line per run, 픽업 학생 (90.8), then 보너스 학생 with one section per currency, then 스테이지. An unknown or unreadable
+ * a line per run, 픽업 학생 (90.8), then 보너스 학생 with one section per currency and a member's
+ * 균형 파티 (90.4), then 스테이지. An unknown or unreadable
  * ID is the site's not-found answer (home with its notice). The student list gives the names and
  * pictures; without it each student is "학생 {ID}" with the drawn shape. An event with a 보물찾기
  * preset links its simulator under the head. For a member, 내 학생 marks the not-owned students
@@ -71,10 +72,12 @@ export function EventPage({ eventId }: { eventId: string }) {
   // The check's own read of 내 학생 (readMine), stopped with the page's read so a late answer
   // never lands on a page that changed hands (a logout) or went away.
   const mineRead = useRef<AbortController | null>(null);
-  // A 401 from 내 학생 is a session that ended (as on the other pages), not a failed read.
+  // A 401 from 내 학생 is a session that ended (as on the other pages), not a failed read: no
+  // 내 학생 (null), as for a guest.
   const mineFailed = (error: unknown) => {
-    if (error instanceof ApiError && error.status === 401) setSessionEnded();
-    return 'failed' as const;
+    if (!(error instanceof ApiError && error.status === 401)) return 'failed' as const;
+    setSessionEnded();
+    return null;
   };
   useEffect(() => {
     if (answer?.status !== 'loaded' || !retried.current) return;
@@ -166,7 +169,10 @@ export function EventPage({ eventId }: { eventId: string }) {
     update({ mine: 'loading' });
     fetchMyStudents(controller.signal).then(
       (list) => update({ owned: ownedMap(list.students), mine: 'ready' }),
-      (error) => update({ mine: mineFailed(error) }),
+      (error) => {
+        const failed = mineFailed(error);
+        update(failed ? { mine: failed } : { owned: null, mine: 'ready' });
+      },
     );
   };
   const bonus: StageBonus | null =
@@ -237,9 +243,43 @@ export function EventPage({ eventId }: { eventId: string }) {
           <EventPickups event={event} students={students} />
         </div>
       </div>
-      {/* One h2, a currency per h3 (90.8). */}
+      {/* One h2, a currency per h3 (90.8), then the 균형 파티 (90.4). */}
       <section className="ev-block is-first" aria-labelledby="ev-bonus-head">
         <h2 id="ev-bonus-head">보너스 학생</h2>
+        {/* Without the student list there are no rates: one failed box, guest and member alike
+            (no login notice), and 다시 불러오기 reads the page again. */}
+        {currencies.length > 0 && students.length === 0 && (
+          <div className="list-failed ev-party-notice">
+            <p role="alert" className="error">
+              학생 목록을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.
+            </p>
+            <p>
+              <button
+                type="button"
+                className="text-action"
+                onClick={() => {
+                  retried.current = true;
+                  heading.current?.focus();
+                  setAnswer(null);
+                  setReloads((count) => count + 1);
+                }}
+              >
+                다시 불러오기
+              </button>
+            </p>
+          </div>
+        )}
+        {bonus && (
+          <PartyNotice
+            bonus={bonus}
+            ownsAny={(owned?.size ?? 0) > 0}
+            // The pressed 다시 불러오기 goes away while 내 학생 loads: the h1 keeps the focus (90.7).
+            onRetry={() => {
+              heading.current?.focus();
+              bonus.retry();
+            }}
+          />
+        )}
         {currencies.length === 0 ? (
           <p className="ev-none">이 이벤트는 보너스 학생 정보가 없습니다.</p>
         ) : (
@@ -274,6 +314,7 @@ export function EventPage({ eventId }: { eventId: string }) {
             </section>
           ))
         )}
+        {bonus && <BalancedParty bonus={bonus} students={students} />}
       </section>
       <EventStages event={event} bonus={bonus} />
     </div>

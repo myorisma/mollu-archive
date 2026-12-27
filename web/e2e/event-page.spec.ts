@@ -788,6 +788,225 @@ for (const theme of THEMES) {
   });
 }
 
+// 균형 파티 (direction.md 90.4): owned strikers 10, 11, 12 and special 14, the longest names, so
+// one striker slot and one special slot stay empty. A second currency, so the totals line has two.
+const PARTY_EVENT = {
+  ...BONUS_EVENT,
+  currencies: [
+    ...BONUS_EVENT.currencies,
+    {
+      ...DETAIL.currencies[0],
+      itemId: 80102,
+      order: 2,
+      name: '가짜 재화 B',
+      students: [
+        { studentId: 10, bonusBp: 2000 },
+        { studentId: 14, bonusBp: 1000 },
+      ],
+    },
+  ],
+};
+async function serveMember(page: Page) {
+  await page.route('**/api/v1/me', (route) =>
+    route.fulfill({
+      json: {
+        displayName: '테스트선생',
+        role: 'member',
+        joinedAt: '2026-11-27T01:00:00Z',
+        identities: [{ provider: 'google' }],
+        namecardBackground: 'sky',
+        namecardLineMode: 'official',
+      },
+    }),
+  );
+  await page.route('**/api/v1/me/students', (route) =>
+    route.fulfill({
+      json: {
+        students: [10, 11, 12, 14].map((studentId) => ({
+          studentId,
+          spec: {},
+          updatedAt: '2026-12-01T00:00:00Z',
+        })),
+      },
+    }),
+  );
+}
+
+for (const theme of THEMES) {
+  test(`a member's 균형 파티 fits at each width, its totals the check's rates (${theme})`, async ({
+    page,
+    browserName,
+  }) => {
+    test.setTimeout(120_000);
+    await serveBonus(page);
+    await page.route('**/api/v1/events/*', (route) => route.fulfill({ json: PARTY_EVENT }));
+    // 미사카 미코토 (11) has a face; the others keep the face's frame empty.
+    await page.route('**/api/v1/students', (route) =>
+      route.fulfill({
+        json: {
+          anyReleasedOn: false,
+          students: ROLE_STUDENTS.map((student) =>
+            student.id === 11 ? { ...student, imageUrl: '/e2e-enemy/face-11.png' } : student,
+          ),
+        },
+      }),
+    );
+    await serveMember(page);
+    if (theme === 'dark') await applyDarkTheme(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const { details, check } = await openBonusStage(page);
+    const bonus = page.getByRole('region', { name: '보너스 학생', exact: true });
+    const party = bonus.getByRole('region', { name: '균형 파티', exact: true });
+    // 50 + 30 + 25 + 15 = 120% and 20 + 10 = 30%, the same as the check's 「균형 파티 기준」.
+    await expect(party.locator('.ev-party-total')).toHaveText(
+      `${LONG_CURRENCY} +120%, 가짜 재화 B +30%`,
+    );
+    await check.click();
+    await expect(details.locator('.ev-rates')).toHaveText(
+      `균형 파티 기준${LONG_CURRENCY} +120%가짜 재화 B +30%`,
+    );
+    // Each filled slot links to its student, named by the whole name; empty ones are no links.
+    const strikers = party.getByRole('list', { name: '스트라이커' });
+    const links = party.getByRole('link');
+    await expect(links).toHaveCount(4);
+    await expect(
+      strikers.getByRole('link', { name: '스나오오카미 시로코(라이딩)', exact: true }),
+    ).toHaveAttribute('href', '/students/12');
+    await expect(strikers.getByText('빈 자리')).toHaveCount(1);
+    await expect(party.getByRole('list', { name: '스페셜' }).getByText('빈 자리')).toHaveCount(1);
+    // By keyboard: Tab from one slot to the next shows the focus ring. Playwright's WebKit does not
+    // Tab to links (and a focus by script draws no ring there): it only checks the focus moves.
+    await links.first().focus();
+    if (browserName === 'webkit') await links.nth(1).focus();
+    else await page.keyboard.press('Tab');
+    await expect(links.nth(1)).toBeFocused();
+    if (browserName !== 'webkit')
+      expect(
+        await links.nth(1).evaluate((link) => {
+          const style = getComputedStyle(link);
+          return [style.outlineStyle, style.outlineWidth];
+        }),
+      ).toEqual(['solid', '2px']);
+    // One face drawn, and every slot's face box 40px with the names at one height in a row.
+    await expect(
+      strikers
+        .getByRole('link', { name: '미사카 미코토', exact: true })
+        .locator('img.student-face'),
+    ).toBeVisible();
+    await expect(party.locator('.ev-slot-face')).toHaveCount(3);
+    // The shots below show the slots at rest.
+    await links.nth(1).evaluate((link) => (link as HTMLElement).blur());
+
+    // The tightest 4-column place: just over 28rem of content, where 스나오오카미 시로코 is at its
+    // narrowest slot; its viewport width comes from 390's gutter (content = viewport - gutter).
+    await page.setViewportSize({ width: 390, height: 900 });
+    const gutter = 390 - (await page.locator('.ev-page').evaluate((root) => root.clientWidth));
+    const tight = 28 * 16 + 2 + gutter;
+    const seen = new Set<number>();
+    for (const width of [320, 390, tight, 768, 1280, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      const what = `party ${theme} ${width}`;
+      expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
+      expect.soft(await seriousViolations(page), `${what}: axe`).toEqual([]);
+      await expectNamesOneLine(page, what);
+      // Two lines, base then costume, neither cut at any width (90.4).
+      const cut = await party.evaluate((root) =>
+        [...root.querySelectorAll<HTMLElement>('.portrait-base, .portrait-costume')]
+          .filter((line) => line.scrollWidth > line.clientWidth + 1)
+          .map((line) => line.textContent),
+      );
+      expect.soft(cut, `${what}: no slot name cut`).toEqual([]);
+      // The totals line: every rate whole and inside the block, each currency on one line (a
+      // long name ends in "…" first); the line breaks only between currencies.
+      const total = await party.locator('.ev-party-total').evaluate((line) => {
+        const box = line.getBoundingClientRect();
+        return [...line.querySelectorAll<HTMLElement>('[title]')].map((item) => {
+          const value = [...item.querySelectorAll<HTMLElement>('span')].find((each) =>
+            /^\+[\d.]+%$/.test(each.textContent ?? ''),
+          );
+          const rect = value?.getBoundingClientRect();
+          const shown = item.getBoundingClientRect();
+          return {
+            value: value?.textContent,
+            whole:
+              !!rect &&
+              rect.right <= shown.right + 0.5 &&
+              rect.right <= box.right + 0.5 &&
+              rect.left >= box.left - 0.5,
+            oneLine: item.getClientRects().length === 1 && (rect?.height ?? 99) < 40,
+          };
+        });
+      });
+      expect.soft(total, `${what}: totals line`).toEqual([
+        { value: '+120%', whole: true, oneLine: true },
+        { value: '+30%', whole: true, oneLine: true },
+      ]);
+      // All six the same size: two columns (2 + 2, then 2) under 28rem of content, 4 + 2 from
+      // there, one row from 52rem.
+      const layout = await party.evaluate((root) => {
+        const boxes = (role: string) =>
+          [...root.querySelectorAll(`.ev-slots.is-${role} > li`)].map((li) =>
+            li.getBoundingClientRect(),
+          );
+        const strikers = boxes('striker');
+        const specials = boxes('special');
+        const all = [...strikers, ...specials];
+        const content = (root.closest('.ev-page') as HTMLElement).clientWidth;
+        const columns = new Set(all.map((box) => Math.round(box.left))).size;
+        return {
+          columns,
+          strikersOneRow: strikers.every((box) => Math.abs(box.top - strikers[0].top) < 1),
+          specialsOneRow: specials.every((box) => Math.abs(box.top - specials[0].top) < 1),
+          sameSize: all.every(
+            (box) =>
+              Math.abs(box.width - all[0].width) < 1 && Math.abs(box.height - all[0].height) < 1,
+          ),
+          oneRow: Math.abs(strikers[0].top - specials[0].top) < 1,
+          // Face boxes 40px and names level along each row of slots.
+          faces: [...root.querySelectorAll('.ev-slot-link')].every((link) => {
+            const face = link.querySelector('.student-face')?.getBoundingClientRect();
+            return !!face && Math.round(face.width) === 40 && Math.round(face.height) === 40;
+          }),
+          namesLevel: [...root.querySelectorAll('.ev-slots')].every((row) => {
+            const tops = [...row.querySelectorAll('.ev-slot-link')].map((link) => ({
+              row: Math.round(link.getBoundingClientRect().top),
+              name: (link.querySelector('.portrait-name') as HTMLElement).getBoundingClientRect()
+                .top,
+            }));
+            return tops.every((each) =>
+              tops
+                .filter((other) => other.row === each.row)
+                .every((other) => Math.abs(other.name - each.name) < 1),
+            );
+          }),
+          content,
+          narrow: content < 28 * 16,
+          wide: content >= 52 * 16,
+        };
+      });
+      seen.add(layout.columns);
+      if (width === tight)
+        expect.soft(layout.content, `${what}: just over 28rem of content`).toBe(28 * 16 + 2);
+      expect.soft(layout, `${what}: slots`).toEqual({
+        content: layout.content,
+        faces: true,
+        namesLevel: true,
+        columns: layout.narrow ? 2 : layout.wide ? 6 : 4,
+        strikersOneRow: !layout.narrow,
+        specialsOneRow: true,
+        sameSize: true,
+        oneRow: layout.wide,
+        narrow: layout.narrow,
+        wide: layout.wide,
+      });
+      if (width !== 1440)
+        await bonus.screenshot({ path: test.info().outputPath(`party-${width}-${theme}.png`) });
+    }
+    // 2 + 2 then 2, 4 + 2, and one row of 6 each ran.
+    expect([...seen].sort()).toEqual([2, 4, 6]);
+  });
+}
+
 test('while 내 학생 failed or is loading the check stays off on a click and on Space, and says why', async ({
   page,
   browserName,

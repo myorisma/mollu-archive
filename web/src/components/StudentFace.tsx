@@ -44,10 +44,10 @@ export function usePicture(url: string | null | undefined): string | null {
 /**
  * The student icon at the asset address the API gives, as a round square with a 2px --line-strong
  * edge on the face ground (direction.md 4.2 "얼굴 둘레와 바탕", 5.5): 44px as a block's tile,
- * 32px in a chip, a target, a slot or the palette, 28px for a start skill or a spec window's
- * title. Nothing when there is no image or it failed. The name is always there as text, so the
- * image is decoration (alt=""). Its width and height attributes are its size, so its box keeps
- * its place before and after the image loads.
+ * 40px in an event party slot (90.4), 32px in a chip, a target, a slot or the palette, 28px for
+ * a start skill or a spec window's title. Nothing when there is no image or it failed. The name
+ * is always there as text, so the image is decoration (alt=""). Its width and height attributes
+ * are its size, so its box keeps its place before and after the image loads.
  *
  * A student with two forms has [formNo]: a small square badge with the number over the face's top
  * left (direction.md 5.8 "폼 번호"): 16px on a 44px face, 14px on a smaller one. It is drawn for
@@ -61,7 +61,7 @@ export function StudentFace({
   formNo = null,
 }: {
   face: Face;
-  size: 44 | 32 | 28;
+  size: 44 | 40 | 32 | 28;
   className: string;
   formNo?: number | null;
 }) {
