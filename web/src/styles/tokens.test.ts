@@ -66,7 +66,7 @@ const PAIRS: { foreground: string; backgrounds: string[]; minimum: number }[] = 
     backgrounds: ['--panel-ground', '--panel-top', '--panel-bottom'],
     minimum: 4.5,
   },
-  // The drawer's × on its plate and on its dark hover ground.
+  // The drawer's × on its plate and on its hover ground.
   { foreground: '--on-band', backgrounds: ['--panel-plate', '--panel-foot-line'], minimum: 3 },
   // A tile's drawing (not a word) on its plate.
   { foreground: '--tile-icon', backgrounds: ['--panel-plate', '--tile-hover'], minimum: 3 },

@@ -469,14 +469,25 @@ for (const theme of ['light', 'dark'] as const) {
     const head = drawer.locator('.frame-drawer-head');
     await expect(head).toHaveCSS('background-image', 'none');
     await expect(head).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    const tokenColor = (token: string) =>
+      page.evaluate((name) => {
+        const probe = document.body.appendChild(document.createElement('i'));
+        probe.style.backgroundColor = `var(${name})`;
+        const color = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return color;
+      }, token);
+    const plateColor = await tokenColor('--panel-plate');
+    // × rests on the plate and hovers on the foot's line (not --mist, not --band-hover).
+    const close = drawer.locator('.frame-drawer-close');
+    await expect(close).toHaveCSS('background-color', plateColor);
+    await close.hover();
+    await expect(close).toHaveCSS('background-color', await tokenColor('--panel-foot-line'));
+    // A row hovers on the plate, as in the sidebar (not --fog).
+    const row = drawer.getByRole('link', { name: '택틱', exact: true });
+    await row.hover();
+    await expect.poll(() => plate(row)).toBe(plateColor);
     // The foot's mode button hovers on the plate, as in the sidebar's foot.
-    const plateColor = await page.evaluate(() => {
-      const probe = document.body.appendChild(document.createElement('i'));
-      probe.style.backgroundColor = 'var(--panel-plate)';
-      const color = getComputedStyle(probe).backgroundColor;
-      probe.remove();
-      return color;
-    });
     const mode = drawer.locator('.frame-foot .theme-toggle');
     await mode.hover();
     await expect(mode).toHaveCSS('background-color', plateColor);

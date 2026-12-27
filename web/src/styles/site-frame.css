@@ -418,12 +418,8 @@
   cursor: pointer;
 }
 
-/* In dark the plate is --mist and --band-hover is the ground itself: the foot's line instead. */
+/* --band-hover barely shows on the white plate, and in dark it is the ground: the foot's line. */
 .frame-drawer-close:hover {
-  background: var(--band-hover);
-}
-
-:root[data-theme="dark"] .frame-drawer-close:hover {
   background: var(--panel-foot-line);
 }
 
