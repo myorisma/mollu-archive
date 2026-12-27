@@ -670,9 +670,7 @@
   pointer-events: none;
 }
 
-/* 초회 (103, 2026-12-28): the 「초회!」 lettering at the picture's top right, tilted and shadowed as New,
-   on the card, the exchange row and the form tile alike. The 34 × 17 box cuts the file's side margins
-   (letters at x 23 to 179 of 201). It takes no pointer: a press reaches the form's tile button under it. */
+/* 초회 (103, 2026-12-28): 「초회!」 at the top right, as New; the box cuts the file's margins, no pointer. */
 .first-mark {
   position: absolute;
   top: -7px;
@@ -693,20 +691,18 @@
   margin-left: -5px;
 }
 
-/* On the form's 나온 학생 tile the 픽업 tag holds the top right, so the lettering sits under it (design,
-   2026-12-28: tag foot about 8px, a gap under it at the tilted corner too). */
+/* On the form's tile the 픽업 tag holds the top right: the lettering sits under it (design, 2026-12-28). */
 .rr-pick > .first-mark {
   top: 11px;
 }
 
-/* Without the picture: 「초회!」 as New's text fallback, in the same box. */
+/* Without the picture: 「초회!」 as New's text fallback, in the same box, at the smallest step (12px fits 34px). */
 .first-mark-text {
   display: block;
-  height: 17px;
   border-radius: 4px;
   background: var(--focus);
   color: var(--paper);
-  font-size: 11px;
+  font-size: var(--size-2xs);
   font-weight: 700;
   line-height: 17px;
   text-align: center;
@@ -1771,8 +1767,7 @@
   }
 }
 
-/* The press area draws nothing itself: hover and focus ring the sticker, or its dashed slot (78.1,
-   2026-12-28). */
+/* The press area draws nothing: hover and focus ring the sticker or its dashed slot (78.1, 2026-12-28). */
 .rr-new-corner:focus-visible {
   outline: none;
 }
