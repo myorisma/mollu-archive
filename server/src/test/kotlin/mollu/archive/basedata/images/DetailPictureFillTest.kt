@@ -407,9 +407,10 @@ class DetailPictureFillTest : BaseDataDbTest() {
             assertEquals(pictures.size, pictures.map { it.code.lowercase() }.toSet().size, kind.value)
             assertTrue(pictures.all { Regex("[0-9a-f]{64}").matches(it.sha256) }, kind.value)
         }
-        // The approved reward list (spec 11.1 "Upload list approved"): 191 files.
+        // The approved reward lists (spec 11.1 "Upload list approved"): 191 files, then the event stage
+        // rewards' 294 (249 item, 45 equipment).
         assertEquals(
-            listOf(93, 4, 2, 88, 4),
+            listOf(93 + 249, 4 + 45, 2, 88, 4),
             listOf(
                 DetailPictureKind.REWARD_ITEM,
                 DetailPictureKind.REWARD_EQUIPMENT,
@@ -418,6 +419,14 @@ class DetailPictureFillTest : BaseDataDbTest() {
                 DetailPictureKind.RAID_GRADE,
             ).map { it.pictures.size },
         )
+        val items = DetailPictureKind.REWARD_ITEM.pictures.associate { it.code to it.sha256 }
+        val equipment = DetailPictureKind.REWARD_EQUIPMENT.pictures.associate { it.code to it.sha256 }
+        assertTrue(items.keys.containsAll(listOf("2", "3000", "4083", "16008", "80000", "80872")))
+        assertTrue(equipment.keys.containsAll(listOf("101001", "109004", "501000", "509000")))
+        // Not held, so not pinned.
+        assertFalse("80141" in items)
+        // Ids that share one file are each pinned.
+        assertEquals(items.getValue("80000"), items.getValue("80020"))
         // The approved boss skill icon list (spec 11.1 "Boss skill pictures"): 109 files. The 9 of 악몽
         // 열차 are not in it, and two 드럼통 게 skills share one file.
         val bossSkills = DetailPictureKind.BOSS_SKILL.pictures.associate { it.code to it.sha256 }
