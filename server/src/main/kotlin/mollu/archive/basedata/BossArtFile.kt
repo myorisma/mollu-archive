@@ -232,8 +232,8 @@ object BossArtFile {
     private val FACE_PROPERTIES = setOf("x", "y", "scale")
     private val MultiFloorRaidStem = Regex("[a-z0-9]{1,32}")
 
-    /** A 제약해제결전 picture may be drawn larger than a boss banner (design standard 52.3: 호크마 at 2). */
-    private val MULTI_FLOOR_RAID_SCALES = BigDecimal("0.50")..BigDecimal("2.00")
+    /** A 제약해제결전 picture may be drawn larger than a boss banner (user decision 2026-12-27: 호크마 at 2.6). */
+    private val MULTI_FLOOR_RAID_SCALES = BigDecimal("0.50")..BigDecimal("3.00")
     private val ENTRY_PROPERTIES = setOf("boss", "variant", "faceX", "faceY", "scale")
 
     /** Reads trees only. Duplicate properties are an error, so that no value is silently lost. */
