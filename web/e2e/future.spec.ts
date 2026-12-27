@@ -223,7 +223,7 @@ for (const [width, side, size, across] of [
     const forecast = raidForecast();
     const floor = forecast.items.find((each) => each.kind === 'multi_floor_raid')?.multiFloorRaid;
     if (!floor) throw new Error('no 제약해제결전');
-    Object.assign(floor, { attackType: 'normal', portraitFace: { x: 44, y: 24, scale: 1.4 } });
+    Object.assign(floor, { attackType: 'normal', portraitFace: { x: 50, y: 22, scale: 1.4 } });
     await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');

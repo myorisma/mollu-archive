@@ -38,7 +38,8 @@
     bottom: 0;
   }
 
-  /* 세트의 분노 keeps its old face point here: the wider one runs into its 「일반」. */
+  /* 세트의 분노 keeps its old face point here: the wider one runs into its 「일반」. This matches only
+     세트의 분노 today (the drills are is-drill); a new square-art boss would get these values too. */
   .home-slot .future-card.is-boss.is-square-art .ig-boss {
     --sq-fx: 52;
     --sq-fy: 22;

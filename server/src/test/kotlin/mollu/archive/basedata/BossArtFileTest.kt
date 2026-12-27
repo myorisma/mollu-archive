@@ -52,7 +52,7 @@ class BossArtFileTest {
             mapOf(
                 "chokmah" to MultiFloorRaidFace(40, 50, BigDecimal("2.60")),
                 "tiphareth" to MultiFloorRaidFace(46, 50, BigDecimal("1.40")),
-                "set" to MultiFloorRaidFace(44, 24, BigDecimal("1.40")),
+                "set" to MultiFloorRaidFace(50, 22, BigDecimal("1.40")),
             ),
             BossArtFile.readMultiFloorRaids(BossArtFile.DEFAULT_LOCATION),
         )
