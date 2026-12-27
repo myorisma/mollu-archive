@@ -256,8 +256,8 @@ const standing = (page: Page) =>
   });
 
 for (const { who, name, least } of [
-  { who: 'a one-row name', name: '하나', least: 518 },
-  { who: 'a two-row name', name: '가나다라마바사아', least: 541 },
+  { who: 'a one-row name', name: '하나', least: 554 },
+  { who: 'a two-row name', name: '가나다라마바사아', least: 577 },
 ]) {
   test(`in a low window the foot covers nothing, the whole sidebar scrolls: ${who}`, async ({
     page,
