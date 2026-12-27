@@ -458,11 +458,19 @@
   background: var(--fog);
 }
 
+/* A name never wraps (rules §6): "…" with the full name in `title`. */
 .ev-pop-name {
+  overflow: hidden;
   margin: 0;
   color: var(--ink);
   font-size: var(--size-md);
   font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ev-pop-name.is-long {
+  font-size: var(--size-sm);
 }
 
 .ev-pop-line {

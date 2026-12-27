@@ -1658,6 +1658,7 @@ export interface components {
             name?: string | null;
             /** Format: int32 */
             order: number;
+            pictureUrl?: string | null;
             /** @enum {string} */
             region: "jp" | "global";
             students: components["schemas"]["EventBonusStudentResponse"][];
@@ -3087,6 +3088,7 @@ export interface components {
             iconUrl?: string | null;
             /** Format: int32 */
             level: number;
+            name?: string | null;
             /** @enum {string|null} */
             size?: "small" | "medium" | "large" | null;
         };

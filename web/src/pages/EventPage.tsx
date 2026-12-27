@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, Fragment, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useAccount } from '../account';
 import {
@@ -13,6 +13,7 @@ import {
 import { useGameButton } from '../components/GameButton';
 import { GoHome } from '../components/Guards';
 import { tableSaved } from '../components/mystudents/tableEdits';
+import { usePicture } from '../components/StudentFace';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
 import { RunTag, Tag } from '../components/Tag';
 import { bonusRates } from '../eventBonus';
@@ -35,6 +36,21 @@ import { EventArt, EventsFailed } from './EventsPage';
 
 /** A main name of this many characters or more is one size down in the h1 (design rules §6). */
 const LONG_EVENT_NAME = 13;
+
+/** The currency picture before its heading words (90.3), or the --fog square without one or once it fails. */
+function CurrencyPicture({ url }: { url: string | null | undefined }) {
+  const src = usePicture(url);
+  const picture = src
+    ? ({ '--currency-pic': `url(${JSON.stringify(src)})` } as CSSProperties)
+    : undefined;
+  return (
+    <span
+      className={src ? 'ev-currency-pic has-picture' : 'ev-currency-pic'}
+      style={picture}
+      aria-hidden="true"
+    />
+  );
+}
 
 type Answer =
   | {
@@ -289,8 +305,13 @@ export function EventPage({ eventId }: { eventId: string }) {
               className="ev-currency"
               aria-labelledby={`ev-currency-${currency.itemId}`}
             >
-              <h3 id={`ev-currency-${currency.itemId}`} title={currencyTitle(currency)}>
-                {currencyTitle(currency)}
+              <h3
+                id={`ev-currency-${currency.itemId}`}
+                className="ev-currency-head"
+                title={currencyTitle(currency)}
+              >
+                <CurrencyPicture url={currency.pictureUrl} />
+                <span className="ev-currency-name">{currencyTitle(currency)}</span>
               </h3>
               <StudentPortraits>
                 {bonusRows(bonusStudents(currency, students), owned).map((student) => (
