@@ -26,6 +26,8 @@ CADDY_SHA512_AMD64=0e85544340290a16ce4bfb76fe7d65e9de1bf3a6e67f5ccfff30b30d27ea4
 PGDATA=/var/lib/pgsql/data
 # Also in the ReadWritePaths of mollu.service and the two card picture units.
 CARD_PICTURE_SPOOL=/var/spool/mollu-card-pictures
+# Also in the ReadWritePaths of the official picture units.
+OFFICIAL_PICTURE_FOLDER=/var/spool/mollu-official-pictures
 
 log() { echo "[install $(date +%H:%M:%S)] $*"; }
 
@@ -87,6 +89,9 @@ id mollu > /dev/null 2>&1 || useradd --system --home-dir /opt/mollu --no-create-
 # for the instance role's credentials. Its primary group mollu reads mollu.env and lets the
 # CloudWatch agent read their logs.
 id mollu-copy > /dev/null 2>&1 || useradd --system -g mollu --home-dir /opt/mollu --no-create-home --shell /sbin/nologin mollu-copy
+# The official picture fetch opens outside addresses, so it is neither the web user nor the one
+# with the role (official picture fetch plan, section 3).
+id mollu-fetch > /dev/null 2>&1 || useradd --system -g mollu --home-dir /opt/mollu --no-create-home --shell /sbin/nologin mollu-fetch
 id caddy > /dev/null 2>&1 || useradd --system --home-dir /var/lib/caddy --create-home --shell /sbin/nologin caddy
 # The CloudWatch agent reads the app's log files through the group.
 if id cwagent > /dev/null 2>&1; then usermod -aG mollu cwagent; fi
@@ -106,6 +111,13 @@ getent group mollu-spool > /dev/null || groupadd --system mollu-spool
 usermod -aG mollu-spool mollu
 usermod -aG mollu-spool mollu-copy
 install -d -m 2770 -o root -g mollu-spool "$CARD_PICTURE_SPOOL" "$CARD_PICTURE_SPOOL/.tmp"
+# The official picture folder (official picture fetch plan, section 3): a trust boundary between
+# the fetch (mollu-fetch) and the upload (mollu-copy), the only two in the group mollu-pictures. The
+# web app is not in it. 2770 with setgid and owned by root, as the card picture spool.
+getent group mollu-pictures > /dev/null || groupadd --system mollu-pictures
+usermod -aG mollu-pictures mollu-fetch
+usermod -aG mollu-pictures mollu-copy
+install -d -m 2770 -o root -g mollu-pictures "$OFFICIAL_PICTURE_FOLDER" "$OFFICIAL_PICTURE_FOLDER/.tmp"
 
 # --- Settings from Parameter Store -------------------------------------------------------------
 # /mollu/prod/config/<KEY> are plain settings that Terraform writes. /mollu/prod/secret/<KEY> are
@@ -290,6 +302,7 @@ app_env_changed="$(
     # The card picture spool, for the web app, the worker and the cleanup alike, and the CDN the
     # worker invalidates.
     echo "MOLLU_CARDPICTURES_SPOOL=$CARD_PICTURE_SPOOL"
+    echo "MOLLU_OFFICIALPICTURES_FOLDER=$OFFICIAL_PICTURE_FOLDER"
     if [ "$ASSETS_DISTRIBUTION_ID" != none ]; then echo "MOLLU_CARDPICTURES_DISTRIBUTIONID=$ASSETS_DISTRIBUTION_ID"; fi
     printf '%s' "$secret_lines"
   } | write_if_changed /etc/mollu/mollu.env 640 root:mollu
@@ -395,7 +408,7 @@ write_if_changed /usr/local/bin/mollu-backup 755 root:root < "$HERE/mollu-backup
 # would fail next to a unit file there. The link wins over the file, so writing it here keeps a
 # masked unit masked.
 install -d -m 755 -o root -g root /usr/local/lib/systemd/system
-copy_units=(mollu-copy-student-icons.service mollu-copy-student-collection.service mollu-copy-student-portrait.service mollu-fill-class-images.service mollu-fill-ui-sprites.service mollu-fill-boss-banners.service mollu-fill-boss-insane.service mollu-fill-boss-lobby-bg.service mollu-fill-event-banners.service mollu-fill-event-enter.service mollu-fill-event-main.service mollu-fill-event-logo.service mollu-fill-event-key-art.service mollu-fill-story-main-chapter.service mollu-fill-raid-pictures.service mollu-fill-detail-pictures.service mollu-fill-portrait-boxes.service)
+copy_units=(mollu-copy-student-icons.service mollu-copy-student-collection.service mollu-copy-student-portrait.service mollu-fill-class-images.service mollu-fill-ui-sprites.service mollu-fill-boss-banners.service mollu-fill-boss-insane.service mollu-fill-boss-lobby-bg.service mollu-fill-event-banners.service mollu-fill-event-enter.service mollu-fill-event-main.service mollu-fill-event-logo.service mollu-fill-event-key-art.service mollu-fill-story-main-chapter.service mollu-fill-raid-pictures.service mollu-fill-detail-pictures.service mollu-fill-portrait-boxes.service mollu-fetch-official-pictures.service)
 copy_units_changed=""
 for unit in "${copy_units[@]}"; do
   copy_units_changed+="$(write_if_changed "/usr/local/lib/systemd/system/$unit" 644 root:root < "$HERE/$unit")"
@@ -601,8 +614,8 @@ as_agent() {
     setpriv --reuid="$cw_uid" --regid="$cw_gid" --clear-groups -- "$@"
   fi
 }
-for dir in /var/log/mollu /var/log/mollu-copy; do
-  # mollu-copy appears with the first picture copy or card picture run.
+for dir in /var/log/mollu /var/log/mollu-copy /var/log/mollu-fetch; do
+  # mollu-copy appears with the first picture copy or card picture run, mollu-fetch with the first fetch.
   [ -d "$dir" ] || continue
   file="$(find "$dir" -maxdepth 1 -type f -name '*.log' -print -quit)"
   if ! as_agent test -x "$dir" || { [ -n "$file" ] && ! as_agent test -r "$file"; }; then
