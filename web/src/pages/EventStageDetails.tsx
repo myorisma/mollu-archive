@@ -214,7 +214,7 @@ function RunDetails({
         </div>
         <div>
           <dt>입장 비용</dt>
-          <dd>{entryCost(run.entryCost)}</dd>
+          <dd className="ev-cost">{entryCost(run.entryCost)}</dd>
         </div>
       </dl>
       {/* A map stage has no ★ part and no empty heading (plan 8.3); its 도전과제 keeps its line. */}
@@ -365,6 +365,7 @@ function RunDetails({
                   <span className="ev-amount">
                     {rewardAmount({ amount: item.amountMin, ...item })}
                   </span>
+                  {item.name && <span className="ev-reward-name">{item.name}</span>}
                   {item.chanceBp != null && (
                     <span className="ev-chance">{chanceText(item.chanceBp)}</span>
                   )}
@@ -500,7 +501,7 @@ function rewardTitle(reward: { kind: StageReward['kind']; name?: string | null }
 
 /**
  * A reward's tile (90.9): its picture, else its name's first letter, else its kind word. The name
- * (or the kind word under a picture) is read as hidden text, or shown on one line with [nameShown].
+ * (or the kind word under a picture) is read as hidden text; with [nameShown] the caller shows the name.
  */
 function RewardFace({
   kind,
@@ -519,9 +520,7 @@ function RewardFace({
   return (
     <>
       <Tile src={src} text={name ? Array.from(name)[0] : word} />
-      <span className={name && nameShown ? 'ev-reward-name' : 'visually-hidden'}>
-        {name ?? word}
-      </span>
+      {!(name && nameShown) && <span className="visually-hidden">{name ?? word}</span>}
     </>
   );
 }
@@ -555,7 +554,15 @@ function entryCost(cost: StageRun['entryCost']) {
     );
   const amount = STAT.format(cost.amount);
   if (cost.kind === 'currency' && cost.itemId === 5) return `AP ${amount}`;
-  return `${cost.name ?? REWARD_KIND_LABELS[cost.kind]} ${amount}개`;
+  const name = cost.name ?? REWARD_KIND_LABELS[cost.kind];
+  return (
+    <>
+      <span className="ev-cost-name" title={name}>
+        {name}
+      </span>{' '}
+      {amount}개
+    </>
+  );
 }
 
 /** A random reward's own amount when it is not 1, and its chance when known, at its panel's top. */

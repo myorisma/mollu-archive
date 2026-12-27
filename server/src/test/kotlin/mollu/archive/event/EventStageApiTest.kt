@@ -405,7 +405,14 @@ class EventStageApiTest {
                 "('reward_item', '80001', 'items/reward/item/80001-000000000000.png', now(), now()), " +
                 "('reward_equipment', '7002', 'items/reward/equipment/7002-000000000000.png', now(), now()), " +
                 // Not filled yet: no address.
-                "('reward_item', '7001', null, now(), now())",
+                "('reward_item', '7001', null, now(), now()), " +
+                // A group's id is no item: this picture never shows for group 900.
+                "('reward_item', '900', 'items/reward/item/900-000000000000.png', now(), now())",
+        )
+        // This one row is taken down; the others stay.
+        dsl.execute(
+            "insert into detail_pictures (kind, code, storage_key, taken_down, created_at, updated_at) values " +
+                "('reward_currency', '1', 'items/reward/currency/1-000000000000.png', true, now(), now())",
         )
         val cookie = "/images/items/reward/item/80001-000000000000.png"
         val gloves = "/images/items/reward/equipment/7002-000000000000.png"
@@ -424,16 +431,28 @@ class EventStageApiTest {
             jsonPath("$.runs[1].entryCost.name") { value("가짜 쿠키") }
         }
 
+        // The names taken down: the pictures stay.
         dsl.execute(
-            "insert into operation_flags (flag, scope, note, set_at) values " +
-                "('game_text_hidden', 'rewards', 'test', now()), ('assets_taken_down', 'items/reward/', 'test', now())",
+            "insert into operation_flags (flag, scope, note, set_at) values ('game_text_hidden', 'rewards', 'test', now())",
         )
         mockMvc.get("/api/v1/events/844/stages/9010201").andExpect {
             jsonPath("$.runs[0].rewards[3].name") { value(null) }
-            jsonPath("$.runs[0].rewards[3].imageUrl") { value(null) }
+            jsonPath("$.runs[0].rewards[3].imageUrl") { value(cookie) }
             jsonPath("$.runs[0].rewards[1].groupItems[1].name") { value(null) }
-            jsonPath("$.runs[0].rewards[1].groupItems[1].imageUrl") { value(null) }
+            jsonPath("$.runs[0].rewards[1].groupItems[1].imageUrl") { value(gloves) }
             jsonPath("$.runs[1].entryCost.name") { value(null) }
+        }
+
+        // The pictures taken down by their prefix, the names back.
+        dsl.execute("delete from operation_flags where flag = 'game_text_hidden'")
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values ('assets_taken_down', 'items/reward/', 'test', now())",
+        )
+        mockMvc.get("/api/v1/events/844/stages/9010201").andExpect {
+            jsonPath("$.runs[0].rewards[3].name") { value("가짜 쿠키") }
+            jsonPath("$.runs[0].rewards[3].imageUrl") { value(null) }
+            jsonPath("$.runs[0].rewards[1].groupItems[1].name") { value("가짜 장갑") }
+            jsonPath("$.runs[0].rewards[1].groupItems[1].imageUrl") { value(null) }
         }
     }
 

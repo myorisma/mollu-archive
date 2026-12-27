@@ -974,6 +974,14 @@ describe('the stage details (90.9)', () => {
                 },
                 { kind: 'equipment', itemId: 3, amount: 1, rewardType: 'default', name: null },
                 {
+                  kind: 'currency',
+                  itemId: 4,
+                  amount: 5,
+                  rewardType: 'default',
+                  name: null,
+                  imageUrl: '/images/items/reward/currency/4-000000000000.png',
+                },
+                {
                   kind: 'group',
                   itemId: 500,
                   amount: 1,
@@ -1000,9 +1008,12 @@ describe('the stage details (90.9)', () => {
       fireEvent.click(within(region).getByRole('button', { name: '가짜 퀘스트 하나' }));
       const details = under(region);
       await within(details).findByText('모든 적 격파');
-      expect(details.querySelectorAll('.ev-detail-facts > div')[2].textContent).toBe(
-        '입장 비용가짜 입장권 3개',
-      );
+      const cost = details.querySelectorAll('.ev-detail-facts > div')[2];
+      expect(cost.textContent).toBe('입장 비용가짜 입장권 3개');
+      // The name alone may end in "…", told in full by its title; 「3개」 stays outside it.
+      const costName = cost.querySelector('.ev-cost-name') as HTMLElement;
+      expect(costName.textContent).toBe('가짜 입장권');
+      expect(costName.getAttribute('title')).toBe('가짜 입장권');
       const rewards = [...details.querySelectorAll('.ev-tiles:not(.is-enemies) > li')];
       const reward = (index: number) => rewards[index].querySelector('.ev-reward') as HTMLElement;
       const tile = (index: number) => reward(index).querySelector('.ev-tile') as HTMLElement;
@@ -1025,6 +1036,11 @@ describe('the stage details (90.9)', () => {
       expect(
         [0, 1].map((index) => reward(index).querySelector('.visually-hidden')?.textContent),
       ).toEqual(['가짜 쿠키', '가짜 크레딧']);
+      // A picture without a name: the picture shows, its kind word is the title and is read.
+      expect(tile(3).classList.contains('has-picture')).toBe(true);
+      expect(tile(3).getAttribute('aria-hidden')).toBe('true');
+      expect(reward(3).getAttribute('title')).toBe('재화');
+      expect(reward(3).querySelector('.visually-hidden')?.textContent).toBe('재화');
       // A picture that fails falls back to the first letter, in the same box.
       act(() => {
         for (const image of loaded) image.onerror?.();
@@ -1038,8 +1054,9 @@ describe('the stage details (90.9)', () => {
       const name = items[0].querySelector('.ev-reward-name') as HTMLElement;
       expect(name.textContent).toBe('가짜 아주 긴 이름의 기술 노트');
       expect(items[0].getAttribute('title')).toBe('가짜 아주 긴 이름의 기술 노트');
+      // The amount, then the name, then the chance (90.9).
       expect(items.map((li) => li.textContent)).toEqual([
-        '가가짜 아주 긴 이름의 기술 노트1~\u200b312.5%',
+        '가1~\u200b3가짜 아주 긴 이름의 기술 노트12.5%',
         '가구1',
       ]);
     } finally {

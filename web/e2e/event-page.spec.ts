@@ -337,7 +337,13 @@ const STAGE_DETAIL = {
       seconds: 75,
       turns: null,
       starSeconds: 120,
-      entryCost: { kind: 'currency', itemId: 5, amount: 20 },
+      // A long item name: it ends in "…" before 「3개」 at 320.
+      entryCost: {
+        kind: 'item',
+        itemId: 80001,
+        amount: 3,
+        name: '가짜 아주 긴 이름의 이벤트 입장권 (가짜 학교 특별반 한정)',
+      },
       rewards: [
         ...Array.from({ length: 14 }, (_, index) => ({
           kind: ['item', 'equipment', 'currency', 'furniture'][index % 4],
@@ -487,7 +493,7 @@ for (const theme of THEMES) {
         const box = card.getBoundingClientRect();
         return [
           ...card.querySelectorAll<HTMLElement>(
-            '.ev-tile, .ev-amount, .ev-enemy-line, .ev-reward-name, .ev-stats dd',
+            '.ev-tile, .ev-amount, .ev-enemy-line, .ev-reward-name, .ev-detail-facts dd, .ev-stats dd',
           ),
         ]
           .map((each) => each.getBoundingClientRect())
