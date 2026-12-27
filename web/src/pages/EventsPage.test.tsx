@@ -168,6 +168,32 @@ describe('the list (90.1)', () => {
     expect(picture(both)).toBe(keyArtUrl);
   });
 
+  it('frames key art standing in for a banner, at its focus; a banner wins (90.1)', async () => {
+    openAt('/stories/events');
+    const keyArtUrl = '/images/events/key-art/801.webp';
+    const events = [
+      { ...PAST(3), keyArtUrl, keyArtFocusY: 15 },
+      { ...PAST(2), keyArtUrl },
+      { ...PAST(1), keyArtUrl, keyArtFocusY: 15, bannerUrl: '/images/events/banner/701.webp' },
+    ];
+    stubFetch({ '/api/v1/events': () => Response.json({ events }) });
+    render(<App />);
+    await screen.findByRole('region', { name: '지난 이벤트' });
+    const [focused, plain, banner] = cards('지난 이벤트').map(
+      (card) => card.querySelector('.ev-art') as HTMLElement,
+    );
+    const focus = (art: HTMLElement) =>
+      (art.querySelector('img') as HTMLImageElement).style.getPropertyValue('--ev-focus-y');
+    expect(focused.className).toBe('ev-art is-keyArt is-framed');
+    expect(focus(focused)).toBe('15%');
+    // No focus given: the foot of the picture.
+    expect(plain.className).toBe('ev-art is-keyArt is-framed');
+    expect(focus(plain)).toBe('100%');
+    // A real banner shows as itself, whole, with no frame.
+    expect(banner.className).toBe('ev-art is-banner');
+    expect(focus(banner)).toBe('');
+  });
+
   it('says so when there are no events, and offers 다시 불러오기 on a failure', async () => {
     openAt('/stories/events');
     stubFetch({ '/api/v1/events': () => Response.json({ events: [] }) });
@@ -249,6 +275,8 @@ describe('the event page (90.2, 90.3)', () => {
     await screen.findByRole('heading', { level: 1, name: '가짜 축제' });
     const picture = () => document.querySelector('.ev-head > .ev-art > img') as HTMLImageElement;
     expect(picture().getAttribute('src')).toBe(keyArtUrl);
+    // The banner frame is for the list card only: the head keeps the key art whole.
+    expect(picture().parentElement?.className).toBe('ev-art is-keyArt');
     fireEvent.error(picture());
     expect(picture().getAttribute('src')).toBe(RUNNING.bannerUrl);
   });

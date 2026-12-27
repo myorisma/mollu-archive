@@ -5993,6 +5993,10 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "keyArtFocusY" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
           "keyArtUrl" : {
             "type" : [ "string", "null" ]
           },
