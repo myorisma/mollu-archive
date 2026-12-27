@@ -465,14 +465,12 @@ function NameLine({ item }: { item: ForecastItem }) {
     case 'time_attack':
       // A fallback line names its drills on one line (43.4); a dated drill is a card (52.1).
       return item.startsBy ? (
-        <span className="future-name">
-          {item.timeAttacks.map((each) => DRILL_NAMES[each.dungeonType]).join(' · ')}
-        </span>
+        <FitName text={item.timeAttacks.map((each) => DRILL_NAMES[each.dungeonType]).join(' · ')} />
       ) : null;
     case 'main_story':
       return item.mainStory ? <FitName text={mainStoryLabel(item.mainStory)} /> : null;
     case 'other':
-      return <span className="future-name">{item.label}</span>;
+      return <FitName text={item.label ?? ''} />;
     case 'recollect': {
       if (!item.recollect) return null;
       const title = recollectTitle(item.recollect.mode);
