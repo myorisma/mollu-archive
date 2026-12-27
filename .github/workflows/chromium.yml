@@ -129,13 +129,25 @@ jobs:
       - name: Browser tests
         timeout-minutes: 20
         working-directory: web
+        # Playwright reads the JAR's log only for its port; Spring Boot writes it to this file too,
+        # kept with the traces below, with each request's thread and SESSION cookie in the access
+        # log and the session changes of the login, to follow one session through a failed test.
+        env:
+          LOGGING_FILE_NAME: jar-log/mollu-archive.log
+          LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_SECURITY_WEB_AUTHENTICATION_SESSION: DEBUG
+          LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_SESSION_WEB_HTTP: DEBUG
+          SERVER_TOMCAT_ACCESSLOG_ENABLED: "true"
+          SERVER_TOMCAT_ACCESSLOG_DIRECTORY: ${{ github.workspace }}/web/jar-log
+          SERVER_TOMCAT_ACCESSLOG_PATTERN: "%{yyyy-MM-dd'T'HH:mm:ss.SSS}t %I %r %s %D sess=%{SESSION}c"
         run: npx playwright test --project=chromium --project=chromium-dark '${{ matrix.files }}'
-      # Made-up test data only (web/e2e/global-setup.ts).
+      # Made-up test data only (web/e2e/global-setup.ts), and the JAR's log of this run.
       - name: Keep the traces of failed tests
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: chromium-traces-${{ matrix.shard }}
-          path: web/test-results/
+          path: |
+            web/test-results/
+            web/jar-log/
           retention-days: 3
           if-no-files-found: ignore
