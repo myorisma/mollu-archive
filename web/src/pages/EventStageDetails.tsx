@@ -100,6 +100,8 @@ export type StageBonus = {
 };
 
 const ENEMIES_FIRST = 12;
+/** From this many letters the panel's enemy name is one size smaller (rules §6; design 2026-12-27). */
+const LONG_ENEMY_NAME = 17;
 
 /**
  * The details card (90.9): the h4 with the kind and number, the name and the facts line; the
@@ -410,7 +412,14 @@ function RunDetails({
       )}
       {openEnemy && state.open && (
         <div id={`${id}-pop`} className="ev-pop">
-          <p className="ev-pop-name" title={openEnemy.name ?? undefined}>
+          <p
+            className={
+              Array.from(openEnemy.name ?? '').length >= LONG_ENEMY_NAME
+                ? 'ev-pop-name is-long'
+                : 'ev-pop-name'
+            }
+            title={openEnemy.name ?? undefined}
+          >
             {enemyName(openEnemy.name, state.open.index)}
           </p>
           <p className="ev-pop-line">Lv.{openEnemy.level}</p>

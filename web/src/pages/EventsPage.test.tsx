@@ -921,6 +921,28 @@ describe('the stage details (90.9)', () => {
     expect(details.querySelector('.ev-pop-name')?.textContent).toBe('가짜 슬라임 대장');
   });
 
+  it('sets a panel name of 17 letters or more one size smaller', async () => {
+    const long = '가짜 블랙마켓 오토마타 (SS)'; // 17 letters
+    serveStages({}, () =>
+      Response.json({
+        stageId: 101,
+        runs: [
+          run('first', { enemies: [enemy(1, { name: long }), enemy(2, { name: long.slice(1) })] }),
+        ],
+      }),
+    );
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '스테이지' });
+    fireEvent.click(within(region).getByRole('button', { name: '가짜 퀘스트 하나' }));
+    const details = under(region);
+    await within(details).findByText('모든 적 격파');
+    expect(Array.from(long).length).toBe(17);
+    fireEvent.click(within(details).getByRole('button', { name: `Lv.6 ${long}` }));
+    expect(details.querySelector('.ev-pop-name')?.classList.contains('is-long')).toBe(true);
+    fireEvent.click(within(details).getByRole('button', { name: `Lv.6 ${long.slice(1)}` }));
+    expect(details.querySelector('.ev-pop-name')?.classList.contains('is-long')).toBe(false);
+  });
+
   it('opens one enemy or random reward at a time; a second press closes it', async () => {
     serveStages({}, () => Response.json({ stageId: 101, runs: [run('first')] }));
     render(<App />);

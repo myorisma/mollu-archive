@@ -469,6 +469,10 @@
   text-overflow: ellipsis;
 }
 
+.ev-pop-name.is-long {
+  font-size: var(--size-sm);
+}
+
 .ev-pop-line {
   margin: var(--space-1) 0 0;
   font-size: var(--size-xs);
