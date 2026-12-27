@@ -60,6 +60,21 @@ describe('FilterPanel', () => {
     ).toBe(headings[0].id);
   });
 
+  it("draws the closed fold's difficulty pill in English, heard in Korean (direction.md 100)", () => {
+    const { container } = render(
+      <FoldedPanel
+        filter={{ ...EMPTY_FILTER, difficulty: 'hard' }}
+        data={{ bosses: [], students: [], names: new TacticNames([], []) }}
+        change={() => {}}
+        detail={{ open: false, setOpen: () => {} }}
+      />,
+    );
+    const pill = container.querySelector('.filter-summary .cond');
+    expect(pill?.querySelector('[lang="en"][aria-hidden="true"]')?.textContent).toBe('HARD');
+    expect(pill?.textContent).toBe('HARD하드×');
+    expect(screen.getByRole('button', { name: '하드 빼기' })).toBeTruthy();
+  });
+
   it('says the bosses are loading in the box, not "전체", while they load (51.4)', () => {
     render(<Panel start={EMPTY_FILTER} loading />);
     const box = screen.getByRole('combobox', { name: '보스' });

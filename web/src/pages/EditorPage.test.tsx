@@ -317,7 +317,8 @@ describe('EditorPage', () => {
         tag.className,
         tag.textContent,
       ]),
-    ).toEqual([['plate-tag is-bad is-soft is-m is-plain', '인세인']]);
+    ).toEqual([['plate-tag is-bad is-soft is-m is-plain', 'INSANE인세인']]);
+    expect(document.querySelector('.boss-line .plate-tag [lang="en"]')?.textContent).toBe('INSANE');
     expect(
       [...document.querySelectorAll('.boss-line .kind-word')].map((word) => [
         word.className,

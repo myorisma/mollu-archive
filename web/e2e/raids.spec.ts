@@ -53,7 +53,7 @@ test('the list groups every season, pages 지난 시즌 by 20, and links each ro
   // 대결전: one item per armor, its icon, the armor and the Bold difficulty.
   const open = grand.getByRole('list', { name: '방어 타입별 열린 난이도' }).getByRole('listitem');
   await expect(open).toHaveCount(3);
-  await expect(open.first().locator('b')).toHaveText('토먼트');
+  await expect(open.first().locator('b')).toHaveText('TORMENT토먼트');
   // The shared armor icon is a masked span (direction.md 2.5), not an img or svg.
   await expect(open.first().locator('.type-icon')).toHaveCount(1);
   await expect(grand.getByRole('link', { name: '이 보스 택틱 보기' })).toHaveAttribute(

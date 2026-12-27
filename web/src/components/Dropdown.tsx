@@ -8,7 +8,8 @@ import { useSelectOnly } from './useSelectOnly';
  * Enter, Space, Tab or a press. [empty] is the first row, the value null ("전체", "제한 없음");
  * without it every row is an option (the boss page's 시즌, 88.8). An option with [short] and [detail]
  * opts into a narrow form: under 19rem of field the box shows [short], and the row [short] over a
- * muted [detail]; the row's name stays [label].
+ * muted [detail]; the row's name stays [label]. [drawn] is drawn in place of [label] (a word in
+ * English with its Korean hidden, direction.md 100); [label] stays the words for typing ahead.
  */
 export function Dropdown<T extends string | number>({
   label,
@@ -22,14 +23,25 @@ export function Dropdown<T extends string | number>({
   labelHidden?: boolean;
   value: T | null;
   empty?: string;
-  options: readonly { value: T; label: string; short?: string; detail?: string }[];
+  options: readonly {
+    value: T;
+    label: string;
+    drawn?: ReactNode;
+    short?: string;
+    detail?: string;
+  }[];
   onChange: (value: T | null) => void;
 }) {
   const id = useId();
   const labelId = `${id}-label`;
   const listId = `${id}-list`;
-  const rows: readonly { value: T | null; label: string; short?: string; detail?: string }[] =
-    empty === undefined ? options : [{ value: null, label: empty }, ...options];
+  const rows: readonly {
+    value: T | null;
+    label: string;
+    drawn?: ReactNode;
+    short?: string;
+    detail?: string;
+  }[] = empty === undefined ? options : [{ value: null, label: empty }, ...options];
   const narrow = options.some((option) => option.short !== undefined);
   const pickedIndex = Math.max(
     0,
@@ -72,7 +84,7 @@ export function Dropdown<T extends string | number>({
           onBlur={close}
         >
           {rows[pickedIndex].short === undefined ? (
-            rows[pickedIndex].label
+            (rows[pickedIndex].drawn ?? rows[pickedIndex].label)
           ) : (
             <>
               <span className="dropdown-line is-full">{rows[pickedIndex].label}</span>
@@ -109,7 +121,7 @@ export function Dropdown<T extends string | number>({
                   }}
                 >
                   {row.short === undefined ? (
-                    row.label
+                    (row.drawn ?? row.label)
                   ) : (
                     <>
                       <span className="dropdown-line is-full">{row.label}</span>

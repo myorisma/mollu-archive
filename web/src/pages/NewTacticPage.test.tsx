@@ -118,9 +118,9 @@ describe('NewTacticPage', () => {
     pick('콘텐츠', '총력전');
     pickBoss(document.body, '알파');
     expect(screen.queryByText('공격 타입')).toBeNull();
-    pick('난이도', '익스트림');
+    pick('난이도', 'EXTREME익스트림');
     expect(screen.getByTitle('공격 타입 일반')).toBeTruthy();
-    pick('난이도', '인세인');
+    pick('난이도', 'INSANE인세인');
     expect(screen.getByTitle('공격 타입 폭발')).toBeTruthy();
     expect(screen.queryByRole('radio', { name: '폭발' })).toBeNull();
   });
@@ -154,21 +154,28 @@ describe('NewTacticPage', () => {
     fireEvent.click(create());
     await act(() => settle());
     // 노멀 is the first difficulty the boss has.
-    expect(document.activeElement).toBe(radio('난이도', '노멀'));
+    expect(document.activeElement).toBe(radio('난이도', 'NORMAL노멀'));
     expect(described(screen.getByRole('group', { name: '난이도' }))).toContain(
       '난이도를 골라 주세요.',
     );
 
     // The boss has insane at most: lunatic and torment are off, with the reason.
     const lunatic = within(screen.getByRole('group', { name: '난이도' })).getByRole('radio', {
-      name: '루나틱',
+      name: 'LUNATIC루나틱',
     });
     expect(isOff(lunatic)).toBe(true);
-    expect(screen.getByText(/인세인까지 있습니다/)).toBeTruthy();
-    pick('난이도', '루나틱');
-    expect(radio('난이도', '루나틱')).toHaveProperty('checked', false);
+    // The English word drawn, the Korean heard (direction.md 100 "Mixed wordings").
+    const why = screen
+      .getByRole('group', { name: '난이도' })
+      .parentElement?.querySelector('.choice-why');
+    expect(why?.querySelector('[lang="en"][aria-hidden="true"]')?.textContent).toBe('INSANE');
+    expect(why?.textContent).toBe(
+      '이 보스는 INSANE인세인까지 있습니다. 더 높은 난이도는 고를 수 없습니다.',
+    );
+    pick('난이도', 'LUNATIC루나틱');
+    expect(radio('난이도', 'LUNATIC루나틱')).toHaveProperty('checked', false);
 
-    pick('난이도', '인세인');
+    pick('난이도', 'INSANE인세인');
     // A total assault takes the boss's own 방어 타입, its armor's name (direction.md 64.1).
     expect(screen.getByTitle('방어 타입 중장')).toBeTruthy();
 
@@ -243,7 +250,7 @@ describe('NewTacticPage', () => {
     pickBoss(document.body, '알파');
     expect(screen.getByText(/비우면 '알파 택틱'으로 저장됩니다/)).toBeTruthy();
     pick('지형', '야외');
-    pick('난이도', '익스트림');
+    pick('난이도', 'EXTREME익스트림');
 
     // Past the limit the hint says why, and a press focuses the name and sends nothing.
     fireEvent.change(name, { target: { value: '가'.repeat(101) } });
@@ -283,7 +290,7 @@ describe('NewTacticPage', () => {
     pick('콘텐츠', '총력전');
     pickBoss(document.body, '알파');
     pick('지형', '야외');
-    pick('난이도', '익스트림');
+    pick('난이도', 'EXTREME익스트림');
     fireEvent.click(create());
 
     await screen.findByRole('textbox', { name: '택틱 제목' });
@@ -302,7 +309,7 @@ describe('NewTacticPage', () => {
     pick('콘텐츠', '대결전');
     pickBoss(document.body, '알파');
     pick('지형', '시가지');
-    pick('난이도', '익스트림');
+    pick('난이도', 'EXTREME익스트림');
     fireEvent.click(create());
     await act(() => settle());
     expect(document.activeElement).toBe(radio('방어 타입', '경장'));
@@ -324,7 +331,7 @@ describe('NewTacticPage', () => {
     pick('콘텐츠', '총력전');
     pickBoss(document.body, '알파');
     pick('지형', '야외');
-    pick('난이도', '익스트림');
+    pick('난이도', 'EXTREME익스트림');
     fireEvent.change(screen.getByLabelText(/참고 영상/), {
       target: { value: 'https://www.youtube.com/watch?v=abc' },
     });
@@ -375,7 +382,7 @@ describe('NewTacticPage', () => {
     pick('콘텐츠', '총력전');
     pickBoss(document.body, '알파');
     pick('지형', '야외');
-    pick('난이도', '익스트림');
+    pick('난이도', 'EXTREME익스트림');
     fireEvent.click(create());
     await settle();
 

@@ -3,7 +3,7 @@ import type { ArmorType, Boss, Student } from '../../api';
 import {
   ARMOR_TYPE_LABELS,
   CONTENT_LABELS,
-  DIFFICULTY_LABELS,
+  DIFFICULTY_GAME_WORDS,
   TERRAIN_LABELS,
   TYPE_COLORS,
 } from '../../labels';
@@ -38,6 +38,7 @@ import { useGameButton } from '../GameButton';
 import { BossArmorIcon, TerrainIcon } from '../GameIcons';
 import { HeartIcon } from '../icons';
 import { ResetButton } from '../ResetButton';
+import { DifficultyWord } from '../raids/BossStats';
 import { StudentChip } from '../StudentChip';
 import { type TogglePart, TogglePlate } from '../TogglePlate';
 
@@ -365,7 +366,10 @@ function BossConditions({
         label="난이도"
         value={filter.difficulty}
         empty="전체"
-        options={entries(DIFFICULTY_LABELS)}
+        options={entries(DIFFICULTY_GAME_WORDS).map((option) => ({
+          ...option,
+          drawn: <DifficultyWord difficulty={option.value} control />,
+        }))}
         onChange={(difficulty) => set({ difficulty })}
       />
       <Toggles
@@ -695,7 +699,11 @@ export function FoldedPanel({
         <ul className="filter-summary" role="list" aria-label="선택한 조건">
           {chips.map((chip) => (
             <li key={chip.key} className="cond">
-              {chip.text}
+              {chip.key === 'difficulty' && filter.difficulty !== null ? (
+                <DifficultyWord difficulty={filter.difficulty} />
+              ) : (
+                chip.text
+              )}
               <button
                 type="button"
                 aria-label={`${chip.text} 빼기`}

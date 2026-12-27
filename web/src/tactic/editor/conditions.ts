@@ -52,22 +52,6 @@ export function difficultyAllowed(
   return highest !== null && rank(difficulty) <= rank(highest);
 }
 
-/** Why some difficulties are off, in one sentence, or null when none is. */
-export function difficultyWhy(boss: Boss | undefined, content: Content | undefined): string | null {
-  if (boss !== undefined) {
-    const highest = highestDifficulty(boss, content);
-    if (highest === null) return '이 보스는 아직 어느 서버에도 나오지 않았습니다.';
-    if (highest !== 'lunatic') {
-      const tail =
-        content === 'grand_assault' && highest === 'torment'
-          ? ' 대결전에는 루나틱이 없습니다.'
-          : '';
-      return `이 보스는 ${DIFFICULTY_LABELS[highest]}까지 있습니다. 더 높은 난이도는 고를 수 없습니다.${tail}`;
-    }
-  }
-  return content === 'grand_assault' ? '대결전에는 루나틱이 없습니다.' : null;
-}
-
 /**
  * [draft] after one of its parts changed: a part that no longer fits the boss or the content is
  * dropped (the person picks it again), and a total assault takes the boss's own armor type.
