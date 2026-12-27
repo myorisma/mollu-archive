@@ -137,6 +137,8 @@ export function RecruitmentGuidePage() {
             계산해요.
           </li>
           <li>내 학생에 없던 학생에게는 New가 붙고, 저장할 때 내 학생에도 추가할지 물어봐요.</li>
+          <li>바로 추가로 넣은 학생은 저장 뒤 되돌리기로 뺄 수 있어요.</li>
+          <li>10회가 안 남은 티켓은 다음 기간으로 넘기거나 남은 티켓으로 보여 줘요.</li>
         </ul>
       </GuideSection>
 

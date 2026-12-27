@@ -503,6 +503,17 @@ describe('학생은 적지 않기 (72.2; old-rule plan 6.1)', () => {
   });
 });
 
+/** Opens "{label} 도움말", reads its lines and shuts it; the bubble holds nothing else (72.5). */
+async function bubbleLines(label: string) {
+  const help = screen.getByRole('button', { name: `${label} 도움말` });
+  await click(help);
+  const note = document.getElementById(help.getAttribute('aria-controls') ?? '') as HTMLElement;
+  const lines = [...note.querySelectorAll('.inline-help-line')].map((line) => line.textContent);
+  expect(note.textContent).toBe(lines.join(''));
+  await click(help);
+  return lines;
+}
+
 describe('설정 and the old rule (72.6)', () => {
   it('shows a banner before 2026-11-10 with no stack part and the old-rule row', async () => {
     serve({
@@ -518,17 +529,9 @@ describe('설정 and the old rule (72.6)', () => {
     expect(within(settings).queryByRole('group', { name: '천장 계산' })).toBeNull();
     const help = within(settings).getByRole('button', { name: '11월 10일 이전 규칙 도움말' });
     expect(help.className).toBe('help-button is-inline');
-    await click(help);
-    expect(help.getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByRole('note').textContent).toContain('200점을 모으면');
-    // A sentence writes the day with its year (direction.md 102).
-    expect(screen.getByRole('note').textContent).toContain('2026년 11월 10일 전 배너는');
-    // The bubble ends with the guide (72.5), in a new tab so the typed record stays.
-    const more = within(screen.getByRole('note')).getByRole('link', {
-      name: '자세히 보기 (새 탭)',
-    });
-    expect(more.getAttribute('href')).toBe('/guides/recruitment');
-    expect(more.getAttribute('target')).toBe('_blank');
+    expect(await bubbleLines('11월 10일 이전 규칙')).toEqual([
+      '2026년 11월 10일 전 배너는 스택 대신 모집 1회에 1점씩 쌓이는 모집 포인트 200점으로 픽업 학생을 바꿨어요.',
+    ]);
   });
 
   it('links the guide while signed out too: the guide is public (72.8)', async () => {
@@ -666,14 +669,19 @@ describe('설정 and the old rule (72.6)', () => {
       'true',
     );
     expect(within(settings).getByRole('button', { name: '천장 계산 도움말' })).toBeTruthy();
-    // Help text 4 (72.5, approved): beside the setting, ending at its example.
-    await click(within(settings).getByRole('button', { name: 'New 학생을 내 학생에 도움말' }));
-    const note = within(settings).getByRole('note');
-    expect(note.textContent).toContain('그림 왼쪽 위를 누르거나 N 키로 켜고 꺼요.');
-    expect(note.textContent).toContain(
-      '예: 처음 나온 학생 → New 켜짐 → 저장 → 내 학생에 ★3으로 추가',
-    );
-    expect(screen.getByRole('button', { name: '모집 학생 목록 도움말' })).toBeTruthy();
+    // The short texts of 72.5 (user, 2026-12-28).
+    expect(await bubbleLines('New 학생을 내 학생에')).toEqual([
+      'New는 이 모집에서 처음 얻은 학생이에요. 그림 왼쪽 위나 N 키로 켜고 꺼요.',
+      '매번 묻기는 저장한 뒤 물어보고, 바로 추가는 저장할 때 내 학생에 넣어요.',
+    ]);
+    expect(await bubbleLines('천장 계산')).toEqual([
+      '자동이면 스택 숫자로 그냥 나옴·반천장·천장을 정해요.',
+      '직접 고름이면 기록마다 직접 골라요.',
+    ]);
+    expect(await bubbleLines('모집 학생 목록')).toEqual([
+      '이 모집에서 나온 ★3 학생을 넣어요.',
+      '스택이 있는 배너면 픽업 학생에 그냥 나옴·반천장·천장이 알아서 붙어요.',
+    ]);
   });
 });
 
@@ -897,15 +905,10 @@ describe('모집 횟수 from 2026-11-10: one total and the period’s 청휘석 
         "이벤트로 받은 모집 티켓은 '다른 티켓'에 적어요. 어느 칸에 적어도 청휘석 계산은 같아요.",
       ),
     ).toBeTruthy();
-    const help = within(pullsPart()).getByRole('button', { name: '청휘석 도움말' });
-    await click(help);
-    expect(screen.getByRole('note').textContent).toContain('2026년 11월 10일부터 마일리지 70,');
-    expect(screen.getByRole('note').textContent).toContain(
-      '받은 티켓은 바로 다음 10회 모집에 쓴 것으로 계산해요.',
-    );
-    expect(screen.getByRole('note').textContent).toContain(
-      '예: 140회 모집 → 티켓 2장(70, 130) → 청휘석은 120회분 14,400개',
-    );
+    expect(await bubbleLines('청휘석')).toEqual([
+      '마일리지로 받은 10회 모집 티켓은 바로 다음 10회에 쓴 것으로 보고, 나머지 모집만 청휘석으로 계산해요.',
+      '이 기간 합계로 계산해서 배너 순서는 상관없고, 값은 직접 고칠 수 있어요.',
+    ]);
   });
 
   it('keeps the three fields for a banner before 2026-11-10', async () => {
