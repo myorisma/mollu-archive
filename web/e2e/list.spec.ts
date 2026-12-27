@@ -328,7 +328,7 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   await page.keyboard.press('ArrowDown');
   await expect(difficulty).toHaveAttribute('aria-expanded', 'true');
   await expect(page).toHaveURL('/tactics?sort=likes');
-  await page.getByRole('option', { name: 'HARDCORE하드코어' }).click();
+  await page.getByRole('option', { name: /^HARDCORE/ }).click();
   await expect(difficulty).toHaveAttribute('aria-expanded', 'false');
   await expect(page).toHaveURL('/tactics?difficulty=hardcore&sort=likes');
   await expectTitles(page, [SECOND]);
