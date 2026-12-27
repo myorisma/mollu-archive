@@ -6,6 +6,7 @@ import { useFace } from '../components/StudentFace';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
 import { ServerTag, Tag, type TagTone } from '../components/Tag';
 import { homeBirthdays, mainStoryLines } from '../forecast';
+import { MAIN_STORY_PATH, mainStoryHref, mainStoryOpen } from '../mainStory';
 import { KIND_LABEL, KIND_TAG, NEWS, NEWS_PATH, NEWS_TITLE, newsLine } from '../news';
 import { dateText } from '../tactic/format';
 import { type NoteRow, noteBody, type UpdateNewsItem } from '../updateNote';
@@ -289,14 +290,22 @@ function chapterKeyArt(url: string | null | undefined): string | undefined {
 }
 
 /**
- * 메인 스토리 (design 71.4, spec 11.1): no "전체 보기 ›" while /stories/main is 준비 중; then
- * one row per server, 한국 first: its picture, the server tag, the name, the chapter title in quotes,
+ * 메인 스토리 (design 71.4, 91.1, spec 11.1): "전체 보기 ›" to the page, and each row a link to its
+ * chapter there, only once the page is open ([linked]; none while it is 준비 중); then one row per server, 한국 first: its picture, the server tag, the name, the chapter title in quotes,
  * the Japanese original and the date. One row with both tags and the Korean picture when both are
  * the same chapter. The picture is the row's `pictureUrl` when it is chapter key art
  * (`stories/main-chapter/`, spec 11.1), else the plate. Neither region draws no panel.
  */
 
-export function HomeMainStory({ story, now }: { story: Home['mainStory']; now: Date }) {
+export function HomeMainStory({
+  story,
+  now,
+  linked = mainStoryOpen(),
+}: {
+  story: Home['mainStory'];
+  now: Date;
+  linked?: boolean;
+}) {
   const lines = mainStoryLines(story, now);
   if (lines.length === 0) return null;
   // A line one server lacks stays reserved, empty, so both date lines sit level (design 79.2); only
@@ -304,7 +313,12 @@ export function HomeMainStory({ story, now }: { story: Home['mainStory']; now: D
   const reserveTitle = lines.some((line) => line.title);
   const reserveOriginal = lines.some((line) => line.original);
   return (
-    <HomePanel id="home-story" title="메인 스토리" className="home-story">
+    <HomePanel
+      id="home-story"
+      title="메인 스토리"
+      note={linked && <Link to={MAIN_STORY_PATH}>전체 보기 ›</Link>}
+      className="home-story"
+    >
       <ul className="home-story-rows">
         {lines.map((line) => {
           const servers: ('kr' | 'jp')[] =
@@ -320,7 +334,16 @@ export function HomeMainStory({ story, now }: { story: Home['mainStory']; now: D
                     <ServerName key={server} server={server} />
                   ))}
                 </span>
-                <b title={line.name}>{line.name}</b>
+                <b title={line.name}>
+                  {linked ? (
+                    // The whole row presses it (home.css), the name is its words.
+                    <Link className="home-story-link" to={mainStoryHref(chapter)}>
+                      {line.name}
+                    </Link>
+                  ) : (
+                    line.name
+                  )}
+                </b>
                 {line.title ? (
                   <span className="home-story-title" title={line.title}>
                     “{line.title}”
