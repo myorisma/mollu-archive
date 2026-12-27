@@ -400,7 +400,7 @@ describe('the editor and its preview', () => {
           name: label,
         }),
       );
-    pick('난이도', '익스트림');
+    pick('난이도', 'EXTREME익스트림');
     pick('지형', '야외');
     fireEvent.click(within(dialog).getByRole('button', { name: '바꾸기' }));
     await deliver();

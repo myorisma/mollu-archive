@@ -94,7 +94,7 @@ async function makeOnNewScreen(page: Page, videoUrl?: string): Promise<string> {
   await pick('콘텐츠', '총력전');
   await pickBoss(page, READ_BOSS.name);
   await pick('지형', '시가지');
-  await pick('난이도', '인세인');
+  await pick('난이도', 'INSANE');
   if (videoUrl) await page.getByRole('textbox', { name: /참고 영상/ }).fill(videoUrl);
   await page.getByRole('button', { name: '파티 편성으로' }).click();
   await expect(titleBox(page)).toBeVisible();
@@ -389,10 +389,7 @@ test('the preview window draws the boss pictures of the edited conditions', asyn
 
   await page.getByRole('button', { name: '보스 조건 바꾸기' }).click();
   const dialog = page.getByRole('dialog', { name: '보스 조건 바꾸기' });
-  await dialog
-    .getByRole('group', { name: '난이도' })
-    .getByText('익스트림', { exact: true })
-    .click();
+  await dialog.getByRole('group', { name: '난이도' }).getByText('EXTREME', { exact: true }).click();
   await dialog.getByRole('group', { name: '지형' }).getByText('야외', { exact: true }).click();
   await dialog.getByRole('button', { name: '바꾸기' }).click();
 
@@ -431,10 +428,7 @@ test('a press beside 보스 조건 바꾸기 closes it unless the draft was chan
   await expect(opener).toBeFocused();
 
   await opener.click();
-  await dialog
-    .getByRole('group', { name: '난이도' })
-    .getByText('익스트림', { exact: true })
-    .click();
+  await dialog.getByRole('group', { name: '난이도' }).getByText('EXTREME', { exact: true }).click();
   await page.mouse.click(5, 5);
   await expect(dialog).toBeVisible();
   await page.keyboard.press('Escape');

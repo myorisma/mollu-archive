@@ -1,12 +1,6 @@
-import { useId } from 'react';
-import type { Boss } from '../../api';
-import {
-  ARMOR_TYPE_LABELS,
-  CONTENT_LABELS,
-  DIFFICULTY_LABELS,
-  TERRAIN_LABELS,
-  TYPE_COLORS,
-} from '../../labels';
+import { type ReactNode, useId } from 'react';
+import type { Boss, Content } from '../../api';
+import { ARMOR_TYPE_LABELS, CONTENT_LABELS, TERRAIN_LABELS, TYPE_COLORS } from '../../labels';
 import {
   ARMOR_TYPES,
   bossHasContent,
@@ -14,7 +8,6 @@ import {
   type ConditionsDraft,
   DIFFICULTIES,
   difficultyAllowed,
-  difficultyWhy,
   fitConditions,
   highestDifficulty,
   TERRAINS,
@@ -22,7 +15,34 @@ import {
 import { bossAttackType } from '../../tactic/editor/preview';
 import { BossPicker } from '../BossPicker';
 import { BossArmor, BossArmorIcon, BossAttack, TerrainIcon } from '../GameIcons';
+import { DifficultyWord } from '../raids/BossStats';
 import { Choices } from './Choices';
+
+/**
+ * Why some difficulties are off, in one sentence, or null when none is; the word drawn in English
+ * and heard in Korean (direction.md 100 "Mixed wordings").
+ */
+function difficultyWhy(boss: Boss | undefined, content: Content | undefined): ReactNode {
+  const noLunatic = (
+    <>
+      대결전에는 <DifficultyWord difficulty="lunatic" /> 난이도가 없습니다.
+    </>
+  );
+  if (boss !== undefined) {
+    const highest = highestDifficulty(boss, content);
+    if (highest === null) return '이 보스는 아직 어느 서버에도 나오지 않았습니다.';
+    if (highest !== 'lunatic') {
+      return (
+        <>
+          이 보스는 <DifficultyWord difficulty={highest} />
+          까지 있습니다. 더 높은 난이도는 고를 수 없습니다.
+          {content === 'grand_assault' && highest === 'torment' && <> {noLunatic}</>}
+        </>
+      );
+    }
+  }
+  return content === 'grand_assault' ? noLunatic : null;
+}
 
 /**
  * The five boss conditions (plan step 8, section 4.2; direction.md 5.8 "보스 정보"): the content,
@@ -111,7 +131,7 @@ export function BossConditionsFields({
         name={`${bossId}-difficulty`}
         choices={DIFFICULTIES.map((value) => ({
           value,
-          label: DIFFICULTY_LABELS[value],
+          label: <DifficultyWord difficulty={value} control />,
           off: !difficultyAllowed(value, boss, draft.content),
         }))}
         value={draft.difficulty ?? null}

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { ARMOR_TYPE_LABELS, DIFFICULTY_LABELS } from '../../labels';
+import { ARMOR_TYPE_LABELS } from '../../labels';
 import { RaidCardView } from '../../pages/FuturePage';
 import {
   bossPagePath,
@@ -18,6 +18,7 @@ import { useGameButton } from '../GameButton';
 import { BossArmorIcon } from '../GameIcons';
 import { KindWord } from '../KindWord';
 import { SoonTag, Tag } from '../Tag';
+import { DifficultyWord } from './BossStats';
 
 const GROUPS = [
   ['now', '진행 중'],
@@ -119,7 +120,10 @@ function RaidRowView({ row }: { row: RaidRow }) {
           {season.armorTypes.map((each) => (
             <li key={each.armorType}>
               <BossArmorIcon armorType={each.armorType} />
-              {ARMOR_TYPE_LABELS[each.armorType]} <b>{DIFFICULTY_LABELS[each.openDifficulty]}</b>
+              {ARMOR_TYPE_LABELS[each.armorType]}{' '}
+              <b>
+                <DifficultyWord difficulty={each.openDifficulty} />
+              </b>
             </li>
           ))}
         </ul>

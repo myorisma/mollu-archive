@@ -328,7 +328,7 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   await page.keyboard.press('ArrowDown');
   await expect(difficulty).toHaveAttribute('aria-expanded', 'true');
   await expect(page).toHaveURL('/tactics?sort=likes');
-  await page.getByRole('option', { name: '하드코어' }).click();
+  await page.getByRole('option', { name: /^HARDCORE/ }).click();
   await expect(difficulty).toHaveAttribute('aria-expanded', 'false');
   await expect(page).toHaveURL('/tactics?difficulty=hardcore&sort=likes');
   await expectTitles(page, [SECOND]);
@@ -362,7 +362,7 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
 
   // The address alone opens the same: a new load reads it back into the panel.
   await page.reload();
-  await expect(page.getByRole('combobox', { name: '난이도' })).toHaveText('하드코어');
+  await expect(page.getByRole('combobox', { name: '난이도' })).toHaveText('HARDCORE하드코어');
   await expect(page.getByRole('radio', { name: '좋아요순' })).toBeChecked();
   await expectTitles(page, [SECOND]);
 });
