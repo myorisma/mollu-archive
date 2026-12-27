@@ -303,15 +303,15 @@ test('the stars sit on one line in 45px rows, the table alone scrolls, and an er
       // The longest name keeps the table 25px past its box here (the fit point moves with the
       // longest name, 98.1): the end cue shows and the names' width is kept clear on scrolling.
       expect(over, 'table scroll at 1440').toBeGreaterThan(0);
+      // Waited for, as below: the cue comes after the layout.
+      await expect(scroller.locator('..'), 'the end cue at 1440').toHaveClass(/has-end/);
       const cue = await scroller.evaluate((e) => {
         const who = e.querySelector('.growth-who') as HTMLElement;
         return {
-          end: e.parentElement?.classList.contains('has-end') === true,
           pad: Number.parseFloat(getComputedStyle(e).scrollPaddingInlineStart),
           who: who.getBoundingClientRect().width,
         };
       });
-      expect(cue.end, 'the end cue at 1440').toBe(true);
       expect(Math.abs(cue.pad - cue.who), 'scroll padding is the names column').toBeLessThanOrEqual(
         2,
       );
