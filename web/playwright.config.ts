@@ -164,8 +164,11 @@ const FONT_METRICS = /[\\/]font-metrics\.spec\.ts$/;
 /** The tag colours the browser computes (direction.md 69): one of the few specs CI runs. */
 const TAG_COLOURS = /[\\/]tag-colours\.spec\.ts$/;
 
-/** The 업데이트 kind tag of the news (direction.md 69): one line beside the date, in WebKit too. */
-const NEWS_TAG = /[\\/]news-update-tag\.spec\.ts$/;
+/**
+ * The 업데이트 kind tag of the news (direction.md 69): one line beside the date, in WebKit too; and
+ * 소식 pressed on /news itself going back to the top and the h1.
+ */
+const NEWS_TAG = /[\\/]news-(update-tag|page)\.spec\.ts$/;
 
 /**
  * 이벤트 스토리 (direction.md 90): the event page's owned and 미보유 bonus lists in WebKit too, and

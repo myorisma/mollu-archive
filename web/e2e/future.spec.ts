@@ -157,7 +157,10 @@ for (const width of [1920, 1280, 390]) {
 
 // The home's slot dates at 320: one line inside the slot, an end and a start in the next year
 // included, and the longest one, whose time left is in hours.
-test("at 320 the home's slot dates are one line inside their slots", async ({ page }) => {
+test("at 320 the home's slot dates are one line inside their slots", async ({
+  page,
+  browserName,
+}) => {
   await serveForecast(page);
   const forecast = sampleForecast();
   const running = { group: 'ongoing' as const, state: 'confirmed' as const };
@@ -205,6 +208,22 @@ test("at 320 the home's slot dates are one line inside their slots", async ({ pa
   const [, longest] = await measure();
   expect(longest.height).toBeLessThanOrEqual(24);
   expect(longest.over).toBeLessThanOrEqual(0);
+  // Whole, not cut by the "…" (direction.md 102: the slot's sides narrow at 20rem for it), as on a
+  // phone, whose scrollbar is an overlay. Desktop Chromium's classic 15px scrollbar takes 7px too
+  // many: there the "…" guards it (design, 2026-12-27).
+  const cut = () => dates.nth(1).evaluate((line) => line.scrollWidth > line.clientWidth);
+  if (browserName !== 'chromium') expect(await cut()).toBe(false);
+  // A longer line than any real one ends in "…" inside its slot instead of widening it.
+  await dates.nth(1).evaluate((line) => {
+    (line.querySelector('small') as HTMLElement).textContent = '23시간 남음 23시간 남음';
+  });
+  expect(await cut()).toBe(true);
+  await expect(dates.nth(1)).toHaveCSS('text-overflow', 'ellipsis');
+  const box = await dates.nth(1).evaluate((line) => {
+    const slot = line.closest('.home-slot') as HTMLElement;
+    return line.getBoundingClientRect().right - slot.getBoundingClientRect().right;
+  });
+  expect(box).toBeLessThanOrEqual(0);
 });
 
 // The home's square art (62.5, 2026-12-27): 1.6 × the 8rem strip × its scale, its face point at
