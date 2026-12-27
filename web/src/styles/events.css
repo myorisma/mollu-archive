@@ -78,7 +78,8 @@
 }
 
 /* Every picture whole on --fog (never cropped, spec 11.1): the banner, the key art, or the
-   fallback card (5.14). 16:9 in the page head; a list card has the banner's own shape. */
+   fallback card (5.14), but key art on a list card (`bannerFirst`), cut to the banner's frame
+   below. 16:9 in the page head; a list card has the banner's own shape. */
 /* The box alone sets its size: no padding (aspect-ratio would then size only the content box) and
    no shrinking in the card's column; what is inside is laid over it and cannot push it. */
 .ev-art {

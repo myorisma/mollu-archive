@@ -202,7 +202,7 @@ describe('the site frame', () => {
 });
 
 describe('the 소식 row over 제안/문의 (design sheet 51)', () => {
-  const quietRows = (root: Element) =>
+  const inquiryRows = (root: Element) =>
     [...root.querySelectorAll('.frame-inquiry a')].map((link) => [
       link.textContent,
       link.getAttribute('href'),
@@ -214,7 +214,7 @@ describe('the 소식 row over 제안/문의 (design sheet 51)', () => {
     const side = renderAt('/news');
     const drawer = document.querySelector('.frame-drawer') as HTMLElement;
     for (const root of [side, drawer]) {
-      expect(quietRows(root)).toEqual([
+      expect(inquiryRows(root)).toEqual([
         ['소식', '/news', 'page'],
         ['제안/문의', '/inquiry', null],
       ]);
@@ -230,7 +230,7 @@ describe('the 소식 row over 제안/문의 (design sheet 51)', () => {
   it('is not marked on another page', () => {
     fakeServer({ 'GET /api/v1/me': notLoggedIn });
     const side = renderAt('/inquiry');
-    expect(quietRows(side)).toEqual([
+    expect(inquiryRows(side)).toEqual([
       ['소식', '/news', null],
       ['제안/문의', '/inquiry', 'page'],
     ]);
