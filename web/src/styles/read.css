@@ -84,15 +84,38 @@
 
 /* A link inside a legal text's sentence is Bold: its colour alone is too close to the ink
    (direction.md 51.2b). */
-.legal > :is(p, ul:not(.references), table) a {
+.legal > :is(p, ul, table) a {
   font-weight: 700;
 }
 
-/* The references page's links end their item, none inside running text, so each gets a 44px box
-   and 8px between two boxes (direction.md 4.6, 5.12); Bold, as its items are sentences (51.2b).
-   An inline-block padded to 44px, not a centring flex box: an inline-block takes its baseline from
-   its words, so they sit on the sentence's baseline. A flex box took it from the icon's bottom and
-   drew the words about 3px high. */
+/* The references page (direction.md 5.12): headings, then one row per source. */
+.legal .references-heading {
+  margin: 28px 0 2px;
+  color: var(--ink-deep);
+  font-size: var(--size-lg);
+}
+
+@media (min-width: 40rem) {
+  .legal .references-heading {
+    margin-top: 40px;
+  }
+}
+
+.legal .references {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legal .references li {
+  margin: 0;
+  padding-bottom: 6px;
+}
+
+/* A row's name is its link, alone on its line, so it gets a 44px box (direction.md 4.6, 5.12). An
+   inline-block padded to 44px, not a centring flex box: an inline-block takes its baseline from its
+   words, so they sit on the line's baseline. A flex box took it from the icon's bottom and drew the
+   words about 3px high. */
 .legal .references a {
   display: inline-block;
   box-sizing: border-box;
@@ -101,8 +124,25 @@
   font-weight: 700;
 }
 
-.legal .references li + li {
-  margin-top: var(--space-2);
+.legal .references a:hover {
+  text-decoration: underline;
+}
+
+.legal .references .external-icon {
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+}
+
+/* What we take from the source: up under the box's empty lower padding, so the target stays 44px. */
+.legal .references-use {
+  margin: -12px 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 500;
+  line-height: 1.5;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 /* /news (spec 7): each entry's date and kind tag on one line under its h2. */

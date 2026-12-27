@@ -655,7 +655,7 @@ test('what a visitor presses is at least 44px high', async ({ page }, testInfo) 
 });
 
 // The references link sits after the legal links in the footer (direction.md 5.6), and the
-// references page lists its two links one under the other (direction.md 5.12): each a 44px box, at
+// references page lists its links one under the other (direction.md 5.12): each a 44px box, at
 // least 8px from the links beside it, above or below it (plan 14.5, direction.md 4.6). Measured
 // after GyeonggiTitle has arrived, as the fonts decide the widths and so where the links wrap.
 test('the references links are 44px high and 8px from their neighbours', async ({ page }) => {
