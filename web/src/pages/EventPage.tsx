@@ -33,6 +33,7 @@ import { useArrivalFocusOnData } from '../useArrivalFocus';
 import { BalancedParty, BonusTag, EventPickups, EventStages, PartyNotice } from './EventPageBlocks';
 import type { StageBonus } from './EventStageDetails';
 import { EventArt, EventsFailed } from './EventsPage';
+import { EventVideos, useEventVideo } from './EventVideos';
 
 /** A main name of this many characters or more is one size down in the h1 (design rules §6). */
 const LONG_EVENT_NAME = 13;
@@ -67,7 +68,7 @@ type Answer =
 
 /**
  * `/stories/events/{eventId}`, one event (direction.md 90.2, 90.3; beta): the picture, the name and
- * a line per run, 픽업 학생 (90.8), then 보너스 학생 with one section per currency and a member's
+ * a line per run, 픽업 학생 (90.8), then 영상 (90.9), 보너스 학생 with one section per currency and a member's
  * 균형 파티 (90.4), then 스테이지. An unknown or unreadable
  * ID is the site's not-found answer (home with its notice). The student list gives the names and
  * pictures; without it each student is "학생 {ID}" with the drawn shape. An event with a 보물찾기
@@ -81,6 +82,7 @@ export function EventPage({ eventId }: { eventId: string }) {
   useArrivalFocusOnData(heading, answer?.status === 'loaded');
   const [reloads, setReloads] = useState(0);
   const treasureButton = useGameButton('sub', { small: true });
+  const eventVideo = useEventVideo();
   const { account, setSessionEnded } = useAccount();
   const member = account.status === 'loading' ? null : account.status === 'member';
   // After 다시 불러오기 the focus waits on the h1 and moves to the event's own h1 once it is drawn.
@@ -259,6 +261,7 @@ export function EventPage({ eventId }: { eventId: string }) {
           <EventPickups event={event} students={students} />
         </div>
       </div>
+      <EventVideos event={event} eventVideo={eventVideo} />
       {/* One h2, a currency per h3 (90.8), then the 균형 파티 (90.4). */}
       <section className="ev-block is-first" aria-labelledby="ev-bonus-head">
         <h2 id="ev-bonus-head">보너스 학생</h2>
@@ -337,7 +340,7 @@ export function EventPage({ eventId }: { eventId: string }) {
         )}
         {bonus && <BalancedParty bonus={bonus} students={students} />}
       </section>
-      <EventStages event={event} bonus={bonus} />
+      <EventStages event={event} bonus={bonus} eventVideo={eventVideo} />
     </div>
   );
 }

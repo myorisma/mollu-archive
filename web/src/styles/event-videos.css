@@ -1,0 +1,190 @@
+/* 영상 and the 챌린지 guide videos of the event page (direction.md 90.8, 90.9), after events.css and
+   event-stages.css. Each plate is a press that opens the tactic page's player in its place. */
+
+/* 영상 comes first when the event has videos: then 보너스 학생 keeps its 32px (90.9). */
+.ev-block + .ev-block {
+  margin-top: var(--space-6);
+}
+
+/* 한국 and 일본, one under the other, side by side from 60rem of content. */
+.ev-video-halves {
+  display: grid;
+  gap: var(--space-5);
+}
+
+/* 2, 3 and 4 plates a row at 390, 1440 and 1920 (90.8). */
+.ev-video-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container events (inline-size >= 60rem) {
+  .ev-video-halves {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ev-video-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container events (inline-size >= 90rem) {
+  .ev-video-list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.ev-video {
+  min-width: 0;
+}
+
+/* An open official video spans its half. */
+.ev-video.is-open {
+  grid-column: 1 / -1;
+}
+
+/* The plate: the event's own picture (16:9, whole) or a plain box, the 「▶ 참고 영상」 mark on it. */
+.ev-video-plate,
+.ev-guide-plate {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--fog);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ev-video-plate {
+  width: 100%;
+}
+
+.ev-video-plate > .read-play,
+.ev-guide-plate > .read-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: 0;
+  transform: translate(-50%, -50%);
+}
+
+.ev-video-label {
+  margin: var(--space-2) 0 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The player in the list place: no gap over it, as the plate had none. */
+.ev-video .read-player,
+.ev-guide .read-player {
+  margin-top: 0;
+}
+
+/* The list place while its video plays small (90.8): its height kept, one quiet line, no button. */
+.video-mini-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 100%;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--fog);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+/* A challenge's guides under a rule, over the card's press by coming after it; no z-index, so the
+   small player inside keeps its own layer over the page. */
+.ev-guides {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  padding: var(--space-3) 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+  cursor: auto;
+}
+
+/* The 144 × 81 plate, then 「공략 영상」 and the channel on one line; open, the player spans the card. */
+.ev-guide {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* The player's 16:9 box has a 202px floor, which alone would make it 359px wide: the track
+   holds it to the card. */
+.ev-guide.is-open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.ev-guide-plate {
+  flex: none;
+  width: 144px;
+  height: 81px;
+}
+
+.ev-video-plate:hover,
+.ev-guide-plate:hover {
+  border-color: var(--line-strong);
+}
+
+.ev-video-plate:focus-visible,
+.ev-guide-plate:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* 「공략 영상」 and the channel: one line when there is room, else the channel moves whole under the
+   tag (design, 2026-12-27; as the 출시 예정 line), cut with "…" past the width beside the plate. */
+.ev-guide-credit {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--size-xs);
+}
+
+.ev-guide-credit > .plate-tag {
+  flex: none;
+}
+
+.ev-guide-channel {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--text);
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+
+@media (forced-colors: active) {
+  .video-mini-note,
+  .ev-page .read-player.is-mini {
+    border-color: CanvasText;
+  }
+}

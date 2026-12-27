@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import type { EventDetail, EventItem } from '../api';
+import { GUIDE_VIDEOS, OFFICIAL_VIDEOS } from '../eventVideos';
 import {
   clearCsrfCookie,
   member,
@@ -65,7 +66,12 @@ const PAST = (index: number): EventItem => ({
   ],
 });
 
+// The video lists as entered, kept aside: these made-up events show none (EventVideos.test.tsx does).
+const entered = { official: [...OFFICIAL_VIDEOS], guides: [...GUIDE_VIDEOS] };
+
 beforeEach(() => {
+  OFFICIAL_VIDEOS.length = 0;
+  GUIDE_VIDEOS.length = 0;
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-12-10T03:00:00Z'));
 });
@@ -74,6 +80,8 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  OFFICIAL_VIDEOS.splice(0, Infinity, ...entered.official);
+  GUIDE_VIDEOS.splice(0, Infinity, ...entered.guides);
   openAt('/');
 });
 
