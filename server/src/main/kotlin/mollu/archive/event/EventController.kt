@@ -349,7 +349,7 @@ class EventService(
                                 .sortedWith(compareBy({ -it.bonusBp!! }, { it.studentId }))
                                 .map { EventBonusStudentResponse(it.studentId!!, it.bonusBp!!) },
                         pictureUrl =
-                            if (pictures) assets.urlOf("${AssetPrefixes.ITEM_CURRENCY}${currency.itemId}.png") else null,
+                            assets.urlOf("${AssetPrefixes.ITEM_CURRENCY}${currency.itemId}.png").takeIf { pictures },
                     )
                 }
         return EventDetailResponse(

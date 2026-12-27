@@ -212,7 +212,8 @@ class EventApiTest {
     @Test
     fun `the currency pictures go with their prefix taken down`() {
         dsl.execute(
-            "insert into operation_flags (flag, scope, note, set_at) values ('assets_taken_down', 'items/currency/', 'test', now())",
+            "insert into operation_flags (flag, scope, note, set_at) " +
+                "values ('assets_taken_down', 'items/currency/', 'test', now())",
         )
 
         assertEquals(listOf(null, null), events.detail(901, now).currencies.map { it.pictureUrl })
