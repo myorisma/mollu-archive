@@ -38,6 +38,7 @@ import {
   perPickupText,
   pointsText,
   rateText,
+  runWord,
   type Scope,
   STACK_RULE_LINE,
   stackDistance,
@@ -685,7 +686,13 @@ function Records({ data, onList }: { data: Loaded; onList: (list: RecruitmentLis
             <div className="rr-period">
               {/* An old-rule period's heading takes the focus when its last exchange goes (78.1). */}
               <p className="rr-period-head" tabIndex={period.exchanges ? -1 : undefined}>
-                <span className="rr-period-days">{periodText(period.startsAt, period.endsAt)}</span>
+                <span className="rr-period-days">
+                  {periodText(period.startsAt, period.endsAt)}
+                  {runWord([
+                    ...period.records.map((each) => each.banner.type),
+                    ...(period.exchanges?.students.map((each) => each.bannerType) ?? []),
+                  ])}
+                </span>
                 {head && (
                   <PeriodHeadLine
                     head={head}

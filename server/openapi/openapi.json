@@ -8414,6 +8414,10 @@
       "RecruitmentExchange" : {
         "type" : "object",
         "properties" : {
+          "bannerType" : {
+            "type" : "string",
+            "enum" : [ "pickup", "special_pickup", "fes", "recollect", "encore" ]
+          },
           "collectionUrl" : {
             "type" : [ "string", "null" ]
           },
@@ -8428,7 +8432,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "id", "isNew", "name" ]
+        "required" : [ "bannerType", "id", "isNew", "name" ]
       },
       "RecruitmentExchangeRequest" : {
         "type" : "object",

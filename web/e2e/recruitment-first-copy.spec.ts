@@ -1,9 +1,10 @@
 import { expect, type Page, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
+import { firstMarkClearance } from './first-mark';
 import { applyDarkTheme } from './theme-attribute';
 
 // 내 모집 기록's 초회 mark (spec 11.1, direction.md 103): its place on the record card and on the
-// form's 나온 학생 tile, the drawn fallback and forced colours. Made-up data only, served in place of
+// form's 나온 학생 tile, the 「초회!」 text fallback and forced colours (2026-12-28). Made-up data only, served in place of
 // the API; the pictures are made-up stand-ins at the real ratios.
 
 test.beforeEach(async () => {
@@ -22,9 +23,9 @@ const PIXEL = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
   'base64',
 );
-// The picture's 40 × 41 box with a 30px circle in the middle.
+// The lettering's 201 × 78 file, its letters at x 23 to 179.
 const FIRST_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="41"><circle cx="20" cy="20.5" r="15" fill="#ff69a5"/></svg>';
+  '<svg xmlns="http://www.w3.org/2000/svg" width="201" height="78"><rect x="23" width="156" height="78" fill="#ffd400"/></svg>';
 const PERIOD = { startsAt: '2026-12-08T02:00:00Z', endsAt: '2026-12-22T01:59:00Z' };
 const PICKUP = 90_001;
 const OTHER = 90_002;
@@ -84,8 +85,9 @@ const RECORD = {
   manualReason: null,
   ownChoice: false,
   memo: null,
-  // The first pickup copy carries New and 초회, the later one neither.
-  students: [copy(PICKUP, 'pickup', true), copy(OTHER, 'other'), copy(PICKUP, 'pickup')],
+  // The first pickup copy carries New and 초회, the later one neither; the copy after 초회 is New, so
+  // the tilted mark has a New beside it (PR 609 review).
+  students: [copy(PICKUP, 'pickup', true), copy(OTHER, 'other', true), copy(PICKUP, 'pickup')],
   warnings: [],
 };
 
@@ -149,8 +151,8 @@ async function serve(page: Page, { picture }: { picture: 'ok' | 'broken' }): Pro
 type Box = { x: number; y: number; right: number; bottom: number };
 
 /**
- * Each tile's marks against its picture, in px from the picture's top left: the 초회 box, the
- * visible circle (5/40 glow in on each side), New and the 픽업 tag; with the page's sideways scroll.
+ * Each tile's marks against its picture, in px from the picture's top left: the 초회 box (as drawn,
+ * tilted), New and the 픽업 tag; with the page's sideways scroll.
  */
 async function measure(page: Page, tiles: string) {
   return page.evaluate((selector) => {
@@ -171,7 +173,7 @@ async function measure(page: Page, tiles: string) {
         const mark = tile.querySelector('.first-mark');
         return {
           mark: box(mark, pic),
-          drawn: mark?.querySelector('svg') != null,
+          drawn: mark?.querySelector('.first-mark-text') != null,
           picture: (mark?.querySelector('img') as HTMLImageElement | null)?.naturalWidth ?? 0,
           newMark: box(tile.querySelector('.pickup-new'), pic),
           pickupTag: box(tile.querySelector('.rr-spick-tag'), pic),
@@ -197,7 +199,7 @@ for (const scheme of ['light', 'dark'] as const) {
     if (scheme === 'dark') await applyDarkTheme(page);
     await signUp(page, MEMBER_SUBJECT, '모집회원');
     await serve(page, { picture: 'ok' });
-    for (const width of [390, 1280, 1920]) {
+    for (const width of [320, 390, 1280, 1440, 1920]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto('/me/recruitment');
       const card = page.locator('#record-1');
@@ -218,60 +220,75 @@ for (const scheme of ['light', 'dark'] as const) {
         )
         .toEqual([true, false, false]);
       const [first] = list.tiles;
-      // The box at right 1.25px and top 9.25px: the circle 4px in from the right, 12px down.
-      expect.soft(first.mark?.right, `card mark right at ${width}`).toBeCloseTo(1.25, 0);
-      expect.soft(first.mark?.y, `card mark top at ${width}`).toBeCloseTo(9.25, 0);
-      expect.soft(first.drawn, `card picture, not the drawing, at ${width}`).toBe(false);
+      // The 34 × 17 box 7px out at the top right, tilted 8deg: its drawn box grows by 1 and 2.3px.
+      expect.soft(first.mark?.right, `card mark right at ${width}`).toBeCloseTo(-8, 0);
+      expect.soft(first.mark?.y, `card mark top at ${width}`).toBeCloseTo(-9.3, 0);
+      expect.soft(first.drawn, `card picture, not the words, at ${width}`).toBe(false);
       expect
         .soft(overlaps(first.mark, first.newMark, 72), `card mark clear of New at ${width}`)
         .toBe(false);
+      // Nor the next portrait's New (PR 609 review).
+      const beside = await firstMarkClearance(page, '#record-1 .rr-stars');
+      console.log(`clearance card ${scheme} ${width}: ${JSON.stringify(beside)}`);
+      expect.soft(beside.gaps.length, `card mark beside New at ${width}`).toBe(1);
+      for (const gap of beside.gaps) {
+        expect.soft(gap, `card mark clear of the next New at ${width}`).toBeGreaterThan(0);
+      }
 
       await page.goto('/me/recruitment/1');
       await expect(page.locator('.rr-pick .first-mark')).toHaveCount(1);
       const form = await measure(page, '.rr-pick');
       expect.soft(form.sideways, `form sideways at ${width}`).toBeLessThanOrEqual(0);
       const [tile] = form.tiles;
-      expect.soft(tile.mark?.right, `form mark right at ${width}`).toBeCloseTo(1.25, 0);
-      expect.soft(tile.mark?.y, `form mark top at ${width}`).toBeCloseTo(9.25, 0);
-      // The visible circle starts 2.75px inside the box: 4px under the 픽업 tag's foot.
-      const circleTop = (tile.mark?.y ?? 0) + 2.75;
+      expect.soft(tile.mark?.right, `form mark right at ${width}`).toBeCloseTo(-8, 0);
+      // Under the 픽업 tag: top 11px, less the tilt's 2.3px.
+      expect.soft(tile.mark?.y, `form mark top at ${width}`).toBeCloseTo(8.7, 0);
+      // It touches neither New nor the 픽업 tag (103 checks).
       expect
         .soft(
-          circleTop - (tile.pickupTag?.bottom ?? 0),
-          `form circle under the 픽업 tag at ${width}`,
+          overlaps(tile.mark, tile.pickupTag, 72),
+          `form mark clear of the 픽업 tag at ${width}`,
         )
-        .toBeGreaterThanOrEqual(3.5);
-      // A press on the mark reaches the tile's button under it.
+        .toBe(false);
+      expect
+        .soft(overlaps(tile.mark, tile.newMark, 72), `form mark clear of New at ${width}`)
+        .toBe(false);
+      // A press on the mark, where it lies over the tile, reaches the tile's button under it.
       const pressed = await page
         .locator('.rr-pick .first-mark')
         .first()
         .evaluate((mark) => {
           const r = mark.getBoundingClientRect();
-          return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button')
-            ?.className;
+          const t = (mark.closest('.rr-pick') as HTMLElement).getBoundingClientRect();
+          const x = (Math.max(r.left, t.left) + Math.min(r.right, t.right)) / 2;
+          const y = (Math.max(r.top, t.top) + Math.min(r.bottom, t.bottom)) / 2;
+          return document.elementFromPoint(x, y)?.closest('button')?.className;
         });
       expect.soft(pressed, `form mark passes the press at ${width}`).toContain('rr-tile');
     }
   });
 }
 
-test('without the picture our own mark shows in the same box (103)', async ({ page }) => {
+test('without the picture 「초회!」 is written in the same box (103)', async ({ page }) => {
   await signUp(page, MEMBER_SUBJECT, '모집회원');
   await serve(page, { picture: 'broken' });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/me/recruitment');
   const mark = page.locator('#record-1 .rr-stars .first-mark');
-  await expect(mark.locator('svg.first-mark-drawn')).toHaveCount(1);
+  await expect(mark.locator('.first-mark-text')).toHaveText('초회!');
   await expect(mark.locator('img')).toHaveCount(0);
   const drawn = await mark.evaluate((element) => {
-    const box = element.getBoundingClientRect();
-    const disc = element.querySelector('.first-mark-disc') as SVGElement;
-    return { width: box.width, height: box.height, fill: getComputedStyle(disc).fill };
+    const text = element.querySelector('.first-mark-text') as HTMLElement;
+    return {
+      box: [(element as HTMLElement).offsetWidth, (element as HTMLElement).offsetHeight],
+      // The words fit the box: nothing cut at its right.
+      fits: text.scrollWidth <= (element as HTMLElement).offsetWidth,
+    };
   });
-  expect(drawn).toEqual({ width: 22, height: 23, fill: 'rgb(214, 51, 111)' });
+  expect(drawn).toEqual({ box: [34, 17], fits: true });
 });
 
-test('in forced colours the drawn mark is a CanvasText circle with a Canvas hand (103)', async ({
+test('in forced colours the written mark keeps its words in CanvasText (103)', async ({
   page,
   browserName,
 }) => {
@@ -281,7 +298,7 @@ test('in forced colours the drawn mark is a CanvasText circle with a Canvas hand
   await page.emulateMedia({ forcedColors: 'active' });
   await page.goto('/me/recruitment');
   const mark = page.locator('#record-1 .rr-stars .first-mark');
-  await expect(mark.locator('svg.first-mark-drawn')).toHaveCount(1);
+  await expect(mark.locator('.first-mark-text')).toHaveCount(1);
   const colours = await mark.evaluate((element) => {
     const system = (value: string) => {
       const probe = document.createElement('span');
@@ -291,13 +308,8 @@ test('in forced colours the drawn mark is a CanvasText circle with a Canvas hand
       probe.remove();
       return colour;
     };
-    const disc = getComputedStyle(element.querySelector('.first-mark-disc') as SVGElement);
-    const hand = getComputedStyle(element.querySelector('.first-mark-hand') as SVGElement);
-    return {
-      disc: disc.fill === system('CanvasText'),
-      ring: disc.stroke === system('Canvas'),
-      hand: hand.stroke === system('Canvas'),
-    };
+    const text = getComputedStyle(element.querySelector('.first-mark-text') as HTMLElement);
+    return { words: text.color === system('CanvasText') };
   });
-  expect(colours).toEqual({ disc: true, ring: true, hand: true });
+  expect(colours).toEqual({ words: true });
 });

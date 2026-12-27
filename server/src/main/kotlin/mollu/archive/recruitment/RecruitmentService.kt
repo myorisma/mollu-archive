@@ -787,7 +787,13 @@ class RecruitmentService(
                     val pickup = view.pickup(id)
                     // New on the student's first exchange only.
                     val first = shown.indexOf(id) == i
-                    RecruitmentExchange(pickup.id, pickup.name, pickup.collectionUrl, first && id in news)
+                    // The rim's kind (design standard 78.1): the period's lowest-ID banner with this pickup.
+                    val type =
+                        periodBanners
+                            .sortedBy { it.facts.id }
+                            .first { id in it.facts.pickupIds }
+                            .facts.type
+                    RecruitmentExchange(pickup.id, pickup.name, pickup.collectionUrl, first && id in news, type)
                 },
             pointsLeft = result.pointsLeft,
             canExchange = result.canExchange,
@@ -954,10 +960,12 @@ class RecruitmentService(
         banners: Map<Long, Banner>,
     ): Stored? {
         if (movedFrom == bannerId) return null
+        // A recorded target first: a move sent again after it landed (a lost answer, another tab)
+        // finds its record already there, not a missing one (PR 609 review).
+        check(records.none { it.facts.bannerId == bannerId }, RecruitmentError.BANNER_RECORDED)
         val moved =
             records.firstOrNull { it.facts.bannerId == movedFrom }
                 ?: throw RecruitmentException(RecruitmentError.RECORD_NOT_FOUND)
-        check(records.none { it.facts.bannerId == bannerId }, RecruitmentError.BANNER_RECORDED)
         val oldRule = { id: Long -> RecruitmentPity.oldRule(banners.getValue(id).periodEndsAt) }
         check(
             MOVE_ACROSS_RULE_CHANGE || oldRule(movedFrom) == oldRule(bannerId),
