@@ -1585,6 +1585,181 @@ describe('the form, a saved record on another banner (plan 4.4)', () => {
       students: [{ studentId: 101, pityTag: 'half' }],
     });
   });
+
+  describe('the period’s 청휘석: the moved record counts in its new period only (review fix 1)', () => {
+    const at = (id: number, startsAt: string, endsAt: string) => ({ id, startsAt, endsAt });
+    const P19 = at(19, '2026-11-11T02:00:00Z', '2026-11-18T01:59:00Z');
+    const P20 = at(20, '2026-11-18T02:00:00Z', '2026-12-02T01:59:00Z');
+    const P21 = at(21, '2026-12-02T02:00:00Z', '2026-12-16T01:59:00Z');
+    const onPeriod = (period: typeof P19, over: Partial<RecruitmentBanner> = {}) =>
+      banner({ periodId: period.id, startsAt: period.startsAt, endsAt: period.endsAt, ...over });
+    const seventy = (b: RecruitmentBanner) =>
+      record({ banner: b, pulls: 70, gemPulls: 70, ticketPulls: 0, freePulls: 0 });
+    const listed = (
+      period: typeof P19,
+      records: RecruitmentRecord[],
+      over: Partial<RecruitmentPeriodGems> = {},
+    ): RecruitmentPeriodRecords => ({
+      ...period,
+      pulls: 70,
+      mileageTickets: 1,
+      exchanges: null,
+      gems: gems(over),
+      records,
+    });
+    const pullsPart = () => screen.getByRole('region', { name: '모집 횟수' });
+
+    async function move(
+      from: RecruitmentBanner,
+      to: RecruitmentBanner,
+      periods: RecruitmentPeriodRecords[],
+    ) {
+      serve({
+        'GET /api/v1/me/recruitment': () => Response.json(list({ periods })),
+        'GET /api/v1/me/recruitment/banners?*': () =>
+          Response.json({ hasMore: false, periods: [{ ...P19, banners: [from, to] }] }),
+        'GET /api/v1/me/recruitment/records/1': () =>
+          Response.json(recordPage({ banner: from, record: seventy(from) })),
+        'GET /api/v1/me/recruitment/records/3?movedFrom=1': () =>
+          Response.json(
+            recordPage({ banner: to, record: null, prefill: { value: 7, fromBannerId: null } }),
+          ),
+      });
+      await open('/me/recruitment/1');
+      await click(screen.getByRole('button', { name: '바꾸기' }));
+      await click(screen.getAllByRole('radio')[1]);
+    }
+
+    it('(a) the only record, from the 11-18 period to the 11-11 one, keeps its 남은 티켓', async () => {
+      const from = onPeriod(P20, { id: 1, recorded: true });
+      await move(from, onPeriod(P19, { id: 3 }), [listed(P20, [seventy(from)])]);
+      expect(pullsPart().textContent).toContain('이번 기간 쓴 청휘석 8,400개 · 남은 티켓 1장');
+    });
+
+    it('(b) its old period’s split no longer ends the run: 7,200, not 8,400', async () => {
+      const from = onPeriod(P20, { id: 1, recorded: true });
+      await move(from, onPeriod(P21, { id: 3 }), [
+        listed(P19, [seventy(onPeriod(P19, { id: 2, recorded: true }))]),
+        listed(P20, [seventy(from)], { override: { gemPulls: 70, ticketPulls: 0, freePulls: 0 } }),
+      ]);
+      expect(pullsPart().textContent).toContain('이번 기간 쓴 청휘석 7,200개');
+    });
+  });
+
+  it('drops a pick still loading on 취소: the form stays on the saved banner (review fix 2)', async () => {
+    const slow = held();
+    const server = serve({
+      ...picker,
+      'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage({ record: PINNED })),
+      'GET /api/v1/me/recruitment/records/3?movedFrom=1': async () => {
+        await slow.gate;
+        return freshPage(FRESH);
+      },
+      'PUT /api/v1/me/recruitment/records/1': () => Response.json(recordPage({ record: PINNED })),
+    });
+    await open('/me/recruitment/1');
+    await click(screen.getByRole('button', { name: '바꾸기' }));
+    await click(screen.getAllByRole('radio')[2]);
+    await click(screen.getByRole('button', { name: '취소' }));
+    await slow.release();
+    await act(() => settle());
+    expect(screen.getByRole('button', { name: '바꾸기' })).toBeTruthy();
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(putOf(server)?.url).toBe('/api/v1/me/recruitment/records/1');
+    expect(putOf(server)?.body).toMatchObject({
+      ownChoice: true,
+      startStack: 40,
+      students: [{ studentId: 101, pityTag: 'half' }],
+    });
+  });
+
+  it('drops a 저장 pressed while a pick loads: nothing is sent, the form then shows the pick (review fix 2)', async () => {
+    const slow = held();
+    const server = serve({
+      ...picker,
+      'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage({ record: PINNED })),
+      'GET /api/v1/me/recruitment/records/3?movedFrom=1': async () => {
+        await slow.gate;
+        return freshPage(FRESH);
+      },
+    });
+    await open('/me/recruitment/1');
+    await click(screen.getByRole('button', { name: '바꾸기' }));
+    await click(screen.getAllByRole('radio')[2]);
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(putOf(server)).toBeUndefined();
+    expect(doneToast()).toBe('');
+    await slow.release();
+    await act(() => settle());
+    expect(putOf(server)).toBeUndefined();
+    expect(field('시작 스택').value).toBe('7');
+  });
+
+  it('sends the list the saved banner after 매번 묻기, though the picker moved on (review minor 3)', async () => {
+    serve({
+      ...picker,
+      'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage({ record: PINNED })),
+      'GET /api/v1/me/recruitment/records/3?movedFrom=1': () => freshPage(FRESH),
+      'PUT /api/v1/me/recruitment/records/1': () =>
+        Response.json({
+          ...recordPage({ record: PINNED }),
+          newStudents: { offered: [101], added: [] },
+        }),
+    });
+    const router = await open('/me/recruitment/1');
+    await click(screen.getByRole('button', { name: '저장' }));
+    await click(screen.getByRole('button', { name: '바꾸기' }));
+    await click(screen.getAllByRole('radio')[2]);
+    await click(screen.getByRole('button', { name: '건너뛰기' }));
+    expect(router.state.location.pathname).toBe('/me/recruitment');
+    expect(router.state.location.state).toMatchObject({ savedBanner: 1 });
+  });
+
+  it('closes the picker on the own, checked row and keeps what was typed (review minor 4)', async () => {
+    const server = serve({
+      ...picker,
+      'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage({ record: PINNED })),
+    });
+    await open('/me/recruitment/1');
+    await type('시작 스택', '45');
+    await click(screen.getByRole('button', { name: '바꾸기' }));
+    await click(screen.getAllByRole('radio')[0]);
+    expect(screen.getByRole('button', { name: '바꾸기' })).toBeTruthy();
+    expect(field('시작 스택').value).toBe('45');
+    expect(server.requests().filter((each) => each.includes('/records/'))).toHaveLength(1);
+  });
+
+  it('keeps no owned notice for a student saved New after a move and 학생은 적지 않기 (review minor 5)', async () => {
+    const isNew = record({
+      ...SAVED,
+      students: [
+        { studentId: 101, kind: 'pickup', pityTag: 'half', tagSource: 'auto', isNew: true },
+      ],
+    });
+    serve({
+      ...picker,
+      'GET /api/v1/me/students': () =>
+        Response.json({
+          students: [
+            {
+              studentId: 101,
+              spec: { star: 3 },
+              recruitedOn: '2026-12-08',
+              updatedAt: '2026-12-22T00:00:00Z',
+            },
+          ],
+        }),
+      'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage({ record: isNew })),
+      'GET /api/v1/me/recruitment/records/3?movedFrom=1': () => freshPage(FRESH),
+    });
+    await open('/me/recruitment/1');
+    await click(screen.getByRole('button', { name: '바꾸기' }));
+    await click(screen.getAllByRole('radio')[2]);
+    const unnamed = screen.getByRole('switch', { name: '학생은 적지 않기' });
+    await click(unnamed);
+    await click(unnamed);
+    expect(screen.queryByText(/이미 내 학생에 있어요/)).toBeNull();
+  });
 });
 
 describe('the form, after review', () => {

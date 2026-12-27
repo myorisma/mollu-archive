@@ -12,6 +12,7 @@ import mollu.archive.security.problem
 import mollu.archive.security.withCsrf
 import mollu.archive.tactic.TacticDbTest
 import mollu.archive.tactic.TacticTestData.SPECIAL_20001
+import mollu.archive.tactic.TacticTestData.SPECIAL_20002
 import mollu.archive.tactic.TacticTestData.STRIKER_10001
 import mollu.archive.tactic.TacticTestData.STRIKER_9001
 import org.junit.jupiter.api.BeforeEach
@@ -34,6 +35,7 @@ class RecruitmentMoveApiTest : TacticDbTest() {
     private var early = 0L
     private var novemberPeriod = 0L
     private var november = 0L
+    private var decemberPeriod = 0L
     private var december = 0L
     private var decemberFes = 0L
 
@@ -45,7 +47,7 @@ class RecruitmentMoveApiTest : TacticDbTest() {
         early = banner(period("2026-11-11T02:00:00Z", "2026-11-18T02:00:00Z"), "pickup", "regular", STRIKER_9001)
         novemberPeriod = period("2026-11-18T02:00:00Z", "2026-12-02T02:00:00Z")
         november = banner(novemberPeriod, "pickup", "regular", STRIKER_9001)
-        val decemberPeriod = period("2026-12-02T02:00:00Z", "2026-12-16T02:00:00Z")
+        decemberPeriod = period("2026-12-02T02:00:00Z", "2026-12-16T02:00:00Z")
         december = banner(decemberPeriod, "pickup", "regular", STRIKER_10001)
         decemberFes = banner(decemberPeriod, "fes", "special", SPECIAL_20001)
         memberId = insertMember("move-subject")
@@ -272,5 +274,54 @@ class RecruitmentMoveApiTest : TacticDbTest() {
             jsonPath("$.periods[2].pulls") { value(0) }
             jsonPath("$.periods[2].exchanges.students.length()") { value(1) }
         }
+    }
+
+    @Test
+    fun `the prefill of a move goes by the record's own created time, on GET and PUT`() {
+        // Three 통상 banners of one start: the pull order among them is by created time.
+        val second = banner(decemberPeriod, "pickup", "regular", STRIKER_9001)
+        val third = banner(decemberPeriod, "pickup", "regular", SPECIAL_20002)
+        save(november, """{"gemPulls": 10, "endStack": 12}""")
+        save(december, """{"gemPulls": 10, "endStack": 30}""")
+        save(second, """{"gemPulls": 10, "endStack": 5}""")
+        dsl.execute("update recruitment_records set created_at = '2026-12-03T00:00:00Z' where banner_id = $december")
+        dsl.execute("update recruitment_records set created_at = '2026-12-04T00:00:00Z' where banner_id = $second")
+        // A new record there would follow the later one; the moved one keeps its place before it.
+        record(third).andExpect { jsonPath("$.prefill.value") { value(5) } }
+        record(third, movedFrom = december).andExpect {
+            jsonPath("$.prefill.value") { value(12) }
+            jsonPath("$.prefill.fromBannerId") { value(november) }
+        }
+        save(third, """{"gemPulls": 10, "startStack": 12, "endStack": 3}""", movedFrom = december).andExpect {
+            jsonPath("$.record.startStack") { value(12) }
+            jsonPath("$.record.startStackTyped") { value(false) }
+        }
+    }
+
+    @Test
+    fun `a moved record does not offer its New students again`() {
+        val body = """{"gemPulls": 100, "endStack": 0, "students": [{"studentId": $STRIKER_9001, "isNew": true}]}"""
+        save(november, body).andExpect { jsonPath("$.newStudents.offered[0]") { value(STRIKER_9001) } }
+        save(december, body, movedFrom = november).andExpect {
+            status { isOk() }
+            jsonPath("$.newStudents.offered.length()") { value(0) }
+        }
+        assertEquals(listOf(true), newFlags())
+    }
+
+    @Test
+    fun `a record moves from the new rule to the old one`() {
+        save(december, """{"gemPulls": 100, "startStack": 0, "endStack": 0}""")
+        record(october, movedFrom = december).andExpect {
+            status { isOk() }
+            jsonPath("$.prefill.value") { value(null) }
+            jsonPath("$.record") { value(null) }
+        }
+        save(october, """{"gemPulls": 80, "ticketPulls": 10, "freePulls": 10}""", movedFrom = december).andExpect {
+            status { isOk() }
+            jsonPath("$.banner.id") { value(october) }
+            jsonPath("$.record.startStack") { value(null) }
+        }
+        assertEquals(setOf(october to 80), rows())
     }
 }

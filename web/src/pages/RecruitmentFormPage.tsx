@@ -13,6 +13,7 @@ import {
   fetchStudents,
   type RecruitmentBanner,
   type RecruitmentPeriodRecords,
+  type RecruitmentRecord,
   type RecruitmentRecordPage,
   type Student,
   saveRecruitmentRecord,
@@ -196,6 +197,8 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
   const [saveFailed, setSaveFailed] = useState<unknown>(null);
   const savePanel = useRef<HTMLDivElement>(null);
   const picks = useRef(0);
+  /** The pick whose record is still loading, if it is the last one. */
+  const loading = useRef<number | null>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: 다시 불러오기 (attempt) asks again
   useEffect(() => {
@@ -370,6 +373,11 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
   async function pick(banner: RecruitmentBanner) {
     // Only the last pick counts: an older answer that comes back later is dropped.
     const sequence = ++picks.current;
+    // The banner on show again, unmoved: what was typed stays (review minor 4).
+    if (banner.id === page?.banner.id) {
+      setPicking(false);
+      return;
+    }
     // A saved record back on its own banner (plan 4.4); another recorded one is off in the picker.
     const back = saved !== null && banner.id === saved.banner.id;
     // One record per banner: on a new record a recorded one opens at its own address (63.5).
@@ -377,11 +385,13 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
       navigate(`${LIST}/${banner.id}`, { replace: true });
       return;
     }
+    loading.current = sequence;
     try {
       const opened = back
         ? saved
         : await fetchRecruitmentRecord(banner.id, undefined, saved?.banner.id);
       if (sequence !== picks.current) return;
+      loading.current = null;
       setPage(opened);
       // The old fields show the rest as 청휘석, never below 0 (more 다른 티켓 than pulls).
       const oldFields = context !== null && !computedGems(opened.banner, context.periods);
@@ -404,13 +414,15 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
       setErrors([]);
     } catch (error) {
       if (sequence !== picks.current) return;
+      loading.current = null;
       toast('error', `배너를 불러오지 못했습니다.${httpText(error)}`);
     }
   }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    // A 저장 while a pick loads is dropped: the form shows the picked banner first (review fix 2).
+    if (busy || loading.current === picks.current) return;
     const stack = page ? bannerStack(page.banner) : null;
     // From 2026-11-10 the server refuses 다른 티켓 + 무료 above the banner's total (plan 5.7 P5).
     const over =
@@ -524,7 +536,15 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
                   saved={saved?.banner.id ?? null}
                   students={context.students}
                   onPick={pick}
-                  onCancel={page === null ? null : () => setPicking(false)}
+                  onCancel={
+                    page === null
+                      ? null
+                      : () => {
+                          // A pick still loading is dropped with the picker (review fix 2).
+                          ++picks.current;
+                          setPicking(false);
+                        }
+                  }
                   invalid={errorOf('banner') ? `${fieldId('banner')}-error` : null}
                   error={errorOf('banner')}
                 />
@@ -539,6 +559,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
             {page !== null && live !== null && (
               <RecordFields
                 page={page}
+                saved={saved?.record ?? null}
                 live={live}
                 otherPickupIds={otherPickupIds}
                 form={form}
@@ -564,7 +585,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
               onAnswered={() =>
                 navigate(LIST, {
                   replace: true,
-                  state: { savedBanner: page?.banner.id } satisfies SavedState,
+                  state: { savedBanner: saved?.banner.id ?? page?.banner.id } satisfies SavedState,
                 })
               }
             />
@@ -672,8 +693,10 @@ function periodLine(
     chain.push(own);
   }
   own.banners.push(typed);
-  chain.sort((a, b) => a.startsAt - b.startsAt || a.id - b.id);
-  const { computed, split } = periodSplits(chain)[chain.indexOf(own)];
+  // A period the move left empty is gone, its split with it, as on the server (plan 4.4, 5.7 P4).
+  const counted = chain.filter((period) => period.banners.length > 0);
+  counted.sort((a, b) => a.startsAt - b.startsAt || a.id - b.id);
+  const { computed, split } = periodSplits(counted)[counted.indexOf(own)];
   // An overridden period shows the member's split and no 남은 티켓 (plan 5.7 P2).
   return split
     ? { paidPulls: split.gemPulls, leftTickets: 0, paidBelowZero: false, override: true }
@@ -919,6 +942,7 @@ function PullsPart({
 
 function RecordFields({
   page,
+  saved,
   live,
   otherPickupIds,
   form,
@@ -931,6 +955,8 @@ function RecordFields({
   errorOf,
 }: {
   page: RecruitmentRecordPage;
+  /** The record as saved, on its own banner even after a move (plan 4.4). */
+  saved: RecruitmentRecord | null;
   live: Live;
   otherPickupIds: number[];
   form: RecordForm;
@@ -990,6 +1016,7 @@ function RecordFields({
       )}
       <StarPart
         page={page}
+        saved={saved}
         otherPickupIds={otherPickupIds}
         form={form}
         setForm={setForm}
@@ -1072,6 +1099,7 @@ const oldRule = (name: string) => ({
  */
 function StarPart({
   page,
+  saved,
   otherPickupIds,
   form,
   setForm,
@@ -1079,6 +1107,7 @@ function StarPart({
   errorOf,
 }: {
   page: RecruitmentRecordPage;
+  saved: RecruitmentRecord | null;
   otherPickupIds: number[];
   form: RecordForm;
   setForm: SetForm;
@@ -1198,7 +1227,7 @@ function StarPart({
               students: setNew(before.students, studentId, isNew),
             }))
           }
-          savedNew={(page.record?.students ?? [])
+          savedNew={(saved?.students ?? [])
             .filter((each) => each.isNew)
             .map((each) => each.studentId)}
         />
