@@ -184,6 +184,61 @@ class EventPageApiTest {
     }
 
     @Test
+    fun `a banner that starts before the event's first Korean day is not in its pickups`() {
+        for (id in listOf(10005, 10006, 10007, 10008)) student(id)
+        // The 701 shape: notices name the event for older Korean runs that the base data lacks.
+        event(701, "first", "2024-01-01T11:00", "2024-06-11T12:30")
+        // The 854 shape: a run with no Korean end, its later banners still the event's.
+        dsl.execute(
+            "insert into game_events (event_id, run_type, jp_starts_at, jp_ends_at, global_starts_at, " +
+                "global_ends_at, name, created_at, updated_at) values (854, 'first', $T, $T, $T, null, null, now(), now())",
+            ts("2026-01-01T11:00"),
+            ts("2026-01-01T11:00", 14),
+            ts("2026-05-26T11:00"),
+        )
+        // No Korean run: every banner stays.
+        event(870, "first", "2026-01-01T11:00", null)
+        // Periods 2 to 6.
+        for (start in listOf("2022-06-28", "2023-05-16", "2024-06-11", "2026-05-26", "2026-06-23")) {
+            dsl.execute(
+                "insert into recruitment_periods (starts_at, ends_at) values ($T, $T)",
+                ts("${start}T11:00"),
+                ts("${start}T11:00", 7),
+            )
+        }
+        // Two years before the run: one student only there, one (10006) also in the run's rerun banner.
+        banner("pickup", 701, 10005, period = 2)
+        banner("pickup", 701, 10006, period = 3)
+        // The run's start day, an hour and a half before the run opens: the event's.
+        banner("pickup", 701, 10007, period = 4)
+        banner("pickup", 701, 10006, rerun = true, period = 4)
+        banner("pickup", 854, 10001, period = 5)
+        banner("pickup", 854, 10002, period = 6)
+        banner("pickup", 870, 10008, period = 2)
+        assertEquals(
+            listOf(
+                EventPickupResponse(
+                    EventRunType.FIRST,
+                    ForecastState.CONFIRMED,
+                    listOf(
+                        EventPickupStudentResponse(10007, PickupRunType.FIRST, isNew = true),
+                        EventPickupStudentResponse(10006, PickupRunType.RERUN, isNew = false),
+                    ),
+                ),
+            ),
+            events.detail(701, now).pickups,
+        )
+        assertEquals(
+            listOf(EventPickupResponse(EventRunType.FIRST, ForecastState.CONFIRMED, firsts(10001, 10002))),
+            events.detail(854, now).pickups,
+        )
+        assertEquals(
+            listOf(EventPickupResponse(EventRunType.FIRST, ForecastState.CONFIRMED, firsts(10008))),
+            events.detail(870, now).pickups,
+        )
+    }
+
+    @Test
     fun `stages are 퀘스트 then 챌린지 by number, and the event_stages flag hides the names at once`() {
         val stages =
             listOf(

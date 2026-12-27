@@ -391,6 +391,21 @@ test('a failed logout in the drawer leaves it open, with the band in its foot', 
   });
 });
 
+// The drawer's 로그아웃 hovers on the foot's line, as the ×: --band-hover barely shows on its plate.
+test("the drawer's 로그아웃 hovers on --panel-foot-line", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await asMember(page, async () => {
+    await page.goto('/terms');
+    await menuButton(page).click();
+    const logout = drawerOf(page).getByRole('button', { name: '로그아웃' });
+    await logout.hover();
+    await expect(logout).toHaveCSS(
+      'background-color',
+      await systemColor(page, 'var(--panel-foot-line)'),
+    );
+  });
+});
+
 // direction.md 31.3, 5.1: the scrim beside the drawer is a 44px target or more at every phone
 // width, 320 included, where a 22.5rem drawer used to cover the whole screen.
 for (const width of [320, 360, 375, 390]) {
@@ -1534,7 +1549,7 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
-// 소식 over 제안/문의 (design sheet 51): a quiet row in the sidebar, the rail and the drawer.
+// 소식 over 제안/문의 (design sheet 51), under the menu list in the sidebar, the rail and the drawer.
 test('소식 stands over 제안/문의, marked on /news with a hash too, and keeps one line at 320', async ({
   page,
 }) => {

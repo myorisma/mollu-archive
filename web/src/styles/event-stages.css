@@ -369,7 +369,7 @@
 
 .ev-rate {
   display: inline-flex;
-  gap: var(--space-1);
+  gap: 0.25em;
   min-width: 0;
   max-width: 100%;
   white-space: nowrap;

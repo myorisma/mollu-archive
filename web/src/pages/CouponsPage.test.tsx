@@ -156,6 +156,8 @@ describe('the how-to', () => {
       '게임 안에서 등록하는 경로는 공식 안내에서 확인하지 못했어요.',
     );
     expect(howTo().textContent).toContain('2026년 12월 24일 확인');
+    // The checked day keeps one line (direction.md 102).
+    expect(within(howTo()).getByText('2026년 12월 24일').className).toBe('nowrap');
   });
 });
 
