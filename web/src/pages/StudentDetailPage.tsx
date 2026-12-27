@@ -698,13 +698,16 @@ function TerrainTile({
   grade: NonNullable<StudentDetail['terrain']>['street'];
   faceUrl: string | null | undefined;
 }) {
-  const face = useFace(faceUrl);
+  const face = usePicture(faceUrl);
+  const picture = face
+    ? ({ '--terrain-face': `url(${JSON.stringify(face)})` } as CSSProperties)
+    : undefined;
   return (
     <li className="sd-terrain-tile">
       <span className="sd-terrain-word">{TERRAIN_LABELS[terrain]}</span>{' '}
       <TerrainIcon terrain={terrain} size={32} />
-      {face.src && <img className="sd-terrain-face" src={face.src} alt="" onError={face.fail} />}
-      <b className={face.src ? 'sd-grade' : `sd-grade is-${grade}`} lang="en">
+      {face && <span className="sd-terrain-face" style={picture} aria-hidden="true" />}
+      <b className={face ? 'sd-grade' : `sd-grade is-${grade}`} lang="en">
         {grade.toUpperCase()}
       </b>
     </li>

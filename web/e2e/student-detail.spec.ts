@@ -461,6 +461,67 @@ for (const width of [1920, 390, 320]) {
   });
 }
 
+const APT_FACE =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="76" height="76"><circle cx="38" cy="38" r="36"/></svg>';
+
+for (const [width, stacked] of [
+  [1280, false],
+  [390, true],
+  [360, true],
+  [320, true],
+] as const) {
+  test(`the terrain aptitude faces (SS, S, D) at ${width}: ${stacked ? 'stacked, the letter under icon and face' : 'one row'}`, async ({
+    page,
+  }) => {
+    await serve(page);
+    const ss = { ...FORM_1, terrain: { street: 'ss', outdoor: 's', indoor: 'd' } };
+    await page.route('**/api/v1/students/96001', (route) => route.fulfill({ json: ss }));
+    await page.route('**/assets/e2e-made-up/apt.svg', (route) =>
+      route.fulfill({ contentType: 'image/svg+xml', body: APT_FACE }),
+    );
+    await page.route('**/api/v1/icons', async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      const url = '/assets/e2e-made-up/apt.svg';
+      body.terrainAptitude = { d: url, c: url, b: url, a: url, s: url, ss: url };
+      await route.fulfill({ response, json: body });
+    });
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/students/96001');
+    await expect(main(page).locator('.sd-terrain-face')).toHaveCount(3);
+    const tiles = await main(page)
+      .locator('.sd-terrain-tile')
+      .evaluateAll((all) =>
+        all.map((tile) => {
+          const box = tile.getBoundingClientRect();
+          const part = (selector: string) =>
+            (tile.querySelector(selector) as Element).getBoundingClientRect();
+          const [icon, face, letter] = [
+            part('.terrain-icon'),
+            part('.sd-terrain-face'),
+            part('.sd-grade'),
+          ];
+          const middle = (r: DOMRect) => r.top + r.height / 2;
+          return {
+            row: (tile.parentElement as Element).getBoundingClientRect().width,
+            height: Math.round(box.height),
+            inside: letter.left >= box.left - 0.5 && letter.right <= box.right + 0.5,
+            iconAndFace: Math.abs(middle(icon) - middle(face)) <= 2,
+            letterBelow: letter.top >= Math.max(icon.bottom, face.bottom) - 1,
+            letterInRow: Math.abs(middle(letter) - middle(face)) <= 4,
+          };
+        }),
+      );
+    console.log(`terrain row at ${width}: ${tiles[0].row}px`);
+    expect(new Set(tiles.map((t) => t.height)).size).toBe(1);
+    for (const each of tiles) {
+      expect(each.inside).toBe(true);
+      expect(each.iconAndFace).toBe(true);
+      expect(stacked ? each.letterBelow : each.letterInRow).toBe(true);
+    }
+  });
+}
+
 for (const theme of ['light', 'dark'] as const) {
   test(`the frame's wash follows the school in ${theme}, and holds without a picture`, async ({
     page,

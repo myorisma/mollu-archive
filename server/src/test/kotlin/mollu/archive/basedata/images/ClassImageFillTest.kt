@@ -483,6 +483,45 @@ class ClassImageFillTest : BaseDataDbTest() {
         assertEquals(rows, UiIconKind.GIFT_GRADE.codes.toSet())
     }
 
+    /** Design standard 68.17: the six faces go up under ui/icons/terrain-aptitude/ and fill-ui-sprites records them. */
+    @Test
+    fun `the terrain aptitude faces are uploaded under their prefix and the sprite fill records them`() {
+        dsl.execute(
+            "update ui_icons set storage_key = null, copied_from = null, source_url = null, taken_down = false " +
+                "where kind = 'terrain-aptitude'",
+        )
+        val pictures =
+            UiIconKind.TERRAIN_APTITUDE.codes.mapIndexed { index, code ->
+                val bytes = TestPng.bytes(70 + index)
+                folder.resolve("$code.png").writeBytes(bytes)
+                ClassImageUpload.Picture(code, sha256(bytes))
+            }
+
+        assertEquals(
+            0,
+            ClassImageUpload.run(folder, store, { lines += it }, pictures, UiIconKind.TERRAIN_APTITUDE),
+            lines.toString(),
+        )
+        assertTrue(lines.last().contains("fill-ui-sprites"), lines.toString())
+        val keys = store.list(AssetPrefixes.UI_TERRAIN_APTITUDE)
+        assertEquals(6, keys.size, keys.toString())
+        assertTrue(
+            keys.all { Regex("^ui/icons/terrain-aptitude/(d|c|b|a|s|ss)-[0-9a-f]{12}\\.png$").matches(it) },
+            keys.toString(),
+        )
+
+        val result = filler.run(store, pictures, UiIconKind.TERRAIN_APTITUDE)
+
+        assertEquals(listOf(0, 6), listOf(result.exitCode, result.copied), result.toString())
+        val rows =
+            dsl
+                .selectFrom(UI_ICONS)
+                .where(UI_ICONS.KIND.eq("terrain-aptitude"))
+                .fetch()
+                .associate { it.code to it.storageKey }
+        assertEquals(keys.toSet(), rows.values.toSet())
+    }
+
     /** Design standard 68.17, spec 11.1: the six terrain aptitude faces, pinned and filled with the sprites. */
     @Test
     fun `the terrain aptitude pins are the six faces of spec 11_1, and fill-ui-sprites fills them unless taken down`() {

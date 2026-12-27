@@ -227,6 +227,17 @@ describe('header (68.6, 68.21)', () => {
 });
 
 describe('지형 적성 faces (68.17)', () => {
+  // Each picture is first loaded as an Image (usePicture); a test fails one as a 404 would.
+  const images: { src: string; onerror: (() => void) | null }[] = [];
+  class FakeImage {
+    onerror: (() => void) | null = null;
+    crossOrigin: string | null = null;
+    src = '';
+    constructor() {
+      images.push(this);
+    }
+  }
+
   it('draws the face from GET /icons with a plain letter; without one, the letter by grade', async () => {
     serve({
       'GET /api/v1/icons': () =>
@@ -248,6 +259,7 @@ describe('지형 적성 faces (68.17)', () => {
           terrainAptitude: { a: '/assets/apt-a.png', s: null, d: '/assets/apt-d.png' },
         }),
     });
+    vi.stubGlobal('Image', FakeImage);
     await open('/students/101');
     const terrain = screen.getByRole('list', { name: '지형 적성' });
     const [street, outdoor, indoor] = within(terrain).getAllByRole('listitem');
@@ -257,15 +269,18 @@ describe('지형 적성 faces (68.17)', () => {
       '야외 S',
       '실내 D',
     ]);
-    const face = street.querySelector('img.sd-terrain-face');
-    expect(face?.getAttribute('src')).toBe('/assets/apt-a.png');
-    expect(face?.getAttribute('alt')).toBe('');
+    const face = street.querySelector('.sd-terrain-face') as HTMLElement;
+    expect(face.style.getPropertyValue('--terrain-face')).toBe('url("/assets/apt-a.png")');
+    expect(face.getAttribute('aria-hidden')).toBe('true');
     expect(street.querySelector('.sd-grade')?.className).toBe('sd-grade');
-    expect(outdoor.querySelector('img')).toBeNull();
+    expect(outdoor.querySelector('.sd-terrain-face')).toBeNull();
     expect(outdoor.querySelector('.sd-grade')?.className).toBe('sd-grade is-s');
     // A face that fails to load leaves the letter by grade.
-    fireEvent.error(indoor.querySelector('img.sd-terrain-face') as HTMLElement);
-    expect(indoor.querySelector('img')).toBeNull();
+    expect(indoor.querySelector('.sd-terrain-face')).not.toBeNull();
+    act(() => {
+      for (const image of images) if (image.src === '/assets/apt-d.png') image.onerror?.();
+    });
+    expect(indoor.querySelector('.sd-terrain-face')).toBeNull();
     expect(indoor.querySelector('.sd-grade')?.className).toBe('sd-grade is-d');
   });
 });

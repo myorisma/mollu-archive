@@ -639,13 +639,6 @@
   background-color: var(--ink);
 }
 
-/* The aptitude face (68.17): 30px at every width, never larger than the terrain icon. */
-.sd-terrain-face {
-  width: 30px;
-  height: 30px;
-  object-fit: contain;
-}
-
 .sd-grade {
   color: var(--ink-deep);
   font-size: var(--size-xl);
