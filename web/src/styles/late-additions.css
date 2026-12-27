@@ -70,7 +70,8 @@
 .report-hidden,
 .report-quote time,
 .suspended-meta,
-.inquiry-item-head time {
+.inquiry-item-head time,
+.schedule-picture-pick label {
   font-variant-numeric: tabular-nums;
 }
 

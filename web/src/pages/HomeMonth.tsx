@@ -177,9 +177,18 @@ function UpdateNote({ notice }: { notice: UpdateNewsItem }) {
       </div>
       <div id={bodyId} className="home-note-body" hidden={!open}>
         {body.maintenance.map((window) => (
-          <p key={window} className="home-note-maint">
+          <p key={`${window.start}~${window.end}`} className="home-note-maint">
             <span className="home-note-maint-k">점검</span>
-            <b>{window}</b>
+            {/* Each side one piece: a narrow line breaks only after "~" (direction.md 102). */}
+            <b>
+              <span className="nowrap">{window.start}</span>
+              {window.end && (
+                <>
+                  {' ~ '}
+                  <span className="nowrap">{window.end}</span>
+                </>
+              )}
+            </b>
           </p>
         ))}
         {body.groups.map((group) => (

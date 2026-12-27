@@ -293,6 +293,33 @@ for (const theme of ['light', 'dark'] as const) {
   }
 }
 
+// A 점검 across the new year at 320 and 390 (direction.md 102, design 2026-12-27): each side, the
+// day with its time, is one piece; a narrow line breaks only after "~".
+for (const width of [320, 390]) {
+  test(`102 at ${width}: a 점검 line breaks only after "~"`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const data = home();
+    data.updateNews.kr[0].entries[0] = {
+      kind: 'maintenance',
+      startsAt: '2026-12-31T23:00+09:00',
+      endsAt: '2027-01-01T05:00+09:00',
+    };
+    await open(page, data);
+    await page
+      .getByRole('region', { name: /^한국\s?서버$/ })
+      .getByRole('button')
+      .first()
+      .click();
+    const maint = page.locator('.home-note-body:not([hidden]) .home-note-maint b');
+    await expect(maint).toHaveText('2026.12.31 23:00 ~ 2027.01.01 05:00');
+    expect(await expectDatesOneLine(maint.locator('.nowrap'), `maint ${width}`)).toEqual([
+      '2026.12.31 23:00',
+      '2027.01.01 05:00',
+    ]);
+    expect((await measure(page)).page).toBeLessThanOrEqual(0);
+  });
+}
+
 // A wrapped name is a defect: each name is one line, cut with "…" when it does not fit, and the
 // whole name is its title. A 33-character event name and the real-length main story name.
 const LONG_EVENT = '가짜 아비도스 대책위원회의 여름 휴가 대작전 ~끝나지 않는 여름~';

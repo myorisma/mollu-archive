@@ -35,11 +35,20 @@ describe('noteBody (direction.md 71.6)', () => {
           startsAt: '2026-12-29T11:00+09:00',
           endsAt: '2026-12-30T01:00+09:00',
         },
+        {
+          kind: 'maintenance',
+          startsAt: '2026-12-31T23:00+09:00',
+          endsAt: '2027-01-01T05:00+09:00',
+        },
+        { kind: 'maintenance', startsAt: '2027-01-08T11:00+09:00' },
       ]),
     );
+    // The two sides apart, each one piece: a narrow line breaks only after "~" (direction.md 102).
     expect(body.maintenance).toEqual([
-      '2026.12.22 11:00 ~ 15:00',
-      '2026.12.29 11:00 ~ 12.30 01:00',
+      { start: '2026.12.22 11:00', end: '15:00' },
+      { start: '2026.12.29 11:00', end: '12.30 01:00' },
+      { start: '2026.12.31 23:00', end: '2027.01.01 05:00' },
+      { start: '2027.01.08 11:00', end: null },
     ]);
   });
 

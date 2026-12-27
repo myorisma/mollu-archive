@@ -56,9 +56,14 @@ export type NoteRow = {
 
 export type NoteGroup = { key: string; heading: string; rows: NoteRow[] };
 
+export type MaintenanceWindow = { start: string; end: string | null };
+
 export type NoteBody = {
-  /** Each 점검 window, "2026.12.22 11:00 ~ 15:00", in start order; empty when the notice has none. */
-  maintenance: string[];
+  /**
+   * Each 점검 window's two sides, "2026.12.22 11:00" and "15:00" (null without an end), in start
+   * order; empty when the notice has none. Drawn "{start} ~ {end}", each side one piece.
+   */
+  maintenance: MaintenanceWindow[];
   groups: NoteGroup[];
 };
 
@@ -79,15 +84,15 @@ function endDay(start: string, end: string): string {
   return dateText(end, dateText(start).slice(0, 4) !== dateText(end).slice(0, 4));
 }
 
-/** The 점검 window: "2026.12.22 HH:MM ~ HH:MM", the end's day too when it is another day. */
-function maintenanceText(entry: ScheduleEntry): string {
+/** The 점검 window: "2026.12.22 HH:MM" to "HH:MM", the end's day too when it is another day. */
+function maintenanceWindow(entry: ScheduleEntry): MaintenanceWindow {
   const start = `${dateText(entry.startsAt)} ${clock(entry.startsAt)}`;
-  if (!entry.endsAt) return start;
+  if (!entry.endsAt) return { start, end: null };
   const end =
     dateText(entry.startsAt) === dateText(entry.endsAt)
       ? clock(entry.endsAt)
       : `${endDay(entry.startsAt, entry.endsAt)} ${clock(entry.endsAt)}`;
-  return `${start} ~ ${end}`;
+  return { start, end };
 }
 
 /** The armour in the site-wide short words (direction.md 51.2c): "경장", "특수". */
@@ -209,7 +214,9 @@ export function noteBody(item: UpdateNewsItem): NoteBody {
   });
   return {
     // Every 점검 is drawn, as "{n}개" counts each.
-    maintenance: item.entries.filter((entry) => entry.kind === 'maintenance').map(maintenanceText),
+    maintenance: item.entries
+      .filter((entry) => entry.kind === 'maintenance')
+      .map(maintenanceWindow),
     groups: [...groups.entries()]
       // At the same instant, the group that starts after the 점검 goes first.
       .sort(([, a], [, b]) => a.at - b.at || Number(b.after) - Number(a.after))
