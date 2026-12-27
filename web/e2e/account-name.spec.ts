@@ -132,8 +132,8 @@ function cardName(page: Page) {
   return page.locator('.namecard .namecard-name');
 }
 
-// The 명함's name shrinks with its card so the longest names stay on one line beside the ✎,
-// from 1280 down to 320 (direction.md 5.10b "Name fit"); a name from before the 16-letter rule
+// The 명함's name shrinks with its card so the longest names stay on one line inside it (the
+// name is edited in 기본 정보, 97.2), from 1280 down to 320 (direction.md 5.10b "Name fit"); a name from before the 16-letter rule
 // may wrap anywhere, never cut.
 test('the longest nicknames stay on one line on the 명함, and a longer old one wraps uncut', async ({
   page,
@@ -154,21 +154,18 @@ test('the longest nicknames stay on one line on the 명함, and a longer old one
         const where = `${label}, 명함 at ${width}`;
         const measured = await cardName(page).evaluate((element) => {
           const box = element.getBoundingClientRect();
-          const pencil = (element.nextElementSibling as HTMLElement).getBoundingClientRect();
           const card = (element.closest('.namecard') as HTMLElement).getBoundingClientRect();
           return {
             height: box.height,
             size: Number.parseFloat(getComputedStyle(element).fontSize),
             cut: element.scrollWidth - element.clientWidth,
-            gap: pencil.left - box.right,
-            right: card.right - pencil.right,
+            right: card.right - box.right,
           };
         });
         await expect(line, where).toBeVisible();
         expect(measured.height, `${where}: one line`).toBeLessThan(measured.size * 2);
         expect(measured.cut, `${where}: not cut`).toBeLessThanOrEqual(0);
-        expect(measured.gap, `${where}: the ✎ after the name`).toBeGreaterThanOrEqual(0);
-        expect(measured.right, `${where}: the ✎ inside the card`).toBeGreaterThanOrEqual(0);
+        expect(measured.right, `${where}: inside the card`).toBeGreaterThanOrEqual(0);
       }
     }
 

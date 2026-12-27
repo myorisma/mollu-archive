@@ -84,6 +84,12 @@ function serve(skills: BossSkill[] | null = SKILLS) {
     'GET /api/v1/bosses/drum/skills': () => Response.json({ skills }),
     'GET /api/v1/bosses/kaiten/skills': () => Response.json({ skills: [] }),
     'GET /api/v1/bosses/nope/skills': () => new Response(null, { status: 404 }),
+    'GET /api/v1/bosses/drum/rewards': () =>
+      Response.json({ rankRewards: [], trophies: [], scoreRewards: [] }),
+    'GET /api/v1/bosses/kaiten/rewards': () =>
+      Response.json({ rankRewards: [], trophies: [], scoreRewards: [] }),
+    'GET /api/v1/bosses/nope/rewards': () =>
+      Response.json({ rankRewards: [], trophies: [], scoreRewards: [] }),
   });
 }
 

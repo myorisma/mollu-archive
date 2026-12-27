@@ -148,7 +148,6 @@ describe('pickupHeadLine', () => {
         false,
       ),
     ).toBe('12.10 ~ 2027.01.02');
-    // An end in the next year says its year under a December head.
     // Both days differ and the pickup starts in the next year: the start writes its year.
     const late = item({
       kind: 'event',
@@ -162,6 +161,7 @@ describe('pickupHeadLine', () => {
         false,
       ),
     ).toBe('2027.01.05 ~ 01.19');
+    // An end in the next year says its year under a December head.
     expect(pickupHeadLine(event, pickup({ endsAt: '2027-01-05T02:00:00Z' }), false)).toBe(
       '~2027.01.05',
     );
@@ -240,6 +240,17 @@ describe('the name line', () => {
     });
     // The last such part when there are two.
     expect(splitEventName('앞 ~하나~ ~둘~')).toEqual({ main: '앞 ~하나~', subtitle: '~둘~' });
+  });
+
+  // Names from the base data can put an ideographic space (U+3000) before the subtitle.
+  it('takes an ideographic space before the subtitle as a space', () => {
+    for (const subtitle of ['~가짜의 부제~', '～가짜의 부제～']) {
+      expect(splitEventName(`TEST!\u3000${subtitle}`)).toEqual({ main: 'TEST!', subtitle });
+    }
+    expect(splitEventName('\u3000~부제만~')).toEqual({
+      main: '\u3000~부제만~',
+      subtitle: null,
+    });
   });
 
   it('keeps one line when the marks differ, a tilde is inside, or nothing is left before it', () => {

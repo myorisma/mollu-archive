@@ -346,12 +346,13 @@ for (const at of ['2026-12-16T03:00:00Z', '2026-12-29T02:00:00Z']) {
         const box = link.getBoundingClientRect();
         const time = head.querySelector('time')?.getBoundingClientRect();
         const words = link.querySelector('.home-updates-title') as HTMLElement;
-        const cut = words.scrollWidth > words.clientWidth;
+        // Wrapped to two lines (or cut after them): the link then fills its column.
+        const cut = words.getBoundingClientRect().height > 30;
         return { link: box.width, free: row.right - (time?.right ?? row.left), cut };
       }),
     );
     expect(spans).toHaveLength(6);
-    // A title cut with "…" fills its column; every other link ends with its words.
+    // A title on two lines fills its column; every other link ends with its words.
     const whole = spans.filter((span) => !span.cut);
     expect(whole.length).toBeGreaterThanOrEqual(1);
     for (const span of whole) expect(span.link).toBeLessThan(span.free - 8);

@@ -335,6 +335,8 @@
   --sub-plate: #f4f8fc;
   --sub-edge: light-dark(#5e86b3, #b9cbe0);
   --sub-ink: #2d4664;
+  /* The focus edge on the plate, which stays light in dark (direction.md 51.2a). */
+  --sub-focus: #0b6fd6;
   --sub-drop: light-dark(rgb(45 70 100 / 0.25), rgb(0 0 0 / 0.55));
   /* The off part of a joined stepper (direction.md 68.18): about 2.2:1 on the plate, an inactive
      control exempt from 1.4.11; aria-disabled and the hidden text carry the state. */

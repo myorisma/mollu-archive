@@ -304,7 +304,9 @@ export function eventName(event: NonNullable<ForecastItem['event']>): string {
  */
 export function splitEventName(name: string): { main: string; subtitle: string | null } {
   const mark = name.at(-1);
-  const open = mark === '~' || mark === '～' ? name.lastIndexOf(` ${mark}`, name.length - 4) : -1;
+  // The space before it may be an ideographic one (U+3000), as some base data names have.
+  const spaced = name.replaceAll('\u3000', ' ');
+  const open = mark === '~' || mark === '～' ? spaced.lastIndexOf(` ${mark}`, name.length - 4) : -1;
   const main = open < 0 ? '' : name.slice(0, open).trim();
   return main ? { main, subtitle: name.slice(open + 1) } : { main: name, subtitle: null };
 }

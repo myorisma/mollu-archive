@@ -48,7 +48,6 @@ export function InlineEdit({
   hint,
   className,
   onEditing,
-  autoOpen = false,
 }: {
   /** The field's accessible name ("닉네임"). */
   label: string;
@@ -64,8 +63,6 @@ export function InlineEdit({
   className?: string;
   /** Told when the field opens and closes (a passkey row hides its 삭제 meanwhile). */
   onEditing?: (editing: boolean) => void;
-  /** Opens the field when it turns true (내 정보 reached from the name reset notice, 75.2). */
-  autoOpen?: boolean;
 }) {
   const opener = useRef<HTMLButtonElement>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -86,11 +83,6 @@ export function InlineEdit({
     if (focus === 'opener') opener.current?.focus();
     if (focus !== null) setFocus(null);
   }, [focus]);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only a change of autoOpen opens it.
-  useEffect(() => {
-    if (autoOpen) open();
-  }, [autoOpen]);
 
   function toggle(open: boolean) {
     setEditing(open);
