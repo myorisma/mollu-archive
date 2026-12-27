@@ -1569,11 +1569,6 @@
   container-type: inline-size;
 }
 
-.inline-help-example {
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-}
-
 /* 나온 ★3's head (72.2): the h2 and its "?", the count, then the switch at the right. */
 .rr-star3-head {
   display: flex;

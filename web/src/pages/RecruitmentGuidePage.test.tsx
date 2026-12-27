@@ -107,6 +107,15 @@ describe('/guides/recruitment (direction.md 72.8)', () => {
     expect(mileage.textContent).toContain('19,200개');
   });
 
+  it('ends 내 모집 기록에서는 with the two lines the short bubbles left out (72.8)', async () => {
+    await openGuide();
+    const items = within(document.getElementById('record') as HTMLElement).getAllByRole('listitem');
+    expect(items.slice(-2).map((item) => item.textContent)).toEqual([
+      '바로 추가로 넣은 학생은 저장 뒤 되돌리기로 뺄 수 있어요.',
+      '10회가 안 남은 티켓은 다음 기간으로 넘기거나 남은 티켓으로 보여 줘요.',
+    ]);
+  });
+
   it('links the two official pages in a new tab, the video as a link', async () => {
     await openGuide();
     const links = within(document.getElementById('links') as HTMLElement).getAllByRole('link');
