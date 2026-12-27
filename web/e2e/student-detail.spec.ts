@@ -469,6 +469,12 @@ for (const width of [1920, 390, 320]) {
       .locator('.sd-grade')
       .evaluateAll((all) => all.map((e) => getComputedStyle(e).color));
     expect(new Set(colours).size).toBe(3);
+    // In the three parts the row keeps the width its tiles need (about 328px), as before the faces.
+    const row = await main(page)
+      .getByRole('list', { name: '지형 적성' })
+      .evaluate((e) => e.getBoundingClientRect().width);
+    console.log(`terrain row without faces at ${width}: ${row}px`);
+    if (width === 1920) expect(row).toBeGreaterThanOrEqual(320);
   });
 }
 

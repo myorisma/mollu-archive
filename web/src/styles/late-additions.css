@@ -105,6 +105,13 @@
   container: sd-terrain / inline-size;
 }
 
+/* In the three parts the identity column takes its width from its content, the row's own width
+   included (about 328px without faces); a size container would give the row none and squeeze the
+   column. There the row is no container: its width follows its tiles. */
+.sd.is-wide .sd-terrain {
+  container-type: normal;
+}
+
 @media (width >= 40rem) {
   @container sd-terrain (width < 23.5rem) {
     .sd-terrain:has(.sd-terrain-face) .sd-terrain-tile > .sd-grade {
