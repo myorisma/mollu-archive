@@ -809,6 +809,17 @@ for (const theme of THEMES) {
     test.setTimeout(120_000);
     await serveBonus(page);
     await page.route('**/api/v1/events/*', (route) => route.fulfill({ json: PARTY_EVENT }));
+    // 미사카 미코토 (11) has a face; the others keep the face's frame empty.
+    await page.route('**/api/v1/students', (route) =>
+      route.fulfill({
+        json: {
+          anyReleasedOn: false,
+          students: ROLE_STUDENTS.map((student) =>
+            student.id === 11 ? { ...student, imageUrl: '/e2e-enemy/face-11.png' } : student,
+          ),
+        },
+      }),
+    );
     await serveMember(page);
     if (theme === 'dark') await applyDarkTheme(page);
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -845,10 +856,23 @@ for (const theme of THEMES) {
           return [style.outlineStyle, style.outlineWidth];
         }),
       ).toEqual(['solid', '2px']);
+    // One face drawn, and every slot's face box 40px with the names at one height in a row.
+    await expect(
+      strikers
+        .getByRole('link', { name: '미사카 미코토', exact: true })
+        .locator('img.student-face'),
+    ).toBeVisible();
+    await expect(party.locator('.ev-slot-face')).toHaveCount(3);
     // The shots below show the slots at rest.
     await links.nth(1).evaluate((link) => (link as HTMLElement).blur());
 
-    for (const width of [320, 390, 1280, 1440, 1920]) {
+    // The tightest 4-column place: just over 28rem of content, where 스나오오카미 시로코 is at its
+    // narrowest slot; its viewport width comes from 390's gutter (content = viewport - gutter).
+    await page.setViewportSize({ width: 390, height: 900 });
+    const gutter = 390 - (await page.locator('.ev-page').evaluate((root) => root.clientWidth));
+    const tight = 28 * 16 + 2 + gutter;
+    const seen = new Set<number>();
+    for (const width of [320, 390, tight, 768, 1280, 1440, 1920]) {
       await page.setViewportSize({ width, height: 900 });
       const what = `party ${theme} ${width}`;
       expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
@@ -907,11 +931,35 @@ for (const theme of THEMES) {
               Math.abs(box.width - all[0].width) < 1 && Math.abs(box.height - all[0].height) < 1,
           ),
           oneRow: Math.abs(strikers[0].top - specials[0].top) < 1,
+          // Face boxes 40px and names level along each row of slots.
+          faces: [...root.querySelectorAll('.ev-slot-link')].every((link) => {
+            const face = link.querySelector('.student-face')?.getBoundingClientRect();
+            return !!face && Math.round(face.width) === 40 && Math.round(face.height) === 40;
+          }),
+          namesLevel: [...root.querySelectorAll('.ev-slots')].every((row) => {
+            const tops = [...row.querySelectorAll('.ev-slot-link')].map((link) => ({
+              row: Math.round(link.getBoundingClientRect().top),
+              name: (link.querySelector('.portrait-name') as HTMLElement).getBoundingClientRect()
+                .top,
+            }));
+            return tops.every((each) =>
+              tops
+                .filter((other) => other.row === each.row)
+                .every((other) => Math.abs(other.name - each.name) < 1),
+            );
+          }),
+          content,
           narrow: content < 28 * 16,
           wide: content >= 52 * 16,
         };
       });
+      seen.add(layout.columns);
+      if (width === tight)
+        expect.soft(layout.content, `${what}: just over 28rem of content`).toBe(28 * 16 + 2);
       expect.soft(layout, `${what}: slots`).toEqual({
+        content: layout.content,
+        faces: true,
+        namesLevel: true,
         columns: layout.narrow ? 2 : layout.wide ? 6 : 4,
         strikersOneRow: !layout.narrow,
         specialsOneRow: true,
@@ -923,6 +971,8 @@ for (const theme of THEMES) {
       if (width !== 1440)
         await bonus.screenshot({ path: test.info().outputPath(`party-${width}-${theme}.png`) });
     }
+    // 2 + 2 then 2, 4 + 2, and one row of 6 each ran.
+    expect([...seen].sort()).toEqual([2, 4, 6]);
   });
 }
 
