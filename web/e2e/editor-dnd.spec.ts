@@ -217,7 +217,9 @@ async function dropped(page: Page): Promise<void> {
 async function draftKept(page: Page): Promise<void> {
   const note = page.locator('.draft-note');
   await expect(note).not.toHaveText('임시저장 전');
-  await expect(note).not.toHaveText('임시저장하는 중', { timeout: 0 });
+  // On the status bar, which is always there: a failed draft takes the note away, and the last
+  // line then fails in its own time.
+  await expect(page.locator('.editor-state')).not.toContainText('임시저장하는 중', { timeout: 0 });
   await expect(note).toHaveText(/^임시저장됨 \d\d:\d\d$/);
 }
 
