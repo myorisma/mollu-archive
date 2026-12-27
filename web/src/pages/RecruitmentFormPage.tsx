@@ -1315,7 +1315,7 @@ function SettingsPart({
           <div className="rr-setting-row has-help">
             <span className="rr-setting-label">
               <span id={pityId}>{form.studentsUnnamed ? '반천장 실패' : '천장 계산'}</span>
-              <InlineHelp label="천장 계산" lines={PITY_HELP} />
+              {!form.studentsUnnamed && <InlineHelp label="천장 계산" lines={PITY_HELP} />}
             </span>
             {form.studentsUnnamed ? (
               <HalfFailures live={live} form={form} setForm={setForm} labelId={pityId} />

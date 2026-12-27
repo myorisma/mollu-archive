@@ -453,8 +453,14 @@ describe('학생은 적지 않기 (72.2; old-rule plan 6.1)', () => {
     await add('코토네');
     await add('미카');
     const toggle = screen.getByRole('switch', { name: '학생은 적지 않기' });
+    const settings = screen.getByRole('region', { name: '설정' });
+    const pityHelp = () => within(settings).queryByRole('button', { name: '천장 계산 도움말' });
+    expect(pityHelp()).toBeTruthy();
     await click(toggle);
     expect(toggle.getAttribute('aria-checked')).toBe('true');
+    // The 반천장 실패 row has no "?": the bubble speaks of 천장 계산 only (PR 610 review).
+    expect(within(settings).getByText('반천장 실패')).toBeTruthy();
+    expect(pityHelp()).toBeNull();
     expect(screen.queryByRole('list', { name: '나온 학생' })).toBeNull();
     expect(screen.getByRole('textbox', { name: '★3 학생 수' })).toHaveProperty('value', '2');
     expect(
