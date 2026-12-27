@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  featuredRow,
-  groupRows,
-  raidFilterQuery,
-  raidRows,
-  readRaidFilter,
-  spanText,
-} from './raids';
+import { featuredRow, groupRows, raidFilterQuery, raidRows, readRaidFilter } from './raids';
 import { boss, forecastItem, run, season } from './testing/raidFixtures';
 
 const NOW = new Date('2026-12-18T03:00:00Z');
@@ -140,22 +133,6 @@ describe('raidRows', () => {
     expect(groups.now).toEqual([]);
     expect(groups.soon.map((row) => row.display)).toEqual(['3', '4']);
     expect(groups.past.map((row) => row.display)).toEqual(['2', '1']);
-  });
-});
-
-describe('spanText', () => {
-  it('writes Korean days, with the year off this year and on an end in another year', () => {
-    const at = (text: string) => Date.parse(text);
-    expect(spanText(at('2026-12-09T02:00:00Z'), at('2026-12-16T19:00:00Z'), NOW)).toBe(
-      '12.09 ~ 12.17',
-    );
-    expect(spanText(at('2026-12-29T02:00:00Z'), at('2027-01-04T19:00:00Z'), NOW)).toBe(
-      '12.29 ~ 2027.01.05',
-    );
-    expect(spanText(at('2027-01-12T02:00:00Z'), at('2027-01-18T10:00:00Z'), NOW)).toBe(
-      '2027.01.12 ~ 01.18',
-    );
-    expect(spanText(at('2026-12-09T02:00:00Z'), null, NOW)).toBe('12.09 ~');
   });
 });
 

@@ -7,15 +7,9 @@ import { Toggles } from '../components/list/FilterPanel';
 import { SoonTag, Tag } from '../components/Tag';
 import { BandArt } from '../components/tactic/ArtBand';
 import { ARMOR_TYPE_LABELS, CONTENT_LABELS, TERRAIN_LABELS, TYPE_COLORS } from '../labels';
-import {
-  bossPagePath,
-  featuredRow,
-  type RaidContent,
-  type RaidRow,
-  raidRows,
-  spanText,
-} from '../raids';
+import { bossPagePath, featuredRow, type RaidContent, type RaidRow, raidRows } from '../raids';
 import { bossPictures } from '../tactic/editor/preview';
+import { dateRangeText } from '../tactic/format';
 import { useArrivalFocus } from '../useArrivalFocus';
 import { RaidsFailed, useRaidData } from './RaidsPage';
 import { TypeBadge } from './StudentDetailPage';
@@ -74,7 +68,7 @@ export function BossesPage() {
                   answer.data.forecast,
                 ),
               );
-              return <BossCard key={boss.key} boss={boss} latest={latest} now={now} />;
+              return <BossCard key={boss.key} boss={boss} latest={latest} />;
             })}
         </ul>
       )}
@@ -82,7 +76,7 @@ export function BossesPage() {
   );
 }
 
-function BossCard({ boss, latest, now }: { boss: Boss; latest?: RaidRow; now: Date }) {
+function BossCard({ boss, latest }: { boss: Boss; latest?: RaidRow }) {
   const icons = useIcons();
   const terrain = boss.terrains[0] ?? 'street';
   const pictures = bossPictures(boss, 'normal', terrain);
@@ -131,7 +125,7 @@ function BossCard({ boss, latest, now }: { boss: Boss; latest?: RaidRow; now: Da
               )}
               {latest.state === 'soon' && <SoonTag size="s" />}
               <span className="boss-card-date">
-                {spanText(latest.startsAt, latest.endsAt, now, true)}
+                {dateRangeText(latest.startsAt, latest.endsAt)}
               </span>
               {latest.forecast && <span className="raid-muted">예상</span>}
             </p>

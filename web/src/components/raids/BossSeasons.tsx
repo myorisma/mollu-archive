@@ -1,13 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { TERRAIN_LABELS } from '../../labels';
-import {
-  newestFirst,
-  PAGE_SIZE,
-  type RaidRow,
-  type RunSpan,
-  seasonDates,
-  spanText,
-} from '../../raids';
+import { newestFirst, PAGE_SIZE, type RaidRow, type RunSpan, seasonDates } from '../../raids';
+import { dateRangeText } from '../../tactic/format';
 import { useGameButton } from '../GameButton';
 import { TerrainIcon } from '../GameIcons';
 import { KindWord } from '../KindWord';
@@ -30,7 +24,7 @@ function None() {
  * of the section a grid under a header row (the widest dates fit, also in the bordered forecast
  * row); below, three lines with visible 일본 and 한국 labels. 20 rows, then 더 보기 adds 20.
  */
-export function BossSeasons({ rows, now }: { rows: readonly RaidRow[]; now: Date }) {
+export function BossSeasons({ rows }: { rows: readonly RaidRow[] }) {
   const [shown, setShown] = useState(PAGE_SIZE);
   // After the last 더 보기 the button is gone: focus goes to the first newly shown row.
   const [focusAt, setFocusAt] = useState<number | null>(null);
@@ -43,8 +37,7 @@ export function BossSeasons({ rows, now }: { rows: readonly RaidRow[]; now: Date
   const more = useGameButton('sub');
   const all = newestFirst(rows);
   const list = all.slice(0, shown);
-  // The start's year always, the end's when it crosses a year (88.6).
-  const text = (run: RunSpan) => spanText(run.startsAt, run.endsAt, now, true);
+  const text = (run: RunSpan) => dateRangeText(run.startsAt, run.endsAt);
   return (
     <>
       <div className="raid-dated-head" aria-hidden="true">

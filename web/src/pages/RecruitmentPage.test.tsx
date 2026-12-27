@@ -219,7 +219,7 @@ describe('the list', () => {
     ).toEqual(['통상', '한정', '페스']);
     expect(stacks.querySelector('.rr-gauge-to')?.textContent).toBe('반천장까지 93');
 
-    expect(main.textContent).toContain('12월 8일 ~ 12월 22일');
+    expect(main.textContent).toContain('2026.12.08 ~ 12.22');
     expect(main.querySelector('.rr-period-mileage')?.textContent).toBe(
       '기록한 모집 100회 · 청휘석 6,000개직접 고치기',
     );
@@ -2355,7 +2355,7 @@ describe('the old-rule period block (direction.md 78.1, plan 12.1)', () => {
 });
 
 describe('직접 고치기 (78.2)', () => {
-  const NAME = '12월 8일 ~ 12월 22일 청휘석 고치기';
+  const NAME = '2026.12.08 ~ 12.22 청휘석 고치기';
   const typed = (over: Partial<RecruitmentPeriodGems> = {}) =>
     list({
       periods: [

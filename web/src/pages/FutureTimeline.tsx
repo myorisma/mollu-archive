@@ -56,9 +56,7 @@ export function FutureTimeline({ items, now }: Props) {
         <h2 id="future-timeline" className="future-tl-title">
           8주 일정
         </h2>
-        <span className="future-tl-span">
-          {span.from} ~ {span.to}
-        </span>
+        <span className="future-tl-span">{span}</span>
       </div>
       {/* It scrolls sideways on a narrow screen, so it is a keyboard stop (axe scrollable-region-focusable). */}
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must take the focus */}

@@ -29,6 +29,7 @@
 .future-tl-span {
   color: var(--ink-muted);
   font-size: var(--size-2xs);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -46,12 +47,14 @@
   font-weight: 700;
 }
 
-/* Each week's Monday ("12/15"); the month name before it at a month's first week. */
+/* Each week's Monday ("12.15"); the month (or "2027년" where a year starts) before it at a
+   month's first week (102). */
 .future-week-heads {
   display: grid;
   grid-template-columns: repeat(8, var(--week));
   margin-left: var(--lane-name);
   color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
   line-height: 1.5rem;
   white-space: nowrap;
 }

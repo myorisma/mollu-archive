@@ -120,13 +120,15 @@ export function PeriodSplitDialog({
     void send(empty ? 'clear' : 'save');
   }
 
+  const [from, to] = periodText(period.startsAt, period.endsAt).split(' ~ ');
   return (
     <Dialog
       title={
-        // The range is one unit: a narrow title breaks only before 청휘석 고치기.
+        // Each day is one unit: a narrow title breaks after "~" (a year-crossing range at 320,
+        // direction.md 102) or before 청휘석 고치기, never inside a day.
         <>
-          <span className="rr-nowrap">{periodText(period.startsAt, period.endsAt)}</span> 청휘석
-          고치기
+          <span className="rr-nowrap">{to ? `${from} ~` : from}</span>{' '}
+          {to && <span className="rr-nowrap">{to}</span>} 청휘석 고치기
         </>
       }
       onClose={close}

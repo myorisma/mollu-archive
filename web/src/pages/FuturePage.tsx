@@ -38,7 +38,6 @@ import {
   recollectTitle,
   rimOf,
   STATE_LABELS,
-  seoulYear,
   splitEventName,
   statusLine,
   studentName,
@@ -78,7 +77,7 @@ export function FuturePage() {
   }, [reloads]);
 
   const now = new Date();
-  const status = answer?.status === 'loaded' ? statusLine(answer.forecast, seoulYear(now)) : null;
+  const status = answer?.status === 'loaded' ? statusLine(answer.forecast) : null;
 
   return (
     <div className="future">
@@ -298,7 +297,7 @@ function ForecastRow({ item, now, next }: { item: ForecastItem; now: Date; next:
         {item.assault && <TacticsLink query={tacticQuery(item)} />}
         {item.kind === 'event' &&
           item.pickups.map((pickup) => {
-            const head = pickupHeadLine(item, pickup, seoulYear(now));
+            const head = pickupHeadLine(item, pickup, item.group === 'ongoing');
             return head === WITH_EVENT ? null : (
               <p className="future-hint" key={`${pickup.startsAt}-${pickup.students[0]?.id ?? ''}`}>
                 픽업 {head}

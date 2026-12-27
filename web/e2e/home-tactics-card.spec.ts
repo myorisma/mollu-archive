@@ -44,8 +44,8 @@ async function open(page: Page, running: ForecastItem | null): Promise<void> {
 }
 
 const CASES = [
-  { name: 'no map and no end', running: season(null), date: '11월 26일부터 다음 시즌까지' },
-  { name: 'a map and no end', running: season(MAP), date: '11월 26일부터 다음 시즌까지' },
+  { name: 'no map and no end', running: season(null), date: '2026.11.26부터 다음 시즌까지' },
+  { name: 'a map and no end', running: season(MAP), date: '2026.11.26부터 다음 시즌까지' },
 ] as const;
 
 for (const width of [320, 390, 1280, 1920]) {

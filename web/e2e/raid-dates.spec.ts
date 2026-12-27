@@ -21,14 +21,14 @@ for (const width of [390, 1280]) {
 
     // Open now, Korea only: the Korean dates, no mark, no Japan line.
     const now = rows(page, '진행 중').first();
-    await expect(now.locator('.raid-date')).toHaveText('한국12.15 ~ 12.22');
+    await expect(now.locator('.raid-date')).toHaveText('한국2026.12.15 ~ 12.22');
     await expect(now.locator('.raid-jp')).toHaveCount(0);
 
     // A confirmed Korean run ahead has the 예정 tag only; the forecast also says 예상.
     const [confirmed, forecast] = [rows(page, '예정').nth(0), rows(page, '예정').nth(1)];
     await expect(confirmed.locator('.raid-kind')).toContainText('예정');
     await expect(confirmed.locator('.raid-date')).toHaveText('한국2027.01.05 ~ 01.12');
-    await expect(confirmed.locator('.raid-jp')).toHaveText('일본 09.01 ~ 09.08');
+    await expect(confirmed.locator('.raid-jp')).toHaveText('일본 2026.09.01 ~ 09.08');
     await expect(forecast.locator('.raid-date')).toHaveText('한국2027.12.28 ~ 2028.01.04예상');
     await expect(forecast.locator('.raid-jp')).toHaveText('일본 2025.12.30 ~ 2026.01.06');
 

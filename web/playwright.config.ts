@@ -180,6 +180,9 @@ const RAID_DATES = /[\\/]raid-dates\.spec\.ts$/;
 /** 순위 보상 and 점수 보상 (direction.md 88.8 to 88.10): names on one line at 320 and 390, Safari's phone widths. */
 const BOSS_REWARDS = /[\\/]boss-rewards\.spec\.ts$/;
 
+/** A year on every date, one line each (direction.md 102): home, /raids and 미래시. */
+const YEAR_DATES = /[\\/]year-dates\.spec\.ts$/;
+
 export default defineConfig({
   testDir: './e2e',
   // Browser tests only: e2e/*.test.ts are Vitest's unit tests of the helpers here.
@@ -245,6 +248,7 @@ export default defineConfig({
         BOSS_SKILLS,
         RAID_DATES,
         BOSS_REWARDS,
+        YEAR_DATES,
       ],
     },
     {

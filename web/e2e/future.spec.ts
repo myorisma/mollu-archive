@@ -143,7 +143,7 @@ for (const width of [1920, 1280, 390]) {
     expect(Math.abs(face.left - face.want)).toBeLessThan(1);
     if (!face.clamped) expect(Math.abs(face.at - 0.75)).toBeLessThan(0.01);
     {
-      // The bold date and time ("12월 8일 11:00까지") on one line; the time left beside it.
+      // The bold date and time ("2026.12.08 11:00까지") on one line; the time left beside it.
       const date = slot.locator('.home-slot-date b');
       const lines = await date.evaluate((element) => {
         const range = document.createRange();
@@ -181,8 +181,8 @@ test("at 320 the home's slot dates are one line inside their slots", async ({ pa
   await page.goto('/');
   const dates = page.locator('.home-slot-date:not([aria-hidden])');
   await expect(dates).toHaveCount(3);
-  await expect(dates.nth(0)).toContainText('1월 5일 04:00까지');
-  await expect(dates.nth(2)).toContainText('1월 12일부터');
+  await expect(dates.nth(0)).toContainText('2027.01.05 04:00까지');
+  await expect(dates.nth(2)).toContainText('2027.01.12부터');
   const measure = () =>
     dates.evaluateAll((lines) =>
       lines.map((line) => {
@@ -199,7 +199,7 @@ test("at 320 the home's slot dates are one line inside their slots", async ({ pa
   }
   // The longest words a real date line can have.
   await dates.nth(1).evaluate((line) => {
-    (line.querySelector('b') as HTMLElement).textContent = '12월 22일 04:00까지';
+    (line.querySelector('b') as HTMLElement).textContent = '2026.12.22 04:00까지';
     (line.querySelector('small') as HTMLElement).textContent = '23시간 남음';
   });
   const [, longest] = await measure();
@@ -874,7 +874,7 @@ for (const theme of THEMES) {
   });
 }
 
-test('at 1280 a row is a card: the kind strip, the 7.5rem date cell, then the kind, the banner and the name stacked', async ({
+test('at 1280 a row is a card: the kind strip, the 9.5rem date cell, then the kind, the banner and the name stacked', async ({
   page,
 }) => {
   await serveForecast(page);
@@ -902,7 +902,7 @@ test('at 1280 a row is a card: the kind strip, the 7.5rem date cell, then the ki
   const name = await first.locator('.future-name').boundingBox();
   const main = await first.locator('.future-main').boundingBox();
   if (!date || !kind || !banner || !name || !main) throw new Error('the row is not drawn');
-  expect(Math.round(date.width)).toBe(120);
+  expect(Math.round(date.width)).toBe(152);
   expect(main.x).toBeGreaterThan(date.x + date.width);
   // The banner: the content's width up to 22rem, whole at 612:288, between the kind and the name.
   expect(banner.x).toBeCloseTo(main.x, 0);
@@ -1994,7 +1994,7 @@ for (const width of [1920, 1280, 390, 320]) {
     await expect(region).toBeVisible();
     await expect(page.locator('.future-htl')).toHaveCount(1);
     await expect(page.locator('.future-panel')).toHaveCount(0);
-    await expect(page.locator('.future-tl-span')).toHaveText('11월 30일 ~ 1월 24일');
+    await expect(page.locator('.future-tl-span')).toHaveText('2026.11.30 ~ 2027.01.24');
     const box = await page.locator('.future-timeline').boundingBox();
     const list = await page.locator('.future-rows').boundingBox();
     if (!box || !list) throw new Error('the timeline is not drawn');
@@ -2091,8 +2091,8 @@ for (const width of [390, 1440, 1920]) {
     const marks = region.locator('.future-mark');
     await expect(marks).toHaveCount(2);
     await expect(marks.locator('.visually-hidden')).toHaveText([
-      '1부 Vol.4 가짜바노그의 토끼 편 2장 후반, 12월 15일 공개',
-      '1부 Vol.4 가짜바노그의 토끼 편 3장 후반, 1월 20일 공개',
+      '1부 Vol.4 가짜바노그의 토끼 편 2장 후반, 2026년 12월 15일 공개',
+      '1부 Vol.4 가짜바노그의 토끼 편 3장 후반, 2027년 1월 20일 공개',
     ]);
     // Measured once the fonts are in: the right one flips.
     await expect(marks.nth(1)).toHaveClass(/is-flip/);
@@ -2171,8 +2171,8 @@ test('a forecast main story mark dashes its tick alone and is read as 공개 예
   await expect
     .soft(marks.locator('.visually-hidden'))
     .toHaveText([
-      '1부 Vol.4 가짜바노그의 토끼 편 2장 후반, 12월 15일 공개 예상',
-      '1부 Vol.4 가짜바노그의 토끼 편 3장 후반, 1월 20일 공개 예상',
+      '1부 Vol.4 가짜바노그의 토끼 편 2장 후반, 2026년 12월 15일 공개 예상',
+      '1부 Vol.4 가짜바노그의 토끼 편 3장 후반, 2027년 1월 20일 공개 예상',
     ]);
   const borders = await marks.evaluateAll((all) =>
     all.map((mark) => {

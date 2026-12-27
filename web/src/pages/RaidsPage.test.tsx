@@ -134,7 +134,7 @@ describe('/raids', () => {
     expect(within(soon).getByRole('link', { name: '이 보스 택틱 보기' }).getAttribute('href')).toBe(
       '/tactics?boss=kaiten',
     );
-    expect(soon.textContent).toContain('일본 09.01 ~ 09.07');
+    expect(soon.textContent).toContain('일본 2026.09.01 ~ 09.07');
     expect(within(soon).getByRole('list', { name: '방어 타입별 열린 난이도' }).textContent).toBe(
       '경장 토먼트중장 인세인',
     );

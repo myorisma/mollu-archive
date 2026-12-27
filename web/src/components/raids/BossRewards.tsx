@@ -7,7 +7,8 @@ import {
   type BossRewards as Rewards,
 } from '../../api';
 import { CONTENT_LABELS } from '../../labels';
-import { newestFirst, type RaidContent, type RaidRow, spanText } from '../../raids';
+import { newestFirst, type RaidContent, type RaidRow } from '../../raids';
+import { dateRangeText } from '../../tactic/format';
 import { Dropdown } from '../Dropdown';
 import { useGameButton } from '../GameButton';
 import { KindWord } from '../KindWord';
@@ -30,15 +31,7 @@ const number = (value: number) => value.toLocaleString('ko-KR');
  * 시즌. Not drawn while loading, for an unknown boss, or with nothing to show; a load error is the
  * panel with 다시 불러오기 (rules §12).
  */
-export function BossRewards({
-  boss,
-  rows,
-  now,
-}: {
-  boss: Boss;
-  rows: readonly RaidRow[];
-  now: Date;
-}) {
+export function BossRewards({ boss, rows }: { boss: Boss; rows: readonly RaidRow[] }) {
   const [rewards, setRewards] = useState<Rewards | 'failed' | null>(null);
   const [reloads, setReloads] = useState(0);
   const [retrying, setRetrying] = useState(false);
@@ -114,7 +107,7 @@ export function BossRewards({
       {rewards.rankRewards.length > 0 && (
         <RankRewards boss={boss} rewards={rewards} open={openKinds(ordered)} />
       )}
-      {hasScores && <ScoreRewards rows={ordered} tiersOf={tiersOf} now={now} />}
+      {hasScores && <ScoreRewards rows={ordered} tiersOf={tiersOf} />}
     </section>
   );
 }
@@ -330,11 +323,9 @@ function GradePicture({ url }: { url: string | null | undefined }) {
 function ScoreRewards({
   rows,
   tiersOf,
-  now,
 }: {
   rows: readonly RaidRow[];
   tiersOf: Map<number, Rewards['scoreRewards'][number]['tiers']>;
-  now: Date;
 }) {
   // The season on now, else the newest one with tiers (88.8, AI pick for "newest").
   const first =
@@ -345,7 +336,7 @@ function ScoreRewards({
   const row = rows.find((each) => each.season.id === picked);
   const name = (each: RaidRow) =>
     `${CONTENT_LABELS[each.season.content]}${each.display ? ` 시즌 ${each.display}` : ''}`;
-  const dates = (each: RaidRow) => spanText(each.startsAt, each.endsAt, now, true);
+  const dates = (each: RaidRow) => dateRangeText(each.startsAt, each.endsAt);
   const tiers = (row && tiersOf.get(row.season.id)) ?? [];
   const shown = all ? tiers : tiers.slice(0, FIRST_TIERS);
   return (
