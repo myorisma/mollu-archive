@@ -480,7 +480,7 @@ function FrameNav({
 }
 
 /**
- * 소식 and 제안/문의 (design sheet 51, 66.1): quiet 36px items under the menu list, for guests too.
+ * 소식 and 제안/문의 (design sheet 51, 66.1): items under the menu list, for guests too.
  * 제안/문의 takes the page it is pressed on to the form as "보낸 곳" (66.2), but not from the form
  * itself.
  */

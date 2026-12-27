@@ -1489,6 +1489,10 @@ test('소식 stands over 제안/문의, marked on /news with a hash too, and kee
   await expect(news).toHaveAttribute('aria-current', 'page');
   await expect(inquiry).not.toHaveAttribute('aria-current');
   await expectAbove(news, inquiry);
+  // The menu rows' look: 44px, --ink (design, PR 583).
+  for (const row of [news, inquiry])
+    expect(await row.evaluate((element) => element.getBoundingClientRect().height)).toBe(44);
+  await expect(inquiry).toHaveCSS('color', await systemColor(page, 'var(--ink)'));
 
   // The rail: the icon above 제안/문의, its name beside it on hover and on focus.
   await sideOf(page).getByRole('button', { name: '사이드 메뉴 접기' }).click();
