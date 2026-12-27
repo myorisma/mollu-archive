@@ -32,7 +32,7 @@ export function useEventVideo() {
   // it open, so the new player takes the focus here.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each move to another plate
   useEffect(() => {
-    if (video.open) video.frame.current?.focus();
+    if (video.open) video.frame.current?.focus({ preventScroll: true });
   }, [current]);
   return {
     video,
