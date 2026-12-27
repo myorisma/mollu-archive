@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
+import { expectDatesOneLine } from './dates';
 
 // 내 정보's 패스키 추가 dialog (direction.md 5.10b) against the real JAR, in Chromium and WebKit
 // (playwright.config.ts): WebAuthn has to start inside the press on 등록, which each engine checks
@@ -135,3 +136,41 @@ test('registers a real passkey with the server, from the screen', async ({
   await expect(page.locator('.toast', { hasText: '패스키를 등록했습니다.' })).toBeVisible();
   await expect(page.locator('.passkey-label')).toHaveText('패스키 1');
 });
+
+// A year on every date (direction.md 102): the passkey row's days at 320, 390 and 1280, each day
+// with its word whole (a narrow row breaks only after "·"), with no sideways scroll.
+for (const width of [320, 390, 1280]) {
+  test(`102 at ${width}: the passkey row writes its days with the year, each day whole`, async ({
+    page,
+  }) => {
+    await page.route('**/api/v1/me/passkeys', (route) =>
+      route.fulfill({
+        json: [
+          {
+            id: 'CQ',
+            label: '가짜 노트북 패스키 이름',
+            createdAt: '2026-12-14T03:00:00Z',
+            lastUsedAt: '2027-01-05T03:00:00Z',
+          },
+        ],
+      }),
+    );
+    await page.setViewportSize({ width, height: 900 });
+    await signUp(page, MEMBER_SUBJECT, '패스키회원');
+    await page.goto('/me');
+    const dates = page.locator('.passkey-date');
+    await expect(dates).toHaveText(['2026.12.14 등록 · 2027.01.05 사용']);
+    await page.evaluate(() => document.fonts.ready);
+    expect(await expectDatesOneLine(dates.locator('.nowrap'), `passkey ${width}`)).toEqual([
+      '2026.12.14 등록',
+      '2027.01.05 사용',
+    ]);
+    // scrollWidth hides up to the scrollbar's width in Chromium: scroll and read where it went.
+    expect(
+      await page.evaluate(() => {
+        window.scrollTo(9999, 0);
+        return window.scrollX;
+      }),
+    ).toBe(0);
+  });
+}

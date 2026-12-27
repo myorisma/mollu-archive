@@ -508,7 +508,7 @@ function useNameFit(heading: RefObject<HTMLHeadingElement | null>, full: string)
   }, [heading, full]);
 }
 
-/** The 예정 line under the name (68.21): "출시 예정 {M월 D일}", then what it means. */
+/** The 예정 line under the name (68.21): "출시 예정 {2027.01.14}", then what it means. */
 function SoonLine({ releasedOn }: { releasedOn: string | null | undefined }) {
   const day = soonDate(releasedOn);
   return (

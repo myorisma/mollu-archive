@@ -68,10 +68,10 @@ export function fullName(student: Pick<StudentDetail, 'name' | 'familyName'>): s
   return `${family} ${student.name}`;
 }
 
-/** The 예정 line's day (68.21): "1월 14일" of a stored release day (no year), else null. */
+/** The 예정 line's day (68.21, direction.md 102): "2027.01.14" of a stored release day, else null. */
 export function soonDate(releasedOn: string | null | undefined): string | null {
-  const day = releasedOn?.match(/^\d{4}-(\d{2})-(\d{2})$/);
-  return day ? `${Number(day[1])}월 ${Number(day[2])}일` : null;
+  const day = releasedOn?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return day ? `${day[1]}.${day[2]}.${day[3]}` : null;
 }
 
 /** The club to show: none for a missing name or the data's "없음". */

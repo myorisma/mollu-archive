@@ -52,7 +52,7 @@ import { SubmitButton } from '../components/SubmitButton';
 import { ServerTag } from '../components/Tag';
 import { rewardLabel } from '../coupons';
 import { errorMessage } from '../errorMessages';
-import { eventName, shortDay, studentName } from '../forecast';
+import { eventName, studentName } from '../forecast';
 import { KIND_LABELS, TERRAIN_LABELS } from '../labels';
 import {
   COUPON_REASON_MESSAGES,
@@ -64,6 +64,7 @@ import {
   scheduleErrors,
   timeText,
 } from '../scheduleText';
+import { dateText } from '../tactic/format';
 import { useArrivalFocus } from '../useArrivalFocus';
 
 /** A refusal or a failure to show: the sentence, and the refused fields of a 400. */
@@ -668,7 +669,7 @@ export function anchorOptions(
     );
   }
   for (const item of items) {
-    const when = item.startsAt ? `한국 ${shortDay(item.startsAt)}` : '한국 날짜 없음';
+    const when = item.startsAt ? `한국 ${dateText(item.startsAt)}` : '한국 날짜 없음';
     const event = item.event;
     if (item.kind === 'event' && event?.eventId != null && event.runType !== 'permanent') {
       const id = event.runType === 'rerun' ? 10000 + event.eventId : event.eventId;
@@ -679,7 +680,7 @@ export function anchorOptions(
     if (item.kind === 'pickup' && item.students.length > 0 && !item.startsBy)
       pickup(item.students, when);
     for (const nested of item.pickups) {
-      if (nested.students.length > 0) pickup(nested.students, `한국 ${shortDay(nested.startsAt)}`);
+      if (nested.students.length > 0) pickup(nested.students, `한국 ${dateText(nested.startsAt)}`);
     }
   }
   return options;

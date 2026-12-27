@@ -275,7 +275,7 @@ describe('보낸 문의', () => {
     expect(document.querySelectorAll('.inquiry-row')).toHaveLength(20);
     const row = document.querySelector('.inquiry-row') as HTMLElement;
     expect(row.querySelector('.inquiry-row-line')?.textContent).toBe('첫 줄입니다');
-    expect(row.querySelector('.inquiry-row-date')?.textContent).toBe('12월 19일');
+    expect(row.querySelector('.inquiry-row-date')?.textContent).toBe('2026.12.19');
     expect(row.querySelector('.inquiry-row-body')?.textContent).toBe('첫 줄입니다\n둘째 줄');
 
     fireEvent.click(screen.getByRole('button', { name: '더 보기' }));

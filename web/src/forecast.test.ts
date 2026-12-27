@@ -17,7 +17,6 @@ import {
   placeMarks,
   raidCard,
   rimOf,
-  seoulYear,
   shortName,
   splitEventName,
   statusLine,
@@ -48,10 +47,6 @@ describe('dayLabel', () => {
   it('reads a date as a Korean day', () => {
     expect(dayLabel('2026-11-30', 2026)).toBe('11월 30일');
     expect(dayLabel('2026-11-30', 2027)).toBe('2026년 11월 30일');
-  });
-
-  it('knows the year in Korea', () => {
-    expect(seoulYear(new Date('2026-12-31T15:30:00Z'))).toBe(2027);
   });
 });
 

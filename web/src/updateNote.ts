@@ -1,5 +1,5 @@
 import type { ArmorType, Home, ScheduleEntry, ScheduleKind } from './api';
-import { dayLabel, kindTone, seoulYear } from './forecast';
+import { kindTone } from './forecast';
 import {
   ARMOR_TYPE_LABELS,
   CAMPAIGN_AREA_LABELS,
@@ -9,6 +9,7 @@ import {
   TERRAIN_LABELS,
 } from './labels';
 import { mainStoryLabel } from './scheduleText';
+import { dateText } from './tactic/format';
 
 // 업데이트 소식's Korean notice opened into its items (direction.md 71.6; home update news plan
 // 5.1): the 점검 window, then the items grouped under their start, each row in the 미래시 kind
@@ -43,7 +44,7 @@ export type NoteRow = {
   tone: string;
   /** 신규, 복각 or 상시, where the entry has a run. */
   run: string | null;
-  /** "~ M월 D일" (the year when not this one), or null without an end. */
+  /** "~ 12.29", the year when it is not the start's ("~ 2027.01.05"), or null without an end. */
   until: string | null;
   /** The name line; null for a pickup, whose students are its face chips. */
   name: string | null;
@@ -56,7 +57,7 @@ export type NoteRow = {
 export type NoteGroup = { key: string; heading: string; rows: NoteRow[] };
 
 export type NoteBody = {
-  /** Each 점검 window, "12월 22일 11:00 ~ 15:00", in start order; empty when the notice has none. */
+  /** Each 점검 window, "2026.12.22 11:00 ~ 15:00", in start order; empty when the notice has none. */
   maintenance: string[];
   groups: NoteGroup[];
 };
@@ -73,17 +74,19 @@ function clock(time: string): string {
   return CLOCK.format(new Date(time));
 }
 
-function sameDay(a: string, b: string, year: number): boolean {
-  return dayLabel(a, year) === dayLabel(b, year);
+/** [end]'s day as a period end after [start] (direction.md 102): its year only when it differs. */
+function endDay(start: string, end: string): string {
+  return dateText(end, dateText(start).slice(0, 4) !== dateText(end).slice(0, 4));
 }
 
-/** The 점검 window: "M월 D일 HH:MM ~ HH:MM", the end's day too when it is another day. */
-function maintenanceText(entry: ScheduleEntry, year: number): string {
-  const start = `${dayLabel(entry.startsAt, year)} ${clock(entry.startsAt)}`;
+/** The 점검 window: "2026.12.22 HH:MM ~ HH:MM", the end's day too when it is another day. */
+function maintenanceText(entry: ScheduleEntry): string {
+  const start = `${dateText(entry.startsAt)} ${clock(entry.startsAt)}`;
   if (!entry.endsAt) return start;
-  const end = sameDay(entry.startsAt, entry.endsAt, year)
-    ? clock(entry.endsAt)
-    : `${dayLabel(entry.endsAt, year)} ${clock(entry.endsAt)}`;
+  const end =
+    dateText(entry.startsAt) === dateText(entry.endsAt)
+      ? clock(entry.endsAt)
+      : `${endDay(entry.startsAt, entry.endsAt)} ${clock(entry.endsAt)}`;
   return `${start} ~ ${end}`;
 }
 
@@ -92,7 +95,7 @@ function armour(types: readonly ArmorType[]): string[] {
   return types.map((type) => ARMOR_TYPE_LABELS[type]);
 }
 
-function row(entry: ScheduleEntry, item: UpdateNewsItem, index: number, year: number): NoteRow {
+function row(entry: ScheduleEntry, item: UpdateNewsItem, index: number): NoteRow {
   const { names } = item;
   const base = {
     key: `${index}`,
@@ -100,7 +103,7 @@ function row(entry: ScheduleEntry, item: UpdateNewsItem, index: number, year: nu
     word: KIND_LABELS[entry.kind],
     tone: kindTone(entry.kind),
     run: null as string | null,
-    until: entry.endsAt ? `~ ${dayLabel(entry.endsAt, year)}` : null,
+    until: entry.endsAt ? `~ ${endDay(entry.startsAt, entry.endsAt)}` : null,
     name: null as string | null,
     sub: null as string | null,
     students: [] as NoteRow['students'],
@@ -177,12 +180,11 @@ function row(entry: ScheduleEntry, item: UpdateNewsItem, index: number, year: nu
 }
 
 /**
- * The open body of [item] (71.6): the 점검 line, then one group per start, earliest first: "M월 D일
- * 점검 후부터" for items that start when the maintenance ends, else "M월 D일 HH:MM부터"; rows in
+ * The open body of [item] (71.6): the 점검 line, then one group per start, earliest first:
+ * "2026.12.22 점검 후부터" for items that start when the maintenance ends, else "2026.12.22 HH:MM부터"; rows in
  * [KIND_ORDER], the notice's order within a kind.
  */
-export function noteBody(item: UpdateNewsItem, now: Date): NoteBody {
-  const year = seoulYear(now);
+export function noteBody(item: UpdateNewsItem): NoteBody {
   const groups = new Map<
     string,
     { at: number; after: boolean; heading: string; rows: NoteRow[] }
@@ -197,19 +199,17 @@ export function noteBody(item: UpdateNewsItem, now: Date): NoteBody {
         at: new Date(entry.startsAt).getTime(),
         after,
         heading: after
-          ? `${dayLabel(entry.startsAt, year)} 점검 후부터`
-          : `${dayLabel(entry.startsAt, year)} ${clock(entry.startsAt)}부터`,
+          ? `${dateText(entry.startsAt)} 점검 후부터`
+          : `${dateText(entry.startsAt)} ${clock(entry.startsAt)}부터`,
         rows: [],
       };
       groups.set(key, group);
     }
-    group.rows.push(row(entry, item, index, year));
+    group.rows.push(row(entry, item, index));
   });
   return {
     // Every 점검 is drawn, as "{n}개" counts each.
-    maintenance: item.entries
-      .filter((entry) => entry.kind === 'maintenance')
-      .map((entry) => maintenanceText(entry, year)),
+    maintenance: item.entries.filter((entry) => entry.kind === 'maintenance').map(maintenanceText),
     groups: [...groups.entries()]
       // At the same instant, the group that starts after the 점검 goes first.
       .sort(([, a], [, b]) => a.at - b.at || Number(b.after) - Number(a.after))

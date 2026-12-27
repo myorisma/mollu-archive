@@ -304,7 +304,7 @@ for (const theme of ['light', 'dark'] as const) {
       await serve(page);
       await page.setViewportSize({ width, height: 900 });
       for (const [each, words] of [
-        [SOON[0], '출시 예정 1월 14일'],
+        [SOON[0], '출시 예정 2027.01.14'],
         [SOON[1], '출시 예정'],
       ] as const) {
         await page.goto(`/students/${each.id}`);

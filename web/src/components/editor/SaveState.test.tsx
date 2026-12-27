@@ -71,14 +71,12 @@ describe('SaveState', () => {
 
   it('gives an older save its date, and another year its year (Seoul days)', () => {
     holdNow();
-    expect(show({ savedAt: '2026-12-03T10:33:00Z' }).lines).toEqual(['저장됨 12월 3일 19:33']);
+    expect(show({ savedAt: '2026-12-03T10:33:00Z' }).lines).toEqual(['저장됨 2026.12.03 19:33']);
     cleanup();
-    expect(show({ savedAt: '2025-12-03T10:33:00Z' }).lines).toEqual([
-      '저장됨 2025년 12월 3일 19:33',
-    ]);
+    expect(show({ savedAt: '2025-12-03T10:33:00Z' }).lines).toEqual(['저장됨 2025.12.03 19:33']);
     cleanup();
     // 2026-12-06 23:59 in Seoul is yesterday, though it is the same day in UTC.
-    expect(show({ savedAt: '2026-12-06T14:59:00Z' }).lines).toEqual(['저장됨 12월 6일 23:59']);
+    expect(show({ savedAt: '2026-12-06T14:59:00Z' }).lines).toEqual(['저장됨 2026.12.06 23:59']);
   });
 
   it('shows no line without a save time', () => {

@@ -1481,7 +1481,7 @@ describe('EditorPage with the automatic draft', () => {
       .map((each) => each.textContent)
       .filter((text) => text !== '');
   /** The quiet line of the saved content, saved 2026-11-27 14:07 in Seoul (direction.md 5.8). */
-  const OPENED_LINE = expect.stringMatching(/^저장됨 .*11월 27일 14:07$/);
+  const OPENED_LINE = expect.stringMatching(/^저장됨 .*2026\.11\.27 14:07$/);
   const DRAFT_AT = '2026-11-28T05:05:00Z';
   const DRAFTED = {
     draft: draftOf({ ...editResponse(EXAMPLE).tactic, title: '초안 제목' }) as never,
@@ -1563,7 +1563,7 @@ describe('EditorPage with the automatic draft', () => {
       (each) => each.textContent,
     );
   const OFFER =
-    /^11월 28일 14:05에 저장하지 않은 편집 내용이 있습니다\. 아래는 저장된 내용입니다\. 이어서 편집할지 버릴지 선택하면 편집할 수 있습니다\.$/;
+    /^2026년 11월 28일 14:05에 저장하지 않은 편집 내용이 있습니다\. 아래는 저장된 내용입니다\. 이어서 편집할지 버릴지 선택하면 편집할 수 있습니다\.$/;
   const HINT =
     '먼저 이어서 편집 또는 버리기를 선택해 주세요. 저장된 내용은 미리보기로 볼 수 있습니다.';
   /** Lets the answers that are ready reach the screen, whether the clock is held or not. */
@@ -1731,7 +1731,7 @@ describe('EditorPage with the automatic draft', () => {
     expect(titleBox().hasAttribute('inert')).toBe(false);
     expect(document.querySelector('.editor-lock.is-locked')).toBeNull();
     expect(noticeText()).toBe(
-      '임시저장본(11월 28일 14:05)을 이어서 편집하고 있습니다. 택틱 페이지에는 저장해야 보입니다.',
+      '임시저장본(2026년 11월 28일 14:05)을 이어서 편집하고 있습니다. 택틱 페이지에는 저장해야 보입니다.',
     );
     expect(noticeButtons()).toEqual(['저장된 내용 보기', '버리기']);
     expect(lines()[0]).toBe('저장하지 않은 편집 내용이 있습니다');
@@ -1868,7 +1868,7 @@ describe('EditorPage with the automatic draft', () => {
     const store = serveStore({ draft: { v: 9 } as never, draftSavedAt: DRAFT_AT });
     await openEditor();
     expect(noticeText()).toBe(
-      '임시저장본(11월 28일 14:05)을 열 수 없습니다. 아래는 저장된 내용입니다. 새로 고쳐도 열리지 않으면 임시저장본을 버려야 편집할 수 있습니다.',
+      '임시저장본(2026년 11월 28일 14:05)을 열 수 없습니다. 아래는 저장된 내용입니다. 새로 고쳐도 열리지 않으면 임시저장본을 버려야 편집할 수 있습니다.',
     );
     expect(noticeButtons()).toEqual(['버리기']);
     expect(document.activeElement).toBe(notice());
@@ -1894,7 +1894,7 @@ describe('EditorPage with the automatic draft', () => {
     expect(titleBox().value).toBe('초안 제목');
     expect(titleBox().hasAttribute('inert')).toBe(false);
     expect(noticeText()).toBe(
-      '임시저장본(11월 28일 14:05)을 이어서 편집하고 있습니다. 저장된 편성은 아직 비어 있습니다. 택틱 페이지에는 저장해야 보입니다.',
+      '임시저장본(2026년 11월 28일 14:05)을 이어서 편집하고 있습니다. 저장된 편성은 아직 비어 있습니다. 택틱 페이지에는 저장해야 보입니다.',
     );
     expect(noticeButtons()).toEqual(['버리기']);
     holdClock();
@@ -1998,7 +1998,9 @@ describe('EditorPage with the automatic draft', () => {
       // Kept: the panel goes and the notice says again what is on the screen.
       await press('내 편집 내용 남기기');
       expect(document.querySelector('.conflict-panel')).toBeNull();
-      expect(noticeText()).toMatch(/^임시저장본\(11월 28일 14:05\)을 이어서 편집하고 있습니다\./);
+      expect(noticeText()).toMatch(
+        /^임시저장본\(2026년 11월 28일 14:05\)을 이어서 편집하고 있습니다\./,
+      );
     },
   );
 

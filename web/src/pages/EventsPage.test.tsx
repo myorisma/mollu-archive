@@ -299,7 +299,7 @@ describe('the event page (90.2, 90.3)', () => {
     expect(h1.nextElementSibling?.textContent).toBe('beta');
     expect(document.title).toBe('가짜 축제 ~첫눈의 약속~ · 몰루 아카이브');
     const runs = [...main.querySelectorAll('.ev-runs li')].map((li) => li.textContent);
-    expect(runs).toEqual(['2024년 3월 5일 ~ 3월 19일', '복각2026년 12월 3일 ~ 12월 17일']);
+    expect(runs).toEqual(['2024.03.05 ~ 03.19', '복각2026.12.03 ~ 12.17']);
 
     // One h2 per block (90.8): no pickups, so no 픽업 학생; 스테이지 keeps its h2 with one line.
     expect(
@@ -491,8 +491,8 @@ describe('the event page (90.2, 90.3)', () => {
     expect(region.closest('.ev-head')).toBeTruthy();
     const runs = [...region.querySelectorAll('.ev-pickup-run')];
     expect(runs.map((run) => run.querySelector('.ev-pickup-line')?.textContent)).toEqual([
-      '2024년 3월 5일 ~ 3월 19일',
-      '복각2026년 12월 3일 ~ 12월 17일',
+      '2024.03.05 ~ 03.19',
+      '복각2026.12.03 ~ 12.17',
       '예상일본 서버 기준',
     ]);
     expect(runs.map((run) => run.querySelectorAll('.portrait-name').length)).toEqual([1, 2, 1]);

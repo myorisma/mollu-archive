@@ -9,7 +9,7 @@ import {
 } from '../api';
 import { Announcer } from '../components/Announcer';
 import { errorMessage } from '../errorMessages';
-import { monthDayText } from '../tactic/format';
+import { dateText } from '../tactic/format';
 import { useArrivalFocus } from '../useArrivalFocus';
 
 type Loaded<T> =
@@ -203,8 +203,8 @@ function SuspendedSection() {
                   </p>
                   <p className="suspended-meta">
                     {member.reason
-                      ? `${monthDayText(member.suspendedAt)} 정지 · ${member.reason}`
-                      : `${monthDayText(member.suspendedAt)} 정지`}
+                      ? `${dateText(member.suspendedAt)} 정지 · ${member.reason}`
+                      : `${dateText(member.suspendedAt)} 정지`}
                   </p>
                 </div>
                 <button

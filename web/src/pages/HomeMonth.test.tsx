@@ -283,12 +283,12 @@ describe('the home 이번 달 생일 and 업데이트 소식 (direction.md 62.4,
     expect(body(notes[1]).hidden).toBe(true);
 
     expect(notes[0].querySelector('.home-note-maint')?.textContent).toBe(
-      '점검12월 22일 11:00 ~ 15:00',
+      '점검2026.12.22 11:00 ~ 15:00',
     );
     const groups = [...notes[0].querySelectorAll('.home-note-group')];
     expect(groups.map((group) => group.querySelector('h5')?.textContent)).toEqual([
-      '12월 22일 점검 후부터',
-      '12월 29일 11:00부터',
+      '2026.12.22 점검 후부터',
+      '2026.12.29 11:00부터',
     ]);
     const rows = (group: Element) =>
       [...group.querySelectorAll('.home-note-row')].map((row) =>
@@ -302,15 +302,15 @@ describe('the home 이번 달 생일 and 업데이트 소식 (direction.md 62.4,
       );
     // The 미래시 kind order, not the order the admin typed them.
     expect(rows(groups[0])).toEqual([
-      '이벤트|복각|~ 2027년 1월 5일|가짜 여름 이벤트',
+      '이벤트|복각|~ 2027.01.05|가짜 여름 이벤트',
       '메인 스토리|2부 Vol.2 가짜 편 1장 후반|「가짜 부제」',
-      '종합전술시험|~ 12월 29일|사격 시험|야외 · 특수',
-      '픽업|신규|~ 2027년 1월 5일|가짜학생가',
-      '픽업|복각|~ 2027년 1월 5일|가짜학생나|가짜학생다',
+      '종합전술시험|~ 12.29|사격 시험|야외 · 특수',
+      '픽업|신규|~ 2027.01.05|가짜학생가',
+      '픽업|복각|~ 2027.01.05|가짜학생나|가짜학생다',
     ]);
     expect(rows(groups[1])).toEqual([
       '이벤트|상시|가짜 상시 이벤트',
-      '대결전|~ 2027년 1월 5일|가짜보스|시가지 · 경장 · 탄력',
+      '대결전|~ 2027.01.05|가짜보스|시가지 · 경장 · 탄력',
     ]);
     // The kind is plain text (71.6); the only tag in a row is the run, soft s, no glyph: 신규 good,
     // 복각 archive, 상시 muted (direction.md 79.3).

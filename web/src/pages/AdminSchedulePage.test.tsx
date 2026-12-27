@@ -1035,8 +1035,8 @@ describe('the 전술 대회 anchor pick', () => {
     expect(options.map((option) => [option.label, option.anchor])).toEqual([
       ['기준 없음', undefined],
       ['픽업 · 시로코 · 이 초안 2026년 10월 1일 (목) 11:00', { pickupStudents: [10001] }],
-      ['이벤트 · 시험이벤트 · 복각 · 한국 12/20', { eventId: 10844 }],
-      ['픽업 · 학생나 · 한국 12/20', { pickupStudents: [10002] }],
+      ['이벤트 · 시험이벤트 · 복각 · 한국 2026.12.20', { eventId: 10844 }],
+      ['픽업 · 학생나 · 한국 2026.12.20', { pickupStudents: [10002] }],
     ]);
   });
 

@@ -21,8 +21,6 @@ function notice(entries: Entry[]): UpdateNewsItem {
   };
 }
 
-const NOW = new Date('2026-12-16T03:00:00Z');
-
 describe('noteBody (direction.md 71.6)', () => {
   it('draws every 점검 window, as the count counts each', () => {
     const body = noteBody(
@@ -38,11 +36,10 @@ describe('noteBody (direction.md 71.6)', () => {
           endsAt: '2026-12-30T01:00+09:00',
         },
       ]),
-      NOW,
     );
     expect(body.maintenance).toEqual([
-      '12월 22일 11:00 ~ 15:00',
-      '12월 29일 11:00 ~ 12월 30일 01:00',
+      '2026.12.22 11:00 ~ 15:00',
+      '2026.12.29 11:00 ~ 12.30 01:00',
     ]);
   });
 
@@ -53,11 +50,10 @@ describe('noteBody (direction.md 71.6)', () => {
         { kind: 'other', startsAt: at, label: '시각으로 여는 항목' },
         { kind: 'other', startsAt: at, afterMaintenance: true, label: '점검 뒤 항목' },
       ]),
-      NOW,
     );
     expect(body.groups.map((group) => group.heading)).toEqual([
-      '12월 22일 점검 후부터',
-      '12월 22일 15:00부터',
+      '2026.12.22 점검 후부터',
+      '2026.12.22 15:00부터',
     ]);
   });
 
@@ -68,7 +64,6 @@ describe('noteBody (direction.md 71.6)', () => {
         { kind: 'event', startsAt: start, eventId: 801, runType: 'first' },
         { kind: 'pickup', startsAt: start, studentIds: [1], runType: 'first' },
       ]),
-      NOW,
     );
     expect(body.groups[0].rows.map((row) => [row.word, row.run])).toEqual([
       ['이벤트', null],
@@ -89,7 +84,6 @@ describe('noteBody (direction.md 71.6)', () => {
         },
         { kind: 'pickup', startsAt: start, studentIds: [1], runType: 'rerun' },
       ]),
-      NOW,
     );
     expect(
       body.groups[0].rows.map((row) => [
@@ -118,7 +112,6 @@ describe('noteBody (direction.md 71.6)', () => {
         },
         { kind: 'event', startsAt: start, eventId: 801, runType: 'first' },
       ]),
-      NOW,
     );
     expect(body.groups[0].rows.map((row) => [row.word, row.name, row.sub])).toEqual([
       ['이벤트', '가짜 이벤트', null],

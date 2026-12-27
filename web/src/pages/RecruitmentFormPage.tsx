@@ -670,7 +670,7 @@ function lineText(line: PeriodLine) {
 /** Help text 1 (72.5): the 청휘석 from 2026-11-10. */
 const GEMS_HELP = {
   lines: [
-    '11월 10일부터 마일리지 70, 130, 150, 170, 270, 330, 350, 370에서 10회 모집 티켓을 받아요.',
+    '2026년 11월 10일부터 마일리지 70, 130, 150, 170, 270, 330, 350, 370에서 10회 모집 티켓을 받아요.',
     '받은 티켓은 바로 다음 10회 모집에 쓴 것으로 계산해요.',
     '뒤에 10회가 안 남은 티켓은 다음 기간으로 넘기거나 남은 티켓으로 보여 줘요.',
     '이 기간 합계 기준으로 계산해서 배너 순서는 묻지 않아요. 값은 직접 고칠 수 있어요.',
@@ -1034,7 +1034,7 @@ const NEW_HELP = {
 /** Help text 2 (72.5): the rule before 2026-11-10, its example with the banner's pickup. */
 const oldRule = (name: string) => ({
   lines: [
-    '11월 10일 전 배너는 스택이 없었어요.',
+    '2026년 11월 10일 전 배너는 스택이 없었어요.',
     '모집 1회마다 모집 포인트 1점이 쌓이고, 200점을 모으면 픽업 학생 한 명과 바꿀 수 있었어요.',
   ],
   example: `예: 200회 모집 → 포인트 200점 → ${name} 교환`,
@@ -1504,7 +1504,7 @@ function StackPart({
     >
       {stack === 'none' && <p className="hint">스택이 없는 배너라 스택을 적지 않아요.</p>}
       {stack === 'endOnly' && (
-        <p className="hint">11월 10일에 스택이 생긴 배너라 시작 스택은 적지 않아요.</p>
+        <p className="hint">2026년 11월 10일에 스택이 생긴 배너라 시작 스택은 적지 않아요.</p>
       )}
       {(stack === 'full' || stack === 'endOnly') && (
         <div className="rr-fields">

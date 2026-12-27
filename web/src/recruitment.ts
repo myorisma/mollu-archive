@@ -364,7 +364,7 @@ const MANUAL_REASONS: Record<ManualReason, string> = {
   ownChoice: '직접 고른 천장 결과예요.',
   noStartStack: '시작 스택을 적지 않아 계산할 수 없어요.',
   noEndStack: '끝 스택을 적지 않아 계산할 수 없어요.',
-  straddlesRule: '11월 10일에 스택이 생긴 배너예요.',
+  straddlesRule: '2026년 11월 10일에 스택이 생긴 배너예요.',
   noScope: '스택이 없는 배너예요.',
   twoPickups: '픽업 학생이 둘인 배너예요.',
   studentsUnnamed: '학생을 적지 않아 반천장 실패만 적을 수 있어요.',

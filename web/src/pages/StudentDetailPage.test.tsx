@@ -198,7 +198,7 @@ describe('header (68.6, 68.21)', () => {
     });
     await open('/students/7');
     expect(spoken(heading())).toBe('안다, 한정');
-    expect(document.querySelector('.sd-soon b')?.textContent).toBe('출시 예정 1월 14일');
+    expect(document.querySelector('.sd-soon b')?.textContent).toBe('출시 예정 2027.01.14');
     expect(screen.queryByRole('button', { name: '내 학생 값' })).toBeNull();
   });
 

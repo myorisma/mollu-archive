@@ -156,7 +156,7 @@ for (const theme of THEMES) {
     ]);
     const pickups = main.getByRole('region', { name: '픽업 학생' });
     await expect(pickups.locator('.ev-pickup-line')).toHaveText([
-      '2024년 3월 5일 ~ 3월 19일',
+      '2024.03.05 ~ 03.19',
       '예상일본 서버 기준',
     ]);
     await expect(main.locator('.ev-bonus')).toHaveText([
