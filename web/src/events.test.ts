@@ -191,7 +191,7 @@ describe('eventCards (90.1)', () => {
 describe('the words', () => {
   it('writes the periods of the event page (90.2)', () => {
     expect(fullPeriodLabel(span('2024-03-05T02:00:00Z', '2024-03-19T02:00:00Z'))).toBe(
-      '2024년 3월 5일 ~ 3월 19일',
+      '2024.03.05 ~ 03.19',
     );
   });
 

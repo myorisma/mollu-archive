@@ -192,7 +192,7 @@ function HomeBody({
           <div className="home-stack">
             {home && <HomeMainStory story={home.mainStory} now={now} />}
             <HomeNews />
-            {home && <HomeUpdates news={home.updateNews} now={now} />}
+            {home && <HomeUpdates news={home.updateNews} />}
           </div>
         </div>
         <div className="home-bottom-row" aria-busy={homeLoading || undefined}>

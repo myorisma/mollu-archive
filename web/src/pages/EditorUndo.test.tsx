@@ -400,7 +400,7 @@ describe('실행 취소 and 다시 실행', () => {
     await openEditor();
     const state = () => document.querySelector('.editor-state') as HTMLElement;
     const saved = () => state().querySelector('.saved');
-    expect(saved()?.textContent).toMatch(/^저장됨 .*11월 27일 14:07$/);
+    expect(saved()?.textContent).toMatch(/^저장됨 .*2026\.11\.27 14:07$/);
     expect(saved()?.closest('[aria-live]')).toBeNull();
 
     chooseFirstCard();
@@ -409,7 +409,7 @@ describe('실행 취소 and 다시 실행', () => {
     expect(state().textContent).toContain('저장하지 않은 편집 내용이 있습니다');
 
     fireEvent.click(undoButton());
-    expect(saved()?.textContent).toMatch(/^저장됨 .*11월 27일 14:07$/);
+    expect(saved()?.textContent).toMatch(/^저장됨 .*2026\.11\.27 14:07$/);
     expect(state().querySelector('[aria-live]')?.textContent).toBe('');
   });
 

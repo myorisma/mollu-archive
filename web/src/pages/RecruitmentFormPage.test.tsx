@@ -521,6 +521,8 @@ describe('설정 and the old rule (72.6)', () => {
     await click(help);
     expect(help.getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByRole('note').textContent).toContain('200점을 모으면');
+    // A sentence writes the day with its year (direction.md 102).
+    expect(screen.getByRole('note').textContent).toContain('2026년 11월 10일 전 배너는');
     // The bubble ends with the guide (72.5), in a new tab so the typed record stays.
     const more = within(screen.getByRole('note')).getByRole('link', {
       name: '자세히 보기 (새 탭)',
@@ -893,6 +895,7 @@ describe('모집 횟수 from 2026-11-10: one total and the period’s 청휘석 
     ).toBeTruthy();
     const help = within(pullsPart()).getByRole('button', { name: '청휘석 도움말' });
     await click(help);
+    expect(screen.getByRole('note').textContent).toContain('2026년 11월 10일부터 마일리지 70,');
     expect(screen.getByRole('note').textContent).toContain(
       '받은 티켓은 바로 다음 10회 모집에 쓴 것으로 계산해요.',
     );

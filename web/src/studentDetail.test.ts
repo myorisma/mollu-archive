@@ -72,9 +72,9 @@ describe('header', () => {
     expect(fullName({ name: '사아 자차', familyName: '사아' })).toBe('사아 자차');
   });
 
-  it('writes the 예정 day as M월 D일, none without a stored day (68.21)', () => {
-    expect(soonDate('2027-01-14')).toBe('1월 14일');
-    expect(soonDate('2027-11-03')).toBe('11월 3일');
+  it('writes the 예정 day with its year, none without a stored day (68.21, 102)', () => {
+    expect(soonDate('2027-01-14')).toBe('2027.01.14');
+    expect(soonDate('2027-11-03')).toBe('2027.11.03');
     expect(soonDate(null)).toBeNull();
     expect(soonDate(undefined)).toBeNull();
   });

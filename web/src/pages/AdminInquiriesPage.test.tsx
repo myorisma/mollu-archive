@@ -94,7 +94,7 @@ describe('AdminInquiriesPage', () => {
     serve();
     await open();
     const head = section().querySelector('h2') as HTMLElement;
-    expect(head.textContent).toBe('콘텐츠 신고 보낸이 선생님 12.19 14:05');
+    expect(head.textContent).toBe('콘텐츠 신고 보낸이 선생님 2026.12.19 14:05');
     expect(section().querySelector('.inquiry-item-body')?.textContent).toBe(
       '그림이 이상합니다\n두 번째 줄',
     );

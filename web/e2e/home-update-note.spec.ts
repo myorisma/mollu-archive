@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { ForecastItem, Home } from '../src/api';
 import { item, sampleForecast } from '../src/testing/forecastFixtures';
+import { expectDatesOneLine } from './dates';
 import { applyDarkTheme } from './theme-attribute';
 
 // 업데이트 소식's Korean notice that opens into its items (direction.md 71.6; home update news plan
@@ -212,11 +213,27 @@ for (const theme of ['light', 'dark'] as const) {
         /2026\.12\.21\s*12\/22\(화\) 가짜 업데이트 상세 안내\s*\(새 탭\)\s*8개$/,
       );
       await expect(notes.nth(0).locator('.home-note-maint')).toHaveText(
-        '점검12월 22일 11:00 ~ 15:00',
+        '점검2026.12.22 11:00 ~ 15:00',
       );
       await expect(notes.nth(0).locator('.home-note-group h5')).toHaveText([
-        '12월 22일 점검 후부터',
-        '12월 29일 11:00부터',
+        '2026.12.22 점검 후부터',
+        '2026.12.29 11:00부터',
+      ]);
+      // Each end writes its year only when it is not its start's (direction.md 102), on one line.
+      expect(
+        await expectDatesOneLine(
+          notes.nth(0).locator('.home-note-maint b, .home-note-group h5, .home-note-until'),
+          `note dates ${width} ${theme}`,
+        ),
+      ).toEqual([
+        '2026.12.22 11:00 ~ 15:00',
+        '2026.12.22 점검 후부터',
+        '~ 2027.01.05',
+        '~ 12.29',
+        '~ 2027.01.05',
+        '~ 2027.01.05',
+        '2026.12.29 11:00부터',
+        '~ 2027.01.05',
       ]);
       await expect(notes.nth(0).locator('.home-note-face')).toHaveText(STUDENTS);
       // The plain notice and the Japanese ones stay 71.5 lines.
@@ -274,6 +291,33 @@ for (const theme of ['light', 'dark'] as const) {
       expect(measured.names).toEqual([]);
     });
   }
+}
+
+// A 점검 across the new year at 320 and 390 (direction.md 102, design 2026-12-27): each side, the
+// day with its time, is one piece; a narrow line breaks only after "~".
+for (const width of [320, 390]) {
+  test(`102 at ${width}: a 점검 line breaks only after "~"`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const data = home();
+    data.updateNews.kr[0].entries[0] = {
+      kind: 'maintenance',
+      startsAt: '2026-12-31T23:00+09:00',
+      endsAt: '2027-01-01T05:00+09:00',
+    };
+    await open(page, data);
+    await page
+      .getByRole('region', { name: /^한국\s?서버$/ })
+      .getByRole('button')
+      .first()
+      .click();
+    const maint = page.locator('.home-note-body:not([hidden]) .home-note-maint b');
+    await expect(maint).toHaveText('2026.12.31 23:00 ~ 2027.01.01 05:00');
+    expect(await expectDatesOneLine(maint.locator('.nowrap'), `maint ${width}`)).toEqual([
+      '2026.12.31 23:00',
+      '2027.01.01 05:00',
+    ]);
+    expect((await measure(page)).page).toBeLessThanOrEqual(0);
+  });
 }
 
 // A wrapped name is a defect: each name is one line, cut with "…" when it does not fit, and the

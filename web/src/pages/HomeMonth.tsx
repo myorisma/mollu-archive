@@ -78,7 +78,7 @@ function ServerName({ server }: { server: 'kr' | 'jp' }) {
  * A Korean notice with schedule items under its address also opens into them (71.6), closed at
  * first (user 2026-12-23: "드롭다운 기본으로 모두 닫아놔").
  */
-export function HomeUpdates({ news, now }: { news: Home['updateNews']; now: Date }) {
+export function HomeUpdates({ news }: { news: Home['updateNews'] }) {
   return (
     <HomePanel id="home-updates" title="업데이트 소식" className="home-updates">
       <div className="home-updates-cols">
@@ -109,7 +109,7 @@ export function HomeUpdates({ news, now }: { news: Home['updateNews']; now: Date
                   {notices.map((notice) =>
                     server.key === 'kr' && notice.entries.length > 0 ? (
                       <li key={notice.sourceUrl} className="home-note-line">
-                        <UpdateNote notice={notice} now={now} />
+                        <UpdateNote notice={notice} />
                       </li>
                     ) : (
                       <li key={notice.sourceUrl}>
@@ -145,10 +145,10 @@ export function HomeUpdates({ news, now }: { news: Home['updateNews']; now: Date
  * chevron (user 2026-12-23: "드롭다운 있는 메뉴도 폰트를 누르면 아웃링크로 보내"); open, the 점검
  * line and the items grouped under their start (design 79.3). Closed on load.
  */
-function UpdateNote({ notice, now }: { notice: UpdateNewsItem; now: Date }) {
+function UpdateNote({ notice }: { notice: UpdateNewsItem }) {
   const [open, setOpen] = useState(false);
   const bodyId = useId();
-  const body = noteBody(notice, now);
+  const body = noteBody(notice);
   return (
     <div className="home-note">
       <div className="home-note-head">
@@ -177,9 +177,18 @@ function UpdateNote({ notice, now }: { notice: UpdateNewsItem; now: Date }) {
       </div>
       <div id={bodyId} className="home-note-body" hidden={!open}>
         {body.maintenance.map((window) => (
-          <p key={window} className="home-note-maint">
+          <p key={`${window.start}~${window.end}`} className="home-note-maint">
             <span className="home-note-maint-k">점검</span>
-            <b>{window}</b>
+            {/* Each side one piece: a narrow line breaks only after "~" (direction.md 102). */}
+            <b>
+              <span className="nowrap">{window.start}</span>
+              {window.end && (
+                <>
+                  {' ~ '}
+                  <span className="nowrap">{window.end}</span>
+                </>
+              )}
+            </b>
           </p>
         ))}
         {body.groups.map((group) => (

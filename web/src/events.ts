@@ -10,7 +10,8 @@ import type {
   StageReward,
   Student,
 } from './api';
-import { dayLabel, seoulYear, studentName } from './forecast';
+import { studentName } from './forecast';
+import { dateRangeText, dateText } from './tactic/format';
 
 // 이벤트 스토리 (`/stories/events`, direction.md 90): the list's one card per event in 진행 중,
 // 예정 or 지난 이벤트, newest first by the run that put it there, the event page's run lines and
@@ -128,12 +129,10 @@ export function eventCards(
   return { now: section('now'), soon: section('soon'), past: section('past') };
 }
 
-/** "2024년 3월 5일 ~ 3월 19일" (90.2): the start always with its year. */
+/** "2024.03.05 ~ 03.19" (90.2, direction.md 102), or "2024.03.05부터" with no end. */
 export function fullPeriodLabel(period: EventPeriod): string {
-  // Year 0 is no year a date is in, so the start always writes its own.
-  const start = dayLabel(period.startsAt, 0);
-  if (!period.endsAt) return `${start}부터`;
-  return `${start} ~ ${dayLabel(period.endsAt, seoulYear(new Date(period.startsAt)))}`;
+  if (!period.endsAt) return `${dateText(period.startsAt)}부터`;
+  return dateRangeText(period.startsAt, period.endsAt);
 }
 
 /** "+20%" (90.3): `bonusBp / 100`, whole, or one decimal digit when it has one ("+12.5%"). */

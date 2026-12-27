@@ -140,7 +140,7 @@ export function LeaveGuard({
           저장하지 않은 편집 내용이 있습니다.{' '}
           {keptAt === null
             ? '임시저장하지 못한 편집 내용은 사라집니다.'
-            : `임시저장본(${clockText(keptAt)})은 남아, 다음에 열면 이어서 편집할 수 있습니다.`}{' '}
+            : `임시저장본(${clockText(keptAt, new Date(), true)})은 남아, 다음에 열면 이어서 편집할 수 있습니다.`}{' '}
           택틱 페이지에는 저장해야 보입니다.
         </p>
       </div>

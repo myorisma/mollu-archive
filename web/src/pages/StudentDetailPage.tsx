@@ -508,7 +508,7 @@ function useNameFit(heading: RefObject<HTMLHeadingElement | null>, full: string)
   }, [heading, full]);
 }
 
-/** The 예정 line under the name (68.21): "출시 예정 {M월 D일}", then what it means. */
+/** The 예정 line under the name (68.21): "출시 예정 {2027.01.14}", then what it means. */
 function SoonLine({ releasedOn }: { releasedOn: string | null | undefined }) {
   const day = soonDate(releasedOn);
   return (
@@ -517,9 +517,11 @@ function SoonLine({ releasedOn }: { releasedOn: string | null | undefined }) {
         <circle cx="9" cy="9" r="7" />
         <path d="M9 5v4.5l3 1.5" />
       </svg>
-      <b>출시 예정{day && ` ${day}`}</b>
-      <span className="visually-hidden">, </span>
-      <span title="한국 서버에 아직 없는 학생">한국 서버에 아직 없는 학생</span>
+      <span className="sd-soon-text">
+        <b>출시 예정{day && ` ${day}`}</b>
+        <span className="visually-hidden">, </span>
+        <span title="한국 서버에 아직 없는 학생">한국 서버에 아직 없는 학생</span>
+      </span>
     </p>
   );
 }

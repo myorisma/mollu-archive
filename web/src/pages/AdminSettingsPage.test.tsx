@@ -136,8 +136,8 @@ describe('AdminSettingsPage', () => {
     ]);
     // Korea's day: 2026-11-30T16:00Z is December 1 there.
     expect(rows().map((row) => row.querySelector('.suspended-meta')?.textContent)).toEqual([
-      '12.14 정지 · 스팸·도배',
-      '12.1 정지',
+      '2026.12.14 정지 · 스팸·도배',
+      '2026.12.01 정지',
     ]);
     expect(within(rows()[0]).getByRole('button', { name: '정지 풀기' })).toBeTruthy();
   });
