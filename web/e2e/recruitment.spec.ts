@@ -587,7 +587,9 @@ test('a saved record moves to another banner on 저장; another recorded banner 
       return [style.borderTopStyle, style.backgroundColor];
     });
     expect(look, `off row ${width}`).toEqual(['dashed', 'rgba(0, 0, 0, 0)']);
-    await off.click();
+    // Playwright will not click an aria-disabled control; Enter is the same press (63.5).
+    await off.getByRole('radio').focus();
+    await page.keyboard.press('Enter');
     const line = main.getByText('이미 기록한 배너예요. 그 기록에서 고쳐 주세요.');
     await expect(line).toBeVisible();
     await expect(off.getByRole('radio')).toHaveAttribute(
