@@ -405,6 +405,11 @@ enum class RecruitmentError(
 ) {
     BANNER_NOT_FOUND(HttpStatus.NOT_FOUND, "bannerNotFound", "No such banner, or it has not started."),
     RECORD_NOT_FOUND(HttpStatus.NOT_FOUND, "recordNotFound", "The member has no record of this banner."),
+    BANNER_RECORDED(
+        HttpStatus.CONFLICT,
+        "bannerRecorded",
+        "The member already has a record of the banner the record would move to.",
+    ),
     PERIOD_NOT_FOUND(HttpStatus.NOT_FOUND, "periodNotFound", "No such period, or it has not started."),
     NO_EXCHANGE(HttpStatus.BAD_REQUEST, "noExchange", "Only a period before 2026-11-10 11:00 KST has exchanges."),
     INVALID_EXCHANGE(

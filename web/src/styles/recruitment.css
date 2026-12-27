@@ -991,6 +991,22 @@
   white-space: nowrap;
 }
 
+/* Another recorded banner while a record is edited (63.5; rules §2): dashed and muted, no fill. */
+.rr-pick-row.is-off {
+  border-style: dashed;
+  border-color: var(--line-off);
+  background: none;
+}
+
+.rr-pick-row.is-off :is(.rr-pick-name, .rr-event-line, .rr-scope) {
+  color: var(--ink-muted);
+}
+
+/* The off row's reason, a status from the start: empty, it takes no grid gap. */
+.rr-refused:empty {
+  position: absolute;
+}
+
 .rr-more {
   margin: 0;
   text-align: center;
