@@ -530,15 +530,15 @@ for (const [width, least] of [
   }) => {
     await page.setViewportSize({ width, height: 1000 });
     await open(page, home(8, 'none'), tactical(true));
-    const story = page.getByRole('region', { name: '메인 스토리' });
+    const news = page.locator('.home-news');
     const heights = (selector: string) =>
       page
         .locator(selector)
         .evaluateAll((each) => each.map((link) => link.getBoundingClientRect().height));
-    const all = await story.getByRole('link', { name: '전체 보기 ›' }).boundingBox();
+    const all = await news.getByRole('link', { name: '전체 보기 ›' }).boundingBox();
     expect(all?.height).toBeGreaterThanOrEqual(least);
     // The block padding adds to the press area only: the head row is as tall as with a plain link.
-    const head = story
+    const head = news
       .locator('.home-panel-head')
       .filter({ has: page.locator('.home-panel-note a') });
     const tall = await head.evaluate((row) => row.getBoundingClientRect().height);

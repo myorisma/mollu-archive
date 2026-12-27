@@ -285,7 +285,7 @@ function chapterKeyArt(url: string | null | undefined): string | undefined {
 }
 
 /**
- * 메인 스토리 (design 71.4, spec 11.1): "전체 보기 ›" to the 메인 스토리 page at the top right, then
+ * 메인 스토리 (design 71.4, spec 11.1): no "전체 보기 ›" while /stories/main is 준비 중; then
  * one row per server, 한국 first: its picture, the server tag, the name, the chapter title in quotes,
  * the Japanese original and the date. One row with both tags and the Korean picture when both are
  * the same chapter. The picture is the row's `pictureUrl` when it is chapter key art
@@ -300,12 +300,7 @@ export function HomeMainStory({ story, now }: { story: Home['mainStory']; now: D
   const reserveTitle = lines.some((line) => line.title);
   const reserveOriginal = lines.some((line) => line.original);
   return (
-    <HomePanel
-      id="home-story"
-      title="메인 스토리"
-      note={<Link to="/stories/main">전체 보기 ›</Link>}
-      className="home-story"
-    >
+    <HomePanel id="home-story" title="메인 스토리" className="home-story">
       <ul className="home-story-rows">
         {lines.map((line) => {
           const servers: ('kr' | 'jp')[] =
