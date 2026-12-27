@@ -75,7 +75,10 @@ const fakeProviderAddresses = [
  */
 const chromiumLocalOnly = {
   launchOptions: {
-    args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1'],
+    args: [
+      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1',
+      '--font-render-hinting=none',
+    ],
   },
 };
 
