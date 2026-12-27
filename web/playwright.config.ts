@@ -72,10 +72,18 @@ const fakeProviderAddresses = [
  * send the login to Google's address, the browser fails at once (ERR_NAME_NOT_RESOLVED) instead
  * of reaching Google. A route could not do this: it does not see the request that a redirect
  * makes, and the login start is a redirect.
+ *
+ * No font hinting: headless Chromium on Linux otherwise rounds every glyph advance to a whole
+ * pixel, so text runs wider than in Chromium on Windows, the one other system measured (16 Hangul
+ * at 12px: 170.89px against 165.77px, on the CI runner 2026-12-27). Without hinting the runner's
+ * widths equal Windows' to the 1/64 px. No effect on Windows.
  */
 const chromiumLocalOnly = {
   launchOptions: {
-    args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1'],
+    args: [
+      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1',
+      '--font-render-hinting=none',
+    ],
   },
 };
 
