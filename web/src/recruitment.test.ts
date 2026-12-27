@@ -3,6 +3,7 @@ import type { RecruitmentPeriodRecords, Student } from './api';
 import {
   addCopy,
   type BannerType,
+  backOnSaved,
   bannerLabel,
   bannerStack,
   digitsOnly,
@@ -13,6 +14,7 @@ import {
   formOf,
   groupCopies,
   manualReasonText,
+  movedForm,
   oneFormPerStudent,
   periodGemsText,
   periodText,
@@ -446,6 +448,54 @@ describe('a banner change', () => {
     ).toEqual([
       { studentId: 7, kind: 'other', pityTag: null, isNew: true },
       { studentId: 101, kind: 'pickup', pityTag: null, isNew: false },
+    ]);
+  });
+
+  // A saved record (plan 4.4): pinned, a 반천장 실패 count typed, start stack 40.
+  const saved = {
+    ...formOf(null, { value: null }),
+    gemPulls: '100',
+    students: [
+      { studentId: 101, kind: 'pickup' as const, pityTag: 'ceiling' as const, isNew: true },
+      { studentId: 7, kind: 'other' as const, pityTag: null, isNew: false },
+    ],
+    startStack: '40',
+    halfFailures: '2',
+    ownChoice: true,
+  };
+
+  it('drops 직접 고르기 and a typed 반천장 실패 count of a saved record on another banner', () => {
+    expect(movedForm(saved)).toEqual({ ...saved, ownChoice: false, halfFailures: '' });
+  });
+
+  it('brings the saved tags, pin, count and start stack back, a tag only to a copy still there', () => {
+    // On another banner 101 was taken out and 8 added; the pulls changed.
+    const typed = {
+      ...movedForm(saved),
+      gemPulls: '120',
+      startStack: '7',
+      students: [
+        { studentId: 7, kind: 'other' as const, pityTag: null, isNew: false },
+        { studentId: 8, kind: 'other' as const, pityTag: null, isNew: true },
+      ],
+    };
+    expect(backOnSaved(typed, saved)).toEqual({
+      ...typed,
+      startStack: '40',
+      halfFailures: '2',
+      ownChoice: true,
+    });
+    // With 101 still there, two copies: the saved tag goes back to the first.
+    const kept = {
+      ...typed,
+      students: [
+        { studentId: 101, kind: 'pickup' as const, pityTag: null, isNew: true },
+        { studentId: 101, kind: 'pickup' as const, pityTag: null, isNew: true },
+      ],
+    };
+    expect(backOnSaved(kept, saved).students.map((each) => each.pityTag)).toEqual([
+      'ceiling',
+      null,
     ]);
   });
 });

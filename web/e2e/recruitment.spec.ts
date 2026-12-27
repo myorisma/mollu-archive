@@ -562,6 +562,66 @@ test('an existing record opens from its card, edits at every width, and deletes 
   expect(sent.map((each) => each.method)).toEqual(['DELETE']);
 });
 
+test('a saved record moves to another banner on 저장; another recorded banner is off (63.5, plan 4.4)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    const sent = await serve(page);
+    await page.goto('/me/recruitment/1');
+    const main = page.getByRole('main');
+    await expect(main.getByRole('textbox', { name: '모집' })).toHaveValue('70');
+    await main
+      .getByRole('region', { name: '배너' })
+      .getByRole('button', { name: '바꾸기' })
+      .click();
+    // The picker opens on the saved banner; the other recorded one is off, dashed, with no fill.
+    await expect(main.getByRole('radio', { checked: true })).toHaveCount(1);
+    const off = main.locator('.rr-pick-row').filter({ hasText: '학생둘' });
+    await expect(off.getByRole('radio')).toHaveAttribute('aria-disabled', 'true');
+    await off.hover();
+    const look = await off.evaluate((row) => {
+      const style = getComputedStyle(row);
+      return [style.borderTopStyle, style.backgroundColor];
+    });
+    expect(look, `off row ${width}`).toEqual(['dashed', 'rgba(0, 0, 0, 0)']);
+    await off.click();
+    const line = main.getByText('이미 기록한 배너예요. 그 기록에서 고쳐 주세요.');
+    await expect(line).toBeVisible();
+    await expect(off.getByRole('radio')).toHaveAttribute(
+      'aria-describedby',
+      (await line.getAttribute('id')) ?? '',
+    );
+    await expectFits(page, width, `move picker ${width}`);
+
+    await main.locator('.rr-pick-row').filter({ hasText: '학생셋' }).click();
+    await expect(line).toHaveCount(0);
+    await expect(main.getByRole('heading', { level: 1, name: '모집 기록 고치기' })).toBeVisible();
+    await expect(main.getByRole('textbox', { name: '시작 스택' })).toHaveValue('7');
+    // The period's 청휘석 counts the moved record once, here: 140 pulls as listed, not 210.
+    await expect(main.getByRole('region', { name: '모집 횟수' })).toContainText(
+      '이번 기간 쓴 청휘석 9,600개',
+    );
+    await expectFits(page, width, `moved form ${width}`);
+    await main.getByRole('button', { name: '저장' }).click();
+    await expect(page).toHaveURL(/\/me\/recruitment$/);
+    expect(sent.map((each) => `${each.method} ${new URL(each.url).search}`)).toEqual([
+      'PUT ?movedFrom=1',
+    ]);
+    expect(sent[0].url).toContain('/api/v1/me/recruitment/records/3?');
+    expect(sent[0].body).toMatchObject({
+      pulls: 70,
+      ownChoice: false,
+      startStack: 7,
+      memo: '메모',
+      students: [{ studentId: 90_001, pityTag: null }],
+    });
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  }
+});
+
 test('the form works the result and the warnings out while typing (63.6)', async ({ page }) => {
   test.setTimeout(120_000);
   await signUp(page, MEMBER_SUBJECT, '모집회원');

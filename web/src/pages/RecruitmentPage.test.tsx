@@ -1495,14 +1495,99 @@ function held() {
   return { gate, release: () => act(async () => release()) };
 }
 
-describe('the form, after review', () => {
-  it('offers no 바꾸기 on a saved record: its banner stays its own', async () => {
-    serve({ 'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage()) });
-    await open('/me/recruitment/1');
-    expect(screen.getByRole('textbox', { name: '청휘석' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: '바꾸기' })).toBeNull();
+describe('the form, a saved record on another banner (plan 4.4)', () => {
+  // Pinned with the rule's 반천장 on 학생가(수영복), its start stack typed.
+  const PINNED = record({
+    ...SAVED,
+    ownChoice: true,
+    manualReason: 'ownChoice',
+    pityMode: 'manual',
+    startStack: 40,
+    startStackTyped: true,
+  });
+  const RECORDED = banner({ id: 2, recorded: true, pickups: [{ id: 7, name: '코토네' }] });
+  const picker = {
+    'GET /api/v1/me/recruitment/banners?*': () =>
+      Response.json({
+        hasMore: false,
+        periods: [
+          {
+            id: 10,
+            startsAt: '2026-12-08T02:00:00Z',
+            endsAt: '2026-12-22T01:59:00Z',
+            banners: [SAVED.banner, RECORDED, FRESH],
+          },
+        ],
+      }),
+  };
+  const putOf = (server: { sent: Sent[] }) =>
+    server.sent.find((request) => request.method === 'PUT');
+
+  it('moves on 저장: other recorded banners are off with a line, the pin goes, the PUT names the saved banner', async () => {
+    const server = serve({
+      ...picker,
+      'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage({ record: PINNED })),
+      'GET /api/v1/me/recruitment/records/3?movedFrom=1': () => freshPage(FRESH),
+      'PUT /api/v1/me/recruitment/records/3?movedFrom=1': () =>
+        Response.json(recordPage({ banner: FRESH, record: record({ banner: FRESH }) })),
+    });
+    const router = await open('/me/recruitment/1');
+    await click(screen.getByRole('button', { name: '바꾸기' }));
+    const [own, recorded] = screen.getAllByRole('radio');
+    expect((own as HTMLInputElement).checked).toBe(true);
+    expect(own.getAttribute('aria-disabled')).toBeNull();
+    expect(recorded.getAttribute('aria-disabled')).toBe('true');
+    expect(recorded.closest('label')?.className).toContain('is-off');
+
+    // A press leaves the pick and says why, the row pointing at the line.
+    await click(recorded);
+    const line = screen.getByText('이미 기록한 배너예요. 그 기록에서 고쳐 주세요.');
+    expect(recorded.getAttribute('aria-describedby')).toBe(line.id);
+    expect(server.requests()).not.toContain('GET /api/v1/me/recruitment/records/2');
+    expect(router.state.location.pathname).toBe('/me/recruitment/1');
+
+    await click(screen.getAllByRole('radio')[2]);
+    expect(server.requests()).toContain('GET /api/v1/me/recruitment/records/3?movedFrom=1');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('모집 기록 고치기');
+    expect(screen.getByRole('button', { name: '이 기록 삭제' })).toBeTruthy();
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(putOf(server)?.url).toBe('/api/v1/me/recruitment/records/3?movedFrom=1');
+    expect(putOf(server)?.body).toMatchObject({
+      ownChoice: false,
+      startStack: 7,
+      students: [{ studentId: 101, pityTag: null }],
+      memo: '비밀',
+    });
+    expect(router.state.location.pathname).toBe('/me/recruitment');
+    expect(router.state.location.state).toMatchObject({ savedBanner: 3 });
   });
 
+  it('back on the saved banner has its pin and start stack again, and saves in place', async () => {
+    const server = serve({
+      ...picker,
+      'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage({ record: PINNED })),
+      'GET /api/v1/me/recruitment/records/3?movedFrom=1': () => freshPage(FRESH),
+      'PUT /api/v1/me/recruitment/records/1': () => Response.json(recordPage({ record: PINNED })),
+    });
+    await open('/me/recruitment/1');
+    await click(screen.getByRole('button', { name: '바꾸기' }));
+    await click(screen.getAllByRole('radio')[2]);
+    await click(screen.getByRole('button', { name: '바꾸기' }));
+    await click(screen.getAllByRole('radio')[0]);
+    expect(
+      server.requests().filter((each) => each === 'GET /api/v1/me/recruitment/records/1'),
+    ).toHaveLength(1);
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(putOf(server)?.url).toBe('/api/v1/me/recruitment/records/1');
+    expect(putOf(server)?.body).toMatchObject({
+      ownChoice: true,
+      startStack: 40,
+      students: [{ studentId: 101, pityTag: 'half' }],
+    });
+  });
+});
+
+describe('the form, after review', () => {
   it('works the chips out again when the banner changes', async () => {
     serve({
       ...PICKER,

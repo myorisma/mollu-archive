@@ -45,6 +45,7 @@ import { TogglePlate } from '../components/TogglePlate';
 import { errorMessage } from '../errorMessages';
 import {
   addCopy,
+  backOnSaved,
   bannerLabel,
   bannerStack,
   digitsOnly,
@@ -63,6 +64,7 @@ import {
   liveTags,
   MEMO_MAX,
   manualReasonText,
+  movedForm,
   numberOf,
   oneFormPerStudent,
   type PityTag,
@@ -178,6 +180,8 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
   useArrivalFocus(heading);
   const [context, setContext] = useState<Context | null>(null);
   const [page, setPage] = useState<RecruitmentRecordPage | null>(null);
+  // The record as opened at its address; [page] follows the banner picked (plan 4.4).
+  const [saved, setSaved] = useState<RecruitmentRecordPage | null>(null);
   const [form, setForm] = useState<RecordForm>(() => formOf(null, { value: null }));
   // From 2026-11-10 the member types the banner's total; the form's 청휘석 field holds the rest.
   const [total, setTotal] = useState('');
@@ -227,6 +231,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
         });
         if (opened) {
           setPage(opened);
+          if (opened.record) setSaved(opened);
           setForm(formOf(opened.record, opened.prefill));
           setTotal(opened.record ? String(opened.record.pulls) : '');
         }
@@ -309,7 +314,9 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
     }
   }, [unnamed]);
 
-  const editing = Boolean(page?.record);
+  const editing = saved !== null;
+  // The record's saved banner while another one is picked: the save moves it (plan 4.4).
+  const movedFrom = saved !== null && page?.banner.id !== saved.banner.id ? saved.banner.id : null;
   const title = editing ? '모집 기록 고치기' : '모집 기록하기';
   const live =
     page && context
@@ -329,11 +336,16 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
   // From 2026-11-10 (72.1): the period's 청휘석 with what is typed here, or null for the old fields.
   const line =
     page && context && computedGems(page.banner, context.periods)
-      ? periodLine(context.periods, page.banner, {
-          pulls: numberOf(total),
-          otherTicketPulls: numberOf(form.ticketPulls),
-          freePulls: numberOf(form.freePulls),
-        })
+      ? periodLine(
+          context.periods,
+          page.banner,
+          {
+            pulls: numberOf(total),
+            otherTicketPulls: numberOf(form.ticketPulls),
+            freePulls: numberOf(form.freePulls),
+          },
+          movedFrom,
+        )
       : null;
 
   /** The total, 다른 티켓 or 무료 changed: the rest follows (the server's gemPulls from 2026-11-10). */
@@ -358,13 +370,17 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
   async function pick(banner: RecruitmentBanner) {
     // Only the last pick counts: an older answer that comes back later is dropped.
     const sequence = ++picks.current;
-    // One record per banner: a recorded one opens at its own address (63.5).
-    if (banner.recorded) {
+    // A saved record back on its own banner (plan 4.4); another recorded one is off in the picker.
+    const back = saved !== null && banner.id === saved.banner.id;
+    // One record per banner: on a new record a recorded one opens at its own address (63.5).
+    if (banner.recorded && !back) {
       navigate(`${LIST}/${banner.id}`, { replace: true });
       return;
     }
     try {
-      const opened = await fetchRecruitmentRecord(banner.id);
+      const opened = back
+        ? saved
+        : await fetchRecruitmentRecord(banner.id, undefined, saved?.banner.id);
       if (sequence !== picks.current) return;
       setPage(opened);
       // The old fields show the rest as 청휘석, never below 0 (more 다른 티켓 than pulls).
@@ -374,12 +390,16 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
       const now = formRef.current;
       const sum = numberOf(now.gemPulls) + numberOf(now.ticketPulls) + numberOf(now.freePulls);
       setTotal(sum > 0 ? String(sum) : '');
-      setForm((before) => ({
-        ...before,
-        ...(oldFields && numberOf(before.gemPulls) < 0 ? { gemPulls: '0' } : {}),
-        students: rekind(before.students, keep(opened.banner.pickups.map((pickup) => pickup.id))),
-        startStack: opened.prefill.value == null ? '' : String(opened.prefill.value),
-      }));
+      setForm((before) => {
+        const next = {
+          ...before,
+          ...(oldFields && numberOf(before.gemPulls) < 0 ? { gemPulls: '0' } : {}),
+          students: rekind(before.students, keep(opened.banner.pickups.map((pickup) => pickup.id))),
+          startStack: opened.prefill.value == null ? '' : String(opened.prefill.value),
+        };
+        if (saved === null) return next;
+        return back ? backOnSaved(next, formOf(saved.record, saved.prefill)) : movedForm(next);
+      });
       setPicking(false);
       setErrors([]);
     } catch (error) {
@@ -417,16 +437,21 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
     setSaveFailed(null);
     try {
       const manual = live !== null && live.reason !== null;
-      const saved = await saveRecruitmentRecord(page.banner.id, {
-        ...requestOf(form, stack, manual, live?.derived ?? null),
-        ...(line ? { pulls: numberOf(total) } : {}),
-      });
-      const offered = saved.newStudents?.offered ?? [];
-      const added = saved.newStudents?.added ?? [];
+      const answer = await saveRecruitmentRecord(
+        page.banner.id,
+        {
+          ...requestOf(form, stack, manual, live?.derived ?? null),
+          ...(line ? { pulls: numberOf(total) } : {}),
+        },
+        movedFrom,
+      );
+      const offered = answer.newStudents?.offered ?? [];
+      const added = answer.newStudents?.added ?? [];
       if (added.length === 0 && offered.length > 0) {
         // 매번 묻기 (72.7): the question in the save area, at the record's own address.
         setBusy(false);
-        setPage(saved);
+        setPage(answer);
+        setSaved(answer);
         navigate(`${LIST}/${page.banner.id}`, {
           replace: true,
           state: {
@@ -496,6 +521,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
               {picking || page === null ? (
                 <BannerPicker
                   chosen={page?.banner.id ?? null}
+                  saved={saved?.banner.id ?? null}
                   students={context.students}
                   onPick={pick}
                   onCancel={page === null ? null : () => setPicking(false)}
@@ -506,7 +532,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
                 <ChosenBanner
                   banner={page.banner}
                   faceUrl={context.students.get(page.banner.pickups[0]?.id ?? -1)?.imageUrl}
-                  onChange={bannerId === null ? () => setPicking(true) : null}
+                  onChange={() => setPicking(true)}
                 />
               )}
             </Part>
@@ -544,9 +570,9 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
             />
           </aside>
           {/* 94.4: the form column's end from 64rem, after 저장할 내용 under it; never on a new record. */}
-          {page?.record && (
+          {saved && (
             <DeleteRecord
-              banner={page.banner}
+              banner={saved.banner}
               busy={busy}
               onDeleted={() => {
                 toast('done', '기록을 삭제했습니다.');
@@ -617,12 +643,14 @@ type PeriodLine = {
 
 /**
  * [banner]'s period result with [typed] in place of its saved record, over the member's computed
- * periods (the server's periodGems): a period not listed yet takes its place in the chain.
+ * periods (the server's periodGems): a period not listed yet takes its place in the chain. A record
+ * moving from [movedFrom] counts in [banner]'s period only (plan 4.4).
  */
 function periodLine(
   periods: RecruitmentPeriodRecords[],
   banner: RecruitmentBanner,
   typed: GemBanner,
+  movedFrom: number | null,
 ): PeriodLine {
   const chain = periods
     .filter((period) => period.gems != null)
@@ -630,7 +658,7 @@ function periodLine(
       id: period.id,
       startsAt: Date.parse(period.startsAt),
       banners: period.records
-        .filter((each) => each.banner.id !== banner.id)
+        .filter((each) => each.banner.id !== banner.id && each.banner.id !== movedFrom)
         .map((each) => ({
           pulls: each.pulls,
           otherTicketPulls: each.ticketPulls,
@@ -716,8 +744,8 @@ function ChosenBanner({
 }: {
   banner: RecruitmentBanner;
   faceUrl: string | null | undefined;
-  /** Reopens the picker; none on a saved record, whose banner is its address (63.5). */
-  onChange: (() => void) | null;
+  /** Reopens the picker; a saved record too, which 저장 then moves (63.5, plan 4.4). */
+  onChange: () => void;
 }) {
   const name = pickupNames(banner);
   return (
@@ -741,11 +769,9 @@ function ChosenBanner({
         {/* The period on its own line, so no "·" is left at a line's end (63.5). */}
         <span className="rr-pick-meta rr-nowrap">{periodText(banner.startsAt, banner.endsAt)}</span>
       </span>
-      {onChange && (
-        <button type="button" className="text-action" onClick={onChange}>
-          바꾸기
-        </button>
-      )}
+      <button type="button" className="text-action" onClick={onChange}>
+        바꾸기
+      </button>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import { type RefObject, useEffect, useId, useRef, useState } from 'react';
 import {
   fetchRecruitmentBanners,
   type RecruitmentBanner,
@@ -24,10 +24,12 @@ const SEARCH_DELAY_MS = 300;
  * The banner picker of a new record (direction.md 63.5 "배너"): the search (student and event
  * names) and the type, then the started banners by period, newest first, as radio rows, 10 periods
  * at a time with "이전 기간 더 보기". A banner the member recorded says "✓ 기록함"; picking it
- * opens that record ([onPick] decides).
+ * opens that record ([onPick] decides). While a saved record is edited ([saved]) the other recorded
+ * banners are off: a press says why under the list (plan 4.4).
  */
 export function BannerPicker({
   chosen,
+  saved = null,
   students,
   onPick,
   onCancel,
@@ -35,6 +37,8 @@ export function BannerPicker({
   error,
 }: {
   chosen: number | null;
+  /** The banner of the saved record being edited; null on a new record. */
+  saved?: number | null;
   students: ReadonlyMap<number, Student>;
   onPick: (banner: RecruitmentBanner) => void;
   /** Closes a reopened picker and keeps the banner chosen before; null on a new record. */
@@ -51,6 +55,9 @@ export function BannerPicker({
   const [page, setPage] = useState(0);
   const [failed, setFailed] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
+  // An off row was pressed: the line under the list says why, until another row is picked.
+  const [refused, setRefused] = useState(false);
+  const refusedId = useId();
 
   useEffect(() => {
     const timer = setTimeout(() => setSearched(query.trim()), SEARCH_DELAY_MS);
@@ -118,22 +125,35 @@ export function BannerPicker({
             <p className="rr-period-head">
               <span className="rr-period-days">{periodText(period.startsAt, period.endsAt)}</span>
             </p>
-            {period.banners.map((banner) => (
-              <PickRow
-                key={banner.id}
-                banner={banner}
-                checked={banner.id === chosen}
-                faceUrl={students.get(banner.pickups[0]?.id ?? -1)?.imageUrl}
-                onPick={() => onPick(banner)}
-                arrowed={arrowed}
-              />
-            ))}
+            {period.banners.map((banner) => {
+              const off = saved !== null && banner.recorded && banner.id !== saved;
+              return (
+                <PickRow
+                  key={banner.id}
+                  banner={banner}
+                  checked={banner.id === chosen}
+                  off={off}
+                  describedBy={off && refused ? refusedId : undefined}
+                  faceUrl={students.get(banner.pickups[0]?.id ?? -1)?.imageUrl}
+                  onPick={() => {
+                    setRefused(off);
+                    if (!off) onPick(banner);
+                  }}
+                  arrowed={arrowed}
+                />
+              );
+            })}
           </div>
         ))}
       </div>
       {invalid && error && (
         <p id={invalid} className="hint error">
           {error}
+        </p>
+      )}
+      {refused && (
+        <p id={refusedId} className="hint">
+          이미 기록한 배너예요. 그 기록에서 고쳐 주세요.
         </p>
       )}
       {!loading && !failed && periods.length === 0 && (
@@ -166,23 +186,32 @@ export function BannerPicker({
 function PickRow({
   banner,
   checked,
+  off,
+  describedBy,
   faceUrl,
   onPick,
   arrowed,
 }: {
   banner: RecruitmentBanner;
   checked: boolean;
+  /** Off (rules.md 2): still reached by the keys, and a press only says why. */
+  off: boolean;
+  describedBy: string | undefined;
   faceUrl: string | null | undefined;
   onPick: () => void;
   arrowed: RefObject<boolean>;
 }) {
   const name = pickupNames(banner);
   return (
-    <label className={`rr-pick-row ${scopeClass(banner)}${checked ? ' is-checked' : ''}`}>
+    <label
+      className={`rr-pick-row ${scopeClass(banner)}${checked ? ' is-checked' : ''}${off ? ' is-off' : ''}`}
+    >
       <input
         type="radio"
         name="banner"
         checked={checked}
+        aria-disabled={off || undefined}
+        aria-describedby={describedBy}
         // The check follows the chosen banner only; a pick is a click, Space or Enter.
         onChange={() => {}}
         onKeyDown={(event) => {

@@ -1185,28 +1185,34 @@ export function fetchRecruitmentBanners(
   );
 }
 
+/** A record's address; with [movedFrom], of the record saved there moving to [bannerId] (plan 4.4). */
+const recordPath = (bannerId: number, movedFrom?: number | null) =>
+  `/api/v1/me/recruitment/records/${bannerId}${movedFrom == null ? '' : `?movedFrom=${movedFrom}`}`;
+
 /**
- * One banner with the member's record of it, or none, and the start stack prefill.
+ * One banner with the member's record of it, or none, and the start stack prefill; with
+ * [movedFrom], the prefill without the record saved there.
  *
- * @throws ApiError 404 `bannerNotFound`.
+ * @throws ApiError 404 `bannerNotFound`, `recordNotFound`; 409 `bannerRecorded`.
  */
 export function fetchRecruitmentRecord(
   bannerId: number,
   signal?: AbortSignal,
+  movedFrom?: number | null,
 ): Promise<RecruitmentRecordPage> {
-  return getJson<RecruitmentRecordPage>(`/api/v1/me/recruitment/records/${bannerId}`, signal);
+  return getJson<RecruitmentRecordPage>(recordPath(bannerId, movedFrom), signal);
 }
 
-/** Creates or replaces the record of [bannerId]; answers it with its derived values and warnings. */
+/**
+ * Creates or replaces the record of [bannerId]; answers it with its derived values and warnings.
+ * With [movedFrom] the record saved there moves to [bannerId] (plan 4.4).
+ */
 export function saveRecruitmentRecord(
   bannerId: number,
   request: RecruitmentRecordRequest,
+  movedFrom?: number | null,
 ): Promise<RecruitmentRecordPage> {
-  return sendJson<RecruitmentRecordPage>(
-    'PUT',
-    `/api/v1/me/recruitment/records/${bannerId}`,
-    request,
-  );
+  return sendJson<RecruitmentRecordPage>('PUT', recordPath(bannerId, movedFrom), request);
 }
 
 /**

@@ -991,6 +991,17 @@
   white-space: nowrap;
 }
 
+/* Another recorded banner while a record is edited (63.5; rules §2): dashed and muted, no fill. */
+.rr-pick-row.is-off {
+  border-style: dashed;
+  border-color: var(--line-off);
+  background: none;
+}
+
+.rr-pick-row.is-off :is(.rr-pick-name, .rr-event-line, .rr-scope) {
+  color: var(--ink-muted);
+}
+
 .rr-more {
   margin: 0;
   text-align: center;

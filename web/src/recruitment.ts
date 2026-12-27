@@ -560,6 +560,36 @@ export function rekind(
   }));
 }
 
+/**
+ * A saved record's form on another banner (plan 4.4): besides the tags [rekind] clears, 직접
+ * 고르기 and a 반천장 실패 count typed with 학생은 적지 않기 go, as they were the old banner's.
+ */
+export function movedForm(form: RecordForm): RecordForm {
+  return { ...form, ownChoice: false, halfFailures: '' };
+}
+
+/**
+ * Back on the saved banner before 저장 (plan 4.4): its result tags, 직접 고르기, 반천장 실패 count
+ * and start stack again; pulls, students and memo stay as typed. A saved tag returns to a copy of
+ * its student still there, the first copies first.
+ */
+export function backOnSaved(form: RecordForm, saved: RecordForm): RecordForm {
+  const tags = new Map<number, (PityTag | null)[]>();
+  for (const each of saved.students) {
+    tags.set(each.studentId, [...(tags.get(each.studentId) ?? []), each.pityTag]);
+  }
+  return {
+    ...form,
+    students: form.students.map((each) => ({
+      ...each,
+      pityTag: tags.get(each.studentId)?.shift() ?? null,
+    })),
+    startStack: saved.startStack,
+    halfFailures: saved.halfFailures,
+    ownChoice: saved.ownChoice,
+  };
+}
+
 // The picks (direction.md 72.3; old-rule plan 6, 7.3): one tile per student, its copies grouped.
 
 export type PickTile = { studentId: number; count: number; isNew: boolean; kind: StudentKind };
