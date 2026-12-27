@@ -439,6 +439,64 @@ test('the drawer at 768, and in dark', async ({ page }) => {
   await expectFits(page, 768, 'drawer, dark');
 });
 
+/** [value] of background-image, resolved as the page resolves it. */
+const resolvedImage = (page: Page, value: string) =>
+  page.evaluate((image) => {
+    const probe = document.body.appendChild(document.createElement('i'));
+    probe.style.backgroundImage = image;
+    const resolved = getComputedStyle(probe).backgroundImage;
+    probe.remove();
+    return resolved;
+  }, value);
+
+// direction.md 31.4 "Panel ground": the drawer is on the sidebar's ground (user, 2026-12-27).
+for (const theme of ['light', 'dark'] as const) {
+  test(`at 390 the ${theme} drawer is on the panel ground, its head on the field`, async ({
+    page,
+  }) => {
+    if (theme === 'dark') await applyDarkTheme(page);
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto('/future');
+    await menuButton(page).click();
+    const drawer = page.locator('.frame-drawer');
+    await expect(drawer).toBeVisible();
+    const ground = await resolvedImage(
+      page,
+      `var(--tri-${theme}-top), var(--tri-${theme}-foot), linear-gradient(to bottom, var(--panel-top), var(--panel-bottom))`,
+    );
+    expect(ground).toContain('url(');
+    await expect(drawer).toHaveCSS('background-image', ground);
+    const head = drawer.locator('.frame-drawer-head');
+    await expect(head).toHaveCSS('background-image', 'none');
+    await expect(head).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    // The foot's mode button hovers on the plate, as in the sidebar's foot.
+    const plateColor = await page.evaluate(() => {
+      const probe = document.body.appendChild(document.createElement('i'));
+      probe.style.backgroundColor = 'var(--panel-plate)';
+      const color = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return color;
+    });
+    const mode = drawer.locator('.frame-foot .theme-toggle');
+    await mode.hover();
+    await expect(mode).toHaveCSS('background-color', plateColor);
+  });
+
+  test(`in forced colors the ${theme} drawer drops its drawn ground for an edge`, async ({
+    page,
+  }) => {
+    if (theme === 'dark') await applyDarkTheme(page);
+    await page.emulateMedia({ forcedColors: 'active', colorScheme: theme });
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto('/future');
+    await menuButton(page).click();
+    const drawer = page.locator('.frame-drawer');
+    await expect(drawer).toBeVisible();
+    await expect(drawer).toHaveCSS('background-image', 'none');
+    await expect(drawer).toHaveCSS('border-right-width', '1px');
+  });
+}
+
 // The look (direction.md 31.4) and the folding groups (31.1).
 
 const headOf = (page: Page, name: string) =>

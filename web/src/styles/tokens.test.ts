@@ -66,6 +66,8 @@ const PAIRS: { foreground: string; backgrounds: string[]; minimum: number }[] = 
     backgrounds: ['--panel-ground', '--panel-top', '--panel-bottom'],
     minimum: 4.5,
   },
+  // The drawer's × on its plate and on its dark hover ground.
+  { foreground: '--on-band', backgrounds: ['--panel-plate', '--panel-foot-line'], minimum: 3 },
   // A tile's drawing (not a word) on its plate.
   { foreground: '--tile-icon', backgrounds: ['--panel-plate', '--tile-hover'], minimum: 3 },
   // The popup button's word on every stop of its plate, and the white secondary's on its own

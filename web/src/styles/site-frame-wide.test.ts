@@ -75,11 +75,15 @@ describe("the rail flyout's hover ground", () => {
   });
 });
 
-describe('the sidebar panel in forced colors', () => {
+describe('the sidebar and drawer panel in forced colors', () => {
   it('drops the drawn ground, light and dark, for the plain Canvas', () => {
-    const both = '.frame-side.panel, :root[data-theme="dark"] .frame-side.panel';
-    const rule = onlyRule(both, ['@media (width >= 64rem)', '@media (forced-colors: active)']);
+    const roots = ':is(.frame-side, .frame-drawer).panel';
+    const both = `${roots}, :root[data-theme="dark"] ${roots}`;
+    const rule = onlyRule(both, ['@media (forced-colors: active)']);
     expect([...rule]).toEqual([['background-image', 'none']]);
+    expect([...onlyRule('.frame-drawer.panel', ['@media (forced-colors: active)'])]).toEqual([
+      ['border-inline-end', '1px solid canvastext'],
+    ]);
   });
 });
 
