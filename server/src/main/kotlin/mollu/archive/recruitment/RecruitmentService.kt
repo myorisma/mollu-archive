@@ -960,10 +960,12 @@ class RecruitmentService(
         banners: Map<Long, Banner>,
     ): Stored? {
         if (movedFrom == bannerId) return null
+        // A recorded target first: a move sent again after it landed (a lost answer, another tab)
+        // finds its record already there, not a missing one (PR 609 review).
+        check(records.none { it.facts.bannerId == bannerId }, RecruitmentError.BANNER_RECORDED)
         val moved =
             records.firstOrNull { it.facts.bannerId == movedFrom }
                 ?: throw RecruitmentException(RecruitmentError.RECORD_NOT_FOUND)
-        check(records.none { it.facts.bannerId == bannerId }, RecruitmentError.BANNER_RECORDED)
         val oldRule = { id: Long -> RecruitmentPity.oldRule(banners.getValue(id).periodEndsAt) }
         check(
             MOVE_ACROSS_RULE_CHANGE || oldRule(movedFrom) == oldRule(bannerId),

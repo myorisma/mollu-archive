@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
+import { firstMarkClearance } from './first-mark';
 import { applyDarkTheme } from './theme-attribute';
 
 // 내 모집 기록's 초회 mark (spec 11.1, direction.md 103): its place on the record card and on the
@@ -84,8 +85,9 @@ const RECORD = {
   manualReason: null,
   ownChoice: false,
   memo: null,
-  // The first pickup copy carries New and 초회, the later one neither.
-  students: [copy(PICKUP, 'pickup', true), copy(OTHER, 'other'), copy(PICKUP, 'pickup')],
+  // The first pickup copy carries New and 초회, the later one neither; the copy after 초회 is New, so
+  // the tilted mark has a New beside it (PR 609 review).
+  students: [copy(PICKUP, 'pickup', true), copy(OTHER, 'other', true), copy(PICKUP, 'pickup')],
   warnings: [],
 };
 
@@ -197,7 +199,7 @@ for (const scheme of ['light', 'dark'] as const) {
     if (scheme === 'dark') await applyDarkTheme(page);
     await signUp(page, MEMBER_SUBJECT, '모집회원');
     await serve(page, { picture: 'ok' });
-    for (const width of [390, 1280, 1920]) {
+    for (const width of [320, 390, 1280, 1440, 1920]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto('/me/recruitment');
       const card = page.locator('#record-1');
@@ -225,6 +227,13 @@ for (const scheme of ['light', 'dark'] as const) {
       expect
         .soft(overlaps(first.mark, first.newMark, 72), `card mark clear of New at ${width}`)
         .toBe(false);
+      // Nor the next portrait's New (PR 609 review).
+      const beside = await firstMarkClearance(page, '#record-1 .rr-stars');
+      console.log(`clearance card ${scheme} ${width}: ${JSON.stringify(beside)}`);
+      expect.soft(beside.gaps.length, `card mark beside New at ${width}`).toBe(1);
+      for (const gap of beside.gaps) {
+        expect.soft(gap, `card mark clear of the next New at ${width}`).toBeGreaterThan(0);
+      }
 
       await page.goto('/me/recruitment/1');
       await expect(page.locator('.rr-pick .first-mark')).toHaveCount(1);

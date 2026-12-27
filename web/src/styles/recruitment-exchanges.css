@@ -8,7 +8,19 @@
   gap: var(--space-2);
 }
 
-/* 「천장 교환」 {n}명, the portraits, then the add button with its reason (78.1). */
+/* Nothing to draw (no row, warning or notice): no block, so the period grid adds no gap. */
+.rr-exchanges:empty {
+  display: none;
+}
+
+/* 초회 reaches 7px past its portrait, tilted: 10px more after that portrait keeps it clear of the next
+   New, on the record card and in the exchange row (103; design, 2026-12-28). */
+.rr-stars > .portrait:has(> .first-mark),
+.rr-exchange-list > .portrait:has(> .first-mark) {
+  margin-inline-end: 10px;
+}
+
+/* 「천장 교환」 {n}명, the portraits, then the add button while points are left (78.1). */
 .rr-exchange-row {
   display: flex;
   flex-wrap: wrap;

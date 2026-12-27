@@ -178,7 +178,7 @@ enum class SpriteImage(
     /** "New" (`Gacha_New`, 110×48), the sticker on a 신규 pickup student, `gacha.new`. */
     GACHA_NEW("new", "da53995a3726462914581b27410c8c259eb104204fdbf3e744e3bb22f05e481b", AssetPrefixes.UI_GACHA),
 
-    /** 초회 (40×41), the mark on a pickup's first copy in 내 모집 기록 (design standard 103), `gacha.first`. */
+    /** 초회 (40×41), the clock mark until 2026-12-28 (design standard 103); kept in the store, served no more. */
     GACHA_FIRST("first", "de6e3143575ea609f3773f1ff1c5866716ecba7af380753b3b3087024287f9ea", AssetPrefixes.UI_GACHA),
 
     /** 「초회!」 (201×78), the 초회 mark from 2026-12-28 (design standard 103), `gacha.first`. */

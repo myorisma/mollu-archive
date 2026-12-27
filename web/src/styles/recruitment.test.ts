@@ -245,4 +245,16 @@ describe('the exchange row and 초회 of 2026-12-28 (78.1, 103)', () => {
   it('puts 「초회!」 under the 픽업 tag on the form’s tile, 11px down', () => {
     expect(onlyRule('.rr-pick > .first-mark').get('top')).toBe('11px');
   });
+
+  it('draws no empty exchange block, so the period grid adds no gap (PR 609 review)', () => {
+    expect(onlyRule('.rr-exchanges:empty').get('display')).toBe('none');
+  });
+
+  it('gives a portrait with 초회 10px more after it, on the card and in the exchange row (103)', () => {
+    expect(
+      onlyRule(
+        '.rr-stars > .portrait:has(> .first-mark), .rr-exchange-list > .portrait:has(> .first-mark)',
+      ).get('margin-inline-end'),
+    ).toBe('10px');
+  });
 });
