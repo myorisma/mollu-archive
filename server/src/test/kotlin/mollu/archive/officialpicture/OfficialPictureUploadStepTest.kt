@@ -28,6 +28,7 @@ import javax.imageio.ImageIO
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * The upload step against the test database and a temporary local store (plan section 3, step 4),
@@ -151,6 +152,18 @@ class OfficialPictureUploadStepTest : AccountDbTest() {
         assertEquals(2, run().exitCode)
 
         for (id in listOf(swappedSource, swappedWebp, missing)) assertEquals("fileChanged", row(id).reason)
+        assertEquals(emptyList(), store.list(""))
+    }
+
+    @Test
+    fun `a STOP in the store ends the run and leaves the request fetched with its files`() {
+        val id = fetched(source = png(11))
+        Files.writeString(storeRoot.resolve(LocalFolderAssetStore.STOP), "")
+
+        assertEquals(1, run().exitCode)
+
+        assertEquals("fetched", row(id).state)
+        assertTrue(Files.exists(folder.source(id)) && Files.exists(folder.converted(id)))
         assertEquals(emptyList(), store.list(""))
     }
 

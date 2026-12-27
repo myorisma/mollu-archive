@@ -45,7 +45,8 @@ data class OfficialPictureUploadResult(
  * The key is made from the source hash it computed itself: `<prefix>[<target>-]<12 hex digits>.webp`.
  * A taken-down prefix or target is checked just before the upload and ends the request as failed with
  * nothing written. A key already in the store is kept, never written over. The row becomes `done` with
- * the key and the hash, and the two files are removed. It writes only the done columns.
+ * the key and the hash, and the two files are removed once that is committed. A STOP file in the store
+ * ends the run and leaves the rows fetched. It writes only the done columns.
  */
 @Service
 class OfficialPictureUploadStep(
@@ -67,11 +68,13 @@ class OfficialPictureUploadStep(
         val error =
             try {
                 while (true) {
-                    val outcome =
+                    val (id, ok) =
                         transactions.execute {
                             takeOne(folder) { opened ?: AssetStores.open(assets).also { opened = it } }
                         } ?: break
-                    if (outcome) uploaded++ else failed++
+                    // Only once the row's end is committed: a rolled-back row keeps its files for the next run.
+                    folder.remove(id)
+                    if (ok) uploaded++ else failed++
                 }
                 null
             } catch (e: AssetStoreException) {
@@ -90,7 +93,7 @@ class OfficialPictureUploadStep(
     private fun takeOne(
         folder: OfficialPictureFolder,
         store: () -> AssetStore,
-    ): Boolean? {
+    ): Pair<Long, Boolean>? {
         val t = OFFICIAL_PICTURE_REQUESTS
         val row =
             dsl
@@ -117,13 +120,14 @@ class OfficialPictureUploadStep(
                         val (sha256, webp) = (checked as Checked.Ok).let { it.sha256 to it.webp }
                         val key = keyOf(kind, row.target, sha256)
                         val target = store()
+                        // A STOP ends the run with the row still fetched, to be uploaded once it is lifted.
+                        if (target.isStopped()) throw AssetStoreException("the asset store holds a STOP file")
                         try {
-                            if (target.isStopped()) throw AssetStoreException("the asset store holds a STOP file")
                             if (target.read(key) == null) target.put(key, webp, ImageFormat.WEBP.contentType)
                         } catch (e: AssetStoreException) {
                             log.warn("Official picture request {}: the asset store failed: {}", id, e.message)
                             fail(row, OfficialPictureReason.STORE_FAILED)
-                            return false
+                            return id to false
                         }
                         dsl
                             .update(t)
@@ -133,16 +137,14 @@ class OfficialPictureUploadStep(
                             .set(t.FINISHED_AT, DSL.currentOffsetDateTime())
                             .where(t.ID.eq(id))
                             .execute()
-                        folder.remove(id)
                         log.info("Official picture request {} uploaded as {}", id, key)
-                        return true
+                        return id to true
                     }
                 }
             }
         fail(row, reason)
-        folder.remove(id)
         log.warn("Official picture request {} failed: {}", id, reason.value)
-        return false
+        return id to false
     }
 
     private sealed interface Checked {
