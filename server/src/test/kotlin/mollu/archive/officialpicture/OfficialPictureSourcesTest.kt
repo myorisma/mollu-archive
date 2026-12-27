@@ -67,9 +67,19 @@ class OfficialPictureSourcesTest {
         assertEquals(PICTURE, check("https://pbs.twimg.com/profile_banners/1/2", xPage))
         assertEquals(PICTURE, check("https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/a.jpg", xPage))
         assertEquals(PICTURE, check("https://pbs.twimg.com/media/a/b", xPage))
-        // The thumbnail of another video than the page's.
-        assertEquals(PICTURE, check("https://i.ytimg.com/vi/ZzZzZzZzZzZ/hq720.jpg", ytPage))
         assertEquals(PICTURE, check("https://i.ytimg.com/vi_webp/AbCdEfGhIjK/hq720.webp", ytPage))
+    }
+
+    @Test
+    fun `a post of another X account is refused`() {
+        assertEquals(PAGE, check(xPicture, "https://x.com/someone_else/status/1"))
+        assertEquals(PAGE, check(xPicture, "https://x.com/CAFE_MEMORIAL/status/1"))
+    }
+
+    @Test
+    fun `a YouTube picture of another video than the page's is refused`() {
+        assertEquals(PICTURE, check("https://i.ytimg.com/vi/ZzZzZzZzZzZ/hq720.jpg", ytPage))
+        assertEquals(PICTURE, check("https://i.ytimg.com/vi/ZzZzZzZzZzZ/hq720.jpg", "https://youtu.be/AbCdEfGhIjK"))
     }
 
     @Test
@@ -89,7 +99,6 @@ class OfficialPictureSourcesTest {
         assertEquals(PAGE, check(krPicture, "https://forum.nexon.com/otherGame/board_view?board=1&thread=2"))
         assertEquals(PAGE, check(jpPicture, "https://bluearchive.jp/news"))
         assertEquals(PAGE, check(jpPicture, "https://bluearchive.jp/news/newsJump/abc"))
-        assertEquals(PAGE, check(xPicture, "https://x.com/someone_else/status/1"))
         assertEquals(PAGE, check(xPicture, "https://x.com/KR_BlueArchive"))
         assertEquals(PAGE, check(xPicture, "https://twitter.com.example/KR_BlueArchive/status/1"))
         assertEquals(PAGE, check(ytPicture, "https://www.youtube.com/@someone"))
