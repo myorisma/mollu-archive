@@ -34,10 +34,6 @@
   font-weight: 700;
 }
 
-.legal .references a:hover {
-  text-decoration: underline;
-}
-
 .legal .references .external-icon {
   width: 14px;
   height: 14px;

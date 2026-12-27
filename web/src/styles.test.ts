@@ -485,11 +485,7 @@ describe('the links (direction.md 51.2b)', () => {
         ([name, value]) => name.startsWith('text-decoration') && value.includes('underline'),
       ),
     ).map((rule) => rule.selector);
-    expect(underlined).toEqual([
-      // The references page's names underline on hover (direction.md 5.12, 2026-12-28).
-      '.legal .references a:hover',
-      '.frame-foot .link-button[aria-disabled="true"]',
-    ]);
+    expect(underlined).toEqual(['.frame-foot .link-button[aria-disabled="true"]']);
   });
 });
 
