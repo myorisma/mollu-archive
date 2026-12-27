@@ -2666,6 +2666,8 @@ export interface components {
             name?: string | null;
         };
         RecruitmentExchange: {
+            /** @enum {string} */
+            bannerType: "pickup" | "special_pickup" | "fes" | "recollect" | "encore";
             collectionUrl?: string | null;
             /** Format: int32 */
             id: number;

@@ -25,7 +25,7 @@ import { ResultTags, StackChange, scopeClass } from './RecordParts';
 const LONG_NAME = 10;
 
 /** The banner kind's tag tone and rim (63.4 rework, 69): 리콜렉트 and 앙코르 are archive. */
-const KIND_TONES: Record<BannerType, Rim> = {
+export const KIND_TONES: Record<BannerType, Rim> = {
   pickup: 'regular',
   special_pickup: 'limited',
   fes: 'fes',

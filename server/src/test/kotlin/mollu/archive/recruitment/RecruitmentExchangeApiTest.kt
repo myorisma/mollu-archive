@@ -70,6 +70,7 @@ class RecruitmentExchangeApiTest : TacticDbTest() {
         type: String,
         scope: String,
         student: Int,
+        notice: String = "https://example.com/notice/$period/$student",
     ): Long {
         val at = OffsetDateTime.parse("2026-10-01T00:00:00Z")
         return dsl
@@ -79,7 +80,7 @@ class RecruitmentExchangeApiTest : TacticDbTest() {
             .set(RECRUITMENT_BANNERS.RERUN, false)
             .set(RECRUITMENT_BANNERS.PICKUP_STUDENT_ID, student)
             .set(RECRUITMENT_BANNERS.STACK_SCOPE, scope)
-            .set(RECRUITMENT_BANNERS.SOURCE_URL, "https://example.com/notice/$period/$student")
+            .set(RECRUITMENT_BANNERS.SOURCE_URL, notice)
             .set(RECRUITMENT_BANNERS.CREATED_AT, at)
             .set(RECRUITMENT_BANNERS.UPDATED_AT, at)
             .returningResult(RECRUITMENT_BANNERS.ID)
@@ -157,6 +158,20 @@ class RecruitmentExchangeApiTest : TacticDbTest() {
         // The cap (plan 12.1): a third at 400 is beyond floor(400 / 200), refused and nothing changes.
         exchange(oldPeriod, SPECIAL_20001, STRIKER_9001, STRIKER_9001).andExpect { problem(400, "tooManyExchanges") }
         assertEquals(2, dsl.fetchCount(RECRUITMENT_EXCHANGES))
+    }
+
+    /** Design standard 78.1 (2026-12-28): the rim is the kind of the lowest banner ID with that pickup. */
+    @Test
+    fun `each exchange carries the kind of its period's first banner with that pickup`() {
+        banner(oldPeriod, "special_pickup", "special", STRIKER_9001, "https://example.com/notice/rerun")
+        save(oldPickup, pulls(400)).andExpect { status { isOk() } }
+        exchange(oldPeriod, SPECIAL_20001, STRIKER_9001).andExpect {
+            jsonPath("$.students[0].bannerType") { value("fes") }
+            jsonPath("$.students[1].bannerType") { value("pickup") }
+        }
+        mockMvc.get("/api/v1/me/recruitment") { cookie(member) }.andExpect {
+            jsonPath("$.periods[0].exchanges.students[0].bannerType") { value("fes") }
+        }
     }
 
     @Test

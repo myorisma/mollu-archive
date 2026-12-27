@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useAccount } from '../account';
 import {
   type AddNewStudents,
+  ApiError,
   addMyStudents,
   deleteRecruitmentRecord,
   fetchMyStudents,
@@ -28,6 +29,7 @@ import { InlineHelp } from '../components/InlineHelp';
 import { BannerPicker } from '../components/recruitment/BannerPicker';
 import { FirstMark } from '../components/recruitment/FirstMark';
 import { GuideLink } from '../components/recruitment/GuideLink';
+import { KIND_TONES } from '../components/recruitment/RecordCard';
 import {
   ChipFace,
   Dotted,
@@ -140,7 +142,12 @@ type Context = {
   /** Every recorded banner by ID, for the names in the prefill line and the warnings. */
   banners: Map<number, RecruitmentBanner>;
   /** The old rule's exchanged students by period ID, with 초회 and New (72.6). */
-  exchanges: Map<number, ReturnType<typeof exchangeTiles>>;
+  exchanges: Map<
+    number,
+    ReturnType<
+      typeof exchangeTiles<NonNullable<RecruitmentPeriodRecords['exchanges']>['students'][number]>
+    >
+  >;
   /** 천장 결과 자동 계산 (63.7). */
   pityAuto: boolean;
   /** New 학생을 내 학생에 (72.6). */
@@ -376,8 +383,9 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
   async function pick(banner: RecruitmentBanner) {
     // Only the last pick counts: an older answer that comes back later is dropped.
     const sequence = ++picks.current;
-    // A 저장 that waited on an earlier pick waits no more.
+    // A 저장 that waited on an earlier pick waits no more, and its failure line goes (PR 607 review).
     setWaiting(false);
+    setSaveFailed(null);
     // The banner on show again, unmoved: what was typed stays (review minor 4).
     if (banner.id === page?.banner.id) {
       setPicking(false);
@@ -543,8 +551,18 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
             {saveFailed !== null && (
               <div ref={savePanel} tabIndex={-1} role="alert" className="error rr-error">
                 <p>
-                  <strong>기록을 저장하지 못했습니다.</strong> 잠시 뒤 다시 시도해 주세요.
-                  {httpText(saveFailed)}
+                  {saveFailed instanceof ApiError &&
+                  saveFailed.code &&
+                  MOVE_REFUSED[saveFailed.code] ? (
+                    <>
+                      <strong>기록을 옮기지 못했습니다.</strong> {MOVE_REFUSED[saveFailed.code]}
+                    </>
+                  ) : (
+                    <>
+                      <strong>기록을 저장하지 못했습니다.</strong> 잠시 뒤 다시 시도해 주세요.
+                      {httpText(saveFailed)}
+                    </>
+                  )}
                 </p>
               </div>
             )}
@@ -662,6 +680,12 @@ async function periodPickups(banner: RecruitmentBanner): Promise<number[]> {
     .flatMap((each) => each.pickups.map((pickup) => pickup.id));
 }
 
+/** A move refused on 저장 (plan 4.4): what to do, by the problem's code; others keep the general line. */
+const MOVE_REFUSED: Partial<Record<string, string>> = {
+  bannerRecorded: '이 배너는 이미 기록했어요. 그 기록에서 고쳐 주세요.',
+  recordNotFound: '원래 기록이 지워졌어요. 새로 기록해 주세요.',
+};
+
 /** Plan 5.7 P5: a banner's 다른 티켓 + 무료 above its total, refused by the server. */
 const OVER_TOTAL = '다른 티켓과 무료는 모집 횟수보다 많을 수 없어요.';
 
@@ -740,15 +764,10 @@ function lineText(line: PeriodLine) {
 }
 
 /** Help text 1 (72.5): the 청휘석 from 2026-11-10. */
-const GEMS_HELP = {
-  lines: [
-    '2026년 11월 10일부터 마일리지 70, 130, 150, 170, 270, 330, 350, 370에서 10회 모집 티켓을 받아요.',
-    '받은 티켓은 바로 다음 10회 모집에 쓴 것으로 계산해요.',
-    '뒤에 10회가 안 남은 티켓은 다음 기간으로 넘기거나 남은 티켓으로 보여 줘요.',
-    '이 기간 합계 기준으로 계산해서 배너 순서는 묻지 않아요. 값은 직접 고칠 수 있어요.',
-  ],
-  example: '예: 140회 모집 → 티켓 2장(70, 130) → 청휘석은 120회분 14,400개',
-};
+const GEMS_HELP = [
+  '마일리지로 받은 10회 모집 티켓은 바로 다음 10회에 쓴 것으로 보고, 나머지 모집만 청휘석으로 계산해요.',
+  '이 기간 합계로 계산해서 배너 순서는 상관없고, 값은 직접 고칠 수 있어요.',
+];
 
 function Part({
   title,
@@ -940,7 +959,7 @@ function PullsPart({
       <p className="rr-sum has-help">
         <span aria-live="polite">이번 기간 쓴 청휘석 {lineText(line)}</span>
         {line.override && <span className="rr-quiet">직접 입력한 값</span>}
-        <InlineHelp label="청휘석" {...GEMS_HELP} />
+        <InlineHelp label="청휘석" lines={GEMS_HELP} />
       </p>
       {line.paidBelowZero && (
         <ul className="rr-warnings" aria-live="polite">
@@ -1079,40 +1098,28 @@ function RecordFields({
   );
 }
 
-/** The end of every help bubble (72.5): the guide, in a new tab so the typed record stays. */
-const MORE = (
-  <GuideLink words="자세히 보기" newTab className="text-action is-compact inline-help-more" />
-);
+/** Help text 3 (72.5): beside 모집 학생 목록. */
+const STAR3_HELP = [
+  '이 모집에서 나온 ★3 학생을 넣어요.',
+  '스택이 있는 배너면 픽업 학생에 그냥 나옴·반천장·천장이 알아서 붙어요.',
+];
 
-/** Help text 3 (72.5): the 천장 terms, on 나온 ★3 and 천장 계산. */
-const TERMS = {
-  lines: [
-    '그냥 나옴: 100번째나 200번째가 아닌 모집에서 픽업 학생이 나왔어요.',
-    '반천장: 스택 100번째 모집에서 확정 ★3으로 픽업 학생이 나왔어요.',
-    '반천장 실패: 스택 100번째 모집의 확정 ★3이 픽업이 아닌 학생이었어요. 스택은 이어져서 200에서 픽업이 확정돼요.',
-    '천장: 스택 200에서 픽업 학생이 확정으로 나왔어요.',
-  ],
-  example: '예: 스택 100에서 픽업이 나오면 반천장, 120에서 나오면 그냥 나옴이에요.',
-};
+/** Help text 3 (72.5): beside 천장 계산. */
+const PITY_HELP = [
+  '자동이면 스택 숫자로 그냥 나옴·반천장·천장을 정해요.',
+  '직접 고름이면 기록마다 직접 골라요.',
+];
 
-/** Help text 4 (72.5, approved 2026-12-22): New and 내 학생, beside the setting. */
-const NEW_HELP = {
-  lines: [
-    'New는 이 모집에서 처음 얻은 학생 표시예요. 내 학생에 없는 학생은 처음부터 켜져 있어요.',
-    '그림 왼쪽 위를 누르거나 N 키로 켜고 꺼요.',
-    '매번 묻기: 저장한 뒤 New 학생을 내 학생에 추가할지 물어요. 바로 추가: 묻지 않고 저장할 때 추가하고, 되돌리기로 취소할 수 있어요.',
-  ],
-  example: '예: 처음 나온 학생 → New 켜짐 → 저장 → 내 학생에 ★3으로 추가',
-};
+/** Help text 4 (72.5): New and 내 학생, beside the setting. */
+const NEW_HELP = [
+  'New는 이 모집에서 처음 얻은 학생이에요. 그림 왼쪽 위나 N 키로 켜고 꺼요.',
+  '매번 묻기는 저장한 뒤 물어보고, 바로 추가는 저장할 때 내 학생에 넣어요.',
+];
 
-/** Help text 2 (72.5): the rule before 2026-11-10, its example with the banner's pickup. */
-const oldRule = (name: string) => ({
-  lines: [
-    '2026년 11월 10일 전 배너는 스택이 없었어요.',
-    '모집 1회마다 모집 포인트 1점이 쌓이고, 200점을 모으면 픽업 학생 한 명과 바꿀 수 있었어요.',
-  ],
-  example: `예: 200회 모집 → 포인트 200점 → ${name} 교환`,
-});
+/** Help text 2 (72.5): the rule before 2026-11-10. */
+const OLD_RULE_HELP = [
+  '2026년 11월 10일 전 배너는 스택 대신 모집 1회에 1점씩 쌓이는 모집 포인트 200점으로 픽업 학생을 바꿨어요.',
+];
 
 /**
  * 모집 학생 목록 (direction.md 94.0, 94.1; 72.2): the head with the derived "★3 n명" and the 학생은
@@ -1149,7 +1156,7 @@ function StarPart({
       <div className="rr-star3-head">
         <div className="rr-star3-title has-help">
           <h2 id={id}>모집 학생 목록</h2>
-          <InlineHelp label="모집 학생 목록" {...TERMS} more={MORE} />
+          <InlineHelp label="모집 학생 목록" lines={STAR3_HELP} />
           {!form.studentsUnnamed && (
             <output className="rr-tally" aria-live="polite">
               ★3 <strong>{stored ?? star3Of(form)}명</strong>
@@ -1308,7 +1315,7 @@ function SettingsPart({
           <div className="rr-setting-row has-help">
             <span className="rr-setting-label">
               <span id={pityId}>{form.studentsUnnamed ? '반천장 실패' : '천장 계산'}</span>
-              <InlineHelp label="천장 계산" {...TERMS} more={MORE} />
+              {!form.studentsUnnamed && <InlineHelp label="천장 계산" lines={PITY_HELP} />}
             </span>
             {form.studentsUnnamed ? (
               <HalfFailures live={live} form={form} setForm={setForm} labelId={pityId} />
@@ -1332,12 +1339,7 @@ function SettingsPart({
           <div className="rr-setting-row has-help">
             <span className="rr-setting-label">
               <span id={addId}>New 학생을 내 학생에</span>
-              <InlineHelp
-                label="New 학생을 내 학생에"
-                lines={NEW_HELP.lines}
-                example={NEW_HELP.example}
-                more={MORE}
-              />
+              <InlineHelp label="New 학생을 내 학생에" lines={NEW_HELP} />
             </span>
             <TogglePlate<AddNewStudents>
               role="group"
@@ -1356,11 +1358,7 @@ function SettingsPart({
         {old && (
           <div className="rr-old-rule has-help">
             <span className="rr-quiet">11월 10일 이전 규칙</span>
-            <InlineHelp
-              label="11월 10일 이전 규칙"
-              {...oldRule(pickupNames(page.banner))}
-              more={MORE}
-            />
+            <InlineHelp label="11월 10일 이전 규칙" lines={OLD_RULE_HELP} />
             {/* Shown only: exchanges are set in the list, where the cap counts saved pulls (72.6). */}
             {exchanged.length > 0 && (
               <ul className="rr-exchange-list" aria-label={`천장 교환 ${exchanged.length}명`}>
@@ -1374,6 +1372,7 @@ function SettingsPart({
                       collectionUrl={student?.collectionUrl}
                       imageUrl={student?.imageUrl}
                       size="list"
+                      rim={KIND_TONES[tile.bannerType]}
                       sticker={
                         <>
                           {tile.isNew && <NewSticker />}
