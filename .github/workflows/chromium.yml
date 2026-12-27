@@ -33,7 +33,7 @@ jobs:
             'e2e/(my-students-import|event-page|widths|read|boss-rewards|student-book|home-tactics-card|boss-banners|editor-autosave|login-popup-look|raid-skills|year-dates)\.spec\.ts$'
             'e2e/(recruitment|list|home-balance|editor-party|rail|admin-schedule|my-info-layout|account|home-campaign|editor-palette|editor-wrap|passkey-add)\.spec\.ts$'
             'e2e/(my-students-save|editor-finish|share|theme|events|treasure|home-update-note|editor-card-side|editor-palette-names|home|display-name-reset|theme-toggle)\.spec\.ts$'
-            'e2e/(editor|my-students|editor-open|font-metrics|editor-steps|coupons|growth-name|recruitment-guide|news-update-tag|raid-dates|home-tc-terrain|my-students-scrollbar)\.spec\.ts$'
+            'e2e/(editor|my-students|editor-open|font-metrics|editor-steps|coupons|growth-name|recruitment-guide|news-update-tag|news-page|raid-dates|home-tc-terrain|my-students-scrollbar)\.spec\.ts$'
           )
           bad=0
           # Every depth, like Playwright's testDir and testMatch.
