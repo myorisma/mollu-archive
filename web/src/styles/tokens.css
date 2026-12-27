@@ -478,6 +478,8 @@
   --radius-pill: 999px;
   /* A raised surface (direction.md 51.1). */
   --radius-surface: 14px;
+  /* A banner's own frame corners, for key art cut to it (direction.md 90.1). */
+  --radius-banner: 2.7% / 7.7%;
 
   /* One control height (direction.md 96): every button, field and filter part keeps a 44px press
      box and draws its plate --control-h (36px) tall inside it, on a --control-foot drop band. */

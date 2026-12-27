@@ -117,7 +117,7 @@
   height: 72.22%;
   object-fit: cover;
   object-position: 50% var(--ev-focus-y, 100%);
-  border-radius: 2.7% / 7.7%;
+  border-radius: var(--radius-banner);
   box-shadow: var(--banner-drop);
 }
 
