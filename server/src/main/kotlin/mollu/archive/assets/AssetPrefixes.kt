@@ -195,6 +195,12 @@ object AssetPrefixes {
     const val UI_RAID_GRADE = "ui/raid-grade/"
 
     /**
+     * The event page's currency pictures (spec 11.1 "Currency pictures"), at fixed keys
+     * `<item ID>.png` with no row, uploaded by hand; the server only reads it.
+     */
+    const val ITEM_CURRENCY = "items/currency/"
+
+    /**
      * The 보스 스킬 icons (spec 11.1 "Boss skill pictures"), by the skill's `Icon`. PNG. Uploaded and
      * filled as the detail pictures ([DetailPictureUpload]); the server role may only read and list them.
      */
@@ -260,6 +266,7 @@ object AssetPrefixes {
             ITEM_EQUIPMENT to setOf("image/png"),
             ITEM_GEAR to setOf("image/png"),
             ITEM_GIFT to setOf("image/png"),
+            ITEM_CURRENCY to setOf("image/png"),
             ITEM_REWARD to setOf("image/png"),
             UI_RAID_GRADE to setOf("image/png"),
             BOSS_SKILL_ICON to setOf("image/png"),

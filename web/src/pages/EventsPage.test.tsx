@@ -365,6 +365,48 @@ describe('the event page (90.2, 90.3)', () => {
     expect(await screen.findByText('이 이벤트는 보너스 학생 정보가 없습니다.')).toBeTruthy();
   });
 
+  it('puts the currency picture in its heading, and the square without one or once it fails', async () => {
+    // jsdom loads no image: a stand-in Image keeps each one, and the test fires its error (a 404).
+    const loaded: { onerror: (() => void) | null; src: string }[] = [];
+    vi.stubGlobal(
+      'Image',
+      class {
+        onerror: (() => void) | null = null;
+        crossOrigin: string | null = null;
+        src = '';
+        constructor() {
+          loaded.push(this);
+        }
+      },
+    );
+    openAt('/stories/events/801');
+    const pictureUrl = '/images/items/currency/10.png';
+    stubFetch({
+      '/api/v1/events/801': () =>
+        Response.json({
+          ...DETAIL,
+          currencies: [{ ...DETAIL.currencies[0], pictureUrl }, DETAIL.currencies[2]],
+        }),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '가짜 축제' });
+    const pictures = () =>
+      screen.getAllByRole('heading', { level: 3 }).map((h) => h.querySelector('.ev-currency-pic'));
+    expect(pictures().map((each) => each?.classList.contains('has-picture'))).toEqual([
+      true,
+      false,
+    ]);
+    expect(pictures()[0]?.getAttribute('style')).toContain(pictureUrl);
+    expect(pictures()[0]?.getAttribute('aria-hidden')).toBe('true');
+    // The picture adds no words: the heading and the section's name stay the currency's.
+    expect(screen.getByRole('region', { name: '재화 1' })).toBeTruthy();
+    act(() => {
+      for (const image of loaded) image.onerror?.();
+    });
+    expect(pictures()[0]?.classList.contains('has-picture')).toBe(false);
+  });
+
   it('links the 보물찾기 simulator only for an event with a preset (92.2), with no request more', async () => {
     openAt('/stories/events/801');
     const plain = stubFetch({
