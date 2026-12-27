@@ -337,7 +337,13 @@ const STAGE_DETAIL = {
       seconds: 75,
       turns: null,
       starSeconds: 120,
-      entryCost: { kind: 'currency', itemId: 5, amount: 20 },
+      // A long item name: it ends in "…" before 「3개」 at 320.
+      entryCost: {
+        kind: 'item',
+        itemId: 80001,
+        amount: 3,
+        name: '가짜 아주 긴 이름의 이벤트 입장권 (가짜 학교 특별반 한정)',
+      },
       rewards: [
         ...Array.from({ length: 14 }, (_, index) => ({
           kind: ['item', 'equipment', 'currency', 'furniture'][index % 4],
@@ -346,6 +352,10 @@ const STAGE_DETAIL = {
           ...(index === 5 && { amountMin: 400, amountMax: 1600 }),
           ...(index === 6 && { chanceBp: 1250 }),
           rewardType: index === 1 ? 'first_clear' : index === 2 ? 'three_star' : 'default',
+          // Names on the first half: a picture on 0, a missing one on 3 (its first letter), none after.
+          name: index < 7 ? `가짜 보상 ${index + 1}` : null,
+          imageUrl:
+            ['/e2e-reward/fake-0.png', null, null, '/e2e-reward/missing.png'][index] ?? null,
         })),
         {
           kind: 'group',
@@ -358,6 +368,8 @@ const STAGE_DETAIL = {
             amountMin: 1,
             amountMax: index + 1,
             chanceBp: index % 2 ? null : 1111,
+            name: index % 2 ? null : `가짜 아주 긴 이름의 기술 노트 ${index + 1} (가짜 학교)`,
+            imageUrl: index === 0 ? '/e2e-reward/fake-group.png' : null,
           })),
         },
         { kind: 'group', itemId: 501, amount: 1, rewardType: 'default', groupItems: null },
@@ -385,7 +397,7 @@ async function serveDetails(page: Page) {
   await page.route('**/api/v1/events/801/stages/*', (route) =>
     route.fulfill({ json: STAGE_DETAIL }),
   );
-  await page.route('**/e2e-enemy/*.png', (route) =>
+  await page.route(/\/e2e-(enemy|reward)\/.*\.png$/, (route) =>
     route.request().url().endsWith('/missing.png')
       ? route.fulfill({ status: 404, body: '' })
       : route.fulfill({ contentType: 'image/png', body: PIXEL }),
@@ -453,6 +465,19 @@ for (const theme of THEMES) {
     await details.getByRole('button', { name: '랜덤 보상' }).first().click();
     await expect(details.locator('.ev-pop')).toHaveCount(1);
     await expect(details.locator('.ev-pop li')).toHaveCount(9);
+    // A reward: its picture, else its name's first letter (also for a missing picture), else its kind
+    // word; the name is in the title. In the panel a name shows on one line.
+    const rewardTiles = details.locator('.ev-tiles:not(.is-enemies, .is-small) .ev-tile');
+    await expect(rewardTiles.nth(0)).toHaveClass(/has-picture/);
+    await expect(rewardTiles.nth(1)).toHaveText('가');
+    await expect(rewardTiles.nth(3)).toHaveText('가');
+    await expect(rewardTiles.nth(3)).not.toHaveClass(/has-picture/);
+    await expect(rewardTiles.nth(8)).toHaveText('아이템');
+    await expect(
+      details.locator('.ev-tiles:not(.is-small) > li > .ev-reward').first(),
+    ).toHaveAttribute('title', '가짜 보상 1');
+    await expect(details.locator('.ev-pop .ev-tile').first()).toHaveClass(/has-picture/);
+    await expect(details.locator('.ev-pop .ev-reward-name')).toHaveCount(5);
 
     for (const width of [320, 390, 768, 1280, 1920]) {
       await page.setViewportSize({ width, height: 900 });
@@ -468,14 +493,14 @@ for (const theme of THEMES) {
         const box = card.getBoundingClientRect();
         return [
           ...card.querySelectorAll<HTMLElement>(
-            '.ev-tile, .ev-amount, .ev-enemy-line, .ev-stats dd',
+            '.ev-tile, .ev-amount, .ev-enemy-line, .ev-reward-name, .ev-detail-facts dd, .ev-stats dd',
           ),
         ]
           .map((each) => each.getBoundingClientRect())
           .filter((r) => r.left < box.left - 0.5 || r.right > box.right + 0.5).length;
       });
       expect.soft(out, `${what}: nothing outside the card`).toBe(0);
-      if (width === 390 || width === 1280)
+      if (width !== 768)
         await stages.screenshot({ path: test.info().outputPath(`stages-${width}-${theme}.png`) });
     }
     // A chosen 챌린지 with its name taken down: its quiet words read on the chosen fill (axe).

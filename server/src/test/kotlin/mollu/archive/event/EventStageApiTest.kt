@@ -33,11 +33,18 @@ class EventStageApiTest {
     @BeforeEach
     fun data() {
         dsl.execute(
-            "truncate table game_events, event_stages, reward_group_items, enemy_stats restart identity cascade",
+            "truncate table game_events, event_stages, reward_group_items, enemy_stats, reward_items " +
+                "restart identity cascade",
         )
-        // Neither table is in the truncate above: no test sees another's enemy picture rows or flag.
-        dsl.execute("delete from detail_pictures where kind = 'enemy'")
-        dsl.execute("delete from operation_flags where flag = 'assets_taken_down'")
+        // Neither table is in the truncate above: no test sees another's picture rows or flags.
+        dsl.execute(
+            "delete from detail_pictures where kind in " +
+                "('enemy', 'reward_item', 'reward_equipment', 'reward_currency', 'reward_furniture')",
+        )
+        dsl.execute(
+            "delete from operation_flags where flag = 'assets_taken_down' " +
+                "or (flag = 'game_text_hidden' and scope = 'rewards')",
+        )
         dsl.execute(
             "insert into game_events (event_id, run_type, jp_starts_at, jp_ends_at, name, created_at, updated_at) " +
                 "values " +
@@ -133,10 +140,21 @@ class EventStageApiTest {
                 seconds = 75,
                 turns = null,
                 starSeconds = 150,
-                entryCost = StageEntryCostResponse(RewardKind.CURRENCY, 5, 20),
+                entryCost = StageEntryCostResponse(RewardKind.CURRENCY, 5, 20, null),
                 rewards =
                     listOf(
-                        StageRewardResponse(RewardKind.CURRENCY, 1, 1, 400, 1600, null, StageRewardType.DEFAULT, null),
+                        StageRewardResponse(
+                            RewardKind.CURRENCY,
+                            1,
+                            1,
+                            400,
+                            1600,
+                            null,
+                            StageRewardType.DEFAULT,
+                            null,
+                            null,
+                            null,
+                        ),
                         StageRewardResponse(
                             RewardKind.GROUP,
                             900,
@@ -146,12 +164,25 @@ class EventStageApiTest {
                             null,
                             StageRewardType.DEFAULT,
                             listOf(
-                                RewardGroupItemResponse(RewardKind.ITEM, 7001, 7500, 1, 2),
-                                RewardGroupItemResponse(RewardKind.EQUIPMENT, 7002, null, 1, 1),
+                                RewardGroupItemResponse(RewardKind.ITEM, 7001, 7500, 1, 2, null, null),
+                                RewardGroupItemResponse(RewardKind.EQUIPMENT, 7002, null, 1, 1, null, null),
                             ),
+                            null,
+                            null,
                         ),
                         // Its items are not known: the screen says only that a random reward exists.
-                        StageRewardResponse(RewardKind.GROUP, 903, 1, null, null, null, StageRewardType.DEFAULT, null),
+                        StageRewardResponse(
+                            RewardKind.GROUP,
+                            903,
+                            1,
+                            null,
+                            null,
+                            null,
+                            StageRewardType.DEFAULT,
+                            null,
+                            null,
+                            null,
+                        ),
                         StageRewardResponse(
                             RewardKind.ITEM,
                             80001,
@@ -160,6 +191,8 @@ class EventStageApiTest {
                             null,
                             5000,
                             StageRewardType.FIRST_CLEAR,
+                            null,
+                            null,
                             null,
                         ),
                     ),
@@ -191,7 +224,7 @@ class EventStageApiTest {
                 armorTypes = listOf(EventStageArmor.SPECIAL, EventStageArmor.LIGHT),
                 seconds = 70,
                 starSeconds = 140,
-                entryCost = StageEntryCostResponse(RewardKind.ITEM, 80001, 1),
+                entryCost = StageEntryCostResponse(RewardKind.ITEM, 80001, 1, null),
                 rewards =
                     listOf(
                         StageRewardResponse(
@@ -202,6 +235,8 @@ class EventStageApiTest {
                             null,
                             null,
                             StageRewardType.THREE_STAR,
+                            null,
+                            null,
                             null,
                         ),
                     ),
@@ -253,7 +288,7 @@ class EventStageApiTest {
         val run = detail.runs.single()
         assertEquals(55, run.level)
         assertEquals(90, run.starSeconds)
-        assertEquals(StageEntryCostResponse(RewardKind.CURRENCY, 5, 15), run.entryCost)
+        assertEquals(StageEntryCostResponse(RewardKind.CURRENCY, 5, 15, null), run.entryCost)
         assertEquals(listOf(80003), run.rewards.map { it.itemId })
     }
 
@@ -355,6 +390,70 @@ class EventStageApiTest {
                 "values ('assets_taken_down', 'enemies/icon/', 'test', now())",
         )
         assertEquals(listOf(null, null, null, null), iconUrls(), "the prefix taken down")
+    }
+
+    @Test
+    fun `a reward and a group item give their name and their filled picture, none without one or while hidden`() {
+        dsl.execute(
+            "insert into reward_items (kind, item_id, name) values " +
+                "('item', 80001, '가짜 쿠키'), ('item', 7001, '가짜 노트'), ('equipment', 7002, '가짜 장갑'), " +
+                // A group's id is no item: this row never names group 900.
+                "('item', 900, '가짜 묶음')",
+        )
+        dsl.execute(
+            "insert into detail_pictures (kind, code, storage_key, created_at, updated_at) values " +
+                "('reward_item', '80001', 'items/reward/item/80001-000000000000.png', now(), now()), " +
+                "('reward_equipment', '7002', 'items/reward/equipment/7002-000000000000.png', now(), now()), " +
+                // Not filled yet: no address.
+                "('reward_item', '7001', null, now(), now()), " +
+                // A group's id is no item: this picture never shows for group 900.
+                "('reward_item', '900', 'items/reward/item/900-000000000000.png', now(), now())",
+        )
+        // This one row is taken down; the others stay.
+        dsl.execute(
+            "insert into detail_pictures (kind, code, storage_key, taken_down, created_at, updated_at) values " +
+                "('reward_currency', '1', 'items/reward/currency/1-000000000000.png', true, now(), now())",
+        )
+        val cookie = "/images/items/reward/item/80001-000000000000.png"
+        val gloves = "/images/items/reward/equipment/7002-000000000000.png"
+        mockMvc.get("/api/v1/events/844/stages/9010201").andExpect {
+            jsonPath("$.runs[0].rewards[0].name") { value(null) }
+            jsonPath("$.runs[0].rewards[0].imageUrl") { value(null) }
+            jsonPath("$.runs[0].rewards[1].name") { value(null) }
+            jsonPath("$.runs[0].rewards[1].imageUrl") { value(null) }
+            jsonPath("$.runs[0].rewards[1].groupItems[0].name") { value("가짜 노트") }
+            jsonPath("$.runs[0].rewards[1].groupItems[0].imageUrl") { value(null) }
+            jsonPath("$.runs[0].rewards[1].groupItems[1].name") { value("가짜 장갑") }
+            jsonPath("$.runs[0].rewards[1].groupItems[1].imageUrl") { value(gloves) }
+            jsonPath("$.runs[0].rewards[3].name") { value("가짜 쿠키") }
+            jsonPath("$.runs[0].rewards[3].imageUrl") { value(cookie) }
+            jsonPath("$.runs[0].entryCost.name") { value(null) }
+            jsonPath("$.runs[1].entryCost.name") { value("가짜 쿠키") }
+        }
+
+        // The names taken down: the pictures stay.
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values ('game_text_hidden', 'rewards', 'test', now())",
+        )
+        mockMvc.get("/api/v1/events/844/stages/9010201").andExpect {
+            jsonPath("$.runs[0].rewards[3].name") { value(null) }
+            jsonPath("$.runs[0].rewards[3].imageUrl") { value(cookie) }
+            jsonPath("$.runs[0].rewards[1].groupItems[1].name") { value(null) }
+            jsonPath("$.runs[0].rewards[1].groupItems[1].imageUrl") { value(gloves) }
+            jsonPath("$.runs[1].entryCost.name") { value(null) }
+        }
+
+        // The pictures taken down by their prefix, the names back.
+        dsl.execute("delete from operation_flags where flag = 'game_text_hidden'")
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values ('assets_taken_down', 'items/reward/', 'test', now())",
+        )
+        mockMvc.get("/api/v1/events/844/stages/9010201").andExpect {
+            jsonPath("$.runs[0].rewards[3].name") { value("가짜 쿠키") }
+            jsonPath("$.runs[0].rewards[3].imageUrl") { value(null) }
+            jsonPath("$.runs[0].rewards[1].groupItems[1].name") { value("가짜 장갑") }
+            jsonPath("$.runs[0].rewards[1].groupItems[1].imageUrl") { value(null) }
+        }
     }
 
     @Test

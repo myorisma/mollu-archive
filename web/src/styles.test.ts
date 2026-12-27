@@ -245,6 +245,7 @@ describe('the type', () => {
       '.tr-top-word: var(--size-2xs)',
       '@container (width < 2.5rem) .tr-pct, .tr-cell.is-hit .tr-face, .tr-cell.is-item .tr-face: var(--size-2xs)',
       '.ev-detail-facts dt, .ev-stats dt: var(--size-2xs)',
+      '.ev-reward-name: var(--size-2xs)',
       '.ev-tiles.is-small .ev-tile: var(--size-2xs)',
       '.ev-chance: var(--size-2xs)',
       // The event bonus 「+9」 under a reward's amount (direction.md 90.9).

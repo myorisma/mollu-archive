@@ -936,6 +936,134 @@ describe('the stage details (90.9)', () => {
     }
   });
 
+  it('names a reward in its title and hidden text, with its picture, else its first letter, else its kind word', async () => {
+    const loaded: { onerror: (() => void) | null; src: string }[] = [];
+    vi.stubGlobal(
+      'Image',
+      class {
+        onerror: (() => void) | null = null;
+        crossOrigin: string | null = null;
+        src = '';
+        constructor() {
+          loaded.push(this);
+        }
+      },
+    );
+    try {
+      serveStages({}, () =>
+        Response.json({
+          stageId: 101,
+          runs: [
+            run('first', {
+              entryCost: { kind: 'item', itemId: 80001, amount: 3, name: '가짜 입장권' },
+              rewards: [
+                {
+                  kind: 'item',
+                  itemId: 1,
+                  amount: 1200,
+                  rewardType: 'default',
+                  name: '가짜 쿠키',
+                  imageUrl: '/images/items/reward/item/1-000000000000.png',
+                },
+                {
+                  kind: 'currency',
+                  itemId: 2,
+                  amount: 40,
+                  rewardType: 'default',
+                  name: '가짜 크레딧',
+                },
+                { kind: 'equipment', itemId: 3, amount: 1, rewardType: 'default', name: null },
+                {
+                  kind: 'currency',
+                  itemId: 4,
+                  amount: 5,
+                  rewardType: 'default',
+                  name: null,
+                  imageUrl: '/images/items/reward/currency/4-000000000000.png',
+                },
+                {
+                  kind: 'group',
+                  itemId: 500,
+                  amount: 1,
+                  rewardType: 'default',
+                  groupItems: [
+                    {
+                      kind: 'item',
+                      itemId: 7,
+                      amountMin: 1,
+                      amountMax: 3,
+                      chanceBp: 1250,
+                      name: '가짜 아주 긴 이름의 기술 노트',
+                    },
+                    { kind: 'furniture', itemId: 8, amountMin: 1, amountMax: 1, chanceBp: null },
+                  ],
+                },
+              ],
+            }),
+          ],
+        }),
+      );
+      render(<App />);
+      const region = await screen.findByRole('region', { name: '스테이지' });
+      fireEvent.click(within(region).getByRole('button', { name: '가짜 퀘스트 하나' }));
+      const details = under(region);
+      await within(details).findByText('모든 적 격파');
+      const cost = details.querySelectorAll('.ev-detail-facts > div')[2];
+      expect(cost.textContent).toBe('입장 비용가짜 입장권 3개');
+      // The name alone may end in "…", told in full by its title; 「3개」 stays outside it.
+      const costName = cost.querySelector('.ev-cost-name') as HTMLElement;
+      expect(costName.textContent).toBe('가짜 입장권');
+      expect(costName.getAttribute('title')).toBe('가짜 입장권');
+      const rewards = [...details.querySelectorAll('.ev-tiles:not(.is-enemies) > li')];
+      const reward = (index: number) => rewards[index].querySelector('.ev-reward') as HTMLElement;
+      const tile = (index: number) => reward(index).querySelector('.ev-tile') as HTMLElement;
+      expect([0, 1, 2].map((index) => reward(index).getAttribute('title'))).toEqual([
+        '가짜 쿠키',
+        '가짜 크레딧',
+        '장비',
+      ]);
+      // The picture, then the first letter, then the kind word; a name is read, not its letter.
+      expect(tile(0).classList.contains('has-picture')).toBe(true);
+      expect(tile(0).getAttribute('style')).toContain(
+        '/images/items/reward/item/1-000000000000.png',
+      );
+      expect([0, 1, 2].map((index) => tile(index).textContent)).toEqual(['', '가', '장비']);
+      expect([0, 1, 2].map((index) => tile(index).getAttribute('aria-hidden'))).toEqual([
+        'true',
+        'true',
+        null,
+      ]);
+      expect(
+        [0, 1].map((index) => reward(index).querySelector('.visually-hidden')?.textContent),
+      ).toEqual(['가짜 쿠키', '가짜 크레딧']);
+      // A picture without a name: the picture shows, its kind word is the title and is read.
+      expect(tile(3).classList.contains('has-picture')).toBe(true);
+      expect(tile(3).getAttribute('aria-hidden')).toBe('true');
+      expect(reward(3).getAttribute('title')).toBe('재화');
+      expect(reward(3).querySelector('.visually-hidden')?.textContent).toBe('재화');
+      // A picture that fails falls back to the first letter, in the same box.
+      act(() => {
+        for (const image of loaded) image.onerror?.();
+      });
+      expect(tile(0).textContent).toBe('가');
+      expect(tile(0).classList.contains('has-picture')).toBe(false);
+
+      fireEvent.click(within(details).getByRole('button', { name: '랜덤 보상' }));
+      const items = [...(details.querySelector('.ev-pop') as HTMLElement).querySelectorAll('li')];
+      // In the panel the name shows, on one line with its full text in the title.
+      const name = items[0].querySelector('.ev-reward-name') as HTMLElement;
+      expect(name.textContent).toBe('가짜 아주 긴 이름의 기술 노트');
+      expect(items[0].getAttribute('title')).toBe('가짜 아주 긴 이름의 기술 노트');
+      // The amount, then the name, then the chance (90.9).
+      expect(items.map((li) => li.textContent)).toEqual([
+        '가1~\u200b3가짜 아주 긴 이름의 기술 노트12.5%',
+        '가구1',
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('leaves out the ★ part of a map stage but keeps its 도전과제; unknown stats read 없음', async () => {
     serveStages({}, () =>
       Response.json({
@@ -1161,6 +1289,14 @@ describe('the stage details (90.9)', () => {
         within(details).getByRole('button', { name: '로그인하면 내 균형 파티로 계산해요' }),
       );
       expect(await screen.findByRole('dialog', { name: '로그인' })).toBeTruthy();
+    });
+
+    it('gives a 초회 currency reward as written, with no bonus (user, 2026-12-27)', async () => {
+      const details = await openStage();
+      fireEvent.click(check(details));
+      const first = [...details.querySelectorAll('.ev-tiles:not(.is-enemies) > li')][2];
+      expect(first.textContent).toBe('아이템40초회');
+      expect(first.querySelector('.ev-plus')).toBeNull();
     });
 
     it('shows the base amounts again when the check is off', async () => {

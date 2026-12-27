@@ -5,7 +5,10 @@ import mollu.archive.assets.AssetsProperties
 import mollu.archive.assets.DetailPictureKind
 import mollu.archive.basedata.BaseDataCode
 import mollu.archive.basedata.BossAttackType
+import mollu.archive.basedata.REWARD_PICTURE_KINDS
 import mollu.archive.basedata.Terrain
+import mollu.archive.basedata.detailPictureUrls
+import mollu.archive.basedata.rewardNames
 import mollu.archive.basedata.schaledb.EventStageArmor
 import mollu.archive.basedata.schaledb.EventStageKind
 import mollu.archive.jooq.tables.references.DETAIL_PICTURES
@@ -28,6 +31,7 @@ import org.springframework.web.ErrorResponseException
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Instant
+import mollu.archive.basedata.RewardKind as ItemKind
 
 /** What a reward or an entry cost is (SchaleDB reward `Type`); `group` is a random reward group. */
 enum class RewardKind(
@@ -79,6 +83,8 @@ data class StageEntryCostResponse(
     val kind: RewardKind,
     val itemId: Int,
     val amount: Int,
+    /** As [StageRewardResponse.name]. */
+    val name: String?,
 )
 
 /** One item of a random reward group (`groups.min.json`). */
@@ -89,6 +95,10 @@ data class RewardGroupItemResponse(
     val chanceBp: Int?,
     val amountMin: Int,
     val amountMax: Int,
+    /** As [StageRewardResponse.name]. */
+    val name: String?,
+    /** As [StageRewardResponse.imageUrl]. */
+    val imageUrl: String?,
 )
 
 data class StageRewardResponse(
@@ -107,6 +117,13 @@ data class StageRewardResponse(
      * are not known (the groups file never read): the screen then says only that a random reward exists.
      */
     val groupItems: List<RewardGroupItemResponse>?,
+    /**
+     * The Korean name (`reward_items`); null for a group or a student, without a row, or while the
+     * names are taken down (`game_text_hidden` `rewards`; spec 11.1).
+     */
+    val name: String?,
+    /** The picture (`items/reward/<kind>/`); null for a group or a student, until uploaded, or while taken down. */
+    val imageUrl: String?,
 )
 
 data class StageEnemyResponse(
@@ -181,7 +198,12 @@ class EventStageService(
         EventStageKind.fromCode(stage.kind!!) ?: throw notFound()
         val field = stage.number == null && stage.stageLabel == null && stage.area != null
         val rerun = dsl.selectFrom(EVENT_STAGE_RERUNS).where(EVENT_STAGE_RERUNS.STAGE_ID.eq(stageId)).fetchOne()
-        val rewards = rewards(stageId)
+        val costs =
+            listOfNotNull(
+                stage.entryCostKind?.let { it to stage.entryCostId!! },
+                rerun?.entryCostKind?.let { it to rerun.entryCostId!! },
+            )
+        val (rewards, shown) = rewards(stageId, costs)
         val enemies = enemies(stageId)
 
         fun run(
@@ -203,7 +225,9 @@ class EventStageService(
             // A 필드 stage has no ★ (90.8); a 퀘스트 has one too here.
             starSeconds = starPairSeconds(star?.toList()).takeUnless { field },
             entryCost =
-                cost.first?.let(RewardKind::fromCode)?.let { StageEntryCostResponse(it, cost.second!!, cost.third!!) },
+                cost.first?.let(RewardKind::fromCode)?.let {
+                    StageEntryCostResponse(it, cost.second!!, cost.third!!, shown.name(it.code, cost.second!!))
+                },
             rewards = rewards[runType.code].orEmpty(),
             enemies = enemies[runType.code].orEmpty(),
         )
@@ -247,8 +271,14 @@ class EventStageService(
         return EventStageDetailResponse(stageId, listOfNotNull(first, second))
     }
 
-    /** The rewards by run type, groups with their items. */
-    private fun rewards(stageId: Int): Map<String, List<StageRewardResponse>> {
+    /**
+     * The rewards by run type, groups with their items, and the names and pictures of those and of
+     * the entry [costs] (kind code, id).
+     */
+    private fun rewards(
+        stageId: Int,
+        costs: List<Pair<String, Int>>,
+    ): Pair<Map<String, List<StageRewardResponse>>, ShownRewards> {
         val r = EVENT_STAGE_REWARDS
         val rows =
             dsl
@@ -258,34 +288,74 @@ class EventStageService(
                 .fetch()
         val groupIds = rows.filter { it.kind == RewardKind.GROUP.code }.map { it.itemId!! }.toSet()
         val g = REWARD_GROUP_ITEMS
-        val groups =
+        val groupRows =
             dsl
                 .selectFrom(g)
                 .where(g.GROUP_ID.`in`(groupIds))
                 .orderBy(g.GROUP_ID, g.POSITION)
                 .fetch()
-                .groupBy({ it.groupId!! }) {
-                    RewardGroupItemResponse(
-                        RewardKind.fromCode(it.kind!!)!!,
-                        it.itemId!!,
-                        it.chanceBp,
-                        it.amountMin!!,
-                        it.amountMax!!,
-                    )
-                }
-        return rows.groupBy({ it.runType!! }) {
-            val kind = RewardKind.fromCode(it.kind!!)!!
-            StageRewardResponse(
-                kind = kind,
-                itemId = it.itemId!!,
-                amount = it.amount!!,
-                amountMin = it.amountMin,
-                amountMax = it.amountMax,
-                chanceBp = it.chanceBp,
-                rewardType = StageRewardType.fromCode(it.rewardType!!)!!,
-                groupItems = if (kind == RewardKind.GROUP) groups[it.itemId] else null,
-            )
-        }
+        val shown =
+            shownRewards(rows.map { it.kind!! to it.itemId!! } + groupRows.map { it.kind!! to it.itemId!! } + costs)
+        val groups =
+            groupRows.groupBy({ it.groupId!! }) {
+                RewardGroupItemResponse(
+                    RewardKind.fromCode(it.kind!!)!!,
+                    it.itemId!!,
+                    it.chanceBp,
+                    it.amountMin!!,
+                    it.amountMax!!,
+                    shown.name(it.kind!!, it.itemId!!),
+                    shown.picture(it.kind!!, it.itemId!!),
+                )
+            }
+        val byRun =
+            rows.groupBy({ it.runType!! }) {
+                val kind = RewardKind.fromCode(it.kind!!)!!
+                StageRewardResponse(
+                    kind = kind,
+                    itemId = it.itemId!!,
+                    amount = it.amount!!,
+                    amountMin = it.amountMin,
+                    amountMax = it.amountMax,
+                    chanceBp = it.chanceBp,
+                    rewardType = StageRewardType.fromCode(it.rewardType!!)!!,
+                    groupItems = if (kind == RewardKind.GROUP) groups[it.itemId] else null,
+                    name = shown.name(it.kind!!, it.itemId!!),
+                    imageUrl = shown.picture(it.kind!!, it.itemId!!),
+                )
+            }
+        return byRun to shown
+    }
+
+    /**
+     * The names and pictures of rewards by (kind code, id), as the boss page's (spec 11.1): only the
+     * kinds with a `reward_items` name and an `items/reward/` folder; a group or a student has none.
+     */
+    private class ShownRewards(
+        private val names: Map<Pair<ItemKind, Int>, String>,
+        private val pictures: Map<Pair<String, String>, String>,
+    ) {
+        fun name(
+            kind: String,
+            id: Int,
+        ): String? = ItemKind.fromCode(kind)?.let { names[it to id] }
+
+        fun picture(
+            kind: String,
+            id: Int,
+        ): String? = ItemKind.fromCode(kind)?.let { pictures[REWARD_PICTURE_KINDS.getValue(it).value to id.toString()] }
+    }
+
+    private fun shownRewards(wanted: List<Pair<String, Int>>): ShownRewards {
+        val items = wanted.mapNotNull { (kind, id) -> ItemKind.fromCode(kind)?.let { it to id } }
+        return ShownRewards(
+            rewardNames(dsl, items),
+            detailPictureUrls(
+                dsl,
+                assets,
+                items.map { (kind, id) -> REWARD_PICTURE_KINDS.getValue(kind).value to id.toString() },
+            ),
+        )
     }
 
     /** The enemies by run type, with their types, stats at their level and pictures. */
