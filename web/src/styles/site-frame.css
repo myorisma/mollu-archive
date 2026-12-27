@@ -350,8 +350,9 @@
 /*
  * The drawer (31.3): from the left edge, the screen's height, at most 22.5rem and always 3.5rem
  * short of the screen, so at least 56px of scrim beside it can be tapped to close it (320 too), on
- * the band's paper; its head repeats the bar (the logo, and × where the menu button was), then the
- * menu and the foot, stuck to its bottom. While it is open the page does not scroll.
+ * the sidebar's panel ground (site-frame-wide.css); its head, on the field, repeats the bar (the
+ * logo, and × where the menu button was), then the menu and the foot, stuck to its bottom.
+ * While it is open the page does not scroll.
  */
 .frame-drawer-dialog {
   position: fixed;
@@ -384,8 +385,6 @@
   height: 100%;
   overflow-y: auto;
   padding-inline: var(--gutter);
-  background: var(--band);
-  box-shadow: var(--panel-shadow);
 }
 
 .frame-drawer-head {
@@ -413,13 +412,15 @@
   padding: 0;
   border: none;
   border-radius: var(--radius-s);
-  background: var(--mist);
+  background: var(--panel-plate);
+  box-shadow: 0 1px 0 var(--panel-plate-drop);
   color: var(--on-band);
   cursor: pointer;
 }
 
+/* --band-hover barely shows on the white plate, and in dark it is the ground: the foot's line. */
 .frame-drawer-close:hover {
-  background: var(--band-hover);
+  background: var(--panel-foot-line);
 }
 
 .frame-drawer-nav {
@@ -446,15 +447,10 @@
 }
 
 /*
- * In the drawer, on the band's paper, a row's hover plate is --fog (31.4 "Rows") and the tiles
- * stand in one row of four (31.4 "Drawer"), inside the frame (no reach into the gutter).
+ * In the drawer the tiles stand in one row of four (31.4 "Drawer"), inside the frame (no reach
+ * into the gutter).
  */
 @media (width < 64rem) {
-  .frame-drawer .frame-nav a:not([aria-current="page"]):hover::before,
-  .frame-drawer .frame-nav-head:not([aria-disabled="true"]):hover::before {
-    background: var(--fog);
-  }
-
   .frame-drawer[data-nav="tiles"] .frame-nav-group[data-group="top"] ul {
     grid-template-columns: repeat(4, 1fr);
     gap: 8px 10px;

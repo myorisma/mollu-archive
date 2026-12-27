@@ -144,45 +144,12 @@
   }
 
   /*
-   * The panel (31.4 "Panel ground"): a pale sky gradient over its base, the triangle fields at the
-   * top right (fading down) and the bottom left (fading up), and a soft shadow on the right edge
-   * in place of a line; the sidebar sits above the page. The foot is a strip with a hairline.
-   */
-  .frame-side.panel {
-    background-color: var(--panel-ground);
-    background-image:
-      var(--tri-light-top), var(--tri-light-foot),
-      linear-gradient(to bottom, var(--panel-top), var(--panel-bottom));
-    background-repeat: no-repeat;
-    background-position:
-      top right,
-      bottom left,
-      0 0;
-    background-size:
-      240px 300px,
-      240px 220px,
-      100% 100%;
-    box-shadow: var(--panel-shadow);
-  }
-
-  :root[data-theme="dark"] .frame-side.panel {
-    background-image:
-      var(--tri-dark-top), var(--tri-dark-foot),
-      linear-gradient(to bottom, var(--panel-top), var(--panel-bottom));
-  }
-
-  /*
-   * Forced colors keep a background image: the drawn ground goes, for the plain Canvas. The shadow
-   * and the current page's sky do not survive: a line for the edge (inside the border-box width),
-   * and the pressed toggle's Highlight for the current page, on its group's icon too in the rail.
-   * forced-color-adjust: none, so that the repaint leaves the Highlight.
+   * Forced colors: the shadow and the current page's sky do not survive (the drawn ground: after
+   * this block): a line for the edge (inside the border-box width), and the pressed toggle's
+   * Highlight for the current page, on its group's icon too in the rail. forced-color-adjust:
+   * none, so that the repaint leaves the Highlight.
    */
   @media (forced-colors: active) {
-    .frame-side.panel,
-    :root[data-theme="dark"] .frame-side.panel {
-      background-image: none;
-    }
-
     .frame-side.panel {
       border-inline-end: 1px solid CanvasText;
     }
@@ -239,11 +206,6 @@
     box-shadow: 0 -1px 0 var(--panel-foot-line);
   }
 
-  .frame-side.panel .frame-foot .theme-toggle:hover,
-  .frame-side.panel .frame-foot .link-button:where(:not([aria-disabled="true"])):hover {
-    background: var(--panel-plate);
-  }
-
   .site-frame > .page {
     grid-area: 1 / 2;
     min-width: 0;
@@ -255,6 +217,54 @@
     grid-area: 2 / 2;
     padding-inline: max(var(--space-6), (100% - var(--frame)) / 2);
   }
+}
+
+/*
+ * The panel (31.4 "Panel ground"), the sidebar's and the phone drawer's: a pale sky gradient over
+ * its base, the triangle fields at the top right (fading down) and the bottom left (fading up),
+ * and a soft shadow on the right edge in place of a line. Outside the wide block and after
+ * `.site-frame > .frame-side`, whose --band it replaces. Forced colors keep a background image:
+ * the drawn ground goes, for the plain Canvas, and a line draws the drawer's edge (the sidebar's:
+ * in the wide block).
+ */
+:is(.frame-side, .frame-drawer).panel {
+  background-color: var(--panel-ground);
+  background-image:
+    var(--tri-light-top), var(--tri-light-foot),
+    linear-gradient(to bottom, var(--panel-top), var(--panel-bottom));
+  background-repeat: no-repeat;
+  background-position:
+    top right,
+    bottom left,
+    0 0;
+  background-size:
+    240px 300px,
+    240px 220px,
+    100% 100%;
+  box-shadow: var(--panel-shadow);
+}
+
+:root[data-theme="dark"] :is(.frame-side, .frame-drawer).panel {
+  background-image:
+    var(--tri-dark-top), var(--tri-dark-foot),
+    linear-gradient(to bottom, var(--panel-top), var(--panel-bottom));
+}
+
+@media (forced-colors: active) {
+  :is(.frame-side, .frame-drawer).panel,
+  :root[data-theme="dark"] :is(.frame-side, .frame-drawer).panel {
+    background-image: none;
+  }
+
+  .frame-drawer.panel {
+    border-inline-end: 1px solid CanvasText;
+  }
+}
+
+/* On the foot's strip, the mode button (and the sidebar's text buttons) hover on the plate. */
+:is(.frame-side, .frame-drawer).panel .frame-foot .theme-toggle:hover,
+.frame-side.panel .frame-foot .link-button:where(:not([aria-disabled="true"])):hover {
+  background: var(--panel-plate);
 }
 
 /*
