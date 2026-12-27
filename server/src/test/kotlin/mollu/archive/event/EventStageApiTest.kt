@@ -457,6 +457,56 @@ class EventStageApiTest {
     }
 
     @Test
+    fun `a student reward gives the student's name and face icon, no icon while taken down`() {
+        dsl.execute(
+            "insert into students (id, origin, name, role, attack_type, defense_type, released_jp, released_global, " +
+                "image_key, created_at, updated_at) values " +
+                "(99101, 'manual', '가짜학생', 'striker', 'explosion', 'light', true, true, " +
+                "'students/icon/99101-000000000000.webp', now(), now()), " +
+                "(99102, 'manual', '가짜학생2', 'striker', 'explosion', 'light', true, true, null, now(), now())",
+        )
+        dsl.execute(
+            "insert into event_stage_rewards (stage_id, run_type, position, kind, item_id, amount, amount_min, " +
+                "amount_max, chance_bp, reward_type) values " +
+                "(9010201, 'first', 4, 'character', 99101, 1, null, null, null, 'first_clear'), " +
+                // No such student: no name, no picture.
+                "(9010201, 'first', 5, 'character', 99199, 1, null, null, null, 'default'), " +
+                // A student without an icon: the name only.
+                "(9010201, 'first', 6, 'character', 99102, 1, null, null, null, 'default')",
+        )
+        // A reward item of the same id is no student: its name never shows for the student.
+        dsl.execute("insert into reward_items (kind, item_id, name) values ('item', 99101, '가짜 엘레프')")
+        val face = "/images/students/icon/99101-000000000000.webp"
+        try {
+            mockMvc.get("/api/v1/events/844/stages/9010201").andExpect {
+                jsonPath("$.runs[0].rewards[4].kind") { value("character") }
+                jsonPath("$.runs[0].rewards[4].name") { value("가짜학생") }
+                jsonPath("$.runs[0].rewards[4].imageUrl") { value(face) }
+                jsonPath("$.runs[0].rewards[5].name") { value(null) }
+                jsonPath("$.runs[0].rewards[5].imageUrl") { value(null) }
+                jsonPath("$.runs[0].rewards[6].name") { value("가짜학생2") }
+                jsonPath("$.runs[0].rewards[6].imageUrl") { value(null) }
+            }
+
+            // Student names are no reward item names: the `rewards` scope keeps them.
+            dsl.execute(
+                "insert into operation_flags (flag, scope, note, set_at) " +
+                    "values ('game_text_hidden', 'rewards', 'test', now())",
+            )
+            dsl.execute(
+                "insert into operation_flags (flag, scope, note, set_at) " +
+                    "values ('assets_taken_down', 'students/icon/', 'test', now())",
+            )
+            mockMvc.get("/api/v1/events/844/stages/9010201").andExpect {
+                jsonPath("$.runs[0].rewards[4].name") { value("가짜학생") }
+                jsonPath("$.runs[0].rewards[4].imageUrl") { value(null) }
+            }
+        } finally {
+            dsl.execute("delete from students where id in (99101, 99102)")
+        }
+    }
+
+    @Test
     fun `an enemy takes only an enemy row with a key, not another kind's row of the same code`() {
         dsl.execute("update enemy_stats set icon = 'fake_enemy_' || enemy_id where enemy_id in (1, 2)")
         dsl.execute("delete from detail_pictures where code in ('fake_enemy_1', 'fake_enemy_2')")

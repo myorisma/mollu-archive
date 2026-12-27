@@ -1,5 +1,6 @@
 package mollu.archive.event
 
+import mollu.archive.assets.AssetPrefixes
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
 import mollu.archive.assets.DetailPictureKind
@@ -19,6 +20,7 @@ import mollu.archive.jooq.tables.references.EVENT_STAGE_RERUNS
 import mollu.archive.jooq.tables.references.EVENT_STAGE_REWARDS
 import mollu.archive.jooq.tables.references.GAME_EVENTS
 import mollu.archive.jooq.tables.references.REWARD_GROUP_ITEMS
+import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.schedule.EventRunType
 import org.jooq.DSLContext
 import org.jooq.Field
@@ -118,11 +120,14 @@ data class StageRewardResponse(
      */
     val groupItems: List<RewardGroupItemResponse>?,
     /**
-     * The Korean name (`reward_items`); null for a group or a student, without a row, or while the
-     * names are taken down (`game_text_hidden` `rewards`; spec 11.1).
+     * The Korean name (`reward_items`), or a student's name; null for a group, without a row, or, for
+     * an item kind, while the names are taken down (`game_text_hidden` `rewards`; spec 11.1).
      */
     val name: String?,
-    /** The picture (`items/reward/<kind>/`); null for a group or a student, until uploaded, or while taken down. */
+    /**
+     * The picture (`items/reward/<kind>/`), or a student's face icon; null for a group, until uploaded,
+     * or while taken down.
+     */
     val imageUrl: String?,
 )
 
@@ -328,22 +333,33 @@ class EventStageService(
     }
 
     /**
-     * The names and pictures of rewards by (kind code, id), as the boss page's (spec 11.1): only the
-     * kinds with a `reward_items` name and an `items/reward/` folder; a group or a student has none.
+     * The names and pictures of rewards by (kind code, id): an item kind's as the boss page's (spec
+     * 11.1), a student's its name and face icon as elsewhere on the site; a group has none.
      */
     private class ShownRewards(
         private val names: Map<Pair<ItemKind, Int>, String>,
         private val pictures: Map<Pair<String, String>, String>,
+        private val students: Map<Int, Pair<String, String?>>,
     ) {
         fun name(
             kind: String,
             id: Int,
-        ): String? = ItemKind.fromCode(kind)?.let { names[it to id] }
+        ): String? =
+            if (kind == RewardKind.CHARACTER.code) {
+                students[id]?.first
+            } else {
+                ItemKind.fromCode(kind)?.let { names[it to id] }
+            }
 
         fun picture(
             kind: String,
             id: Int,
-        ): String? = ItemKind.fromCode(kind)?.let { pictures[REWARD_PICTURE_KINDS.getValue(it).value to id.toString()] }
+        ): String? =
+            if (kind == RewardKind.CHARACTER.code) {
+                students[id]?.second
+            } else {
+                ItemKind.fromCode(kind)?.let { pictures[REWARD_PICTURE_KINDS.getValue(it).value to id.toString()] }
+            }
     }
 
     private fun shownRewards(wanted: List<Pair<String, Int>>): ShownRewards {
@@ -355,7 +371,20 @@ class EventStageService(
                 assets,
                 items.map { (kind, id) -> REWARD_PICTURE_KINDS.getValue(kind).value to id.toString() },
             ),
+            students(wanted.filter { it.first == RewardKind.CHARACTER.code }.map { it.second }),
         )
+    }
+
+    /** The name and face icon of each of [ids] that is a student; no icon while the icons are taken down. */
+    private fun students(ids: List<Int>): Map<Int, Pair<String, String?>> {
+        if (ids.isEmpty()) return emptyMap()
+        val takenDown = AssetTakedown.isTakenDown(dsl, AssetPrefixes.STUDENT_ICON)
+        return dsl
+            .select(STUDENTS.ID, STUDENTS.NAME, STUDENTS.IMAGE_KEY)
+            .from(STUDENTS)
+            .where(STUDENTS.ID.`in`(ids))
+            .fetch()
+            .associate { it.value1()!! to (it.value2()!! to if (takenDown) null else assets.urlOf(it.value3())) }
     }
 
     /** The enemies by run type, with their types, stats at their level and pictures. */
