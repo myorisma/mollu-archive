@@ -1156,7 +1156,7 @@ function StarPart({
       <div className="rr-star3-head">
         <div className="rr-star3-title has-help">
           <h2 id={id}>모집 학생 목록</h2>
-          <InlineHelp label="모집 학생 목록" lines={STAR3_HELP} />
+          {!form.studentsUnnamed && <InlineHelp label="모집 학생 목록" lines={STAR3_HELP} />}
           {!form.studentsUnnamed && (
             <output className="rr-tally" aria-live="polite">
               ★3 <strong>{stored ?? star3Of(form)}명</strong>

@@ -456,11 +456,15 @@ describe('학생은 적지 않기 (72.2; old-rule plan 6.1)', () => {
     const settings = screen.getByRole('region', { name: '설정' });
     const pityHelp = () => within(settings).queryByRole('button', { name: '천장 계산 도움말' });
     expect(pityHelp()).toBeTruthy();
+    const listHelp = () => screen.queryByRole('button', { name: '모집 학생 목록 도움말' });
+    expect(listHelp()).toBeTruthy();
     await click(toggle);
     expect(toggle.getAttribute('aria-checked')).toBe('true');
     // The 반천장 실패 row has no "?": the bubble speaks of 천장 계산 only (PR 610 review).
     expect(within(settings).getByText('반천장 실패')).toBeTruthy();
     expect(pityHelp()).toBeNull();
+    // The list it explains is gone too (design standard 72.5).
+    expect(listHelp()).toBeNull();
     expect(screen.queryByRole('list', { name: '나온 학생' })).toBeNull();
     expect(screen.getByRole('textbox', { name: '★3 학생 수' })).toHaveProperty('value', '2');
     expect(
@@ -473,6 +477,7 @@ describe('학생은 적지 않기 (72.2; old-rule plan 6.1)', () => {
     expect(screen.getByRole('textbox', { name: '★3 학생 수' })).toHaveProperty('value', '3');
 
     await click(toggle);
+    expect(listHelp()).toBeTruthy();
     expect(within(chosen()).getAllByRole('button', { name: /한 명 빼기$/ })).toHaveLength(2);
     expect(tally().textContent).toBe('★3 2명');
     await click(toggle);
