@@ -1,0 +1,312 @@
+package mollu.archive.story
+
+import mollu.archive.assets.RaidPictureHashes
+import mollu.archive.schedule.MainStoryDetails
+import mollu.archive.schedule.MainStoryHalf
+import org.jooq.DSLContext
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.get
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** `GET /api/v1/stories/main` (spec 8 "`GET /stories/main` from 2026-12-28"), made-up volumes and notices only. */
+@SpringBootTest
+@AutoConfigureMockMvc
+class MainStoryApiTest {
+    @Autowired
+    lateinit var dsl: DSLContext
+
+    @Autowired
+    lateinit var stories: MainStoryService
+
+    @Autowired
+    lateinit var mockMvc: MockMvc
+
+    private val now = Instant.parse("2026-12-15T03:00:00Z")
+
+    @BeforeEach
+    fun data() {
+        dsl.execute(
+            "truncate table schedule_entries, schedule_observations, forecast_baselines, import_runs, game_events, " +
+                "operation_flags, raid_pictures, story_pictures restart identity cascade",
+        )
+    }
+
+    @Test
+    fun `a Korean and a Japanese entry of the same chapter are one row with both dates`() {
+        entry("kr", "thread=1", 2, "Vol.1 시험 편", 1, "2026-10-01T11:00", more = """, "chapterTitle": "가짜 제목"""")
+        entry("jp", "1", 2, "Vol.1 시험 편", 1, "2026-07-01T11:00", more = """, "chapterTitleOriginal": "仮の題"""")
+        // The same chapter split on one server only does not pair (spec 6.2).
+        entry("kr", "thread=2", 2, "Vol.1 시험 편", 2, "2026-11-01T11:00", half = "first")
+        entry("jp", "2", 2, "Vol.1 시험 편", 2, "2026-08-01T11:00")
+
+        val chapters =
+            stories
+                .main(now)
+                .parts
+                .single()
+                .volumes
+                .single()
+                .chapters
+        assertEquals(listOf(1 to null, 2 to null, 2 to MainStoryHalf.FIRST), chapters.map { it.chapter to it.half })
+        val first = chapters[0]
+        assertEquals(kst("2026-10-01T11:00"), first.kr?.startsAt)
+        assertEquals(kst("2026-07-01T11:00"), first.jp?.startsAt)
+        assertEquals("가짜 제목", first.chapterTitle)
+        assertEquals("仮の題", first.chapterTitleOriginal)
+        assertNull(first.krForecast)
+        assertNull(chapters[1].kr)
+        assertNull(chapters[2].jp)
+    }
+
+    @Test
+    fun `a Japan-only chapter carries the 미래시's Korean forecast`() {
+        // One pair gives the lag.
+        entry("kr", "thread=1", 2, "Vol.1 시험 편", 1, "2026-10-01T11:00")
+        entry("jp", "1", 2, "Vol.1 시험 편", 1, "2026-07-01T11:00")
+        entry("jp", "2", 2, "Vol.1 시험 편", 2, "2026-12-01T11:00")
+
+        val chapter =
+            stories
+                .main(now)
+                .parts
+                .single()
+                .volumes
+                .single()
+                .chapters[1]
+        assertNull(chapter.kr)
+        assertEquals(kst("2026-12-01T11:00"), chapter.jp?.startsAt)
+        assertNotNull(chapter.krForecast)
+        assertTrue(chapter.krForecast!!.startsAt > kst("2026-12-01T11:00"))
+    }
+
+    @Test
+    fun `listed volumes follow the list, the rest of a part by earliest date then label`() {
+        entry("kr", "thread=1", 1, "Vol.2 둘째 편", 1, "2026-01-01T11:00")
+        entry("kr", "thread=2", 1, "Vol.1 첫째 편", 1, "2026-02-01T11:00")
+        entry("kr", "thread=3", 1, "Ex. 외전 편", 1, "2025-12-01T11:00")
+        // Not listed: after the listed ones of its part, by the earlier of either server's dates.
+        entry("kr", "thread=4", 1, "Vol.4 넷째 편", 1, "2026-06-01T11:00")
+        entry("jp", "4", 1, "Vol.3 셋째 편", 1, "2026-03-01T11:00")
+        entry("kr", "thread=5", 1, "Vol.3 셋째 편", 1, "2026-09-01T11:00")
+        // A part not in the list at all: by earliest date, a tie by label.
+        entry("kr", "thread=6", 2, "나 편", 1, "2026-05-01T11:00")
+        entry("kr", "thread=7", 2, "가 편", 1, "2026-05-01T11:00")
+        entry("kr", "thread=8", 2, "다 편", 1, "2026-04-01T11:00")
+        val volumes =
+            listOf(
+                MainStoryVolume(1, "Vol.1 첫째 편", null),
+                MainStoryVolume(1, "Vol.2 둘째 편", null),
+                MainStoryVolume(1, "Ex. 외전 편", null),
+            )
+
+        val parts = stories.main(now, volumes).parts
+        assertEquals(listOf(1, 2), parts.map { it.part })
+        assertEquals(
+            listOf("Vol.1 첫째 편", "Vol.2 둘째 편", "Ex. 외전 편", "Vol.3 셋째 편", "Vol.4 넷째 편"),
+            parts[0].volumes.map { it.volume },
+        )
+        assertEquals(listOf("다 편", "가 편", "나 편"), parts[1].volumes.map { it.volume })
+    }
+
+    @Test
+    fun `chapters go by number, then 전반 before 후반`() {
+        entry("kr", "thread=1", 2, "Vol.1 시험 편", 2, "2026-03-01T11:00")
+        entry("kr", "thread=2", 2, "Vol.1 시험 편", 1, "2026-02-01T11:00", half = "second")
+        entry("kr", "thread=3", 2, "Vol.1 시험 편", 1, "2026-01-01T11:00", half = "first")
+        assertEquals(
+            listOf(1 to MainStoryHalf.FIRST, 1 to MainStoryHalf.SECOND, 2 to null),
+            stories
+                .main(now)
+                .parts[0]
+                .volumes[0]
+                .chapters
+                .map { it.chapter to it.half },
+        )
+    }
+
+    @Test
+    fun `the banner comes from the list's slug, the key art from the chapter key only`() {
+        entry(
+            "kr",
+            "thread=1",
+            2,
+            "Vol.1 시험 편",
+            1,
+            "2026-10-01T11:00",
+            more = """, "pictureKey": "stories/main-chapter/kr-p2-vol1-test-c1"""",
+        )
+        // An older volume key names no key art (plan 2).
+        entry(
+            "kr",
+            "thread=2",
+            2,
+            "Vol.1 시험 편",
+            2,
+            "2026-11-01T11:00",
+            more = """, "pictureKey": "stories/main-volume/part2-vol-1"""",
+        )
+        entry("kr", "thread=3", 2, "Vol.9 없는 편", 1, "2026-11-02T11:00")
+        dsl.execute(
+            "insert into raid_pictures (kind, name, storage_key, source_url, copied_from, created_at, updated_at) " +
+                "values ('main-volume', 'part2-vol-1', 'stories/main-volume/part2-vol-1-0123456789ab.webp', " +
+                "'upload', 'upload', now(), now())",
+        )
+        dsl.execute(
+            "insert into story_pictures (name, kind, storage_key, source_url, created_at, updated_at) values " +
+                "('kr-p2-vol1-test-c1', 'main_chapter', " +
+                "'stories/main-chapter/kr-p2-vol1-test-c1-0123456789ab.webp', 'https://example.com/n', now(), now())",
+        )
+        val volumes = listOf(MainStoryVolume(2, "Vol.1 시험 편", "part2-vol-1"))
+
+        val (listed, unlisted) =
+            stories
+                .main(now, volumes)
+                .parts
+                .single()
+                .volumes
+        assertEquals("/images/stories/main-volume/part2-vol-1-0123456789ab.webp", listed.bannerUrl)
+        assertEquals(
+            listOf("/images/stories/main-chapter/kr-p2-vol1-test-c1-0123456789ab.webp", null),
+            listed.chapters.map { it.pictureUrl },
+        )
+        assertNull(unlisted.bannerUrl)
+
+        // Taken down: the rows stay, the pictures go.
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values " +
+                "('assets_taken_down', 'stories/main-volume/', 'test', now()), " +
+                "('assets_taken_down', 'stories/main-chapter/', 'test', now())",
+        )
+        val down =
+            stories
+                .main(now, volumes)
+                .parts
+                .single()
+                .volumes[0]
+        assertNull(down.bannerUrl)
+        assertEquals(listOf(null, null), down.chapters.map { it.pictureUrl })
+    }
+
+    @Test
+    fun `a chapter lists its opened linked events, and the event lists only entered chapters`() {
+        entry("kr", "thread=1", 2, "Ex. 시험 편", 1, "2026-10-01T11:00", half = "first")
+        entry("kr", "thread=2", 2, "Ex. 시험 편", 1, "2026-10-15T11:00", half = "second")
+        entry("kr", "thread=3", 2, "Ex. 시험 편", 2, "2026-11-01T11:00")
+        event(901, "2026-07-01T11:00", "시험 이벤트")
+        event(902, "2026-08-01T11:00", null)
+        // Not opened on any server yet: no link.
+        event(903, "2027-03-01T11:00", "아직 이벤트")
+        val links =
+            listOf(
+                MainStoryEventLink(901, 2, "Ex. 시험 편", 1),
+                MainStoryEventLink(902, 2, "Ex. 시험 편", 2),
+                MainStoryEventLink(903, 2, "Ex. 시험 편", 2),
+                // A chapter not entered: no link either way.
+                MainStoryEventLink(904, 2, "Ex. 시험 편", 3),
+            )
+
+        val chapters =
+            stories
+                .main(now, links = links)
+                .parts[0]
+                .volumes[0]
+                .chapters
+        assertEquals(
+            listOf(
+                listOf(901 to "시험 이벤트"),
+                listOf(901 to "시험 이벤트"),
+                listOf(902 to null),
+            ),
+            chapters.map { c -> c.events.map { it.eventId to it.name } },
+        )
+        assertEquals(listOf(EventMainStoryChapter(2, "Ex. 시험 편", 1)), stories.chaptersOf(901, links))
+        assertEquals(emptyList(), stories.chaptersOf(904, links))
+    }
+
+    @Test
+    fun `anyone may read it, and the fields are named as spec 8 does`() {
+        entry("jp", "1", 2, "Vol.1 시험 편", 1, "2026-07-01T11:00")
+        mockMvc.get("/api/v1/stories/main").andExpect {
+            status { isOk() }
+            jsonPath("$.parts[0].part") { value(2) }
+            jsonPath("$.parts[0].volumes[0].volume") { value("Vol.1 시험 편") }
+            jsonPath("$.parts[0].volumes[0].chapters[0].chapter") { value(1) }
+            jsonPath("$.parts[0].volumes[0].chapters[0].jp.startsAt") { exists() }
+            jsonPath("$.parts[0].volumes[0].chapters[0].events") { isArray() }
+        }
+    }
+
+    /** The checked lists (plan 2, links plan 3). */
+    @Test
+    fun `the checked lists name pinned banners, volume labels and no pair twice`() {
+        val volumes = MainStoryLists.VOLUMES
+        assertEquals(volumes.size, volumes.map { it.part to it.volume }.distinct().size)
+        for (v in volumes) {
+            assertTrue(v.part > 0 && MainStoryDetails.isVolume(v.volume), "$v")
+            assertTrue(v.bannerSlug == null || v.bannerSlug in RaidPictureHashes.MAIN_VOLUME, "$v")
+        }
+        val links = MainStoryLists.EVENT_LINKS
+        assertEquals(links.size, links.distinct().size)
+        for (l in links) {
+            assertTrue(l.eventId in 1..9999 && l.part > 0 && l.chapter > 0, "$l")
+            assertTrue(MainStoryDetails.isVolume(l.volume), "$l")
+        }
+    }
+
+    private fun entry(
+        region: String,
+        thread: String,
+        part: Int,
+        volume: String,
+        chapter: Int,
+        start: String,
+        half: String? = null,
+        more: String = "",
+    ) {
+        val halfField = half?.let { """, "half": "$it"""" } ?: ""
+        dsl.execute(
+            "insert into schedule_entries (source_url, notice_date, region, kind, starts_at, ends_at, " +
+                "after_maintenance, details, created_at) values (?, cast(? as date), ?, 'main_story', " +
+                "cast(? as timestamptz), null, false, cast(? as jsonb), now())",
+            if (region == "kr") "$NOTICE?$thread" else "$JP_NEWS/$thread",
+            LocalDateTime.parse(start).toLocalDate().toString(),
+            region,
+            LocalDateTime.parse(start).atOffset(ZoneOffset.ofHours(9)).toString(),
+            """{"part": $part, "volume": "$volume", "chapter": $chapter$halfField$more}""",
+        )
+    }
+
+    private fun event(
+        id: Int,
+        jp: String,
+        name: String?,
+    ) {
+        dsl.execute(
+            "insert into game_events (event_id, run_type, jp_starts_at, jp_ends_at, global_starts_at, " +
+                "global_ends_at, name, created_at, updated_at) values (?, 'first', cast(? as timestamptz), " +
+                "cast(? as timestamptz) + interval '14 days', null, null, ?, now(), now())",
+            id,
+            LocalDateTime.parse(jp).atOffset(ZoneOffset.ofHours(9)).toString(),
+            LocalDateTime.parse(jp).atOffset(ZoneOffset.ofHours(9)).toString(),
+            name,
+        )
+    }
+
+    private fun kst(local: String): Instant = LocalDateTime.parse(local).atOffset(ZoneOffset.ofHours(9)).toInstant()
+
+    companion object {
+        private const val NOTICE = "https://forum.nexon.com/bluearchive/board_view"
+        private const val JP_NEWS = "https://bluearchive.jp/news/newsJump"
+    }
+}
