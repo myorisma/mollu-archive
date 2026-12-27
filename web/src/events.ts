@@ -240,41 +240,52 @@ export type PickupPanel = {
   line: { runType: EventPickup['runType']; forecast: boolean; period: EventPeriod | null } | null;
   /** True when every pickup of the panel is a forecast (「예상」 「일본 서버 기준」 over it). */
   forecast: boolean;
-  students: ForecastStudent[];
+  students: PanelStudent[];
 };
+
+/** A panel's student: the 미래시's look, with the server's New (a first out before its banner is not). */
+export type PanelStudent = ForecastStudent & { isNew?: boolean };
 
 type PickupKnown = KnownStudent & { recruitKind?: Student['recruitKind'] };
 
 /**
  * The 픽업 학생 panels (90.8): one per run when the runs' students differ, with the run's Korean
  * dates (or 「예상」 for a forecast); one panel without them when they are the same. A student the
- * list lacks is "학생 {ID}" without pictures; its band is the run's: 복각 on a rerun, else 신규.
+ * list lacks is "학생 {ID}" without pictures. Each student's band is its own run and New the server's
+ * (docs PR 746); a joined panel takes first and New when any of its runs gives them.
  */
 export function pickupPanels(
   event: Pick<EventDetail, 'pickups' | 'runs'>,
   known: readonly PickupKnown[],
 ): PickupPanel[] {
   const byId = new Map(known.map((student) => [student.id, student]));
-  const studentsOf = (pickup: EventPickup): ForecastStudent[] =>
-    pickup.studentIds.map((id) => {
+  const studentsOf = (
+    pickup: EventPickup,
+    joined: readonly EventPickup[] = [pickup],
+  ): PanelStudent[] =>
+    pickup.students.map(({ id }) => {
       const student = byId.get(id);
+      const seen = joined.flatMap((each) => each.students.filter((one) => one.id === id));
       return {
         id,
         name: studentName(student ?? { id }),
-        runType: pickup.runType === 'rerun' ? 'rerun' : 'first',
+        runType: seen.some((one) => one.runType === 'first') ? 'first' : 'rerun',
+        isNew: seen.some((one) => one.isNew),
         collectionUrl: student?.collectionUrl ?? null,
         imageUrl: student?.imageUrl ?? null,
         kind: student?.recruitKind ?? null,
       };
     });
-  const pickups = event.pickups.filter((pickup) => pickup.studentIds.length > 0);
+  const pickups = event.pickups.filter((pickup) => pickup.students.length > 0);
   if (pickups.length === 0) return [];
   const same = (a: EventPickup, b: EventPickup) =>
-    a.studentIds.length === b.studentIds.length &&
-    a.studentIds.every((id) => b.studentIds.includes(id));
+    a.students.length === b.students.length &&
+    a.students.every((one) => b.students.some((other) => other.id === one.id));
   const allForecast = pickups.every((pickup) => pickup.state === 'forecast');
   if (pickups.every((pickup) => same(pickup, pickups[0])))
-    return [{ key: 'all', line: null, forecast: allForecast, students: studentsOf(pickups[0]) }];
+    return [
+      { key: 'all', line: null, forecast: allForecast, students: studentsOf(pickups[0], pickups) },
+    ];
   return pickups.map((pickup) => {
     const forecast = pickup.state === 'forecast';
     const run = event.runs.find((each) => each.runType === pickup.runType);

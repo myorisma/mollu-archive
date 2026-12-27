@@ -679,14 +679,19 @@ export function tacticQuery(item: ForecastItem): string | null {
   });
 }
 
+/** What the band reads: a 미래시 student, or an event page one with the server's `isNew` (events.ts). */
+type BandStudent = Pick<ForecastStudent, 'kind' | 'runType'> & { isNew?: boolean };
+
 /**
  * The pickup band of a student (direction.md 43.5 item 6): the run, then the kind ("신규 한정",
  * "복각 배포"); "아카이브" alone; the run alone when the kind is not known ("신규", "복각"). A
  * 리콜렉트·앙코르 run's [candidate] has the kind alone ("한정"), every one being a rerun, and none
- * when the kind is not known (plan 4.8).
+ * when the kind is not known (plan 4.8). An event page first that is not New (out in Korea before
+ * its banner, docs PR 746) has the kind alone too.
  */
-export function pickupBand(student: ForecastStudent, candidate = false): string {
-  if (candidate) return student.kind ? RECRUIT_KIND_LABELS[student.kind] : '';
+export function pickupBand(student: BandStudent, candidate = false): string {
+  if (candidate || (student.runType === 'first' && student.isNew === false))
+    return student.kind ? RECRUIT_KIND_LABELS[student.kind] : '';
   if (student.kind === 'archive') return RECRUIT_KIND_LABELS.archive;
   const run = student.runType === 'rerun' ? '복각' : '신규';
   return student.kind ? `${run} ${RECRUIT_KIND_LABELS[student.kind]}` : run;
@@ -701,12 +706,12 @@ export function rimOf(kind: ForecastStudent['kind']): Rim | null {
 }
 
 /** Whether [student] is a 신규 pickup: its band starts with "신규" (design standard 55.3). */
-export function isNewPickup(student: ForecastStudent): boolean {
+export function isNewPickup(student: BandStudent): boolean {
   return pickupBand(student).startsWith('신규');
 }
 
 /** The pickup zone's order (55.4): 신규 students first, the others after them, each in its order. */
-export function pickupOrder<T extends ForecastStudent>(students: readonly T[]): T[] {
+export function pickupOrder<T extends BandStudent>(students: readonly T[]): T[] {
   return [...students.filter(isNewPickup), ...students.filter((each) => !isNewPickup(each))];
 }
 

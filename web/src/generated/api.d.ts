@@ -1717,7 +1717,14 @@ export interface components {
             runType: "first" | "rerun" | "permanent";
             /** @enum {string} */
             state: "confirmed" | "forecast";
-            studentIds: number[];
+            students: components["schemas"]["EventPickupStudentResponse"][];
+        };
+        EventPickupStudentResponse: {
+            /** Format: int32 */
+            id: number;
+            isNew: boolean;
+            /** @enum {string} */
+            runType: "first" | "rerun";
         };
         EventRun: {
             /** Format: date-time */
