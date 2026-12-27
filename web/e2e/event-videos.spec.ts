@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { eventVideoHalves, OFFICIAL_VIDEOS } from '../src/eventVideos';
+import { eventVideoHalves, GUIDE_VIDEOS, OFFICIAL_VIDEOS } from '../src/eventVideos';
 import { seriousViolations } from './editor';
 
 // 영상 on the event page (direction.md 90.8, 90.9; rework plan 7.4) at 390 and 1280: nothing of
@@ -26,7 +26,7 @@ const stage = (number: number) => ({
   runs: ['first'],
 });
 
-async function serve(page: Page, eventId: number, youTube: string[]) {
+async function serve(page: Page, eventId: number, youTube: string[], more: object[] = []) {
   await page.clock.setFixedTime(new Date('2026-12-10T03:00:00Z'));
   page.on('request', (request) => {
     if (/youtube/.test(request.url())) youTube.push(request.url());
@@ -40,7 +40,7 @@ async function serve(page: Page, eventId: number, youTube: string[]) {
         currencies: [],
         pickups: [],
         // Enough rows to scroll the 영상 block out of view.
-        stages: Array.from({ length: 30 }, (_, index) => stage(index + 1)),
+        stages: [...Array.from({ length: 30 }, (_, index) => stage(index + 1)), ...more],
         rerunDiffers: false,
       },
     }),
@@ -126,6 +126,41 @@ for (const width of WIDTHS) {
     const before = (await row.boundingBox())?.y ?? Number.NaN;
     await page.getByRole('button', { name: '영상 닫기' }).click();
     await expect(page.locator('iframe')).toHaveCount(0);
-    expect((await row.boundingBox())?.y ?? Number.NaN).toBeCloseTo(before, 0);
+    // Within 1px: the layout's sub-pixel rounding moves the row by up to about 0.8px (QA, 2026-12-28).
+    const after = (await row.boundingBox())?.y ?? Number.NaN;
+    expect(Math.abs(after - before)).toBeLessThanOrEqual(1);
+  });
+}
+
+const GUIDE = GUIDE_VIDEOS[0];
+
+// An open guide spans its 챌린지 card and no more: no sideways scroll, its close on the screen.
+for (const width of [320, 390] as const) {
+  test(`an open guide fits its card (${width})`, async ({ page }) => {
+    test.skip(!GUIDE, 'no guide video entered yet');
+    const challenge = {
+      ...stage(1),
+      stageId: 900,
+      kind: 'challenge',
+      mark: GUIDE.number === 'ex' ? 'ex' : null,
+      number: GUIDE.number === 'ex' ? 1 : GUIDE.number,
+      name: '가짜 챌린지',
+    };
+    await serve(page, GUIDE.eventId, [], [challenge]);
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`/stories/events/${GUIDE.eventId}`);
+    await page.locator('.ev-guide-plate').first().click();
+    await expect(page.locator('iframe.video-player')).toHaveCount(1);
+    const sideways = await page.evaluate(() => {
+      window.scrollTo(9999, window.scrollY);
+      return window.scrollX;
+    });
+    expect(sideways, 'no sideways scroll').toBe(0);
+    const close = page.getByRole('button', { name: '영상 닫기' });
+    await close.scrollIntoViewIfNeeded();
+    const box = await close.boundingBox();
+    const right = await page.evaluate(() => document.documentElement.getBoundingClientRect().width);
+    const onScreen = !!box && box.x >= 0 && box.x + box.width <= right;
+    expect(onScreen, 'the close is on the screen').toBe(true);
   });
 }

@@ -113,6 +113,7 @@
 .ev-guides {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   margin: var(--space-3) 0 0;
   padding: var(--space-3) 0 0;
@@ -129,8 +130,11 @@
   min-width: 0;
 }
 
+/* The player's 16:9 box has a 202px floor, which alone would make it 359px wide: the track
+   holds it to the card. */
 .ev-guide.is-open {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
 }
 
