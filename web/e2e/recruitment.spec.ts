@@ -3,6 +3,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
 import { expectDatesOneLine } from './dates';
 import { expectFits } from './editor';
+import { firstMarkClearance } from './first-mark';
 import { applyDarkTheme } from './theme-attribute';
 
 // 내 모집 기록 in the browser (direction.md 63): the list, the form, a save, a delete, and a guest.
@@ -2225,7 +2226,7 @@ test('the 다른 티켓 error keeps 무료 level, and the fold toggle is as wide
   }
 });
 
-// The old rule's period block (direction.md 78.1, plan 12.1): portraits, the cap and its reason.
+// The old rule's period block (direction.md 78.1, plan 12.1): portraits, and the button up to the cap.
 const MISAKI = student(95_001, '쇼쿠호 미사키');
 const OLD_PERIOD = { id: 20, startsAt: '2026-10-27T02:00:00Z', endsAt: '2026-11-10T02:00:00Z' };
 const OLD_BANNER = banner(4, LONG_STUDENT, {
@@ -2295,7 +2296,18 @@ async function serveOldPeriod(page: Page, start: { points: number; students: num
 
 /** At each width: nothing sideways, the label and button on one line and whole (78.3). */
 async function expectExchangeRowFits(page: Page, what: string) {
-  for (const width of [320, 390, 1280, 1920]) {
+  // Then the widest window whose rr container is under 40rem, where the list's gap narrows to 7px.
+  const container = async (width: number) => {
+    await page.setViewportSize({ width, height: 900 });
+    return page.locator('.rr-page').evaluate((element) => element.clientWidth);
+  };
+  let [narrow, wide] = [390, 1280];
+  while (wide - narrow > 1) {
+    const middle = Math.floor((narrow + wide) / 2);
+    if ((await container(middle)) < 640) narrow = middle;
+    else wide = middle;
+  }
+  for (const width of [320, 390, 1280, 1440, 1920, narrow]) {
     await page.setViewportSize({ width, height: 900 });
     await page.evaluate(() => document.fonts.ready);
     const sideways = await page.evaluate(() => {
@@ -2336,6 +2348,12 @@ async function expectExchangeRowFits(page: Page, what: string) {
         }).length,
     );
     expect.soft(loose, `${what} ${width}: × in place`).toBe(0);
+    // 초회 clear of the next portrait's New (PR 609 review).
+    const beside = await firstMarkClearance(page, '.rr-exchange-list');
+    console.log(`clearance exchange ${what} ${width}: ${JSON.stringify(beside)}`);
+    for (const gap of beside.gaps) {
+      expect.soft(gap, `${what} ${width}: 초회 clear of the next New`).toBeGreaterThan(0);
+    }
   }
 }
 

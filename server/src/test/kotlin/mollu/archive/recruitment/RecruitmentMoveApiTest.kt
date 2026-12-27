@@ -197,6 +197,17 @@ class RecruitmentMoveApiTest : TacticDbTest() {
     }
 
     @Test
+    fun `a move sent again after it landed is 409 bannerRecorded, not 404`() {
+        // The answer was lost, or another tab moved it: the record already sits on the new banner.
+        save(november, """{"gemPulls": 10, "endStack": 1}""")
+        save(december, """{"gemPulls": 10, "endStack": 1}""", movedFrom = november).andExpect { status { isOk() } }
+        val before = rows()
+        record(december, movedFrom = november).andExpect { problem(409, "bannerRecorded") }
+        save(december, """{"gemPulls": 20}""", movedFrom = november).andExpect { problem(409, "bannerRecorded") }
+        assertEquals(before, rows())
+    }
+
+    @Test
     fun `another member's record cannot be moved or read through movedFrom`() {
         val other = insertMember("move-other")
         val otherSession = memberSessionCookie(other, Role.MEMBER)

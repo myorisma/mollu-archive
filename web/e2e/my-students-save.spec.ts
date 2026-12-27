@@ -303,15 +303,15 @@ test('the stars sit on one line in 45px rows, the table alone scrolls, and an er
       // The longest name keeps the table 25px past its box here (the fit point moves with the
       // longest name, 98.1): the end cue shows and the names' width is kept clear on scrolling.
       expect(over, 'table scroll at 1440').toBeGreaterThan(0);
+      // Waited for, as below: the cue comes after the layout.
+      await expect(scroller.locator('..'), 'the end cue at 1440').toHaveClass(/has-end/);
       const cue = await scroller.evaluate((e) => {
         const who = e.querySelector('.growth-who') as HTMLElement;
         return {
-          end: e.parentElement?.classList.contains('has-end') === true,
           pad: Number.parseFloat(getComputedStyle(e).scrollPaddingInlineStart),
           who: who.getBoundingClientRect().width,
         };
       });
-      expect(cue.end, 'the end cue at 1440').toBe(true);
       expect(Math.abs(cue.pad - cue.who), 'scroll padding is the names column').toBeLessThanOrEqual(
         2,
       );
@@ -380,12 +380,12 @@ test('with names that keep the 학생 column at its 136px minimum, the table fit
   const size = await scroller.evaluate((e) => ({
     over: e.scrollWidth - e.clientWidth,
     who: e.querySelector('.growth-who')?.getBoundingClientRect().width,
-    end: e.parentElement?.classList.contains('has-end'),
   }));
   // 136px plus its 2px end line, and the rounding of the engines.
   expect(size.who, 'the 학생 column at its minimum').toBeLessThanOrEqual(140);
   expect(size.over, 'table scroll at 1440').toBeLessThanOrEqual(0);
-  expect(size.end, 'no end cue').toBe(false);
+  // Waited for: the cue follows the layout by a ResizeObserver and a render.
+  await expect(scroller.locator('..'), 'no end cue').not.toHaveClass(/has-end/);
 });
 
 test('with short names only, the last cell focused at 320 is whole and no columns are left', async ({
@@ -404,12 +404,13 @@ test('with short names only, the last cell focused at 320 is whole and no column
   expect(
     await date.evaluate((cell) => {
       const box = cell.closest('.growth-scroll') as HTMLElement;
-      return {
-        inside: cell.getBoundingClientRect().right <= box.getBoundingClientRect().right,
-        shade: box.parentElement?.classList.contains('has-end'),
-      };
+      return cell.getBoundingClientRect().right <= box.getBoundingClientRect().right;
     }),
-  ).toEqual({ inside: true, shade: false });
+    'the cell inside the box',
+  ).toBe(true);
+  await expect(main.locator('.growth-scroll').locator('..'), 'no end cue').not.toHaveClass(
+    /has-end/,
+  );
 });
 
 test('the focus stays on the filter when the pressed part goes', async ({ page }) => {
