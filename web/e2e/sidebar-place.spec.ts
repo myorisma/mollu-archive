@@ -256,8 +256,8 @@ const standing = (page: Page) =>
   });
 
 for (const { who, name, least } of [
-  { who: 'a one-row name', name: '하나', least: 554 },
-  { who: 'a two-row name', name: '가나다라마바사아', least: 577 },
+  { who: 'a one-row name', name: '하나', least: 562 },
+  { who: 'a two-row name', name: '가나다라마바사아', least: 585 },
 ]) {
   test(`in a low window the foot covers nothing, the whole sidebar scrolls: ${who}`, async ({
     page,
@@ -267,7 +267,7 @@ for (const { who, name, least } of [
     await expectAnswered(page, true);
     const toEnd = () =>
       page.locator('.frame-side').evaluate((side) => side.scrollTo(0, side.scrollHeight));
-    for (const height of [466, 480, 500, 540]) {
+    for (const height of [466, 480, 500, 540, 570]) {
       await page.setViewportSize({ width: 1280, height });
       await page.goto('/me/students');
       await expectAnswered(page, true);
