@@ -54,6 +54,7 @@ class ClassImageFiller(
                 UiIconKind.COMING_SOON -> COMING_SOON_LABEL
                 UiIconKind.GACHA -> GACHA_LABEL
                 UiIconKind.GIFT_GRADE -> GIFT_GRADE_LABEL
+                UiIconKind.TERRAIN_APTITUDE -> TERRAIN_APTITUDE_LABEL
                 UiIconKind.BRAND -> BRAND_LABEL
                 else -> LABEL
             }
@@ -99,17 +100,24 @@ class ClassImageFiller(
 
     /**
      * The `fill-ui-sprites` command: the sprites, then the 준비 중 clip (spec 11.1) and the 미래시
-     * pickup zone's pictures (design standard 55), the gift-grade faces (68.8) and the official X and
-     * YouTube marks (74), one unit for all (operations doc). The exit code is the worst; a kind taken down on its own prefix is skipped,
-     * not failed.
+     * pickup zone's pictures (design standard 55), the gift-grade faces (68.8), the terrain aptitude
+     * faces (68.17) and the official X and YouTube marks (74), one unit for all (operations doc). The
+     * exit code is the worst; a kind taken down on its own prefix is skipped, not failed.
      */
     fun runUiSprites(store: AssetStore? = null): Int {
         val sprites = run(store, ClassImageUpload.SPRITES, UiIconKind.SPRITE).exitCode
         val clip = unlessTakenDown(store, ClassImageUpload.COMING_SOON, UiIconKind.COMING_SOON, COMING_SOON_LABEL)
         val gacha = unlessTakenDown(store, ClassImageUpload.GACHA, UiIconKind.GACHA, GACHA_LABEL)
         val giftGrade = unlessTakenDown(store, ClassImageUpload.GIFT_GRADE, UiIconKind.GIFT_GRADE, GIFT_GRADE_LABEL)
+        val terrainAptitude =
+            unlessTakenDown(
+                store,
+                ClassImageUpload.TERRAIN_APTITUDE,
+                UiIconKind.TERRAIN_APTITUDE,
+                TERRAIN_APTITUDE_LABEL,
+            )
         val brand = unlessTakenDown(store, ClassImageUpload.BRAND, UiIconKind.BRAND, BRAND_LABEL)
-        return listOf(clip, gacha, giftGrade, brand).fold(sprites) { a, b -> BaseDataCli.worse(a, b) }
+        return listOf(clip, gacha, giftGrade, terrainAptitude, brand).fold(sprites) { a, b -> BaseDataCli.worse(a, b) }
     }
 
     /** A takedown of [kind] alone is no failure of the sprites: it is skipped (exit 0). */
@@ -147,6 +155,7 @@ class ClassImageFiller(
         const val COMING_SOON_LABEL = "Coming-soon clip fill"
         const val GACHA_LABEL = "Gacha picture fill"
         const val GIFT_GRADE_LABEL = "Gift-grade face fill"
+        const val TERRAIN_APTITUDE_LABEL = "Terrain aptitude face fill"
         const val BRAND_LABEL = "Brand mark fill"
         private const val SOURCE = ClassImageUpload.RECORDED_SOURCE
     }

@@ -25,6 +25,7 @@ const NONE: Icons = {
   gacha: {},
   school: {},
   giftGrade: {},
+  terrainAptitude: {},
   stackHelp: {},
 };
 

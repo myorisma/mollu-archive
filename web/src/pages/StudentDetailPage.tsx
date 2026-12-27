@@ -673,20 +673,41 @@ const TERRAIN_ORDER = ['street', 'outdoor', 'indoor'] as const;
  * letter, the terrain word centred under them; read "시가지 A".
  */
 function TerrainRow({ terrain }: { terrain: NonNullable<StudentDetail['terrain']> }) {
+  const faces = useIcons()?.terrainAptitude;
   return (
     <ul className="sd-terrain" aria-label="지형 적성">
       {TERRAIN_ORDER.map((each) => (
-        <li key={each} className="sd-terrain-tile">
-          <span className="sd-terrain-word">{TERRAIN_LABELS[each]}</span>{' '}
-          <TerrainIcon terrain={each} size={32} />
-          {/* shortcut: the aptitude faces wait for their upload (spec 11.1); the letter, coloured by
-              grade, stands in (68.17). */}
-          <b className={`sd-grade is-${terrain[each]}`} lang="en">
-            {terrain[each].toUpperCase()}
-          </b>
-        </li>
+        <TerrainTile
+          key={each}
+          terrain={each}
+          grade={terrain[each]}
+          faceUrl={faces?.[terrain[each]]}
+        />
       ))}
     </ul>
+  );
+}
+
+/** One tile: with the face (alt "": the letter says it) a plain letter; without, the letter by grade (68.17). */
+function TerrainTile({
+  terrain,
+  grade,
+  faceUrl,
+}: {
+  terrain: (typeof TERRAIN_ORDER)[number];
+  grade: NonNullable<StudentDetail['terrain']>['street'];
+  faceUrl: string | null | undefined;
+}) {
+  const face = useFace(faceUrl);
+  return (
+    <li className="sd-terrain-tile">
+      <span className="sd-terrain-word">{TERRAIN_LABELS[terrain]}</span>{' '}
+      <TerrainIcon terrain={terrain} size={32} />
+      {face.src && <img className="sd-terrain-face" src={face.src} alt="" onError={face.fail} />}
+      <b className={face.src ? 'sd-grade' : `sd-grade is-${grade}`} lang="en">
+        {grade.toUpperCase()}
+      </b>
+    </li>
   );
 }
 

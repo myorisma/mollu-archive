@@ -247,6 +247,41 @@ class IconsApiTest : BaseDataDbTest() {
         }
     }
 
+    /** Design standard 68.17: the six terrain aptitude faces, under ui/icons/terrain-aptitude/. */
+    @Test
+    fun `the terrain aptitude faces have their own slots, null until filled and under a takedown`() {
+        dsl.execute(
+            "update ui_icons set storage_key = 'ui/icons/terrain-aptitude/' || code || '-0123456789ab.png' " +
+                "where kind = 'terrain-aptitude'",
+        )
+        mockMvc.get("/api/v1/icons").andExpect {
+            status { isOk() }
+            for (code in listOf("d", "c", "b", "a", "s", "ss")) {
+                jsonPath(
+                    "$.terrainAptitude.$code",
+                ) { value("/images/ui/icons/terrain-aptitude/$code-0123456789ab.png") }
+            }
+        }
+
+        dsl.execute("update ui_icons set storage_key = null where kind = 'terrain-aptitude' and code = 'c'")
+        dsl.execute("update ui_icons set taken_down = true where kind = 'terrain-aptitude' and code = 'ss'")
+        mockMvc.get("/api/v1/icons").andExpect {
+            jsonPath("$.terrainAptitude.d") { value("/images/ui/icons/terrain-aptitude/d-0123456789ab.png") }
+            jsonPath("$.terrainAptitude.c") { value(null as Any?) }
+            jsonPath("$.terrainAptitude.ss") { value(null as Any?) }
+        }
+
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values " +
+                "('assets_taken_down', 'ui/icons/terrain-aptitude/', 'test', now())",
+        )
+        mockMvc.get("/api/v1/icons").andExpect {
+            jsonPath("$.terrainAptitude.d") { value(null as Any?) }
+            jsonPath("$.terrainAptitude.a") { value(null as Any?) }
+            jsonPath("$.terrain.street") { value("/images/ui/terrain/street-0123456789ab.png") }
+        }
+    }
+
     /** Design standard 68.8: the three gift-grade faces, under ui/gift-grade/. */
     @Test
     fun `the gift-grade faces have their own slots, null until filled and under a takedown`() {

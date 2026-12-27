@@ -369,6 +369,20 @@ tasks.register<JavaExec>("uploadUiGiftGrade") {
     providers.gradleProperty("giftGradeStore").orNull?.let { args("--store=$it") }
 }
 
+// `mollu ui-terrain-aptitude <folder> [store]`: uploads the six terrain aptitude faces (d.png, c.png,
+// b.png, a.png, s.png and ss.png at the folder's top) into ui/icons/terrain-aptitude/ of the asset
+// store (design standard 68.17), as uploadUiGiftGrade. -PterrainAptitudeFolder=<folder> is required.
+tasks.register<JavaExec>("uploadUiTerrainAptitude") {
+    description = "Uploads the terrain aptitude faces from a local folder (-PterrainAptitudeFolder=<folder>)."
+    group = "application"
+    mainClass = "mollu.archive.assets.ClassImageUploadKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    args("--kind=terrain-aptitude")
+    providers.gradleProperty("terrainAptitudeFolder").orNull?.let { args("--folder=$it") }
+    providers.gradleProperty("terrainAptitudeStore").orNull?.let { args("--store=$it") }
+}
+
 // `mollu brand-marks <folder> [store]`: uploads the official X and YouTube marks (x-black.png,
 // x-white.svg and youtube.png at the folder's top, the owners' files renamed) into brand/ of the asset
 // store (spec 11.1, design standard 74), as uploadUiGiftGrade. -PbrandFolder=<folder> is required.

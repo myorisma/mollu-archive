@@ -2685,6 +2685,7 @@ describe('the 스택 help picture (spec 11.1, 94.2)', () => {
     gacha: {},
     school: {},
     giftGrade: {},
+    terrainAptitude: {},
     stackHelp,
   });
   const NAME = '게임 모집 화면의 스택 막대: 말풍선 숫자가 스택';

@@ -2130,6 +2130,7 @@ export interface components {
             startSkill: components["schemas"]["StartSkillIcons"];
             tacticRole: components["schemas"]["TacticRoleIcons"];
             terrain: components["schemas"]["TerrainIcons"];
+            terrainAptitude: components["schemas"]["TerrainAptitudeIcons"];
             type: components["schemas"]["TypeIcons"];
         };
         IdentityResponse: {
@@ -3627,6 +3628,14 @@ export interface components {
             terrain?: "street" | "outdoor" | "indoor" | null;
         };
         Target: components["schemas"]["BossTarget"] | components["schemas"]["CustomTarget"] | components["schemas"]["GimmickTarget"] | components["schemas"]["StudentTarget"];
+        TerrainAptitudeIcons: {
+            a?: string | null;
+            b?: string | null;
+            c?: string | null;
+            d?: string | null;
+            s?: string | null;
+            ss?: string | null;
+        };
         TerrainAptitudes: {
             /** @enum {string} */
             indoor: "d" | "c" | "b" | "a" | "s" | "ss";
