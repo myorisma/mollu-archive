@@ -146,9 +146,9 @@ function miniPlace(columnRight: number): Mini {
 }
 
 /** The content column's right end: the read screen's whole content, whose cards may reach past
-    the head (33.2), else the player's own place. */
+    the head (33.2), or the event page's (90.8), else the player's own place. */
 function contentRight(place: Element): number {
-  return (place.closest('.read') ?? place).getBoundingClientRect().right;
+  return (place.closest('.read, .events') ?? place).getBoundingClientRect().right;
 }
 
 /**
@@ -158,16 +158,19 @@ function contentRight(place: Element): number {
  * never moves in the DOM, so the video keeps playing, and a placeholder of the box's height keeps
  * the page from jumping. While docked, the page gets room under the dock and the scroll padding
  * that keeps a focused element clear of it (WCAG 2.4.11). There is no Esc: the focus is inside
- * YouTube's frame, so the close button is the only way out.
+ * YouTube's frame, so the close button is the only way out. [miniNote], when given, fills the held
+ * place while the player is small (the event page, 90.8).
  */
 export function VideoPlayer({
   youTube,
   url,
   video,
+  miniNote,
 }: {
   youTube: YouTubeVideo;
   url: string;
   video: Video;
+  miniNote?: string;
 }) {
   const slot = video.slot;
   const box = useRef<HTMLDivElement>(null);
@@ -179,6 +182,11 @@ export function VideoPlayer({
   const className = mini ? `read-player is-mini is-${mini.mode}` : 'read-player';
   return (
     <div ref={slot} className="read-player-slot" style={held ? { height: held } : undefined}>
+      {mini && miniNote && (
+        <p className="video-mini-note">
+          <span aria-hidden="true">▶</span> {miniNote}
+        </p>
+      )}
       <div
         ref={box}
         id={video.playerId}

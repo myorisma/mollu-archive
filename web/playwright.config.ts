@@ -172,9 +172,10 @@ const NEWS_TAG = /[\\/]news-(update-tag|page)\.spec\.ts$/;
 
 /**
  * 이벤트 스토리 (direction.md 90): the event page's owned and 미보유 bonus lists in WebKit too, and
- * its stage panel (90.9), whose kept row place matters where there is no scroll anchoring (Safari).
+ * its stage panel (90.9), whose kept row place matters where there is no scroll anchoring (Safari),
+ * and its small video player (90.8).
  */
-const EVENTS = /[\\/]event(s|-page)\.spec\.ts$/;
+const EVENTS = /[\\/]event(s|-page|-videos)\.spec\.ts$/;
 
 /** 쿠폰 (direction.md 89): a code's line at 320 differs in WebKit, whose glyphs run wider. */
 const COUPONS = /[\\/]coupons\.spec\.ts$/;

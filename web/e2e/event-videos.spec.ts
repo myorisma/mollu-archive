@@ -1,0 +1,115 @@
+import { expect, type Page, test } from '@playwright/test';
+import { OFFICIAL_VIDEOS } from '../src/eventVideos';
+import { seriousViolations } from './editor';
+
+// 영상 on the event page (direction.md 90.8, 90.9; rework plan 7.4) at 390 and 1280: nothing of
+// YouTube before the press, the player in the plate's place after it, and the small player docked
+// at the bottom right once its place scrolls out of view, with the quiet panel holding the place.
+// The list lives in the web code, so the test takes its first official video; the event around it
+// is made up and served by the test, and YouTube's player is a blank page served by the test.
+
+const VIDEO = OFFICIAL_VIDEOS[0];
+const WIDTHS = [390, 1280] as const;
+
+const stage = (number: number) => ({
+  stageId: 100 + number,
+  kind: 'quest',
+  mark: null,
+  number,
+  name: `가짜 퀘스트 ${number}`,
+  level: 20 + number,
+  terrain: 'street',
+  armorTypes: ['light'],
+  seconds: 75,
+  turns: null,
+  starSeconds: null,
+  runs: ['first'],
+});
+
+async function serve(page: Page, eventId: number, youTube: string[]) {
+  await page.clock.setFixedTime(new Date('2026-12-10T03:00:00Z'));
+  page.on('request', (request) => {
+    if (/youtube/.test(request.url())) youTube.push(request.url());
+  });
+  await page.route('**/api/v1/events/*', (route) =>
+    route.fulfill({
+      json: {
+        eventId,
+        name: '가짜 축제',
+        runs: [{ runType: 'first', global: { startsAt: '2024-03-05T02:00:00Z', endsAt: null } }],
+        currencies: [],
+        pickups: [],
+        // Enough rows to scroll the 영상 block out of view.
+        stages: Array.from({ length: 30 }, (_, index) => stage(index + 1)),
+        rerunDiffers: false,
+      },
+    }),
+  );
+  await page.route('**/api/v1/students', (route) =>
+    route.fulfill({ json: { anyReleasedOn: false, students: [] } }),
+  );
+  await page.route('https://www.youtube-nocookie.com/**', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>player</title>' }),
+  );
+}
+
+for (const width of WIDTHS) {
+  test(`a video plays only on a press and follows the scroll small (${width})`, async ({
+    page,
+  }) => {
+    test.skip(!VIDEO, 'no official video entered yet');
+    const eventId = VIDEO.eventIds[0];
+    const youTube: string[] = [];
+    await serve(page, eventId, youTube);
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`/stories/events/${eventId}`);
+    const main = page.getByRole('main');
+    await expect(main.getByRole('heading', { level: 2 }).first()).toHaveText('영상');
+    const plate = main.locator('.ev-video-plate').first();
+    await expect(plate).toBeVisible();
+    await expect(page.locator('iframe')).toHaveCount(0);
+    expect(youTube, 'nothing goes to YouTube before the press').toEqual([]);
+    expect.soft(await seriousViolations(page), 'axe before the press').toEqual([]);
+
+    await plate.click();
+    const frame = page.locator('iframe.video-player');
+    await expect(frame).toHaveAttribute(
+      'src',
+      `https://www.youtube-nocookie.com/embed/${VIDEO.videoId}?autoplay=1`,
+    );
+    await expect(frame).toBeFocused();
+    const player = page.locator('.read-player');
+    await expect(player).not.toHaveClass(/is-mini/);
+
+    // Past the place: the small player docks 12px from the bottom right; the place keeps a panel.
+    await page.mouse.wheel(0, 2400);
+    await expect(player).toHaveClass(/is-mini is-dock/);
+    await expect(page.locator('.video-mini-note')).toHaveText('▶ 작은 플레이어에서 재생 중');
+    // Measured once its entry animation (a short slide) is over.
+    await player.evaluate((node) => Promise.all(node.getAnimations().map((each) => each.finished)));
+    const box = await player.boundingBox();
+    if (!box) throw new Error('no small player');
+    // The page's box: the window less the scrollbar's room (scrollbar-gutter: stable).
+    const view = await page.evaluate(() => ({
+      width: document.documentElement.getBoundingClientRect().width,
+      height: window.innerHeight,
+    }));
+    expect(box.x + box.width).toBeCloseTo(view.width - 12, 0);
+    expect(box.y + box.height).toBeCloseTo(view.height - 12, 0);
+    expect(box.width).toBeCloseTo(Math.min(370, view.width - 20), 0);
+    expect.soft(await seriousViolations(page), 'axe with the small player').toEqual([]);
+
+    // Back up: the player returns to its place, and the close gives the focus to the plate.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(player).not.toHaveClass(/is-mini/);
+    await expect(page.locator('.video-mini-note')).toHaveCount(0);
+    await page.getByRole('button', { name: '영상 닫기' }).click();
+    await expect(page.locator('iframe')).toHaveCount(0);
+    await expect(main.locator('.ev-video-plate').first()).toBeFocused();
+    const sideways = await page.evaluate(() => {
+      window.scrollTo(9999, window.scrollY);
+      return window.scrollX;
+    });
+    expect(sideways, 'no sideways scroll').toBe(0);
+  });
+}

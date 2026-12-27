@@ -1,0 +1,175 @@
+import { type ReactNode, useEffect, useState } from 'react';
+import type { EventDetail } from '../api';
+import { PlayIcon } from '../components/icons';
+import { Tag } from '../components/Tag';
+import { useVideo, VideoPlayer } from '../components/tactic/VideoPlayer';
+import { challengeGuides, eventVideoHalves, REGION_WORD, watchUrl } from '../eventVideos';
+import { EventArt } from './EventsPage';
+
+/** The words in the list place while its video plays in the small player (90.8). */
+const MINI_NOTE = '작은 플레이어에서 재생 중';
+
+/**
+ * The page's one video (90.8 "One player at a time"): the tactic page's player and its state, and
+ * which plate it opened from. A press on another plate while one plays moves the player there.
+ */
+export function useEventVideo() {
+  const video = useVideo();
+  const [current, setCurrent] = useState<string | null>(null);
+  // useVideo moves the focus only when the player opens or closes; a move to another plate keeps
+  // it open, so the new player takes the focus here.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each move to another plate
+  useEffect(() => {
+    if (video.open) video.frame.current?.focus();
+  }, [current]);
+  return {
+    video,
+    current,
+    play: (key: string) => {
+      setCurrent(key);
+      if (!video.open) video.toggle();
+    },
+  };
+}
+
+export type EventVideo = ReturnType<typeof useEventVideo>;
+
+/**
+ * One plate and, once pressed, the player in its place (90.8): nothing of YouTube before the press.
+ * [picture] is what the plate shows under its 「▶ 참고 영상」 mark.
+ */
+function Plate({
+  playKey,
+  videoId,
+  name,
+  picture,
+  className,
+  eventVideo,
+}: {
+  playKey: string;
+  videoId: string;
+  name: string;
+  picture: ReactNode;
+  className: string;
+  eventVideo: EventVideo;
+}) {
+  const { video, current, play } = eventVideo;
+  const mine = current === playKey;
+  if (mine && video.open)
+    return (
+      <VideoPlayer
+        youTube={{ id: videoId, start: 0 }}
+        url={watchUrl(videoId)}
+        video={video}
+        miniNote={MINI_NOTE}
+      />
+    );
+  return (
+    <button
+      // The last plate pressed gets the focus back when its player closes.
+      ref={mine ? video.button : undefined}
+      type="button"
+      className={className}
+      aria-expanded={false}
+      onClick={() => play(playKey)}
+    >
+      {picture}
+      <span className="read-play" aria-hidden="true">
+        <PlayIcon />
+        참고 영상
+      </span>
+      {/* The name, "참고 영상 재생: 한국 PV" (90.8), in words, not aria-label: an event with no
+          picture shows its name card in the plate, which aria-label would not match. */}
+      <span className="visually-hidden">참고 영상 재생: {name}</span>
+    </button>
+  );
+}
+
+/**
+ * 영상 (90.8): h2, then h3 한국 and h3 일본, each video the event's own picture with the play mark
+ * and our label under it. One region empty: one line; no video at all: no block.
+ */
+export function EventVideos({ event, eventVideo }: { event: EventDetail; eventVideo: EventVideo }) {
+  const halves = eventVideoHalves(event.eventId);
+  if (!halves) return null;
+  const { video, current } = eventVideo;
+  return (
+    <section className="ev-block is-first ev-videos" aria-labelledby="ev-videos-head">
+      <h2 id="ev-videos-head">영상</h2>
+      <div className="ev-video-halves">
+        {(['kr', 'jp'] as const).map((region) => (
+          <div key={region} className="ev-half">
+            <h3>{REGION_WORD[region]}</h3>
+            {halves[region].length === 0 ? (
+              <p className="ev-none">아직 넣은 {REGION_WORD[region]} 공식 영상이 없어요.</p>
+            ) : (
+              <ul className="ev-video-list">
+                {halves[region].map(({ videoId, label }) => {
+                  const playKey = `${region}-${videoId}`;
+                  const open = video.open && current === playKey;
+                  return (
+                    <li key={videoId} className={open ? 'ev-video is-open' : 'ev-video'}>
+                      <Plate
+                        playKey={playKey}
+                        videoId={videoId}
+                        name={`${REGION_WORD[region]} ${label}`}
+                        picture={<EventArt event={event} />}
+                        className="ev-video-plate"
+                        eventVideo={eventVideo}
+                      />
+                      <p className="ev-video-label">{label}</p>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * A challenge's guide videos (90.8): a plain play plate, 「공략 영상」 and the channel's name on one
+ * line; none yet, one line.
+ */
+export function ChallengeGuides({
+  eventId,
+  stage,
+  eventVideo,
+}: {
+  eventId: number;
+  stage: Parameters<typeof challengeGuides>[1];
+  eventVideo: EventVideo;
+}) {
+  const guides = challengeGuides(eventId, stage);
+  if (guides.length === 0) return <p className="ev-guides-none">아직 고른 공략 영상이 없어요.</p>;
+  const { video, current } = eventVideo;
+  return (
+    <ul className="ev-guides">
+      {guides.map((guide) => {
+        const playKey = `guide-${guide.eventId}-${guide.number}-${guide.videoId}`;
+        const open = video.open && current === playKey;
+        return (
+          <li key={guide.videoId} className={open ? 'ev-guide is-open' : 'ev-guide'}>
+            <Plate
+              playKey={playKey}
+              videoId={guide.videoId}
+              name={`공략 영상 ${guide.channel}`}
+              picture={null}
+              className="ev-guide-plate"
+              eventVideo={eventVideo}
+            />
+            <p className="ev-guide-credit" title={guide.channel}>
+              <Tag tone="muted" look="soft" size="s">
+                공략 영상
+              </Tag>
+              <span className="ev-guide-channel">{guide.channel}</span>
+            </p>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
