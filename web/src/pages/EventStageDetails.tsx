@@ -34,8 +34,8 @@ import {
 import { StageArmors } from './EventPageBlocks';
 import { TypeBadge } from './StudentDetailPage';
 
-// The details of one chosen stage (direction.md 90.9; spec 7 "Stage details"). The stage details
-// carry no enemy names yet: an enemy tile without a picture shows its place in the list (rules §13).
+// The details of one chosen stage (direction.md 90.9; spec 7 "Stage details"). An enemy without a
+// name (none stored, or taken down) is called by its place in the list (rules §13).
 // A reward tile shows its picture, else its name's first letter, else its kind word.
 
 export type StageAnswer =
@@ -391,9 +391,11 @@ function RunDetails({
                 aria-controls={`${id}-pop`}
                 onClick={() => press('enemy', index)}
               >
-                <EnemyTile url={enemy.iconUrl} place={index + 1} />
+                <EnemyTile url={enemy.iconUrl} name={enemy.name} place={index + 1} />
                 <span className="ev-enemy-line">Lv.{enemy.level}</span>{' '}
-                <span className="ev-enemy-line">적 {index + 1}</span>
+                <span className="ev-enemy-line" title={enemy.name ?? undefined}>
+                  {enemyName(enemy.name, index)}
+                </span>
               </button>
             </li>
           ))}
@@ -408,7 +410,9 @@ function RunDetails({
       )}
       {openEnemy && state.open && (
         <div id={`${id}-pop`} className="ev-pop">
-          <p className="ev-pop-name">적 {state.open.index + 1}</p>
+          <p className="ev-pop-name" title={openEnemy.name ?? undefined}>
+            {enemyName(openEnemy.name, state.open.index)}
+          </p>
           <p className="ev-pop-line">Lv.{openEnemy.level}</p>
           {(openEnemy.attackType || openEnemy.armorType) && (
             <ul className="ev-pop-types">
@@ -489,9 +493,25 @@ function Tile({ src, text }: { src: string | null; text: ReactNode }) {
   );
 }
 
-/** An enemy's tile (90.9): its picture, or its place in the list when it has none or it fails. */
-function EnemyTile({ url, place }: { url: string | null | undefined; place: number }) {
-  return <Tile src={usePicture(url)} text={place} />;
+/** An enemy's name, else 「적 {n}」 by its place in the list (90.9; spec 11.1). */
+function enemyName(name: string | null | undefined, index: number) {
+  return name ?? `적 ${index + 1}`;
+}
+
+/**
+ * An enemy's tile (90.9): its picture, else its name's first letter, else its place in the list
+ * when it has neither or the picture fails.
+ */
+function EnemyTile({
+  url,
+  name,
+  place,
+}: {
+  url: string | null | undefined;
+  name: string | null | undefined;
+  place: number;
+}) {
+  return <Tile src={usePicture(url)} text={name ? Array.from(name)[0] : place} />;
 }
 
 /** A reward's name, else its kind word (90.9). */

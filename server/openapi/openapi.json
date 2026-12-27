@@ -9678,6 +9678,9 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
           "size" : {
             "type" : [ "string", "null" ],
             "enum" : [ "small", "medium", "large", null ]

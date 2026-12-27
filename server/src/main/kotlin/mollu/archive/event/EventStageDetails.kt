@@ -5,6 +5,7 @@ import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
 import mollu.archive.assets.DetailPictureKind
 import mollu.archive.basedata.BaseDataCode
+import mollu.archive.basedata.BaseDataTables
 import mollu.archive.basedata.BossAttackType
 import mollu.archive.basedata.REWARD_PICTURE_KINDS
 import mollu.archive.basedata.Terrain
@@ -151,6 +152,11 @@ data class StageEnemyResponse(
     val defense: Long?,
     /** The enemy's picture (`detail_pictures` kind `enemy`); null without one, or while taken down. */
     val iconUrl: String?,
+    /**
+     * The enemy's Korean name (`enemy_stats.name`; spec 11.1 "Exception: enemy names"); null without
+     * one, or while `game_text_hidden` `enemy_names` is on.
+     */
+    val name: String?,
 )
 
 /** One run of a stage (spec 7 "Stage details"). */
@@ -387,7 +393,7 @@ class EventStageService(
             .associate { it.value1()!! to (it.value2()!! to if (takenDown) null else assets.urlOf(it.value3())) }
     }
 
-    /** The enemies by run type, with their types, stats at their level and pictures. */
+    /** The enemies by run type, with their types, stats at their level, pictures and names. */
     private fun enemies(stageId: Int): Map<String, List<StageEnemyResponse>> {
         val p = EVENT_STAGE_ENEMIES
         val e = ENEMY_STATS
@@ -413,6 +419,7 @@ class EventStageService(
                     e.ATTACK_GRADE_BP,
                     e.HP_GRADE_BP,
                     e.ICON,
+                    e.NAME,
                 ).from(p)
                 .leftJoin(e)
                 .on(e.ENEMY_ID.eq(p.ENEMY_ID))
@@ -420,6 +427,7 @@ class EventStageService(
                 .orderBy(p.RUN_TYPE, p.FORMATION, p.POSITION)
                 .fetch()
         val icons = iconUrls(rows.mapNotNull { it[e.ICON] }.distinct())
+        val namesHidden = BaseDataTables(dsl).enemyNamesHidden()
         return rows
             .groupBy({ it[p.RUN_TYPE]!! }) { row ->
                 val level = row[p.LEVEL]!!
@@ -448,6 +456,7 @@ class EventStageService(
                     attack = at(e.ATTACK_LV1, e.ATTACK_LV100, e.ATTACK_GRADE_BP),
                     defense = at(e.DEFENSE_LV1, e.DEFENSE_LV100),
                     iconUrl = row[e.ICON]?.let(icons::get),
+                    name = if (namesHidden) null else row[e.NAME],
                 )
             }
     }

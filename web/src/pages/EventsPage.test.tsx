@@ -899,6 +899,28 @@ describe('the stage details (90.9)', () => {
     expect(within(details).queryByRole('button', { name: '1종 더 보기' })).toBeNull();
   });
 
+  it('names an enemy by its name, and by its place while it has none', async () => {
+    serveStages({}, () =>
+      Response.json({
+        stageId: 101,
+        runs: [run('first', { enemies: [enemy(1, { name: '가짜 슬라임 대장' }), enemy(2)] })],
+      }),
+    );
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '스테이지' });
+    fireEvent.click(within(region).getByRole('button', { name: '가짜 퀘스트 하나' }));
+    const details = under(region);
+    await within(details).findByText('모든 적 격파');
+    const items = [...details.querySelectorAll('.is-enemies > li')];
+    // No picture: the name's first letter in the tile; the full name in `title` (rules §6).
+    expect(items.map((li) => li.textContent)).toEqual(['가Lv.6 가짜 슬라임 대장', '2Lv.6 적 2']);
+    expect(items[0].querySelectorAll('.ev-enemy-line')[1].getAttribute('title')).toBe(
+      '가짜 슬라임 대장',
+    );
+    fireEvent.click(within(details).getByRole('button', { name: 'Lv.6 가짜 슬라임 대장' }));
+    expect(details.querySelector('.ev-pop-name')?.textContent).toBe('가짜 슬라임 대장');
+  });
+
   it('opens one enemy or random reward at a time; a second press closes it', async () => {
     serveStages({}, () => Response.json({ stageId: 101, runs: [run('first')] }));
     render(<App />);

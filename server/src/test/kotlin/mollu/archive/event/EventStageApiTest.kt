@@ -43,7 +43,7 @@ class EventStageApiTest {
         )
         dsl.execute(
             "delete from operation_flags where flag = 'assets_taken_down' " +
-                "or (flag = 'game_text_hidden' and scope = 'rewards')",
+                "or (flag = 'game_text_hidden' and scope in ('rewards', 'enemy_names'))",
         )
         dsl.execute(
             "insert into game_events (event_id, run_type, jp_starts_at, jp_ends_at, name, created_at, updated_at) " +
@@ -127,6 +127,7 @@ class EventStageApiTest {
         stats?.second,
         stats?.third,
         iconUrl,
+        null,
     )
 
     @Test
@@ -504,6 +505,30 @@ class EventStageApiTest {
         } finally {
             dsl.execute("delete from students where id in (99101, 99102)")
         }
+    }
+
+    @Test
+    fun `an enemy gives its stored name, none without one or while enemy names are hidden`() {
+        dsl.execute("update enemy_stats set name = '가짜 적 ' || enemy_id where enemy_id in (1, 2)")
+
+        fun names() =
+            stages
+                .detail(844, 9010201, now)
+                .runs[0]
+                .enemies
+                .map { it.name }
+
+        // 3 has a stats row without a name, 4 no row at all.
+        assertEquals(listOf("가짜 적 1", "가짜 적 2", null, null), names())
+        mockMvc.get("/api/v1/events/844/stages/9010201").andExpect {
+            jsonPath("$.runs[0].enemies[0].name") { value("가짜 적 1") }
+        }
+
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) " +
+                "values ('game_text_hidden', 'enemy_names', 'test', now())",
+        )
+        assertEquals(listOf(null, null, null, null), names(), "the names hidden")
     }
 
     @Test
