@@ -15,7 +15,7 @@ const shape = (groups: readonly FrameNavGroup[]) =>
 
 // direction.md 31.1 "Menu groups".
 const TOP = [undefined, ['홈 /', '미래시 /future', '학생부 /students', '쿠폰 /coupons']];
-const RAIDS = ['총·대결전', ['시즌 정보 /raids', '보스 정보 /bosses', '택틱 /tactics']];
+const RAIDS = ['전투', ['시즌 정보 /raids', '보스 정보 /bosses', '택틱 /tactics']];
 const STORY = ['스토리', ['메인 스토리 /stories/main', '이벤트 스토리 /stories/events']];
 const OFFICE = [
   '나의 집무실',
@@ -46,7 +46,7 @@ describe('FRAME_NAV', () => {
     expect(shape(FRAME_NAV)).toEqual([TOP, RAIDS, STORY, OFFICE, ADMIN]);
   });
 
-  it('uses the short 총·대결전 in the menu only (direction.md 86.2)', () => {
+  it('keeps the long 총력전 out of the menu (direction.md 86.2)', () => {
     // The 미래시 lane and the home rows keep the long form.
     expect(LANES.find((lane) => lane.key === 'raid')?.label).toBe('총력전·대결전');
     expect(KIND_LABELS.total_assault).toBe('총력전');

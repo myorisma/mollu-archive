@@ -46,7 +46,7 @@ export const FRAME_NAV: readonly FrameNavGroup[] = [
   },
   {
     id: 'raids',
-    label: '총·대결전',
+    label: '전투',
     // A shield with a line across (the /raids item's drawing).
     icon: raidsIcon,
     audience: 'everyone',

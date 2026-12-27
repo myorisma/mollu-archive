@@ -48,7 +48,7 @@ async function expectAnswered(page: Page, member: boolean) {
 async function inquiryTop(page: Page): Promise<number> {
   await page.evaluate(() => document.fonts.ready);
   return page
-    .locator('.frame-side .frame-inquiry-link')
+    .locator('.frame-side .frame-inquiry')
     .evaluate((link) => link.getBoundingClientRect().top);
 }
 
@@ -237,7 +237,7 @@ const standing = (page: Page) =>
     const part = (selector: string) => side.querySelector(selector) as HTMLElement;
     const list = part('.frame-nav-list');
     const listBox = list.getBoundingClientRect();
-    const inquiry = part('.frame-inquiry-link').getBoundingClientRect();
+    const inquiry = part('.frame-inquiry').getBoundingClientRect();
     const foot = part('.frame-foot').getBoundingClientRect();
     const row = list.querySelector('[aria-current="page"]')?.getBoundingClientRect();
     return {

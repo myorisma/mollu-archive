@@ -9,10 +9,10 @@ import { applyDarkTheme } from './theme-attribute';
 
 const RAIL_KEY = 'mollu-archive.nav-collapsed';
 const ROLES = {
-  member: { subject: MEMBER_SUBJECT, groups: ['총·대결전', '스토리', '나의 집무실'] },
+  member: { subject: MEMBER_SUBJECT, groups: ['전투', '스토리', '나의 집무실'] },
   admin: {
     subject: E2E_ADMIN_SUBJECT,
-    groups: ['총·대결전', '스토리', '나의 집무실', '관리'],
+    groups: ['전투', '스토리', '나의 집무실', '관리'],
   },
 } as const;
 type Role = keyof typeof ROLES;
@@ -134,7 +134,7 @@ async function adminIcons(page: Page): Promise<Locator[]> {
     .locator('[data-group="top"] a, .frame-nav-head, .frame-inquiry-link, .frame-foot button')
     .filter({ visible: true })
     .all();
-  expect(icons).toHaveLength(12);
+  expect(icons).toHaveLength(13);
   return icons;
 }
 
@@ -218,21 +218,21 @@ test("the icon after a flyout's last item comes whole into view, with its label"
 }) => {
   await railFor(page, 'admin', 500);
   const admin = sideOf(page).getByRole('button', { name: '관리', exact: true });
-  const inquiry = sideOf(page).getByRole('link', { name: '제안/문의' });
-  expect((await rectOf(inquiry)).bottom).toBeGreaterThan(500);
+  const news = sideOf(page).getByRole('link', { name: '소식' });
+  expect((await rectOf(news)).bottom).toBeGreaterThan(500);
   await admin.focus();
   await page.keyboard.press('Enter');
   const items = sideOf(page).locator('[data-group="admin"] ul a');
   for (const item of await items.all()) await focusNextLink(page, item);
-  await focusNextLink(page, inquiry);
+  await focusNextLink(page, news);
   await expect(admin).toHaveAttribute('aria-expanded', 'false');
-  await expect(inquiry).toBeInViewport({ ratio: 1 });
-  await expectLabel(inquiry, 500);
+  await expect(news).toBeInViewport({ ratio: 1 });
+  await expectLabel(news, 500);
 });
 
 test('a flyout closes when the rail scrolls, and its keys work inside it', async ({ page }) => {
   await railFor(page, 'admin', 500);
-  const raids = sideOf(page).getByRole('button', { name: '총·대결전' });
+  const raids = sideOf(page).getByRole('button', { name: '전투' });
   await raids.click();
   await expect(raids).toHaveAttribute('aria-expanded', 'true');
   // The focus goes through its items without moving the rail.
