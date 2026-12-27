@@ -9,6 +9,8 @@ import mollu.archive.assets.StoryPicture
 import mollu.archive.assets.StoryPictureKind
 import mollu.archive.basedata.ImportResult
 import mollu.archive.jooq.tables.references.STORY_PICTURES
+import mollu.archive.officialpicture.OfficialPictureKind
+import mollu.archive.officialpicture.OfficialPicturePins
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
 import org.slf4j.LoggerFactory
@@ -46,7 +48,13 @@ class StoryPictureFiller(
         pictures: List<StoryPicture> = kind.pictures,
     ): StoryPictureFillResult {
         val label = "${kind.label} fill"
-        val known = pictures.filter { it.kind == kind }.associateBy { it.name }
+        // A fetched chapter picture (official picture fetch plan, section 5) wins over the code's pin; its
+        // key is the one the code would make from the same source hash.
+        val fetched =
+            OfficialPicturePins.of(dsl, OfficialPictureKind.MAIN_CHAPTER).mapValues { (name, pin) ->
+                StoryPicture(kind, name, pin.sha256, pin.pageUrl)
+            }
+        val known = pictures.filter { it.kind == kind }.associateBy { it.name } + fetched
         val run =
             fillPictures(
                 dsl,
@@ -67,7 +75,7 @@ class StoryPictureFiller(
                         val pin = known[name]
                         FillPlace(
                             name,
-                            byName[name].orEmpty(),
+                            byName[name].orEmpty().filter { name !in fetched || it == pin?.key },
                             pin?.sha256,
                             row?.storageKey,
                             row?.sourceUrl,

@@ -15,6 +15,7 @@ import mollu.archive.basedata.images.StoryPictureFiller
 import mollu.archive.basedata.images.StudentArtCopier
 import mollu.archive.basedata.images.UiIconCopier
 import mollu.archive.officialpicture.OfficialPictureFetchStep
+import mollu.archive.officialpicture.OfficialPictureUploadStep
 import mollu.archive.picture.CardPictureCleanup
 import mollu.archive.picture.CardPictureWorker
 import mollu.archive.recruitment.RecruitmentBannerImport
@@ -153,6 +154,13 @@ enum class BaseDataCommand(
     FETCH_OFFICIAL_PICTURES("fetch-official-pictures"),
 
     /**
+     * Uploads the fetched official pictures from the picture folder into the asset store and marks each
+     * request done with its key (official picture fetch plan, section 3). Production runs it as
+     * mollu-copy, the user with the asset role, started when the fetch step leaves a file.
+     */
+    UPLOAD_OFFICIAL_PICTURES("upload-official-pictures"),
+
+    /**
      * Loads the reviewed recruitment banner file into `recruitment_banners` (recruitment record plan
      * 9 step 5). Sends no request. Run after the import (the pickup students must be there).
      */
@@ -281,6 +289,10 @@ object BaseDataCli {
 
                 BaseDataCommand.FETCH_OFFICIAL_PICTURES -> {
                     it.getBean(OfficialPictureFetchStep::class.java).run().exitCode
+                }
+
+                BaseDataCommand.UPLOAD_OFFICIAL_PICTURES -> {
+                    it.getBean(OfficialPictureUploadStep::class.java).run().exitCode
                 }
 
                 BaseDataCommand.IMPORT_RECRUITMENT_BANNERS -> {
