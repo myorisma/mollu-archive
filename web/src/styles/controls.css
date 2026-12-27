@@ -132,55 +132,9 @@
   letter-spacing: var(--tracking-text);
 }
 
-/* The input family (direction.md 51.2): a filled field, rounded more at the top, found by its
-   --line-strong bottom edge (the fill alone is 1.12:1 on the page). Hover edges it all round; focus
-   fills it with paper under the ring. Forced colors keep the transparent sides as a full edge.
-   Only the 내 정보 codes (.code-field) still take it: every other single-line field is an IgField
-   (51.2a), and a raw input in a .field no longer picks this look up by accident. */
-.code-field > input {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 24rem;
-  min-height: 2.75rem;
-  padding: 0 0.75rem;
-  border: 1px solid transparent;
-  border-bottom-color: var(--line-strong);
-  border-radius: 10px 10px 4px 4px;
-  background: var(--field);
-  color: var(--ink);
-  font: inherit;
-}
-
-.code-field > input::placeholder {
-  color: var(--ink-muted);
-}
-
-.code-field > input:hover {
-  border-color: var(--line-strong);
-}
-
-.code-field > input:focus {
-  background: var(--paper);
-}
-
 /* An input's ring sits 1px off its edge, not 2px (direction.md 4.8). */
 .field :focus-visible {
   outline-offset: 1px;
-}
-
-/* Too long: the edge turns rose and looks 2px wide without growing the box, and the hint under it
-   turns rose too (.hint.error). Forced colors drop the shadow and keep the edge and the words. */
-/* Invalid: a rose edge all round on a faint rose fill, the message under it (.hint.error,
-   .field-error) joined by aria-describedby. */
-.code-field > input[aria-invalid="true"] {
-  border-color: var(--error);
-  background: color-mix(in srgb, var(--error) 6%, var(--paper));
-}
-
-/* While the name is being sent: read-only, not disabled, so it keeps the focus. */
-.code-field > input[readonly] {
-  background: var(--fog);
-  color: var(--ink-muted);
 }
 
 /* The in-game text field (direction.md 51.2a): every single-line field of a form, dialog, panel or

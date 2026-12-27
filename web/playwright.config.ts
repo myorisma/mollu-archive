@@ -123,6 +123,9 @@ const RECRUITMENT = /[\\/]recruitment(-first-copy)?\.spec\.ts$/;
 /** Signing up, 내 정보 and logging out. */
 const ACCOUNT = /[\\/]account\.spec\.ts$/;
 
+/** 내 정보 in the A form (direction.md 97): its layout in WebKit too. */
+const MY_INFO = /[\\/]my-info-layout\.spec\.ts$/;
+
 /** The account's answer moves nothing in the sidebar; its menu list scrolls: WebKit's timing too. */
 const SIDEBAR_PLACE = /[\\/]sidebar-place\.spec\.ts$/;
 
@@ -222,6 +225,7 @@ export default defineConfig({
         FUTURE,
         PASSKEY_ADD,
         ACCOUNT,
+        MY_INFO,
         MY_STUDENTS,
         STUDENT_BOOK,
         STUDENT_DETAIL,

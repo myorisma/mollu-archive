@@ -92,40 +92,11 @@ describe('the input family (direction.md 51.2)', () => {
     expect(tokens(theme).get('--field')).toBe(field);
   });
 
-  it('draws a field 44px, 10px 10px 4px 4px round, filled, with only its bottom edge at rest', () => {
-    const field = onlyRule('.code-field > input');
-    expect(
-      ['min-height', 'border', 'border-bottom-color', 'border-radius', 'background', 'color'].map(
-        (name) => field.get(name),
-      ),
-    ).toEqual([
-      '2.75rem',
-      '1px solid transparent',
-      'var(--line-strong)',
-      '10px 10px 4px 4px',
-      'var(--field)',
-      'var(--ink)',
-    ]);
-    expect(onlyRule('.code-field > input::placeholder').get('color')).toBe('var(--ink-muted)');
-    // The old rules that drew a paper box in a full --line-strong edge are gone.
+  it('keeps no paper box for a raw input in a .field, and its ring 1px off', () => {
     for (const selector of ['.field input', '.field select, .field textarea']) {
       expect(RULES.some((rule) => rule.selector === selector)).toBe(false);
     }
-  });
-
-  it('edges the whole field on hover, fills it with paper on focus', () => {
-    expect(onlyRule('.code-field > input:hover').get('border-color')).toBe('var(--line-strong)');
-    const focus = onlyRule('.code-field > input:focus');
-    expect(focus.get('background')).toBe('var(--paper)');
     expect(onlyRule('.field :focus-visible').get('outline-offset')).toBe('1px');
-  });
-
-  it('turns an invalid field rose all round, on a 6% rose fill', () => {
-    const invalid = onlyRule('.code-field > input[aria-invalid="true"]');
-    expect([invalid.get('border-color'), invalid.get('background')]).toEqual([
-      'var(--error)',
-      'color-mix(in srgb, var(--error) 6%, var(--paper))',
-    ]);
   });
 
   it('puts the label and the help 6px from the field', () => {

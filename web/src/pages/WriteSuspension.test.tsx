@@ -123,8 +123,7 @@ describe('a refused press', () => {
   it('says the name change is refused on 내 정보', async () => {
     serve(suspendedMember(), { 'PATCH /api/v1/me': () => problem(403, 'writeSuspended') });
     await open('/me');
-    const card = screen.getByRole('region', { name: '명함' });
-    fireEvent.click(within(card).getByRole('button', { name: '닉네임 수정' }));
+    const card = screen.getByRole('region', { name: '기본 정보' });
     fireEvent.change(within(card).getByRole('textbox', { name: '닉네임' }), {
       target: { value: '새이름' },
     });
