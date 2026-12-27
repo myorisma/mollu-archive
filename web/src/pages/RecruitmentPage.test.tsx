@@ -1562,6 +1562,24 @@ describe('the form, a saved record on another banner (plan 4.4)', () => {
     expect(router.state.location.state).toMatchObject({ savedBanner: 3 });
   });
 
+  it('says why in a status there before the press, so it is read out (design, round 3)', async () => {
+    serve({
+      ...picker,
+      'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage({ record: PINNED })),
+    });
+    await open('/me/recruitment/1');
+    await click(screen.getByRole('button', { name: '바꾸기' }));
+    const line = document.querySelector('.rr-refused');
+    expect(line?.getAttribute('role')).toBe('status');
+    expect(line?.textContent).toBe('');
+    const recorded = screen.getAllByRole('radio')[1];
+    expect(recorded.getAttribute('aria-describedby')).toBeNull();
+    await click(recorded);
+    expect(document.querySelector('.rr-refused')).toBe(line);
+    expect(line?.textContent).toBe('이미 기록한 배너예요. 그 기록에서 고쳐 주세요.');
+    expect(recorded.getAttribute('aria-describedby')).toBe(line?.id);
+  });
+
   it('back on the saved banner has its pin and start stack again, and saves in place', async () => {
     const server = serve({
       ...picker,
@@ -1686,13 +1704,41 @@ describe('the form, a saved record on another banner (plan 4.4)', () => {
     await open('/me/recruitment/1');
     await click(screen.getByRole('button', { name: '바꾸기' }));
     await click(screen.getAllByRole('radio')[2]);
-    await click(screen.getByRole('button', { name: '저장' }));
+    const save = screen.getByRole('button', { name: '저장' });
+    await click(save);
     expect(putOf(server)).toBeUndefined();
     expect(doneToast()).toBe('');
+    // Never off (rules §2): it says the pick is loading and keeps the focus (design, round 3).
+    expect(save.textContent).toBe('불러오는 중');
+    expect(save.getAttribute('aria-disabled')).toBeNull();
+    expect(document.activeElement).toBe(save);
     await slow.release();
     await act(() => settle());
     expect(putOf(server)).toBeUndefined();
     expect(field('시작 스택').value).toBe('7');
+    expect(save.textContent).toBe('저장');
+    expect(document.activeElement).toBe(save);
+  });
+
+  it('shows the save-failure line when the pick a 저장 waits on fails (design, round 3)', async () => {
+    const slow = held();
+    const server = serve({
+      ...picker,
+      'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage({ record: PINNED })),
+      'GET /api/v1/me/recruitment/records/3?movedFrom=1': async () => {
+        await slow.gate;
+        return new Response(null, { status: 500 });
+      },
+    });
+    await open('/me/recruitment/1');
+    await click(screen.getByRole('button', { name: '바꾸기' }));
+    await click(screen.getAllByRole('radio')[2]);
+    await click(screen.getByRole('button', { name: '저장' }));
+    await slow.release();
+    await act(() => settle());
+    expect(screen.getByRole('alert').textContent).toContain('기록을 저장하지 못했습니다.');
+    expect(screen.getByRole('button', { name: '저장' })).toBeTruthy();
+    expect(putOf(server)).toBeUndefined();
   });
 
   it('sends the list the saved banner after 매번 묻기, though the picker moved on (review minor 3)', async () => {

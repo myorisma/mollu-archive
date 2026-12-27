@@ -199,6 +199,9 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
   const picks = useRef(0);
   /** The pick whose record is still loading, if it is the last one. */
   const loading = useRef<number | null>(null);
+  /** 저장 was pressed while the last pick loads: the button says so until it lands (design, PR 607). */
+  const [waiting, setWaiting] = useState(false);
+  const waitedOn = useRef<number | null>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: 다시 불러오기 (attempt) asks again
   useEffect(() => {
@@ -373,6 +376,8 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
   async function pick(banner: RecruitmentBanner) {
     // Only the last pick counts: an older answer that comes back later is dropped.
     const sequence = ++picks.current;
+    // A 저장 that waited on an earlier pick waits no more.
+    setWaiting(false);
     // The banner on show again, unmoved: what was typed stays (review minor 4).
     if (banner.id === page?.banner.id) {
       setPicking(false);
@@ -392,6 +397,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
         : await fetchRecruitmentRecord(banner.id, undefined, saved?.banner.id);
       if (sequence !== picks.current) return;
       loading.current = null;
+      setWaiting(false);
       setPage(opened);
       // The old fields show the rest as 청휘석, never below 0 (more 다른 티켓 than pulls).
       const oldFields = context !== null && !computedGems(opened.banner, context.periods);
@@ -415,14 +421,27 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
     } catch (error) {
       if (sequence !== picks.current) return;
       loading.current = null;
+      setWaiting(false);
+      // The 저장 that waited on it fails with the save's own line.
+      if (waitedOn.current === sequence) {
+        setSaveFailed(error);
+        return;
+      }
       toast('error', `배너를 불러오지 못했습니다.${httpText(error)}`);
     }
   }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    // A 저장 while a pick loads is dropped: the form shows the picked banner first (review fix 2).
-    if (busy || loading.current === picks.current) return;
+    if (busy) return;
+    // A 저장 while a pick loads saves nothing: the form shows the picked banner first (review fix 2).
+    if (loading.current === picks.current) {
+      // WebKit does not focus a pressed button; the focus stays on 저장 as its text changes.
+      (event.nativeEvent as SubmitEvent).submitter?.focus();
+      waitedOn.current = picks.current;
+      setWaiting(true);
+      return;
+    }
     const stack = page ? bannerStack(page.banner) : null;
     // From 2026-11-10 the server refuses 다른 티켓 + 무료 above the banner's total (plan 5.7 P5).
     const over =
@@ -542,6 +561,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
                       : () => {
                           // A pick still loading is dropped with the picker (review fix 2).
                           ++picks.current;
+                          setWaiting(false);
                           setPicking(false);
                         }
                   }
@@ -581,6 +601,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
               line={line}
               context={context}
               busy={busy}
+              waiting={waiting}
               asked={askState}
               onAnswered={() =>
                 navigate(LIST, {
@@ -1755,6 +1776,7 @@ function Summary({
   line,
   context,
   busy,
+  waiting,
   asked,
   onAnswered,
 }: {
@@ -1764,6 +1786,8 @@ function Summary({
   line: PeriodLine | null;
   context: Context;
   busy: boolean;
+  /** 저장 waits on a banner pick still loading. */
+  waiting: boolean;
   asked: AskState['ask'] | null;
   onAnswered: () => void;
 }) {
@@ -1783,7 +1807,7 @@ function Summary({
           취소
         </Link>
         <button type="submit" className={save.className} style={save.style}>
-          {busy ? '저장하는 중' : '저장'}
+          {busy ? '저장하는 중' : waiting ? '불러오는 중' : '저장'}
         </button>
       </p>
     </>

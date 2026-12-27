@@ -1002,6 +1002,11 @@
   color: var(--ink-muted);
 }
 
+/* The off row's reason, a status from the start: empty, it takes no grid gap. */
+.rr-refused:empty {
+  position: absolute;
+}
+
 .rr-more {
   margin: 0;
   text-align: center;

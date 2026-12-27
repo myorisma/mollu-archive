@@ -151,11 +151,10 @@ export function BannerPicker({
           {error}
         </p>
       )}
-      {refused && (
-        <p id={refusedId} className="hint">
-          이미 기록한 배너예요. 그 기록에서 고쳐 주세요.
-        </p>
-      )}
+      {/* There from the start and filled on the press, so it is read out (design, PR 607). */}
+      <p id={refusedId} className="hint rr-refused" role="status">
+        {refused ? '이미 기록한 배너예요. 그 기록에서 고쳐 주세요.' : ''}
+      </p>
       {!loading && !failed && periods.length === 0 && (
         <p className="hint">찾는 배너가 없어요. 이름을 줄여서 찾아보세요.</p>
       )}
