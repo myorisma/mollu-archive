@@ -2258,6 +2258,8 @@ async function serveOldPeriod(page: Page, start: { points: number; students: num
       students: state.students.map((id, index) => ({
         ...(pickups.find((each) => each.id === id) as (typeof pickups)[number]),
         isNew: state.students.indexOf(id) === index && !state.offNew.has(id),
+        // 미사키 as a 한정 banner's pickup, for the rim (78.1, 2026-12-28).
+        bannerType: id === MISAKI.id ? 'special_pickup' : 'pickup',
       })),
       pointsLeft: Math.max(0, state.points - 200 * n),
       canExchange: n < allowed,
@@ -2291,7 +2293,7 @@ async function serveOldPeriod(page: Page, start: { points: number; students: num
   return state;
 }
 
-/** At each width: nothing sideways, the label, button and reason on one line and whole (78.3). */
+/** At each width: nothing sideways, the label and button on one line and whole (78.3). */
 async function expectExchangeRowFits(page: Page, what: string) {
   for (const width of [320, 390, 1280, 1920]) {
     await page.setViewportSize({ width, height: 900 });
@@ -2305,11 +2307,7 @@ async function expectExchangeRowFits(page: Page, what: string) {
     expect.soft(sideways, `${what} ${width}: no sideways scroll`).toBe(0);
     await expectFits(page, width, `${what} ${width}`);
     const names = await page.evaluate(() =>
-      [
-        ...document.querySelectorAll<HTMLElement>(
-          '.rr-exchange-label, .rr-exchanges .ig-sub, .rr-exchange-reason',
-        ),
-      ]
+      [...document.querySelectorAll<HTMLElement>('.rr-exchange-label, .rr-exchanges .ig-sub')]
         .filter((element) => {
           // The words' own line boxes: a 44px button is taller than its one line of text.
           const range = document.createRange();
@@ -2342,7 +2340,7 @@ async function expectExchangeRowFits(page: Page, what: string) {
 }
 
 for (const scheme of ['light', 'dark'] as const) {
-  test(`the old-rule period block shows portraits, stops at the cap and says why, 320 to 1920 (${scheme})`, async ({
+  test(`the old-rule period block shows portraits in their kind rims, and the button goes at the cap, 320 to 1920 (${scheme})`, async ({
     page,
   }) => {
     test.setTimeout(180_000);
@@ -2358,9 +2356,9 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(block.locator('.rr-period-head')).not.toContainText('모집 포인트');
     const row = block.getByRole('group', { name: /천장 교환/ });
     await expect(row.locator('.rr-exchange-label')).toHaveText('천장 교환 1명');
-    const add = block.getByRole('button', { name: '천장 교환 추가' });
+    const add = block.getByRole('button', { name: '천장 교환' });
 
-    // Two more up to floor(650 / 200) = 3, then the button stays, off, with its reason.
+    // Two more up to floor(650 / 200) = 3, then the button goes, with no reason (2026-12-28).
     for (const [query, name] of [
       ['쇼쿠호', MISAKI.name],
       ['세리나', LONG_STUDENT],
@@ -2389,14 +2387,35 @@ for (const scheme of ['light', 'dark'] as const) {
       [true, 'true'],
       [false, null],
     ]);
-    await expect(add).toHaveAttribute('aria-disabled', 'true');
-    await expect(add).toHaveAccessibleDescription('모집 200회마다 1명');
-    await add.focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    // The off press adds none: still three.
-    await expect(row.locator('.rr-exchange-label')).toHaveText('천장 교환 3명');
+    await expect(add).toHaveCount(0);
+    await expect(block.getByText('모집 200회마다 1명')).toHaveCount(0);
+    // After the last allowed exchange the focus is on its ×, though the button went.
+    await expect(
+      row.getByRole('button', { name: `${LONG_STUDENT} 교환 지우기` }).last(),
+    ).toBeFocused();
+    // The kind rim: 미사키's 한정 banner, the others 통상.
+    expect(
+      await portraits.evaluateAll((items) =>
+        items.map((item) => (item.className.match(/is-rim-(\w+)/) ?? [])[1] ?? null),
+      ),
+    ).toEqual(['regular', 'limited', 'regular']);
     await expectExchangeRowFits(page, `three exchanges ${scheme}`);
+
+    // New's hover rings the sticker only; the 50 × 44 press area paints nothing.
+    const corner = row.getByRole('button', { name: `${MISAKI.name} New 표시` });
+    await corner.hover();
+    expect(
+      await corner.evaluate((button) => [
+        getComputedStyle(button).backgroundColor,
+        getComputedStyle(button.querySelector('.pickup-new') as HTMLElement).outlineStyle,
+      ]),
+    ).toEqual(['rgba(0, 0, 0, 0)', 'solid']);
+    // The ×: the error edge at rest, the error ground on hover.
+    const remove = row.getByRole('button', { name: `${MISAKI.name} 교환 지우기` });
+    const ground = () => remove.evaluate((button) => getComputedStyle(button).backgroundColor);
+    const rest = await ground();
+    await remove.hover();
+    await expect.poll(ground).not.toBe(rest);
 
     // New turned off on the portrait stays off.
     await row.getByRole('button', { name: `${MISAKI.name} New 표시` }).click();
@@ -2405,19 +2424,18 @@ for (const scheme of ['light', 'dark'] as const) {
       'false',
     );
 
-    // × takes one out at once; the button turns on again.
-    await row.getByRole('button', { name: `${MISAKI.name} 교환 지우기` }).click();
+    // × takes one out at once; the button comes back.
+    await remove.click();
     await expect(portraits).toHaveCount(2);
-    await expect(add).not.toHaveAttribute('aria-disabled', 'true');
-    await expect(block.getByText('모집 200회마다 1명')).toHaveCount(0);
+    await expect(add).toBeVisible();
     expect(state.students).toEqual([LONG.pickups[0].id, LONG.pickups[0].id]);
 
-    // Records corrected under 200 after two exchanges: both stay removable, the button off, no warning.
+    // Records corrected under 200 after two exchanges: both stay removable, no button, no warning.
     state.points = 199;
     await page.reload();
     await expect(portraits).toHaveCount(2);
-    await expect(add).toHaveAttribute('aria-disabled', 'true');
-    await expect(block.getByText('모집 200회마다 1명')).toBeVisible();
+    await expect(add).toHaveCount(0);
+    await expect(block.getByText('모집 200회마다 1명')).toHaveCount(0);
     await expect(block.locator('.rr-warning')).toHaveCount(0);
     await expectExchangeRowFits(page, `past the cap ${scheme}`);
   });
@@ -2433,7 +2451,7 @@ test('a New exchange asks to add it to 내 학생 for the period, and with 바�
   state.answer = (added) => ({ offered: added, added: [] });
   await page.goto('/me/recruitment');
   const block = page.locator('.rr-period:has(.is-points)');
-  const add = block.getByRole('button', { name: '천장 교환 추가' });
+  const add = block.getByRole('button', { name: '천장 교환' });
   const pick = async (query: string, name: string) => {
     await add.click();
     const dialog = page.getByRole('dialog', { name: /천장 교환$/ });
@@ -2511,7 +2529,7 @@ test('the form of an old banner shows the period’s exchanged students and no c
   const list = settings.getByRole('list', { name: '천장 교환 3명' });
   await expect(list.getByRole('listitem')).toHaveCount(3);
   await expect(list.getByRole('button')).toHaveCount(0);
-  await expect(settings.getByRole('button', { name: '천장 교환 추가' })).toHaveCount(0);
+  await expect(settings.getByRole('button', { name: '천장 교환' })).toHaveCount(0);
   expect(
     await list
       .getByRole('listitem')

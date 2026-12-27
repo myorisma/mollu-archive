@@ -143,7 +143,7 @@ class IconsController(
                 GachaIcons(
                     pickup = url(UiIconKind.GACHA, "pickup"),
                     new = url(UiIconKind.GACHA, "new"),
-                    first = url(UiIconKind.GACHA, "first"),
+                    first = url(UiIconKind.GACHA, "first-word"),
                 ),
             giftGrade =
                 GiftGradeIcons(
@@ -303,7 +303,7 @@ data class GachaIcons(
     val pickup: String?,
     /** "New", the sticker on a 신규 pickup student; the text "New" when it is null or fails. */
     val new: String?,
-    /** 초회, the mark on a pickup's first copy in 내 모집 기록; a drawn mark when it is null or fails. */
+    /** 초회, the 「초회!」 lettering on a pickup's first copy in 내 모집 기록; the text 「초회!」 when it is null or fails. */
     val first: String?,
 )
 

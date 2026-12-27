@@ -37,6 +37,15 @@ export const TYPE_LABELS: Record<BannerType, string> = {
   encore: '앙코르',
 };
 
+/**
+ * " · 리콜렉트" or " · 앙코르" after a period heading's dates when the period's banners are such a run
+ * (design standard 78.1, 2026-12-28), else nothing.
+ */
+export function runWord(types: readonly BannerType[]): string {
+  const run = types.find((type) => type === 'recollect' || type === 'encore');
+  return run ? ` · ${TYPE_LABELS[run]}` : '';
+}
+
 export const TYPE_ORDER: readonly BannerType[] = [
   'pickup',
   'special_pickup',
@@ -263,21 +272,21 @@ export function resultTiles(
  * most one per student and banner, so a pulled copy in the period's records keeps it, else the
  * student's first exchange carries it.
  */
-export function exchangeTiles(
+export function exchangeTiles<T extends { id: number; isNew: boolean }>(
   period: Pick<RecruitmentPeriodRecords, 'records'> & {
-    exchanges: { students: readonly { id: number; isNew: boolean }[] };
+    exchanges: { students: readonly T[] };
   },
-): { id: number; isNew: boolean; isFirst: boolean }[] {
+): (T & { isFirst: boolean })[] {
   const pulled = new Set(
     period.records.flatMap((record) =>
       record.students.filter((each) => each.kind === 'pickup').map((each) => each.studentId),
     ),
   );
   const seen = new Set<number>();
-  return period.exchanges.students.map(({ id, isNew }) => {
-    const first = !seen.has(id);
-    seen.add(id);
-    return { id, isNew: isNew && first, isFirst: first && !pulled.has(id) };
+  return period.exchanges.students.map((each) => {
+    const first = !seen.has(each.id);
+    seen.add(each.id);
+    return { ...each, isNew: each.isNew && first, isFirst: first && !pulled.has(each.id) };
   });
 }
 

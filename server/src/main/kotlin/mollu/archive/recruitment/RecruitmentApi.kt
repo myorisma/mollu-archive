@@ -180,6 +180,8 @@ data class RecruitmentExchange(
     val collectionUrl: String?,
     /** NEW, as on a record's student (plan 7.3): on the student's first exchange of the period only. */
     val isNew: Boolean,
+    /** The kind of the period's lowest-ID banner with this pickup, for the portrait's rim (design standard 78.1). */
+    val bannerType: BannerType,
 )
 
 /**

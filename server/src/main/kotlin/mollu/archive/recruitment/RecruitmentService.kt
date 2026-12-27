@@ -787,7 +787,13 @@ class RecruitmentService(
                     val pickup = view.pickup(id)
                     // New on the student's first exchange only.
                     val first = shown.indexOf(id) == i
-                    RecruitmentExchange(pickup.id, pickup.name, pickup.collectionUrl, first && id in news)
+                    // The rim's kind (design standard 78.1): the period's lowest-ID banner with this pickup.
+                    val type =
+                        periodBanners
+                            .sortedBy { it.facts.id }
+                            .first { id in it.facts.pickupIds }
+                            .facts.type
+                    RecruitmentExchange(pickup.id, pickup.name, pickup.collectionUrl, first && id in news, type)
                 },
             pointsLeft = result.pointsLeft,
             canExchange = result.canExchange,

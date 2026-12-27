@@ -14,16 +14,14 @@ import { useGameButton } from '../GameButton';
 import { StudentPortrait } from '../StudentPortrait';
 import { useToast } from '../Toast';
 import { FirstMark } from './FirstMark';
+import { KIND_TONES } from './RecordCard';
 import { NewSticker } from './StarPicks';
-
-/** Why the add button is off (78.1, the user's words). */
-export const CAP_REASON = '모집 200회마다 1명';
 
 /**
  * The old rule's exchange row of a period before 2026-11-10 (direction.md 78.1; plan 12.1), under the
  * period heading: 「천장 교환」 {n}명, each exchanged student as the shared portrait with 초회, its New
- * toggle and its × (no confirm: adding back is one step), then 「천장 교환 추가」. At floor(P / 200)
- * exchanges the button stays, off, with its reason. Each change saves the whole list, with a toast
+ * toggle and its × (no confirm: adding back is one step), each in its banner kind's rim, then 「천장
+ * 교환」 while 200 or more points are left (2026-12-28; none below). Each change saves the whole list, with a toast
  * (65.4); a failed save keeps the row and says so under it. A save that offers New students asks or
  * adds them as a record's save does (plan 7.3). [period] is the whole period, its records unfiltered
  * by the search, for 초회.
@@ -44,7 +42,6 @@ export function PeriodExchanges({
   const toast = useToast();
   const add = useGameButton('sub', { small: true });
   const labelId = useId();
-  const reasonId = useId();
   const opener = useRef<HTMLButtonElement>(null);
   const row = useRef<HTMLDivElement>(null);
   // Set by a pick or a ×; read once the saved block is drawn.
@@ -87,7 +84,8 @@ export function PeriodExchanges({
   }, [block]);
 
   if (period.records.length === 0 && block.students.length === 0 && !block.checkNeeded) return null;
-  const full = !block.canExchange;
+  // The button only while 200 or more points are left (78.1, 2026-12-28): no off button, no reason.
+  const canAdd = block.canExchange && choices.length > 0;
   const tiles = exchangeTiles({ records: period.records, exchanges: block });
 
   /** Saves [list]; [focus] says where the focus goes once the saved block is drawn. */
@@ -144,104 +142,104 @@ export function PeriodExchanges({
 
   return (
     <div className="rr-exchanges" aria-busy={saving || undefined}>
-      {/* biome-ignore lint/a11y/useSemanticElements: a row of portraits and a button, not form fields */}
-      <div
-        ref={row}
-        className="rr-exchange-row"
-        role="group"
-        aria-labelledby={tiles.length > 0 ? labelId : undefined}
-        aria-label={tiles.length > 0 ? undefined : '천장 교환'}
-      >
-        {tiles.length > 0 && (
-          <p id={labelId} className="rr-exchange-label">
-            <span className="rr-exchange-title">천장 교환</span>{' '}
-            <span className="rr-exchange-count">{tiles.length}명</span>
-          </p>
-        )}
-        {tiles.length > 0 && (
-          <ul className="rr-exchange-list">
-            {tiles.map((tile, index) => {
-              const student = students.get(tile.id);
-              const name = student?.name ?? '알 수 없는 학생';
-              return (
-                <StudentPortrait
-                  // biome-ignore lint/suspicious/noArrayIndexKey: the same student may be exchanged twice
-                  key={index}
-                  name={name}
-                  collectionUrl={student?.collectionUrl}
-                  imageUrl={student?.imageUrl}
-                  size="list"
-                  sticker={
-                    <>
-                      {/* New on the student's first exchange (12.1): its own toggle, as the form's corner. */}
-                      {firstOf(index) && (
+      {(tiles.length > 0 || canAdd) && (
+        // biome-ignore lint/a11y/useSemanticElements: a row of portraits and a button, not form fields
+        <div
+          ref={row}
+          className="rr-exchange-row"
+          role="group"
+          aria-labelledby={tiles.length > 0 ? labelId : undefined}
+          aria-label={tiles.length > 0 ? undefined : '천장 교환'}
+        >
+          {tiles.length > 0 && (
+            <p id={labelId} className="rr-exchange-label">
+              <span className="rr-exchange-title">천장 교환</span>{' '}
+              <span className="rr-exchange-count">{tiles.length}명</span>
+            </p>
+          )}
+          {tiles.length > 0 && (
+            <ul className="rr-exchange-list">
+              {tiles.map((tile, index) => {
+                const student = students.get(tile.id);
+                const name = student?.name ?? '알 수 없는 학생';
+                return (
+                  <StudentPortrait
+                    // biome-ignore lint/suspicious/noArrayIndexKey: the same student may be exchanged twice
+                    key={index}
+                    name={name}
+                    collectionUrl={student?.collectionUrl}
+                    imageUrl={student?.imageUrl}
+                    size="list"
+                    rim={KIND_TONES[tile.bannerType]}
+                    sticker={
+                      <>
+                        {/* New on the student's first exchange (12.1): its own toggle, as the form's corner. */}
+                        {firstOf(index) && (
+                          <button
+                            type="button"
+                            className={`rr-new-corner${tile.isNew ? ' is-on' : ''}`}
+                            aria-label={`${name} New 표시`}
+                            aria-pressed={tile.isNew}
+                            onClick={() =>
+                              save(
+                                entries.map((each, at) =>
+                                  at === index ? { ...each, isNew: !tile.isNew } : each,
+                                ),
+                              )
+                            }
+                          >
+                            {tile.isNew ? (
+                              <NewSticker />
+                            ) : (
+                              <span className="rr-new-slot" aria-hidden="true">
+                                New
+                              </span>
+                            )}
+                          </button>
+                        )}
+                        {tile.isFirst && <FirstMark />}
                         <button
                           type="button"
-                          className={`rr-new-corner${tile.isNew ? ' is-on' : ''}`}
-                          aria-label={`${name} New 표시`}
-                          aria-pressed={tile.isNew}
-                          onClick={() =>
+                          className="rr-exchange-remove"
+                          aria-label={`${name} 교환 지우기`}
+                          onClick={(event) =>
                             save(
-                              entries.map((each, at) =>
-                                at === index ? { ...each, isNew: !tile.isNew } : each,
-                              ),
+                              entries.filter((_, at) => at !== index),
+                              { at: index, period: event.currentTarget.closest('.rr-period') },
                             )
                           }
                         >
-                          {tile.isNew ? (
-                            <NewSticker />
-                          ) : (
-                            <span className="rr-new-slot" aria-hidden="true">
-                              New
-                            </span>
-                          )}
+                          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+                            <path
+                              d="M2.5 2.5l7 7M9.5 2.5l-7 7"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                            />
+                          </svg>
                         </button>
-                      )}
-                      {tile.isFirst && <FirstMark />}
-                      <button
-                        type="button"
-                        className="rr-exchange-remove"
-                        aria-label={`${name} 교환 지우기`}
-                        title="교환 지우기"
-                        onClick={(event) =>
-                          save(
-                            entries.filter((_, at) => at !== index),
-                            { at: index, period: event.currentTarget.closest('.rr-period') },
-                          )
-                        }
-                      >
-                        <span aria-hidden="true">×</span>
-                      </button>
-                    </>
-                  }
-                />
-              );
-            })}
-          </ul>
-        )}
-        {choices.length > 0 && (
-          <span className="rr-exchange-add">
+                      </>
+                    }
+                  />
+                );
+              })}
+            </ul>
+          )}
+          {canAdd && (
             <button
               ref={opener}
               type="button"
               className={add.className}
               style={add.style}
-              aria-disabled={full || undefined}
-              aria-describedby={full ? reasonId : undefined}
               onClick={() => {
-                if (!full && !inFlight.current) setPicking(true);
+                if (!inFlight.current) setPicking(true);
               }}
             >
-              천장 교환 추가
+              천장 교환
             </button>
-            {full && (
-              <span id={reasonId} className="rr-exchange-reason">
-                {CAP_REASON}
-              </span>
-            )}
-          </span>
-        )}
-      </div>
+          )}
+        </div>
+      )}
       {/* The rule change cleared a 천장 here; any save of the list clears it (78.1). */}
       {block.checkNeeded && (
         <ul className="rr-warnings">

@@ -663,17 +663,18 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
       [...tile.querySelectorAll('.visually-hidden')].map((each) => each.textContent).join(', ');
 
     it('marks the first copy of the pickup "{이름}, New, 초회", the later copy and others not', async () => {
-      serveFirst('/images/ui/gacha/first-0123456789ab.png');
+      serveFirst('/images/ui/gacha/first-word-0123456789ab.png');
       await open('/me/recruitment');
       const [first, other, second] = tilesOf(1);
       expect(readOf(first)).toBe('학생가(수영복), New, 초회');
       const picture = first.querySelector('.first-mark img');
-      expect(picture?.getAttribute('src')).toBe('/images/ui/gacha/first-0123456789ab.png');
+      expect(picture?.getAttribute('src')).toBe('/images/ui/gacha/first-word-0123456789ab.png');
       expect(picture?.getAttribute('alt')).toBe('');
       expect(picture?.getAttribute('aria-hidden')).toBe('true');
+      // The 「초회!」 lettering (103, 2026-12-28): its box cuts the file's side margins.
       expect([picture?.getAttribute('width'), picture?.getAttribute('height')]).toEqual([
-        '22',
-        '23',
+        '44',
+        '17',
       ]);
       expect(first.querySelector('.first-mark')?.hasAttribute('title')).toBe(false);
       // After New's hidden word and before Pick Up!.
@@ -695,16 +696,19 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
       expect(marked(6)).toEqual([false, true]);
     });
 
-    it('draws our own mark when there is no picture or it fails to load', async () => {
+    it('writes 「초회!」 when there is no picture or it fails to load', async () => {
       serveFirst(null);
       await open('/me/recruitment');
       const mark = tilesOf(1)[0].querySelector('.first-mark') as HTMLElement;
       expect(mark.querySelector('img')).toBeNull();
-      expect(mark.querySelector('svg.first-mark-drawn')?.getAttribute('aria-hidden')).toBe('true');
+      const text = mark.querySelector('.first-mark-text');
+      expect(text?.textContent).toBe('초회!');
+      expect(text?.getAttribute('aria-hidden')).toBe('true');
+      expect(mark.querySelector('svg')).toBeNull();
       expect(readOf(tilesOf(1)[0])).toBe('학생가(수영복), New, 초회');
       cleanup();
 
-      serveFirst('/images/ui/gacha/first-0123456789ab.png');
+      serveFirst('/images/ui/gacha/first-word-0123456789ab.png');
       await open('/me/recruitment');
       const picture = tilesOf(1)[0].querySelector('.first-mark img') as HTMLElement;
       await act(async () => {
@@ -712,7 +716,7 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
       });
       const failed = tilesOf(1)[0].querySelector('.first-mark') as HTMLElement;
       expect(failed.querySelector('img')).toBeNull();
-      expect(failed.querySelector('svg.first-mark-drawn')).not.toBeNull();
+      expect(failed.querySelector('.first-mark-text')?.textContent).toBe('초회!');
     });
   });
 
@@ -1808,6 +1812,117 @@ describe('the form, a saved record on another banner (plan 4.4)', () => {
   });
 });
 
+describe('the form, a move refused on 저장 (plan 4.4)', () => {
+  async function moveAndSave(answer: () => Response) {
+    serve({
+      ...PICKER,
+      'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage()),
+      'GET /api/v1/me/recruitment/records/3?movedFrom=1': () => freshPage(FRESH),
+      'PUT /api/v1/me/recruitment/records/3?movedFrom=1': answer,
+    });
+    await open('/me/recruitment/1');
+    await click(screen.getByRole('button', { name: '바꾸기' }));
+    await click(screen.getAllByRole('radio')[1]);
+    await click(screen.getByRole('button', { name: '저장' }));
+    return screen.getByRole('alert');
+  }
+
+  it('says the new banner is recorded already on a 409 bannerRecorded', async () => {
+    const line = await moveAndSave(() => problem(409, 'bannerRecorded'));
+    expect(line.querySelector('strong')?.textContent).toBe('기록을 옮기지 못했습니다.');
+    expect(line.textContent).toBe(
+      '기록을 옮기지 못했습니다. 이 배너는 이미 기록했어요. 그 기록에서 고쳐 주세요.',
+    );
+  });
+
+  it('says the saved record is gone on a 404 recordNotFound', async () => {
+    const line = await moveAndSave(() => problem(404, 'recordNotFound'));
+    expect(line.textContent).toBe(
+      '기록을 옮기지 못했습니다. 원래 기록이 지워졌어요. 새로 기록해 주세요.',
+    );
+  });
+
+  it('keeps the general line for other errors', async () => {
+    const line = await moveAndSave(() => problem(500));
+    expect(line.textContent).toContain('기록을 저장하지 못했습니다.');
+  });
+
+  it('clears the save-failure line when the next pick lands (review minor, PR 607)', async () => {
+    const slow = held();
+    let calls = 0;
+    serve({
+      ...PICKER,
+      'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage()),
+      'GET /api/v1/me/recruitment/records/3?movedFrom=1': async () => {
+        if (++calls === 1) {
+          await slow.gate;
+          return problem(500);
+        }
+        return freshPage(FRESH);
+      },
+    });
+    await open('/me/recruitment/1');
+    await click(screen.getByRole('button', { name: '바꾸기' }));
+    await click(screen.getAllByRole('radio')[1]);
+    await click(screen.getByRole('button', { name: '저장' }));
+    await slow.release();
+    await act(() => settle());
+    expect(screen.getByRole('alert').textContent).toContain('기록을 저장하지 못했습니다.');
+    await click(screen.getAllByRole('radio')[1]);
+    expect(screen.queryByText('기록을 저장하지 못했습니다.')).toBeNull();
+  });
+});
+
+describe('the period heading’s run word (78.1, 63.5)', () => {
+  const run = (type: RecruitmentBanner['type']) =>
+    record({ banner: banner({ id: 8, recorded: true, type }) });
+
+  it('ends a 리콜렉트 or 앙코르 period with its run word in the list, others with the dates', async () => {
+    for (const [type, word] of [
+      ['recollect', ' · 리콜렉트'],
+      ['encore', ' · 앙코르'],
+      ['pickup', ''],
+    ] as const) {
+      serve({
+        'GET /api/v1/me/recruitment': () =>
+          Response.json(list({ periods: [{ ...list().periods[0], records: [run(type)] }] })),
+      });
+      await open('/me/recruitment');
+      expect(document.querySelector('.rr-period-days')?.textContent).toBe(
+        `2026.12.08 ~ 12.22${word}`,
+      );
+      cleanup();
+    }
+  });
+
+  it('ends the picker’s period heading with it too', async () => {
+    serve({
+      'GET /api/v1/me/recruitment/banners?*': () =>
+        Response.json({
+          hasMore: false,
+          periods: [
+            {
+              id: 10,
+              startsAt: '2026-12-08T02:00:00Z',
+              endsAt: '2026-12-22T01:59:00Z',
+              banners: [banner({ id: 3, type: 'encore' })],
+            },
+            {
+              id: 9,
+              startsAt: '2026-11-24T02:00:00Z',
+              endsAt: '2026-12-08T01:59:00Z',
+              banners: [banner({ id: 2, periodId: 9 })],
+            },
+          ],
+        }),
+    });
+    await open('/me/recruitment/new');
+    expect(
+      [...document.querySelectorAll('.rr-picker .rr-period-days')].map((each) => each.textContent),
+    ).toEqual(['2026.12.08 ~ 12.22 · 앙코르', '2026.11.24 ~ 12.08']);
+  });
+});
+
 describe('the form, after review', () => {
   it('works the chips out again when the banner changes', async () => {
     serve({
@@ -2174,8 +2289,8 @@ describe('the form, live (63.6)', () => {
 
 describe('the old-rule period block (direction.md 78.1, plan 12.1)', () => {
   type Block = NonNullable<RecruitmentList['periods'][number]['exchanges']>;
-  const KOTONE = { id: 7, name: '코토네', isNew: false };
-  const LONG = { id: 101, name: '학생가(수영복)', isNew: false };
+  const KOTONE = { id: 7, name: '코토네', isNew: false, bannerType: 'pickup' as const };
+  const LONG = { id: 101, name: '학생가(수영복)', isNew: false, bannerType: 'pickup' as const };
 
   function block(over: Partial<Block> = {}): Block {
     return {
@@ -2229,7 +2344,7 @@ describe('the old-rule period block (direction.md 78.1, plan 12.1)', () => {
 
   const oldPeriod = () => document.querySelectorAll<HTMLElement>('.rr-period')[1];
   const row = () => within(oldPeriod()).getByRole('group', { name: /천장 교환/ });
-  const addButton = () => within(oldPeriod()).getByRole('button', { name: '천장 교환 추가' });
+  const addButton = () => within(oldPeriod()).getByRole('button', { name: '천장 교환' });
   const marks = (item: HTMLElement) => ({
     first: item.querySelector('.first-mark') !== null,
     isNew: item.querySelector('.rr-new-corner')?.getAttribute('aria-pressed') ?? null,
@@ -2250,6 +2365,22 @@ describe('the old-rule period block (direction.md 78.1, plan 12.1)', () => {
     ]);
     expect(addButton().getAttribute('aria-disabled')).toBeNull();
     expect(oldPeriod().textContent).not.toContain('모집 200회마다 1명');
+  });
+
+  it('rims each portrait in its banner kind and draws the × as the site’s delete (2026-12-28)', async () => {
+    serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(
+          oldList(block({ students: [{ ...KOTONE, bannerType: 'special_pickup' }, LONG] })),
+        ),
+    });
+    await open('/me/recruitment');
+    const [limited, regular] = within(row()).getAllByRole('listitem');
+    expect(limited.className).toContain('is-rim-limited');
+    expect(regular.className).toContain('is-rim-regular');
+    const remove = within(limited).getByRole('button', { name: '코토네 교환 지우기' });
+    expect(remove.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(remove.textContent).toBe('');
   });
 
   it('marks 초회 once per student, on the pulled copy when there is one, and New once', async () => {
@@ -2321,18 +2452,15 @@ describe('the old-rule period block (direction.md 78.1, plan 12.1)', () => {
     expect(doneToast()).toBe('천장 교환을 저장했습니다.');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(row().querySelector('.rr-exchange-label')?.textContent).toBe('천장 교환 2명');
-    // floor(450 / 200) = 2: the button stays, off, with its reason; a press opens nothing.
-    expect(addButton().getAttribute('aria-disabled')).toBe('true');
-    const reason = document.getElementById(addButton().getAttribute('aria-describedby') ?? '');
-    expect(reason?.textContent).toBe('모집 200회마다 1명');
+    // floor(450 / 200) = 2: under 200 points left the button goes, with no reason (2026-12-28).
+    expect(within(oldPeriod()).queryByRole('button', { name: '천장 교환' })).toBeNull();
+    expect(oldPeriod().textContent).not.toContain('모집 200회마다 1명');
     expect(document.activeElement).toBe(
       within(row()).getByRole('button', { name: '학생가(수영복) 교환 지우기' }),
     );
-    await click(addButton());
-    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('with 199 pulls shows the button off with its reason, and no portrait', async () => {
+  it('with 199 pulls and no exchange draws no row', async () => {
     serve({
       'GET /api/v1/me/recruitment': () =>
         Response.json(
@@ -2342,10 +2470,9 @@ describe('the old-rule period block (direction.md 78.1, plan 12.1)', () => {
         ),
     });
     await open('/me/recruitment');
-    expect(row().querySelector('.rr-exchange-label')).toBeNull();
-    expect(addButton().getAttribute('aria-disabled')).toBe('true');
-    expect(addButton().getAttribute('aria-describedby')).not.toBeNull();
-    expect(oldPeriod().textContent).toContain('모집 200회마다 1명');
+    expect(within(oldPeriod()).queryByRole('group', { name: /천장 교환/ })).toBeNull();
+    expect(within(oldPeriod()).queryByRole('button', { name: '천장 교환' })).toBeNull();
+    expect(oldPeriod().textContent).not.toContain('모집 200회마다 1명');
   });
 
   it('turns New off on the portrait and sends it for that student only', async () => {
@@ -2614,7 +2741,7 @@ describe('the old-rule period block (direction.md 78.1, plan 12.1)', () => {
     );
   });
 
-  it('keeps exchanges over the cap removable, with the button off and no warning row', async () => {
+  it('keeps exchanges over the cap removable, with no button and no warning row', async () => {
     serve({
       'GET /api/v1/me/recruitment': () =>
         Response.json(
@@ -2631,7 +2758,7 @@ describe('the old-rule period block (direction.md 78.1, plan 12.1)', () => {
     });
     await open('/me/recruitment');
     expect(within(row()).getAllByRole('button', { name: /교환 지우기/ })).toHaveLength(2);
-    expect(addButton().getAttribute('aria-disabled')).toBe('true');
+    expect(within(oldPeriod()).queryByRole('button', { name: '천장 교환' })).toBeNull();
     expect(oldPeriod().querySelector('.rr-warning')).toBeNull();
   });
 
@@ -2649,14 +2776,21 @@ describe('the old-rule period block (direction.md 78.1, plan 12.1)', () => {
   it.each([
     ['the next ×', [KOTONE, LONG], 0, {}, '학생가(수영복) 교환 지우기'],
     ['the × before', [KOTONE, LONG], 1, {}, '코토네 교환 지우기'],
-    ['천장 교환 추가 with a record of the period', [KOTONE], 0, { points: 450 }, '천장 교환 추가'],
+    ['천장 교환 with a record of the period', [KOTONE], 0, { points: 450 }, '천장 교환'],
     ['the heading with nothing left', [KOTONE], 0, { points: 150 }, null],
+    [
+      'the heading with a record but no button',
+      [KOTONE],
+      0,
+      { points: 150, canExchange: false },
+      null,
+    ],
   ] as const)('after a ×, moves the focus to %s', async (_, shown, at, over, name) => {
     let now = block({ ...over, students: [...shown], canExchange: false });
     serve({
       // The period keeps a row after its last exchange only with a record.
       'GET /api/v1/me/recruitment': () =>
-        Response.json(oldList(now, name === '천장 교환 추가' ? [oldRecord()] : [])),
+        Response.json(oldList(now, _.includes('a record') ? [oldRecord()] : [])),
       'PUT /api/v1/me/recruitment/periods/20/exchanges': () => {
         now = block({ ...over, students: shown.filter((__, index) => index !== at) });
         return Response.json(now);
@@ -2695,7 +2829,7 @@ describe('the old-rule period block (direction.md 78.1, plan 12.1)', () => {
         Response.json(oldList(block({ students: [], pickups: [] }), [oldRecord()])),
     });
     await open('/me/recruitment');
-    expect(within(oldPeriod()).queryByRole('button', { name: '천장 교환 추가' })).toBeNull();
+    expect(within(oldPeriod()).queryByRole('button', { name: '천장 교환' })).toBeNull();
   });
 });
 

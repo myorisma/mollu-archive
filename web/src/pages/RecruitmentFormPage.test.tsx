@@ -215,7 +215,7 @@ describe('모집 학생 목록: the search and the chosen list (94.0, 94.1)', ()
     expect(mark.previousElementSibling?.className).toBe('rr-spick-tag');
     expect(mark.closest('button')).toBeNull();
     expect(mark.querySelector('.visually-hidden')).toBeNull();
-    expect(mark.querySelector('svg.first-mark-drawn')).not.toBeNull();
+    expect(mark.querySelector('.first-mark-text')?.textContent).toBe('초회!');
     expect(picks[1].querySelector('.first-mark')).toBeNull();
     expect(picks[2].querySelector('.first-mark')).toBeNull();
   });
@@ -566,8 +566,8 @@ describe('설정 and the old rule (72.6)', () => {
                 exchanges: {
                   points: 400,
                   students: [
-                    { id: 101, name: '학생가(수영복)', isNew: true },
-                    { id: 101, name: '학생가(수영복)', isNew: false },
+                    { id: 101, name: '학생가(수영복)', isNew: true, bannerType: 'special_pickup' },
+                    { id: 101, name: '학생가(수영복)', isNew: false, bannerType: 'special_pickup' },
                   ],
                   pointsLeft: 0,
                   canExchange: false,
@@ -596,9 +596,11 @@ describe('설정 and the old rule (72.6)', () => {
       [true, true],
       [false, false],
     ]);
+    // The kind rim of 78.1 here too (2026-12-28).
+    expect(items.every((item) => item.className.includes('is-rim-limited'))).toBe(true);
     // Shown only (72.6): no add, no ×, no New toggle.
     expect(within(row).queryAllByRole('button')).toHaveLength(0);
-    expect(within(settings).queryByRole('button', { name: '천장 교환 추가' })).toBeNull();
+    expect(within(settings).queryByRole('button', { name: '천장 교환' })).toBeNull();
   });
 
   it('starts a pulled student New-off when an exchange of the period already marks it (12.1)', async () => {
@@ -615,7 +617,9 @@ describe('설정 and the old rule (72.6)', () => {
                 mileageTickets: null,
                 exchanges: {
                   points: 200,
-                  students: [{ id: 101, name: '학생가(수영복)', isNew: true }],
+                  students: [
+                    { id: 101, name: '학생가(수영복)', isNew: true, bannerType: 'pickup' },
+                  ],
                   pointsLeft: 0,
                   canExchange: false,
                   warnings: [],

@@ -10,6 +10,7 @@ import {
   type BannerType,
   periodText,
   pickupNames,
+  runWord,
   scopeOf,
   TYPE_LABELS,
   TYPE_ORDER,
@@ -123,7 +124,10 @@ export function BannerPicker({
         {periods.map((period) => (
           <div key={period.id} className="rr-period">
             <p className="rr-period-head">
-              <span className="rr-period-days">{periodText(period.startsAt, period.endsAt)}</span>
+              <span className="rr-period-days">
+                {periodText(period.startsAt, period.endsAt)}
+                {runWord(period.banners.map((banner) => banner.type))}
+              </span>
             </p>
             {period.banners.map((banner) => {
               const off = saved !== null && banner.recorded && banner.id !== saved;

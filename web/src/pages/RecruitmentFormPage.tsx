@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useAccount } from '../account';
 import {
   type AddNewStudents,
+  ApiError,
   addMyStudents,
   deleteRecruitmentRecord,
   fetchMyStudents,
@@ -28,6 +29,7 @@ import { InlineHelp } from '../components/InlineHelp';
 import { BannerPicker } from '../components/recruitment/BannerPicker';
 import { FirstMark } from '../components/recruitment/FirstMark';
 import { GuideLink } from '../components/recruitment/GuideLink';
+import { KIND_TONES } from '../components/recruitment/RecordCard';
 import {
   ChipFace,
   Dotted,
@@ -140,7 +142,12 @@ type Context = {
   /** Every recorded banner by ID, for the names in the prefill line and the warnings. */
   banners: Map<number, RecruitmentBanner>;
   /** The old rule's exchanged students by period ID, with 초회 and New (72.6). */
-  exchanges: Map<number, ReturnType<typeof exchangeTiles>>;
+  exchanges: Map<
+    number,
+    ReturnType<
+      typeof exchangeTiles<NonNullable<RecruitmentPeriodRecords['exchanges']>['students'][number]>
+    >
+  >;
   /** 천장 결과 자동 계산 (63.7). */
   pityAuto: boolean;
   /** New 학생을 내 학생에 (72.6). */
@@ -376,8 +383,9 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
   async function pick(banner: RecruitmentBanner) {
     // Only the last pick counts: an older answer that comes back later is dropped.
     const sequence = ++picks.current;
-    // A 저장 that waited on an earlier pick waits no more.
+    // A 저장 that waited on an earlier pick waits no more, and its failure line goes (PR 607 review).
     setWaiting(false);
+    setSaveFailed(null);
     // The banner on show again, unmoved: what was typed stays (review minor 4).
     if (banner.id === page?.banner.id) {
       setPicking(false);
@@ -543,8 +551,18 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
             {saveFailed !== null && (
               <div ref={savePanel} tabIndex={-1} role="alert" className="error rr-error">
                 <p>
-                  <strong>기록을 저장하지 못했습니다.</strong> 잠시 뒤 다시 시도해 주세요.
-                  {httpText(saveFailed)}
+                  {saveFailed instanceof ApiError &&
+                  saveFailed.code &&
+                  MOVE_REFUSED[saveFailed.code] ? (
+                    <>
+                      <strong>기록을 옮기지 못했습니다.</strong> {MOVE_REFUSED[saveFailed.code]}
+                    </>
+                  ) : (
+                    <>
+                      <strong>기록을 저장하지 못했습니다.</strong> 잠시 뒤 다시 시도해 주세요.
+                      {httpText(saveFailed)}
+                    </>
+                  )}
                 </p>
               </div>
             )}
@@ -661,6 +679,12 @@ async function periodPickups(banner: RecruitmentBanner): Promise<number[]> {
     .filter((each) => each.id !== banner.id)
     .flatMap((each) => each.pickups.map((pickup) => pickup.id));
 }
+
+/** A move refused on 저장 (plan 4.4): what to do, by the problem's code; others keep the general line. */
+const MOVE_REFUSED: Partial<Record<string, string>> = {
+  bannerRecorded: '이 배너는 이미 기록했어요. 그 기록에서 고쳐 주세요.',
+  recordNotFound: '원래 기록이 지워졌어요. 새로 기록해 주세요.',
+};
 
 /** Plan 5.7 P5: a banner's 다른 티켓 + 무료 above its total, refused by the server. */
 const OVER_TOTAL = '다른 티켓과 무료는 모집 횟수보다 많을 수 없어요.';
@@ -1374,6 +1398,7 @@ function SettingsPart({
                       collectionUrl={student?.collectionUrl}
                       imageUrl={student?.imageUrl}
                       size="list"
+                      rim={KIND_TONES[tile.bannerType]}
                       sticker={
                         <>
                           {tile.isNew && <NewSticker />}

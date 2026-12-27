@@ -48,22 +48,8 @@
   }
 }
 
-/* The reason stays on one line, 12px after the button, or 4px under it when narrow. */
-.rr-exchange-add {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-}
-
-.rr-exchange-reason {
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-/* × 교환 지우기: 24px at the picture's lower right, a 44px press area around it. */
+/* × 교환 지우기: the editor's delete look (29.6 T1), 24px at the picture's lower right, a 44px press
+   area around it (78.1, 2026-12-28). */
 .rr-exchange-remove {
   position: absolute;
   top: 71px;
@@ -76,15 +62,16 @@
   height: 24px;
   margin: 0;
   padding: 0;
-  border: 1px solid var(--line-strong);
+  border: 1.5px solid var(--error-edge);
   border-radius: var(--radius-s);
   background: var(--paper);
-  color: var(--ink-muted);
-  font: inherit;
-  font-size: var(--size-sm);
-  line-height: 1;
+  box-shadow: 0 0 0 1.5px var(--paper);
+  color: var(--error);
   cursor: pointer;
-  transition: color 120ms;
+}
+
+.rr-exchange-remove > svg {
+  display: block;
 }
 
 .rr-exchange-remove::after {
@@ -94,8 +81,7 @@
 }
 
 .rr-exchange-remove:hover {
-  background: var(--fog);
-  color: var(--ink);
+  background: var(--error-panel);
 }
 
 .rr-exchange-remove:focus-visible {

@@ -220,7 +220,7 @@ class IconsApiTest : BaseDataDbTest() {
 
     /**
      * Design standard 55: the 미래시 pickup zone's "Pick Up!" tab and the "New" sticker, and 103: the
-     * 초회 mark, under ui/gacha/.
+     * 초회 mark, under ui/gacha/: from 2026-12-28 the 「초회!」 lettering (code first-word), not the clock.
      */
     @Test
     fun `the gacha pictures have their own slots, null until filled and under a takedown`() {
@@ -228,7 +228,7 @@ class IconsApiTest : BaseDataDbTest() {
             status { isOk() }
             jsonPath("$.gacha.pickup") { value("/images/ui/gacha/pickup-0123456789ab.png") }
             jsonPath("$.gacha.new") { value("/images/ui/gacha/new-0123456789ab.png") }
-            jsonPath("$.gacha.first") { value("/images/ui/gacha/first-0123456789ab.png") }
+            jsonPath("$.gacha.first") { value("/images/ui/gacha/first-word-0123456789ab.png") }
         }
 
         dsl.execute("update ui_icons set storage_key = null where kind = 'gacha' and code = 'new'")
