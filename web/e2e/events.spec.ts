@@ -235,16 +235,15 @@ for (const theme of THEMES) {
     await expect(main(page).getByRole('heading', { level: 1 })).toBeFocused();
     await expect(main(page).locator('h1 + *')).toHaveText('beta');
     // One h2 per block (90.8); name null: the currency h3s read 재화 1/2/3; "신규" nowhere, the rerun
-    // says 복각.
-    await expect(main(page).getByRole('heading', { level: 2 })).toHaveText([
-      '보너스 학생',
-      '스테이지',
-    ]);
-    await expect(main(page).getByRole('heading', { level: 3 })).toHaveText([
-      '재화 1',
-      '재화 2',
-      '재화 3',
-    ]);
+    // says 복각. 영상 comes from the web code's list, so it may be there.
+    await expect(
+      main(page)
+        .getByRole('heading', { level: 2 })
+        .filter({ hasNotText: /^영상$/ }),
+    ).toHaveText(['보너스 학생', '스테이지']);
+    await expect(
+      main(page).getByRole('region', { name: '보너스 학생' }).getByRole('heading', { level: 3 }),
+    ).toHaveText(['재화 1', '재화 2', '재화 3']);
     await expect(main(page)).not.toContainText('신규');
     await expect(main(page).locator('.ev-runs')).toContainText('복각');
     const first = main(page).getByRole('region', { name: '재화 1' });

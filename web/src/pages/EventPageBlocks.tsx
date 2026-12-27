@@ -30,6 +30,7 @@ import {
   type StageOpen,
   useStageDetail,
 } from './EventStageDetails';
+import { ChallengeGuides, type EventVideo } from './EventVideos';
 import { PickupPortraits } from './FuturePage';
 
 // The event page's blocks of direction.md 90.4, 90.8 and 90.9: the rate tags, the party, 픽업 학생
@@ -311,8 +312,8 @@ const shownPlace = (body: HTMLElement | null) =>
 /**
  * 스테이지 (90.8, 90.9): h2, with 원본 | 복각 at its right on an event whose rerun differs; then
  * h3 퀘스트 and h3 챌린지 with their counts as the picker. A 퀘스트 is a row; a 챌린지 a card with
- * an h4, its ★ time at the head end when it has one, and, until the guides are picked, the "none
- * yet" line. Each row is a press (`aria-pressed`) over its whole box; the chosen stage's details
+ * an h4, its ★ time at the head end when it has one, and its guide videos (or the "none yet"
+ * line). Each row is a press (`aria-pressed`) over its whole box; the chosen stage's details
  * stand beside the picker from 60rem of content and under the chosen row below that. Both places
  * are drawn and the stylesheet shows one, so they share the press state here. The h2 stays with
  * one line when the event has no stage data.
@@ -320,9 +321,11 @@ const shownPlace = (body: HTMLElement | null) =>
 export function EventStages({
   event,
   bonus,
+  eventVideo,
 }: {
   event: Pick<EventDetail, 'eventId' | 'stages' | 'rerunDiffers' | 'runs'>;
   bonus: StageBonus | null;
+  eventVideo: EventVideo;
 }) {
   const [run, setRun] = useState(() => stageStartRun(event, new Date()));
   const [chosen, setChosen] = useState<number | null>(null);
@@ -508,7 +511,11 @@ export function EventStages({
                           )}
                           <StageFacts stage={values} />
                         </div>
-                        <p className="ev-guides-none">아직 고른 공략 영상이 없어요.</p>
+                        <ChallengeGuides
+                          eventId={event.eventId}
+                          stage={stage}
+                          eventVideo={eventVideo}
+                        />
                         {stage.stageId === chosen && details('under')}
                       </li>
                     );
