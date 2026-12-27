@@ -40,6 +40,11 @@ data class RecruitmentBanner(
     val event: RecruitmentEvent?,
     /** One pickup student; two only for a launch-era tab. */
     val pickups: List<RecruitmentPickup>,
+    /**
+     * The banner's official pickup picture (spec 11.1, design standard 63.4), drawn on the record card
+     * when its event has no banner picture; null when missing or taken down.
+     */
+    val pickupPictureUrl: String?,
     /** The member has a record of it (the picker's "기록함"). */
     val recorded: Boolean,
 )

@@ -14,6 +14,7 @@ export function banner(over: Partial<RecruitmentBanner> = {}): RecruitmentBanner
     pickups: [{ id: 101, name: '학생가(수영복)' }],
     recorded: false,
     event: null,
+    pickupPictureUrl: null,
     ...over,
   };
 }

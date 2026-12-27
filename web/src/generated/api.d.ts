@@ -2548,6 +2548,7 @@ export interface components {
             id: number;
             /** Format: int64 */
             periodId: number;
+            pickupPictureUrl?: string | null;
             pickups: components["schemas"]["RecruitmentPickup"][];
             recorded: boolean;
             rerun: boolean;
