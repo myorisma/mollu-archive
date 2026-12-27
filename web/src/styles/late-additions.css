@@ -54,3 +54,33 @@
 .home-news-lines time {
   font-variant-numeric: tabular-nums;
 }
+
+/* The other data dates (direction.md 102): tabular figures. Here because their area files are at
+   or near their line cap (2.6). */
+.passkey-date,
+.home-note-maint,
+.home-note-group h5,
+.home-note-until,
+.ev-runs .ev-run,
+.ev-pickup-line,
+.sd-soon,
+.editor-state .saved,
+.editor-state .draft-note,
+.report-meta,
+.report-hidden,
+.report-quote time,
+.suspended-meta,
+.inquiry-item-head time {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The 예정 line's words (68.21, design 2026-12-27): when 「출시 예정 2027.01.14」 and what it means
+   do not fit on one line, the meaning goes whole to a second line under the Bold words; the clock
+   stays centred on the block. Here because student-detail.css is over its line cap (2.6). */
+.sd-soon-text {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  row-gap: 2px;
+  min-width: 0;
+}

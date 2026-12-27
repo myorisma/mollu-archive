@@ -1916,7 +1916,7 @@ describe('EditorPage with the automatic draft', () => {
 
     const dialog = screen.getByRole('dialog', { name: '편집기에서 나갈까요?' });
     expect(dialog.querySelector('.dialog-body')?.textContent).toMatch(
-      /^저장하지 않은 편집 내용이 있습니다\. 임시저장본\(.*14:05\)은 남아, 다음에 열면 이어서 편집할 수 있습니다\. 택틱 페이지에는 저장해야 보입니다\.$/,
+      /^저장하지 않은 편집 내용이 있습니다\. 임시저장본\(2026년 11월 28일 14:05\)은 남아, 다음에 열면 이어서 편집할 수 있습니다\. 택틱 페이지에는 저장해야 보입니다\.$/,
     );
     const buttons = within(dialog).getAllByRole('button');
     expect(buttons.map((each) => [each.textContent, each.className])).toEqual([

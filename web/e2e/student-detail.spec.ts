@@ -297,7 +297,7 @@ for (const width of [1920, 1440, 390, 320]) {
 
 for (const theme of ['light', 'dark'] as const) {
   for (const width of [390, 320]) {
-    test(`the 예정 line at ${width} in ${theme}, with and without a day, on one line`, async ({
+    test(`the 예정 line at ${width} in ${theme}, with and without a day, nothing cut`, async ({
       page,
     }, info) => {
       if (theme === 'dark') await applyDarkTheme(page);
@@ -312,8 +312,14 @@ for (const theme of ['light', 'dark'] as const) {
         await expect(line.locator('b')).toHaveText(words);
         // Not in the h1 any more.
         await expect(main(page).getByRole('heading', { level: 1 })).toHaveAccessibleName('가나');
+        // The meaning goes whole to a second line when it does not fit (design 2026-12-27,
+        // direction.md 102); it is never cut at these widths.
+        const meaning = line.locator('.sd-soon-text > span[title]');
+        await expect(meaning).toBeVisible();
+        expect(await meaning.evaluate((each) => each.scrollWidth <= each.clientWidth)).toBe(true);
         const box = await line.boundingBox();
-        expect(box?.height).toBeLessThan(44);
+        // At most two lines, the second the meaning (at 320 also without a day).
+        expect(box?.height).toBeLessThan(80);
         expect(await sideways(page)).toBe(0);
         expect(await seriousViolations(page)).toEqual([]);
         await shot(page, info, `soon-${theme}-${width}-${each.id}`);

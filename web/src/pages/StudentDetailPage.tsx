@@ -517,9 +517,11 @@ function SoonLine({ releasedOn }: { releasedOn: string | null | undefined }) {
         <circle cx="9" cy="9" r="7" />
         <path d="M9 5v4.5l3 1.5" />
       </svg>
-      <b>출시 예정{day && ` ${day}`}</b>
-      <span className="visually-hidden">, </span>
-      <span title="한국 서버에 아직 없는 학생">한국 서버에 아직 없는 학생</span>
+      <span className="sd-soon-text">
+        <b>출시 예정{day && ` ${day}`}</b>
+        <span className="visually-hidden">, </span>
+        <span title="한국 서버에 아직 없는 학생">한국 서버에 아직 없는 학생</span>
+      </span>
     </p>
   );
 }
