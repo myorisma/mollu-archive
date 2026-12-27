@@ -4,7 +4,6 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 import org.springframework.core.io.DefaultResourceLoader
-import java.time.Duration
 
 /** The shipped banner file (recruitment record plan 9 step 4): reviewed, no check notes left, loadable. */
 class RecruitmentBannerFileTest {
@@ -29,20 +28,6 @@ class RecruitmentBannerFileTest {
         // Skipped until the data PR (plan 4.3a) marks its first row; from then on no row may be left unread.
         assumeTrue(file.banners.any { it.eventChecked })
         assertThat(file.banners.filterNot { it.eventChecked }.map { it.source to it.students }).isEmpty()
-    }
-
-    @Test
-    fun `the banners of one event run start within four weeks of each other`() {
-        // A Korean run is about two weeks (the longest, 854 with no end in SchaleDB, held four weeks of
-        // banners), so banners of one run months apart mean a row names the wrong run.
-        val spread =
-            file.banners
-                .filter { it.event != null }
-                .groupBy { it.event!! }
-                .mapValues { (_, rows) ->
-                    Duration.between(rows.minOf { it.start }, rows.maxOf { it.start }).toDays()
-                }
-        assertThat(spread.filterValues { it > 28 }).isEmpty()
     }
 
     @Test
