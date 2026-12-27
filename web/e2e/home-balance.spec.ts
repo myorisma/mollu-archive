@@ -618,6 +618,24 @@ function measureLinks(page: Page) {
         .map((each) => each.textContent),
       heights: [...root.querySelectorAll('a')].map((a) => a.getBoundingClientRect().height),
       ruleWidth: getComputedStyle(root.querySelector('dd') as Element).borderLeftWidth,
+      // 74.5: a block per country, the gap between them and no line across.
+      blocks: [...root.querySelectorAll('dl > div')].map((block) => {
+        const own = getComputedStyle(block);
+        return {
+          filled: own.backgroundColor !== 'rgba(0, 0, 0, 0)',
+          border: own.borderTopWidth,
+        };
+      }),
+      blockGap: (() => {
+        const [first, second] = [...root.querySelectorAll('dl > div')].map((each) => box(each));
+        return first && second ? second.top - first.bottom : NaN;
+      })(),
+      // The links of the longest row (한국 블루 아카이브) stand on one line.
+      firstRowLines: new Set(
+        [...(owner?.querySelectorAll('a') ?? [])].map((a) =>
+          Math.round(a.getBoundingClientRect().top),
+        ),
+      ).size,
       marks,
       sideways: root.scrollWidth > root.clientWidth + 0.5,
       // Links that run past the panel's content box (a row too long for it and not wrapping).
@@ -676,7 +694,11 @@ for (const theme of THEMES) {
       expect(measured.wrapped).toEqual([]);
       expect(measured.heights).toHaveLength(8);
       expect(measured.heights.every((height) => height >= 44)).toBe(true);
-      expect(measured.ruleWidth).toBe('2px');
+      expect(measured.ruleWidth).toBe('0px');
+      expect(measured.blocks).toEqual(Array(2).fill({ filled: true, border: '0px' }));
+      expect(measured.blockGap).toBeCloseTo(8, 0);
+      // 74.5 asks for one line at 390. At 1280 the column is 3.5px short of the row: it wraps.
+      if (width === 390) expect(measured.firstRowLines).toBe(1);
       expect(measured.sideways).toBe(false);
       expect(measured.past).toEqual([]);
       expect(await pageSideways(page)).toBe(0);

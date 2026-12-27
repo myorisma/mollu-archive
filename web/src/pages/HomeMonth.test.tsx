@@ -539,7 +539,7 @@ describe('the home 공식 링크 by owner, with the official marks (direction.md
     }));
     expect(groups).toEqual([
       {
-        tag: 'plate-tag is-muted is-soft is-s is-plain',
+        tag: 'plate-tag is-info is-soft is-s is-plain',
         country: '한국',
         owners: ['블루 아카이브', '카페 메모리얼'],
       },

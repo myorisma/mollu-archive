@@ -1210,32 +1210,33 @@
   }
 }
 
-/* 공식 링크 (74.4): a table by country. Under 28rem of the panel's own width one column: the
-   country tag, then each owner's name over its links. From 28rem the country is a column of its
-   own and each owner a row of 7em (name) and its links. */
+/* 공식 링크 (74.4, 74.5): a table by country, a soft block each. Under 28rem of the panel's own
+   width one column: the country tag, then each owner's name over its links. From 28rem the
+   country is a column of its own and each owner a row of 7em (name) and its links. */
 .home-links {
   container-type: inline-size;
 }
 
 .home-links dl {
   display: grid;
+  row-gap: var(--space-2);
   margin: 0;
+}
+
+.home-links dl > div {
+  padding: 4px 12px;
+  border-radius: var(--radius-m);
+  background: var(--fog);
 }
 
 .home-links dt {
-  padding: 12px 0 6px;
+  padding: 10px 0 2px;
 }
 
-.home-links dl > div:first-child dt {
-  padding-top: 0;
-}
-
-/* The owners: a 2px --line rule on their left, a dotted --hair line between them. */
+/* The owners: a dotted --hair line between them. */
 .home-links dd {
   display: grid;
   margin: 0;
-  padding-left: 12px;
-  border-left: 2px solid var(--line);
 }
 
 .home-links-owner {
@@ -1317,7 +1318,7 @@
 }
 
 @container (inline-size >= 28rem) {
-  /* The country beside its owners; a 1px --hair line between the groups, across both columns. */
+  /* The country beside its owners, each block across both columns. */
   .home-links dl {
     grid-template-columns: auto minmax(0, 1fr);
   }
@@ -1328,13 +1329,8 @@
     grid-template-columns: subgrid;
   }
 
-  .home-links dl > div + div {
-    border-top: 1px solid var(--hair);
-  }
-
-  .home-links dt,
-  .home-links dl > div:first-child dt {
-    padding: 15px 12px 0 0;
+  .home-links dt {
+    padding: 12px 12px 0 0;
   }
 
   .home-links-owner {
@@ -1352,8 +1348,9 @@
     color: LinkText;
   }
 
-  .home-links dd {
-    border-left-color: CanvasText;
+  /* Forced colours drop the ground (74.5). */
+  .home-links dl > div {
+    border: 1px solid CanvasText;
   }
 }
 
