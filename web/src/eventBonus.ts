@@ -14,7 +14,7 @@ export type BonusRates = {
   party: readonly number[];
 };
 
-// Only default rewards for now: add 'first_clear' once the game fact F10 (spec 14 item 84) says so.
+// Only default rewards: a first clear reward is given as written, with no bonus (user, 2026-12-27).
 const BONUS_REWARD_TYPES: readonly StageReward['rewardType'][] = ['default'];
 
 /** A reward the bonus raises (spec 7, 3): a page currency item, a bonus type, one fixed amount. */

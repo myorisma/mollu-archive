@@ -2855,10 +2855,12 @@ export interface components {
             amountMin: number;
             /** Format: int32 */
             chanceBp?: number | null;
+            imageUrl?: string | null;
             /** Format: int32 */
             itemId: number;
             /** @enum {string} */
             kind: "item" | "equipment" | "currency" | "furniture" | "character" | "group";
+            name?: string | null;
         };
         RewardItemResponse: {
             /** Format: int32 */
@@ -3085,6 +3087,7 @@ export interface components {
             itemId: number;
             /** @enum {string} */
             kind: "item" | "equipment" | "currency" | "furniture" | "character" | "group";
+            name?: string | null;
         };
         StageRewardResponse: {
             /** Format: int32 */
@@ -3096,10 +3099,12 @@ export interface components {
             /** Format: int32 */
             chanceBp?: number | null;
             groupItems?: components["schemas"]["RewardGroupItemResponse"][] | null;
+            imageUrl?: string | null;
             /** Format: int32 */
             itemId: number;
             /** @enum {string} */
             kind: "item" | "equipment" | "currency" | "furniture" | "character" | "group";
+            name?: string | null;
             /** @enum {string} */
             rewardType: "default" | "first_clear" | "three_star";
         };

@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useId, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import {
   type EventCurrency,
   type EventStageDetail,
@@ -35,8 +35,8 @@ import { StageArmors } from './EventPageBlocks';
 import { TypeBadge } from './StudentDetailPage';
 
 // The details of one chosen stage (direction.md 90.9; spec 7 "Stage details"). The stage details
-// carry no names of rewards and enemies yet, nor reward pictures, so those tiles are the text
-// fallback of rules §13: a reward's kind word, and an enemy's place in the list where it has no picture.
+// carry no enemy names yet: an enemy tile without a picture shows its place in the list (rules §13).
+// A reward tile shows its picture, else its name's first letter, else its kind word.
 
 export type StageAnswer =
   | { stageId: number; status: 'loading' }
@@ -337,8 +337,8 @@ function RunDetails({
                   <RewardTags reward={reward} />
                 </button>
               ) : (
-                <span className="ev-reward" title={REWARD_KIND_LABELS[reward.kind]}>
-                  <span className="ev-tile">{REWARD_KIND_LABELS[reward.kind]}</span>
+                <span className="ev-reward" title={rewardTitle(reward)}>
+                  <RewardFace kind={reward.kind} name={reward.name} url={reward.imageUrl} />
                   <span className="ev-amount">{rewardAmount(reward)}</span>
                   <BonusPlus added={rates && bonusOn ? bonusAdded(reward, rates.rates) : 0} />
                   {reward.chanceBp != null && (
@@ -360,8 +360,8 @@ function RunDetails({
             <ul className="ev-tiles is-small">
               {openReward.groupItems.map((item, index) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: a group's items keep their order
-                <li key={index} className="ev-reward" title={REWARD_KIND_LABELS[item.kind]}>
-                  <span className="ev-tile">{REWARD_KIND_LABELS[item.kind]}</span>
+                <li key={index} className="ev-reward" title={rewardTitle(item)}>
+                  <RewardFace kind={item.kind} name={item.name} url={item.imageUrl} nameShown />
                   <span className="ev-amount">
                     {rewardAmount({ amount: item.amountMin, ...item })}
                   </span>
@@ -476,16 +476,53 @@ function BonusPlus({ added }: { added: number }) {
   );
 }
 
-/** An enemy's tile (90.9): its picture whole, or its place in the list when it has none or it fails. */
-function EnemyTile({ url, place }: { url: string | null | undefined; place: number }) {
-  const src = usePicture(url);
+/** A 56px tile (90.9): [src] whole, or [text] in the same box when there is none or it fails. */
+function Tile({ src, text }: { src: string | null; text: ReactNode }) {
   const picture = src
-    ? ({ '--enemy-icon': `url(${JSON.stringify(src)})` } as CSSProperties)
+    ? ({ '--tile-picture': `url(${JSON.stringify(src)})` } as CSSProperties)
     : undefined;
   return (
     <span className={src ? 'ev-tile has-picture' : 'ev-tile'} style={picture} aria-hidden="true">
-      {src ? null : place}
+      {src ? null : text}
     </span>
+  );
+}
+
+/** An enemy's tile (90.9): its picture, or its place in the list when it has none or it fails. */
+function EnemyTile({ url, place }: { url: string | null | undefined; place: number }) {
+  return <Tile src={usePicture(url)} text={place} />;
+}
+
+/** A reward's name, else its kind word (90.9). */
+function rewardTitle(reward: { kind: StageReward['kind']; name?: string | null }) {
+  return reward.name ?? REWARD_KIND_LABELS[reward.kind];
+}
+
+/**
+ * A reward's tile (90.9): its picture, else its name's first letter, else its kind word. The name
+ * (or the kind word under a picture) is read as hidden text, or shown on one line with [nameShown].
+ */
+function RewardFace({
+  kind,
+  name,
+  url,
+  nameShown = false,
+}: {
+  kind: StageReward['kind'];
+  name: string | null | undefined;
+  url: string | null | undefined;
+  nameShown?: boolean;
+}) {
+  const src = usePicture(url);
+  const word = REWARD_KIND_LABELS[kind];
+  if (!src && !name) return <span className="ev-tile">{word}</span>;
+  return (
+    <>
+      <Tile src={src} text={name ? Array.from(name)[0] : word} />
+      <span className={name && nameShown ? 'ev-reward-name' : 'visually-hidden'}>
+        {name ?? word}
+      </span>
+    </>
   );
 }
 
@@ -507,7 +544,7 @@ function RewardTags({ reward }: { reward: StageReward }) {
   return null;
 }
 
-/** 입장 비용 (90.9): AP (currency 5, spec 7) by its word, another cost by its kind; none 「—」. */
+/** 입장 비용 (90.9): AP (currency 5, spec 7) by its word, another cost by its name or kind; none 「—」. */
 function entryCost(cost: StageRun['entryCost']) {
   if (!cost)
     return (
@@ -518,7 +555,7 @@ function entryCost(cost: StageRun['entryCost']) {
     );
   const amount = STAT.format(cost.amount);
   if (cost.kind === 'currency' && cost.itemId === 5) return `AP ${amount}`;
-  return `${REWARD_KIND_LABELS[cost.kind]} ${amount}개`;
+  return `${cost.name ?? REWARD_KIND_LABELS[cost.kind]} ${amount}개`;
 }
 
 /** A random reward's own amount when it is not 1, and its chance when known, at its panel's top. */

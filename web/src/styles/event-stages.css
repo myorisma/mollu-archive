@@ -215,8 +215,8 @@
   font-size: var(--size-xs);
 }
 
-/* Reward and enemy tiles (90.9): a reward tile is its text fallback, its kind word, and an enemy
-   tile its picture or else its place in the list (rules §13). */
+/* Reward and enemy tiles (90.9): a picture, or the text fallback of rules §13 in the same box: a
+   reward's first letter of its name or its kind word, an enemy's place in the list. */
 .ev-tiles {
   display: flex;
   flex-wrap: wrap;
@@ -269,15 +269,24 @@
   white-space: nowrap;
 }
 
-/* An enemy's picture, whole in its tile on --fog (90.9); the tile keeps its size, so rows never move. */
+/* A picture, whole in its tile on --fog (90.9); the tile keeps its size, so rows never move. */
 .ev-tile.has-picture {
   background:
-    var(--enemy-icon) center / contain no-repeat padding-box,
+    var(--tile-picture) center / contain no-repeat padding-box,
     var(--fog);
 }
 
+/* A group's item: a 44px tile, and its name on one line under it, as wide as an enemy's (AI pick). */
 .ev-tiles.is-small .ev-reward {
-  width: 44px;
+  width: 72px;
+}
+
+.ev-reward-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--size-2xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ev-tiles.is-small .ev-tile {

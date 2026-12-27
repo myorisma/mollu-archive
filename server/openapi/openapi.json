@@ -9000,6 +9000,9 @@
             "type" : [ "integer", "null" ],
             "format" : "int32"
           },
+          "imageUrl" : {
+            "type" : [ "string", "null" ]
+          },
           "itemId" : {
             "type" : "integer",
             "format" : "int32"
@@ -9007,6 +9010,9 @@
           "kind" : {
             "type" : "string",
             "enum" : [ "item", "equipment", "currency", "furniture", "character", "group" ]
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
           }
         },
         "required" : [ "amountMax", "amountMin", "itemId", "kind" ]
@@ -9670,6 +9676,9 @@
           "kind" : {
             "type" : "string",
             "enum" : [ "item", "equipment", "currency", "furniture", "character", "group" ]
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
           }
         },
         "required" : [ "amount", "itemId", "kind" ]
@@ -9699,6 +9708,9 @@
               "$ref" : "#/components/schemas/RewardGroupItemResponse"
             }
           },
+          "imageUrl" : {
+            "type" : [ "string", "null" ]
+          },
           "itemId" : {
             "type" : "integer",
             "format" : "int32"
@@ -9706,6 +9718,9 @@
           "kind" : {
             "type" : "string",
             "enum" : [ "item", "equipment", "currency", "furniture", "character", "group" ]
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
           },
           "rewardType" : {
             "type" : "string",
