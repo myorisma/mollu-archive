@@ -1175,6 +1175,65 @@ test('a card under a head with no event banner shows its pickup picture; a 404 l
   }
 });
 
+test('the longest real names stay whole beside the pickup picture at every list width from 480 to 530 (63.4)', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  const names = ['세리나(크리스마스)', '하나에(크리스마스)', '스미레(아르바이트)'];
+  await serve(page, {
+    records: names.map((name, index) =>
+      record(banner(70 + index, name, { event: null, pickupPictureUrl: PICK_169 })),
+    ),
+  });
+  await page.route('**/e2e-made-up/pickup-*.svg', (route) =>
+    route.fulfill({ contentType: 'image/svg+xml', body: pickSvg(1280, 720) }),
+  );
+  await page.setViewportSize({ width: 1280, height: 1200 });
+  await page.goto('/me/recruitment');
+  await expect(page.locator('.rr-card.has-pickpic')).toHaveCount(names.length);
+  // Every width in one evaluate: reading the layout lays the page out again (WebKit is slow per call).
+  const widths = await page.evaluate(() => {
+    const style = document.head.appendChild(document.createElement('style'));
+    return Array.from({ length: 51 }, (_, index) => {
+      const width = 480 + index;
+      style.textContent = `.page > .rr-page { box-sizing: content-box !important; width: ${width}px !important; padding-inline: 0 !important; }`;
+      return {
+        width,
+        list: Number.parseFloat(
+          getComputedStyle(document.querySelector('.rr-page') as Element).width,
+        ),
+        cards: [...document.querySelectorAll<HTMLElement>('.rr-card.has-pickpic')].map((card) => {
+          const name = card.querySelector('.rr-name') as HTMLElement;
+          const slot = (card.querySelector('.rr-pickpic') as HTMLElement).getBoundingClientRect();
+          const portrait = (card.querySelector('.rr-left') as HTMLElement).getBoundingClientRect();
+          const text = (card.querySelector('.rr-card-text') as HTMLElement).getBoundingClientRect();
+          return {
+            name: name.textContent,
+            cut: name.scrollWidth - name.clientWidth,
+            // The portrait fills its column: the whole column gap stays between it and the text.
+            gap: Math.round(
+              text.left - portrait.right - Number.parseFloat(getComputedStyle(card).columnGap),
+            ),
+            size: `${Math.round(slot.width)}x${Math.round(slot.height)}`,
+          };
+        }),
+      };
+    });
+  });
+  for (const { width, ...seen } of widths) {
+    expect(seen.list, 'the list is as wide as asked').toBe(width);
+    for (const card of seen.cards) {
+      expect.soft(card.cut, `${card.name} whole at ${width}`).toBeLessThanOrEqual(0);
+      expect.soft(card.gap, `${card.name} portrait in its column at ${width}`).toBe(0);
+      // The 160 × 90 picture from a 32rem list; 120 × 68 under it.
+      expect
+        .soft(card.size, `${card.name} picture at ${width}`)
+        .toBe(width >= 512 ? '160x90' : '120x68');
+    }
+  }
+});
+
 test('a pickup picture far below the screen is not asked for until its card comes near (63.4)', async ({
   page,
 }) => {

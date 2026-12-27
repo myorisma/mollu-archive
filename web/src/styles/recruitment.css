@@ -618,8 +618,10 @@
 
 /* The banner's pickup picture (63.4) right of the text, its top level with the portrait's: whole in a
    16:9 slot that never changes size, a 2:1 picture with --fog above and below. */
-.rr-card.has-pickpic {
-  grid-template-columns: 5rem minmax(0, 1fr) 160px;
+@container rr (inline-size >= 32rem) {
+  .rr-card.has-pickpic {
+    grid-template-columns: 5rem minmax(0, 1fr) 160px;
+  }
 }
 
 .rr-pickpic {
@@ -636,12 +638,9 @@
   background: var(--fog);
 }
 
-/* Narrow: under the text in its column. */
-@container rr (inline-size < 30rem) {
-  .rr-card.has-pickpic {
-    grid-template-columns: 4.5rem minmax(0, 1fr);
-  }
-
+/* Narrow: under the text in its column, the card's own two columns. 32rem, not 30rem: from 30rem the
+   160px slot cut the longest real names (세리나(크리스마스)) by up to 3px. */
+@container rr (inline-size < 32rem) {
   .rr-pickpic {
     grid-column: 2;
     grid-row: 2;
