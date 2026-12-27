@@ -1121,6 +1121,43 @@ describe('the stage details (90.9)', () => {
     }
   });
 
+  it('shows a student reward by its face icon and name, else its kind word 학생', async () => {
+    serveStages({}, () =>
+      Response.json({
+        stageId: 101,
+        runs: [
+          run('first', {
+            rewards: [
+              {
+                kind: 'character',
+                itemId: 99101,
+                amount: 1,
+                rewardType: 'first_clear',
+                name: '가짜학생',
+                imageUrl: '/images/students/icon/99101-000000000000.webp',
+              },
+              { kind: 'character', itemId: 99199, amount: 1, rewardType: 'default', name: null },
+            ],
+          }),
+        ],
+      }),
+    );
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '스테이지' });
+    fireEvent.click(within(region).getByRole('button', { name: '가짜 퀘스트 하나' }));
+    const details = under(region);
+    await within(details).findByText('모든 적 격파');
+    const rewards = [...details.querySelectorAll('.ev-tiles:not(.is-enemies) .ev-reward')];
+    const tiles = rewards.map((reward) => reward.querySelector('.ev-tile') as HTMLElement);
+    expect(rewards.map((reward) => reward.getAttribute('title'))).toEqual(['가짜학생', '학생']);
+    expect(tiles[0].classList.contains('has-picture')).toBe(true);
+    expect(tiles[0].getAttribute('style')).toContain(
+      '/images/students/icon/99101-000000000000.webp',
+    );
+    expect(rewards[0].querySelector('.visually-hidden')?.textContent).toBe('가짜학생');
+    expect(tiles[1].textContent).toBe('학생');
+  });
+
   it('leaves out the ★ part of a map stage but keeps its 도전과제; unknown stats read 없음', async () => {
     serveStages({}, () =>
       Response.json({
