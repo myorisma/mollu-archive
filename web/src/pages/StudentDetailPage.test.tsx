@@ -226,6 +226,65 @@ describe('header (68.6, 68.21)', () => {
   });
 });
 
+describe('지형 적성 faces (68.17)', () => {
+  // Each picture is first loaded as an Image (usePicture); a test fails one as a 404 would.
+  const images: { src: string; onerror: (() => void) | null }[] = [];
+  class FakeImage {
+    onerror: (() => void) | null = null;
+    crossOrigin: string | null = null;
+    src = '';
+    constructor() {
+      images.push(this);
+    }
+  }
+
+  it('draws the face from GET /icons with a plain letter; without one, the letter by grade', async () => {
+    serve({
+      'GET /api/v1/icons': () =>
+        Response.json({
+          terrain: { street: null, outdoor: null, indoor: null },
+          type: { attack: null, defense: null },
+          role: { striker: null, special: null },
+          spec: { star: null, weaponStar: null },
+          startSkill: { button: null, frameHand: null, frameNext: null },
+          tacticRole: { dealer: null, tanker: null, healer: null, supporter: null, vehicle: null },
+          card: { roleTab: null, assist: null, digits: null, ground: null },
+          common: { undo: null },
+          block: { manualControl: null },
+          button: { subPattern: null },
+          comingSoon: {},
+          gacha: {},
+          school: {},
+          giftGrade: {},
+          terrainAptitude: { a: '/assets/apt-a.png', s: null, d: '/assets/apt-d.png' },
+        }),
+    });
+    vi.stubGlobal('Image', FakeImage);
+    await open('/students/101');
+    const terrain = screen.getByRole('list', { name: '지형 적성' });
+    const [street, outdoor, indoor] = within(terrain).getAllByRole('listitem');
+    // The face is decoration (alt ""): the letter still says the grade.
+    expect(within(terrain).getAllByRole('listitem').map(spoken)).toEqual([
+      '시가지 A',
+      '야외 S',
+      '실내 D',
+    ]);
+    const face = street.querySelector('.sd-terrain-face') as HTMLElement;
+    expect(face.style.getPropertyValue('--terrain-face')).toBe('url("/assets/apt-a.png")');
+    expect(face.getAttribute('aria-hidden')).toBe('true');
+    expect(street.querySelector('.sd-grade')?.className).toBe('sd-grade');
+    expect(outdoor.querySelector('.sd-terrain-face')).toBeNull();
+    expect(outdoor.querySelector('.sd-grade')?.className).toBe('sd-grade is-s');
+    // A face that fails to load leaves the letter by grade.
+    expect(indoor.querySelector('.sd-terrain-face')).not.toBeNull();
+    act(() => {
+      for (const image of images) if (image.src === '/assets/apt-d.png') image.onerror?.();
+    });
+    expect(indoor.querySelector('.sd-terrain-face')).toBeNull();
+    expect(indoor.querySelector('.sd-grade')?.className).toBe('sd-grade is-d');
+  });
+});
+
 describe('tabs (68.6)', () => {
   it('lists the four tabs, 능력치 first, and keeps the chosen one in the address with replace', async () => {
     serve();

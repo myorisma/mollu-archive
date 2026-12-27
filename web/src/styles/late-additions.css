@@ -85,3 +85,47 @@
   row-gap: 2px;
   min-width: 0;
 }
+
+/* The 지형 적성 face (68.17), here because student-detail.css is at its line cap: 30px at every
+   width, never larger than the terrain icon, the picture drawn as a background. */
+.sd-terrain-face {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  background: var(--terrain-face) center / contain no-repeat;
+}
+
+/* The row is too narrow for icon, face and letter on one line (68.17, design pick): a tile needs
+   8 + 36 + 4 + 30 + 4 + SS 30.66 + 8 = 120.66px where the icon is 36px (from a 40rem window), so a
+   row of three and two 6px gaps 374px, and 114.66px (356px) with the 30px icon below 40rem; the
+   stack starts at 23.5rem and 22.5rem, a little room over that. Then, when any face shows, every
+   tile stacks alike: the icon and face, the letter centred under them, the word. With no face the
+   row stays icon and letter on one line. */
+.sd-terrain {
+  container: sd-terrain / inline-size;
+}
+
+/* In the three parts the identity column takes its width from its content, the row's own width
+   included (about 328px without faces); a size container would give the row none and squeeze the
+   column. There the row is no container: its width follows its tiles. */
+.sd.is-wide .sd-terrain {
+  container-type: normal;
+}
+
+@media (width >= 40rem) {
+  @container sd-terrain (width < 23.5rem) {
+    .sd-terrain:has(.sd-terrain-face) .sd-terrain-tile > .sd-grade {
+      flex-basis: 100%;
+      text-align: center;
+    }
+  }
+}
+
+@media (width < 40rem) {
+  @container sd-terrain (width < 22.5rem) {
+    .sd-terrain:has(.sd-terrain-face) .sd-terrain-tile > .sd-grade {
+      flex-basis: 100%;
+      text-align: center;
+    }
+  }
+}

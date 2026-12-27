@@ -60,6 +60,13 @@ object AssetPrefixes {
     const val UI_GIFT_GRADE = "ui/gift-grade/"
 
     /**
+     * The six terrain aptitude faces of the student detail's 지형 적성 (design standard 68.17, spec 11.1):
+     * PNG, uploaded and filled as the UI sprites ([ClassImageUpload] with the terrain-aptitude kind);
+     * the server role may only read and list it.
+     */
+    const val UI_TERRAIN_APTITUDE = "ui/icons/terrain-aptitude/"
+
+    /**
      * The 모집 기록 form's 스택 help pictures (spec 11.1 "Exception: the 스택 help picture", design
      * standard 94.2): four PNGs at fixed keys, with no row; `GET /icons` names them and the screen
      * draws its own gauge when one is missing or the prefix is taken down. The server only reads it.
@@ -239,6 +246,7 @@ object AssetPrefixes {
             UI_COMING_SOON to setOf("video/mp4"),
             UI_GACHA to setOf("image/png"),
             UI_GIFT_GRADE to setOf("image/png"),
+            UI_TERRAIN_APTITUDE to setOf("image/png"),
             UI_STACK_HELP to setOf("image/png"),
             // The X logo for the dark theme is the owner's SVG (spec 11.1); served only through <img>,
             // with the CDN's CSP that runs nothing, and checked by the upload (SvgCheck).

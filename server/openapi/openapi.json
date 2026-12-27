@@ -7200,11 +7200,14 @@
           "terrain" : {
             "$ref" : "#/components/schemas/TerrainIcons"
           },
+          "terrainAptitude" : {
+            "$ref" : "#/components/schemas/TerrainAptitudeIcons"
+          },
           "type" : {
             "$ref" : "#/components/schemas/TypeIcons"
           }
         },
-        "required" : [ "block", "button", "card", "comingSoon", "common", "gacha", "giftGrade", "role", "school", "spec", "stackHelp", "startSkill", "tacticRole", "terrain", "type" ]
+        "required" : [ "block", "button", "card", "comingSoon", "common", "gacha", "giftGrade", "role", "school", "spec", "stackHelp", "startSkill", "tacticRole", "terrain", "terrainAptitude", "type" ]
       },
       "IdentityResponse" : {
         "type" : "object",
@@ -11179,6 +11182,29 @@
         }, {
           "$ref" : "#/components/schemas/StudentTarget"
         } ]
+      },
+      "TerrainAptitudeIcons" : {
+        "type" : "object",
+        "properties" : {
+          "a" : {
+            "type" : [ "string", "null" ]
+          },
+          "b" : {
+            "type" : [ "string", "null" ]
+          },
+          "c" : {
+            "type" : [ "string", "null" ]
+          },
+          "d" : {
+            "type" : [ "string", "null" ]
+          },
+          "s" : {
+            "type" : [ "string", "null" ]
+          },
+          "ss" : {
+            "type" : [ "string", "null" ]
+          }
+        }
       },
       "TerrainAptitudes" : {
         "type" : "object",

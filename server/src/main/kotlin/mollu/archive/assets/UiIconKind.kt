@@ -56,6 +56,12 @@ enum class UiIconKind(
     GIFT_GRADE("gift-grade", AssetPrefixes.UI_GIFT_GRADE, listOf("best", "love", "like")),
 
     /**
+     * The six terrain aptitude faces, D to SS, of the student detail's 지형 적성 (design standard 68.17),
+     * uploaded like the sprites and filled by `fill-ui-sprites`.
+     */
+    TERRAIN_APTITUDE("terrain-aptitude", AssetPrefixes.UI_TERRAIN_APTITUDE, listOf("d", "c", "b", "a", "s", "ss")),
+
+    /**
      * The official X marks (black and white) and the YouTube icon of the home's 공식 링크 (spec 11.1,
      * design standard 74), uploaded like the sprites and filled by `fill-ui-sprites`.
      */
@@ -190,6 +196,38 @@ enum class SpriteImage(
         "like",
         "c2efda16adb2e7a286a9af540a339cb64ad2e6857e7cf5928e6f302f5f570af7",
         AssetPrefixes.UI_GIFT_GRADE,
+    ),
+
+    /** The terrain aptitude faces (76 × 76, spec 11.1), D to SS, `terrainAptitude.*`. */
+    TERRAIN_APTITUDE_D(
+        "d",
+        "51e24a948482251abd98844b183015a4787317de362cffa1d45fb5cf9f37ebaa",
+        AssetPrefixes.UI_TERRAIN_APTITUDE,
+    ),
+    TERRAIN_APTITUDE_C(
+        "c",
+        "d3c1af4767148b637588c2ae86d33ab818b13f5f6eaec68d3211c4f66f73418b",
+        AssetPrefixes.UI_TERRAIN_APTITUDE,
+    ),
+    TERRAIN_APTITUDE_B(
+        "b",
+        "b7ef279a3c82eb9fb744a6e165566cbbabe4bcdd3c373d122dd1b2f23784c771",
+        AssetPrefixes.UI_TERRAIN_APTITUDE,
+    ),
+    TERRAIN_APTITUDE_A(
+        "a",
+        "db860fca8f6e3371b915a09f940c729330501c06eb2d202270e68b410649cd0f",
+        AssetPrefixes.UI_TERRAIN_APTITUDE,
+    ),
+    TERRAIN_APTITUDE_S(
+        "s",
+        "134cfeaa86e4407a06536fefbab69517d1c4994e1f5b1529230fe4bfc8ab6fe4",
+        AssetPrefixes.UI_TERRAIN_APTITUDE,
+    ),
+    TERRAIN_APTITUDE_SS(
+        "ss",
+        "457fab9b6bc37c215a24d71c05ec42cc1b791217881c501fb59999ede82dcc33",
+        AssetPrefixes.UI_TERRAIN_APTITUDE,
     ),
 
     /**

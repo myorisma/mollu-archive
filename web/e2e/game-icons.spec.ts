@@ -40,6 +40,7 @@ test('the icons api names every picture, and a picture is served as png', async 
     // The run's students have no school yet, and no emblem row is filled.
     school: {},
     giftGrade: { best: null, love: null, like: null },
+    terrainAptitude: { d: null, c: null, b: null, a: null, s: null, ss: null },
     // The 스택 help picture has four fixed keys and no row (spec 11.1), so it always has an address.
     stackHelp: {
       normal: '/images/ui/stack-help/normal.png',

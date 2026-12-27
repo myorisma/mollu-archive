@@ -431,6 +431,7 @@ for (const width of [1920, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/students/96001');
     await expect(main(page).getByRole('list', { name: '지형 적성' })).toBeVisible();
+    await expect(main(page).locator('.sd-terrain-tile .terrain-icon')).toHaveCount(3);
     const offsets = await main(page)
       .locator('.sd-terrain-tile')
       .evaluateAll((tiles) =>
@@ -445,6 +446,15 @@ for (const width of [1920, 390, 320]) {
             under:
               word.top >=
               (tile.querySelector('.sd-grade') as Element).getBoundingClientRect().bottom - 1,
+            // With no face the letter stays beside the icon (68.17): the stack is for faces only.
+            beside: (() => {
+              const icon = (tile.querySelector('.terrain-icon') as Element).getBoundingClientRect();
+              const letter = (tile.querySelector('.sd-grade') as Element).getBoundingClientRect();
+              return (
+                letter.left >= icon.right - 0.5 &&
+                Math.abs(letter.top + letter.height / 2 - (icon.top + icon.height / 2)) <= 4
+              );
+            })(),
           };
         }),
       );
@@ -452,12 +462,78 @@ for (const width of [1920, 390, 320]) {
     for (const each of offsets) {
       expect(each.word).toBeLessThanOrEqual(1);
       expect(each.under).toBe(true);
+      expect(each.beside).toBe(true);
     }
     // The letter-only fallback, coloured by grade (S, A and D differ).
     const colours = await main(page)
       .locator('.sd-grade')
       .evaluateAll((all) => all.map((e) => getComputedStyle(e).color));
     expect(new Set(colours).size).toBe(3);
+    // In the three parts the row keeps the width its tiles need (about 328px), as before the faces.
+    const row = await main(page)
+      .getByRole('list', { name: '지형 적성' })
+      .evaluate((e) => e.getBoundingClientRect().width);
+    console.log(`terrain row without faces at ${width}: ${row}px`);
+    if (width === 1920) expect(row).toBeGreaterThanOrEqual(320);
+  });
+}
+
+const APT_FACE =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="76" height="76"><circle cx="38" cy="38" r="36"/></svg>';
+
+// The row stacks under what icon, face, SS and padding need on one line, with a little room:
+// 376px (23.5rem) where the icon is 36px (windows from 40rem), 360px (22.5rem) below.
+for (const width of [1920, 1440, 1280, 750, 740, 390, 360, 320]) {
+  test(`the terrain aptitude faces (SS, S, D) at ${width}: one row when it fits, else stacked`, async ({
+    page,
+  }) => {
+    await serve(page);
+    const ss = { ...FORM_1, terrain: { street: 'ss', outdoor: 's', indoor: 'd' } };
+    await page.route('**/api/v1/students/96001', (route) => route.fulfill({ json: ss }));
+    await page.route('**/assets/e2e-made-up/apt.svg', (route) =>
+      route.fulfill({ contentType: 'image/svg+xml', body: APT_FACE }),
+    );
+    await page.route('**/api/v1/icons', async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      const url = '/assets/e2e-made-up/apt.svg';
+      body.terrainAptitude = { d: url, c: url, b: url, a: url, s: url, ss: url };
+      await route.fulfill({ response, json: body });
+    });
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/students/96001');
+    await expect(main(page).locator('.sd-terrain-face')).toHaveCount(3);
+    const tiles = await main(page)
+      .locator('.sd-terrain-tile')
+      .evaluateAll((all) =>
+        all.map((tile) => {
+          const box = tile.getBoundingClientRect();
+          const part = (selector: string) =>
+            (tile.querySelector(selector) as Element).getBoundingClientRect();
+          const [icon, face, letter] = [
+            part('.terrain-icon'),
+            part('.sd-terrain-face'),
+            part('.sd-grade'),
+          ];
+          const middle = (r: DOMRect) => r.top + r.height / 2;
+          return {
+            row: (tile.parentElement as Element).getBoundingClientRect().width,
+            height: Math.round(box.height),
+            inside: letter.left >= box.left - 0.5 && letter.right <= box.right + 0.5,
+            iconAndFace: Math.abs(middle(icon) - middle(face)) <= 2,
+            letterBelow: letter.top >= Math.max(icon.bottom, face.bottom) - 1,
+            letterInRow: Math.abs(middle(letter) - middle(face)) <= 4,
+          };
+        }),
+      );
+    console.log(`terrain row at ${width}: ${tiles[0].row}px`);
+    expect(new Set(tiles.map((t) => t.height)).size).toBe(1);
+    const stacked = tiles[0].row < (width >= 640 ? 376 : 360);
+    for (const each of tiles) {
+      expect(each.inside).toBe(true);
+      expect(each.iconAndFace).toBe(true);
+      expect(stacked ? each.letterBelow : each.letterInRow).toBe(true);
+    }
   });
 }
 
