@@ -24,6 +24,7 @@ import {
   useMediaQuery,
   usePanelNarrow,
 } from '../navRail';
+import { NEWS_PATH } from '../news';
 import { type FrameNavGroup, frameNavFor, navRootProps } from '../siteFrameNav';
 import { isCurrentItem, LOGIN_ICON } from '../siteNav';
 import { DisplayNameResetNotice } from './DisplayNameResetNotice';
@@ -229,6 +230,8 @@ const PANEL = 'M3 4h14v12H3z M8 4v12';
 const PERSON = 'M10 9.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M4 17c.8-3 3.2-4.5 6-4.5s5.2 1.5 6 4.5';
 /** A speech bubble: 제안/문의 (66.1). */
 const SPEECH = 'M3.5 4.5h13v9h-7l-3.5 3v-3h-2.5z';
+/** A megaphone: 소식 (design sheet 51). */
+const MEGAPHONE = 'M3.5 8v4h2.5l6 3.5v-11L6 8z M14.5 7.5c1 .7 1.5 1.6 1.5 2.5s-.5 1.8-1.5 2.5';
 
 /** The open flyout of the rail: a group's or the account's (31.2 "Flyout behaviour"). */
 type Flyout = {
@@ -459,7 +462,7 @@ function FrameNav({
     );
   };
   // The four tiles, then the named groups in the list, the one part of the sidebar that scrolls
-  // (31.1 "Only the menu list scrolls"), then 제안/문의 under it, outside every group (66.1).
+  // (31.1 "Only the menu list scrolls"), then 소식 and 제안/문의 under it, outside every group (66.1).
   const named = groups.filter((each) => each.label !== undefined);
   return (
     <nav className={`frame-nav ${className}`} aria-label="사이트">
@@ -477,8 +480,9 @@ function FrameNav({
 }
 
 /**
- * 제안/문의 (66.1): a quiet 36px item under the menu list, for guests too. It takes the page it is
- * pressed on to the form as "보낸 곳" (66.2), but not from the form itself.
+ * 소식 and 제안/문의 (design sheet 51, 66.1): items under the menu list, for guests too.
+ * 제안/문의 takes the page it is pressed on to the form as "보낸 곳" (66.2), but not from the form
+ * itself.
  */
 function InquiryItem({ path, onNavigate }: { path: string; onNavigate?: () => void }) {
   const { search } = useLocation();
@@ -486,6 +490,15 @@ function InquiryItem({ path, onNavigate }: { path: string; onNavigate?: () => vo
   const state: InquiryArrival = current ? {} : { from: `${path}${search}` };
   return (
     <div className="frame-inquiry">
+      <Link
+        className="frame-inquiry-link"
+        to={NEWS_PATH}
+        aria-current={path === NEWS_PATH ? 'page' : undefined}
+        onClick={onNavigate}
+      >
+        <NavIcon d={MEGAPHONE} className="frame-nav-icon frame-inquiry-icon" />
+        <span className="frame-word">소식</span>
+      </Link>
       <Link
         className="frame-inquiry-link"
         to={INQUIRY_PATH}

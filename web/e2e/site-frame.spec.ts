@@ -583,7 +583,7 @@ test('a group folds and opens by its head, by pointer and keyboard, and the devi
   const storyItem = sideOf(page).getByRole('link', { name: '메인 스토리' });
 
   // All open on the first visit.
-  for (const name of ['총·대결전', '스토리']) {
+  for (const name of ['전투', '스토리']) {
     await expect(headOf(page, name)).toHaveAttribute('aria-expanded', 'true');
   }
   await expect(storyItem).toBeVisible();
@@ -614,7 +614,7 @@ test("the current page's group is always open, its head inert, the stored fold k
 }) => {
   await page.setViewportSize({ width: WIDTH, height: HEIGHT });
   await page.goto('/future');
-  const raids = headOf(page, '총·대결전');
+  const raids = headOf(page, '전투');
   await raids.click();
   await expect(raids).toHaveAttribute('aria-expanded', 'false');
 
@@ -719,7 +719,7 @@ test("a group's icon opens its flyout, closed by Esc, a press outside, or leavin
   await page.goto('/future');
   await page.evaluate((key) => localStorage.setItem(key, 'collapsed'), RAIL_KEY);
   await page.reload();
-  const raids = headOf(page, '총·대결전');
+  const raids = headOf(page, '전투');
   const tactics = sideOf(page).getByRole('link', { name: '택틱' });
   await expect(tactics).toBeHidden();
 
@@ -1445,9 +1445,9 @@ test('in forced colors every shown rail name label is outlined', async ({ page }
   const named = sideOf(page)
     .locator(':is(a, button):has(> :is(.frame-word, .rail-tip, .theme-toggle-label))')
     .filter({ visible: true });
-  // A guest's: the four tiles, the two group icons, 제안/문의 and the foot's three (로그인 too).
-  await expect(named).toHaveCount(10);
-  for (let index = 0; index < 10; index++) {
+  // A guest's: the four tiles, the two group icons, 소식, 제안/문의 and the foot's three (로그인 too).
+  await expect(named).toHaveCount(11);
+  for (let index = 0; index < 11; index++) {
     const icon = named.nth(index);
     await icon.hover();
     const label = icon.locator('> :is(.frame-word, .rail-tip, .theme-toggle-label)');
@@ -1496,9 +1496,9 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(link.locator('.site-logo-night')).toBeHidden();
     };
 
-    // Open: 4 tiles, 2 group icons and their 2 chevrons, 제안/문의, the mode and collapse buttons.
+    // Open: 4 tiles, 2 group icons and their 2 chevrons, 소식, 제안/문의, the mode and collapse buttons.
     await logo(sideOf(page).locator('.site-name'));
-    await paint(sideOf(page), 11);
+    await paint(sideOf(page), 12);
     // The login popup's logo, on the popup's head.
     await footOf(page).getByRole('button', { name: '로그인' }).click();
     const popup = page.getByRole('dialog').locator('.dialog-head-logo');
@@ -1513,7 +1513,7 @@ for (const scheme of ['light', 'dark'] as const) {
     // The rail: no chevrons, 로그인 an icon, and the favicon mark for the logo.
     await sideOf(page).getByRole('button', { name: '사이드 메뉴 접기' }).click();
     await expect(sideOf(page)).toHaveAttribute('data-collapsed');
-    await paint(sideOf(page), 10);
+    await paint(sideOf(page), 11);
     await expect(sideOf(page).locator('.frame-mark-light')).toBeVisible();
     await expect(sideOf(page).locator('.frame-mark-dark')).toBeHidden();
 
@@ -1523,7 +1523,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await paint(barOf(page), 1);
     await menuButton(page).click();
     await logo(drawerOf(page).locator('.site-name'));
-    await paint(drawerOf(page), 10);
+    await paint(drawerOf(page), 11);
 
     // The tactic popup window has the logo of its own.
     await page.goto(`${readPath(READ_EXAMPLE_ID)}/popup`);
@@ -1533,3 +1533,70 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.locator('.popup-logo-night')).toBeHidden();
   });
 }
+
+// 소식 over 제안/문의 (design sheet 51): a quiet row in the sidebar, the rail and the drawer.
+test('소식 stands over 제안/문의, marked on /news with a hash too, and keeps one line at 320', async ({
+  page,
+}) => {
+  const rows = (root: Locator) => root.locator('.frame-inquiry a');
+  /** [upper] ends where [lower] starts or above. */
+  const expectAbove = async (upper: Locator, lower: Locator) => {
+    const [a, b] = await Promise.all(
+      [upper, lower].map((each) =>
+        each.evaluate((element) => element.getBoundingClientRect().toJSON()),
+      ),
+    );
+    expect(a.bottom).toBeLessThanOrEqual(b.top + 0.5);
+  };
+
+  // The open sidebar, on a news entry's address.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/news#x');
+  const news = sideOf(page).getByRole('link', { name: '소식' });
+  const inquiry = sideOf(page).getByRole('link', { name: '제안/문의' });
+  await expect(rows(sideOf(page))).toHaveText(['소식', '제안/문의']);
+  await expect(news).toHaveAttribute('aria-current', 'page');
+  await expect(inquiry).not.toHaveAttribute('aria-current');
+  await expectAbove(news, inquiry);
+  // The menu rows' look: 44px, --ink (design, PR 583).
+  for (const row of [news, inquiry])
+    expect(await row.evaluate((element) => element.getBoundingClientRect().height)).toBe(44);
+  await expect(inquiry).toHaveCSS('color', await systemColor(page, 'var(--ink)'));
+
+  // The rail: the icon above 제안/문의, its name beside it on hover and on focus.
+  await sideOf(page).getByRole('button', { name: '사이드 메뉴 접기' }).click();
+  await expect(sideOf(page)).toHaveAttribute('data-collapsed');
+  await expectAbove(news, inquiry);
+  // 6px apart, as the rail's other icons.
+  const [newsBox, inquiryBox] = await Promise.all(
+    [news, inquiry].map((each) =>
+      each.evaluate((element) => element.getBoundingClientRect().toJSON()),
+    ),
+  );
+  expect(inquiryBox.top - newsBox.bottom).toBeCloseTo(6, 0);
+  const tip = news.locator('.frame-word');
+  await news.hover();
+  await expect(news).toHaveAttribute('data-tip', '');
+  await expect(tip).toHaveText('소식');
+  await expect(tip).toHaveCSS('position', 'fixed');
+  await expect(tip).toHaveCSS('clip-path', 'none');
+  await page.mouse.move(900, 450);
+  await page.keyboard.press('Tab');
+  await news.focus();
+  await expect(tip).toHaveCSS('clip-path', 'none');
+
+  // The drawer at 320, on /news itself.
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto('/news');
+  await menuButton(page).click();
+  const drawerNews = drawerOf(page).getByRole('link', { name: '소식' });
+  await expect(rows(drawerOf(page))).toHaveText(['소식', '제안/문의']);
+  await expect(drawerNews).toHaveAttribute('aria-current', 'page');
+  await expectAbove(drawerNews, drawerOf(page).getByRole('link', { name: '제안/문의' }));
+  const lines = await drawerNews.locator('.frame-word').evaluate((word) => {
+    const range = document.createRange();
+    range.selectNodeContents(word);
+    return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+  });
+  expect(lines).toBe(1);
+});

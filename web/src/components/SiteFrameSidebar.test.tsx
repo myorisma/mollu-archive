@@ -440,21 +440,21 @@ describe('the rail in a short window (direction.md 31.2)', () => {
 
   it('keeps the button that collapsed the sidebar in view, before the current icon', async () => {
     windowHeight = 300;
-    // A guest's icons while the account loads: the expand button is the 9th, at 400px.
+    // A guest's icons while the account loads: the expand button is the 10th, at 450px.
     const { side, icon, answer } = collapsedAt('/future');
     const expand = icon('사이드 메뉴 펼치기');
     expect(document.activeElement).toBe(expand);
-    expect(side.scrollTop).toBe(144);
+    expect(side.scrollTop).toBe(194);
     expect(expand.style.getPropertyValue('--tip-top')).toBe('278px');
     // 나의 집무실 and the account's icon come above it: it stays in view, its label beside it.
     await answer(Response.json(member()));
-    expect(side.scrollTop).toBe(244);
+    expect(side.scrollTop).toBe(294);
     expect(expand.dataset.tip).toBe('');
     expect(expand.style.getPropertyValue('--tip-top')).toBe('278px');
   });
 
   it('keeps the labelled icon in view as the window resizes, not one the person scrolled away', async () => {
-    windowHeight = 550;
+    windowHeight = 600;
     const { side, icon, scrollTo } = await railAt('/future');
     const last = icon('사이드 메뉴 펼치기');
     act(() => last.focus());
@@ -464,17 +464,17 @@ describe('the rail in a short window (direction.md 31.2)', () => {
         windowHeight = height;
         window.dispatchEvent(new Event('resize'));
       });
-    // It ends at 544px; a scroll may stop up to 1px short of it.
-    resizeTo(543.1);
+    // It ends at 594px; a scroll may stop up to 1px short of it.
+    resizeTo(593.1);
     expect(last.dataset.tip).toBe('');
-    resizeTo(400);
+    resizeTo(450);
     expect(side.scrollTop).toBe(144);
     expect(last.dataset.tip).toBe('');
     scrollTo(0);
-    resizeTo(390);
+    resizeTo(440);
     expect(side.scrollTop).toBe(0);
     expect(last.dataset.tip).toBeUndefined();
-    resizeTo(550);
+    resizeTo(600);
     expect(last.dataset.tip).toBe('');
   });
 
@@ -495,8 +495,8 @@ describe('the rail in a short window (direction.md 31.2)', () => {
     act(() => (document.activeElement as HTMLElement).blur());
     frame.side.scrollTop = 0;
     await frame.answer(Response.json(member()));
-    // The 8th of a member's icons, at 350px.
-    expect(frame.side.scrollTop).toBe(94);
+    // The 9th of a member's icons, at 400px.
+    expect(frame.side.scrollTop).toBe(144);
   });
 
   it('puts a flyout level with its icon, moved up to end 8px inside the window', async () => {
@@ -505,12 +505,12 @@ describe('the rail in a short window (direction.md 31.2)', () => {
       document.getElementById(icon(name).getAttribute('aria-controls') ?? '') as HTMLElement;
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(200);
     // The 5th icon, at 200px.
-    fireEvent.click(icon('총·대결전'));
-    expect(panelOf('총·대결전').style.top).toBe('200px');
+    fireEvent.click(icon('전투'));
+    expect(panelOf('전투').style.top).toBe('200px');
     // The 7th, at 300px: 200px more would pass 492px.
     fireEvent.click(icon('나의 집무실'));
     expect(panelOf('나의 집무실').style.top).toBe('292px');
-    expect(panelOf('총·대결전').style.top).toBe('');
+    expect(panelOf('전투').style.top).toBe('');
     // Never above 8px, and again on a resize.
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(490);
     act(() => void window.dispatchEvent(new Event('resize')));
@@ -546,17 +546,17 @@ describe('the rail in a short window (direction.md 31.2)', () => {
   it('brings an icon the keyboard came to whole into view, with its label', async () => {
     const { side, icon, scrollTo } = await railAt('/future');
     const last = icon('사이드 메뉴 펼치기');
-    // The last of the icons, at 500px. Firefox leaves one that is partly in view as it is, and
+    // The last of the icons, at 550px. Firefox leaves one that is partly in view as it is, and
     // sends no scroll event.
     scrollTo(10);
     act(() => last.focus());
-    expect(side.scrollTop).toBe(44);
+    expect(side.scrollTop).toBe(94);
     expect(last.dataset.tip).toBe('');
     expect(last.style.getPropertyValue('--tip-top')).toBe('478px');
     // The event of that scroll, then the person's own.
-    scrollTo(44);
+    scrollTo(94);
     expect(last.dataset.tip).toBe('');
-    scrollTo(30);
+    scrollTo(80);
     expect(last.dataset.tip).toBeUndefined();
   });
 
@@ -566,11 +566,11 @@ describe('the rail in a short window (direction.md 31.2)', () => {
     scrollTo(0);
     fireEvent.click(icon('나의 집무실'));
     act(() => within(side).getByRole('link', { name: '내 정보' }).focus());
-    // 제안/문의, at 350px, is cut off by 14px.
-    const inquiry = within(side).getByRole('link', { name: '제안/문의' });
-    act(() => inquiry.focus());
+    // 소식, at 350px, is cut off by 14px.
+    const news = within(side).getByRole('link', { name: '소식' });
+    act(() => news.focus());
     expect(side.scrollTop).toBe(14);
-    expect(inquiry.dataset.tip).toBe('');
+    expect(news.dataset.tip).toBe('');
   });
 
   it("brings a flyout's own icon whole into view as Esc gives the focus back", async () => {
