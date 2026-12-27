@@ -1,0 +1,51 @@
+/* The square art on the home (62.5): the 미래시 sizes it by its card-column container, which the
+   home has not. The art is over the scrim, so it keeps its colours, and faint under the words. */
+.home-slot .future-card.is-square-art {
+  --sq-h: var(--card-h);
+  --sq-tx: 80%;
+}
+
+.home-slot .future-card.is-square-art .ig-boss {
+  --sq-s: calc(1.6 * var(--sq-k, 1) * var(--sq-h));
+}
+
+.home-slot .future-card.is-square-art .ig-scrim {
+  background: linear-gradient(
+    to right,
+    rgb(13 35 66 / 0.86) 0,
+    rgb(13 35 66 / 0.78) 11rem,
+    rgb(13 35 66 / 0.1) 16rem
+  );
+  mask-image: none;
+}
+
+.home-slot .future-card.is-square-art .ig-art {
+  z-index: 1;
+  mask-image: linear-gradient(to right, rgb(0 0 0 / 0.2) 10.5rem, #000 12rem);
+}
+
+/* On a 320px phone the words take the strip's whole width: the art is smaller, at the strip's foot
+   right of line 2, where it can be in full colour. */
+@media (width < 22rem) {
+  .home-slot .future-card.is-square-art {
+    --sq-h: 4.25rem;
+    --sq-tx: 82%;
+  }
+
+  .home-slot .future-card.is-square-art .ig-boss {
+    --sq-s: calc(1.05 * var(--sq-k, 1) * var(--sq-h));
+    top: auto;
+    bottom: 0;
+  }
+
+  /* 세트의 분노 keeps its old face point here: the wider one runs into its 「일반」. */
+  .home-slot .future-card.is-boss.is-square-art .ig-boss {
+    --sq-fx: 52;
+    --sq-fy: 22;
+    --sq-k: 1;
+  }
+
+  .home-slot .future-card.is-square-art .ig-art {
+    mask-image: linear-gradient(to right, rgb(0 0 0 / 0.2) 6.5rem, #000 8rem);
+  }
+}
