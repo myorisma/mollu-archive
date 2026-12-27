@@ -450,10 +450,10 @@ function MarkLink({
 }
 
 /**
- * The 공식 링크 panel (design 74.4): a `dl` by country, the country's tag heading its owners, each
- * owner's name then its links: X and YouTube with their words beside the marks, then its site. The
- * mark addresses come from `GET /home`; while they are null (or the home failed) each mark is the
- * external-link icon.
+ * The 공식 링크 panel (design 74.4, 74.5): a `dl` by country, one soft block each, the country's
+ * tag heading its owners, each owner's name then its links: X and YouTube with their words beside
+ * the marks, then its site. The mark addresses come from `GET /home`; while they are null (or the
+ * home failed) each mark is the external-link icon.
  */
 export function HomeLinks({ marks }: { marks?: Marks }) {
   return (
@@ -462,7 +462,7 @@ export function HomeLinks({ marks }: { marks?: Marks }) {
         {OFFICIAL_LINKS.map((group) => (
           <div key={group.country}>
             <dt>
-              <Tag tone={group.country === '한국' ? 'muted' : 'warn'} look="soft" size="s">
+              <Tag tone={group.country === '한국' ? 'info' : 'warn'} look="soft" size="s">
                 {group.country}
               </Tag>
             </dt>
