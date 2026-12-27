@@ -6,8 +6,11 @@ import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts
 // Chromium only: WebKit has no such switch, and its testMatch leaves this file out.
 test.use({
   launchOptions: {
-    // These replace the config's: keep its rule that reaches no other host.
-    args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1'],
+    // These replace the config's: keep its rule that reaches no other host, and its text widths.
+    args: [
+      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1',
+      '--font-render-hinting=none',
+    ],
     ignoreDefaultArgs: ['--hide-scrollbars'],
   },
 });

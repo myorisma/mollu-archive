@@ -74,8 +74,8 @@ const fakeProviderAddresses = [
  * makes, and the login start is a redirect.
  *
  * No font hinting: headless Chromium on Linux otherwise rounds every glyph advance to a whole
- * pixel, so text runs wider than in Chromium on Windows, macOS or Android (16 Hangul at 12px:
- * 170.89px against 165.77px, measured on the CI runner 2026-12-27). Without hinting the runner's
+ * pixel, so text runs wider than in Chromium on Windows, the one other system measured (16 Hangul
+ * at 12px: 170.89px against 165.77px, on the CI runner 2026-12-27). Without hinting the runner's
  * widths equal Windows' to the 1/64 px. No effect on Windows.
  */
 const chromiumLocalOnly = {
