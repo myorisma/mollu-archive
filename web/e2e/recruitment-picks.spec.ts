@@ -394,8 +394,12 @@ test('a finger held still and let go keeps the tile, even with a late click (94.
   const tile = tiles(page).nth(1).locator('.rr-tile');
   const { x, y } = await center(tile);
   // A finger's pointer events, held 400 ms (past the touch delay); its click comes a task later.
-  const finger = { pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y };
-  await tile.dispatchEvent('pointerdown', { ...finger, button: 0, buttons: 1 });
+  const finger = { pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y };
+  await tile.evaluate((element, init) => {
+    element.dispatchEvent(
+      new PointerEvent('pointerdown', { ...init, bubbles: true, button: 0, buttons: 1 }),
+    );
+  }, finger);
   await expect(page.locator('.rr-pick[data-drag-source]')).toHaveCount(1);
   await page.waitForTimeout(150);
   await tile.evaluate((element, init) => {

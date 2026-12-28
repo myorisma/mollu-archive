@@ -85,8 +85,8 @@ export function StarPicks({
   const keys = useRef({ next: 0, ids: [] as number[] }).current;
   while (keys.ids.length < picks.length) keys.ids.push(keys.next++);
   keys.ids.length = picks.length;
-  // A press that ended a drag is not a press (a drag never removes). Cleared after the drop's own
-  // click, so a later click counts with or without a pointer down before it.
+  // A pointer press that ended a drag is not a press (a drag never removes), however late its click
+  // comes; the next pointer down clears it. A click from the keys (detail 0) always counts.
   const dragged = useRef(false);
   // The carried copy (its index in [picks]) and the place it would land, read from the pointer.
   const [carry, setCarried] = useState<{ from: number; to: number } | null>(null);
@@ -129,17 +129,18 @@ export function StarPicks({
   function follow(event: DragMoveEvent) {
     const now = carried.current;
     lastPoint.current = movePoint(event);
-    if (now !== null) setCarry({ ...now, to: placeAt(lastPoint.current, now.to) });
+    if (now !== null) setCarry({ ...now, to: placeAt(lastPoint.current, now) });
   }
 
-  function placeAt(point: { x: number; y: number }, to: number): number {
+  function placeAt(point: { x: number; y: number }, { from, to }: { from: number; to: number }) {
     if (!list.current) return to;
     const box = list.current.getBoundingClientRect();
     if (point.x < box.left || point.x > box.right || point.y < box.top || point.y > box.bottom) {
       return to;
     }
     const items = [...list.current.querySelectorAll<HTMLElement>(':scope > .rr-pick')];
-    const own = items.find((item) => item.hasAttribute('data-drag-source'));
+    // By its key, not by its look: the carried tile may not be drawn as its place yet.
+    const own = items.find((item) => item.dataset.pick === String(keys.ids[from]));
     const ownBox = own?.getBoundingClientRect();
     if (
       ownBox &&
@@ -156,16 +157,13 @@ export function StarPicks({
 
   function moved(event: DragEndEvent) {
     dragged.current = true;
-    setTimeout(() => {
-      dragged.current = false;
-    });
     const place = carried.current;
     if (place === null) return;
     // The library drops a move still waiting at the release (readDrop): read where it was let go.
     const at = event.canceled ? null : releasePoint(event);
     const { from } = place;
     const still = at && at.x === lastPoint.current?.x && at.y === lastPoint.current?.y;
-    const to = event.canceled ? from : at && !still ? placeAt(at, place.to) : place.to;
+    const to = event.canceled ? from : at && !still ? placeAt(at, place) : place.to;
     setCarry(null);
     setSettled(keys.ids[from]);
     setRefocus(to);
@@ -279,8 +277,8 @@ export function StarPicks({
                   onPointerDown={() => {
                     dragged.current = false;
                   }}
-                  onClick={() => {
-                    if (!dragged.current) remove(index);
+                  onClick={(event) => {
+                    if (event.detail === 0 || !dragged.current) remove(index);
                   }}
                   onKeyDown={(event) => onTileKey(event, index)}
                 >
@@ -472,6 +470,7 @@ function PickTile({
     <li
       ref={ref}
       className={className}
+      data-pick={id}
       data-drag-source={carried || undefined}
       data-settled={settled || undefined}
       onAnimationEnd={onSettled}
