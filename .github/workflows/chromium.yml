@@ -145,7 +145,8 @@ jobs:
       - name: Server warnings of a failed run
         if: failure()
         working-directory: web
-        run: grep -hE '^[0-9T:.+-]+Z? +(WARN|ERROR) ' jar-log/mollu-archive.log || true
+        # The log rolls at about 10 MB (session DEBUG is on), into gzip files zgrep reads too.
+        run: zgrep -hE '^[0-9T:.+-]+Z? +(WARN|ERROR) ' jar-log/mollu-archive.log* || true
       # Made-up test data only (web/e2e/global-setup.ts), and the JAR's log of this run.
       - name: Keep the traces of failed tests
         if: failure()

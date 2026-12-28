@@ -240,18 +240,24 @@ class AccountApiTest : AccountDbTest() {
             .where(SPRING_SESSION_ATTRIBUTES.ATTRIBUTE_NAME.eq(PendingIdentities.SUBJECT))
             .execute()
         mockMvc.get("/api/v1/signup") { cookie(partial) }.andExpect { jsonPath("$.pending") { value(null) } }
+        // Found with nothing missing: the pending login expired.
+        val expired =
+            pendingSessionCookie(PendingReason.SIGNUP, "old-subject", expiresAt = clock.now().minusSeconds(1))
+        mockMvc.get("/api/v1/signup") { cookie(expired) }.andExpect { jsonPath("$.pending") { value(null) } }
 
         val lines = output.out.lines().filter { warning in it }
-        assertEquals(2, lines.size, output.out)
+        assertEquals(3, lines.size, output.out)
         assertTrue(
             lines[0].endsWith(
-                "sessionFound=false, sessionNew=false, missing=[mollu.pending.provider, mollu.pending.subject, " +
+                "sessionFound=false, missing=[mollu.pending.provider, mollu.pending.subject, " +
                     "mollu.pending.reason, mollu.pending.expiresAt]",
             ),
             lines[0],
         )
-        assertTrue(lines[1].endsWith("sessionFound=true, sessionNew=false, missing=[mollu.pending.subject]"), lines[1])
-        for (secret in listOf(unknown.value, sessionId(unknown), partial.value, sessionId(partial), "lost-subject")) {
+        assertTrue(lines[1].endsWith("sessionFound=true, missing=[mollu.pending.subject]"), lines[1])
+        assertTrue(lines[2].endsWith("sessionFound=true, missing=[]"), lines[2])
+        val secrets = listOf(unknown, partial, expired).flatMap { listOf(it.value, sessionId(it)) }
+        for (secret in secrets + listOf("lost-subject", "old-subject")) {
             assertTrue(lines.none { secret in it }, "$secret in $lines")
         }
     }

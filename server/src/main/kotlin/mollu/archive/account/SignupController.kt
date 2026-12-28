@@ -56,15 +56,16 @@ class SignupController(
     )
     fun signupStatus(request: HttpServletRequest): SignupStatusResponse {
         val open = signups.signupOpen()
-        // A rare lost pending login on the first sign-up after a cold start; read before get(), which clears.
+        // Temporary, until the lost pending login on the first sign-up after a cold start is found; then
+        // removed. Routine for visitors with old or cancelled sessions and for bots. sessionFound=true
+        // with missing=[] means the pending login expired or was unreadable. Read before get(), which clears.
         val watch = open && request.requestedSessionId != null && request.userPrincipal == null
         val missing = if (watch) pendings.missingAttributes(request) else emptyList()
         val pending = pendings.get(request)
         if (watch && pending == null) {
             log.warn(
-                "Sign-up open but no pending login for a request with a session cookie: sessionFound={}, sessionNew={}, missing={}",
+                "Sign-up open but no pending login for a request with a session cookie: sessionFound={}, missing={}",
                 request.isRequestedSessionIdValid,
-                request.getSession(false)?.isNew ?: false,
                 missing,
             )
         }
