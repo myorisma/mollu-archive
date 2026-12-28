@@ -192,7 +192,15 @@ describe('TwoTargetPicker', () => {
   it('turns off the other form of a pressed student, and says why', () => {
     const { onPick, chip } = open(student(10002));
     expect(chip(10003).getAttribute('aria-disabled')).toBe('true');
-    expect(screen.getByText('같은 학생의 다른 폼이 대상에 있습니다.')).toBeTruthy();
+    // PickChip's off slot, as the other chip pickers: the reason is the chip's description, and
+    // the chip stays a focusable button (aria-disabled, never disabled; direction.md 51.4).
+    const off = chip(10003);
+    expect(document.getElementById(off.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      '같은 학생의 다른 폼이 대상에 있습니다.',
+    );
+    expect(off.hasAttribute('disabled')).toBe(false);
+    off.focus();
+    expect(document.activeElement).toBe(off);
     fireEvent.click(chip(10003));
     expect(onPick).not.toHaveBeenCalled();
     fireEvent.click(chip(10002));
