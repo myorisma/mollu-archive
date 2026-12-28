@@ -228,6 +228,10 @@ test('a member likes, finds it in the liked filter, opens the popup and forks a 
   await popup.close();
 
   await page.getByRole('button', { name: '복제해서 쓰기' }).click();
+  // It asks first (direction.md 5.10 "Confirm before duplicating").
+  const ask = page.getByRole('dialog', { name: '택틱을 복제할까요?' });
+  await expect(ask.getByRole('button', { name: '취소' })).toBeFocused();
+  await ask.getByRole('button', { name: '복제', exact: true }).click();
   await expect(page).toHaveURL(/\/tactics\/[A-Za-z0-9_-]+\/edit$/);
   await expect(titleBox(page)).toHaveValue('원본 택틱');
   const fork = new URL(page.url()).pathname.split('/')[2];
@@ -249,9 +253,9 @@ test('a member likes, finds it in the liked filter, opens the popup and forks a 
     '복제해서 쓰기',
     /^팝업 창으로 보기/,
   ]);
-  // The author's 편집: the row's first quiet utility, 44px high, to the editor (strip "s1").
+  // The author's 편집: the row's first plate, 44px high, to the editor (5.10c "One tone for the row").
   const edit = page.locator('.read-actions-row').getByRole('link', { name: '편집', exact: true });
-  await expect(edit).toHaveClass('tool-button');
+  await expect(edit).toHaveClass(/(^| )ig-sub( |$)/);
   await expect(edit).toHaveAttribute('href', `/tactics/${fork}/edit`);
   expect((await edit.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   const popupButton = page.getByRole('button', { name: /^팝업 창으로 보기/ });
@@ -319,6 +323,7 @@ test('a hidden tactic cannot be forked, and says why', async ({ page, context })
   await expect(fork).toHaveAccessibleDescription('숨긴 택틱은 복제할 수 없습니다.');
   // Playwright waits for an aria-disabled button to turn on; the press is forced to see it do nothing.
   await fork.click({ force: true });
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page).toHaveURL(readPath(publicId));
 });
 

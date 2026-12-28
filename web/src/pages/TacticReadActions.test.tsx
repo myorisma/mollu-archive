@@ -3,6 +3,7 @@ import { createMemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../App';
 import type { TacticResponse } from '../api';
+import { FORK_TEXT } from '../components/tactic/ReadActions';
 import {
   clearCsrfCookie,
   fakeServer,
@@ -75,7 +76,7 @@ describe('the read screen’s button row', () => {
     expect(button('복제해서 쓰기').className).toBe('ig-sub is-compact');
     expect(button('복제해서 쓰기').querySelector('svg.tool-icon rect')).toBeTruthy();
     expect(row.classList.contains('read-utilities')).toBe(true);
-    expect(row.querySelector('.popup-button')).toBeTruthy();
+    expect(button(/^팝업 창으로 보기/).className).toBe('ig-sub is-compact read-popup');
     // Bookmarks were merged into likes (5.10, 2026-12-05).
     expect(screen.queryByRole('button', { name: /북마크/ })).toBeNull();
     // The like is on the band (5.10c), not in the row.
@@ -258,15 +259,41 @@ describe('the read screen’s button row', () => {
     expect(likeButton().getAttribute('aria-label')).toBe('좋아요, 1 개');
   });
 
-  it('forks and goes to the new tactic’s editor, off while it runs', async () => {
+  it('asks first, and sends nothing before the yes (direction.md 5.10)', async () => {
+    const { server } = await openRead({}, { [FORK]: heldAnswer().answer });
+
+    fireEvent.click(button('복제해서 쓰기'));
+    const dialog = screen.getByRole('dialog', { name: '택틱을 복제할까요?' });
+    expect([...dialog.querySelectorAll('.dialog-body p')].map((p) => p.textContent)).toEqual([
+      '시험 택틱',
+      FORK_TEXT,
+    ]);
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: '취소' }));
+    expect(within(dialog).getByRole('button', { name: '복제' }).className).toContain('ig-ok');
+    await act(() => settle());
+    expect(server.requests()).not.toContain(FORK);
+    fireEvent.click(within(dialog).getByRole('button', { name: '취소' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('forks once for a double yes, holds the window while it runs, then opens the editor', async () => {
     const held = heldAnswer();
     const { server, router } = await openRead({}, { [FORK]: held.answer });
 
     fireEvent.click(button('복제해서 쓰기'));
-    expect(isOff(button('복제해서 쓰기'))).toBe(true);
-    fireEvent.click(button('복제해서 쓰기'));
+    const dialog = screen.getByRole('dialog');
+    const yes = within(dialog).getByRole('button', { name: '복제' });
+    fireEvent.click(yes);
+    fireEvent.click(yes);
     await act(() => settle());
     expect(server.requests().filter((each) => each === FORK)).toHaveLength(1);
+    expect([yes.textContent, isOff(yes)]).toEqual(['복제하는 중', true]);
+    // Esc, 취소 and the native close of a second Esc keep the window while it runs.
+    fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '취소' }));
+    dialog.removeAttribute('open');
+    fireEvent(dialog, new Event('close'));
+    expect([dialog.isConnected, dialog.hasAttribute('open')]).toEqual([true, true]);
 
     await act(async () => {
       held.release(Response.json({ publicId: 'NEW1', revision: 0 }, { status: 201 }));
@@ -276,13 +303,24 @@ describe('the read screen’s button row', () => {
   });
 
   it('turns the fork on again and says why when it fails', async () => {
-    await openRead({}, { [FORK]: () => new Response('', { status: 500 }) });
+    const { server } = await openRead({}, { [FORK]: () => new Response('', { status: 500 }) });
 
     fireEvent.click(button('복제해서 쓰기'));
-    expect((await screen.findByRole('alert')).textContent).toBe(
+    const dialog = screen.getByRole('dialog');
+    const yes = within(dialog).getByRole('button', { name: '복제' });
+    fireEvent.click(yes);
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert.textContent).toBe(
       '요청을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 500)',
     );
-    expect(isOff(button('복제해서 쓰기'))).toBe(false);
+    expect(alert.className).toBe('error dialog-error');
+    expect(alert.nextElementSibling?.className).toBe('dialog-actions');
+    expect(isOff(yes)).toBe(false);
+    // The next yes takes the line away and asks again.
+    fireEvent.click(yes);
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    await act(() => settle());
+    expect(server.requests().filter((each) => each === FORK)).toHaveLength(2);
   });
 
   it('turns the fork of a hidden tactic off, with the reason', async () => {
@@ -301,7 +339,9 @@ describe('the read screen’s button row', () => {
     await openRead({}, { [FORK]: () => problem(403, 'tacticHidden') });
 
     fireEvent.click(button('복제해서 쓰기'));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '복제' }));
     const alert = await screen.findByRole('alert');
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(alert.textContent).toBe('숨긴 택틱은 복제할 수 없습니다.');
     const fork = button('복제해서 쓰기');
     expect(isOff(fork)).toBe(true);
@@ -329,7 +369,7 @@ describe('the read screen’s button row', () => {
     // 편집 is the row's first tool, before 공유 설정 (strip "s1", 2026-12-07).
     const edit = within(row).getByRole('link', { name: '편집' });
     expect(edit.getAttribute('href')).toBe(`/tactics/${ID}/edit`);
-    expect(edit.className).toBe('tool-button');
+    expect(edit.className).toBe('ig-sub is-compact');
     expect(screen.queryByRole('link', { name: '고치기' })).toBeNull();
     const share = within(row).getByRole('button', { name: '공유 설정' });
     expect(share.getAttribute('aria-haspopup')).toBe('dialog');

@@ -102,6 +102,7 @@ describe('a refused press', () => {
     serve(suspendedMember(), { [FORK]: () => problem(403, 'writeSuspended') });
     await open(`/tactics/${ID}`);
     fireEvent.click(screen.getByRole('button', { name: '복제해서 쓰기' }));
+    fireEvent.click(screen.getByRole('button', { name: '복제' }));
     expect((await screen.findByRole('alert')).textContent).toBe(
       '글쓰기가 정지된 계정이라 복제할 수 없습니다.',
     );
