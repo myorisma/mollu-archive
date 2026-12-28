@@ -5,7 +5,7 @@
 # holds no AWS rights: its own user, and no process of it reaches the instance metadata or a private
 # range (below). The upload step (mollu-copy, the role) never opens an outside address.
 #
-# Started by mollu-fetch-official-pictures.timer (two minutes after boot, then ten minutes after each
+# Started by mollu-fetch-official-pictures.timer (two minutes after boot, then an hour after each
 # run ends: the requests a run left at minute 7, and the rows of a killed run, which it ends as
 # interrupted). The path unit that starts it at once when the admin saves a request comes with the
 # admin screen PR. When it ends, whatever its exit code, it starts the upload step (OnSuccess and
