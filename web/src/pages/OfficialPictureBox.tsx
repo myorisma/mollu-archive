@@ -1,4 +1,12 @@
-import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type FormEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import {
   ApiError,
   clearOfficialPictureHostStop,
@@ -11,6 +19,7 @@ import {
 import { CopyButton, useCopyText } from '../components/CopyButton';
 import { useGameButton } from '../components/GameButton';
 import { IgField } from '../components/IgField';
+import { usePicture } from '../components/StudentFace';
 import { SubmitButton } from '../components/SubmitButton';
 import { Tag, type TagTone } from '../components/Tag';
 import { TogglePlate } from '../components/TogglePlate';
@@ -278,9 +287,13 @@ function OfficialPictureRow({
   copyText: ReturnType<typeof useCopyText>;
 }) {
   const [word, tone] = STATES[request.state] ?? STATES.waiting;
+  // Gone once it fails to load, so a missing picture leaves no empty space; the address goes to the
+  // style file as a CSS variable.
+  const thumb = usePicture(request.imageUrl);
+  const thumbLook = { '--official-picture': `url("${thumb}")` } as CSSProperties;
   return (
     <li className="official-picture-row">
-      {request.imageUrl && <img src={request.imageUrl} alt="" className="official-picture-thumb" />}
+      {thumb && <span className="official-picture-thumb" style={thumbLook} />}
       <span className="official-picture-what">
         <Tag tone={tone} look="soft">
           {word}
