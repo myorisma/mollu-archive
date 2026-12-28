@@ -101,6 +101,9 @@ const localOnly = { proxy: { server: 'http://127.0.0.1:9', bypass: 'localhost,12
  */
 const EDITOR_AND_READ = /[\\/](editor|editor-[a-z-]+|read|share|list|inquiry)\.spec\.ts$/;
 
+/** The read screen's back link and its row in one tone (direction.md 5.10c). */
+const TACTIC_BACK_AND_ROW = /[\\/](tactic-back|read-row-fork)\.spec\.ts$/;
+
 /**
  * The 미래시, which leans on container queries, :has, light-dark, mask-image, round() and a sticky
  * grid column; Safari is the main phone engine.
@@ -268,6 +271,7 @@ export default defineConfig({
         BOSS_REWARDS,
         YEAR_DATES,
         MAIN_STORY,
+        TACTIC_BACK_AND_ROW,
       ],
     },
     {

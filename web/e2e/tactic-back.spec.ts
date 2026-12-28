@@ -165,9 +165,16 @@ test('「‹ 택틱 목록」 and 「‹ 학생부」 keep a gap after ‹ and o
     [`/students/${student.id}`, '학생부'],
   ] as const) {
     await page.goto(path);
+    // Measured once the page has its data: the student page draws a new link then (the loading
+    // one goes), and a link already gone has no computed style ("" in WebKit).
+    await expect(main(page).getByRole('heading', { level: 1 })).toBeVisible();
     const link = main(page).getByRole('link', { name, exact: true });
     await expect(link).toBeVisible();
-    expect(await link.evaluate((element) => getComputedStyle(element).columnGap), path).toBe('4px');
+    await expect
+      .poll(() => link.evaluate((element) => getComputedStyle(element).columnGap), {
+        message: path,
+      })
+      .toBe('4px');
     // One line: the 44px press box, no taller.
     expect((await link.boundingBox())?.height, path).toBeLessThanOrEqual(44.5);
   }

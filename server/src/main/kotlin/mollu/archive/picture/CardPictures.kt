@@ -82,7 +82,7 @@ class CardPictures(
      * - an ID a card before already has: `duplicatePicture`;
      * - past [TacticLimits.PICTURES_PER_TACTIC], or with the member's attached pictures of other
      *   tactics past [TacticLimits.PICTURES_PER_MEMBER] or [TacticLimits.PICTURE_BYTES_PER_MEMBER]:
-     *   `pictureQuota`.
+     *   `pictureQuota`, only for a picture it does not hold yet (adding is refused, keeping is not).
      *
      * A removed picture is no error: the card loses it in [SaveCheck.document].
      */
@@ -109,8 +109,17 @@ class CardPictures(
         val dropped = HashSet<Pair<Int, Int>>()
         val droppedIds = LinkedHashSet<String>()
         val kept = LinkedHashSet<String>()
-        var count = otherCount
-        var bytes = otherBytes
+        // The pictures the tactic holds already stay, on any card (one saved under a larger limit still
+        // saves); each new picture is counted on top of all of them, so no card order lets one through.
+        val held =
+            refs
+                .map { it.id }
+                .distinct()
+                .mapNotNull { rows[it] }
+                .filter { it.value2() == tacticId && it.value3() == ATTACHED }
+        var inTactic = held.size
+        var count = otherCount + held.size
+        var bytes = otherBytes + held.sumOf { it.value4()!!.toLong() }
         for (ref in refs) {
             val path = "$root/parties/${ref.party}/steps/${ref.step}/picture/id"
             val row = rows[ref.id]
@@ -130,13 +139,16 @@ class CardPictures(
 
                 else -> {
                     kept += ref.id
-                    count++
-                    bytes += row.value4()!!
-                    if (kept.size > TacticLimits.PICTURES_PER_TACTIC ||
-                        count > TacticLimits.PICTURES_PER_MEMBER ||
-                        bytes > TacticLimits.PICTURE_BYTES_PER_MEMBER
-                    ) {
-                        errors += TacticError(TacticReason.PICTURE_QUOTA, path)
+                    if (row.value3() != ATTACHED) {
+                        inTactic++
+                        count++
+                        bytes += row.value4()!!
+                        if (inTactic > TacticLimits.PICTURES_PER_TACTIC ||
+                            count > TacticLimits.PICTURES_PER_MEMBER ||
+                            bytes > TacticLimits.PICTURE_BYTES_PER_MEMBER
+                        ) {
+                            errors += TacticError(TacticReason.PICTURE_QUOTA, path)
+                        }
                     }
                 }
             }
