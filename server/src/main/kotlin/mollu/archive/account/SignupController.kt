@@ -54,13 +54,27 @@ class SignupController(
         description = "Whether sign-up is open, the terms version, and the login waiting in this session.",
         content = [Content(schema = Schema(implementation = SignupStatusResponse::class))],
     )
-    fun signupStatus(request: HttpServletRequest): SignupStatusResponse =
-        SignupStatusResponse(
-            signupOpen = signups.signupOpen(),
+    fun signupStatus(request: HttpServletRequest): SignupStatusResponse {
+        val open = signups.signupOpen()
+        // A rare lost pending login on the first sign-up after a cold start; read before get(), which clears.
+        val watch = open && request.requestedSessionId != null && request.userPrincipal == null
+        val missing = if (watch) pendings.missingAttributes(request) else emptyList()
+        val pending = pendings.get(request)
+        if (watch && pending == null) {
+            log.warn(
+                "Sign-up open but no pending login for a request with a session cookie: sessionFound={}, sessionNew={}, missing={}",
+                request.isRequestedSessionIdValid,
+                request.getSession(false)?.isNew ?: false,
+                missing,
+            )
+        }
+        return SignupStatusResponse(
+            signupOpen = open,
             termsVersion = clock.termsVersion(),
-            pending = pendings.get(request)?.let { PendingIdentityResponse(it.provider, it.reason) },
+            pending = pending?.let { PendingIdentityResponse(it.provider, it.reason) },
             providers = providers.enabled,
         )
+    }
 
     /**
      * The popup's 취소 on the sign-up or re-consent step (spec 14 item 70): the waiting login is
