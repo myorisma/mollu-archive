@@ -83,3 +83,26 @@
     border-radius: var(--radius-s);
   }
 }
+
+/* The main story link under the runs (90.2): sm Bold --link, 44px tall, one line with "…". */
+.ev-story-links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ev-story-links a {
+  display: block;
+  overflow: hidden;
+  color: var(--link);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  line-height: 44px;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ev-story-links a:hover {
+  color: var(--link-hover);
+}

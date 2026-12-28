@@ -99,6 +99,7 @@
     "pages/FuturePage.tsx": 4,
     "pages/HomeMonth.tsx": 3,
     "pages/HomeOngoing.tsx": 4,
+    "pages/MainStoryPage.tsx": 2,
     "pages/RecruitmentFormPage.tsx": 2,
     "pages/StudentDetailPage.tsx": 2,
     "pages/TacticPopupPage.tsx": 2

@@ -27,6 +27,7 @@ import {
   treasurePath,
 } from '../events';
 import { splitEventName } from '../forecast';
+import { chapterLabel, mainStoryHref, mainStoryOpen } from '../mainStory';
 import { ownedMap } from '../myStudents';
 import { presetOf } from '../treasurePresets';
 import { useArrivalFocusOnData } from '../useArrivalFocus';
@@ -249,6 +250,7 @@ export function EventPage({ eventId }: { eventId: string }) {
                 </li>
               ))}
             </ul>
+            <EventMainStoryLinks chapters={event.mainStoryChapters} />
             {/* Only for an event with a 보물찾기 preset (direction.md 90.2, 92.2). */}
             {presetOf(event.eventId) && (
               <p className="ev-treasure">
@@ -342,5 +344,34 @@ export function EventPage({ eventId }: { eventId: string }) {
       </section>
       <EventStages event={event} bonus={bonus} eventVideo={eventVideo} />
     </div>
+  );
+}
+
+/**
+ * The head's 「메인 스토리 · Ex. 데카그라마톤 편 3장」 under the runs (90.2, links plan 5), one line
+ * per linked chapter, to its row on the 메인 스토리 page; nothing while that page is 준비 중.
+ */
+export function EventMainStoryLinks({
+  chapters,
+  linked = mainStoryOpen(),
+}: {
+  chapters: EventDetail['mainStoryChapters'];
+  linked?: boolean;
+}) {
+  if (!linked || chapters.length === 0) return null;
+  return (
+    <ul className="ev-story-links">
+      {chapters.map((chapter) => {
+        // A prologue has no 「장」: 「메인 스토리 · 프롤로그」.
+        const text = `메인 스토리 · ${[chapter.volume, chapterLabel(chapter)].filter(Boolean).join(' ')}`;
+        return (
+          <li key={text}>
+            <Link to={mainStoryHref(chapter)} title={text}>
+              {text}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

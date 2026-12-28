@@ -84,25 +84,8 @@
 
 /* A link inside a legal text's sentence is Bold: its colour alone is too close to the ink
    (direction.md 51.2b). */
-.legal > :is(p, ul:not(.references), table) a {
+.legal > :is(p, ul, table) a {
   font-weight: 700;
-}
-
-/* The references page's links end their item, none inside running text, so each gets a 44px box
-   and 8px between two boxes (direction.md 4.6, 5.12); Bold, as its items are sentences (51.2b).
-   An inline-block padded to 44px, not a centring flex box: an inline-block takes its baseline from
-   its words, so they sit on the sentence's baseline. A flex box took it from the icon's bottom and
-   drew the words about 3px high. */
-.legal .references a {
-  display: inline-block;
-  box-sizing: border-box;
-  min-height: 2.75rem;
-  padding-block: calc((2.75rem - 1lh) / 2);
-  font-weight: 700;
-}
-
-.legal .references li + li {
-  margin-top: var(--space-2);
 }
 
 /* /news (spec 7): each entry's date and kind tag on one line under its h2. */

@@ -3608,6 +3608,24 @@
         "tags" : [ "student-stats-controller" ]
       }
     },
+    "/api/v1/stories/main" : {
+      "get" : {
+        "operationId" : "main",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MainStoryResponse"
+                }
+              }
+            },
+            "description" : "Every entered main story chapter, Korean and Japanese paired, in story order."
+          }
+        },
+        "tags" : [ "main-story-controller" ]
+      }
+    },
     "/api/v1/students" : {
       "get" : {
         "operationId" : "students",
@@ -5962,6 +5980,12 @@
           "keyArtUrl" : {
             "type" : [ "string", "null" ]
           },
+          "mainStoryChapters" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EventMainStoryChapter"
+            }
+          },
           "name" : {
             "type" : [ "string", "null" ]
           },
@@ -5987,7 +6011,7 @@
             }
           }
         },
-        "required" : [ "currencies", "eventId", "pickups", "rerunDiffers", "runs", "stages" ]
+        "required" : [ "currencies", "eventId", "mainStoryChapters", "pickups", "rerunDiffers", "runs", "stages" ]
       },
       "EventEntry" : {
         "type" : "object",
@@ -6062,6 +6086,23 @@
           }
         },
         "required" : [ "events" ]
+      },
+      "EventMainStoryChapter" : {
+        "type" : "object",
+        "properties" : {
+          "chapter" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "part" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "volume" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "chapter", "part", "volume" ]
       },
       "EventPeriodResponse" : {
         "type" : "object",
@@ -7339,6 +7380,66 @@
         },
         "required" : [ "pictureId", "thumbUrl", "url" ]
       },
+      "MainStoryChapterResponse" : {
+        "type" : "object",
+        "properties" : {
+          "chapter" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "chapterTitle" : {
+            "type" : [ "string", "null" ]
+          },
+          "chapterTitleOriginal" : {
+            "type" : [ "string", "null" ]
+          },
+          "events" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MainStoryEventResponse"
+            }
+          },
+          "half" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "first", "second", null ]
+          },
+          "jp" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/MainStoryDateResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "kr" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/MainStoryDateResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "krForecast" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/MainStoryDateResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "pictureUrl" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "chapter", "events" ]
+      },
+      "MainStoryDateResponse" : {
+        "type" : "object",
+        "properties" : {
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "startsAt" ]
+      },
       "MainStoryEntry" : {
         "type" : "object",
         "properties" : {
@@ -7388,6 +7489,35 @@
         },
         "required" : [ "chapter", "kind", "part", "startsAt", "volume" ]
       },
+      "MainStoryEventResponse" : {
+        "type" : "object",
+        "properties" : {
+          "eventId" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "eventId" ]
+      },
+      "MainStoryPartResponse" : {
+        "type" : "object",
+        "properties" : {
+          "part" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "volumes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MainStoryVolumeResponse"
+            }
+          }
+        },
+        "required" : [ "part", "volumes" ]
+      },
       "MainStoryPictureResponse" : {
         "type" : "object",
         "properties" : {
@@ -7399,6 +7529,39 @@
           }
         },
         "required" : [ "key", "url" ]
+      },
+      "MainStoryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "parts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MainStoryPartResponse"
+            }
+          }
+        },
+        "required" : [ "parts" ]
+      },
+      "MainStoryVolumeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "bannerUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "chapters" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MainStoryChapterResponse"
+            }
+          },
+          "volume" : {
+            "type" : "string"
+          },
+          "volumeOriginal" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "chapters", "volume" ]
       },
       "MaintenanceEntry" : {
         "type" : "object",

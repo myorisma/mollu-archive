@@ -26,6 +26,8 @@ import mollu.archive.jooq.tables.references.OPERATION_FLAGS
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.schedule.EventRunType
 import mollu.archive.schedule.ForecastService
+import mollu.archive.story.EventMainStoryChapter
+import mollu.archive.story.MainStoryService
 import org.jooq.DSLContext
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
@@ -174,6 +176,8 @@ data class EventDetailResponse(
      * in only one run, or has its own rerun values. False when no stage is in a rerun.
      */
     val rerunDiffers: Boolean,
+    /** The entered main story chapters the event's story goes with (links plan 5); empty when none. */
+    val mainStoryChapters: List<EventMainStoryChapter>,
 )
 
 /** What a stage's number box reads in place of its number (spec 7, 90.8): 「Ex」 or 「필드」. */
@@ -256,6 +260,7 @@ class EventService(
     private val dsl: DSLContext,
     private val assets: AssetsProperties,
     forecasts: ForecastService,
+    private val mainStory: MainStoryService,
 ) {
     private val pickups = EventPickups(dsl, forecasts)
 
@@ -363,6 +368,7 @@ class EventService(
             pickups.of(eventId, runs, now),
             stages(eventId),
             rerunDiffers(eventId),
+            mainStory.chaptersOf(eventId),
         )
     }
 
