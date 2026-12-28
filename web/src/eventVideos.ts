@@ -27,7 +27,42 @@ export type GuideVideo = {
 };
 
 /** Newest event first. */
-export const OFFICIAL_VIDEOS: OfficialVideo[] = [];
+export const OFFICIAL_VIDEOS: OfficialVideo[] = [
+  { eventIds: [866], region: 'jp', kind: 'pv', videoId: 'BSm1gEMWJCM' },
+  { eventIds: [865], region: 'jp', kind: 'pv', videoId: 'sUxcq6bt0Bc' },
+  { eventIds: [864], region: 'jp', kind: 'pv', videoId: 'IRDZNjBZLCg' },
+  { eventIds: [862], region: 'jp', kind: 'pv', videoId: 'xCn_2wQKrIM' },
+  { eventIds: [861], region: 'jp', kind: 'pv', videoId: 'Nbmbi-Snuwo' },
+  { eventIds: [861], region: 'kr', kind: 'pv', videoId: 'z_7B-NeDA98' },
+  { eventIds: [860], region: 'jp', kind: 'pv', videoId: 'VinFDPmglU4' },
+  { eventIds: [860], region: 'kr', kind: 'pv', videoId: 'fveLSXjtSmw' },
+  { eventIds: [859], region: 'jp', kind: 'pv', videoId: 'kf2ZJEYwpec' },
+  {
+    eventIds: [859],
+    region: 'jp',
+    kind: 'pv',
+    videoId: 'mPldRHiVUDM',
+    title: '애니메이션 PV · 슈에링',
+  },
+  {
+    eventIds: [859],
+    region: 'jp',
+    kind: 'pv',
+    videoId: 'ssle28bs24E',
+    title: '애니메이션 PV · 키사키와 슌',
+  },
+  { eventIds: [859], region: 'kr', kind: 'pv', videoId: 'jtQykqoftXw' },
+  { eventIds: [848], region: 'jp', kind: 'pv', videoId: 'TaPDSxMs3lI' },
+  { eventIds: [848], region: 'jp', kind: 'pv', videoId: 'zngPhQ_QDbg', title: '애니메이션 PV' },
+  { eventIds: [848], region: 'kr', kind: 'pv', videoId: 'ljgm83Bwz2E', title: '애니메이션 PV' },
+  { eventIds: [847], region: 'jp', kind: 'pv', videoId: '67tyJ2q5JXU' },
+  { eventIds: [847], region: 'jp', kind: 'pv', videoId: 'sw9mbUAowco', title: '애니메이션 PV' },
+  { eventIds: [847], region: 'kr', kind: 'pv', videoId: '_ziFNMOZoxU' },
+  { eventIds: [846], region: 'jp', kind: 'pv', videoId: 'HnT8JCFWFzU' },
+  { eventIds: [846], region: 'jp', kind: 'pv', videoId: 'DG4p_WxWB10', title: '애니메이션 PV' },
+  { eventIds: [846], region: 'kr', kind: 'pv', videoId: 'VlvwbZsoN50' },
+  { eventIds: [846], region: 'kr', kind: 'pv', videoId: '4FD3kOuOvF0', title: '스토리 PV' },
+];
 
 /** Newest event first. */
 export const GUIDE_VIDEOS: GuideVideo[] = [];

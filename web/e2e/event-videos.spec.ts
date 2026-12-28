@@ -11,6 +11,9 @@ import { seriousViolations } from './editor';
 const VIDEO = OFFICIAL_VIDEOS[0];
 const WIDTHS = [390, 1280] as const;
 
+/** A host of YouTube's: the player, its pictures and its streams. */
+const YOUTUBE = /(^|\.)(youtube\.com|youtube-nocookie\.com|youtu\.be|ytimg\.com|googlevideo\.com)$/;
+
 const stage = (number: number) => ({
   stageId: 100 + number,
   kind: 'quest',
@@ -28,9 +31,6 @@ const stage = (number: number) => ({
 
 async function serve(page: Page, eventId: number, youTube: string[], more: object[] = []) {
   await page.clock.setFixedTime(new Date('2026-12-10T03:00:00Z'));
-  page.on('request', (request) => {
-    if (/youtube/.test(request.url())) youTube.push(request.url());
-  });
   await page.route('**/api/v1/events/*', (route) =>
     route.fulfill({
       json: {
@@ -48,8 +48,16 @@ async function serve(page: Page, eventId: number, youTube: string[], more: objec
   await page.route('**/api/v1/students', (route) =>
     route.fulfill({ json: { anyReleasedOn: false, students: [] } }),
   );
-  await page.route('https://www.youtube-nocookie.com/**', (route) =>
-    route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>player</title>' }),
+  // Every request to YouTube is caught here and none leaves the machine.
+  await page.route(
+    (url) => YOUTUBE.test(url.hostname),
+    (route) => {
+      youTube.push(route.request().url());
+      return route.fulfill({
+        contentType: 'text/html',
+        body: '<!doctype html><title>player</title>',
+      });
+    },
   );
 }
 
@@ -77,6 +85,7 @@ for (const width of WIDTHS) {
 
     await plate.click();
     const frame = page.locator('iframe.video-player');
+    await expect.poll(() => youTube.length, 'the press reaches the player').toBeGreaterThan(0);
     await expect(frame).toHaveAttribute(
       'src',
       `https://www.youtube-nocookie.com/embed/${first.videoId}?autoplay=1`,
@@ -129,6 +138,42 @@ for (const width of WIDTHS) {
     // Within 1px: the layout's sub-pixel rounding moves the row by up to about 0.8px (QA, 2026-12-28).
     const after = (await row.boundingBox())?.y ?? Number.NaN;
     expect(Math.abs(after - before)).toBeLessThanOrEqual(1);
+  });
+}
+
+// The fullest half entered (three or more videos in one region): every plate and label holds.
+const FULL = OFFICIAL_VIDEOS.flatMap((video) => video.eventIds).find((eventId) => {
+  const halves = eventVideoHalves(eventId);
+  return !!halves && Math.max(halves.kr.length, halves.jp.length) >= 3;
+});
+
+for (const width of [320, 390, 1440, 1920] as const) {
+  test(`a full half of videos holds (${width})`, async ({ page }) => {
+    test.skip(!FULL, 'no event with three videos in one region entered yet');
+    const halves = FULL ? eventVideoHalves(FULL) : null;
+    if (!FULL || !halves) return;
+    const youTube: string[] = [];
+    await serve(page, FULL, youTube);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/stories/events/${FULL}`);
+    const labels = page.locator('.ev-video-label');
+    await expect(labels).toHaveText([...halves.kr, ...halves.jp].map((video) => video.label));
+    await page.evaluate(() => document.fonts.ready);
+    const broken = await labels.evaluateAll((nodes) =>
+      nodes
+        .filter((node) => {
+          const size = Number.parseFloat(getComputedStyle(node).fontSize);
+          return node.getBoundingClientRect().height > size * 2;
+        })
+        .map((node) => node.textContent),
+    );
+    expect(broken, 'no wrapped label').toEqual([]);
+    const sideways = await page.evaluate(() => {
+      window.scrollTo(9999, window.scrollY);
+      return window.scrollX;
+    });
+    expect(sideways, 'no sideways scroll').toBe(0);
+    expect(youTube, 'nothing goes to YouTube before the press').toEqual([]);
   });
 }
 
