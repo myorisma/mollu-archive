@@ -78,8 +78,17 @@
   margin-bottom: var(--space-3);
 }
 
+/* One line, never wrapped (rules 6): a long name one size smaller, then "…" with the whole name in
+   its title (91.2). */
 .page .ms-volume-head h3 {
   margin: var(--space-2) 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page .ms-volume-head h3.is-long {
+  font-size: var(--size-sm);
 }
 
 .ms-volume-head p {

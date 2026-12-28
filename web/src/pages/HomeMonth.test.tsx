@@ -443,6 +443,7 @@ describe('the home 메인 스토리 and 공식 링크 (direction.md 71.4, 62.9)'
       volume: 'Vol.4 시험 편',
       chapter: 3,
       half: 'first' as const,
+      chapterTitle: '아주 길게 이어지는 가짜 장 제목',
       startsAt: '2026-12-09T02:00:00Z',
     };
     const jp = { part: 2, volume: 'Ex. 시험 편', chapter: 4, startsAt: '2026-11-25T02:00:00Z' };
@@ -463,7 +464,45 @@ describe('the home 메인 스토리 and 공식 링크 (direction.md 71.4, 62.9)'
       `/stories/main#${encodeURIComponent('p2-Vol.4-시험-편-c3-first')}`,
       `/stories/main#${encodeURIComponent('p2-Ex.-시험-편-c4')}`,
     ]);
+    // The link covers the row, so its own title carries the whole name and title a cut line hides.
+    expect(
+      within(block)
+        .getAllByRole('listitem')
+        .map((row) => within(row).getByRole('link').getAttribute('title')),
+    ).toEqual([
+      '2부 Vol.4 시험 편 3장 전반 "아주 길게 이어지는 가짜 장 제목"',
+      '2부 Ex. 시험 편 4장',
+    ]);
   });
+
+  it.each([
+    [true, true, '2부 Ex. 시험 편 4장 "가짜 제목"\nEx. 試験編 第4章「仮の題」'],
+    [true, false, '2부 Ex. 시험 편 4장 "가짜 제목"'],
+    [false, true, '2부 Ex. 시험 편 4장\nEx. 試験編 第4章'],
+    [false, false, '2부 Ex. 시험 편 4장'],
+  ])(
+    'titles the row link with its name, title %s and original %s (91.2)',
+    (title, original, expected) => {
+      const jp = {
+        part: 2,
+        volume: 'Ex. 시험 편',
+        chapter: 4,
+        startsAt: '2026-11-25T02:00:00Z',
+        ...(title ? { chapterTitle: '가짜 제목' } : {}),
+        ...(original
+          ? { volumeOriginal: 'Ex. 試験編', ...(title ? { chapterTitleOriginal: '仮の題' } : {}) }
+          : {}),
+      };
+      render(
+        <MemoryRouter>
+          <HomeMainStory story={{ kr: null, jp }} now={new Date('2026-12-28T00:00:00Z')} linked />
+        </MemoryRouter>,
+      );
+      const block = screen.getByRole('region', { name: '메인 스토리' });
+      const [row] = within(block).getAllByRole('listitem');
+      expect(within(row).getByRole('link').getAttribute('title')).toBe(expected);
+    },
+  );
 
   it("draws each server's chapter key art from GET /home, and the plate for the other", async () => {
     stubFetch({

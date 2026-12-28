@@ -17,6 +17,12 @@ import {
 import { useArrivalFocus } from '../useArrivalFocus';
 import { useScrollPlace } from '../useScrollPlace';
 
+/**
+ * From this many characters a volume name is one size smaller (rules 6): the longest real one, 22,
+ * fits at full size at 320.
+ */
+const LONG_VOLUME = 24;
+
 type Answer = { status: 'loaded'; story: MainStory } | { status: 'failed' };
 
 /**
@@ -219,7 +225,12 @@ function VolumeHead({ volume }: { volume: MainStory['parts'][number]['volumes'][
       <span className={banner.src ? 'ms-banner' : 'ms-banner is-plate'} aria-hidden="true">
         {banner.src && <img src={banner.src} alt="" loading="lazy" onError={banner.fail} />}
       </span>
-      <h3>{volume.volume}</h3>
+      <h3
+        className={[...volume.volume].length >= LONG_VOLUME ? 'is-long' : ''}
+        title={volume.volume}
+      >
+        {volume.volume}
+      </h3>
       {volume.volumeOriginal && (
         <p className="ms-original" lang="ja">
           {volume.volumeOriginal}

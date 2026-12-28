@@ -343,6 +343,30 @@ describe('메인 스토리 (direction.md 91, 91.1)', () => {
     Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
   });
 
+  it('writes a long volume name one size smaller, the whole name in its title (91.2, rules 6)', async () => {
+    const long = 'Vol.9 한 줄에 다 들어가지 않을 만큼 아주 길게 지은 가짜 이름의 시험 편';
+    const real = 'Vol.6 흘러간 시간들의 오라토리오 편';
+    stubFetch('admin', () =>
+      Response.json({
+        parts: [
+          {
+            part: 1,
+            volumes: [
+              { volume: long, chapters: [chapter()] },
+              { volume: real, chapters: [chapter()] },
+            ],
+          },
+        ],
+      }),
+    );
+    openPage();
+    const head = await screen.findByRole('heading', { level: 3, name: long });
+    expect(head.className).toBe('is-long');
+    expect(head.getAttribute('title')).toBe(long);
+    // The longest real name keeps the full size.
+    expect(screen.getByRole('heading', { level: 3, name: real }).className).toBe('');
+  });
+
   it('has no note when every date is official', async () => {
     stubFetch('admin', () => Response.json(STORY));
     openPage();

@@ -33,7 +33,8 @@ function story() {
         ...(japanOnly ? { chapterTitleOriginal: `仮の章 ${c + 1}` } : {}),
         kr: japanOnly ? null : { startsAt: day(n) },
         jp: { startsAt: day(n - 30) },
-        krForecast: japanOnly ? { startsAt: day(n + 60) } : null,
+        // Real data has no forecast next to an unofficial Japanese date: those show 「한국 미정」.
+        krForecast: japanOnly && c !== 0 && c !== 4 ? { startsAt: day(n + 60) } : null,
         jpDateUnofficial: japanOnly && (c === 0 || c === 4),
         pictureUrl: pictures && c === 2 ? '/favicon-32.png' : null,
         events:
@@ -196,3 +197,46 @@ for (const width of [390, 1440])
     const box = await link.boundingBox();
     expect(box?.height).toBe(44);
   });
+
+test('at 320 a volume name too long for its line is smaller, then ends in … on one line, whole in its title', async ({
+  page,
+}) => {
+  const long = 'Vol.9 한 줄에 다 들어가지 않을 만큼 아주 길게 지은 가짜 이름의 시험 편';
+  await page.setViewportSize({ width: 320, height: 800 });
+  await serve(page, 'admin');
+  await page.route('**/api/v1/stories/main', (route) =>
+    route.fulfill({
+      json: {
+        parts: [
+          {
+            part: 1,
+            volumes: [
+              {
+                volume: long,
+                chapters: [{ chapter: 1, kr: { startsAt: day(1) }, jp: null, events: [] }],
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto('/stories/main');
+  const head = page.getByRole('heading', { level: 3, name: long });
+  await expect(head).toHaveAttribute('title', long);
+  // One size smaller first (rules 6), then cut with …
+  await expect(head).toHaveClass('is-long');
+  const box = await head.evaluate((h3) => ({
+    cut: h3.scrollWidth > h3.clientWidth,
+    // One line: less than two font sizes tall.
+    oneLine:
+      h3.getBoundingClientRect().height < 2 * Number.parseFloat(getComputedStyle(h3).fontSize),
+  }));
+  expect(box).toEqual({ cut: true, oneLine: true });
+  expect(
+    await page.evaluate(() => {
+      window.scrollTo(9999, window.scrollY);
+      return window.scrollX;
+    }),
+  ).toBe(0);
+});

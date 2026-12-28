@@ -336,8 +336,18 @@ export function HomeMainStory({
                 </span>
                 <b title={line.name}>
                   {linked ? (
-                    // The whole row presses it (home.css), the name is its words.
-                    <Link className="home-story-link" to={mainStoryHref(chapter)}>
+                    // The whole row presses it (main-story.css), the name is its words; covering the
+                    // row, its title carries the whole name, title and original a cut line hides.
+                    <Link
+                      className="home-story-link"
+                      to={mainStoryHref(chapter)}
+                      title={[
+                        line.title ? `${line.name} "${line.title}"` : line.name,
+                        line.original,
+                      ]
+                        .filter(Boolean)
+                        .join('\n')}
+                    >
                       {line.name}
                     </Link>
                   ) : (
