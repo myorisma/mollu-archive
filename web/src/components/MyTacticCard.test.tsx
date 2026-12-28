@@ -75,6 +75,23 @@ describe('MyTacticCard', () => {
     expect(item.className).toBe('mine-item');
   });
 
+  it.each([
+    ['private', '비공개', 'muted'],
+    ['link', '링크 공유', 'info'],
+    ['public', '전체 공개', 'good'],
+  ] as const)('tags a %s tactic with its range, in the link name', (visibility, word, tone) => {
+    draw({ visibility });
+    const tag = within(link()).getByText(word).closest('.plate-tag') as HTMLElement;
+    expect(tag.className).toBe(`plate-tag is-${tone} is-soft is-s is-plain`);
+    expect(tag.parentElement).toBe(link());
+    expect(screen.getByRole('link', { name: new RegExp(word) })).toBe(link());
+  });
+
+  it('has no range tag without a range, as on the public list', () => {
+    draw({ visibility: undefined });
+    expect(document.querySelector('.plate-tag')).toBeNull();
+  });
+
   it('names an untitled card by "(제목 없음)"', () => {
     draw({ title: '  ' });
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('(제목 없음)');
