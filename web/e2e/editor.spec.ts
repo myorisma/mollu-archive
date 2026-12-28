@@ -201,7 +201,8 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   const card = cardOf(page, '코스트 6.5');
   await expect(card.locator('li.block')).toHaveCount(3);
   await expectDrawn(card.locator('li.block-ex img').first());
-  // A new block has no target: its "+" opens the picker (direction.md 29.6).
+  // A new block has no target: its "+" opens the picker (direction.md 29.6), shown on hover (56.1).
+  await card.getByRole('button', { name: `EX ${DRAWN}`, exact: true }).hover();
   await card.getByRole('button', { name: `EX ${DRAWN} 대상 고르기` }).click();
   await page
     .getByRole('dialog', { name: '대상 선택' })
@@ -1317,22 +1318,12 @@ test('the keyboard alone makes a card and works on its blocks', async ({ page, c
 
   await press(ex);
   await expect(ex).toHaveAttribute('aria-pressed', 'true');
-  // The chosen block's ‹ › (direction.md 29.6).
-  const later = card.getByRole('button', { name: '뒤로', exact: true });
-  const earlier = card.getByRole('button', { name: '앞으로', exact: true });
-  await press(later);
-  await expectOrder(/오토/, `EX ${DRAWN}`);
-  // At the party's end › is off: the focus goes to the block button (direction.md 29.6).
-  await expect(later).toHaveAttribute('aria-disabled', 'true');
-  await expect(ex, 'the focus goes to the block once › is off').toBeFocused();
-  await expect(page.getByText('2번째로 옮겼습니다.')).toHaveCount(1);
-
-  await press(earlier);
-  await expectOrder(`EX ${DRAWN}`, /오토/);
-  await expect(ex).toBeFocused();
+  // No arrows on the chosen block: a block is moved by dragging (user, 2026-12-28).
+  await expect(card.getByRole('button', { name: '뒤로', exact: true })).toHaveCount(0);
+  await expect(card.getByRole('button', { name: '앞으로', exact: true })).toHaveCount(0);
 
   // The block button has no keys of its own (T8): Alt+→ and Delete leave it as it is.
-  await tabTo(page, ex, 'Shift+Tab');
+  await expect(ex).toBeFocused();
   await page.keyboard.press('Alt+ArrowRight');
   await page.keyboard.press('Delete');
   await expectOrder(`EX ${DRAWN}`, /오토/);
@@ -1400,7 +1391,7 @@ for (const theme of ['light', 'dark'] as const) {
       const panel = page.getByRole('tabpanel');
       await panel.locator('.card-toggle').first().click();
       await panel.locator('.block-press').first().click();
-      await expect(panel.locator('.block.is-chosen .block-move')).toHaveCount(2);
+      await expect(panel.locator('.block.is-chosen .block-delete')).toBeVisible();
       for (const width of widths) {
         await expectFits(page, width, `editor, party ${party + 1} with a chosen card`);
       }

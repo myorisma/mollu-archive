@@ -86,13 +86,27 @@ export function releasePoint(event: { nativeEvent?: Event }): Point | null {
     : null;
 }
 
-/** The size of what was picked up, for the empty place drawn where it would land. */
+/**
+ * How far a negative end margin pulls what follows over [element]: a block without a target in the
+ * card being edited lays its closed target part past its face that way (direction.md 56.1).
+ */
+function overhang(element: Element): number {
+  const margin = Number.parseFloat(getComputedStyle(element).marginRight);
+  return margin < 0 ? margin : 0;
+}
+
+/** The size of what was picked up, for the empty place drawn where it would land: its place in
+    the line, without a part laid over the next block. */
 export function sourceSize(operation: { source: Operation['source'] }): {
   width: number;
   height: number;
 } {
-  const box = operation.source?.element?.getBoundingClientRect();
-  return { width: box?.width ?? 0, height: box?.height ?? 0 };
+  const element = operation.source?.element;
+  const box = element?.getBoundingClientRect();
+  return {
+    width: box && element ? box.width + overhang(element) : 0,
+    height: box?.height ?? 0,
+  };
 }
 
 const contains = (box: Box, point: Point) =>
@@ -117,7 +131,11 @@ export function blockAt(
   const blocks = card.querySelectorAll(
     '.block-list > li.block:not([data-drag-source]):not([data-dnd-placeholder])',
   );
-  const boxes = Array.from(blocks, (block) => block.getBoundingClientRect());
+  // Each block's place in the line, not a part laid over the next one.
+  const boxes = Array.from(blocks, (block) => {
+    const { left, right, top, bottom } = block.getBoundingClientRect();
+    return { left, right: right + overhang(block), top, bottom };
+  });
   return { stepId, index: indexAtPoint(boxes, point) };
 }
 
