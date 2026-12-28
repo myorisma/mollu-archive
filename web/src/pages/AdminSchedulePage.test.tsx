@@ -1457,6 +1457,121 @@ describe('공식 그림 받기', () => {
     expect(within(box).getByText('완료')).toBeTruthy();
   });
 
+  /** Types the coupon draft and a picture request into the coupon box, then presses 그림 받기. */
+  function askCoupon(box: HTMLElement, draft: object) {
+    fireEvent.change(within(box).getByRole('textbox', { name: '쿠폰 초안(JSON)' }), {
+      target: { value: JSON.stringify(draft) },
+    });
+    fireEvent.change(within(box).getByRole('textbox', { name: '그림 주소' }), {
+      target: { value: PICTURE },
+    });
+    fireEvent.change(within(box).getByRole('textbox', { name: '그림이 있는 공식 페이지 주소' }), {
+      target: { value: PAGE },
+    });
+    fireEvent.click(within(box).getByRole('button', { name: '그림 받기' }));
+  }
+  const draftOf = (box: HTMLElement) =>
+    JSON.parse(
+      (within(box).getByRole('textbox', { name: '쿠폰 초안(JSON)' }) as HTMLTextAreaElement).value,
+    );
+
+  it('keeps polling through fetching and puts the key in once it is done', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const states = ['waiting', 'fetching', 'fetching', 'fetched', 'done'];
+      let polls = -1;
+      serve({
+        'GET /api/v1/admin/official-pictures': () => {
+          if (polls < 0) return Response.json({ requests: [], hostStops: [] });
+          const state = states[Math.min(polls++, states.length - 1)];
+          const done = state === 'done';
+          return Response.json({
+            requests: [request({ state, storageKey: done ? KEY : null })],
+            hostStops: [],
+          });
+        },
+        'POST /api/v1/admin/official-pictures': () => {
+          polls = 0;
+          return Response.json(request(), { status: 201 });
+        },
+      });
+      render(<App />);
+      await screen.findByRole('heading', { level: 1, name: '확정 일정' });
+      const box = couponBox();
+      askCoupon(box, { sourceUrl: PAGE, coupons: [{ code: 'A' }] });
+      await within(box).findByText('기다리는 중');
+      await vi.advanceTimersByTimeAsync(3000);
+      await within(box).findByText('받는 중');
+      for (let i = 0; i < 4; i++) await vi.advanceTimersByTimeAsync(3000);
+      await waitFor(() => expect(draftOf(box).coupons[0].pictureKey).toBe(KEY));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('puts the key only into the draft of the notice it was asked for', async () => {
+    let list: OfficialPictureRequest[] = [];
+    serve({
+      'GET /api/v1/admin/official-pictures': () => Response.json({ requests: list, hostStops: [] }),
+      'POST /api/v1/admin/official-pictures': () => {
+        list = [request()];
+        return Response.json(request(), { status: 201 });
+      },
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '확정 일정' });
+    const box = couponBox();
+    askCoupon(box, { sourceUrl: PAGE, coupons: [{ code: 'A' }] });
+    await within(box).findByText('기다리는 중');
+    const other = { sourceUrl: `${PAGE}0`, coupons: [{ code: 'B' }] };
+    fireEvent.change(within(box).getByRole('textbox', { name: '쿠폰 초안(JSON)' }), {
+      target: { value: JSON.stringify(other) },
+    });
+    // The next poll (3 seconds) sees it done.
+    list = [request({ state: 'done', storageKey: KEY })];
+    await within(box).findByText(new RegExp(`다른 공지의 초안이라.*${KEY}`), undefined, {
+      timeout: 5000,
+    });
+    expect(draftOf(box)).toEqual(other);
+  });
+
+  it('sees its own request done even when newer ones push it out of the list shown', async () => {
+    let list: OfficialPictureRequest[] = [];
+    serve({
+      'GET /api/v1/admin/official-pictures': () => Response.json({ requests: list, hostStops: [] }),
+      'POST /api/v1/admin/official-pictures': () => {
+        list = [
+          ...[7, 6, 5, 4, 3, 2].map((id) => request({ id, state: 'failed', reason: 'timeout' })),
+          request({ state: 'done', storageKey: KEY }),
+        ];
+        return Response.json(request(), { status: 201 });
+      },
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '확정 일정' });
+    const box = couponBox();
+    askCoupon(box, { sourceUrl: PAGE, coupons: [{ code: 'A' }] });
+    await waitFor(() => expect(draftOf(box).coupons[0].pictureKey).toBe(KEY));
+  });
+
+  it('a host cleared in one box is gone from the other too', async () => {
+    let stops = [{ host: 'pbs.twimg.com', status: 429, stoppedAt: '2026-01-01T00:00:00Z' }];
+    serve({
+      'GET /api/v1/admin/official-pictures': () =>
+        Response.json({ requests: [], hostStops: stops }),
+      'DELETE /api/v1/admin/official-pictures/host-stops?host=pbs.twimg.com': () => {
+        stops = [];
+        return new Response(null, { status: 204 });
+      },
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '확정 일정' });
+    await within(scheduleBox()).findByText(/pbs.twimg.com/);
+    await within(couponBox()).findByText(/pbs.twimg.com/);
+    fireEvent.click(within(couponBox()).getByRole('button', { name: '다시 받기 허용' }));
+    await waitFor(() => expect(within(scheduleBox()).queryByText(/pbs.twimg.com/)).toBeNull());
+  });
+
   it('says a refusal and a failed request in our words, and clears a stopped host', async () => {
     let stops = [
       { host: 'pbs.twimg.com', status: 429, stoppedAt: '2026-01-01T00:00:00Z' },

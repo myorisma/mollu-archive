@@ -76,3 +76,16 @@ test('the admin asks for a chapter picture and clears a refused host', async ({ 
   );
   expect(stops.rows).toEqual([]);
 });
+
+test('the box does not scroll sideways on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await signUp(page, E2E_ADMIN_SUBJECT, '시험운영');
+  await page.goto('/admin/schedule');
+  const box = page.getByRole('region', { name: '일정 공식 그림' }).locator('.official-picture-box');
+  await expect(box.getByRole('heading', { name: '공식 그림 받기' })).toBeVisible();
+  const { scroll, client } = await box.evaluate((el) => ({
+    scroll: el.scrollWidth,
+    client: el.clientWidth,
+  }));
+  expect(scroll).toBeLessThanOrEqual(client);
+});

@@ -33,6 +33,8 @@ const KIND_LABELS: Record<OfficialPictureKind, string> = {
 
 const STATES: Record<string, [string, TagTone]> = {
   waiting: ['기다리는 중', 'info'],
+  // The fetch records it before it asks the host.
+  fetching: ['받는 중', 'info'],
   fetched: ['올리는 중', 'info'],
   done: ['완료', 'good'],
   failed: ['실패', 'bad'],
@@ -69,24 +71,33 @@ export const OFFICIAL_PICTURE_REASONS: Record<string, string> = {
   unreadable: '그림을 읽지 못했어요.',
   tooLargeConverted: 'WebP로 바꿔도 1MB를 넘어요.',
   fileChanged: '받은 파일이 바뀌어 올리지 않았어요.',
+  // Nothing asks the host again by itself (plan section 4).
+  interrupted: '받는 도중에 멈췄어요. 다시 요청해 주세요.',
+  folderFailed: '받은 그림을 서버에 두지 못했어요. 다시 요청해 주세요.',
 };
 
 const POLL_MS = 3000;
+
+/** Said on the window when a box clears a stopped host, so that the page's other box shows it too. */
+const HOST_CLEARED = 'official-picture-host-cleared';
 const SHOWN = 5;
 
 /**
  * 공식 그림 받기 (official picture fetch plan, section 3): the admin gives a picture's address and
  * the official page it is on (and for key art the event, for chapter art the picture name); the
  * server saves a request, and the fetch and upload run outside the web process. The box lists this
- * kind's newest requests with their state (기다리는 중, then the picture and its key, or the reason)
- * and the hosts stopped after a 403 or 429, each with one button that clears it. [onDone] gets a
- * request of this page visit once it is done, so a coupon key can go into the draft.
+ * kind's newest requests with their state (기다리는 중, 받는 중, 올리는 중, then the picture and its
+ * key, or the reason) and the hosts stopped after a 403 or 429, each with one button that clears it
+ * (in every box of the page). [onRequested] gets each request this box saves and [onDone] the same
+ * request once it is done, so a coupon key can go into the draft it was asked for.
  */
 export function OfficialPictureBox({
   kinds,
+  onRequested,
   onDone,
 }: {
   kinds: readonly OfficialPictureKind[];
+  onRequested?: (request: OfficialPictureRequest) => void;
   onDone?: (request: OfficialPictureRequest) => void;
 }) {
   const pictureId = useId();
@@ -118,12 +129,17 @@ export function OfficialPictureBox({
 
   useEffect(() => {
     void reload();
+    const onCleared = () => void reload();
+    window.addEventListener(HOST_CLEARED, onCleared);
+    return () => window.removeEventListener(HOST_CLEARED, onCleared);
   }, [reload]);
 
-  const shown = (list?.requests ?? [])
-    .filter((r) => (kinds as readonly string[]).includes(r.kind))
-    .slice(0, SHOWN);
-  const pending = shown.some((r) => r.state === 'waiting' || r.state === 'fetched');
+  const listed = (list?.requests ?? []).filter((r) =>
+    (kinds as readonly string[]).includes(r.kind),
+  );
+  const shown = listed.slice(0, SHOWN);
+  // Every state but the two ends: a new one is still on its way.
+  const pending = listed.some((r) => r.state !== 'done' && r.state !== 'failed');
 
   useEffect(() => {
     if (!pending) return;
@@ -132,13 +148,14 @@ export function OfficialPictureBox({
   }, [pending, reload]);
 
   useEffect(() => {
-    for (const request of shown) {
+    // Every listed request, not only the shown: an own one may be pushed out of the first few.
+    for (const request of listed) {
       if (request.state !== 'done' || !mine.current.has(request.id)) continue;
       if (reported.current.has(request.id)) continue;
       reported.current.add(request.id);
       onDone?.(request);
     }
-  }, [shown, onDone]);
+  }, [listed, onDone]);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -153,6 +170,7 @@ export function OfficialPictureBox({
         pageUrl: page.trim(),
       });
       mine.current.add(saved.id);
+      onRequested?.(saved);
       setPicture('');
       await reload();
     } catch (error) {
@@ -169,7 +187,7 @@ export function OfficialPictureBox({
   async function onClear(host: string) {
     try {
       await clearOfficialPictureHostStop(host);
-      await reload();
+      window.dispatchEvent(new Event(HOST_CLEARED));
     } catch (error) {
       setListError(errorMessage(error, '멈춘 호스트를 풀지 못했어요.'));
     }

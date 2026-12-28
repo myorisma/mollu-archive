@@ -6,6 +6,7 @@ import mollu.archive.assets.AssetPrefixes
 import mollu.archive.assets.AssetStore
 import mollu.archive.assets.AssetStoreException
 import mollu.archive.assets.AssetTakedown
+import mollu.archive.assets.AssetsProperties
 import mollu.archive.assets.EventMainPicture
 import mollu.archive.assets.EventPictureKind
 import mollu.archive.assets.LocalFolderAssetStore
@@ -17,11 +18,13 @@ import mollu.archive.jooq.tables.references.EVENT_PICTURES
 import mollu.archive.jooq.tables.references.OFFICIAL_PICTURE_REQUESTS
 import mollu.archive.jooq.tables.references.OPERATION_FLAGS
 import mollu.archive.jooq.tables.references.STORY_PICTURES
+import org.jooq.exception.DataAccessException
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.transaction.support.TransactionTemplate
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
@@ -30,6 +33,7 @@ import java.nio.file.attribute.PosixFilePermission
 import java.time.OffsetDateTime
 import javax.imageio.ImageIO
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -42,6 +46,15 @@ import kotlin.test.assertTrue
 class OfficialPictureUploadStepTest : AccountDbTest() {
     @Autowired
     lateinit var step: OfficialPictureUploadStep
+
+    @Autowired
+    lateinit var transactions: TransactionTemplate
+
+    @Autowired
+    lateinit var properties: OfficialPicturesProperties
+
+    @Autowired
+    lateinit var assets: AssetsProperties
 
     @Autowired
     lateinit var eventFiller: EventPictureFiller
@@ -304,6 +317,18 @@ class OfficialPictureUploadStepTest : AccountDbTest() {
 
         assertEquals(0, step.run(store, folder, markers).exitCode)
         assertFalse(Files.exists(marker))
+    }
+
+    @Test
+    fun `a failed look at the end sets the upload marker again`(
+        @TempDir requests: Path,
+    ) {
+        Files.createFile(requests.resolve(OfficialPictureMarkers.UPLOAD_PENDING))
+        val failing = OfficialPictureUploadStep(failingExists(dsl), transactions, properties, assets)
+
+        assertFailsWith<DataAccessException> { failing.run(store, folder, OfficialPictureMarkers(requests)) }
+
+        assertTrue(Files.exists(requests.resolve(OfficialPictureMarkers.UPLOAD_PENDING)))
     }
 
     @Test

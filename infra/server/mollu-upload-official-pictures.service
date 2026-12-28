@@ -38,9 +38,9 @@ ExecCondition=/usr/bin/test -e /var/spool/mollu-picture-requests/upload-pending
 # The fetch and the upload never run side by side (their two JVMs beside the web app): both hold this
 # lock in the picture folder (not a request file name, so the steps never touch it) for their whole
 # run. The JVM starts only once it is held. The upload waits for a running fetch however long it
-# takes (a fetch ends within its own ten minutes), so its limit is that plus its own five.
+# takes (a fetch ends within its own twelve minutes), so its limit is that plus its own five.
 ExecStart=/usr/bin/flock /var/spool/mollu-official-pictures/.run.lock /usr/bin/java $JAVA_OPTS -jar /opt/mollu/current.jar upload-official-pictures
-TimeoutStartSec=15min
+TimeoutStartSec=17min
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict

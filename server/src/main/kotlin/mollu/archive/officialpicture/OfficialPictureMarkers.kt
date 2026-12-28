@@ -5,7 +5,6 @@ import java.io.IOException
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.Path
-import java.time.Instant
 
 /**
  * The empty files in the request folder (`mollu.official-pictures.request-folder`, production
@@ -13,7 +12,7 @@ import java.time.Instant
  * work: each service starts its JVM only while its marker is there (`ExecCondition`), so an hourly
  * timer with nothing to do costs a `test`, not a JVM. A run clears its marker only at its end and sets
  * it again from the rows, so a run that is killed leaves it in place and the next timer tries again.
- * [WAKE] is the web app's alone: the fetch unit's path unit watches it. No folder (development and
+ * [WAKE] is the web app's alone, empty: the fetch unit's path unit watches it. No folder (development and
  * tests by default): nothing is written.
  */
 class OfficialPictureMarkers(
@@ -27,7 +26,8 @@ class OfficialPictureMarkers(
         } catch (_: FileAlreadyExistsException) {
             // Already set.
         } catch (e: IOException) {
-            log.warn("Official picture marker {} cannot be set: {}", name, e.toString())
+            // ERROR: without the marker no timer run takes the work.
+            log.error("Official picture marker {} cannot be set: {}", name, e.toString())
         }
     }
 
@@ -41,14 +41,19 @@ class OfficialPictureMarkers(
         }
     }
 
-    /** Sets [FETCH_PENDING] and writes [WAKE], which starts the fetch at once (the path unit). */
+    /**
+     * Sets [FETCH_PENDING] and makes [WAKE] anew, which starts the fetch at once (the path unit). Removed
+     * and created, never written through: the folder is shared with the fetch's user, which must not be
+     * able to point it at another file (a link) or block the web app (a FIFO).
+     */
     fun wakeFetch() {
         set(FETCH_PENDING)
         val file = folder?.resolve(WAKE) ?: return
         try {
-            Files.writeString(file, Instant.now().toString())
+            Files.deleteIfExists(file)
+            Files.createFile(file)
         } catch (e: IOException) {
-            // FETCH_PENDING is set: the fetch timer takes it within the hour.
+            // If FETCH_PENDING was set (an ERROR line says when not), the timer takes it within the hour.
             log.warn("The official picture fetch could not be woken: {}", e.toString())
         }
     }

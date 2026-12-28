@@ -80,9 +80,10 @@ class OfficialPictureFetchStep(
     private val log = LoggerFactory.getLogger(javaClass)
 
     /**
-     * One run. It takes no new request once it is [budget] old, so the unit's 10 minutes never cut a
+     * One run. It takes no new request once it is [budget] old, so the unit's limit never cuts a
      * request in half; the rest stay waiting for the next run. At its end it sets the markers from the
-     * rows ([OfficialPictureMarkers]). [fetcher], [folder], [clock] and [markers] are for tests.
+     * rows, and sets [OfficialPictureMarkers.UPLOAD_PENDING] as soon as a row is fetched, so that a run
+     * killed later still leaves it. [fetcher], [folder], [clock] and [markers] are for tests.
      */
     fun run(
         fetcher: OfficialPictureFetcher = OfficialPictureFetcher(),
@@ -143,6 +144,7 @@ class OfficialPictureFetchStep(
                 log.warn("Official picture request {} was ended by another run while it was fetched", id)
                 continue
             }
+            markers.set(OfficialPictureMarkers.UPLOAD_PENDING)
             log.info("Official picture request {} fetched ({} bytes, {} as WebP)", id, source.size, webp.size)
             fetched++
         }
@@ -165,6 +167,22 @@ class OfficialPictureFetchStep(
     private fun mark(markers: OfficialPictureMarkers) {
         val t = OFFICIAL_PICTURE_REQUESTS
         markers.clear(OfficialPictureMarkers.FETCH_PENDING)
+        // A failed look sets it again: without it no timer run would take what is left.
+        val pending =
+            try {
+                fetchPending()
+            } catch (e: RuntimeException) {
+                markers.set(OfficialPictureMarkers.FETCH_PENDING)
+                throw e
+            }
+        if (pending) markers.set(OfficialPictureMarkers.FETCH_PENDING)
+        if (dsl.fetchExists(t, t.STATE.eq(OfficialPictureState.FETCHED.value))) {
+            markers.set(OfficialPictureMarkers.UPLOAD_PENDING)
+        }
+    }
+
+    private fun fetchPending(): Boolean {
+        val t = OFFICIAL_PICTURE_REQUESTS
         val waiting =
             t.STATE.eq(OfficialPictureState.WAITING.value).andNotExists(
                 DSL
@@ -173,12 +191,7 @@ class OfficialPictureFetchStep(
                         OFFICIAL_PICTURE_HOST_STOPS,
                     ).where(OFFICIAL_PICTURE_HOST_STOPS.HOST.eq(t.PICTURE_HOST)),
             )
-        if (dsl.fetchExists(t, waiting.or(t.STATE.eq(OfficialPictureState.FETCHING.value)))) {
-            markers.set(OfficialPictureMarkers.FETCH_PENDING)
-        }
-        if (dsl.fetchExists(t, t.STATE.eq(OfficialPictureState.FETCHED.value))) {
-            markers.set(OfficialPictureMarkers.UPLOAD_PENDING)
-        }
+        return dsl.fetchExists(t, waiting.or(t.STATE.eq(OfficialPictureState.FETCHING.value)))
     }
 
     /**
@@ -364,12 +377,15 @@ class OfficialPictureFetchStep(
          */
         const val MAX_PIXELS = 6_000_000L
 
-        /** A fetching row older than this was left by a run that ended halfway: its unit cuts a run at 10 minutes. */
+        /**
+         * A fetching row older than this was left by a run that ended halfway: a live run keeps a row fetching
+         * for one request (a minute at most) and its conversion, and its unit cuts it at 12 minutes.
+         */
         val STALE: Duration = Duration.ofMinutes(10)
 
         /**
-         * A run takes no new request after this. It counts from [run], the unit's 10 minutes from the
-         * process start: the start-up, one more request (a minute at most) and its conversion must fit in
+         * A run takes no new request after this. It counts from [run], the unit's 12 minutes from the
+         * unit's start (up to two of them waiting for the upload's lock): the start-up, one more request (a minute at most) and its conversion must fit in
          * the rest.
          */
         val RUN_BUDGET: Duration = Duration.ofMinutes(7)

@@ -94,9 +94,15 @@ class OfficialPictureUploadStep(
             }
         markers.clear(OfficialPictureMarkers.UPLOAD_PENDING)
         val t = OFFICIAL_PICTURE_REQUESTS
-        if (dsl.fetchExists(t, t.STATE.eq(OfficialPictureState.FETCHED.value))) {
-            markers.set(OfficialPictureMarkers.UPLOAD_PENDING)
-        }
+        // A failed look sets it again: without it no timer run would take what is left.
+        val left =
+            try {
+                dsl.fetchExists(t, t.STATE.eq(OfficialPictureState.FETCHED.value))
+            } catch (e: RuntimeException) {
+                markers.set(OfficialPictureMarkers.UPLOAD_PENDING)
+                throw e
+            }
+        if (left) markers.set(OfficialPictureMarkers.UPLOAD_PENDING)
         if (error == null) {
             log.info("Official picture upload finished (uploaded {}, failed {})", uploaded, failed)
         } else {

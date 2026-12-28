@@ -245,12 +245,15 @@ class AdminOfficialPictureController(
     }
 
     /**
-     * Once the request (or the cleared stop) is committed, sets the fetch marker and writes the wake file the
+     * Sets the fetch marker now, inside the transaction (a rollback costs one empty run; a web app that
+     * dies after the commit still leaves it for the timer), and once the request (or the cleared stop)
+     * is committed sets it again and writes the wake file the
      * fetch unit's path unit watches ([OfficialPictureMarkers]): after the commit, so that the run the wake
      * starts sees the row. Nothing when no request folder is set (development and tests: the step is run by
      * hand). A failure is logged only.
      */
     private fun wake() {
+        OfficialPictureMarkers.of(properties).set(OfficialPictureMarkers.FETCH_PENDING)
         TransactionSynchronizationManager.registerSynchronization(
             object : TransactionSynchronization {
                 override fun afterCommit() = OfficialPictureMarkers.of(properties).wakeFetch()

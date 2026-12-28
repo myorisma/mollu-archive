@@ -130,6 +130,16 @@ export function withPictureKeys(
  * 받기, official picture fetch plan, section 3): the text as it is when nothing changes or it is not a
  * draft object, null when the rewrite would not keep the text's own values (as [withPictureKeys]).
  */
+/** The draft's `sourceUrl`, or undefined when the text is not a draft with one. */
+function draftSource(text: string): string | undefined {
+  try {
+    const source = (JSON.parse(text) as { sourceUrl?: unknown })?.sourceUrl;
+    return typeof source === 'string' ? source : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function withCouponPicture(text: string, key: string, source: string): string | null {
   let draft: { coupons?: unknown };
   try {
@@ -293,12 +303,9 @@ function SchedulePage() {
       </p>
       <DraftSection onSaved={reload} pictures={pictures} />
       <section className="admin-section" aria-label="일정 공식 그림">
-        <OfficialPictureBox
-          kinds={OFFICIAL_SCHEDULE_KINDS}
-          onDone={(request) => {
-            if (request.kind === 'main_chapter') void reload();
-          }}
-        />
+        {/* No reload when one is done: the chapter choices read story_pictures, which only the later
+            fill writes. */}
+        <OfficialPictureBox kinds={OFFICIAL_SCHEDULE_KINDS} />
       </section>
       <SavedSection list={list} error={listError} onChanged={reload} />
       <CouponSection />
@@ -975,10 +982,20 @@ function CouponSection() {
     void reload();
   }, [reload]);
 
+  // The draft's notice when each picture was asked for: the key goes only into that notice's draft.
+  const askedFor = useRef(new Map<number, string | undefined>());
+  const onPictureRequested = useCallback(
+    (request: OfficialPictureRequest) => askedFor.current.set(request.id, draftSource(text)),
+    [text],
+  );
   const onPictureDone = useCallback(
     (request: OfficialPictureRequest) => {
       const key = request.storageKey;
       if (!key) return;
+      if (askedFor.current.get(request.id) !== draftSource(text)) {
+        setDone(`다른 공지의 초안이라 받은 그림 키를 넣지 않았습니다. 직접 넣어 주세요: ${key}`);
+        return;
+      }
       const next = withCouponPicture(text, key, request.pageUrl);
       if (next === null) setDone(`받은 그림 키를 초안에 넣지 못했습니다. 직접 넣어 주세요: ${key}`);
       else if (next !== text) {
@@ -1100,7 +1117,11 @@ function CouponSection() {
         </p>
       </form>
       {problem && <ProblemPanel problem={problem} reasons={COUPON_REASON_MESSAGES} />}
-      <OfficialPictureBox kinds={OFFICIAL_COUPON_KINDS} onDone={onPictureDone} />
+      <OfficialPictureBox
+        kinds={OFFICIAL_COUPON_KINDS}
+        onRequested={onPictureRequested}
+        onDone={onPictureDone}
+      />
       {done && <p className="done">{done}</p>}
       {preview && stored && (
         <p className="hint error">

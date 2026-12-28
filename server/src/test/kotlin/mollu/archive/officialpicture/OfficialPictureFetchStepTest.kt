@@ -7,6 +7,7 @@ import mollu.archive.basedata.images.ImageFormat
 import mollu.archive.jooq.tables.records.OfficialPictureRequestsRecord
 import mollu.archive.jooq.tables.references.OFFICIAL_PICTURE_HOST_STOPS
 import mollu.archive.jooq.tables.references.OFFICIAL_PICTURE_REQUESTS
+import org.jooq.exception.DataAccessException
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -32,6 +33,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 import javax.imageio.ImageIO
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -51,6 +53,9 @@ class OfficialPictureFetchStepTest : AccountDbTest() {
 
     @Autowired
     lateinit var transactions: TransactionTemplate
+
+    @Autowired
+    lateinit var properties: OfficialPicturesProperties
 
     @TempDir
     lateinit var root: Path
@@ -233,6 +238,47 @@ class OfficialPictureFetchStepTest : AccountDbTest() {
             }
         step.run(fetcher, folder, ticking, markers = markers)
         assertTrue(Files.exists(marker), "the request left at the budget")
+    }
+
+    @Test
+    fun `a run killed after a fetched request still leaves the upload marker`(
+        @TempDir requests: Path,
+    ) {
+        serve("/made-up/u1.png", picture())
+        request("/made-up/u1.png")
+        request("/made-up/u2.png")
+        // The second connection kills the run, as running out of memory would.
+        val opened = AtomicInteger()
+        val killing =
+            OfficialPictureFetcher(
+                resolve = { listOf(InetAddress.getByName("8.8.8.8")) },
+                open = { raw, _, _, _ ->
+                    if (opened.incrementAndGet() == 2) throw Error("killed")
+                    raw.apply { connect(InetSocketAddress(InetAddress.getLoopbackAddress(), server.address.port)) }
+                },
+            )
+
+        assertFailsWith<Error> { step.run(killing, folder, markers = OfficialPictureMarkers(requests)) }
+
+        assertTrue(Files.exists(requests.resolve(OfficialPictureMarkers.UPLOAD_PENDING)))
+    }
+
+    @Test
+    fun `a failed look at the end sets the fetch marker again`(
+        @TempDir requests: Path,
+    ) {
+        Files.createFile(requests.resolve(OfficialPictureMarkers.FETCH_PENDING))
+        val failing = OfficialPictureFetchStep(failingExists(dsl), transactions, properties)
+
+        assertFailsWith<DataAccessException> {
+            failing.run(
+                fetcher,
+                folder,
+                markers = OfficialPictureMarkers(requests),
+            )
+        }
+
+        assertTrue(Files.exists(requests.resolve(OfficialPictureMarkers.FETCH_PENDING)))
     }
 
     @Test

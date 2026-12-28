@@ -54,6 +54,12 @@
   margin: 0;
 }
 
+/* Room at the end for the leaned plates of the fields and the switch (skewX(-10deg), controls.css):
+   at full width their corner would stick out by about 3px and scroll the box sideways at 390. */
+.official-picture-box > .form {
+  padding-inline-end: 4px;
+}
+
 /* The kind switch lines up with the fields under it (24rem, controls.css). */
 .official-picture-box .toggle-segments {
   max-width: 24rem;
