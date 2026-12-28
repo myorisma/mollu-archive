@@ -48,9 +48,10 @@ data class EventPickupStudentResponse(
 
 /**
  * The event's own pickups (spec 7): the `pickup`, `special_pickup` and `fes` banners linked to the
- * event (a rerun's 10000 + ID is the rerun), and the Korean pickup entries with `eventBound: true`
- * bound to an event entry of this event (same notice, same start). A run with none of these and no
- * Korean start takes the students of its 미래시 event row, as a forecast.
+ * event (a rerun's 10000 + ID is the rerun) that start on or after the event's earliest Korean start
+ * day (by KST day; an event with no Korean start keeps them all), and the Korean pickup entries with
+ * `eventBound: true` bound to an event entry of this event (same notice, same start). A run with
+ * none of these and no Korean start takes the students of its 미래시 event row, as a forecast.
  */
 internal class EventPickups(
     private val dsl: DSLContext,
@@ -62,7 +63,11 @@ internal class EventPickups(
         now: Instant,
     ): List<EventPickupResponse> {
         val releasedOn = dsl.krReleaseDays(now)
-        val confirmed = students(bannerStudents(eventId) + entryStudents(eventId), releasedOn)
+        // A banner whose KST start day is before the event's earliest Korean start day belongs to a
+        // Korean run the base data lacks (701's 2022-2023 runs): left out. No Korean start: all stay.
+        val firstDay = runs.mapNotNull { it.globalStartsAt?.toInstant() }.minOrNull()?.let(::kstDay)
+        val banners = bannerStudents(eventId).filter { firstDay == null || kstDay(it.startsAt) >= firstDay }
+        val confirmed = students(banners + entryStudents(eventId), releasedOn)
         val forecastRuns =
             runs
                 .map { EventRunType.fromCode(it.runType!!)!! to it }
@@ -191,5 +196,7 @@ internal class EventPickups(
     private companion object {
         /** A 리콜렉트 or 앙코르 run is not the event's (spec 7). */
         val BANNER_TYPES = listOf("pickup", "special_pickup", "fes")
+
+        fun kstDay(at: Instant): LocalDate = at.atZone(KST).toLocalDate()
     }
 }

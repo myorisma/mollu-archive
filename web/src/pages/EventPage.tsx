@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, Fragment, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useAccount } from '../account';
 import {
@@ -13,6 +13,7 @@ import {
 import { useGameButton } from '../components/GameButton';
 import { GoHome } from '../components/Guards';
 import { tableSaved } from '../components/mystudents/tableEdits';
+import { usePicture } from '../components/StudentFace';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
 import { RunTag, Tag } from '../components/Tag';
 import { bonusRates } from '../eventBonus';
@@ -26,15 +27,32 @@ import {
   treasurePath,
 } from '../events';
 import { splitEventName } from '../forecast';
+import { chapterLabel, mainStoryHref, mainStoryOpen } from '../mainStory';
 import { ownedMap } from '../myStudents';
 import { presetOf } from '../treasurePresets';
 import { useArrivalFocusOnData } from '../useArrivalFocus';
 import { BalancedParty, BonusTag, EventPickups, EventStages, PartyNotice } from './EventPageBlocks';
 import type { StageBonus } from './EventStageDetails';
 import { EventArt, EventsFailed } from './EventsPage';
+import { EventVideos, useEventVideo } from './EventVideos';
 
 /** A main name of this many characters or more is one size down in the h1 (design rules §6). */
 const LONG_EVENT_NAME = 13;
+
+/** The currency picture before its heading words (90.3), or the --fog square without one or once it fails. */
+function CurrencyPicture({ url }: { url: string | null | undefined }) {
+  const src = usePicture(url);
+  const picture = src
+    ? ({ '--currency-pic': `url(${JSON.stringify(src)})` } as CSSProperties)
+    : undefined;
+  return (
+    <span
+      className={src ? 'ev-currency-pic has-picture' : 'ev-currency-pic'}
+      style={picture}
+      aria-hidden="true"
+    />
+  );
+}
 
 type Answer =
   | {
@@ -51,7 +69,7 @@ type Answer =
 
 /**
  * `/stories/events/{eventId}`, one event (direction.md 90.2, 90.3; beta): the picture, the name and
- * a line per run, 픽업 학생 (90.8), then 보너스 학생 with one section per currency and a member's
+ * a line per run, 픽업 학생 (90.8), then 영상 (90.9), 보너스 학생 with one section per currency and a member's
  * 균형 파티 (90.4), then 스테이지. An unknown or unreadable
  * ID is the site's not-found answer (home with its notice). The student list gives the names and
  * pictures; without it each student is "학생 {ID}" with the drawn shape. An event with a 보물찾기
@@ -65,6 +83,7 @@ export function EventPage({ eventId }: { eventId: string }) {
   useArrivalFocusOnData(heading, answer?.status === 'loaded');
   const [reloads, setReloads] = useState(0);
   const treasureButton = useGameButton('sub', { small: true });
+  const eventVideo = useEventVideo();
   const { account, setSessionEnded } = useAccount();
   const member = account.status === 'loading' ? null : account.status === 'member';
   // After 다시 불러오기 the focus waits on the h1 and moves to the event's own h1 once it is drawn.
@@ -231,6 +250,7 @@ export function EventPage({ eventId }: { eventId: string }) {
                 </li>
               ))}
             </ul>
+            <EventMainStoryLinks chapters={event.mainStoryChapters} />
             {/* Only for an event with a 보물찾기 preset (direction.md 90.2, 92.2). */}
             {presetOf(event.eventId) && (
               <p className="ev-treasure">
@@ -243,6 +263,7 @@ export function EventPage({ eventId }: { eventId: string }) {
           <EventPickups event={event} students={students} />
         </div>
       </div>
+      <EventVideos event={event} eventVideo={eventVideo} />
       {/* One h2, a currency per h3 (90.8), then the 균형 파티 (90.4). */}
       <section className="ev-block is-first" aria-labelledby="ev-bonus-head">
         <h2 id="ev-bonus-head">보너스 학생</h2>
@@ -289,8 +310,13 @@ export function EventPage({ eventId }: { eventId: string }) {
               className="ev-currency"
               aria-labelledby={`ev-currency-${currency.itemId}`}
             >
-              <h3 id={`ev-currency-${currency.itemId}`} title={currencyTitle(currency)}>
-                {currencyTitle(currency)}
+              <h3
+                id={`ev-currency-${currency.itemId}`}
+                className="ev-currency-head"
+                title={currencyTitle(currency)}
+              >
+                <CurrencyPicture url={currency.pictureUrl} />
+                <span className="ev-currency-name">{currencyTitle(currency)}</span>
               </h3>
               <StudentPortraits>
                 {bonusRows(bonusStudents(currency, students), owned).map((student) => (
@@ -316,7 +342,36 @@ export function EventPage({ eventId }: { eventId: string }) {
         )}
         {bonus && <BalancedParty bonus={bonus} students={students} />}
       </section>
-      <EventStages event={event} bonus={bonus} />
+      <EventStages event={event} bonus={bonus} eventVideo={eventVideo} />
     </div>
+  );
+}
+
+/**
+ * The head's 「메인 스토리 · Ex. 데카그라마톤 편 3장」 under the runs (90.2, links plan 5), one line
+ * per linked chapter, to its row on the 메인 스토리 page; nothing while that page is 준비 중.
+ */
+export function EventMainStoryLinks({
+  chapters,
+  linked = mainStoryOpen(),
+}: {
+  chapters: EventDetail['mainStoryChapters'];
+  linked?: boolean;
+}) {
+  if (!linked || chapters.length === 0) return null;
+  return (
+    <ul className="ev-story-links">
+      {chapters.map((chapter) => {
+        // A prologue has no 「장」: 「메인 스토리 · 프롤로그」.
+        const text = `메인 스토리 · ${[chapter.volume, chapterLabel(chapter)].filter(Boolean).join(' ')}`;
+        return (
+          <li key={text}>
+            <Link to={mainStoryHref(chapter)} title={text}>
+              {text}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

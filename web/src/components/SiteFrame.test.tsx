@@ -98,6 +98,21 @@ describe('the site frame', () => {
     expect(within(side).getByRole('link', { name: '몰루 아카이브' })).toBeTruthy();
   });
 
+  // User 2026-12-28: "택틱 편집 작성 창에서는 푸터 없애자 불편하네".
+  it('draws no footer on the editor screens, and the footer everywhere else', () => {
+    for (const [path, footers] of [
+      ['/tactics/new', 0],
+      ['/tactics/abc/edit', 0],
+      ['/tactics/abc', 1],
+      ['/tactics', 1],
+    ] as const) {
+      fakeServer({ 'GET /api/v1/me': notLoggedIn });
+      renderAt(path);
+      expect(screen.queryAllByRole('contentinfo'), path).toHaveLength(footers);
+      cleanup();
+    }
+  });
+
   it("gives a guest the regrouped menu and the foot's 로그인, no hint and no 나의 집무실", async () => {
     fakeServer({ 'GET /api/v1/me': notLoggedIn });
     const side = renderAt('/terms');
@@ -202,7 +217,7 @@ describe('the site frame', () => {
 });
 
 describe('the 소식 row over 제안/문의 (design sheet 51)', () => {
-  const quietRows = (root: Element) =>
+  const inquiryRows = (root: Element) =>
     [...root.querySelectorAll('.frame-inquiry a')].map((link) => [
       link.textContent,
       link.getAttribute('href'),
@@ -214,7 +229,7 @@ describe('the 소식 row over 제안/문의 (design sheet 51)', () => {
     const side = renderAt('/news');
     const drawer = document.querySelector('.frame-drawer') as HTMLElement;
     for (const root of [side, drawer]) {
-      expect(quietRows(root)).toEqual([
+      expect(inquiryRows(root)).toEqual([
         ['소식', '/news', 'page'],
         ['제안/문의', '/inquiry', null],
       ]);
@@ -230,7 +245,7 @@ describe('the 소식 row over 제안/문의 (design sheet 51)', () => {
   it('is not marked on another page', () => {
     fakeServer({ 'GET /api/v1/me': notLoggedIn });
     const side = renderAt('/inquiry');
-    expect(quietRows(side)).toEqual([
+    expect(inquiryRows(side)).toEqual([
       ['소식', '/news', null],
       ['제안/문의', '/inquiry', 'page'],
     ]);

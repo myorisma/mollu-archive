@@ -157,7 +157,10 @@ for (const width of [1920, 1280, 390]) {
 
 // The home's slot dates at 320: one line inside the slot, an end and a start in the next year
 // included, and the longest one, whose time left is in hours.
-test("at 320 the home's slot dates are one line inside their slots", async ({ page }) => {
+test("at 320 the home's slot dates are one line inside their slots", async ({
+  page,
+  browserName,
+}) => {
   await serveForecast(page);
   const forecast = sampleForecast();
   const running = { group: 'ongoing' as const, state: 'confirmed' as const };
@@ -205,6 +208,22 @@ test("at 320 the home's slot dates are one line inside their slots", async ({ pa
   const [, longest] = await measure();
   expect(longest.height).toBeLessThanOrEqual(24);
   expect(longest.over).toBeLessThanOrEqual(0);
+  // Whole, not cut by the "…" (direction.md 102: the slot's sides narrow at 20rem for it), as on a
+  // phone, whose scrollbar is an overlay. Desktop Chromium's classic 15px scrollbar takes 7px too
+  // many: there the "…" guards it (design, 2026-12-27).
+  const cut = () => dates.nth(1).evaluate((line) => line.scrollWidth > line.clientWidth);
+  if (browserName !== 'chromium') expect(await cut()).toBe(false);
+  // A longer line than any real one ends in "…" inside its slot instead of widening it.
+  await dates.nth(1).evaluate((line) => {
+    (line.querySelector('small') as HTMLElement).textContent = '23시간 남음 23시간 남음';
+  });
+  expect(await cut()).toBe(true);
+  await expect(dates.nth(1)).toHaveCSS('text-overflow', 'ellipsis');
+  const box = await dates.nth(1).evaluate((line) => {
+    const slot = line.closest('.home-slot') as HTMLElement;
+    return line.getBoundingClientRect().right - slot.getBoundingClientRect().right;
+  });
+  expect(box).toBeLessThanOrEqual(0);
 });
 
 // The home's square art (62.5, 2026-12-27): 1.6 × the 8rem strip × its scale, its face point at
@@ -1930,7 +1949,7 @@ test('at 320 a 40-character main story volume keeps to one line, stepped down an
   await page.goto('/future');
   await waitForRows(page);
 
-  const name = page.locator('.future-name.future-fit');
+  const name = page.locator('.future-name.future-fit', { hasText: volume });
   await expect(name).toHaveText(`1부 ${volume} 3장`);
   await expect(name).toHaveClass(/is-step/);
   await expect(name).toHaveAttribute('title', `1부 ${volume} 3장`);
@@ -1945,6 +1964,44 @@ test('at 320 a 40-character main story volume keeps to one line, stepped down an
   expect(fit.height).toBeLessThan(fit.lineHeight * 1.5);
   expect(fit.cut).toBe(true);
   expect(fit.overflow).toBe('ellipsis');
+});
+
+// The names rule (5.14, rules 6) on the 기타 row and the undated 종합전술시험 line: one line, never
+// wrapped; a long made-up label steps down to 16px, then ends in "…" with the whole name in title.
+test('at 320 a long 기타 name and the undated drills keep to one line', async ({ page }) => {
+  const label = '가짜 기타 일정 이름이 아주 길어서 좁은 화면에 다 들어가지 않습니다';
+  const forecast = sampleForecast();
+  forecast.items.push(
+    item({
+      kind: 'other',
+      label,
+      startsAt: '2027-01-05T02:00:00Z',
+      endsAt: '2027-01-12T02:00:00Z',
+    }),
+  );
+  await serveForecast(page);
+  await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/future');
+  await waitForRows(page);
+  await page.evaluate(() => document.fonts.ready);
+
+  const other = page.locator('.future-name', { hasText: label });
+  const drills = page.locator('.future-name', { hasText: '호위 시험 · 사격 시험' });
+  for (const name of [other, drills]) {
+    const fit = await name.evaluate((element) => ({
+      lineHeight: Number.parseFloat(getComputedStyle(element).lineHeight),
+      height: element.getBoundingClientRect().height,
+      wrap: getComputedStyle(element).whiteSpace,
+    }));
+    expect(fit.height, 'one line').toBeLessThan(fit.lineHeight * 1.5);
+    expect(fit.wrap).toBe('nowrap');
+  }
+  await expect(other).toHaveClass(/is-step/);
+  await expect(other).toHaveAttribute('title', label);
+  expect(await other.evaluate((element) => getComputedStyle(element).textOverflow)).toBe(
+    'ellipsis',
+  );
 });
 
 // A name measured before the site font arrives is measured again once it loads: with the fallback
@@ -1966,7 +2023,7 @@ test('at 320 a main story name is fitted again after the font loads late', async
   await waitForRows(page);
   await page.evaluate(() => document.fonts.ready);
 
-  const name = page.locator('.future-name.future-fit');
+  const name = page.locator('.future-name.future-fit', { hasText: 'Vol.4' });
   await expect(name).toHaveText('1부 Vol.4 가짜바노 토끼 편 2장');
   await expect(name).not.toHaveClass(/is-step/);
   expect(await name.evaluate((element) => getComputedStyle(element).fontSize)).toBe('18px');
@@ -1987,7 +2044,7 @@ test('at 390 the 미래시 writes a main story with its part and half, uncut', a
   await waitForRows(page);
   await page.evaluate(() => document.fonts.ready);
 
-  const name = page.locator('.future-name.future-fit');
+  const name = page.locator('.future-name.future-fit', { hasText: 'Vol.2' });
   await expect(name).toHaveText('2부 Vol.2 가짜바다섬 편 1장 전반');
   const fit = await name.evaluate((element) => ({
     size: getComputedStyle(element).fontSize,

@@ -6,6 +6,7 @@ import { useFace } from '../components/StudentFace';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
 import { ServerTag, Tag, type TagTone } from '../components/Tag';
 import { homeBirthdays, mainStoryLines } from '../forecast';
+import { MAIN_STORY_PATH, mainStoryHref, mainStoryOpen } from '../mainStory';
 import { KIND_LABEL, KIND_TAG, NEWS, NEWS_PATH, NEWS_TITLE, newsLine } from '../news';
 import { dateText } from '../tactic/format';
 import { type NoteRow, noteBody, type UpdateNewsItem } from '../updateNote';
@@ -78,7 +79,7 @@ function ServerName({ server }: { server: 'kr' | 'jp' }) {
  * A Korean notice with schedule items under its address also opens into them (71.6), closed at
  * first (user 2026-12-23: "드롭다운 기본으로 모두 닫아놔").
  */
-export function HomeUpdates({ news, now }: { news: Home['updateNews']; now: Date }) {
+export function HomeUpdates({ news }: { news: Home['updateNews'] }) {
   return (
     <HomePanel id="home-updates" title="업데이트 소식" className="home-updates">
       <div className="home-updates-cols">
@@ -109,7 +110,7 @@ export function HomeUpdates({ news, now }: { news: Home['updateNews']; now: Date
                   {notices.map((notice) =>
                     server.key === 'kr' && notice.entries.length > 0 ? (
                       <li key={notice.sourceUrl} className="home-note-line">
-                        <UpdateNote notice={notice} now={now} />
+                        <UpdateNote notice={notice} />
                       </li>
                     ) : (
                       <li key={notice.sourceUrl}>
@@ -145,10 +146,10 @@ export function HomeUpdates({ news, now }: { news: Home['updateNews']; now: Date
  * chevron (user 2026-12-23: "드롭다운 있는 메뉴도 폰트를 누르면 아웃링크로 보내"); open, the 점검
  * line and the items grouped under their start (design 79.3). Closed on load.
  */
-function UpdateNote({ notice, now }: { notice: UpdateNewsItem; now: Date }) {
+function UpdateNote({ notice }: { notice: UpdateNewsItem }) {
   const [open, setOpen] = useState(false);
   const bodyId = useId();
-  const body = noteBody(notice, now);
+  const body = noteBody(notice);
   return (
     <div className="home-note">
       <div className="home-note-head">
@@ -177,9 +178,18 @@ function UpdateNote({ notice, now }: { notice: UpdateNewsItem; now: Date }) {
       </div>
       <div id={bodyId} className="home-note-body" hidden={!open}>
         {body.maintenance.map((window) => (
-          <p key={window} className="home-note-maint">
+          <p key={`${window.start}~${window.end}`} className="home-note-maint">
             <span className="home-note-maint-k">점검</span>
-            <b>{window}</b>
+            {/* Each side one piece: a narrow line breaks only after "~" (direction.md 102). */}
+            <b>
+              <span className="nowrap">{window.start}</span>
+              {window.end && (
+                <>
+                  {' ~ '}
+                  <span className="nowrap">{window.end}</span>
+                </>
+              )}
+            </b>
           </p>
         ))}
         {body.groups.map((group) => (
@@ -250,7 +260,8 @@ type Chapter = NonNullable<Home['mainStory']['kr']>;
 /**
  * A row's picture (design 71.4): the chapter's key art in a 16:9 box, whole (`object-fit:
  * contain`), decoration. With none, or one that fails, a 16:9 plate: "{N}부 {volume's first word}"
- * small over "{N}장" and its half large, so the row keeps its height. [pictureUrl] is the chapter
+ * small over "{N}장" and its half large, so the row keeps its height; a prologue (chapter 0) has
+ * "{N}부" over its volume, 「프롤로그」 (main story plan 3). [pictureUrl] is the chapter
  * key art only; the old volume banners are never drawn on the home (they wait for a story page).
  */
 export function StoryPicture({ chapter, pictureUrl }: { chapter: Chapter; pictureUrl?: string }) {
@@ -262,14 +273,13 @@ export function StoryPicture({ chapter, pictureUrl }: { chapter: Chapter; pictur
       </span>
     );
   const half = chapter.half === 'first' ? ' 전반' : chapter.half === 'second' ? ' 후반' : '';
+  const prologue = chapter.chapter === 0;
   return (
     <span className="home-story-pic home-story-plate" aria-hidden="true">
       <small>
-        {chapter.part}부 {chapter.volume.split(' ')[0]}
+        {prologue ? `${chapter.part}부` : `${chapter.part}부 ${chapter.volume.split(' ')[0]}`}
       </small>
-      <b>
-        {chapter.chapter}장{half}
-      </b>
+      <b>{prologue ? `${chapter.volume}${half}` : `${chapter.chapter}장${half}`}</b>
     </span>
   );
 }
@@ -280,14 +290,22 @@ function chapterKeyArt(url: string | null | undefined): string | undefined {
 }
 
 /**
- * 메인 스토리 (design 71.4, spec 11.1): no "전체 보기 ›" while /stories/main is 준비 중; then
- * one row per server, 한국 first: its picture, the server tag, the name, the chapter title in quotes,
+ * 메인 스토리 (design 71.4, 91.1, spec 11.1): "전체 보기 ›" to the page, and each row a link to its
+ * chapter there, only once the page is open ([linked]; none while it is 준비 중); then one row per server, 한국 first: its picture, the server tag, the name, the chapter title in quotes,
  * the Japanese original and the date. One row with both tags and the Korean picture when both are
  * the same chapter. The picture is the row's `pictureUrl` when it is chapter key art
  * (`stories/main-chapter/`, spec 11.1), else the plate. Neither region draws no panel.
  */
 
-export function HomeMainStory({ story, now }: { story: Home['mainStory']; now: Date }) {
+export function HomeMainStory({
+  story,
+  now,
+  linked = mainStoryOpen(),
+}: {
+  story: Home['mainStory'];
+  now: Date;
+  linked?: boolean;
+}) {
   const lines = mainStoryLines(story, now);
   if (lines.length === 0) return null;
   // A line one server lacks stays reserved, empty, so both date lines sit level (design 79.2); only
@@ -295,7 +313,12 @@ export function HomeMainStory({ story, now }: { story: Home['mainStory']; now: D
   const reserveTitle = lines.some((line) => line.title);
   const reserveOriginal = lines.some((line) => line.original);
   return (
-    <HomePanel id="home-story" title="메인 스토리" className="home-story">
+    <HomePanel
+      id="home-story"
+      title="메인 스토리"
+      note={linked && <Link to={MAIN_STORY_PATH}>전체 보기 ›</Link>}
+      className="home-story"
+    >
       <ul className="home-story-rows">
         {lines.map((line) => {
           const servers: ('kr' | 'jp')[] =
@@ -311,7 +334,26 @@ export function HomeMainStory({ story, now }: { story: Home['mainStory']; now: D
                     <ServerName key={server} server={server} />
                   ))}
                 </span>
-                <b title={line.name}>{line.name}</b>
+                <b title={line.name}>
+                  {linked ? (
+                    // The whole row presses it (main-story.css), the name is its words; covering the
+                    // row, its title carries the whole name, title and original a cut line hides.
+                    <Link
+                      className="home-story-link"
+                      to={mainStoryHref(chapter)}
+                      title={[
+                        line.title ? `${line.name} "${line.title}"` : line.name,
+                        line.original,
+                      ]
+                        .filter(Boolean)
+                        .join('\n')}
+                    >
+                      {line.name}
+                    </Link>
+                  ) : (
+                    line.name
+                  )}
+                </b>
                 {line.title ? (
                   <span className="home-story-title" title={line.title}>
                     “{line.title}”
@@ -441,10 +483,10 @@ function MarkLink({
 }
 
 /**
- * The 공식 링크 panel (design 74.4): a `dl` by country, the country's tag heading its owners, each
- * owner's name then its links: X and YouTube with their words beside the marks, then its site. The
- * mark addresses come from `GET /home`; while they are null (or the home failed) each mark is the
- * external-link icon.
+ * The 공식 링크 panel (design 74.4, 74.5): a `dl` by country, one soft block each, the country's
+ * tag heading its owners, each owner's name then its links: X and YouTube with their words beside
+ * the marks, then its site. The mark addresses come from `GET /home`; while they are null (or the
+ * home failed) each mark is the external-link icon.
  */
 export function HomeLinks({ marks }: { marks?: Marks }) {
   return (
@@ -453,7 +495,7 @@ export function HomeLinks({ marks }: { marks?: Marks }) {
         {OFFICIAL_LINKS.map((group) => (
           <div key={group.country}>
             <dt>
-              <Tag tone={group.country === '한국' ? 'muted' : 'warn'} look="soft" size="s">
+              <Tag tone={group.country === '한국' ? 'info' : 'warn'} look="soft" size="s">
                 {group.country}
               </Tag>
             </dt>

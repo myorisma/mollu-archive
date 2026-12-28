@@ -60,6 +60,13 @@ object AssetPrefixes {
     const val UI_GIFT_GRADE = "ui/gift-grade/"
 
     /**
+     * The six terrain aptitude faces of the student detail's 지형 적성 (design standard 68.17, spec 11.1):
+     * PNG, uploaded and filled as the UI sprites ([ClassImageUpload] with the terrain-aptitude kind);
+     * the server role may only read and list it.
+     */
+    const val UI_TERRAIN_APTITUDE = "ui/icons/terrain-aptitude/"
+
+    /**
      * The 모집 기록 form's 스택 help pictures (spec 11.1 "Exception: the 스택 help picture", design
      * standard 94.2): four PNGs at fixed keys, with no row; `GET /icons` names them and the screen
      * draws its own gauge when one is missing or the prefix is taken down. The server only reads it.
@@ -126,8 +133,9 @@ object AssetPrefixes {
     /**
      * The home's event key art (spec 11.1 v1.207), one per SchaleDB event ID: the picture of the
      * event's official Korean notice, scaled to at most 1600px wide and encoded as WebP by the upload
-     * as [EVENT_MAIN]. Written only by the upload a person runs ([EventPictureUpload]); the server role
-     * may only read and list it.
+     * as [EVENT_MAIN]. Written by the upload a person runs ([EventPictureUpload]). The official picture upload step adds
+     * here too; the server role may read, list and put, never delete (Terraform's
+     * `local.asset_put_only_prefixes`).
      */
     const val EVENT_KEY_ART = "events/key-art/"
 
@@ -141,8 +149,9 @@ object AssetPrefixes {
     /**
      * The home's main story chapter key art (spec 11.1 "Main story chapter key art"), by chapter
      * picture name: the picture of the chapter's official notice, as a WebP at most 1600px wide.
-     * Written only by the upload a person runs ([StoryPictureUpload]); the server role may only read
-     * and list it.
+     * Written by the upload a person runs ([StoryPictureUpload]). The official picture upload step adds
+     * here too; the server role may read, list and put, never delete (Terraform's
+     * `local.asset_put_only_prefixes`).
      */
     const val STORY_MAIN_CHAPTER = "stories/main-chapter/"
 
@@ -195,6 +204,12 @@ object AssetPrefixes {
     const val UI_RAID_GRADE = "ui/raid-grade/"
 
     /**
+     * The event page's currency pictures (spec 11.1 "Currency pictures"), at fixed keys
+     * `<item ID>.png` with no row, uploaded by hand; the server only reads it.
+     */
+    const val ITEM_CURRENCY = "items/currency/"
+
+    /**
      * The 보스 스킬 icons (spec 11.1 "Boss skill pictures"), by the skill's `Icon`. PNG. Uploaded and
      * filled as the detail pictures ([DetailPictureUpload]); the server role may only read and list them.
      */
@@ -209,8 +224,10 @@ object AssetPrefixes {
 
     /**
      * The 쿠폰 pictures (spec 11.1 "쿠폰 pictures"): each coupon notice's coupon picture, as a WebP at
-     * most 1600px wide, keyed by the source file's hash. Written only by the upload a person runs
-     * ([CouponPictureUpload]); the coupon draft names the key, so the server only reads it.
+     * most 1600px wide, keyed by the source file's hash. Written by the upload a person runs
+     * ([CouponPictureUpload]); the coupon draft names the key. The official picture upload step adds
+     * here too; the server role may read, list and put, never delete (Terraform's
+     * `local.asset_put_only_prefixes`).
      */
     const val COUPON_PICTURE = "coupons/picture/"
 
@@ -233,6 +250,7 @@ object AssetPrefixes {
             UI_COMING_SOON to setOf("video/mp4"),
             UI_GACHA to setOf("image/png"),
             UI_GIFT_GRADE to setOf("image/png"),
+            UI_TERRAIN_APTITUDE to setOf("image/png"),
             UI_STACK_HELP to setOf("image/png"),
             // The X logo for the dark theme is the owner's SVG (spec 11.1); served only through <img>,
             // with the CDN's CSP that runs nothing, and checked by the upload (SvgCheck).
@@ -260,6 +278,7 @@ object AssetPrefixes {
             ITEM_EQUIPMENT to setOf("image/png"),
             ITEM_GEAR to setOf("image/png"),
             ITEM_GIFT to setOf("image/png"),
+            ITEM_CURRENCY to setOf("image/png"),
             ITEM_REWARD to setOf("image/png"),
             UI_RAID_GRADE to setOf("image/png"),
             BOSS_SKILL_ICON to setOf("image/png"),

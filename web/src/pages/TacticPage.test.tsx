@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../App';
 import type { TacticResponse } from '../api';
 import { PHONE } from '../components/tactic/TacticHead';
+import { fromList } from '../tactic/listFilter';
 import { fakeServer, heldAnswer, notLoggedIn, problem, settle } from '../testing/fakeServer';
 import { readStyles } from '../testing/styles';
 import { readFixture, tacticResponse } from '../testing/tacticFixtures';
@@ -366,6 +367,87 @@ describe('TacticPage', () => {
 
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('(제목 없음)');
     expect(document.title).toBe('(제목 없음) · 몰루 아카이브');
+  });
+});
+
+// User 2026-12-28: "택틱 상세에서 택틱 목록으로 돌아가는 버튼이 없다." (direction.md 5.10c "Back link").
+describe('「‹ 택틱 목록」', () => {
+  const back = () => within(screen.getByRole('main')).queryByRole('link', { name: '택틱 목록' });
+
+  it('is first in the column, above the notice and the head, and opens the plain list', async () => {
+    serve(loaded({ mine: true, visibility: 'private' }));
+    openAt();
+    const title = await screen.findByRole('heading', { level: 1 });
+    const link = back();
+    expect(link?.getAttribute('href')).toBe('/tactics');
+    expect(link?.textContent).toBe('‹ 택틱 목록');
+    expect(document.querySelector('.read > :not(title)')).toBe(link);
+    const note = screen.getByRole('note');
+    expect(link?.compareDocumentPosition(note)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(link?.compareDocumentPosition(title)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('is there while it loads', () => {
+    serve(heldAnswer().answer);
+    openAt();
+    expect(screen.getByRole('status').textContent).toBe('불러오는 중입니다.');
+    expect(back()?.getAttribute('href')).toBe('/tactics');
+  });
+
+  it('stays the same link from loading to loaded, so a focus on it is kept', async () => {
+    const held = heldAnswer();
+    serve(held.answer);
+    openAt();
+    const link = back() as HTMLElement;
+    link.focus();
+    await act(async () => held.release(Response.json(tacticResponse())));
+    await screen.findByRole('heading', { level: 1, name: '시험 택틱' });
+    expect(back()).toBe(link);
+    expect(document.activeElement).toBe(link);
+  });
+
+  it('is there on the error panel', async () => {
+    serve(() => Promise.reject(new TypeError('Failed to fetch')));
+    openAt();
+    await screen.findByRole('heading', { level: 1, name: '택틱을 불러오지 못했습니다' });
+    expect(back()?.getAttribute('href')).toBe('/tactics');
+  });
+
+  it('is not on the not-found page, which keeps its one link', async () => {
+    serve(() => problem(404, 'tacticNotFound'));
+    openAt();
+    await screen.findByRole('heading', { level: 1, name: '없거나 볼 수 없는 택틱입니다' });
+    expect(back()).toBeNull();
+    expect(within(screen.getByRole('main')).getAllByRole('link')).toHaveLength(1);
+  });
+
+  it('is not in the popup', async () => {
+    serve(loaded());
+    openAt(`/tactics/${ID}/popup`);
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('link', { name: '택틱 목록' })).toBeNull();
+  });
+
+  it('opened from the list, goes back to its conditions and names its entry for the scroll place', async () => {
+    serve(loaded());
+    const router = openAt();
+    await act(async () => {
+      await router.navigate(`/tactics/${ID}`, {
+        state: fromList({ key: 'list-key', search: '?sort=likes' }),
+      });
+      await settle();
+    });
+    await screen.findByRole('heading', { level: 1, name: '시험 택틱' });
+    const link = back();
+    expect(link?.getAttribute('href')).toBe('/tactics?sort=likes');
+    // Only where it goes: the list's own requests are not served here.
+    await act(async () => {
+      fireEvent.click(link as HTMLElement);
+      await settle();
+    });
+    expect(router.state.location.pathname).toBe('/tactics');
+    expect(router.state.location.search).toBe('?sort=likes');
+    expect(router.state.location.state).toEqual({ scrollOf: 'list-key' });
   });
 });
 

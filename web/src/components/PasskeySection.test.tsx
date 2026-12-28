@@ -108,8 +108,8 @@ describe('PasskeySection (내 정보)', () => {
 
     const rows = within(section()).getAllByRole('listitem');
     expect(rows.map((row) => row.textContent)).toEqual([
-      '휴대폰✎12월 1일 등록 · 사용 기록 없음삭제',
-      '노트북✎12월 1일 등록 · 12월 17일 사용삭제',
+      '휴대폰✎2026.12.01 등록 · 사용 기록 없음삭제',
+      '노트북✎2026.12.01 등록 · 2026.12.17 사용삭제',
     ]);
     expect(within(rows[0]).getByRole('button', { name: '패스키 이름 수정' })).toBeTruthy();
     expect(within(rows[0]).getByRole('button', { name: '삭제: 휴대폰' })).toBeTruthy();

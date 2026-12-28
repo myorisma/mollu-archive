@@ -143,12 +143,10 @@ for (const theme of THEMES) {
     await page.goto('/stories/events/801');
     const main = page.getByRole('main');
     await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
-    // Headings in order: h2 → h3 → h4.
-    await expect(main.getByRole('heading', { level: 2 })).toHaveText([
-      '픽업 학생',
-      '보너스 학생',
-      '스테이지',
-    ]);
+    // Headings in order: h2 → h3 → h4. 영상 comes from the web code's list, so it may be there.
+    await expect(
+      main.getByRole('heading', { level: 2 }).filter({ hasNotText: /^영상$/ }),
+    ).toHaveText(['픽업 학생', '보너스 학생', '스테이지']);
     await expect(main.getByRole('heading', { level: 4 })).toHaveText([
       LONG_STAGE,
       '가짜 챌린지',
@@ -156,7 +154,7 @@ for (const theme of THEMES) {
     ]);
     const pickups = main.getByRole('region', { name: '픽업 학생' });
     await expect(pickups.locator('.ev-pickup-line')).toHaveText([
-      '2024년 3월 5일 ~ 3월 19일',
+      '2024.03.05 ~ 03.19',
       '예상일본 서버 기준',
     ]);
     await expect(main.locator('.ev-bonus')).toHaveText([

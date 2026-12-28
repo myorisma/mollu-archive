@@ -330,7 +330,7 @@ class ClassImageFillTest : BaseDataDbTest() {
     fun `the gacha pictures are uploaded under ui-gacha and the sprite fill records them`() {
         gachaRows()
         val pictures =
-            listOf("pickup", "new", "first").mapIndexed { index, code ->
+            listOf("pickup", "new", "first", "first-word").mapIndexed { index, code ->
                 val bytes = TestPng.bytes(20 + index)
                 folder.resolve("$code.png").writeBytes(bytes)
                 ClassImageUpload.Picture(code, sha256(bytes))
@@ -343,12 +343,15 @@ class ClassImageFillTest : BaseDataDbTest() {
         )
         assertTrue(lines.last().contains("fill-ui-sprites"), lines.toString())
         val keys = store.list(AssetPrefixes.UI_GACHA)
-        assertEquals(3, keys.size, keys.toString())
-        assertTrue(keys.all { Regex("^ui/gacha/(pickup|new|first)-[0-9a-f]{12}\\.png$").matches(it) }, keys.toString())
+        assertEquals(4, keys.size, keys.toString())
+        assertTrue(
+            keys.all { Regex("^ui/gacha/(pickup|new|first|first-word)-[0-9a-f]{12}\\.png$").matches(it) },
+            keys.toString(),
+        )
 
         val result = filler.run(store, pictures, UiIconKind.GACHA)
 
-        assertEquals(listOf(0, 3), listOf(result.exitCode, result.copied), result.toString())
+        assertEquals(listOf(0, 4), listOf(result.exitCode, result.copied), result.toString())
         val rows =
             dsl
                 .selectFrom(UI_ICONS)
@@ -376,17 +379,18 @@ class ClassImageFillTest : BaseDataDbTest() {
     }
 
     @Test
-    fun `the gacha pins are the three pictures, and every row is in the migration`() {
+    fun `the gacha pins are the four pictures, and every row is in the migration`() {
         assertEquals(
             listOf(
                 "pickup" to "d20964142d2790e4fa5b2d4aa7267709f7feba9bb7c663afef3eae6e18567c58",
                 "new" to "da53995a3726462914581b27410c8c259eb104204fdbf3e744e3bb22f05e481b",
                 "first" to "de6e3143575ea609f3773f1ff1c5866716ecba7af380753b3b3087024287f9ea",
+                "first-word" to "b9daf1ee789a4a65caf5f0a49a20e4ba36df0c9ee5eb8f812085ac007b98c9cc",
             ),
             ClassImageUpload.picturesOf(UiIconKind.GACHA).map { it.code to it.sha256 },
         )
         val rows = dsl.fetchValues("select code from ui_icons where kind = 'gacha'").toSet()
-        assertEquals(setOf("pickup", "new", "first"), rows)
+        assertEquals(setOf("pickup", "new", "first", "first-word"), rows)
         assertEquals(rows, UiIconKind.GACHA.codes.toSet())
     }
 
@@ -481,6 +485,74 @@ class ClassImageFillTest : BaseDataDbTest() {
         val rows = dsl.fetchValues("select code from ui_icons where kind = 'gift-grade'").toSet()
         assertEquals(setOf("best", "love", "like"), rows)
         assertEquals(rows, UiIconKind.GIFT_GRADE.codes.toSet())
+    }
+
+    /** Design standard 68.17: the six faces go up under ui/icons/terrain-aptitude/ and fill-ui-sprites records them. */
+    @Test
+    fun `the terrain aptitude faces are uploaded under their prefix and the sprite fill records them`() {
+        dsl.execute(
+            "update ui_icons set storage_key = null, copied_from = null, source_url = null, taken_down = false " +
+                "where kind = 'terrain-aptitude'",
+        )
+        val pictures =
+            UiIconKind.TERRAIN_APTITUDE.codes.mapIndexed { index, code ->
+                val bytes = TestPng.bytes(70 + index)
+                folder.resolve("$code.png").writeBytes(bytes)
+                ClassImageUpload.Picture(code, sha256(bytes))
+            }
+
+        assertEquals(
+            0,
+            ClassImageUpload.run(folder, store, { lines += it }, pictures, UiIconKind.TERRAIN_APTITUDE),
+            lines.toString(),
+        )
+        assertTrue(lines.last().contains("fill-ui-sprites"), lines.toString())
+        val keys = store.list(AssetPrefixes.UI_TERRAIN_APTITUDE)
+        assertEquals(6, keys.size, keys.toString())
+        assertTrue(
+            keys.all { Regex("^ui/icons/terrain-aptitude/(d|c|b|a|s|ss)-[0-9a-f]{12}\\.png$").matches(it) },
+            keys.toString(),
+        )
+
+        val result = filler.run(store, pictures, UiIconKind.TERRAIN_APTITUDE)
+
+        assertEquals(listOf(0, 6), listOf(result.exitCode, result.copied), result.toString())
+        val rows =
+            dsl
+                .selectFrom(UI_ICONS)
+                .where(UI_ICONS.KIND.eq("terrain-aptitude"))
+                .fetch()
+                .associate { it.code to it.storageKey }
+        assertEquals(keys.toSet(), rows.values.toSet())
+    }
+
+    /** Design standard 68.17, spec 11.1: the six terrain aptitude faces, pinned and filled with the sprites. */
+    @Test
+    fun `the terrain aptitude pins are the six faces of spec 11_1, and fill-ui-sprites fills them unless taken down`() {
+        assertEquals(
+            listOf(
+                "d" to "51e24a948482251abd98844b183015a4787317de362cffa1d45fb5cf9f37ebaa",
+                "c" to "d3c1af4767148b637588c2ae86d33ab818b13f5f6eaec68d3211c4f66f73418b",
+                "b" to "b7ef279a3c82eb9fb744a6e165566cbbabe4bcdd3c373d122dd1b2f23784c771",
+                "a" to "db860fca8f6e3371b915a09f940c729330501c06eb2d202270e68b410649cd0f",
+                "s" to "134cfeaa86e4407a06536fefbab69517d1c4994e1f5b1529230fe4bfc8ab6fe4",
+                "ss" to "457fab9b6bc37c215a24d71c05ec42cc1b791217881c501fb59999ede82dcc33",
+            ),
+            ClassImageUpload.picturesOf(UiIconKind.TERRAIN_APTITUDE).map { it.code to it.sha256 },
+        )
+        val rows = dsl.fetchValues("select code from ui_icons where kind = 'terrain-aptitude'").toSet()
+        assertEquals(setOf("d", "c", "b", "a", "s", "ss"), rows)
+        assertEquals(rows, UiIconKind.TERRAIN_APTITUDE.codes.toSet())
+
+        // A picture that is not the pinned one is a failure of the sprite command; a takedown skips the kind.
+        val bytes = TestPng.bytes(55)
+        store.put(AssetKeys.uiIcon(AssetPrefixes.UI_TERRAIN_APTITUDE, "a", bytes), bytes, "image/png")
+        assertEquals(2, filler.runUiSprites(store))
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values " +
+                "('assets_taken_down', 'ui/icons/terrain-aptitude/', 'test', now())",
+        )
+        assertEquals(0, filler.runUiSprites(store))
     }
 
     private fun brandRows() =

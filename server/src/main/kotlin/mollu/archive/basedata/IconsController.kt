@@ -143,13 +143,22 @@ class IconsController(
                 GachaIcons(
                     pickup = url(UiIconKind.GACHA, "pickup"),
                     new = url(UiIconKind.GACHA, "new"),
-                    first = url(UiIconKind.GACHA, "first"),
+                    first = url(UiIconKind.GACHA, "first-word"),
                 ),
             giftGrade =
                 GiftGradeIcons(
                     best = url(UiIconKind.GIFT_GRADE, "best"),
                     love = url(UiIconKind.GIFT_GRADE, "love"),
                     like = url(UiIconKind.GIFT_GRADE, "like"),
+                ),
+            terrainAptitude =
+                TerrainAptitudeIcons(
+                    d = url(UiIconKind.TERRAIN_APTITUDE, "d"),
+                    c = url(UiIconKind.TERRAIN_APTITUDE, "c"),
+                    b = url(UiIconKind.TERRAIN_APTITUDE, "b"),
+                    a = url(UiIconKind.TERRAIN_APTITUDE, "a"),
+                    s = url(UiIconKind.TERRAIN_APTITUDE, "s"),
+                    ss = url(UiIconKind.TERRAIN_APTITUDE, "ss"),
                 ),
             stackHelp =
                 StackHelpIcons(
@@ -195,6 +204,8 @@ data class IconsResponse(
     val school: Map<String, String?>,
     /** The favourite gifts' grade faces, best to like (design standard 68.8). */
     val giftGrade: GiftGradeIcons,
+    /** The 지형 적성 faces, by the aptitude code of the API (design standard 68.17). */
+    val terrainAptitude: TerrainAptitudeIcons,
     /** The 모집 기록 form's 스택 help pictures, 통상 and 한정, wide and narrow (spec 11.1, design standard 94.2). */
     val stackHelp: StackHelpIcons,
 )
@@ -292,7 +303,7 @@ data class GachaIcons(
     val pickup: String?,
     /** "New", the sticker on a 신규 pickup student; the text "New" when it is null or fails. */
     val new: String?,
-    /** 초회, the mark on a pickup's first copy in 내 모집 기록; a drawn mark when it is null or fails. */
+    /** 초회, the 「초회!」 lettering on a pickup's first copy in 내 모집 기록; the text 「초회!」 when it is null or fails. */
     val first: String?,
 )
 
@@ -301,6 +312,16 @@ data class GiftGradeIcons(
     val best: String?,
     val love: String?,
     val like: String?,
+)
+
+/** The six terrain aptitude faces: each is null without a picture or under a takedown. */
+data class TerrainAptitudeIcons(
+    val d: String?,
+    val c: String?,
+    val b: String?,
+    val a: String?,
+    val s: String?,
+    val ss: String?,
 )
 
 /**

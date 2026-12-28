@@ -116,6 +116,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/official-pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listOfficialPictures"];
+        put?: never;
+        post: operations["requestOfficialPicture"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/official-pictures/host-stops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["clearOfficialPictureHostStop"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/recruitment/banners": {
         parameters: {
             query?: never;
@@ -996,6 +1028,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stories/main": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["main"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/students": {
         parameters: {
             query?: never;
@@ -1658,6 +1706,7 @@ export interface components {
             name?: string | null;
             /** Format: int32 */
             order: number;
+            pictureUrl?: string | null;
             /** @enum {string} */
             region: "jp" | "global";
             students: components["schemas"]["EventBonusStudentResponse"][];
@@ -1669,6 +1718,7 @@ export interface components {
             /** Format: int32 */
             eventId: number;
             keyArtUrl?: string | null;
+            mainStoryChapters: components["schemas"]["EventMainStoryChapter"][];
             name?: string | null;
             pickups: components["schemas"]["EventPickupResponse"][];
             rerunDiffers: boolean;
@@ -1707,6 +1757,13 @@ export interface components {
         };
         EventListResponse: {
             events: components["schemas"]["EventItemResponse"][];
+        };
+        EventMainStoryChapter: {
+            /** Format: int32 */
+            chapter: number;
+            /** Format: int32 */
+            part: number;
+            volume: string;
         };
         EventPeriodResponse: {
             /** Format: date-time */
@@ -2130,6 +2187,7 @@ export interface components {
             startSkill: components["schemas"]["StartSkillIcons"];
             tacticRole: components["schemas"]["TacticRoleIcons"];
             terrain: components["schemas"]["TerrainIcons"];
+            terrainAptitude: components["schemas"]["TerrainAptitudeIcons"];
             type: components["schemas"]["TypeIcons"];
         };
         IdentityResponse: {
@@ -2171,6 +2229,24 @@ export interface components {
             thumbUrl: string;
             url: string;
         };
+        MainStoryChapterResponse: {
+            /** Format: int32 */
+            chapter: number;
+            chapterTitle?: string | null;
+            chapterTitleOriginal?: string | null;
+            events: components["schemas"]["MainStoryEventResponse"][];
+            /** @enum {string|null} */
+            half?: "first" | "second" | null;
+            jp?: components["schemas"]["MainStoryDateResponse"] | null;
+            jpDateUnofficial?: boolean | null;
+            kr?: components["schemas"]["MainStoryDateResponse"] | null;
+            krForecast?: components["schemas"]["MainStoryDateResponse"] | null;
+            pictureUrl?: string | null;
+        };
+        MainStoryDateResponse: {
+            /** Format: date-time */
+            startsAt: string;
+        };
         MainStoryEntry: {
             afterMaintenance?: boolean | null;
             /** Format: int32 */
@@ -2197,9 +2273,28 @@ export interface components {
             volume: string;
             volumeOriginal?: string | null;
         };
+        MainStoryEventResponse: {
+            /** Format: int32 */
+            eventId: number;
+            name?: string | null;
+        };
+        MainStoryPartResponse: {
+            /** Format: int32 */
+            part: number;
+            volumes: components["schemas"]["MainStoryVolumeResponse"][];
+        };
         MainStoryPictureResponse: {
             key: string;
             url: string;
+        };
+        MainStoryResponse: {
+            parts: components["schemas"]["MainStoryPartResponse"][];
+        };
+        MainStoryVolumeResponse: {
+            bannerUrl?: string | null;
+            chapters: components["schemas"]["MainStoryChapterResponse"][];
+            volume: string;
+            volumeOriginal?: string | null;
         };
         MaintenanceEntry: {
             afterMaintenance?: boolean | null;
@@ -2405,6 +2500,49 @@ export interface components {
              */
             type: "none";
         };
+        OfficialPictureError: {
+            path: string;
+            reason: string;
+        };
+        OfficialPictureHostStopView: {
+            host: string;
+            /** Format: int32 */
+            status: number;
+            /** Format: date-time */
+            stoppedAt: string;
+        };
+        OfficialPictureListResponse: {
+            hostStops: components["schemas"]["OfficialPictureHostStopView"][];
+            requests: components["schemas"]["OfficialPictureRequestView"][];
+        };
+        OfficialPictureProblem: {
+            code: string;
+            detail: string;
+            errors: components["schemas"]["OfficialPictureError"][];
+            /** Format: int32 */
+            status: number;
+            title: string;
+        };
+        OfficialPictureRequestBody: {
+            kind: string;
+            pageUrl: string;
+            pictureUrl: string;
+            target?: string | null;
+        };
+        OfficialPictureRequestView: {
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            id: number;
+            imageUrl?: string | null;
+            kind: string;
+            pageUrl: string;
+            pictureUrl: string;
+            reason?: string | null;
+            state: string;
+            storageKey?: string | null;
+            target?: string | null;
+        };
         OtherEntry: {
             afterMaintenance?: boolean | null;
             /** Format: date-time */
@@ -2604,6 +2742,8 @@ export interface components {
             name?: string | null;
         };
         RecruitmentExchange: {
+            /** @enum {string} */
+            bannerType: "pickup" | "special_pickup" | "fes" | "recollect" | "encore";
             collectionUrl?: string | null;
             /** Format: int32 */
             id: number;
@@ -3087,6 +3227,7 @@ export interface components {
             iconUrl?: string | null;
             /** Format: int32 */
             level: number;
+            name?: string | null;
             /** @enum {string|null} */
             size?: "small" | "medium" | "large" | null;
         };
@@ -3627,6 +3768,14 @@ export interface components {
             terrain?: "street" | "outdoor" | "indoor" | null;
         };
         Target: components["schemas"]["BossTarget"] | components["schemas"]["CustomTarget"] | components["schemas"]["GimmickTarget"] | components["schemas"]["StudentTarget"];
+        TerrainAptitudeIcons: {
+            a?: string | null;
+            b?: string | null;
+            c?: string | null;
+            d?: string | null;
+            s?: string | null;
+            ss?: string | null;
+        };
         TerrainAptitudes: {
             /** @enum {string} */
             indoor: "d" | "c" | "b" | "a" | "s" | "ss";
@@ -4075,6 +4224,88 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
+            };
+        };
+    };
+    listOfficialPictures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The newest 20 requests and the stopped hosts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfficialPictureListResponse"];
+                };
+            };
+        };
+    };
+    requestOfficialPicture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfficialPictureRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Saved as waiting; the fetch step is woken. Nothing is fetched here. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfficialPictureRequestView"];
+                };
+            };
+            /** @description `code`: `officialPictureRejected`, with `reason`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OfficialPictureProblem"];
+                };
+            };
+            /** @description `code`: `forbidden` (not the admin) or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    clearOfficialPictureHostStop: {
+        parameters: {
+            query: {
+                host: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The host may be fetched again; its waiting requests go on. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -6190,7 +6421,9 @@ export interface operations {
     };
     record: {
         parameters: {
-            query?: never;
+            query?: {
+                movedFrom?: number;
+            };
             header?: never;
             path: {
                 bannerId: number;
@@ -6217,8 +6450,17 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description `code`: `bannerNotFound`, no such banner or it has not started. */
+            /** @description `code`: `bannerNotFound`, no such banner or it has not started; `recordNotFound`, the member has no record at `movedFrom`. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `bannerRecorded`, with `movedFrom`: the member already recorded this banner. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6230,7 +6472,9 @@ export interface operations {
     };
     save: {
         parameters: {
-            query?: never;
+            query?: {
+                movedFrom?: number;
+            };
             header?: never;
             path: {
                 bannerId: number;
@@ -6279,8 +6523,17 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description `code`: `bannerNotFound`. */
+            /** @description `code`: `bannerNotFound`; `recordNotFound`, the member has no record at `movedFrom`. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `bannerRecorded`, with `movedFrom`: the member already recorded this banner; nothing moves. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6906,6 +7159,26 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    main: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every entered main story chapter, Korean and Japanese paired, in story order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MainStoryResponse"];
                 };
             };
         };

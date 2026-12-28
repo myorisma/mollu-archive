@@ -175,6 +175,7 @@
   grid-area: date;
   color: var(--ink-muted);
   font-size: var(--size-xs);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 

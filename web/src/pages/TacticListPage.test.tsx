@@ -13,10 +13,12 @@ import {
   settle,
 } from '../testing/fakeServer';
 import { listItem, listPage } from '../testing/listFixtures';
+import { forgetEntryState } from '../useScrollPlace';
 
 beforeEach(() => setCsrfCookie('list-token'));
 
 afterEach(() => {
+  forgetEntryState();
   cleanup();
   clearCsrfCookie();
   vi.unstubAllGlobals();
@@ -371,7 +373,7 @@ describe('applying and the loader (direction.md 39, 40.5)', () => {
         [button('대결전'), 'content=grand_assault'],
         [button(/시가지/), 'terrain=street'],
         [button(/경장/), 'armorType=light'],
-        [() => pick('난이도', '인세인'), 'difficulty=insane'],
+        [() => pick('난이도', 'INSANE인세인'), 'difficulty=insane'],
         [radio('정확히'), 'gradeMatch=exact'],
         [() => pick('파티 수 최소', '2'), 'minParties=2'],
         [button('좋아요한 택틱'), 'liked=true'],
@@ -495,7 +497,7 @@ describe('the filter controls (direction.md 40)', () => {
     const { router } = await open('/tactics?difficulty=hard', notLoggedIn, anyList);
     const box = within(main()).getByRole('combobox', { name: '난이도' });
     expect(box.tagName).not.toBe('SELECT');
-    expect(box.textContent).toBe('하드');
+    expect(box.textContent).toBe('HARD하드');
     expect(box.className).toContain('is-set');
     fireEvent.keyDown(box, { key: 'ArrowDown' });
     expect(box.getAttribute('aria-expanded')).toBe('true');
@@ -503,14 +505,14 @@ describe('the filter controls (direction.md 40)', () => {
     const options = within(main()).getAllByRole('option');
     expect(options.map((option) => option.textContent)).toEqual([
       '전체',
-      '노멀',
-      '하드',
-      '베리하드',
-      '하드코어',
-      '익스트림',
-      '인세인',
-      '토먼트',
-      '루나틱',
+      'NORMAL노멀',
+      'HARD하드',
+      'VERYHARD베리하드',
+      'HARDCORE하드코어',
+      'EXTREME익스트림',
+      'INSANE인세인',
+      'TORMENT토먼트',
+      'LUNATIC루나틱',
     ]);
     expect(options[2].getAttribute('aria-selected')).toBe('true');
     fireEvent.keyDown(box, { key: 'Home' });
@@ -519,6 +521,11 @@ describe('the filter controls (direction.md 40)', () => {
     await act(() => settle());
     expect(box.textContent).toBe('전체');
     expect(box.className).not.toContain('is-set');
+    // Typing ahead finds a row by its drawn English word: "i" lands on INSANE.
+    fireEvent.keyDown(box, { key: 'ArrowDown' });
+    fireEvent.keyDown(box, { key: 'i' });
+    const active = document.getElementById(box.getAttribute('aria-activedescendant') ?? '');
+    expect(active?.textContent).toBe('INSANE인세인');
   });
 
   it("makes a chip's grade the star group: a star applies, the lit one again or Delete clears", async () => {

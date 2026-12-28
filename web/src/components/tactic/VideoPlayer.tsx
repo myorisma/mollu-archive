@@ -65,15 +65,37 @@ export function useVideo() {
 type Kept = { anchor: Element; top: number };
 
 /**
- * The first element after the player's place and its top on the screen, when the place is above
- * the view; null when it is not, as then the content on the screen does not move.
+ * Content on the screen and its top, when the player's place is above the view; null when it is
+ * not, as then the content on the screen does not move. The content is what lies a third down the
+ * window under the place's middle (a place in a grid may reflow its neighbours, so the element
+ * right after it can move by less than what is on the screen); where the browser cannot say, the
+ * first element after the place.
  */
 function keptPlace(slot: HTMLElement | null): Kept | null {
-  if (!slot || slot.getBoundingClientRect().bottom > 0) return null;
-  let node: Element | null = slot;
-  while (node && !node.nextElementSibling) node = node.parentElement;
-  const anchor = node?.nextElementSibling;
+  if (!slot) return null;
+  const { bottom, left, right } = slot.getBoundingClientRect();
+  if (bottom > 0) return null;
+  let anchor: Element | null | undefined =
+    typeof document.elementsFromPoint === 'function'
+      ? document
+          .elementsFromPoint((left + right) / 2, window.innerHeight / 3)
+          .find((element) => !element.contains(slot) && !inStuckBox(element))
+      : null;
+  if (!anchor) {
+    let node: Element | null = slot;
+    while (node && !node.nextElementSibling) node = node.parentElement;
+    anchor = node?.nextElementSibling;
+  }
   return anchor ? { anchor, top: anchor.getBoundingClientRect().top } : null;
+}
+
+/** Whether the element or one of its ancestors stays put as the page moves (fixed or sticky). */
+function inStuckBox(element: Element): boolean {
+  for (let node: Element | null = element; node; node = node.parentElement) {
+    const { position } = getComputedStyle(node);
+    if (position === 'fixed' || position === 'sticky') return true;
+  }
+  return false;
 }
 
 export type Video = ReturnType<typeof useVideo>;
@@ -146,9 +168,9 @@ function miniPlace(columnRight: number): Mini {
 }
 
 /** The content column's right end: the read screen's whole content, whose cards may reach past
-    the head (33.2), else the player's own place. */
+    the head (33.2), or the event page's (90.8), else the player's own place. */
 function contentRight(place: Element): number {
-  return (place.closest('.read') ?? place).getBoundingClientRect().right;
+  return (place.closest('.read, .events') ?? place).getBoundingClientRect().right;
 }
 
 /**
@@ -158,16 +180,19 @@ function contentRight(place: Element): number {
  * never moves in the DOM, so the video keeps playing, and a placeholder of the box's height keeps
  * the page from jumping. While docked, the page gets room under the dock and the scroll padding
  * that keeps a focused element clear of it (WCAG 2.4.11). There is no Esc: the focus is inside
- * YouTube's frame, so the close button is the only way out.
+ * YouTube's frame, so the close button is the only way out. [miniNote], when given, fills the held
+ * place while the player is small (the event page, 90.8).
  */
 export function VideoPlayer({
   youTube,
   url,
   video,
+  miniNote,
 }: {
   youTube: YouTubeVideo;
   url: string;
   video: Video;
+  miniNote?: string;
 }) {
   const slot = video.slot;
   const box = useRef<HTMLDivElement>(null);
@@ -179,6 +204,11 @@ export function VideoPlayer({
   const className = mini ? `read-player is-mini is-${mini.mode}` : 'read-player';
   return (
     <div ref={slot} className="read-player-slot" style={held ? { height: held } : undefined}>
+      {mini && miniNote && (
+        <p className="video-mini-note">
+          <span aria-hidden="true">▶</span> {miniNote}
+        </p>
+      )}
       <div
         ref={box}
         id={video.playerId}

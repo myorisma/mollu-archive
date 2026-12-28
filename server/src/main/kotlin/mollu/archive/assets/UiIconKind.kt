@@ -44,16 +44,22 @@ enum class UiIconKind(
 
     /**
      * The 미래시 pickup zone's "Pick Up!" tab and "New" sticker (spec 11.1, design standard 55), and
-     * 내 모집 기록's 초회 mark (design standard 103), uploaded like the sprites and filled by
-     * `fill-ui-sprites`.
+     * 내 모집 기록's 초회 mark (design standard 103: the 「초회!」 lettering `first-word` from 2026-12-28; the
+     * clock `first` stays in the store unused), uploaded like the sprites and filled by `fill-ui-sprites`.
      */
-    GACHA("gacha", AssetPrefixes.UI_GACHA, listOf("pickup", "new", "first")),
+    GACHA("gacha", AssetPrefixes.UI_GACHA, listOf("pickup", "new", "first", "first-word")),
 
     /**
      * The three gift-grade faces of the favourite gifts (design standard 68.8), uploaded like the
      * sprites and filled by `fill-ui-sprites`.
      */
     GIFT_GRADE("gift-grade", AssetPrefixes.UI_GIFT_GRADE, listOf("best", "love", "like")),
+
+    /**
+     * The six terrain aptitude faces, D to SS, of the student detail's 지형 적성 (design standard 68.17),
+     * uploaded like the sprites and filled by `fill-ui-sprites`.
+     */
+    TERRAIN_APTITUDE("terrain-aptitude", AssetPrefixes.UI_TERRAIN_APTITUDE, listOf("d", "c", "b", "a", "s", "ss")),
 
     /**
      * The official X marks (black and white) and the YouTube icon of the home's 공식 링크 (spec 11.1,
@@ -172,8 +178,15 @@ enum class SpriteImage(
     /** "New" (`Gacha_New`, 110×48), the sticker on a 신규 pickup student, `gacha.new`. */
     GACHA_NEW("new", "da53995a3726462914581b27410c8c259eb104204fdbf3e744e3bb22f05e481b", AssetPrefixes.UI_GACHA),
 
-    /** 초회 (40×41), the mark on a pickup's first copy in 내 모집 기록 (design standard 103), `gacha.first`. */
+    /** 초회 (40×41), the clock mark until 2026-12-28 (design standard 103); kept in the store, served no more. */
     GACHA_FIRST("first", "de6e3143575ea609f3773f1ff1c5866716ecba7af380753b3b3087024287f9ea", AssetPrefixes.UI_GACHA),
+
+    /** 「초회!」 (201×78), the 초회 mark from 2026-12-28 (design standard 103), `gacha.first`. */
+    GACHA_FIRST_WORD(
+        "first-word",
+        "b9daf1ee789a4a65caf5f0a49a20e4ba36df0c9ee5eb8f812085ac007b98c9cc",
+        AssetPrefixes.UI_GACHA,
+    ),
 
     /** The gift-grade faces, best to like, `giftGrade.*`. */
     GIFT_GRADE_BEST(
@@ -190,6 +203,38 @@ enum class SpriteImage(
         "like",
         "c2efda16adb2e7a286a9af540a339cb64ad2e6857e7cf5928e6f302f5f570af7",
         AssetPrefixes.UI_GIFT_GRADE,
+    ),
+
+    /** The terrain aptitude faces (76 × 76, spec 11.1), D to SS, `terrainAptitude.*`. */
+    TERRAIN_APTITUDE_D(
+        "d",
+        "51e24a948482251abd98844b183015a4787317de362cffa1d45fb5cf9f37ebaa",
+        AssetPrefixes.UI_TERRAIN_APTITUDE,
+    ),
+    TERRAIN_APTITUDE_C(
+        "c",
+        "d3c1af4767148b637588c2ae86d33ab818b13f5f6eaec68d3211c4f66f73418b",
+        AssetPrefixes.UI_TERRAIN_APTITUDE,
+    ),
+    TERRAIN_APTITUDE_B(
+        "b",
+        "b7ef279a3c82eb9fb744a6e165566cbbabe4bcdd3c373d122dd1b2f23784c771",
+        AssetPrefixes.UI_TERRAIN_APTITUDE,
+    ),
+    TERRAIN_APTITUDE_A(
+        "a",
+        "db860fca8f6e3371b915a09f940c729330501c06eb2d202270e68b410649cd0f",
+        AssetPrefixes.UI_TERRAIN_APTITUDE,
+    ),
+    TERRAIN_APTITUDE_S(
+        "s",
+        "134cfeaa86e4407a06536fefbab69517d1c4994e1f5b1529230fe4bfc8ab6fe4",
+        AssetPrefixes.UI_TERRAIN_APTITUDE,
+    ),
+    TERRAIN_APTITUDE_SS(
+        "ss",
+        "457fab9b6bc37c215a24d71c05ec42cc1b791217881c501fb59999ede82dcc33",
+        AssetPrefixes.UI_TERRAIN_APTITUDE,
     ),
 
     /**

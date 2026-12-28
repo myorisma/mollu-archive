@@ -9,6 +9,8 @@ import mollu.archive.assets.EventPicture
 import mollu.archive.assets.EventPictureKind
 import mollu.archive.basedata.ImportResult
 import mollu.archive.jooq.tables.references.EVENT_PICTURES
+import mollu.archive.officialpicture.OfficialPictureKind
+import mollu.archive.officialpicture.OfficialPicturePins
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
 import org.slf4j.LoggerFactory
@@ -70,20 +72,35 @@ class EventPictureFiller(
                 { listed ->
                     val byEvent = listed.groupBy { EventPicture.eventIdOf(kind, it) }
                     val rows = rows(kind)
-                    (known.keys + rows.keys + byEvent.keys.filterNotNull()).sorted().map { eventId ->
+                    // A fetched key art (official picture fetch plan, section 5) wins over the code's pin;
+                    // only its own key is looked at, so the older object of the event is not a second match.
+                    val fetched =
+                        if (kind == EventPictureKind.KEY_ART) {
+                            OfficialPicturePins
+                                .of(dsl, OfficialPictureKind.KEY_ART)
+                                .entries
+                                .mapNotNull { (target, pin) -> target.toIntOrNull()?.let { it to pin } }
+                                .toMap()
+                        } else {
+                            emptyMap()
+                        }
+                    (known.keys + fetched.keys + rows.keys + byEvent.keys.filterNotNull()).sorted().map { eventId ->
                         val row = rows[eventId]
+                        val pin = fetched[eventId]
+                        val source = pin?.pageUrl ?: known[eventId]?.sourceUrl ?: SOURCE
                         FillPlace(
                             "event $eventId",
-                            byEvent[eventId].orEmpty(),
-                            known[eventId]?.sha256,
+                            byEvent[eventId].orEmpty().filter { pin == null || it == pin.key },
+                            pin?.sha256 ?: known[eventId]?.sha256,
                             row?.storageKey,
                             row?.sourceUrl,
                             row?.copiedFrom,
                             row?.takenDown == true,
-                            { key -> record(kind, eventId, key, known[eventId]?.sourceUrl ?: SOURCE) },
+                            { key -> record(kind, eventId, key, source) },
                             { reason, message -> EventPictureFailure(eventId, reason, message) },
                             kind.stored,
-                            known[eventId]?.sourceUrl ?: SOURCE,
+                            source,
+                            expectedKey = pin?.key,
                         )
                     }
                 },

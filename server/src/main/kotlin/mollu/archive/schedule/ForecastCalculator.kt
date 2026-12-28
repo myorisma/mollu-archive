@@ -292,8 +292,9 @@ class ForecastCalculator(
     /** Main story chapters pair by part, volume, chapter and half with the Japan items of Japan notices (4.1). */
     private fun mainStory() {
         val kind = ScheduleKind.MAIN_STORY
+        // A date not from an official notice neither sets the lag nor makes a forecast (main story plan 3).
         val japan =
-            jp.filter { it.kind == kind }.map {
+            jp.filter { it.kind == kind && !ScheduleDraftCheck.isUnofficial(it.sourceUrl) }.map {
                 JRound(
                     Unit,
                     it.span,

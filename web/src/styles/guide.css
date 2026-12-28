@@ -371,10 +371,3 @@
 .text-action.rr-guide-link {
   font-size: var(--size-xs);
 }
-
-/* The bubble's last line (72.5). */
-.text-action.inline-help-more {
-  justify-self: start;
-  margin-inline-start: -12px;
-  font-size: var(--size-xs);
-}

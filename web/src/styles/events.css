@@ -78,7 +78,8 @@
 }
 
 /* Every picture whole on --fog (never cropped, spec 11.1): the banner, the key art, or the
-   fallback card (5.14). 16:9 in the page head; a list card has the banner's own shape. */
+   fallback card (5.14), but key art on a list card (`bannerFirst`), cut to the banner's frame
+   below. 16:9 in the page head; a list card has the banner's own shape. */
 /* The box alone sets its size: no padding (aspect-ratio would then size only the content box) and
    no shrinking in the card's column; what is inside is laid over it and cannot push it. */
 .ev-art {
@@ -262,6 +263,43 @@
 @media (max-width: 40rem) {
   .page .ev-currency > h3 {
     font-size: var(--size-sm);
+  }
+}
+
+/* The currency picture before the words (90.3): only the words are cut. */
+.page .ev-currency > h3.ev-currency-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ev-currency-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Without a picture, or once it fails: the --fog square with a 1px --line edge. */
+.ev-currency-pic {
+  flex: none;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--fog);
+}
+
+.ev-currency-pic.has-picture {
+  border: 0;
+  border-radius: 0;
+  background: var(--currency-pic) center / contain no-repeat;
+}
+
+@media (max-width: 40rem) {
+  .ev-currency-pic {
+    width: 28px;
+    height: 28px;
   }
 }
 

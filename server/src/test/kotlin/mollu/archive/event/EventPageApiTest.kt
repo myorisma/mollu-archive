@@ -184,6 +184,61 @@ class EventPageApiTest {
     }
 
     @Test
+    fun `a banner that starts before the event's first Korean day is not in its pickups`() {
+        for (id in listOf(10005, 10006, 10007, 10008)) student(id)
+        // The 701 shape: notices name the event for older Korean runs that the base data lacks.
+        event(701, "first", "2024-01-01T11:00", "2024-06-11T12:30")
+        // The 854 shape: a run with no Korean end, its later banners still the event's.
+        dsl.execute(
+            "insert into game_events (event_id, run_type, jp_starts_at, jp_ends_at, global_starts_at, " +
+                "global_ends_at, name, created_at, updated_at) values (854, 'first', $T, $T, $T, null, null, now(), now())",
+            ts("2026-01-01T11:00"),
+            ts("2026-01-01T11:00", 14),
+            ts("2026-05-26T11:00"),
+        )
+        // No Korean run: every banner stays.
+        event(870, "first", "2026-01-01T11:00", null)
+        // Periods 2 to 6.
+        for (start in listOf("2022-06-28", "2023-05-16", "2024-06-11", "2026-05-26", "2026-06-23")) {
+            dsl.execute(
+                "insert into recruitment_periods (starts_at, ends_at) values ($T, $T)",
+                ts("${start}T11:00"),
+                ts("${start}T11:00", 7),
+            )
+        }
+        // Two years before the run: one student only there, one (10006) also in the run's rerun banner.
+        banner("pickup", 701, 10005, period = 2)
+        banner("pickup", 701, 10006, period = 3)
+        // The run's start day, an hour and a half before the run opens: the event's.
+        banner("pickup", 701, 10007, period = 4)
+        banner("pickup", 701, 10006, rerun = true, period = 4)
+        banner("pickup", 854, 10001, period = 5)
+        banner("pickup", 854, 10002, period = 6)
+        banner("pickup", 870, 10008, period = 2)
+        assertEquals(
+            listOf(
+                EventPickupResponse(
+                    EventRunType.FIRST,
+                    ForecastState.CONFIRMED,
+                    listOf(
+                        EventPickupStudentResponse(10007, PickupRunType.FIRST, isNew = true),
+                        EventPickupStudentResponse(10006, PickupRunType.RERUN, isNew = false),
+                    ),
+                ),
+            ),
+            events.detail(701, now).pickups,
+        )
+        assertEquals(
+            listOf(EventPickupResponse(EventRunType.FIRST, ForecastState.CONFIRMED, firsts(10001, 10002))),
+            events.detail(854, now).pickups,
+        )
+        assertEquals(
+            listOf(EventPickupResponse(EventRunType.FIRST, ForecastState.CONFIRMED, firsts(10008))),
+            events.detail(870, now).pickups,
+        )
+    }
+
+    @Test
     fun `stages are 퀘스트 then 챌린지 by number, and the event_stages flag hides the names at once`() {
         val stages =
             listOf(
@@ -282,6 +337,29 @@ class EventPageApiTest {
         }
         mockMvc.get("/api/v1/events/846").andExpect {
             jsonPath("$.stages.length()") { value(1) }
+        }
+    }
+
+    /** Links plan 5: the event names its main story chapter once that chapter is entered. */
+    @Test
+    fun `an event lists its linked main story chapter once it is entered`() {
+        event(854, "first", "2026-04-01T11:00", "2026-05-26T11:00")
+        assertEquals(emptyList(), events.detail(854, now).mainStoryChapters)
+        assertEquals(emptyList(), events.detail(844, now).mainStoryChapters)
+
+        dsl.execute(
+            "insert into schedule_entries (source_url, notice_date, region, kind, starts_at, ends_at, " +
+                "after_maintenance, details, created_at) values " +
+                "('https://forum.nexon.com/bluearchive/board_view?thread=9', " +
+                "cast('2026-03-01' as date), 'kr', 'main_story', $T, null, false, cast(? as jsonb), now())",
+            ts("2026-03-02T11:00"),
+            """{"part": 1, "volume": "Ex. 데카그라마톤 편", "chapter": 3}""",
+        )
+        mockMvc.get("/api/v1/events/854").andExpect {
+            jsonPath("$.mainStoryChapters.length()") { value(1) }
+            jsonPath("$.mainStoryChapters[0].part") { value(1) }
+            jsonPath("$.mainStoryChapters[0].volume") { value("Ex. 데카그라마톤 편") }
+            jsonPath("$.mainStoryChapters[0].chapter") { value(3) }
         }
     }
 

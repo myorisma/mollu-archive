@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import { NEWS } from '../news';
@@ -93,7 +93,7 @@ describe('몰루 아카이브 소식 (spec 7, design 50.5)', () => {
       '넷째',
     ]);
     const open = screen.getByRole('region', { name: '열었습니다' });
-    expect(within(open).getByText('2026.12.19').getAttribute('dateTime')).toBe('2026-12-19');
+    expect(within(open).getByText('2026년 12월 19일').getAttribute('dateTime')).toBe('2026-12-19');
     expect(within(open).getByText('공지')).toBeTruthy();
     expect(within(open).getByText('둘째 줄')).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: '열었습니다' }));
@@ -104,6 +104,21 @@ describe('몰루 아카이브 소식 (spec 7, design 50.5)', () => {
         .map((each) => each.textContent),
     ).toEqual(['새로 생긴 것', '바뀐 것']);
     expect(within(patch).getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('goes back to the top and the h1 when 소식 is pressed on an entry', async () => {
+    stubFetch();
+    const scrollTo = vi.fn();
+    vi.stubGlobal('scrollTo', scrollTo);
+    openAt('/news#2026-12-19-open');
+    render(<App />);
+    await screen.findByRole('heading', { level: 1 });
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: '열었습니다' }));
+    const side = screen.getByRole('complementary', { name: '사이드 메뉴' });
+    fireEvent.click(within(side).getByRole('link', { name: '소식' }));
+    expect(window.location.hash).toBe('');
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
   });
 
   it('says there is no news under the h1 when there are no entries (design 73)', async () => {

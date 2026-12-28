@@ -195,3 +195,66 @@ describe('the editor drift fixes of 2026-12-24 (rules.md §2-§5, §9)', () => {
     expect(invalid.get('background')).toBe('color-mix(in srgb, var(--error) 6%, var(--paper))');
   });
 });
+
+describe('the exchange row and 초회 of 2026-12-28 (78.1, 103)', () => {
+  it('rings only the New sticker or its dashed slot on hover and focus, not the 50 × 44 press area', () => {
+    expect(onlyRule('.rr-new-corner').get('background')).toBe('none');
+    expect(RULES.some((rule) => rule.selector === '.rr-new-corner:hover')).toBe(false);
+    expect(onlyRule('.rr-new-corner:focus-visible').get('outline')).toBe('none');
+    const ring = onlyRule('.rr-new-corner:is(:hover, :focus-visible) .pickup-new');
+    expect([ring.get('outline'), ring.get('outline-offset'), ring.get('border-radius')]).toEqual([
+      '2px solid var(--link)',
+      '1px',
+      'var(--radius-s)',
+    ]);
+    expect(onlyRule('.rr-new-slot').get('border')).toBe('1.5px dashed var(--line-off)');
+    expect(onlyRule('.rr-new-corner:is(:hover, :focus-visible) .rr-new-slot').get('border')).toBe(
+      '1.5px solid var(--link)',
+    );
+  });
+
+  it('draws the × as the editor’s delete: red edge and ×, the paper halo, the error ground on hover', () => {
+    const remove = onlyRule('.rr-exchange-remove');
+    expect([
+      remove.get('border'),
+      remove.get('color'),
+      remove.get('background'),
+      remove.get('box-shadow'),
+    ]).toEqual([
+      '1.5px solid var(--error-edge)',
+      'var(--error)',
+      'var(--paper)',
+      '0 0 0 1.5px var(--paper)',
+    ]);
+    expect(onlyRule('.rr-exchange-remove:hover').get('background')).toBe('var(--error-panel)');
+  });
+
+  it('boxes 「초회!」 at 34 × 17, cutting the picture’s side margins', () => {
+    const box = onlyRule('.first-mark');
+    expect(
+      ['top', 'right', 'width', 'height', 'overflow', 'transform'].map((name) => box.get(name)),
+    ).toEqual(['-7px', '-7px', '34px', '17px', 'hidden', 'rotate(8deg)']);
+    const picture = onlyRule('.first-mark > img');
+    expect(['width', 'height', 'margin-left'].map((name) => picture.get(name))).toEqual([
+      '43.8px',
+      '17px',
+      '-5px',
+    ]);
+  });
+
+  it('puts 「초회!」 under the 픽업 tag on the form’s tile, 11px down', () => {
+    expect(onlyRule('.rr-pick > .first-mark').get('top')).toBe('11px');
+  });
+
+  it('draws no empty exchange block, so the period grid adds no gap (PR 609 review)', () => {
+    expect(onlyRule('.rr-exchanges:empty').get('display')).toBe('none');
+  });
+
+  it('gives a portrait with 초회 10px more after it, on the card and in the exchange row (103)', () => {
+    expect(
+      onlyRule(
+        '.rr-stars > .portrait:has(> .first-mark), .rr-exchange-list > .portrait:has(> .first-mark)',
+      ).get('margin-inline-end'),
+    ).toBe('10px');
+  });
+});

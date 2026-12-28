@@ -71,11 +71,6 @@ function seoul(time: string | Date): SeoulParts {
   };
 }
 
-/** The year it is now in Korea: a date of another year gets its year written. */
-export function seoulYear(now: Date): number {
-  return seoul(now).year;
-}
-
 /**
  * "12월 8일", with the year only when the date is not in [year] ("2027년 1월 5일"). A `date` value
  * ("2026-11-30") is a Korean day.
@@ -120,12 +115,6 @@ export type DateCell = { main: DatePart[]; lines: DatePart[] };
 export function seoulDay(time: string | Date): number {
   const day = seoul(time);
   return Date.UTC(day.year, day.month - 1, day.day) / 86_400_000;
-}
-
-/** "12/15": the Korean month and day, for the admin schedule's pickup lines. */
-export function shortDay(time: string): string {
-  const day = seoul(time);
-  return `${day.month}/${day.day}`;
 }
 
 /** "D-4" to a start; "D-day" on its day (AI pick). */

@@ -34,6 +34,9 @@ val jooqVersion = "3.21.9"
 // (plan step 4, section 9) and only the copy commands load it, never the web app.
 val awsSdkVersion = "2.59.9"
 
+// DuckDB's JDBC driver, pinned exactly (spec 9.1); checked on the sample files written by DuckDB 1.4.1.
+val duckdbVersion = "1.5.6.0"
+
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
@@ -79,6 +82,17 @@ dependencies {
     // native code must only ever see pixels the server decoded itself (CardPictureCodec).
     implementation("com.twelvemonkeys.imageio:imageio-webp:3.15.3")
     implementation("com.github.usefulness:webp-imageio:0.11.0")
+
+    // Japan ranking files (japan ranking stats plan 3): DuckDB reads both the .db and the parquet.
+    // One jar per platform, as the one with every platform is 85 MB: the server program holds the
+    // Linux arm64 one only; tests add x86_64 Linux (CI) and Windows (this PC), bootRun adds Windows.
+    implementation("org.duckdb:duckdb_jdbc:$duckdbVersion:linux_arm64")
+    testRuntimeOnly("org.duckdb:duckdb_jdbc:$duckdbVersion:linux_amd64")
+    testRuntimeOnly("org.duckdb:duckdb_jdbc:$duckdbVersion:windows_amd64")
+    developmentOnly("org.duckdb:duckdb_jdbc:$duckdbVersion:windows_amd64")
+    // The ranking source sends its .db files Brotli-encoded (Content-Encoding: br), which the JDK
+    // cannot read. Google's decoder, pinned exactly (MIT, plain Java, no native code).
+    implementation("org.brotli:dec:0.1.2")
 
     // jOOQ code generation reads the Flyway SQL files. No running database is needed.
     jooqCodegen("org.jooq:jooq-meta-extensions:$jooqVersion")
@@ -211,6 +225,8 @@ tasks.withType<Test> {
 // `test` fails when openapi/openapi.json is not what the code produces now.
 tasks.test {
     inputs.file(openApiFile).optional()
+    // OfficialPictureHeapTest runs with the fetch unit's JAVA_OPTS.
+    inputs.file("../infra/server/mollu-fetch-official-pictures.service")
     systemProperty("mollu.openApiMode", "check")
 }
 
@@ -367,6 +383,20 @@ tasks.register<JavaExec>("uploadUiGiftGrade") {
     args("--kind=gift-grade")
     providers.gradleProperty("giftGradeFolder").orNull?.let { args("--folder=$it") }
     providers.gradleProperty("giftGradeStore").orNull?.let { args("--store=$it") }
+}
+
+// `mollu ui-terrain-aptitude <folder> [store]`: uploads the six terrain aptitude faces (d.png, c.png,
+// b.png, a.png, s.png and ss.png at the folder's top) into ui/icons/terrain-aptitude/ of the asset
+// store (design standard 68.17), as uploadUiGiftGrade. -PterrainAptitudeFolder=<folder> is required.
+tasks.register<JavaExec>("uploadUiTerrainAptitude") {
+    description = "Uploads the terrain aptitude faces from a local folder (-PterrainAptitudeFolder=<folder>)."
+    group = "application"
+    mainClass = "mollu.archive.assets.ClassImageUploadKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    args("--kind=terrain-aptitude")
+    providers.gradleProperty("terrainAptitudeFolder").orNull?.let { args("--folder=$it") }
+    providers.gradleProperty("terrainAptitudeStore").orNull?.let { args("--store=$it") }
 }
 
 // `mollu brand-marks <folder> [store]`: uploads the official X and YouTube marks (x-black.png,

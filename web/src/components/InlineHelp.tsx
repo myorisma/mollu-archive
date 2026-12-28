@@ -11,17 +11,11 @@ import { useToggletip } from './useToggletip';
 export function InlineHelp({
   label,
   lines,
-  example,
-  more,
   picture,
 }: {
   /** The visible label's words: the button is "{label} 도움말". */
   label: string;
   lines: readonly string[];
-  /** Left out by a light bubble, such as 모집 스택's (85.4). */
-  example?: string;
-  /** A link at the bubble's end, such as the guide's "자세히 보기" (72.5). */
-  more?: ReactNode;
   /** A picture before the lines, such as the form's 스택 gauge (94.2). */
   picture?: ReactNode;
 }) {
@@ -45,8 +39,6 @@ export function InlineHelp({
               {line}
             </span>
           ))}
-          {example && <span className="inline-help-example">{example}</span>}
-          {more}
         </span>
       )}
     </span>

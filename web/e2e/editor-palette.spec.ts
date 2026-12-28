@@ -35,7 +35,7 @@ test('puts a boss gimmick from the palette into a card, by mouse and by keyboard
   await page.getByRole('group', { name: '콘텐츠' }).getByText('총력전').click();
   await pickBoss(page, READ_BOSS.name);
   await page.getByRole('group', { name: '지형' }).getByText('시가지').click();
-  await page.getByRole('group', { name: '난이도' }).getByText('인세인').click();
+  await page.getByRole('group', { name: '난이도' }).getByText('INSANE', { exact: true }).click();
   await page.getByRole('button', { name: '파티 편성으로' }).click();
   await expect(page).toHaveURL(/\/tactics\/[^/]+\/edit$/);
   const editPath = new URL(page.url()).pathname;

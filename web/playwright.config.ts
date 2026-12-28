@@ -72,10 +72,18 @@ const fakeProviderAddresses = [
  * send the login to Google's address, the browser fails at once (ERR_NAME_NOT_RESOLVED) instead
  * of reaching Google. A route could not do this: it does not see the request that a redirect
  * makes, and the login start is a redirect.
+ *
+ * No font hinting: headless Chromium on Linux otherwise rounds every glyph advance to a whole
+ * pixel, so text runs wider than in Chromium on Windows, the one other system measured (16 Hangul
+ * at 12px: 170.89px against 165.77px, on the CI runner 2026-12-27). Without hinting the runner's
+ * widths equal Windows' to the 1/64 px. No effect on Windows.
  */
 const chromiumLocalOnly = {
   launchOptions: {
-    args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1'],
+    args: [
+      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1',
+      '--font-render-hinting=none',
+    ],
   },
 };
 
@@ -156,14 +164,18 @@ const FONT_METRICS = /[\\/]font-metrics\.spec\.ts$/;
 /** The tag colours the browser computes (direction.md 69): one of the few specs CI runs. */
 const TAG_COLOURS = /[\\/]tag-colours\.spec\.ts$/;
 
-/** The 업데이트 kind tag of the news (direction.md 69): one line beside the date, in WebKit too. */
-const NEWS_TAG = /[\\/]news-update-tag\.spec\.ts$/;
+/**
+ * The 업데이트 kind tag of the news (direction.md 69): one line beside the date, in WebKit too; and
+ * 소식 pressed on /news itself going back to the top and the h1.
+ */
+const NEWS_TAG = /[\\/]news-(update-tag|page)\.spec\.ts$/;
 
 /**
  * 이벤트 스토리 (direction.md 90): the event page's owned and 미보유 bonus lists in WebKit too, and
- * its stage panel (90.9), whose kept row place matters where there is no scroll anchoring (Safari).
+ * its stage panel (90.9), whose kept row place matters where there is no scroll anchoring (Safari),
+ * and its small video player (90.8).
  */
-const EVENTS = /[\\/]event(s|-page)\.spec\.ts$/;
+const EVENTS = /[\\/]event(s|-page|-videos)\.spec\.ts$/;
 
 /** 쿠폰 (direction.md 89): a code's line at 320 differs in WebKit, whose glyphs run wider. */
 const COUPONS = /[\\/]coupons\.spec\.ts$/;
@@ -182,6 +194,12 @@ const BOSS_REWARDS = /[\\/]boss-rewards\.spec\.ts$/;
 
 /** A year on every date, one line each (direction.md 102): home, /raids and 미래시. */
 const YEAR_DATES = /[\\/]year-dates\.spec\.ts$/;
+
+/**
+ * 메인 스토리 (direction.md 91.1, 91.2): the jump's landing and focus with no scroll anchoring
+ * (Safari), and the date lines with the 「비공식」 tag in their column, as WebKit's wider glyphs run.
+ */
+const MAIN_STORY = /[\\/]main-story\.spec\.ts$/;
 
 export default defineConfig({
   testDir: './e2e',
@@ -249,6 +267,7 @@ export default defineConfig({
         RAID_DATES,
         BOSS_REWARDS,
         YEAR_DATES,
+        MAIN_STORY,
       ],
     },
     {

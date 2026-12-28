@@ -1,0 +1,15 @@
+# Managed by infra/server/install.sh. Runs mollu-upload-official-pictures.service nine minutes after
+# the timer starts (boot or install), after the fetch's first run at seven (the service waits for a
+# fetch that is still running: one lock around both), and then an hour after each run ends. A fetch
+# run normally starts the upload itself when it ends; this catches a start that was missed, or a run
+# that a store failure ended with requests left fetched. An hour, so that a JVM does not start for
+# nothing every few minutes on a 2 GB server. Mask it together with its service.
+[Unit]
+Description=mollu-archive official picture upload retries
+
+[Timer]
+OnActiveSec=9min
+OnUnitInactiveSec=1h
+
+[Install]
+WantedBy=timers.target

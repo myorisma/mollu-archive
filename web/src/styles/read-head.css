@@ -350,10 +350,9 @@
   .read {
     display: grid;
     grid-template-columns: 40rem minmax(0, 1fr);
-    /* At most six pieces on the left (two notices, the head, the tabs, 편성, the delete). The
-       cards span them and a closing 1fr row, which takes their extra height, so the left rows
-       do not stretch. */
-    grid-template-rows: repeat(6, auto) 1fr;
+    /* At most nine pieces (the back link, four notices, the head, the tabs, 편성, the delete). The link has
+       row 1 to itself (5.10c); the cards span the rest and a 1fr row, so the left rows do not stretch. */
+    grid-template-rows: repeat(9, auto) 1fr;
     column-gap: var(--space-6);
     align-items: start;
   }
@@ -368,19 +367,23 @@
   .read .party-panel > * {
     grid-column: 1;
   }
+  .read > .back-link {
+    grid-column: 1 / -1;
+  }
 
   .read .party-bar {
     margin-top: var(--space-6);
   }
 
   /* Grid items keep their margins: the notice's paragraph margin would start it below the cards. */
-  .read > :first-child {
+  .read > :first-child,
+  .read > .back-link + * {
     margin-top: 0;
   }
 
   .read .party-panel > .party-cards {
     grid-column: 2;
-    grid-row: 1 / -1;
+    grid-row: 2 / -1;
   }
 
   .read .party-cards > .step-list {

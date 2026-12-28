@@ -1,5 +1,6 @@
 import {
   type FormEvent,
+  Fragment,
   type RefObject,
   useCallback,
   useEffect,
@@ -11,6 +12,7 @@ import { useAccount } from '../account';
 import { deletePasskey, fetchMyPasskeys, type Passkey, renamePasskey } from '../api';
 import { codeMessage, errorMessage, hasCode } from '../errorMessages';
 import { isUnauthenticated, type PasskeyOutcome, registerPasskey } from '../passkey';
+import { dateText } from '../tactic/format';
 import { textLength } from '../tactic/limits';
 import { ConfirmDialog, Dialog } from './Dialog';
 import { useGameButton } from './GameButton';
@@ -19,19 +21,13 @@ import { EditButton, InlineEdit } from './InlineEdit';
 import { KeyMark } from './LoginMarks';
 import { useToast } from './Toast';
 
-/** "12월 1일", the day in Korea (direction.md 65.2). */
-const day = new Intl.DateTimeFormat('ko-KR', {
-  month: 'long',
-  day: 'numeric',
-  timeZone: 'Asia/Seoul',
-});
-
-/** "12월 1일 등록 · 12월 17일 사용", or "· 사용 기록 없음" (65.2). */
-export function passkeyDates(passkey: Passkey): string {
-  const used = passkey.lastUsedAt
-    ? `${day.format(new Date(passkey.lastUsedAt))} 사용`
-    : '사용 기록 없음';
-  return passkey.createdAt ? `${day.format(new Date(passkey.createdAt))} 등록 · ${used}` : used;
+/**
+ * The parts of "2026.12.01 등록 · 2026.12.17 사용", or "· 사용 기록 없음" (65.2), Korea's days
+ * (direction.md 102). Each part stays whole; a narrow row breaks only between them.
+ */
+export function passkeyDates(passkey: Passkey): string[] {
+  const used = passkey.lastUsedAt ? `${dateText(passkey.lastUsedAt)} 사용` : '사용 기록 없음';
+  return passkey.createdAt ? [`${dateText(passkey.createdAt)} 등록`, used] : [used];
 }
 
 /** The longest name the server takes (PasskeyLabelFilter): the list row stays one line. */
@@ -196,7 +192,14 @@ export function PasskeySection() {
                   save={(draft) => rename(passkey, draft)}
                 />
                 {editing !== passkey.id && (
-                  <span className="passkey-date">{passkeyDates(passkey)}</span>
+                  <span className="passkey-date">
+                    {passkeyDates(passkey).map((part, index) => (
+                      <Fragment key={part}>
+                        {index > 0 && ' · '}
+                        <span className="nowrap">{part}</span>
+                      </Fragment>
+                    ))}
+                  </span>
                 )}
               </span>
               {editing !== passkey.id && (

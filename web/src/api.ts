@@ -137,11 +137,20 @@ export type SchedulePreview = components['schemas']['SchedulePreviewResponse'];
 export type ScheduleSaved = components['schemas']['ScheduleSaveResponse'];
 export type ScheduleList = components['schemas']['ScheduleListResponse'];
 export type MainStoryPicture = components['schemas']['MainStoryPictureResponse'];
+// 메인 스토리 (spec 8 `GET /stories/main`; direction.md 91, 91.1).
+export type MainStory = components['schemas']['MainStoryResponse'];
+export type MainStoryVolume = components['schemas']['MainStoryVolumeResponse'];
+export type MainStoryChapter = components['schemas']['MainStoryChapterResponse'];
 export type Coupon = components['schemas']['CouponItem'];
 export type CouponReward = components['schemas']['CouponReward'];
 export type CouponNotice = components['schemas']['CouponNotice'];
 export type CouponSaved = components['schemas']['CouponSaveResponse'];
 export type CouponList = components['schemas']['CouponListResponse'];
+// 공식 그림 받기 (official picture fetch plan, section 3).
+export type OfficialPictureRequestBody = components['schemas']['OfficialPictureRequestBody'];
+export type OfficialPictureRequest = components['schemas']['OfficialPictureRequestView'];
+export type OfficialPictureKind = 'coupon' | 'key_art' | 'main_chapter';
+export type OfficialPictureList = components['schemas']['OfficialPictureListResponse'];
 export type ScheduleError = components['schemas']['ScheduleError'];
 export type ScheduleReason = ScheduleError['reason'];
 export type Baselines = components['schemas']['BaselinesResponse'];
@@ -216,6 +225,7 @@ export type ErrorCode =
   // 쿠폰's mark: no coupon open now has that code.
   | 'couponNotFound'
   | 'couponRejected'
+  | 'officialPictureRejected'
   // 403 from a write of a member whose writing is suspended (spec 11.3).
   | 'writeSuspended';
 
@@ -379,6 +389,11 @@ export function fetchEventStage(
   signal?: AbortSignal,
 ): Promise<EventStageDetail> {
   return getJson<EventStageDetail>(`/api/v1/events/${eventId}/stages/${stageId}`, signal);
+}
+
+/** 메인 스토리: every entered chapter in story order (spec 8 `GET /stories/main`). */
+export function fetchMainStory(signal?: AbortSignal): Promise<MainStory> {
+  return getJson<MainStory>('/api/v1/stories/main', signal);
 }
 
 /** This Korean month's birthdays and the latest three Korean notices (spec 8 `GET /home`). */
@@ -974,6 +989,30 @@ export async function deleteScheduleNotice(sourceUrl: string): Promise<void> {
   await send('DELETE', `${SCHEDULE}?${new URLSearchParams({ sourceUrl })}`);
 }
 
+const OFFICIAL_PICTURES = '/api/v1/admin/official-pictures';
+
+/**
+ * Asks the server to fetch an official picture (official picture fetch plan, section 3): saved as
+ * waiting; the fetch runs outside the web app.
+ *
+ * @throws ApiError 400 `officialPictureRejected` with its one error.
+ */
+export function requestOfficialPicture(
+  body: OfficialPictureRequestBody,
+): Promise<OfficialPictureRequest> {
+  return sendJson<OfficialPictureRequest>('POST', OFFICIAL_PICTURES, body);
+}
+
+/** The newest official picture requests and the stopped hosts. */
+export function fetchOfficialPictures(signal?: AbortSignal): Promise<OfficialPictureList> {
+  return getJson<OfficialPictureList>(OFFICIAL_PICTURES, signal);
+}
+
+/** Lets a host stopped after a 403 or 429 be fetched again. */
+export async function clearOfficialPictureHostStop(host: string): Promise<void> {
+  await send('DELETE', `${OFFICIAL_PICTURES}/host-stops?${new URLSearchParams({ host })}`);
+}
+
 const ADMIN_COUPONS = '/api/v1/admin/coupons';
 
 /**
@@ -1185,28 +1224,34 @@ export function fetchRecruitmentBanners(
   );
 }
 
+/** A record's address; with [movedFrom], of the record saved there moving to [bannerId] (plan 4.4). */
+const recordPath = (bannerId: number, movedFrom?: number | null) =>
+  `/api/v1/me/recruitment/records/${bannerId}${movedFrom == null ? '' : `?movedFrom=${movedFrom}`}`;
+
 /**
- * One banner with the member's record of it, or none, and the start stack prefill.
+ * One banner with the member's record of it, or none, and the start stack prefill; with
+ * [movedFrom], the prefill without the record saved there.
  *
- * @throws ApiError 404 `bannerNotFound`.
+ * @throws ApiError 404 `bannerNotFound`, `recordNotFound`; 409 `bannerRecorded`.
  */
 export function fetchRecruitmentRecord(
   bannerId: number,
   signal?: AbortSignal,
+  movedFrom?: number | null,
 ): Promise<RecruitmentRecordPage> {
-  return getJson<RecruitmentRecordPage>(`/api/v1/me/recruitment/records/${bannerId}`, signal);
+  return getJson<RecruitmentRecordPage>(recordPath(bannerId, movedFrom), signal);
 }
 
-/** Creates or replaces the record of [bannerId]; answers it with its derived values and warnings. */
+/**
+ * Creates or replaces the record of [bannerId]; answers it with its derived values and warnings.
+ * With [movedFrom] the record saved there moves to [bannerId] (plan 4.4).
+ */
 export function saveRecruitmentRecord(
   bannerId: number,
   request: RecruitmentRecordRequest,
+  movedFrom?: number | null,
 ): Promise<RecruitmentRecordPage> {
-  return sendJson<RecruitmentRecordPage>(
-    'PUT',
-    `/api/v1/me/recruitment/records/${bannerId}`,
-    request,
-  );
+  return sendJson<RecruitmentRecordPage>('PUT', recordPath(bannerId, movedFrom), request);
 }
 
 /**

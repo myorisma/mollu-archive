@@ -404,19 +404,24 @@ class RecruitmentService(
         )
     }
 
-    /** `GET /me/recruitment/records/{bannerId}`. */
+    /** `GET /me/recruitment/records/{bannerId}`; with [movedFrom], as the record there would get it (plan 4.4). */
     @Transactional(readOnly = true)
     fun page(
         memberId: Long,
         bannerId: Long,
-    ): RecruitmentRecordPage = page(memberId, bannerId, loadBanners(), pityAuto(memberId))
+        movedFrom: Long? = null,
+    ): RecruitmentRecordPage = page(memberId, bannerId, loadBanners(), pityAuto(memberId), movedFrom)
 
-    /** `PUT /me/recruitment/records/{bannerId}`: creates or replaces the record (plan 7). */
+    /**
+     * `PUT /me/recruitment/records/{bannerId}`: creates or replaces the record (plan 7). With [movedFrom]
+     * the record saved there moves here: the same row, so its created time and its students' New stay.
+     */
     @Transactional
     fun save(
         memberId: Long,
         bannerId: Long,
         body: RecruitmentRecordRequest,
+        movedFrom: Long? = null,
     ): RecruitmentRecordPage {
         val pityAuto = lockMember(memberId)
         val banners = loadBanners()
@@ -470,11 +475,13 @@ class RecruitmentService(
             RecruitmentError.INVALID_MEMO,
         )
 
-        val (stored, others) =
-            loadRecords(memberId, banners, formOf).map { it.facts }.partition { it.bannerId == bannerId }
+        val records = loadRecords(memberId, banners, formOf)
+        val moved = movedFrom?.let { moving(records, bannerId, it, banners) }
+        val (stored, others) = records.filter { it !== moved }.map { it.facts }.partition { it.bannerId == bannerId }
+        // A moved record keeps none of its old banner's own results: no stored tag, pin or echo (plan 4.4).
         val existing = stored.singleOrNull()
         val now = clock.now()
-        val createdAt = existing?.createdAt ?: now
+        val createdAt = (moved?.facts ?: existing)?.createdAt ?: now
         val book = RecruitmentBook(banners.values.map { it.facts }, others, pityAuto)
         val (startStack, typed) = book.startStackOf(bannerId, createdAt, body.startStack)
         val incoming =
@@ -514,6 +521,15 @@ class RecruitmentService(
                 RECRUITMENT_RECORDS.MEMO to memo,
                 RECRUITMENT_RECORDS.UPDATED_AT to at,
             )
+        if (moved != null) {
+            // The same row: the upsert below then replaces its values; the old period's exchanges stay there,
+            // as they belong to the period, not to the record (plan 4.4).
+            dsl
+                .update(RECRUITMENT_RECORDS)
+                .set(RECRUITMENT_RECORDS.BANNER_ID, bannerId)
+                .where(RECRUITMENT_RECORDS.ID.eq(moved.id))
+                .execute()
+        }
         val recordId =
             dsl
                 .insertInto(RECRUITMENT_RECORDS)
@@ -545,6 +561,8 @@ class RecruitmentService(
                         .groupBy { it.studentId }
                         .mapValues { (_, copies) -> copies.first().isNew!! },
             )
+        // As a delete does: the old period's split goes with its last record (plan 5.7 P4).
+        moved?.let { dropSplitsWithoutRecords(banners.getValue(it.facts.bannerId).facts.periodId) }
         recalculate(memberId, banners, pityAuto)
         val newStudents = offer(memberId, offered, banner.periodStartsAt, now)
         return page(memberId, bannerId, banners, pityAuto).copy(newStudents = newStudents)
@@ -769,7 +787,13 @@ class RecruitmentService(
                     val pickup = view.pickup(id)
                     // New on the student's first exchange only.
                     val first = shown.indexOf(id) == i
-                    RecruitmentExchange(pickup.id, pickup.name, pickup.collectionUrl, first && id in news)
+                    // The rim's kind (design standard 78.1): the period's lowest-ID banner with this pickup.
+                    val type =
+                        periodBanners
+                            .sortedBy { it.facts.id }
+                            .first { id in it.facts.pickupIds }
+                            .facts.type
+                    RecruitmentExchange(pickup.id, pickup.name, pickup.collectionUrl, first && id in news, type)
                 },
             pointsLeft = result.pointsLeft,
             canExchange = result.canExchange,
@@ -908,17 +932,46 @@ class RecruitmentService(
         bannerId: Long,
         banners: Map<Long, Banner>,
         pityAuto: Boolean,
+        movedFrom: Long? = null,
     ): RecruitmentRecordPage {
         started(banners, bannerId)
-        val stored = loadRecords(memberId, banners)
+        val records = loadRecords(memberId, banners)
+        // A record moving here (plan 4.4): left out, so its own end stack is not its start, at its own created time.
+        val moved = movedFrom?.let { moving(records, bannerId, it, banners) }
+        val stored = records.filter { it !== moved }
         val book = RecruitmentBook(banners.values.map { it.facts }, stored.map { it.facts }, pityAuto)
         val view = View(banners, stored.associateBy { it.facts.bannerId })
         val evaluation = book.evaluate().firstOrNull { it.facts.bannerId == bannerId }
         return RecruitmentRecordPage(
             banner = view.banner(bannerId),
-            prefill = evaluation?.prefill ?: book.prefill(bannerId, clock.now()),
+            prefill = evaluation?.prefill ?: book.prefill(bannerId, moved?.facts?.createdAt ?: clock.now()),
             record = evaluation?.let(view::record),
         )
+    }
+
+    /**
+     * The member's record of [movedFrom], which moves to [bannerId] (plan 4.4): their own one only, onto
+     * a banner they have not recorded, since one record per banner. Null when [movedFrom] is [bannerId].
+     */
+    private fun moving(
+        records: List<Stored>,
+        bannerId: Long,
+        movedFrom: Long,
+        banners: Map<Long, Banner>,
+    ): Stored? {
+        if (movedFrom == bannerId) return null
+        // A recorded target first: a move sent again after it landed (a lost answer, another tab)
+        // finds its record already there, not a missing one (PR 609 review).
+        check(records.none { it.facts.bannerId == bannerId }, RecruitmentError.BANNER_RECORDED)
+        val moved =
+            records.firstOrNull { it.facts.bannerId == movedFrom }
+                ?: throw RecruitmentException(RecruitmentError.RECORD_NOT_FOUND)
+        val oldRule = { id: Long -> RecruitmentPity.oldRule(banners.getValue(id).periodEndsAt) }
+        check(
+            MOVE_ACROSS_RULE_CHANGE || oldRule(movedFrom) == oldRule(bannerId),
+            RecruitmentError.RECORDS_ACROSS_RULE_CHANGE,
+        )
+        return moved
     }
 
     /** Stores what a calculation over every record of the member changes (plan 4.2). */
@@ -1335,6 +1388,9 @@ class RecruitmentService(
         const val HALF_FAILURES_MAX = 99
         const val MEMO_MAX = 500
         const val GEMS_PER_PULL = 120
+
+        /** A record may move across 2026-11-10 11:00 KST, the form converting its pulls (plan 4.4); false refuses. */
+        const val MOVE_ACROSS_RULE_CHANGE = true
         const val STAR3: Short = 3
     }
 }

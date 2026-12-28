@@ -3,7 +3,7 @@ import type { TogglePart } from '../TogglePlate';
 
 export type Choice<T extends string> = {
   value: T;
-  label: string;
+  label: ReactNode;
   /** A game icon before the name (step 11d, direction.md 2.5), hidden from screen readers. */
   icon?: ReactNode;
   /** Why it cannot be picked; it stays in the list, off (direction.md 5.2, plan 4.2). */
@@ -37,7 +37,7 @@ export function Choices<T extends string>({
   choices: readonly Choice<T>[];
   value: T | null;
   onChange: (value: T) => void;
-  why?: string | null;
+  why?: ReactNode;
   className?: string;
   plate?: boolean;
   locked?: boolean;

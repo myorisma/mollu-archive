@@ -26,6 +26,13 @@ CADDY_SHA512_AMD64=0e85544340290a16ce4bfb76fe7d65e9de1bf3a6e67f5ccfff30b30d27ea4
 PGDATA=/var/lib/pgsql/data
 # Also in the ReadWritePaths of mollu.service and the two card picture units.
 CARD_PICTURE_SPOOL=/var/spool/mollu-card-pictures
+# Also in the ReadWritePaths of the official picture units.
+OFFICIAL_PICTURE_FOLDER=/var/spool/mollu-official-pictures
+# The run markers and the wake file (OfficialPictureMarkers): the web app sets fetch-pending and writes
+# wake after saving a request (mollu-fetch-official-pictures.path watches wake); the two steps set and
+# clear their markers, which their units' ExecCondition checks. Never the picture folder. Also in the
+# ReadWritePaths of mollu.service and the two official picture services.
+PICTURE_REQUEST_DIR=/var/spool/mollu-picture-requests
 
 log() { echo "[install $(date +%H:%M:%S)] $*"; }
 
@@ -87,6 +94,9 @@ id mollu > /dev/null 2>&1 || useradd --system --home-dir /opt/mollu --no-create-
 # for the instance role's credentials. Its primary group mollu reads mollu.env and lets the
 # CloudWatch agent read their logs.
 id mollu-copy > /dev/null 2>&1 || useradd --system -g mollu --home-dir /opt/mollu --no-create-home --shell /sbin/nologin mollu-copy
+# The official picture fetch opens outside addresses, so it is neither the web user nor the one
+# with the role (official picture fetch plan, section 3).
+id mollu-fetch > /dev/null 2>&1 || useradd --system -g mollu --home-dir /opt/mollu --no-create-home --shell /sbin/nologin mollu-fetch
 id caddy > /dev/null 2>&1 || useradd --system --home-dir /var/lib/caddy --create-home --shell /sbin/nologin caddy
 # The CloudWatch agent reads the app's log files through the group.
 if id cwagent > /dev/null 2>&1; then usermod -aG mollu cwagent; fi
@@ -106,6 +116,16 @@ getent group mollu-spool > /dev/null || groupadd --system mollu-spool
 usermod -aG mollu-spool mollu
 usermod -aG mollu-spool mollu-copy
 install -d -m 2770 -o root -g mollu-spool "$CARD_PICTURE_SPOOL" "$CARD_PICTURE_SPOOL/.tmp"
+# The official picture folder (official picture fetch plan, section 3): a trust boundary between
+# the fetch (mollu-fetch) and the upload (mollu-copy), the only two in the group mollu-pictures. The
+# web app is not in it. 2770 with setgid and owned by root, as the card picture spool.
+getent group mollu-pictures > /dev/null || groupadd --system mollu-pictures
+usermod -aG mollu-pictures mollu-fetch
+usermod -aG mollu-pictures mollu-copy
+install -d -m 2770 -o root -g mollu-pictures "$OFFICIAL_PICTURE_FOLDER" "$OFFICIAL_PICTURE_FOLDER/.tmp"
+# Empty files only (the request is the row). Group mollu: the web app's, and the primary group of both
+# steps' units (Group=mollu), so that each can set and clear a marker another user left.
+install -d -m 2770 -o mollu -g mollu "$PICTURE_REQUEST_DIR"
 
 # --- Settings from Parameter Store -------------------------------------------------------------
 # /mollu/prod/config/<KEY> are plain settings that Terraform writes. /mollu/prod/secret/<KEY> are
@@ -290,6 +310,8 @@ app_env_changed="$(
     # The card picture spool, for the web app, the worker and the cleanup alike, and the CDN the
     # worker invalidates.
     echo "MOLLU_CARDPICTURES_SPOOL=$CARD_PICTURE_SPOOL"
+    echo "MOLLU_OFFICIALPICTURES_FOLDER=$OFFICIAL_PICTURE_FOLDER"
+    echo "MOLLU_OFFICIALPICTURES_REQUESTFOLDER=$PICTURE_REQUEST_DIR"
     if [ "$ASSETS_DISTRIBUTION_ID" != none ]; then echo "MOLLU_CARDPICTURES_DISTRIBUTIONID=$ASSETS_DISTRIBUTION_ID"; fi
     printf '%s' "$secret_lines"
   } | write_if_changed /etc/mollu/mollu.env 640 root:mollu
@@ -395,7 +417,7 @@ write_if_changed /usr/local/bin/mollu-backup 755 root:root < "$HERE/mollu-backup
 # would fail next to a unit file there. The link wins over the file, so writing it here keeps a
 # masked unit masked.
 install -d -m 755 -o root -g root /usr/local/lib/systemd/system
-copy_units=(mollu-copy-student-icons.service mollu-copy-student-collection.service mollu-copy-student-portrait.service mollu-fill-class-images.service mollu-fill-ui-sprites.service mollu-fill-boss-banners.service mollu-fill-boss-insane.service mollu-fill-boss-lobby-bg.service mollu-fill-event-banners.service mollu-fill-event-enter.service mollu-fill-event-main.service mollu-fill-event-logo.service mollu-fill-event-key-art.service mollu-fill-story-main-chapter.service mollu-fill-raid-pictures.service mollu-fill-detail-pictures.service mollu-fill-portrait-boxes.service)
+copy_units=(mollu-copy-student-icons.service mollu-copy-student-collection.service mollu-copy-student-portrait.service mollu-fill-class-images.service mollu-fill-ui-sprites.service mollu-fill-boss-banners.service mollu-fill-boss-insane.service mollu-fill-boss-lobby-bg.service mollu-fill-event-banners.service mollu-fill-event-enter.service mollu-fill-event-main.service mollu-fill-event-logo.service mollu-fill-event-key-art.service mollu-fill-story-main-chapter.service mollu-fill-raid-pictures.service mollu-fill-detail-pictures.service mollu-fill-portrait-boxes.service mollu-fetch-official-pictures.service)
 copy_units_changed=""
 for unit in "${copy_units[@]}"; do
   copy_units_changed+="$(write_if_changed "/usr/local/lib/systemd/system/$unit" 644 root:root < "$HERE/$unit")"
@@ -560,6 +582,56 @@ for unit in mollu-card-picture-worker.path mollu-card-picture-worker.timer mollu
   if [ -n "$card_picture_changed" ]; then systemctl restart "$unit"; fi
 done
 
+# --- Official pictures: the upload step (official picture fetch plan, section 3) -----------------
+# After the new JAR, as the card picture units, and in /usr/local/lib/systemd/system/ so a masked unit
+# stays masked. A saved request starts the fetch (the path unit), a fetch run starts the upload when it
+# ends, and the two timers take what a run left.
+official_picture_changed=""
+for unit in mollu-upload-official-pictures.service mollu-upload-official-pictures.timer \
+  mollu-fetch-official-pictures.timer mollu-fetch-official-pictures.path; do
+  official_picture_changed+="$(write_if_changed "/usr/local/lib/systemd/system/$unit" 644 root:root < "$HERE/$unit")"
+done
+if [ -n "$official_picture_changed" ]; then systemctl daemon-reload; fi
+for unit in mollu-upload-official-pictures.timer mollu-fetch-official-pictures.timer mollu-fetch-official-pictures.path; do
+  # A takedown masks the timer (and the path unit) and its service together; either one masked leaves
+  # them off (systemd will not start a timer or path unit whose service is masked).
+  if [ "$(systemctl is-enabled "$unit" 2> /dev/null || true)" = "masked" ] ||
+    [ "$(systemctl is-enabled "${unit%.*}.service" 2> /dev/null || true)" = "masked" ]; then
+    log "$unit or its service is masked; leaving it so"
+    continue
+  fi
+  systemctl enable --now "$unit"
+  # A changed schedule or path takes effect from the next start.
+  if [ -n "$official_picture_changed" ]; then systemctl restart "$unit"; fi
+done
+
+# --- Japan ranking import (japan ranking stats plan 4) ------------------------------------------
+# Written and reloaded, never enabled here: a person enables the timer once the first fill is checked
+# (sudo systemctl enable --now mollu-import-ranking.timer). In /usr/local/lib/systemd/system/ so that
+# a mask (a stop request or a block) stays. A timer a person enabled is left on; a changed schedule
+# takes effect from its next start.
+ranking_changed=""
+for unit in mollu-import-ranking.service mollu-import-ranking.timer mollu-import-ranking-hand.service; do
+  ranking_changed+="$(write_if_changed "/usr/local/lib/systemd/system/$unit" 644 root:root < "$HERE/$unit")"
+done
+# The hand unit's options; empty until a person writes them (RANKING_ARGS=--season=YYYYMMDD).
+if [ ! -f /etc/mollu/ranking-hand.env ]; then
+  printf 'RANKING_ARGS=\n' | write_if_changed /etc/mollu/ranking-hand.env 640 root:mollu > /dev/null
+fi
+if [ -n "$ranking_changed" ]; then systemctl daemon-reload; fi
+# A changed schedule reaches a timer a person turned on. Not when it or its service is masked (masked
+# without --now, it can still be active): systemd refuses the restart and set -e would end the deploy
+# after the new JAR is live.
+if [ -n "$ranking_changed" ] && systemctl is-active --quiet mollu-import-ranking.timer; then
+  # masked-runtime too (systemctl mask --runtime).
+  if [[ "$(systemctl is-enabled mollu-import-ranking.timer 2> /dev/null || true)" == masked* ]] ||
+    [[ "$(systemctl is-enabled mollu-import-ranking.service 2> /dev/null || true)" == masked* ]]; then
+    log "mollu-import-ranking.timer or its service is masked; leaving it so"
+  else
+    systemctl restart mollu-import-ranking.timer
+  fi
+fi
+
 # A first copy right away rather than at the timer's next run. Not waited for: a failure prints an
 # ERROR line to the mirror's log, and the timer tries again.
 if [ "$ASSETS_SERVED_BY" = server ]; then
@@ -601,8 +673,9 @@ as_agent() {
     setpriv --reuid="$cw_uid" --regid="$cw_gid" --clear-groups -- "$@"
   fi
 }
-for dir in /var/log/mollu /var/log/mollu-copy; do
-  # mollu-copy appears with the first picture copy or card picture run.
+for dir in /var/log/mollu /var/log/mollu-copy /var/log/mollu-fetch /var/log/mollu-ranking; do
+  # mollu-copy appears with the first picture copy or card picture run, mollu-fetch with the first fetch,
+  # mollu-ranking with the first ranking import.
   [ -d "$dir" ] || continue
   file="$(find "$dir" -maxdepth 1 -type f -name '*.log' -print -quit)"
   if ! as_agent test -x "$dir" || { [ -n "$file" ] && ! as_agent test -r "$file"; }; then

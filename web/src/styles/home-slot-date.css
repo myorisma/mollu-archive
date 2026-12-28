@@ -1,0 +1,29 @@
+/* The home slot's date line, out of home.css (2.6). One line of a whole 24px, kept empty when
+   there is no date, so every slot is as tall as the others in every engine (62.7; WebKit grew the
+   line to 24.66px with the 14px count beside it). The longest real line fits at 320 on
+   phones; "…" guards a desktop window with a classic scrollbar, and longer lines, instead of
+   widening the slot. */
+.home-slot-date {
+  min-width: 0;
+  height: 24px;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--size-sm);
+  line-height: 24px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.home-slot-date b {
+  font-weight: 700;
+}
+
+.home-slot-date small {
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.home-slot-date small.is-now {
+  color: var(--link);
+}

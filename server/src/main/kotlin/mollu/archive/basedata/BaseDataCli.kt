@@ -14,12 +14,16 @@ import mollu.archive.basedata.images.RaidPictureFiller
 import mollu.archive.basedata.images.StoryPictureFiller
 import mollu.archive.basedata.images.StudentArtCopier
 import mollu.archive.basedata.images.UiIconCopier
+import mollu.archive.officialpicture.OfficialPictureFetchStep
+import mollu.archive.officialpicture.OfficialPictureUploadStep
 import mollu.archive.picture.CardPictureCleanup
 import mollu.archive.picture.CardPictureWorker
+import mollu.archive.ranking.RankingImportRun
 import mollu.archive.recruitment.RecruitmentBannerImport
 import mollu.archive.recruitment.RecruitmentEventFill
 import mollu.archive.recruitment.RecruitmentEventProposal
 import org.slf4j.LoggerFactory
+import org.springframework.boot.ApplicationArguments
 import org.springframework.boot.Banner
 import org.springframework.boot.WebApplicationType
 import org.springframework.boot.builder.SpringApplicationBuilder
@@ -145,6 +149,20 @@ enum class BaseDataCommand(
     CLEAN_CARD_PICTURES("clean-card-pictures"),
 
     /**
+     * Fetches the waiting official picture requests the admin saved, checks and converts each into the
+     * picture folder (official picture fetch plan, section 3). Production runs it as its own unit with no
+     * AWS role and no inside address.
+     */
+    FETCH_OFFICIAL_PICTURES("fetch-official-pictures"),
+
+    /**
+     * Uploads the fetched official pictures from the picture folder into the asset store and marks each
+     * request done with its key (official picture fetch plan, section 3). Production runs it as
+     * mollu-copy, the user with the asset role, started when a fetch run ends, or by its timer.
+     */
+    UPLOAD_OFFICIAL_PICTURES("upload-official-pictures"),
+
+    /**
      * Loads the reviewed recruitment banner file into `recruitment_banners` (recruitment record plan
      * 9 step 5). Sends no request. Run after the import (the pickup students must be there).
      */
@@ -161,6 +179,14 @@ enum class BaseDataCommand(
      * none is set (old rule and banner pictures plan 4.3a). Sends no request.
      */
     FILL_RECRUITMENT_EVENTS("fill-recruitment-events"),
+
+    /**
+     * Imports the Japan ranking data (japan ranking stats plan 4): the manifest, then each raid that is
+     * new, changed or due, newest first. `--season=YYYYMMDD` takes one raid by its Japanese start date,
+     * `--limit=N` at most N raids, `--source=<folder>` a folder of copies in place of the address, and
+     * `--clear` alone deletes every ranking row. Production runs it as its own unit, off until enabled.
+     */
+    IMPORT_RANKING_STATS("import-ranking-stats"),
 }
 
 /**
@@ -271,6 +297,14 @@ object BaseDataCli {
                     it.getBean(CardPictureCleanup::class.java).run().exitCode
                 }
 
+                BaseDataCommand.FETCH_OFFICIAL_PICTURES -> {
+                    it.getBean(OfficialPictureFetchStep::class.java).run().exitCode
+                }
+
+                BaseDataCommand.UPLOAD_OFFICIAL_PICTURES -> {
+                    it.getBean(OfficialPictureUploadStep::class.java).run().exitCode
+                }
+
                 BaseDataCommand.IMPORT_RECRUITMENT_BANNERS -> {
                     it.getBean(RecruitmentBannerImport::class.java).run()
                 }
@@ -281,6 +315,10 @@ object BaseDataCli {
 
                 BaseDataCommand.FILL_RECRUITMENT_EVENTS -> {
                     it.getBean(RecruitmentEventFill::class.java).run()
+                }
+
+                BaseDataCommand.IMPORT_RANKING_STATS -> {
+                    it.getBean(RankingImportRun::class.java).run(it.getBean(ApplicationArguments::class.java))
                 }
             }
         }

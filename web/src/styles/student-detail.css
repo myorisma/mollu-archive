@@ -69,12 +69,6 @@
   margin-top: 0;
 }
 
-/* "‹ 학생부" (68.17): the quiet text action at the top of part 1, its words on the column's edge. */
-.sd-back {
-  align-self: flex-start;
-  margin: 0 0 4px -12px;
-}
-
 /* While loading, the header's place keeps the frame's height. */
 .sd-loading {
   min-height: 24rem;
@@ -386,8 +380,8 @@
   margin-left: 4px;
 }
 
-/* The 예정 line (68.21): right under the name, the column's width, 8px corners, the clock mark,
-   "출시 예정 {M월 D일}" Bold then what it means Medium, on one line. */
+/* The 예정 line (68.21): under the name, the column's width, 8px corners, the clock, "출시 예정
+   {2027.01.14}" Bold, then the meaning, whole on a second line when it does not fit (design). */
 .sd-soon {
   display: flex;
   gap: 8px;
@@ -402,7 +396,7 @@
   white-space: nowrap;
 }
 
-.sd-soon > span {
+.sd-soon-text > span {
   min-width: 0;
   overflow: hidden;
   font-weight: 500;

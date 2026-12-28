@@ -136,7 +136,7 @@ describe('/raids', () => {
     );
     expect(soon.textContent).toContain('일본 2026.09.01 ~ 09.07');
     expect(within(soon).getByRole('list', { name: '방어 타입별 열린 난이도' }).textContent).toBe(
-      '경장 토먼트중장 인세인',
+      '경장 TORMENT토먼트중장 INSANE인세인',
     );
     expect(within(soon).getByRole('link', { name: '보스 정보' }).getAttribute('href')).toBe(
       '/raids/kaiten',

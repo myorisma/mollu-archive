@@ -19,6 +19,7 @@ import {
   type MemberSpec,
   type StudentDetail,
 } from '../api';
+import { BackLink } from '../components/BackLink';
 import { Dialog } from '../components/Dialog';
 import { maskStyle, RoleName, TerrainIcon, useIcons } from '../components/GameIcons';
 import { GoHome } from '../components/Guards';
@@ -128,7 +129,7 @@ function StudentDetailView({ id }: { id: number }) {
   return (
     <div className={wide ? 'sd is-wide' : 'sd'} ref={page}>
       <title>{name ? `${name} · 학생부 · 몰루 아카이브` : '학생부 · 몰루 아카이브'}</title>
-      {(profile.failed || !profile.data || !student) && <BackLink />}
+      {(profile.failed || !profile.data || !student) && <BookLink />}
       {profile.failed ? (
         <div role="alert" className="error">
           <p>{errorMessage(profile.failed, '학생 정보를 불러오지 못했습니다.')}</p>
@@ -146,7 +147,7 @@ function StudentDetailView({ id }: { id: number }) {
         <div className="sd-parts">
           {/* Part 1, the student, with the back link: fixed on a wide screen while it fits. */}
           <div ref={setPart1} className={wide && fits ? 'sd-part1 is-sticky' : 'sd-part1'}>
-            <BackLink />
+            <BookLink />
             <Header profile={profile.data} currentId={id} tab={asked} heading={heading} />
           </div>
           {wide && <div className="sd-part2">{statTab}</div>}
@@ -314,16 +315,11 @@ function useArrivalFocusOnData(heading: RefObject<HTMLElement | null>, drawn: bo
  * "‹ 학생부" (68.17): the quiet text action at the top of part 1. Always a link to 학생부, never a
  * step back in history; opened from its grid, with that entry's filters and scroll place.
  */
-function BackLink() {
-  const entry = bookEntry(useLocation().state);
+function BookLink() {
   return (
-    <Link
-      className="text-action sd-back"
-      to={`${BOOK_PATH}${entry?.search ?? ''}`}
-      state={entry && { scrollOf: entry.key }}
-    >
-      <span aria-hidden="true">‹ </span>학생부
-    </Link>
+    <BackLink path={BOOK_PATH} entry={bookEntry(useLocation().state)}>
+      학생부
+    </BackLink>
   );
 }
 
@@ -508,7 +504,7 @@ function useNameFit(heading: RefObject<HTMLHeadingElement | null>, full: string)
   }, [heading, full]);
 }
 
-/** The 예정 line under the name (68.21): "출시 예정 {M월 D일}", then what it means. */
+/** The 예정 line under the name (68.21): "출시 예정 {2027.01.14}", then what it means. */
 function SoonLine({ releasedOn }: { releasedOn: string | null | undefined }) {
   const day = soonDate(releasedOn);
   return (
@@ -517,9 +513,11 @@ function SoonLine({ releasedOn }: { releasedOn: string | null | undefined }) {
         <circle cx="9" cy="9" r="7" />
         <path d="M9 5v4.5l3 1.5" />
       </svg>
-      <b>출시 예정{day && ` ${day}`}</b>
-      <span className="visually-hidden">, </span>
-      <span title="한국 서버에 아직 없는 학생">한국 서버에 아직 없는 학생</span>
+      <span className="sd-soon-text">
+        <b>출시 예정{day && ` ${day}`}</b>
+        <span className="visually-hidden">, </span>
+        <span title="한국 서버에 아직 없는 학생">한국 서버에 아직 없는 학생</span>
+      </span>
     </p>
   );
 }
@@ -671,20 +669,44 @@ const TERRAIN_ORDER = ['street', 'outdoor', 'indoor'] as const;
  * letter, the terrain word centred under them; read "시가지 A".
  */
 function TerrainRow({ terrain }: { terrain: NonNullable<StudentDetail['terrain']> }) {
+  const faces = useIcons()?.terrainAptitude;
   return (
     <ul className="sd-terrain" aria-label="지형 적성">
       {TERRAIN_ORDER.map((each) => (
-        <li key={each} className="sd-terrain-tile">
-          <span className="sd-terrain-word">{TERRAIN_LABELS[each]}</span>{' '}
-          <TerrainIcon terrain={each} size={32} />
-          {/* shortcut: the aptitude faces wait for their upload (spec 11.1); the letter, coloured by
-              grade, stands in (68.17). */}
-          <b className={`sd-grade is-${terrain[each]}`} lang="en">
-            {terrain[each].toUpperCase()}
-          </b>
-        </li>
+        <TerrainTile
+          key={each}
+          terrain={each}
+          grade={terrain[each]}
+          faceUrl={faces?.[terrain[each]]}
+        />
       ))}
     </ul>
+  );
+}
+
+/** One tile: with the face (alt "": the letter says it) a plain letter; without, the letter by grade (68.17). */
+function TerrainTile({
+  terrain,
+  grade,
+  faceUrl,
+}: {
+  terrain: (typeof TERRAIN_ORDER)[number];
+  grade: NonNullable<StudentDetail['terrain']>['street'];
+  faceUrl: string | null | undefined;
+}) {
+  const face = usePicture(faceUrl);
+  const picture = face
+    ? ({ '--terrain-face': `url(${JSON.stringify(face)})` } as CSSProperties)
+    : undefined;
+  return (
+    <li className="sd-terrain-tile">
+      <span className="sd-terrain-word">{TERRAIN_LABELS[terrain]}</span>{' '}
+      <TerrainIcon terrain={terrain} size={32} />
+      {face && <span className="sd-terrain-face" style={picture} aria-hidden="true" />}
+      <b className={face ? 'sd-grade' : `sd-grade is-${grade}`} lang="en">
+        {grade.toUpperCase()}
+      </b>
+    </li>
   );
 }
 

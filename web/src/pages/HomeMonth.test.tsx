@@ -1,10 +1,11 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import type { Home } from '../api';
 import { notLoggedIn, openAt } from '../testing/fakeServer';
 import { sampleForecast } from '../testing/forecastFixtures';
-import { StoryPicture } from './HomeMonth';
+import { HomeMainStory, StoryPicture } from './HomeMonth';
 
 function stubFetch(changes: Partial<Home>) {
   const home: Home = {
@@ -283,12 +284,12 @@ describe('the home 이번 달 생일 and 업데이트 소식 (direction.md 62.4,
     expect(body(notes[1]).hidden).toBe(true);
 
     expect(notes[0].querySelector('.home-note-maint')?.textContent).toBe(
-      '점검12월 22일 11:00 ~ 15:00',
+      '점검2026.12.22 11:00 ~ 15:00',
     );
     const groups = [...notes[0].querySelectorAll('.home-note-group')];
     expect(groups.map((group) => group.querySelector('h5')?.textContent)).toEqual([
-      '12월 22일 점검 후부터',
-      '12월 29일 11:00부터',
+      '2026.12.22 점검 후부터',
+      '2026.12.29 11:00부터',
     ]);
     const rows = (group: Element) =>
       [...group.querySelectorAll('.home-note-row')].map((row) =>
@@ -302,15 +303,15 @@ describe('the home 이번 달 생일 and 업데이트 소식 (direction.md 62.4,
       );
     // The 미래시 kind order, not the order the admin typed them.
     expect(rows(groups[0])).toEqual([
-      '이벤트|복각|~ 2027년 1월 5일|가짜 여름 이벤트',
+      '이벤트|복각|~ 2027.01.05|가짜 여름 이벤트',
       '메인 스토리|2부 Vol.2 가짜 편 1장 후반|「가짜 부제」',
-      '종합전술시험|~ 12월 29일|사격 시험|야외 · 특수',
-      '픽업|신규|~ 2027년 1월 5일|가짜학생가',
-      '픽업|복각|~ 2027년 1월 5일|가짜학생나|가짜학생다',
+      '종합전술시험|~ 12.29|사격 시험|야외 · 특수',
+      '픽업|신규|~ 2027.01.05|가짜학생가',
+      '픽업|복각|~ 2027.01.05|가짜학생나|가짜학생다',
     ]);
     expect(rows(groups[1])).toEqual([
       '이벤트|상시|가짜 상시 이벤트',
-      '대결전|~ 2027년 1월 5일|가짜보스|시가지 · 경장 · 탄력',
+      '대결전|~ 2027.01.05|가짜보스|시가지 · 경장 · 탄력',
     ]);
     // The kind is plain text (71.6); the only tag in a row is the run, soft s, no glyph: 신규 good,
     // 복각 archive, 상시 muted (direction.md 79.3).
@@ -430,10 +431,78 @@ describe('the home 메인 스토리 and 공식 링크 (direction.md 71.4, 62.9)'
     expect(rows[0].querySelector('.home-story-text b')?.getAttribute('title')).toBe(
       '2부 Vol.4 시험 편 3장 전반',
     );
-    // No 「전체 보기」 while /stories/main is the 준비 중 page.
+    // No 「전체 보기」 and no row links while /stories/main is the 준비 중 page.
     expect(within(block).queryByRole('link', { name: '전체 보기 ›' })).toBeNull();
     expect(within(block).queryByRole('link', { name: '메인 스토리 ›' })).toBeNull();
+    expect(within(block).queryAllByRole('link')).toHaveLength(0);
   });
+
+  it('links 전체 보기 to the page and each row to its chapter once the page is open (91.1)', () => {
+    const kr = {
+      part: 2,
+      volume: 'Vol.4 시험 편',
+      chapter: 3,
+      half: 'first' as const,
+      chapterTitle: '아주 길게 이어지는 가짜 장 제목',
+      startsAt: '2026-12-09T02:00:00Z',
+    };
+    const jp = { part: 2, volume: 'Ex. 시험 편', chapter: 4, startsAt: '2026-11-25T02:00:00Z' };
+    render(
+      <MemoryRouter>
+        <HomeMainStory story={{ kr, jp }} now={new Date('2026-12-28T00:00:00Z')} linked />
+      </MemoryRouter>,
+    );
+    const block = screen.getByRole('region', { name: '메인 스토리' });
+    expect(within(block).getByRole('link', { name: '전체 보기 ›' }).getAttribute('href')).toBe(
+      '/stories/main',
+    );
+    expect(
+      within(block)
+        .getAllByRole('listitem')
+        .map((row) => within(row).getByRole('link').getAttribute('href')),
+    ).toEqual([
+      `/stories/main#${encodeURIComponent('p2-Vol.4-시험-편-c3-first')}`,
+      `/stories/main#${encodeURIComponent('p2-Ex.-시험-편-c4')}`,
+    ]);
+    // The link covers the row, so its own title carries the whole name and title a cut line hides.
+    expect(
+      within(block)
+        .getAllByRole('listitem')
+        .map((row) => within(row).getByRole('link').getAttribute('title')),
+    ).toEqual([
+      '2부 Vol.4 시험 편 3장 전반 "아주 길게 이어지는 가짜 장 제목"',
+      '2부 Ex. 시험 편 4장',
+    ]);
+  });
+
+  it.each([
+    [true, true, '2부 Ex. 시험 편 4장 "가짜 제목"\nEx. 試験編 第4章「仮の題」'],
+    [true, false, '2부 Ex. 시험 편 4장 "가짜 제목"'],
+    [false, true, '2부 Ex. 시험 편 4장\nEx. 試験編 第4章'],
+    [false, false, '2부 Ex. 시험 편 4장'],
+  ])(
+    'titles the row link with its name, title %s and original %s (91.2)',
+    (title, original, expected) => {
+      const jp = {
+        part: 2,
+        volume: 'Ex. 시험 편',
+        chapter: 4,
+        startsAt: '2026-11-25T02:00:00Z',
+        ...(title ? { chapterTitle: '가짜 제목' } : {}),
+        ...(original
+          ? { volumeOriginal: 'Ex. 試験編', ...(title ? { chapterTitleOriginal: '仮の題' } : {}) }
+          : {}),
+      };
+      render(
+        <MemoryRouter>
+          <HomeMainStory story={{ kr: null, jp }} now={new Date('2026-12-28T00:00:00Z')} linked />
+        </MemoryRouter>,
+      );
+      const block = screen.getByRole('region', { name: '메인 스토리' });
+      const [row] = within(block).getAllByRole('listitem');
+      expect(within(row).getByRole('link').getAttribute('title')).toBe(expected);
+    },
+  );
 
   it("draws each server's chapter key art from GET /home, and the plate for the other", async () => {
     stubFetch({
@@ -482,6 +551,16 @@ describe('the home 메인 스토리 and 공식 링크 (direction.md 71.4, 62.9)'
     fireEvent.error(image);
     expect(container.querySelector('img')).toBeNull();
     expect(container.querySelector('.home-story-plate')?.textContent).toBe('1부 Vol.21장 후반');
+  });
+
+  it('writes a prologue on its plate without a chapter number', () => {
+    const chapter = { part: 2, volume: '프롤로그', chapter: 0, startsAt: '2026-12-09T02:00:00Z' };
+    const { container } = render(<StoryPicture chapter={chapter} />);
+    const plate = container.querySelector('.home-story-plate');
+    expect([
+      plate?.querySelector('small')?.textContent,
+      plate?.querySelector('b')?.textContent,
+    ]).toEqual(['2부', '프롤로그']);
   });
 
   it('draws one row with both tags when both servers are on the same chapter', async () => {
@@ -539,7 +618,7 @@ describe('the home 공식 링크 by owner, with the official marks (direction.md
     }));
     expect(groups).toEqual([
       {
-        tag: 'plate-tag is-muted is-soft is-s is-plain',
+        tag: 'plate-tag is-info is-soft is-s is-plain',
         country: '한국',
         owners: ['블루 아카이브', '카페 메모리얼'],
       },

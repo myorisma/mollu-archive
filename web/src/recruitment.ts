@@ -37,6 +37,15 @@ export const TYPE_LABELS: Record<BannerType, string> = {
   encore: '앙코르',
 };
 
+/**
+ * " · 리콜렉트" or " · 앙코르" after a period heading's dates when the period's banners are such a run
+ * (design standard 78.1, 2026-12-28), else nothing.
+ */
+export function runWord(types: readonly BannerType[]): string {
+  const run = types.find((type) => type === 'recollect' || type === 'encore');
+  return run ? ` · ${TYPE_LABELS[run]}` : '';
+}
+
 export const TYPE_ORDER: readonly BannerType[] = [
   'pickup',
   'special_pickup',
@@ -151,10 +160,13 @@ export function periodBefore(period: Pick<RecruitmentPeriodRecords, 'endsAt'>): 
   return Date.parse(period.endsAt) <= STACK_START;
 }
 
-/** The old rule's points of a period before 2026-11-10 (direction.md 78.1); null from then on. */
+/**
+ * The heading line of a period before 2026-11-10 (direction.md 78.1): the recorded pulls only, as
+ * points do not carry over (user, 2026-12-27); null from then on.
+ */
 export function pointsText(period: RecruitmentPeriodRecords): string | null {
   if (!period.exchanges) return null;
-  return `기록한 모집 ${count(period.pulls)}회 · 모집 포인트 ${count(period.exchanges.pointsLeft)} / 200`;
+  return `기록한 모집 ${count(period.pulls)}회`;
 }
 
 export function totalPulls(
@@ -260,21 +272,21 @@ export function resultTiles(
  * most one per student and banner, so a pulled copy in the period's records keeps it, else the
  * student's first exchange carries it.
  */
-export function exchangeTiles(
+export function exchangeTiles<T extends { id: number; isNew: boolean }>(
   period: Pick<RecruitmentPeriodRecords, 'records'> & {
-    exchanges: { students: readonly { id: number; isNew: boolean }[] };
+    exchanges: { students: readonly T[] };
   },
-): { id: number; isNew: boolean; isFirst: boolean }[] {
+): (T & { isFirst: boolean })[] {
   const pulled = new Set(
     period.records.flatMap((record) =>
       record.students.filter((each) => each.kind === 'pickup').map((each) => each.studentId),
     ),
   );
   const seen = new Set<number>();
-  return period.exchanges.students.map(({ id, isNew }) => {
-    const first = !seen.has(id);
-    seen.add(id);
-    return { id, isNew: isNew && first, isFirst: first && !pulled.has(id) };
+  return period.exchanges.students.map((each) => {
+    const first = !seen.has(each.id);
+    seen.add(each.id);
+    return { ...each, isNew: each.isNew && first, isFirst: first && !pulled.has(each.id) };
   });
 }
 
@@ -364,7 +376,7 @@ const MANUAL_REASONS: Record<ManualReason, string> = {
   ownChoice: '직접 고른 천장 결과예요.',
   noStartStack: '시작 스택을 적지 않아 계산할 수 없어요.',
   noEndStack: '끝 스택을 적지 않아 계산할 수 없어요.',
-  straddlesRule: '11월 10일에 스택이 생긴 배너예요.',
+  straddlesRule: '2026년 11월 10일에 스택이 생긴 배너예요.',
   noScope: '스택이 없는 배너예요.',
   twoPickups: '픽업 학생이 둘인 배너예요.',
   studentsUnnamed: '학생을 적지 않아 반천장 실패만 적을 수 있어요.',
@@ -558,6 +570,36 @@ export function rekind(
     pityTag: null,
     isNew: student.isNew,
   }));
+}
+
+/**
+ * A saved record's form on another banner (plan 4.4): besides the tags [rekind] clears, 직접
+ * 고르기 and a 반천장 실패 count typed with 학생은 적지 않기 go, as they were the old banner's.
+ */
+export function movedForm(form: RecordForm): RecordForm {
+  return { ...form, ownChoice: false, halfFailures: '' };
+}
+
+/**
+ * Back on the saved banner before 저장 (plan 4.4): its result tags, 직접 고르기, 반천장 실패 count
+ * and start stack again; pulls, students and memo stay as typed. A saved tag returns to a copy of
+ * its student still there, the first copies first.
+ */
+export function backOnSaved(form: RecordForm, saved: RecordForm): RecordForm {
+  const tags = new Map<number, (PityTag | null)[]>();
+  for (const each of saved.students) {
+    tags.set(each.studentId, [...(tags.get(each.studentId) ?? []), each.pityTag]);
+  }
+  return {
+    ...form,
+    students: form.students.map((each) => ({
+      ...each,
+      pityTag: tags.get(each.studentId)?.shift() ?? null,
+    })),
+    startStack: saved.startStack,
+    halfFailures: saved.halfFailures,
+    ownChoice: saved.ownChoice,
+  };
 }
 
 // The picks (direction.md 72.3; old-rule plan 6, 7.3): one tile per student, its copies grouped.

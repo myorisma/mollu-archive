@@ -14,12 +14,19 @@ import { TableScroll } from '../TableScroll';
 
 /**
  * A difficulty as static text (direction.md 100): the English word for the eye, the Korean word
- * for a screen reader.
+ * for a screen reader. In a [control] the English stays heard too, the Korean after it (100
+ * "Controls").
  */
-export function DifficultyWord({ difficulty }: { difficulty: Difficulty }) {
+export function DifficultyWord({
+  difficulty,
+  control = false,
+}: {
+  difficulty: Difficulty;
+  control?: boolean;
+}) {
   return (
     <>
-      <span lang="en" aria-hidden="true">
+      <span lang="en" aria-hidden={control ? undefined : 'true'}>
         {DIFFICULTY_GAME_WORDS[difficulty]}
       </span>
       <span className="visually-hidden">{DIFFICULTY_LABELS[difficulty]}</span>

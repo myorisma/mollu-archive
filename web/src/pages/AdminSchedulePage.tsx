@@ -26,6 +26,7 @@ import {
   fetchSchedule,
   fetchUpdateNotices,
   type MainStoryPicture,
+  type OfficialPictureRequest,
   previewCoupons,
   previewSchedule,
   type ScheduleEntry,
@@ -52,19 +53,23 @@ import { SubmitButton } from '../components/SubmitButton';
 import { ServerTag } from '../components/Tag';
 import { rewardLabel } from '../coupons';
 import { errorMessage } from '../errorMessages';
-import { eventName, shortDay, studentName } from '../forecast';
+import { eventName, studentName } from '../forecast';
 import { KIND_LABELS, TERRAIN_LABELS } from '../labels';
 import {
+  type ChapterName,
   COUPON_REASON_MESSAGES,
   entryText,
   errorLine,
+  mainStoryLabel,
   periodText,
   REASON_MESSAGES,
   regionText,
   scheduleErrors,
   timeText,
 } from '../scheduleText';
+import { dateText } from '../tactic/format';
 import { useArrivalFocus } from '../useArrivalFocus';
+import { OfficialPictureBox } from './OfficialPictureBox';
 
 /** A refusal or a failure to show: the sentence, and the refused fields of a 400. */
 type Problem = { message: string; errors: ScheduleError[] };
@@ -86,8 +91,8 @@ function chapterLabel(entry: {
   chapter?: unknown;
   half?: unknown;
 }): string {
-  const half = entry.half === 'first' ? ' 전반' : entry.half === 'second' ? ' 후반' : '';
-  return `${entry.part}부 ${entry.volume} ${entry.chapter}장${half}`;
+  // The draft is not checked yet; the label only tells its entries apart.
+  return mainStoryLabel(entry as ChapterName);
 }
 
 /**
@@ -116,6 +121,41 @@ export function withPictureKeys(
     if (key === entry.pictureKey) continue;
     if (key === undefined) delete entry.pictureKey;
     else entry.pictureKey = key;
+    changed = true;
+  }
+  if (!changed) return text;
+  return exact ? JSON.stringify(draft, null, 2) : null;
+}
+
+/** The draft's `sourceUrl`, or undefined when the text is not a draft with one. */
+function draftSource(text: string): string | undefined {
+  try {
+    const source = (JSON.parse(text) as { sourceUrl?: unknown })?.sourceUrl;
+    return typeof source === 'string' ? source : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The coupon draft text with [key] and [source] set on each coupon that has no `pictureKey` yet (공식 그림
+ * 받기, official picture fetch plan, section 3): the text as it is when nothing changes or it is not a
+ * draft object, null when the rewrite would not keep the text's own values (as [withPictureKeys]).
+ */
+export function withCouponPicture(text: string, key: string, source: string): string | null {
+  let draft: { coupons?: unknown };
+  try {
+    draft = JSON.parse(text);
+  } catch {
+    return text;
+  }
+  if (!Array.isArray(draft?.coupons)) return text;
+  const exact = minified(text) === JSON.stringify(draft);
+  let changed = false;
+  for (const coupon of draft.coupons) {
+    if (coupon === null || typeof coupon !== 'object' || coupon.pictureKey !== undefined) continue;
+    coupon.pictureKey = key;
+    coupon.pictureSourceUrl = source;
     changed = true;
   }
   if (!changed) return text;
@@ -217,6 +257,9 @@ function useDoneLine(): [string | null, (text: string | null) => void] {
   return [done, set];
 }
 
+const OFFICIAL_SCHEDULE_KINDS = ['key_art', 'main_chapter'] as const;
+const OFFICIAL_COUPON_KINDS = ['coupon'] as const;
+
 function SchedulePage() {
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocus(heading);
@@ -261,6 +304,11 @@ function SchedulePage() {
         저장한 항목은 새 초안으로 모두 바뀝니다.
       </p>
       <DraftSection onSaved={reload} pictures={pictures} />
+      <section className="admin-section" aria-label="일정 공식 그림">
+        {/* No reload when one is done: the chapter choices read story_pictures, which only the later
+            fill writes. */}
+        <OfficialPictureBox kinds={OFFICIAL_SCHEDULE_KINDS} />
+      </section>
       <SavedSection list={list} error={listError} onChanged={reload} />
       <CouponSection />
       <UpdateNoticesSection />
@@ -668,7 +716,7 @@ export function anchorOptions(
     );
   }
   for (const item of items) {
-    const when = item.startsAt ? `한국 ${shortDay(item.startsAt)}` : '한국 날짜 없음';
+    const when = item.startsAt ? `한국 ${dateText(item.startsAt)}` : '한국 날짜 없음';
     const event = item.event;
     if (item.kind === 'event' && event?.eventId != null && event.runType !== 'permanent') {
       const id = event.runType === 'rerun' ? 10000 + event.eventId : event.eventId;
@@ -679,7 +727,7 @@ export function anchorOptions(
     if (item.kind === 'pickup' && item.students.length > 0 && !item.startsBy)
       pickup(item.students, when);
     for (const nested of item.pickups) {
-      if (nested.students.length > 0) pickup(nested.students, `한국 ${shortDay(nested.startsAt)}`);
+      if (nested.students.length > 0) pickup(nested.students, `한국 ${dateText(nested.startsAt)}`);
     }
   }
   return options;
@@ -936,6 +984,38 @@ function CouponSection() {
     void reload();
   }, [reload]);
 
+  // The draft's notice when each picture was asked for: the key goes only into that notice's draft.
+  const askedFor = useRef(new Map<number, string | undefined>());
+  const onPictureRequested = useCallback(
+    (request: OfficialPictureRequest) => askedFor.current.set(request.id, draftSource(text)),
+    [text],
+  );
+  const onPictureDone = useCallback(
+    (request: OfficialPictureRequest) => {
+      const key = request.storageKey;
+      if (!key) return;
+      const now = draftSource(text);
+      if (now === undefined) {
+        setDone(`받은 그림 키를 넣을 초안이 없어요. 직접 넣어 주세요: ${key}`);
+        return;
+      }
+      // Asked with no draft yet: the draft of the notice the picture is on.
+      if (now !== (askedFor.current.get(request.id) ?? request.pageUrl)) {
+        setDone(`다른 공지의 초안이라 받은 그림 키를 넣지 않았어요. 직접 넣어 주세요: ${key}`);
+        return;
+      }
+      const next = withCouponPicture(text, key, request.pageUrl);
+      if (next === null) setDone(`받은 그림 키를 초안에 넣지 못했어요. 직접 넣어 주세요: ${key}`);
+      else if (next !== text) {
+        setText(next);
+        setDone('받은 그림 키를 그림이 없는 쿠폰에 넣었어요. 미리보기를 다시 눌러 주세요.');
+      } else {
+        setDone(`그림이 없는 쿠폰이 없어 받은 그림 키를 넣지 않았어요: ${key}`);
+      }
+    },
+    [text, setDone],
+  );
+
   function askDraft() {
     setNoDraft(true);
     field.current?.focus();
@@ -1047,6 +1127,11 @@ function CouponSection() {
         </p>
       </form>
       {problem && <ProblemPanel problem={problem} reasons={COUPON_REASON_MESSAGES} />}
+      <OfficialPictureBox
+        kinds={OFFICIAL_COUPON_KINDS}
+        onRequested={onPictureRequested}
+        onDone={onPictureDone}
+      />
       {done && <p className="done">{done}</p>}
       {preview && stored && (
         <p className="hint error">

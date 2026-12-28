@@ -22,8 +22,9 @@ import kotlin.system.exitProcess
  * `ui/coming-soon/` as `soon-video.mp4` (`--kind=coming-soon`, `mollu coming-soon`), filled by
  * `fill-ui-sprites` too, and the 미래시 pickup zone's "Pick Up!" and "New" under `ui/gacha/`
  * (`--kind=gacha`, `mollu ui-gacha`), and the three gift-grade faces under `ui/gift-grade/`
- * (`--kind=gift-grade`, `mollu ui-gift-grade`), and the official X and YouTube marks under `brand/`
- * (`--kind=brand`, `mollu brand-marks`).
+ * (`--kind=gift-grade`, `mollu ui-gift-grade`), the six terrain aptitude faces under
+ * `ui/icons/terrain-aptitude/` (`--kind=terrain-aptitude`, `mollu ui-terrain-aptitude`), and the official
+ * X and YouTube marks under `brand/` (`--kind=brand`, `mollu brand-marks`).
  */
 object ClassImageUpload {
     /** One picture to upload: the row's code and the SHA-256 its file must have. */
@@ -47,6 +48,9 @@ object ClassImageUpload {
     /** The three gift-grade faces ([UiIconKind.GIFT_GRADE]). */
     val GIFT_GRADE: List<Picture> = spritesUnder(AssetPrefixes.UI_GIFT_GRADE)
 
+    /** The six terrain aptitude faces ([UiIconKind.TERRAIN_APTITUDE]). */
+    val TERRAIN_APTITUDE: List<Picture> = spritesUnder(AssetPrefixes.UI_TERRAIN_APTITUDE)
+
     /** The official X and YouTube marks ([UiIconKind.BRAND]). */
     val BRAND: List<Picture> = spritesUnder(AssetPrefixes.BRAND)
 
@@ -61,6 +65,7 @@ object ClassImageUpload {
             UiIconKind.COMING_SOON -> COMING_SOON
             UiIconKind.GACHA -> GACHA
             UiIconKind.GIFT_GRADE -> GIFT_GRADE
+            UiIconKind.TERRAIN_APTITUDE -> TERRAIN_APTITUDE
             UiIconKind.BRAND -> BRAND
             else -> throw IllegalArgumentException("${kind.value} pictures are copied, not uploaded")
         }
@@ -72,6 +77,7 @@ object ClassImageUpload {
             UiIconKind.COMING_SOON -> COMING_SOON_LABEL
             UiIconKind.GACHA -> GACHA_LABEL
             UiIconKind.GIFT_GRADE -> GIFT_GRADE_LABEL
+            UiIconKind.TERRAIN_APTITUDE -> TERRAIN_APTITUDE_LABEL
             UiIconKind.BRAND -> BRAND_LABEL
             else -> CLASS_LABEL
         }
@@ -131,16 +137,18 @@ object ClassImageUpload {
     private const val COMING_SOON_LABEL = "Coming-soon clip upload"
     private const val GACHA_LABEL = "Gacha picture upload"
     private const val GIFT_GRADE_LABEL = "Gift-grade face upload"
+    private const val TERRAIN_APTITUDE_LABEL = "Terrain aptitude face upload"
     private const val BRAND_LABEL = "Brand mark upload"
     private const val CLASS_FILL = "fill-class-images"
     private const val SPRITE_FILL = "fill-ui-sprites"
 }
 
 /**
- * `java -cp … mollu.archive.assets.ClassImageUploadKt --folder=<folder> [--kind=class|sprite|coming-soon|gacha|gift-grade|brand]
+ * `java -cp … mollu.archive.assets.ClassImageUploadKt --folder=<folder>
+ * [--kind=class|sprite|coming-soon|gacha|gift-grade|terrain-aptitude|brand]
  * [--store=<location>] [--region=<region>]`, through `mollu class-images <folder> [store]`,
  * `mollu ui-sprites <folder> [store]`, `mollu coming-soon <folder> [store]`, `mollu ui-gacha <folder> [store]`
- * `mollu ui-gift-grade <folder> [store]` and `mollu brand-marks <folder> [store]`.
+ * `mollu ui-gift-grade <folder> [store]`, `mollu ui-terrain-aptitude <folder> [store]` and `mollu brand-marks <folder> [store]`.
  */
 fun main(args: Array<String>) {
     val options = PictureUpload.options(args)
@@ -153,13 +161,14 @@ fun main(args: Array<String>) {
             UiIconKind.COMING_SOON.value -> UiIconKind.COMING_SOON
             UiIconKind.GACHA.value -> UiIconKind.GACHA
             UiIconKind.GIFT_GRADE.value -> UiIconKind.GIFT_GRADE
+            UiIconKind.TERRAIN_APTITUDE.value -> UiIconKind.TERRAIN_APTITUDE
             UiIconKind.BRAND.value -> UiIconKind.BRAND
             else -> null
         }
     if (unknown.isNotEmpty() || folder == null || kind == null) {
         System.err.println(
             "Usage: --folder=<local folder with a <code>.png per picture> " +
-                "[--kind=class|sprite|coming-soon|gacha|gift-grade|brand] " +
+                "[--kind=class|sprite|coming-soon|gacha|gift-grade|terrain-aptitude|brand] " +
                 "[--store=file:storage/assets/|s3://<bucket>/] [--region=ap-northeast-2]",
         )
         exitProcess(PictureUpload.EXIT_FAILED)

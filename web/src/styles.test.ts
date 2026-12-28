@@ -280,6 +280,8 @@ describe('the type', () => {
       '.rr-period-head: var(--size-2xs)',
       // 직접 고치기 at the period line's size (78.2 C part 5; design, 2026-12-24).
       '.rr-period-mileage .rr-period-fix: var(--size-2xs)',
+      // 「초회!」 without the picture, in the lettering's 34 × 17 box (103; 2026-12-28).
+      '.first-mark-text: var(--size-2xs)',
       '.rr-card-meta: var(--size-2xs)',
       '.rr-pulls: var(--size-2xs)',
       '.rr-result: var(--size-2xs)',
@@ -487,18 +489,8 @@ describe('the links (direction.md 51.2b)', () => {
   });
 });
 
-// direction.md 5.10a (2026-12-24): only the login popup takes the restyled head; every other dialog
-// keeps the 5.8 head with its short sky bar.
 describe('the login popup head', () => {
-  it('uses the band and plate tokens only in .login-popup rules', () => {
-    const outside = RULES.filter(
-      (rule) =>
-        rule.declarations !== ROOT &&
-        !rule.selector.includes('.login-popup') &&
-        [...rule.declarations.values()].some((value) =>
-          /--(dialog-band-top|dialog-band-foot|title-plate)\b/.test(value),
-        ),
-    ).map((rule) => rule.selector);
-    expect(outside).toEqual([]);
+  it('has no band or title plate token left (direction.md 5.10a, 2026-12-28)', () => {
+    expect(SOURCE).not.toMatch(/--(dialog-band-top|dialog-band-foot|title-plate)\b/);
   });
 });

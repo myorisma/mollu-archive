@@ -24,7 +24,7 @@ import {
   type InquiryArrival,
   kindName,
 } from '../inquiry';
-import { monthDayText } from '../tactic/format';
+import { dateText } from '../tactic/format';
 import { REPORT_REASONS, reasonName } from '../tactic/reports';
 import { useArrivalFocus } from '../useArrivalFocus';
 
@@ -509,12 +509,6 @@ function SentInquiries({ sent }: { sent: MyInquiry[] }) {
   );
 }
 
-/** "12월 19일", by Korea's calendar. */
-function dayText(iso: string): string {
-  const [month, day] = monthDayText(iso).split('.');
-  return `${month}월 ${day}일`;
-}
-
 function SentRow({ item }: { item: MyInquiry }) {
   // A content report may have no body: its reason stands in the row (AI pick).
   const line = firstLine(item.body) || (item.reportReason ? reasonName(item.reportReason) : '');
@@ -529,7 +523,7 @@ function SentRow({ item }: { item: MyInquiry }) {
           </span>
           <span className="inquiry-row-line">{line}</span>
           <time className="inquiry-row-date" dateTime={item.createdAt}>
-            {dayText(item.createdAt)}
+            {dateText(item.createdAt)}
           </time>
           <span className={`inquiry-status is-${item.status}`}>
             {item.status === 'handled' ? '처리 완료' : '접수'}

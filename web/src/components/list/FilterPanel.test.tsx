@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Icons } from '../../api';
 import { EMPTY_FILTER, type ListFilter } from '../../tactic/listFilter';
@@ -50,6 +51,7 @@ describe('FilterPanel', () => {
         change={() => {}}
         detail={{ open: false, setOpen: () => {} }}
       />,
+      { wrapper: MemoryRouter },
     );
     const headings = container.querySelectorAll('h2');
     expect(headings).toHaveLength(1);
@@ -58,6 +60,23 @@ describe('FilterPanel', () => {
     expect(
       container.querySelector('details')?.querySelector('section')?.getAttribute('aria-labelledby'),
     ).toBe(headings[0].id);
+  });
+
+  it("draws the closed fold's difficulty chip in English, heard with the Korean after (100)", () => {
+    const { container } = render(
+      <FoldedPanel
+        filter={{ ...EMPTY_FILTER, difficulty: 'hard' }}
+        data={{ bosses: [], students: [], names: new TacticNames([], []) }}
+        change={() => {}}
+        detail={{ open: false, setOpen: () => {} }}
+      />,
+      { wrapper: MemoryRouter },
+    );
+    const pill = container.querySelector('.filter-summary .cond');
+    const english = pill?.querySelector('[lang="en"]');
+    expect([english?.textContent, english?.getAttribute('aria-hidden')]).toEqual(['HARD', null]);
+    expect(pill?.textContent).toBe('HARD하드×');
+    expect(screen.getByRole('button', { name: '하드 빼기' })).toBeTruthy();
   });
 
   it('says the bosses are loading in the box, not "전체", while they load (51.4)', () => {

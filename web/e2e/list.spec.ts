@@ -35,6 +35,8 @@ test.afterAll(async () => {
   await resetAccounts();
 });
 
+type Box = { x: number; y: number; width: number; height: number };
+
 const FIRST = '첫째 공개 택틱';
 const SECOND = '둘째 공개 택틱';
 
@@ -328,7 +330,7 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   await page.keyboard.press('ArrowDown');
   await expect(difficulty).toHaveAttribute('aria-expanded', 'true');
   await expect(page).toHaveURL('/tactics?sort=likes');
-  await page.getByRole('option', { name: '하드코어' }).click();
+  await page.getByRole('option', { name: /^HARDCORE/ }).click();
   await expect(difficulty).toHaveAttribute('aria-expanded', 'false');
   await expect(page).toHaveURL('/tactics?difficulty=hardcore&sort=likes');
   await expectTitles(page, [SECOND]);
@@ -362,7 +364,7 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
 
   // The address alone opens the same: a new load reads it back into the panel.
   await page.reload();
-  await expect(page.getByRole('combobox', { name: '난이도' })).toHaveText('하드코어');
+  await expect(page.getByRole('combobox', { name: '난이도' })).toHaveText('HARDCORE하드코어');
   await expect(page.getByRole('radio', { name: '좋아요순' })).toBeChecked();
   await expectTitles(page, [SECOND]);
 });
@@ -1108,4 +1110,110 @@ test('My tactics filters by 공개 범위 and sorts by likes, the conditions in 
     .click();
   await expect(page).toHaveURL(/\/me\/tactics$/);
   await expectTitles(page, [SECOND, FIRST]);
+});
+
+test('My tactics tags each card with its range at the top right, over the art', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const [first] = await twoPublic(context, page);
+  await send(context, page, 'PATCH', `/api/v1/tactics/${first}/visibility`, {
+    visibility: 'link',
+  });
+  await createTactic(context, page, FIRST_FIELDS);
+  // The hardest card: the longest boss name and difficulty word, three parties, hidden, a long title.
+  await page.route('**/api/v1/me/tactics*', async (route) => {
+    const answer = await route.fetch();
+    const body = await answer.json();
+    Object.assign(body.items[0], {
+      title: 'KAITEN FX Mk.0 루나틱 3파티 시가지 경장 저점 안정 클리어 편성, 설명이 긴 제목',
+      difficulty: 'lunatic',
+      partyCount: 3,
+      score: '138,425,770',
+      hidden: true,
+    });
+    body.items[0].boss.name = 'KAITEN FX Mk.0';
+    // No boss picture on any card: the boss's name stands in for it (direction.md 5.8).
+    for (const item of body.items) item.boss.portraitUrl = null;
+    await route.fulfill({ response: answer, json: body });
+  });
+  await page.goto('/me/tactics');
+
+  const cards = listOf(page).locator('.mine-link');
+  await expect(cards.locator('.plate-tag')).toHaveText(['비공개', '전체 공개', '링크 공유']);
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const card of await cards.all()) {
+      const tag = card.locator(':scope > .plate-tag');
+      const outer = (await card.boundingBox()) as Box;
+      const box = (await tag.boundingBox()) as Box;
+      // 8px from the top and 10px from the right, inside the 1px border; one line, 18px.
+      expect(box.y - outer.y, `top at ${width}`).toBeCloseTo(9, 0);
+      expect(outer.x + outer.width - box.x - box.width, `right at ${width}`).toBeCloseTo(11, 0);
+      expect(box.height, `one line at ${width}`).toBeCloseTo(18, 0);
+      // Below 40rem the tag and the missing picture's name share the band's top right.
+      const name = (await card.locator('.ig-none').boundingBox()) as Box;
+      const touching =
+        box.x < name.x + name.width &&
+        box.x + box.width > name.x &&
+        box.y < name.y + name.height &&
+        box.y + box.height > name.y;
+      expect
+        .soft(touching, `tag ${JSON.stringify(box)} and name ${JSON.stringify(name)} at ${width}`)
+        .toBe(false);
+      // Below 40rem the name starts under the tag and still ends inside the art band; from
+      // 40rem it stands at the card's foot as before.
+      if (width < 640) {
+        await expect(card.locator('.ig-none')).toHaveCSS('top', '30px');
+        const art = (await card.locator('.ig-art').boundingBox()) as Box;
+        expect
+          .soft(name.y + name.height, `name inside the art band at ${width}`)
+          .toBeLessThanOrEqual(art.y + art.height);
+      } else {
+        await expect(card.locator('.ig-none')).toHaveCSS('bottom', '8px');
+      }
+      // It covers none of the card's words, the missing picture's name included.
+      const covered = await card.evaluate((link) => {
+        const mark = link.querySelector(':scope > .plate-tag') as Element;
+        const a = mark.getBoundingClientRect();
+        const words = document.createTreeWalker(link, NodeFilter.SHOW_TEXT);
+        const hit: string[] = [];
+        for (let node = words.nextNode(); node; node = words.nextNode()) {
+          const parent = node.parentElement as Element;
+          if (mark.contains(parent) || parent.closest('.visually-hidden')) continue;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          for (const b of range.getClientRects()) {
+            if (b.left < a.right && b.right > a.left && b.top < a.bottom && b.bottom > a.top) {
+              hit.push(node.textContent ?? '');
+            }
+          }
+        }
+        return hit;
+      });
+      expect.soft(covered, `covered at ${width}`).toEqual([]);
+    }
+    await expectFits(page, width, 'My tactics', { axe: false });
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate(
+        (name) => document.documentElement.setAttribute('data-theme', name),
+        theme,
+      );
+      await shot(page, `mine-${width}-${theme}`);
+    }
+  }
+
+  // The public list has no range tag, and its missing picture's name keeps its place.
+  await page.route(/\/api\/v1\/tactics(\?.*)?$/, async (route) => {
+    const answer = await route.fetch();
+    const body = await answer.json();
+    for (const item of body.items) item.boss.portraitUrl = null;
+    await route.fulfill({ response: answer, json: body });
+  });
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/tactics');
+  await expectTitles(page, [SECOND]);
+  await expect(listOf(page).locator('.plate-tag')).toHaveCount(0);
+  await expect(listOf(page).locator('.ig-none')).toHaveCSS('top', '20px');
 });

@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MyTacticItem } from '../api';
 import { myTacticItem } from '../testing/myTacticFixtures';
@@ -17,6 +18,7 @@ function draw(changes: Partial<MyTacticItem> = {}) {
     <ul>
       <MyTacticCard item={myTacticItem(changes)} />
     </ul>,
+    { wrapper: MemoryRouter },
   );
   return screen.getByRole('listitem');
 }
@@ -71,6 +73,23 @@ describe('MyTacticCard', () => {
     expect(within(item).queryByRole('button')).toBeNull();
     expect([...item.children]).toEqual([link()]);
     expect(item.className).toBe('mine-item');
+  });
+
+  it.each([
+    ['private', '비공개', 'muted'],
+    ['link', '링크 공유', 'info'],
+    ['public', '전체 공개', 'good'],
+  ] as const)('tags a %s tactic with its range, in the link name', (visibility, word, tone) => {
+    draw({ visibility });
+    const tag = within(link()).getByText(word).closest('.plate-tag') as HTMLElement;
+    expect(tag.className).toBe(`plate-tag is-${tone} is-soft is-s is-plain`);
+    expect(tag.parentElement).toBe(link());
+    expect(screen.getByRole('link', { name: new RegExp(word) })).toBe(link());
+  });
+
+  it('has no range tag without a range, as on the public list', () => {
+    draw({ visibility: undefined });
+    expect(document.querySelector('.plate-tag')).toBeNull();
   });
 
   it('names an untitled card by "(제목 없음)"', () => {

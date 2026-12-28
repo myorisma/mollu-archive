@@ -2,6 +2,7 @@ package mollu.archive.event
 
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
+import mollu.archive.assets.AssetPrefixes
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
 import mollu.archive.assets.EventPictureHashes
@@ -25,6 +26,8 @@ import mollu.archive.jooq.tables.references.OPERATION_FLAGS
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.schedule.EventRunType
 import mollu.archive.schedule.ForecastService
+import mollu.archive.story.EventMainStoryChapter
+import mollu.archive.story.MainStoryService
 import org.jooq.DSLContext
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
@@ -147,6 +150,12 @@ data class EventCurrencyResponse(
     val list: EventRunType,
     /** Bonus high to low, then student ID. */
     val students: List<EventBonusStudentResponse>,
+    /**
+     * `items/currency/<item ID>.png` (11.1 "Currency pictures"), a fixed key with no row: a file not
+     * uploaded yet answers 404 and the screen draws its square. Null while the prefix is taken down or
+     * while the event has no Korean run.
+     */
+    val pictureUrl: String?,
 )
 
 data class EventDetailResponse(
@@ -167,6 +176,8 @@ data class EventDetailResponse(
      * in only one run, or has its own rerun values. False when no stage is in a rerun.
      */
     val rerunDiffers: Boolean,
+    /** The entered main story chapters the event's story goes with (links plan 5); empty when none. */
+    val mainStoryChapters: List<EventMainStoryChapter>,
 )
 
 /** What a stage's number box reads in place of its number (spec 7, 90.8): 「Ex」 or 「필드」. */
@@ -249,6 +260,7 @@ class EventService(
     private val dsl: DSLContext,
     private val assets: AssetsProperties,
     forecasts: ForecastService,
+    private val mainStory: MainStoryService,
 ) {
     private val pickups = EventPickups(dsl, forecasts)
 
@@ -285,6 +297,9 @@ class EventService(
                     null,
                 )
         val item = Pictures().item(runs)
+        // Only currencies of events with a Korean run (11.1 "Currency pictures").
+        val pictures =
+            runs.any { it.globalStartsAt != null } && !AssetTakedown.isTakenDown(dsl, AssetPrefixes.ITEM_CURRENCY)
         // The rerun list only once a rerun has started in Korea; a Japan-only rerun keeps the first lists.
         val rerun =
             runs.any { run ->
@@ -338,6 +353,8 @@ class EventService(
                             students
                                 .sortedWith(compareBy({ -it.bonusBp!! }, { it.studentId }))
                                 .map { EventBonusStudentResponse(it.studentId!!, it.bonusBp!!) },
+                        pictureUrl =
+                            assets.urlOf("${AssetPrefixes.ITEM_CURRENCY}${currency.itemId}.png").takeIf { pictures },
                     )
                 }
         return EventDetailResponse(
@@ -351,6 +368,7 @@ class EventService(
             pickups.of(eventId, runs, now),
             stages(eventId),
             rerunDiffers(eventId),
+            mainStory.chaptersOf(eventId),
         )
     }
 

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigationType } from 'react-router';
 import { ApiError, fetchTactic, type TacticResponse, type Visibility } from '../api';
+import { BackLink } from '../components/BackLink';
 import { SuspensionNotice } from '../components/SuspensionNotice';
 import { ReadPicturesContext } from '../components/tactic/CardPicture';
 import { PictureRemovalNotice } from '../components/tactic/PictureRemovalNotice';
@@ -8,7 +10,9 @@ import { TacticDelete } from '../components/tactic/TacticDelete';
 import { shownTitle, TacticHead } from '../components/tactic/TacticHead';
 import { type PressedCards, pressCard, TacticView } from '../components/tactic/TacticView';
 import { errorMessage } from '../errorMessages';
+import { listEntry } from '../tactic/listFilter';
 import { TacticNames } from '../tactic/names';
+import { useArrivalFocusOnData } from '../useArrivalFocus';
 
 const SITE = '몰루 아카이브';
 
@@ -34,6 +38,14 @@ export function TacticPage({ publicId, popup = false }: { publicId: string; popu
   // After a reload by the button, the focus goes to the new heading, not to the body that the
   // button leaves when it goes.
   const focusHeading = useRef(false);
+  // Reached by a link inside the app (a list card), the focus goes to the h1 once it is drawn.
+  useArrivalFocusOnData(heading, !popup && state.status !== 'loading');
+  // ...and starts at the top, as a page load would, not at the list's scroll place.
+  const pushed = useNavigationType() === 'PUSH';
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, on arrival
+  useEffect(() => {
+    if (pushed && !popup) window.scrollTo(0, 0);
+  }, []);
 
   // [attempt] is in the list to load again: "다시 불러오기" counts it up.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
@@ -63,32 +75,35 @@ export function TacticPage({ publicId, popup = false }: { publicId: string; popu
     setAttempt((count) => count + 1);
   }
 
-  switch (state.status) {
-    case 'loading':
-      return (
+  if (state.status === 'notFound') {
+    // A tactic that is not there and one the viewer may not read look the same (spec 3.3), and
+    // stay at their address with a short line, not sent home (spec 7, 2026-12-04). It keeps its one
+    // link to the list and has no 「‹ 택틱 목록」.
+    return (
+      <>
+        <title>{`없거나 볼 수 없는 택틱 · ${SITE}`}</title>
+        <h1 ref={heading} tabIndex={-1}>
+          없거나 볼 수 없는 택틱입니다
+        </h1>
+        <p>
+          <a className="standalone-link" href="/tactics">
+            택틱 목록으로 가기
+          </a>
+        </p>
+      </>
+    );
+  }
+
+  // 「‹ 택틱 목록」 stays the same element from loading to loaded, so a focus on it is kept.
+  return (
+    <div className="read">
+      {!popup && <ListLink />}
+      {state.status === 'loading' ? (
         <>
           <title>{`택틱을 불러오는 중 · ${SITE}`}</title>
           <p role="status">불러오는 중입니다.</p>
         </>
-      );
-    case 'notFound':
-      // A tactic that is not there and one the viewer may not read look the same (spec 3.3), and
-      // stay at their address with a short line, not sent home (spec 7, 2026-12-04).
-      return (
-        <>
-          <title>{`없거나 볼 수 없는 택틱 · ${SITE}`}</title>
-          <h1 ref={heading} tabIndex={-1}>
-            없거나 볼 수 없는 택틱입니다
-          </h1>
-          <p>
-            <a className="standalone-link" href="/tactics">
-              택틱 목록으로 가기
-            </a>
-          </p>
-        </>
-      );
-    case 'failed':
-      return (
+      ) : state.status === 'failed' ? (
         <>
           <title>{`택틱을 불러오지 못했습니다 · ${SITE}`}</title>
           <h1 ref={heading} tabIndex={-1}>
@@ -113,10 +128,11 @@ export function TacticPage({ publicId, popup = false }: { publicId: string; popu
             )}
           </p>
         </>
-      );
-    case 'loaded':
-      return <TacticRead tactic={state.tactic} heading={heading} popup={popup} />;
-  }
+      ) : (
+        <TacticRead tactic={state.tactic} heading={heading} popup={popup} />
+      )}
+    </div>
+  );
 }
 
 /**
@@ -147,9 +163,9 @@ function TacticRead({
     [read.pictureRemovals],
   );
 
-  // One box, so the wide frame can lay the screen out in two panes (styles.css, 33.2).
+  // Inside TacticPage's one box, so the wide frame can lay the screen out in two panes (33.2).
   return (
-    <div className="read">
+    <>
       <title>{`${title} · ${SITE}`}</title>
       {!popup && <SuspensionNotice />}
       {read.hidden && (
@@ -200,7 +216,20 @@ function TacticRead({
         />
       </ReadPicturesContext>
       {!popup && read.mine && <TacticDelete publicId={read.publicId} title={tactic.title} />}
-    </div>
+    </>
+  );
+}
+
+/**
+ * "‹ 택틱 목록" (direction.md 5.10c "Back link"): first in the column, opened from the list with that
+ * entry's conditions and scroll place. Not in the popup, and not on the not-found page, which has
+ * its own one link.
+ */
+function ListLink() {
+  return (
+    <BackLink path="/tactics" entry={listEntry(useLocation().state)}>
+      택틱 목록
+    </BackLink>
   );
 }
 

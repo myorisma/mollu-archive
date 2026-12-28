@@ -1,22 +1,31 @@
 import { useEffect, useRef } from 'react';
-import { useLocation } from 'react-router';
+import { useLocation, useNavigationType } from 'react-router';
 import { Tag } from '../components/Tag';
+import { dayLabel } from '../forecast';
 import { KIND_LABEL, KIND_TAG, NEWS, NEWS_TITLE, patchGroups } from '../news';
-import { dateText } from '../tactic/format';
 import { useArrivalFocus } from '../useArrivalFocus';
 
 /**
  * `/news` (spec 7, home plan 5.2): every notice and patch note, newest first, each in full under
- * its own anchor (the file name). Reached from the home's 소식 panel; no menu item. An address with
- * an anchor takes the focus to that entry, so it is read and in sight.
+ * its own anchor (the file name). Reached from the home's 소식 panel and the menu's 소식 row. An
+ * address with an anchor takes the focus to that entry, so it is read and in sight; pressing 소식
+ * there (from an entry or further down) goes back to the top and the h1.
  */
 export function NewsPage() {
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocus(heading);
-  const { hash } = useLocation();
+  const { hash, key } = useLocation();
+  const navigationType = useNavigationType();
+  // Per entry ([key]): a press on 소식 while on /news is a replace of the same address, a new entry
+  // with no new hash. Back and Forward (POP) keep their place.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the type is read for the new entry
   useEffect(() => {
     if (hash) document.getElementById(hash.slice(1))?.focus();
-  }, [hash]);
+    else if (navigationType !== 'POP') {
+      window.scrollTo(0, 0);
+      heading.current?.focus();
+    }
+  }, [hash, key]);
 
   return (
     <article className="legal news">
@@ -31,7 +40,8 @@ export function NewsPage() {
             {entry.title}
           </h2>
           <p className="news-meta">
-            <time dateTime={entry.date}>{dateText(entry.date)}</time>
+            {/* Prose, with the year (direction.md 102, the 소식 head): year 0 is never the entry's. */}
+            <time dateTime={entry.date}>{dayLabel(entry.date, 0)}</time>
             <Tag look="soft" size="s" {...KIND_TAG[entry.kind]}>
               {KIND_LABEL[entry.kind]}
             </Tag>

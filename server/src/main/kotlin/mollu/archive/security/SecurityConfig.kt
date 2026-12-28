@@ -318,6 +318,8 @@ class SecurityConfig {
                 "/api/v1/home",
                 // The 이벤트 스토리 (spec 8, S-events): everyone, as the 미래시.
                 "/api/v1/events",
+                // The 메인 스토리 page (spec 8): everyone, as the 이벤트 스토리.
+                "/api/v1/stories/main",
             )
     }
 }

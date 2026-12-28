@@ -1,6 +1,5 @@
 import { type FormEvent, type RefObject, useEffect, useRef, useState } from 'react';
 import type { Boss, Season } from '../../api';
-import { DIFFICULTY_LABELS } from '../../labels';
 import { type ConditionsDraft, completeConditions } from '../../tactic/editor/conditions';
 import { setBossConditions } from '../../tactic/editor/edit';
 import { bossAttackType } from '../../tactic/editor/preview';
@@ -9,6 +8,7 @@ import { focusMissing } from '../focusMissing';
 import { useGameButton } from '../GameButton';
 import { BossArmor, BossAttack, TerrainName } from '../GameIcons';
 import { KindWord } from '../KindWord';
+import { DifficultyWord } from '../raids/BossStats';
 import { Tag } from '../Tag';
 import { BossConditionsFields } from './BossConditionsFields';
 import { errorsAt, FieldErrors, useEditor } from './EditorContext';
@@ -44,7 +44,7 @@ export function BossLine({
         <strong>{boss?.name ?? content.bossKey}</strong>{' '}
         <KindWord content={content.content} piece />{' '}
         <Tag tone={HIGH_DIFFICULTIES.has(content.difficulty) ? 'bad' : 'muted'} look="soft">
-          {DIFFICULTY_LABELS[content.difficulty]}
+          <DifficultyWord difficulty={content.difficulty} />
         </Tag>{' '}
         <TerrainName terrain={content.terrain} /> ·{' '}
         <BossArmor armorType={content.armorType} boss={boss} />{' '}

@@ -379,23 +379,25 @@ describe('the read screen’s button row', () => {
   });
 });
 
-// direction.md 29.7: "택틱 삭제" at the very end of the read screen, author only, not in the popup.
+// direction.md 29.7: 「삭제」 at the very end of the read screen, author only, not in the popup
+// (user 2026-12-28: "그냥 삭제 폰트만 남기고 누르면 안내창 띄우는 걸로").
 describe('the tactic delete', () => {
   const DELETE = `DELETE /api/v1/tactics/${ID}`;
   const MY_TACTICS = {
     'GET /api/v1/me/tactics?page=1': () =>
       Response.json({ items: [], page: 1, totalPages: 0, totalCount: 0 }),
   };
-  const removeButton = () => button('이 택틱 삭제');
+  const removeButton = () => button('택틱 삭제');
 
-  it('is the last section of the author’s read screen, after a rule', async () => {
+  it('is the word 삭제 alone, last on the author’s read screen, after a rule', async () => {
     await openRead({ mine: true });
-    const section = screen.getByRole('region', { name: '택틱 삭제' });
+    const section = removeButton().parentElement as HTMLElement;
     expect(section.className).toBe('read-delete');
-    expect(section.textContent).toContain(
-      '삭제하면 내 택틱에서 사라지고 링크로도 볼 수 없습니다. 되돌릴 수 없습니다.',
-    );
+    // The word alone: no heading and no line; the dialog says what the delete does.
+    expect(section.textContent).toBe('삭제');
+    expect(screen.queryByRole('heading', { name: '택틱 삭제' })).toBeNull();
     expect(removeButton().className).toBe('text-action text-action-danger');
+    expect(removeButton().textContent).toBe('삭제');
     // After the parties and the clear time: nothing of the tactic follows it.
     const view = document.querySelector('.tactic-view') as HTMLElement;
     expect(view.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -404,8 +406,7 @@ describe('the tactic delete', () => {
 
   it('is not there for anyone else', async () => {
     await openRead({ mine: false });
-    expect(screen.queryByRole('region', { name: '택틱 삭제' })).toBeNull();
-    expect(screen.queryByRole('button', { name: '이 택틱 삭제' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '택틱 삭제' })).toBeNull();
   });
 
   it('is not in the popup, and neither is 편집', async () => {
@@ -416,7 +417,7 @@ describe('the tactic delete', () => {
     openAt(`/tactics/${ID}/popup`);
     await screen.findByRole('heading', { level: 1 });
     await act(() => settle());
-    expect(screen.queryByRole('button', { name: '이 택틱 삭제' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '택틱 삭제' })).toBeNull();
     expect(screen.queryByRole('link', { name: '편집' })).toBeNull();
     // No footer in the popup window (user request 2026-12-15).
     expect(screen.queryByRole('contentinfo')).toBeNull();
@@ -557,7 +558,7 @@ describe('the tactic delete', () => {
     expect(router.state.location.pathname).toBe(`/tactics/${ID}`);
     const alert = screen.getByRole('alert');
     expect(alert.textContent).toBe('택틱을 삭제하지 못했습니다.');
-    expect(screen.getByRole('region', { name: '택틱 삭제' }).contains(alert)).toBe(true);
+    expect(removeButton().parentElement?.contains(alert)).toBe(true);
     // The next press takes the line away.
     fireEvent.click(removeButton());
     expect(screen.queryByText('택틱을 삭제하지 못했습니다.')).toBeNull();

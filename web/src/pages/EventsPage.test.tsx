@@ -1,7 +1,9 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import type { EventDetail, EventItem } from '../api';
+import { GUIDE_VIDEOS, OFFICIAL_VIDEOS } from '../eventVideos';
 import {
   clearCsrfCookie,
   member,
@@ -10,6 +12,7 @@ import {
   problem,
   setCsrfCookie,
 } from '../testing/fakeServer';
+import { EventMainStoryLinks } from './EventPage';
 
 // 이벤트 스토리 on screen (direction.md 90.1–90.3, 90.5), with made-up events and students.
 
@@ -65,7 +68,12 @@ const PAST = (index: number): EventItem => ({
   ],
 });
 
+// The video lists as entered, kept aside: these made-up events show none (EventVideos.test.tsx does).
+const entered = { official: [...OFFICIAL_VIDEOS], guides: [...GUIDE_VIDEOS] };
+
 beforeEach(() => {
+  OFFICIAL_VIDEOS.length = 0;
+  GUIDE_VIDEOS.length = 0;
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-12-10T03:00:00Z'));
 });
@@ -74,6 +82,8 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  OFFICIAL_VIDEOS.splice(0, Infinity, ...entered.official);
+  GUIDE_VIDEOS.splice(0, Infinity, ...entered.guides);
   openAt('/');
 });
 
@@ -253,6 +263,7 @@ const DETAIL: EventDetail = {
   pickups: [],
   stages: [],
   rerunDiffers: false,
+  mainStoryChapters: [],
 };
 
 const STUDENTS = {
@@ -281,6 +292,30 @@ describe('the event page (90.2, 90.3)', () => {
     expect(picture().getAttribute('src')).toBe(RUNNING.bannerUrl);
   });
 
+  it('links no main story chapter while 메인 스토리 is 준비 중, and each one once it opens (90.2)', async () => {
+    openAt('/stories/events/801');
+    const chapters = [{ part: 1, volume: 'Ex. 시험 편', chapter: 3 }];
+    stubFetch({
+      '/api/v1/events/801': () => Response.json({ ...DETAIL, mainStoryChapters: chapters }),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '가짜 축제' });
+    expect(screen.queryByRole('link', { name: /^메인 스토리 ·/ })).toBeNull();
+    cleanup();
+
+    render(
+      <MemoryRouter>
+        <EventMainStoryLinks chapters={chapters} linked />
+      </MemoryRouter>,
+    );
+    const link = screen.getByRole('link', { name: '메인 스토리 · Ex. 시험 편 3장' });
+    expect(link.getAttribute('href')).toBe(
+      `/stories/main#${encodeURIComponent('p1-Ex.-시험-편-c3')}`,
+    );
+    expect(link.getAttribute('title')).toBe('메인 스토리 · Ex. 시험 편 3장');
+  });
+
   it('shows the head, then each currency with a bonus list and no source line', async () => {
     openAt('/stories/events/801');
     stubFetch({
@@ -299,7 +334,7 @@ describe('the event page (90.2, 90.3)', () => {
     expect(h1.nextElementSibling?.textContent).toBe('beta');
     expect(document.title).toBe('가짜 축제 ~첫눈의 약속~ · 몰루 아카이브');
     const runs = [...main.querySelectorAll('.ev-runs li')].map((li) => li.textContent);
-    expect(runs).toEqual(['2024년 3월 5일 ~ 3월 19일', '복각2026년 12월 3일 ~ 12월 17일']);
+    expect(runs).toEqual(['2024.03.05 ~ 03.19', '복각2026.12.03 ~ 12.17']);
 
     // One h2 per block (90.8): no pickups, so no 픽업 학생; 스테이지 keeps its h2 with one line.
     expect(
@@ -363,6 +398,50 @@ describe('the event page (90.2, 90.3)', () => {
     });
     render(<App />);
     expect(await screen.findByText('이 이벤트는 보너스 학생 정보가 없습니다.')).toBeTruthy();
+  });
+
+  it('puts the currency picture in its heading, and the square without one or once it fails', async () => {
+    // jsdom loads no image: a stand-in Image keeps each one, and the test fires its error (a 404).
+    const loaded: { onerror: (() => void) | null; src: string }[] = [];
+    vi.stubGlobal(
+      'Image',
+      class {
+        onerror: (() => void) | null = null;
+        crossOrigin: string | null = null;
+        src = '';
+        constructor() {
+          loaded.push(this);
+        }
+      },
+    );
+    openAt('/stories/events/801');
+    const pictureUrl = '/images/items/currency/10.png';
+    stubFetch({
+      '/api/v1/events/801': () =>
+        Response.json({
+          ...DETAIL,
+          currencies: [{ ...DETAIL.currencies[0], pictureUrl }, DETAIL.currencies[2]],
+        }),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '가짜 축제' });
+    const pictures = () =>
+      screen.getAllByRole('heading', { level: 3 }).map((h) => h.querySelector('.ev-currency-pic'));
+    expect(pictures().map((each) => each?.classList.contains('has-picture'))).toEqual([
+      true,
+      false,
+    ]);
+    expect(pictures()[0]?.getAttribute('style')).toContain(pictureUrl);
+    expect(pictures()[0]?.getAttribute('aria-hidden')).toBe('true');
+    // The picture adds no words: the heading and the section's name stay the currency's.
+    expect(screen.getByRole('region', { name: '재화 1' })).toBeTruthy();
+    // The Image is made in an effect, which can run after the heading shows: wait for it.
+    await waitFor(() => expect(loaded.map((image) => image.src)).toEqual([pictureUrl]));
+    act(() => {
+      for (const image of loaded) image.onerror?.();
+    });
+    expect(pictures()[0]?.classList.contains('has-picture')).toBe(false);
   });
 
   it('links the 보물찾기 simulator only for an event with a preset (92.2), with no request more', async () => {
@@ -491,8 +570,8 @@ describe('the event page (90.2, 90.3)', () => {
     expect(region.closest('.ev-head')).toBeTruthy();
     const runs = [...region.querySelectorAll('.ev-pickup-run')];
     expect(runs.map((run) => run.querySelector('.ev-pickup-line')?.textContent)).toEqual([
-      '2024년 3월 5일 ~ 3월 19일',
-      '복각2026년 12월 3일 ~ 12월 17일',
+      '2024.03.05 ~ 03.19',
+      '복각2026.12.03 ~ 12.17',
       '예상일본 서버 기준',
     ]);
     expect(runs.map((run) => run.querySelectorAll('.portrait-name').length)).toEqual([1, 2, 1]);
@@ -899,6 +978,50 @@ describe('the stage details (90.9)', () => {
     expect(within(details).queryByRole('button', { name: '1종 더 보기' })).toBeNull();
   });
 
+  it('names an enemy by its name, and by its place while it has none', async () => {
+    serveStages({}, () =>
+      Response.json({
+        stageId: 101,
+        runs: [run('first', { enemies: [enemy(1, { name: '가짜 슬라임 대장' }), enemy(2)] })],
+      }),
+    );
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '스테이지' });
+    fireEvent.click(within(region).getByRole('button', { name: '가짜 퀘스트 하나' }));
+    const details = under(region);
+    await within(details).findByText('모든 적 격파');
+    const items = [...details.querySelectorAll('.is-enemies > li')];
+    // No picture: the name's first letter in the tile; the full name in `title` (rules §6).
+    expect(items.map((li) => li.textContent)).toEqual(['가Lv.6 가짜 슬라임 대장', '2Lv.6 적 2']);
+    expect(items[0].querySelectorAll('.ev-enemy-line')[1].getAttribute('title')).toBe(
+      '가짜 슬라임 대장',
+    );
+    fireEvent.click(within(details).getByRole('button', { name: 'Lv.6 가짜 슬라임 대장' }));
+    expect(details.querySelector('.ev-pop-name')?.textContent).toBe('가짜 슬라임 대장');
+  });
+
+  it('sets a panel name of 17 letters or more one size smaller', async () => {
+    const long = '가짜 블랙마켓 오토마타 (SS)'; // 17 letters
+    serveStages({}, () =>
+      Response.json({
+        stageId: 101,
+        runs: [
+          run('first', { enemies: [enemy(1, { name: long }), enemy(2, { name: long.slice(1) })] }),
+        ],
+      }),
+    );
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '스테이지' });
+    fireEvent.click(within(region).getByRole('button', { name: '가짜 퀘스트 하나' }));
+    const details = under(region);
+    await within(details).findByText('모든 적 격파');
+    expect(Array.from(long).length).toBe(17);
+    fireEvent.click(within(details).getByRole('button', { name: `Lv.6 ${long}` }));
+    expect(details.querySelector('.ev-pop-name')?.classList.contains('is-long')).toBe(true);
+    fireEvent.click(within(details).getByRole('button', { name: `Lv.6 ${long.slice(1)}` }));
+    expect(details.querySelector('.ev-pop-name')?.classList.contains('is-long')).toBe(false);
+  });
+
   it('opens one enemy or random reward at a time; a second press closes it', async () => {
     serveStages({}, () => Response.json({ stageId: 101, runs: [run('first')] }));
     render(<App />);
@@ -1119,6 +1242,43 @@ describe('the stage details (90.9)', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('shows a student reward by its face icon and name, else its kind word 학생', async () => {
+    serveStages({}, () =>
+      Response.json({
+        stageId: 101,
+        runs: [
+          run('first', {
+            rewards: [
+              {
+                kind: 'character',
+                itemId: 99101,
+                amount: 1,
+                rewardType: 'first_clear',
+                name: '가짜학생',
+                imageUrl: '/images/students/icon/99101-000000000000.webp',
+              },
+              { kind: 'character', itemId: 99199, amount: 1, rewardType: 'default', name: null },
+            ],
+          }),
+        ],
+      }),
+    );
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '스테이지' });
+    fireEvent.click(within(region).getByRole('button', { name: '가짜 퀘스트 하나' }));
+    const details = under(region);
+    await within(details).findByText('모든 적 격파');
+    const rewards = [...details.querySelectorAll('.ev-tiles:not(.is-enemies) .ev-reward')];
+    const tiles = rewards.map((reward) => reward.querySelector('.ev-tile') as HTMLElement);
+    expect(rewards.map((reward) => reward.getAttribute('title'))).toEqual(['가짜학생', '학생']);
+    expect(tiles[0].classList.contains('has-picture')).toBe(true);
+    expect(tiles[0].getAttribute('style')).toContain(
+      '/images/students/icon/99101-000000000000.webp',
+    );
+    expect(rewards[0].querySelector('.visually-hidden')?.textContent).toBe('가짜학생');
+    expect(tiles[1].textContent).toBe('학생');
   });
 
   it('leaves out the ★ part of a map stage but keeps its 도전과제; unknown stats read 없음', async () => {
