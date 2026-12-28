@@ -1490,7 +1490,7 @@ describe('공식 그림 받기', () => {
     await screen.findByRole('heading', { level: 1, name: '확정 일정' });
     const box = scheduleBox();
     expect(
-      await within(box).findByText('다른 주소로 넘기는 응답이라 받지 않았습니다.'),
+      await within(box).findByText('다른 주소로 넘기는 응답이라 받지 않았어요.'),
     ).toBeTruthy();
     // A 403 may be a wrong path too: the user-approved words send the admin to the address first.
     expect(
@@ -1503,7 +1503,7 @@ describe('공식 그림 받기', () => {
     });
     fireEvent.click(within(box).getByRole('button', { name: '그림 받기' }));
     expect((await within(box).findByRole('alert')).textContent).toBe(
-      '공식 공지·게시글·영상 주소가 아닙니다.',
+      '공식 공지·게시글·영상 주소가 아니에요.',
     );
 
     fireEvent.click(within(box).getAllByRole('button', { name: '다시 받기 허용' })[0]);

@@ -54,6 +54,11 @@
   margin: 0;
 }
 
+/* The kind switch lines up with the fields under it (24rem, controls.css). */
+.official-picture-box .toggle-segments {
+  max-width: 24rem;
+}
+
 .official-picture-stop {
   display: flex;
   flex-wrap: wrap;

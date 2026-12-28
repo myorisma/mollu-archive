@@ -44,31 +44,31 @@ const STATES: Record<string, [string, TagTone]> = {
  */
 export const HOST_REFUSED =
   '이미지 서버가 요청을 거절했어요. 주소가 틀려도 이렇게 나올 수 있으니 주소를 먼저 확인해 주세요.';
-const HOST_RATE_LIMITED = '요청이 너무 많다는 응답(429)을 받아 이 호스트는 멈췄습니다.';
+const HOST_RATE_LIMITED = '요청이 너무 많다는 응답(429)을 받아 이 호스트는 멈췄어요.';
 
 /** The fixed reasons in our words (plan section 3, step 5), never the raw error. */
 export const OFFICIAL_PICTURE_REASONS: Record<string, string> = {
-  pageNotOfficial: '공식 공지·게시글·영상 주소가 아닙니다.',
-  pictureNotAllowed: '그 공식 페이지의 그림 주소가 아닙니다.',
+  pageNotOfficial: '공식 공지·게시글·영상 주소가 아니에요.',
+  pictureNotAllowed: '그 공식 페이지의 그림 주소가 아니에요.',
   invalidKind: '그림 종류를 다시 골라 주세요.',
   invalidTarget: '이벤트 번호나 챕터 그림 이름을 확인해 주세요.',
-  unknownEvent: '기초 데이터에 없는 이벤트 번호입니다.',
-  takenDown: '내려진 그림이라 받지 않습니다.',
-  nameNotFound: '그림 주소의 호스트를 찾지 못했습니다.',
-  privateAddress: '내부 주소로 이어져 받지 않았습니다.',
-  connectionFailed: '그림 호스트에 연결하지 못했습니다.',
-  timeout: '시간 안에 받지 못했습니다.',
-  redirect: '다른 주소로 넘기는 응답이라 받지 않았습니다.',
+  unknownEvent: '기초 데이터에 없는 이벤트 번호예요.',
+  takenDown: '내려진 그림이라 받지 않아요.',
+  nameNotFound: '그림 주소의 호스트를 찾지 못했어요.',
+  privateAddress: '내부 주소로 이어져 받지 않았어요.',
+  connectionFailed: '그림 호스트에 연결하지 못했어요.',
+  timeout: '시간 안에 받지 못했어요.',
+  redirect: '다른 주소로 넘기는 응답이라 받지 않았어요.',
   refused: HOST_REFUSED,
-  rateLimited: '요청이 너무 많다는 응답입니다(429). 이 호스트는 멈췄습니다.',
-  badAnswer: '그림이 아닌 응답을 받았습니다.',
-  wrongType: 'PNG나 JPEG 그림이 아닙니다.',
-  wrongSignature: '파일 내용이 PNG나 JPEG가 아닙니다.',
-  tooLarge: '16MB를 넘는 파일입니다.',
-  tooManyPixels: '그림 크기가 너무 큽니다.',
-  unreadable: '그림을 읽지 못했습니다.',
-  tooLargeConverted: 'WebP로 바꿔도 1MB를 넘습니다.',
-  fileChanged: '받은 파일이 바뀌어 올리지 않았습니다.',
+  rateLimited: '요청이 너무 많다는 응답이에요(429). 이 호스트는 멈췄어요.',
+  badAnswer: '그림이 아닌 응답을 받았어요.',
+  wrongType: 'PNG나 JPEG 그림이 아니에요.',
+  wrongSignature: '파일 내용이 PNG나 JPEG가 아니에요.',
+  tooLarge: '16MB를 넘는 파일이에요.',
+  tooManyPixels: '그림 크기가 너무 커요.',
+  unreadable: '그림을 읽지 못했어요.',
+  tooLargeConverted: 'WebP로 바꿔도 1MB를 넘어요.',
+  fileChanged: '받은 파일이 바뀌어 올리지 않았어요.',
 };
 
 const POLL_MS = 3000;
@@ -112,7 +112,7 @@ export function OfficialPictureBox({
       setList(await fetchOfficialPictures());
       setListError(null);
     } catch (error) {
-      setListError(errorMessage(error, '공식 그림 요청을 불러오지 못했습니다.'));
+      setListError(errorMessage(error, '공식 그림 요청을 불러오지 못했어요.'));
     }
   }, []);
 
@@ -159,7 +159,7 @@ export function OfficialPictureBox({
       const reason =
         error instanceof ApiError ? (error.errors[0]?.reason as string | undefined) : undefined;
       setProblem(
-        (reason && OFFICIAL_PICTURE_REASONS[reason]) ?? errorMessage(error, '요청하지 못했습니다.'),
+        (reason && OFFICIAL_PICTURE_REASONS[reason]) ?? errorMessage(error, '요청하지 못했어요.'),
       );
     } finally {
       setBusy(false);
@@ -171,7 +171,7 @@ export function OfficialPictureBox({
       await clearOfficialPictureHostStop(host);
       await reload();
     } catch (error) {
-      setListError(errorMessage(error, '멈춘 호스트를 풀지 못했습니다.'));
+      setListError(errorMessage(error, '멈춘 호스트를 풀지 못했어요.'));
     }
   }
 
@@ -239,7 +239,7 @@ export function OfficialPictureBox({
           </SubmitButton>
         </p>
         <p id={hintId} className="hint">
-          공식 게시판·일본 공지·공식 X·유튜브의 그림만 받습니다. 그림이 댓글이 아니라 공지 본문에
+          공식 게시판·일본 공지·공식 X·유튜브의 그림만 받아요. 그림이 댓글이 아니라 공지 본문에
           있는지 확인해 주세요.
         </p>
         {problem && (
@@ -303,7 +303,7 @@ function OfficialPictureRow({
       </span>
       {request.state === 'failed' && request.reason && (
         <span className="official-picture-reason">
-          {OFFICIAL_PICTURE_REASONS[request.reason] ?? '받지 못했습니다.'}
+          {OFFICIAL_PICTURE_REASONS[request.reason] ?? '받지 못했어요.'}
         </span>
       )}
       {request.storageKey && (
@@ -311,7 +311,7 @@ function OfficialPictureRow({
           <code>{request.storageKey}</code>
           <CopyButton
             label="그림 키 복사"
-            copy={() => copyText(request.storageKey ?? '', null, '그림 키를 복사했습니다.')}
+            copy={() => copyText(request.storageKey ?? '', null, '그림 키를 복사했어요.')}
           />
         </span>
       )}
