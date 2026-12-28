@@ -470,7 +470,7 @@ for (const width of [390, 1440]) {
     await page.goto('/references');
     const links = page.locator('main .references a');
     // One link a row (spec 7 "참고 자료").
-    await expect(links).toHaveCount(9);
+    await expect(links).toHaveCount(10);
     await page.evaluate(() => document.fonts.ready);
     await expectOverrides(page, testInfo.project.metadata.fontOverride !== 'off');
     const rows = await links.evaluateAll((anchors) => {

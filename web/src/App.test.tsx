@@ -681,10 +681,11 @@ describe('App by address', () => {
       ],
       ['블루 아카이브 일본 공식 사이트', 'https://bluearchive.jp/', '일본 일정과 제목'],
       [
-        '공식 유튜브',
+        '공식 유튜브 (한국)',
         'https://www.youtube.com/channel/UCj0iColXMAjPA92rH-AXVGQ',
-        '모집 규칙 안내 영상',
+        '이벤트 영상, 모집 규칙 안내 영상',
       ],
+      ['공식 유튜브 (일본)', 'https://www.youtube.com/@BlueArchive_JP', '일본 이벤트 영상'],
       [
         '모집 규칙 정리',
         '/guides/recruitment',

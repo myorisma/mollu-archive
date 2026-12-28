@@ -149,9 +149,7 @@ export function EventVideos({ event, eventVideo }: { event: EventDetail; eventVi
                         className="ev-video-plate"
                         eventVideo={eventVideo}
                       />
-                      <p className="ev-video-label" title={label}>
-                        {label}
-                      </p>
+                      <p className="ev-video-label">{label}</p>
                     </li>
                   );
                 })}
