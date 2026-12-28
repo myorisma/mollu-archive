@@ -185,7 +185,7 @@ class OfficialPictureFetcher(
             if (chunked) {
                 try {
                     input.chunks(body, maxBytes)
-                } catch (_: NegativeChunk) {
+                } catch (_: BadChunk) {
                     return FetchOutcome.Failed(OfficialPictureReason.BAD_ANSWER)
                 }
             } else {
@@ -196,8 +196,8 @@ class OfficialPictureFetcher(
         return FetchOutcome.Fetched(body.toByteArray(), type)
     }
 
-    /** A chunk that states a negative size. */
-    private class NegativeChunk : RuntimeException()
+    /** A chunk whose size is not a hex number of at least zero, or that CRLF does not end. */
+    private class BadChunk : RuntimeException()
 
     /** The socket's input, each read bounded by the read timeout and what is left of the whole request. */
     private class DeadlineInput(
@@ -254,11 +254,13 @@ class OfficialPictureFetcher(
             max: Long,
         ): Boolean {
             while (out.size() <= max) {
-                val size = line()?.substringBefore(';')?.trim()?.toLongOrNull(HEX) ?: return false
-                if (size < 0) throw NegativeChunk()
+                val line = line() ?: return false
+                val size = line.substringBefore(';').trim().toLongOrNull(HEX) ?: throw BadChunk()
+                if (size < 0) throw BadChunk()
                 if (size == 0L) return true
                 if (!copy(out, size, max) || out.size() > max) return out.size() > max
-                if (line() != "") return false
+                val end = line() ?: return false
+                if (end != "") throw BadChunk()
             }
             return true
         }

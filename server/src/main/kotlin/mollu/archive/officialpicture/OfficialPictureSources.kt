@@ -106,8 +106,8 @@ object OfficialPictureSources {
     /**
      * [address] as an https address on port 443 with a host, no user name or password, no fragment and
      * no `.`/`..` path segment, printable ASCII only (a letter outside it would be sent as `?`), and no
-     * encoded dot, slash or backslash (`%2e`, `%2f`, `%5c` in any case), which a host may decode into a
-     * path the checks never saw; null for anything else.
+     * encoded dot, slash, backslash or percent sign (`%2e`, `%2f`, `%5c`, `%25` in any case), which a host
+     * may decode, once or twice, into a path the checks never saw; null for anything else.
      */
     fun parse(address: String): URI? {
         if (address.length > MAX_LENGTH || address.any { it.code !in PRINTABLE }) return null
