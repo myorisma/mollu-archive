@@ -115,12 +115,17 @@ export function OfficialPictureBox({
   const [listError, setListError] = useState<string | null>(null);
   const mine = useRef(new Set<number>());
   const reported = useRef(new Set<number>());
+  // Each list change (a GET started, a request saved) gets the next number; an older GET's answer is dropped.
+  const latest = useRef(0);
   const clearLook = useGameButton('sub', { small: true });
   const copyText = useCopyText();
 
   const reload = useCallback(async () => {
+    const asked = ++latest.current;
     try {
-      setList(await fetchOfficialPictures());
+      const answer = await fetchOfficialPictures();
+      if (asked !== latest.current) return;
+      setList(answer);
       setListError(null);
     } catch (error) {
       setListError(errorMessage(error, '공식 그림 요청을 불러오지 못했어요.'));
@@ -171,6 +176,12 @@ export function OfficialPictureBox({
       });
       mine.current.add(saved.id);
       onRequested?.(saved);
+      // In the list at once: a failed or late GET then cannot hide it, and it keeps the polling on.
+      latest.current++;
+      setList((old) => ({
+        requests: [saved, ...(old?.requests ?? []).filter((r) => r.id !== saved.id)],
+        hostStops: old?.hostStops ?? [],
+      }));
       setPicture('');
       await reload();
     } catch (error) {

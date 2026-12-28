@@ -32,6 +32,7 @@ describe('official picture box wording', () => {
       'key_art',
       'main_chapter',
     ]);
+    expect(server.length).toBeGreaterThan(20);
     expect(
       server.filter((reason) => !states.has(reason) && !(reason in OFFICIAL_PICTURE_REASONS)),
     ).toEqual([]);

@@ -11,7 +11,8 @@ import java.nio.file.Path
  * `/var/spool/mollu-picture-requests`, never the picture folder) that tell the units whether a run has
  * work: each service starts its JVM only while its marker is there (`ExecCondition`), so an hourly
  * timer with nothing to do costs a `test`, not a JVM. A run clears its marker only at its end and sets
- * it again from the rows, so a run that is killed leaves it in place and the next timer tries again.
+ * it again from the rows, so a run that is killed leaves it in place and the next timer tries again;
+ * only a kill in the moment between that clear and set loses it, until the next request sets it.
  * [WAKE] is the web app's alone, empty: the fetch unit's path unit watches it. No folder (development and
  * tests by default): nothing is written.
  */

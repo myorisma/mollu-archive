@@ -125,11 +125,6 @@ export function withPictureKeys(
   return exact ? JSON.stringify(draft, null, 2) : null;
 }
 
-/**
- * The coupon draft text with [key] and [source] set on each coupon that has no `pictureKey` yet (공식 그림
- * 받기, official picture fetch plan, section 3): the text as it is when nothing changes or it is not a
- * draft object, null when the rewrite would not keep the text's own values (as [withPictureKeys]).
- */
 /** The draft's `sourceUrl`, or undefined when the text is not a draft with one. */
 function draftSource(text: string): string | undefined {
   try {
@@ -140,6 +135,11 @@ function draftSource(text: string): string | undefined {
   }
 }
 
+/**
+ * The coupon draft text with [key] and [source] set on each coupon that has no `pictureKey` yet (공식 그림
+ * 받기, official picture fetch plan, section 3): the text as it is when nothing changes or it is not a
+ * draft object, null when the rewrite would not keep the text's own values (as [withPictureKeys]).
+ */
 export function withCouponPicture(text: string, key: string, source: string): string | null {
   let draft: { coupons?: unknown };
   try {
@@ -992,7 +992,13 @@ function CouponSection() {
     (request: OfficialPictureRequest) => {
       const key = request.storageKey;
       if (!key) return;
-      if (askedFor.current.get(request.id) !== draftSource(text)) {
+      const now = draftSource(text);
+      if (now === undefined) {
+        setDone(`받은 그림 키를 넣을 초안이 없습니다. 직접 넣어 주세요: ${key}`);
+        return;
+      }
+      // Asked with no draft yet: the draft of the notice the picture is on.
+      if (now !== (askedFor.current.get(request.id) ?? request.pageUrl)) {
         setDone(`다른 공지의 초안이라 받은 그림 키를 넣지 않았습니다. 직접 넣어 주세요: ${key}`);
         return;
       }
@@ -1001,6 +1007,8 @@ function CouponSection() {
       else if (next !== text) {
         setText(next);
         setDone('받은 그림 키를 그림이 없는 쿠폰에 넣었습니다. 미리보기를 다시 눌러 주세요.');
+      } else {
+        setDone(`그림이 없는 쿠폰이 없어 받은 그림 키를 넣지 않았습니다: ${key}`);
       }
     },
     [text, setDone],

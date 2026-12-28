@@ -57,7 +57,7 @@ data class OfficialPictureRequestView(
     val target: String?,
     val pictureUrl: String,
     val pageUrl: String,
-    /** `waiting`, `fetched`, `done` or `failed`. */
+    /** `waiting`, `fetching` (asked of the host now), `fetched`, `done` or `failed`. */
     val state: String,
     /** The reason of a failed request (`OfficialPictureReason`); null otherwise. */
     val reason: String?,

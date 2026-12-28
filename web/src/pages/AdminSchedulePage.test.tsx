@@ -1554,6 +1554,89 @@ describe('공식 그림 받기', () => {
     await waitFor(() => expect(draftOf(box).coupons[0].pictureKey).toBe(KEY));
   });
 
+  it('keeps its request through a failed list and fills the draft once it is done', async () => {
+    let gets = 0;
+    let posted = false;
+    serve({
+      'GET /api/v1/admin/official-pictures': () => {
+        if (!posted) return Response.json({ requests: [], hostStops: [] });
+        gets++;
+        if (gets === 1) return new Response(null, { status: 500 });
+        return Response.json({
+          requests: [request({ state: 'done', storageKey: KEY })],
+          hostStops: [],
+        });
+      },
+      'POST /api/v1/admin/official-pictures': () => {
+        posted = true;
+        return Response.json(request(), { status: 201 });
+      },
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '확정 일정' });
+    const box = couponBox();
+    askCoupon(box, { sourceUrl: PAGE, coupons: [{ code: 'A' }] });
+    await waitFor(() => expect(draftOf(box).coupons[0].pictureKey).toBe(KEY), { timeout: 5000 });
+  });
+
+  it('puts the key into a draft pasted after the request, of the notice the picture is on', async () => {
+    let list: OfficialPictureRequest[] = [];
+    serve({
+      'GET /api/v1/admin/official-pictures': () => Response.json({ requests: list, hostStops: [] }),
+      'POST /api/v1/admin/official-pictures': () => {
+        list = [request()];
+        return Response.json(request(), { status: 201 });
+      },
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '확정 일정' });
+    const box = couponBox();
+    fireEvent.change(within(box).getByRole('textbox', { name: '그림 주소' }), {
+      target: { value: PICTURE },
+    });
+    fireEvent.change(within(box).getByRole('textbox', { name: '그림이 있는 공식 페이지 주소' }), {
+      target: { value: PAGE },
+    });
+    fireEvent.click(within(box).getByRole('button', { name: '그림 받기' }));
+    await within(box).findByText('기다리는 중');
+    fireEvent.change(within(box).getByRole('textbox', { name: '쿠폰 초안(JSON)' }), {
+      target: { value: JSON.stringify({ sourceUrl: PAGE, coupons: [{ code: 'A' }] }) },
+    });
+    list = [request({ state: 'done', storageKey: KEY })];
+    await waitFor(() => expect(draftOf(box).coupons[0].pictureKey).toBe(KEY), { timeout: 5000 });
+  });
+
+  it('says a second key for the same draft was not put in', async () => {
+    const second = 'coupons/picture/fedcba987654.webp';
+    let list: OfficialPictureRequest[] = [];
+    let posts = 0;
+    serve({
+      'GET /api/v1/admin/official-pictures': () => Response.json({ requests: list, hostStops: [] }),
+      'POST /api/v1/admin/official-pictures': () => {
+        posts++;
+        const saved = request({ id: posts });
+        list = [saved, ...list];
+        return Response.json(saved, { status: 201 });
+      },
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '확정 일정' });
+    const box = couponBox();
+    askCoupon(box, { sourceUrl: PAGE, coupons: [{ code: 'A' }] });
+    await within(box).findByText('기다리는 중');
+    fireEvent.change(within(box).getByRole('textbox', { name: '그림 주소' }), {
+      target: { value: PICTURE },
+    });
+    fireEvent.click(within(box).getByRole('button', { name: '그림 받기' }));
+    await waitFor(() => expect(within(box).getAllByText('기다리는 중')).toHaveLength(2));
+    list = [request({ id: 2 }), request({ id: 1, state: 'done', storageKey: KEY })];
+    await waitFor(() => expect(draftOf(box).coupons[0].pictureKey).toBe(KEY), { timeout: 5000 });
+    list = [request({ id: 2, state: 'done', storageKey: second }), list[1]];
+    await within(box).findByText(new RegExp(`넣지 않았습니다.*${second}`), undefined, {
+      timeout: 5000,
+    });
+  }, 15000);
+
   it('a host cleared in one box is gone from the other too', async () => {
     let stops = [{ host: 'pbs.twimg.com', status: 429, stoppedAt: '2026-01-01T00:00:00Z' }];
     serve({
