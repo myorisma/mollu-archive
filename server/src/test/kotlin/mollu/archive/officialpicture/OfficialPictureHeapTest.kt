@@ -21,7 +21,7 @@ import kotlin.test.assertEquals
 /**
  * The fetch step's pixel limit against its unit's heap (plan section 4; reviews of PR 615). Each case
  * runs the step's own path, the fetched bytes out of their buffer, the header check and the
- * conversion, in a JVM with the unit's flags (`-Xmx256m`, serial GC, as in
+ * conversion, in a JVM with the unit's flags (`-Xmx320m`, serial GC, as in
  * infra/server/mollu-fetch-official-pictures.service), beside a ballast of [APPLICATION_HEAP_MB], the
  * application's own live heap rounded up. It must end there; the peak heap is printed.
  *
@@ -99,7 +99,7 @@ class OfficialPictureHeapTest {
             ProcessBuilder(
                 java,
                 "-Xms64m",
-                "-Xmx256m",
+                "-Xmx320m",
                 "-Xss512k",
                 "-XX:+UseSerialGC",
                 "-XX:+ExitOnOutOfMemoryError",
@@ -116,7 +116,7 @@ class OfficialPictureHeapTest {
     }
 
     @Test
-    fun `a picture at the 6 million pixel limit converts inside the unit's 256 MB heap beside the application`(
+    fun `a picture at the 6 million pixel limit converts inside the unit's 320 MB heap beside the application`(
         @TempDir dir: Path,
     ) {
         val ballast = APPLICATION_HEAP_MB

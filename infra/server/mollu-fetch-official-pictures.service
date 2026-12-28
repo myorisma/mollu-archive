@@ -27,12 +27,17 @@ SupplementaryGroups=mollu-pictures
 WorkingDirectory=/opt/mollu
 # MOLLU_OFFICIALPICTURES_FOLDER and the database settings come from mollu.env (install.sh).
 EnvironmentFile=/etc/mollu/mollu.env
-# 256 MB holds the 6-million-pixel limit of the fetch step (OfficialPictureHeapTest): beside an 80 MB
-# ballast for the application's own live heap (67 to 69 MB measured), the worst case measured is
-# 241 MB at most (a file near 16 MB; a 1600x3750 16-bit picture with transparency, 233 MB). A run that
-# still ends out of memory leaves its row fetching, and the next run ends it as interrupted, without
-# fetching it again.
-Environment="JAVA_OPTS=-Xms64m -Xmx256m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
+# 320 MB holds the 6-million-pixel limit of the fetch step (OfficialPictureHeapTest). Peak heap measured
+# beside an 80 MB ballast for the application's own live heap (67 to 69 MB measured), as the sum of
+# the heap pools' peaks (an upper bound):
+#   1601x3747  8-bit 203 MB, 16-bit with transparency 222 MB
+#   1600x3750  8-bit 226 MB, 16-bit with transparency 230 MB, the worst, about 90 MB under the limit
+#              (no scaling: a whole copy of the pixels)
+#   2300x2300 noise, a file near 16 MB: 216 MB
+# Under 256 MB the worst was 241 MB, too close.
+# A run that still ends out of memory leaves its row fetching, and the next run ends it as
+# interrupted, without fetching it again.
+Environment="JAVA_OPTS=-Xms64m -Xmx320m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
 LogsDirectory=mollu-fetch
 LogsDirectoryMode=0750
 Environment=LOGGING_FILE_NAME=/var/log/mollu-fetch/fetch-official-pictures.log

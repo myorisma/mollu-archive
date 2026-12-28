@@ -272,7 +272,7 @@ class OfficialPictureFetchStep(
 
         /**
          * The most pixels a source may state, read from its header before the decode (plan section 4): what
-         * the conversion fits in the unit's 256 MB heap, measured (OfficialPictureHeapTest). The hand commands
+         * the conversion fits in the unit's 320 MB heap, measured (OfficialPictureHeapTest). The hand commands
          * keep [EventMainPicture.MAX_SOURCE_PIXELS].
          */
         const val MAX_PIXELS = 6_000_000L
