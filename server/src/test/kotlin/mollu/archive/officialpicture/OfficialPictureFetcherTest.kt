@@ -2,8 +2,12 @@ package mollu.archive.officialpicture
 
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 import java.io.OutputStream
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.URI
@@ -22,6 +26,7 @@ import kotlin.test.assertTrue
  * local server's tests let the loopback address through (production never does, AddressGuardTest).
  * No outside address is ever contacted: [open] always connects to the local port.
  */
+@ExtendWith(OutputCaptureExtension::class)
 class OfficialPictureFetcherTest {
     private val server = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
     private val requests = CopyOnWriteArrayList<String>()
@@ -62,8 +67,11 @@ class OfficialPictureFetcherTest {
     @AfterEach
     fun stop() = server.close()
 
-    private val local: (InetAddress, String, Duration) -> Socket = { _, _, _ ->
-        Socket(InetAddress.getLoopbackAddress(), server.localPort)
+    private val opened = CopyOnWriteArrayList<InetAddress>()
+
+    private val local: (Socket, InetAddress, String, Duration) -> Socket = { raw, address, _, _ ->
+        opened += address
+        raw.apply { connect(InetSocketAddress(InetAddress.getLoopbackAddress(), server.localPort)) }
     }
 
     private fun fetcher(
@@ -228,19 +236,73 @@ class OfficialPictureFetcherTest {
     }
 
     @Test
-    fun `a name without an address is refused`() {
+    fun `a name without an address is refused and logged as a failed lookup`(output: CapturedOutput) {
         val none = OfficialPictureFetcher(resolve = { throw UnknownHostException(it) }, open = local)
         assertEquals(OfficialPictureReason.NAME_NOT_FOUND, failed(none.fetch(uri)).reason)
+        val empty = OfficialPictureFetcher(resolve = { emptyList() }, open = local)
+        assertEquals(OfficialPictureReason.NAME_NOT_FOUND, failed(empty.fetch(uri)).reason)
+        assertTrue(output.out.contains("Name lookup failed for img.example.test: UnknownHostException"), output.out)
+        assertTrue(output.out.contains("Name lookup failed for img.example.test: no address"), output.out)
+        assertEquals(0, requests.size)
+    }
+
+    @Test
+    fun `a lookup that does not answer is cut off at the limit for the whole request`(output: CapturedOutput) {
+        val slow =
+            OfficialPictureFetcher(
+                resolve = {
+                    Thread.sleep(5000)
+                    listOf(InetAddress.getByName("8.8.8.8"))
+                },
+                open = local,
+                totalTimeout = Duration.ofMillis(300),
+            )
+        val started = System.nanoTime()
+        assertEquals(OfficialPictureReason.TIMEOUT, failed(slow.fetch(uri)).reason)
+        assertTrue(Duration.ofNanos(System.nanoTime() - started) < Duration.ofSeconds(3))
+        assertTrue(output.out.contains("Name lookup failed for img.example.test: no answer in time"), output.out)
+    }
+
+    @Test
+    fun `the connection goes to the checked address`() {
+        respond("HTTP/1.1 200 OK\nContent-Type: image/png\nContent-Length: 1\n\n", byteArrayOf(1))
+        assertIs<FetchOutcome.Fetched>(fetcher(addresses = listOf("8.8.8.8")).fetch(uri))
+        assertEquals(listOf(InetAddress.getByName("8.8.8.8")), opened.toList())
+    }
+
+    @Test
+    fun `the production fetcher checks addresses with AddressGuard`() {
+        val production = OfficialPictureFetcher(resolve = { listOf(InetAddress.getLoopbackAddress()) }, open = local)
+        assertEquals(OfficialPictureReason.PRIVATE_ADDRESS, failed(production.fetch(uri)).reason)
+        assertEquals(0, requests.size + opened.size)
+    }
+
+    @Test
+    fun `too many header lines or one too long is a bad answer`() {
+        val many = (1..OfficialPictureFetcher.MAX_HEADERS + 1).joinToString("") { "X-Same: $it\n" }
+        respond("HTTP/1.1 200 OK\nContent-Type: image/png\n$many\n")
+        assertEquals(OfficialPictureReason.BAD_ANSWER, failed(fetcher().fetch(uri)).reason)
+        val long = "a".repeat(OfficialPictureFetcher.MAX_LINE)
+        respond("HTTP/1.1 200 OK\nContent-Type: image/png\nX-Long: $long\n\n")
+        assertEquals(OfficialPictureReason.BAD_ANSWER, failed(fetcher().fetch(uri)).reason)
+        // At the limit, Content-Type and Content-Length included, it is read.
+        val enough = (1..OfficialPictureFetcher.MAX_HEADERS - 2).joinToString("") { "X-Same: $it\n" }
+        respond("HTTP/1.1 200 OK\nContent-Type: image/png\n${enough}Content-Length: 1\n\n", byteArrayOf(1))
+        assertIs<FetchOutcome.Fetched>(fetcher().fetch(uri))
     }
 
     @Test
     fun `a host that cannot be reached is a connection failure`() {
         val closed =
-            OfficialPictureFetcher(resolve = { listOf(InetAddress.getByName("8.8.8.8")) }, open = { _, _, _ ->
-                Socket(
-                    InetAddress.getLoopbackAddress(),
-                    ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { it.localPort },
-                )
+            OfficialPictureFetcher(resolve = { listOf(InetAddress.getByName("8.8.8.8")) }, open = { raw, _, _, _ ->
+                raw.apply {
+                    connect(
+                        InetSocketAddress(
+                            InetAddress.getLoopbackAddress(),
+                            ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { it.localPort },
+                        ),
+                    )
+                }
             })
         assertEquals(OfficialPictureReason.CONNECTION_FAILED, failed(closed.fetch(uri)).reason)
     }

@@ -25,6 +25,9 @@ SupplementaryGroups=mollu-pictures
 WorkingDirectory=/opt/mollu
 # MOLLU_OFFICIALPICTURES_FOLDER and the database settings come from mollu.env (install.sh).
 EnvironmentFile=/etc/mollu/mollu.env
+# 256 MB holds the 6-million-pixel limit of the fetch step: 122 MB at most for a made-up picture of
+# that size (OfficialPictureHeapTest). A run that still ends out of memory leaves its row fetching, and
+# the next run ends it as interrupted instead of fetching it again.
 Environment="JAVA_OPTS=-Xms64m -Xmx256m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
 LogsDirectory=mollu-fetch
 LogsDirectoryMode=0750
@@ -38,8 +41,15 @@ ProtectSystem=strict
 ProtectHome=yes
 ReadWritePaths=/var/spool/mollu-official-pictures
 # The second fence after the code's address check (plan section 4): the metadata address
-# (169.254.0.0/16, and the Nitro IPv6 one in fc00::/7) and every private range. Localhost stays open:
-# the database and the name lookup (systemd-resolved's stub on 127.0.0.53) are on it, so for localhost
-# the code check and the host list are the guard. Check on the server after the first deploy that a
-# name still resolves under this unit (the private operations guide).
+# (169.254.0.0/16, and the Nitro IPv6 one in fc00::/7) and every private range. Localhost stays open for
+# the database, so for localhost the code check and the host list are the guard.
+#
+# Name lookups: nothing in infra/ fixes which resolver /etc/resolv.conf names (Amazon Linux 2023 is left
+# as it comes; network.tf only turns on the VPC's DNS). Assumed here: the VPC resolver at the VPC base
+# plus two, 10.20.0.2 (cidr_block 10.20.0.0/16, infra/terraform/prod/network.tf:10), which the deny
+# below would block; the one allow line lets only it through (an allow wins over a deny). If the server
+# names another resolver, change this one line: the systemd-resolved stub 127.0.0.53 needs no line,
+# Amazon DNS 169.254.169.253 needs IPAddressAllow=169.254.169.253/32. AddressGuard still refuses any of
+# them as a picture address. A blocked lookup shows in the log as "Name lookup failed for <host>".
+IPAddressAllow=10.20.0.2/32
 IPAddressDeny=169.254.0.0/16 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 fc00::/7 fe80::/10
