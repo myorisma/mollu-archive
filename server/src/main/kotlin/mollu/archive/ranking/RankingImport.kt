@@ -93,7 +93,8 @@ class RankingImport(
             throw e
         } catch (e: Exception) {
             // Our side, not the file: a statement past its time limit or DuckDB past its memory limit.
-            // The raid is not marked as refused, so the next run tries it again.
+            // Not the file's fault: counted for the raid, which the next run tries again (refused after
+            // three in a row, plan 4).
             val causes = generateSequence<Throwable>(e) { it.cause }.toList()
             if (causes.any { it is SQLTimeoutException || it.message.orEmpty().contains("Out of Memory Error") }) {
                 throw RankingRunException(

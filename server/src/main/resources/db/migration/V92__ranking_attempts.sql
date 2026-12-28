@@ -12,13 +12,13 @@
 create table ranking_raid_attempts (
   content           varchar(16)  not null,
   start_date        date         not null,
-  manifest_entry    jsonb        not null,   -- the entry of the last try: a changed entry is tried again
+  manifest_entry    jsonb        not null,   -- the entry of the last finished try: a changed entry is tried again
   outcome           varchar(20),            -- null: no try has finished yet
   reason            varchar(300),           -- why, when not stored
   unknown_students  int[],                  -- the ids our student table lacked (outcome unknown_students)
   new_to_manifest   boolean      not null,   -- started within 21 days of its first try: asked for once more 7 days after it is stored
   reasked_at        timestamptz,            -- when its files were asked for once more (7 days on)
-  attempted_at      timestamptz  not null,
+  attempted_at      timestamptz  not null,   -- of the last finished try (of the first one while none has finished)
   failing_entry     jsonb,                  -- the entry the count below is for; another entry starts it at 0
   failures          int          not null default 0, -- failures on our side in a row with failing_entry
   failure_reason    varchar(300),           -- the last of them; "the run ended" until a reason is known

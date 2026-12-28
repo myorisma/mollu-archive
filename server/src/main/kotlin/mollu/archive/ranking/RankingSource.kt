@@ -283,7 +283,10 @@ class HttpRankingSource(
             if (cause is RaidRefusedException) throw cause
             // The client's own time limit, which ends with the headers: no answer in time.
             if (cause is java.net.http.HttpTimeoutException) {
-                synchronized(lock) { body?.close() }
+                synchronized(lock) {
+                    expired = true
+                    body?.close()
+                }
                 throw RankingRunException("$path had no answer within ${timeout.toSeconds()} seconds", cause)
             }
             val text = cause?.message ?: cause?.javaClass?.simpleName

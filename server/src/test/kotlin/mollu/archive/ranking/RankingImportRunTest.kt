@@ -619,6 +619,10 @@ class RankingImportRunTest {
         assert(stored("43"))
         val last = errors(output).last()
         assert(last.endsWith("ended with exit 1; failed 3 times, now refused: total_assault S43 2022-12-07")) { last }
+        // Named at once too, in case a later raid ends the process before the summary.
+        assert(
+            output.out.contains("Ranking raid total_assault S43 2022-12-07 failed 3 times: took too long, now refused"),
+        )
         // Not fetched again until its entry changes.
         asked.clear()
         assertEquals(RankingImportRun.EXIT_OK, go())
@@ -704,6 +708,73 @@ class RankingImportRunTest {
         assertEquals("refused", attempt("2026-12-16")!!.get("outcome"))
         assertNotNull(attempt("2026-12-16")!!.get("reasked_at"))
         assert(stored("90"))
+    }
+
+    @Test
+    fun `a new entry that ends the process three nights is refused, though an older entry was refused`() {
+        manifest(mapOf("S43" to "20221207"))
+        assertEquals(
+            RankingImportRun.EXIT_ATTENTION,
+            go(
+                source =
+                    failing("20221207") {
+                        throw RaidRefusedException("HTTP 404")
+                    },
+            ),
+        )
+        changeEntry()
+        repeat(3) { go(source = failing("20221207") { throw Killed() }) }
+        asked.clear()
+        assertEquals(RankingImportRun.EXIT_ATTENTION, go())
+        assertEquals(emptyList(), asked)
+        assertEquals("failed 3 times: ${RankingImportRun.ENDED}", attempt("2022-12-07")!!.get("reason"))
+        // Given up for this entry: the next night passes it.
+        assertEquals(RankingImportRun.EXIT_OK, go())
+        assertEquals(emptyList(), asked)
+    }
+
+    @Test
+    fun `a raid refused for another reason that ends the process three times is refused for that`(
+        output: CapturedOutput,
+    ) {
+        manifest(mapOf("S43" to "20221207"))
+        go(source = failing("20221207") { throw SourceStopException("HTTP 403", 403) })
+        assertEquals("HTTP 403", attempt("2022-12-07")!!.get("reason"))
+        go(RankingRunOptions(season = LocalDate.of(2022, 12, 7)), source = failing("20221207") { throw Killed() })
+        repeat(2) { go(source = failing("20221207") { throw Killed() }) }
+        assertEquals(3, failures("2022-12-07"))
+        asked.clear()
+        assertEquals(RankingImportRun.EXIT_ATTENTION, go())
+        assertEquals(emptyList(), asked)
+        assertEquals("failed 3 times: ${RankingImportRun.ENDED}", attempt("2022-12-07")!!.get("reason"))
+        assert(errors(output).last().endsWith("failed 3 times, now refused: total_assault S43 2022-12-07"))
+    }
+
+    @Test
+    fun `a raid refused for its failures before it was ever stored still gets its re-ask once stored`() {
+        manifest(mapOf("S90" to "20261216"))
+        val boom = failing("20261216") { throw RankingRunException("took too long", counts = true) }
+        for (day in listOf("17", "18", "19")) go(at = "2026-12-${day}T00:00:00Z", source = boom)
+        assertEquals("refused", attempt("2026-12-16")!!.get("outcome"))
+        assertNull(attempt("2026-12-16")!!.get("reasked_at"))
+        changeEntry()
+        assertEquals(RankingImportRun.EXIT_OK, go(at = "2026-12-20T00:00:00Z"))
+        assert(stored("90"))
+        asked.clear()
+        assertEquals(RankingImportRun.EXIT_OK, go(at = "2026-12-27T00:00:00Z", source = folder(notModified = true)))
+        assertEquals(2, asked.size)
+        assert(asked.all { it.second != null })
+    }
+
+    @Test
+    fun `a raid given up and asked for by hand starts its count again`() {
+        manifest(mapOf("S43" to "20221207"))
+        val boom = failing("20221207") { throw RankingRunException("took too long", counts = true) }
+        repeat(3) { go(source = boom) }
+        assertEquals("refused", attempt("2022-12-07")!!.get("outcome"))
+        go(RankingRunOptions(season = LocalDate.of(2022, 12, 7)), source = boom)
+        assertEquals(1, failures("2022-12-07"))
+        assertEquals("failed 3 times: took too long", attempt("2022-12-07")!!.get("reason"))
     }
 
     @Test

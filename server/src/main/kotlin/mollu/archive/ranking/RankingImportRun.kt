@@ -84,8 +84,10 @@ data class RankingRunOptions(
  * - any other refusal: when its manifest entry changes, or by hand with `--season`;
  * - a stored raid that was recent at its first try: its files are asked for once more 7 days after
  *   it was first stored, and imported again if they changed.
- * A failure on our side (no connection, a time-out, a 5xx, a time or memory limit) stores nothing and
- * ends with exit 1 after the other raids. A 404 or 410 keeps the raid as refused; a 403 keeps it as
+ * A failure on our side ends with exit 1 after the other raids. No connection, no answer in time, a
+ * 5xx or a 429 change nothing. A file past its deadline while it comes in, a time or memory limit or
+ * an unknown encoding are counted: a raid with 1 or 2 is tried again every night, last in the run,
+ * and the third in a row refuses it (plan 4). A 404 or 410 keeps the raid as refused; a 403 keeps it as
  * refused and ends the run at once, a 429 ends it at once and keeps nothing. The run never turns its
  * timer off: a person does, on the ERROR line every run that does not end with 0 writes (plan 4).
  */
@@ -299,34 +301,44 @@ class RankingImportRun(
             val changed = last == null || last.entry != current
             val byHand = options.season != null
             // The count of failures on our side goes with the entry it counts for: another entry starts at 0.
-            val failingBefore = if (last != null && last.failingEntry == current) last.failures else 0
+            // Three or more start at 0 again when asked for by hand, so a reason never says "failed 4 times". A count that a failure of
+            // another kind came between (2, a 503, then this) goes on: the 503 changed nothing.
+            val failingBefore =
+                when {
+                    last == null || last.failingEntry != current -> 0
+                    byHand && last.failures >= MAX_FAILURES -> 0
+                    else -> last.failures
+                }
             val before =
                 Count(last?.failures ?: 0, last?.failingEntry?.let { json.writeValueAsString(it) }, last?.failureReason)
             val recent =
                 last?.takeIf { !changed }?.recent
                     ?: !raid.date.isBefore(now.atOffset(ZoneOffset.UTC).toLocalDate().minus(RECENT))
-            // A third failure that ended the process: refused now, with no fetch.
-            if (last != null && !byHand && failingBefore >= MAX_FAILURES && !last.refusedForFailures()) {
-                val reason = "failed $failingBefore times: ${last.failureReason}"
+            val reask: Attempt? =
+                last?.takeIf {
+                    !changed && !byHand && it.outcome == STORED && it.recent && it.reaskedAt == null &&
+                        it.firstStoredAt?.let { first -> !now.isBefore(first.plus(REASK_AFTER)) } == true
+                }
+            // A third failure that ended the process: refused now, with no fetch. It also ends a re-ask
+            // that was due; one that was not stays for a later store.
+            if (last != null && !byHand && failingBefore >= MAX_FAILURES && !last.gaveUp(current)) {
+                val reason = "$GAVE_UP $failingBefore times: ${last.failureReason}"
                 refused += "$name: $reason"
                 thrice += name
+                val reasked = if (reask != null) now else last.reaskedAt
                 record(
                     raid,
                     REFUSED,
                     reason,
                     null,
                     recent,
-                    last.reaskedAt ?: now,
+                    reasked,
                     now,
                     Count(failingBefore, entry, last.failureReason),
                 )
+                log.warn("Ranking raid {} {}, now refused", name, reason)
                 return false
             }
-            val reask: Attempt? =
-                last?.takeIf {
-                    !changed && !byHand && it.outcome == STORED && it.recent && it.reaskedAt == null &&
-                        it.firstStoredAt?.let { first -> !now.isBefore(first.plus(REASK_AFTER)) } == true
-                }
             val due =
                 changed || byHand || reask != null || failingBefore in 1 until MAX_FAILURES ||
                     last.outcome == null ||
@@ -445,11 +457,13 @@ class RankingImportRun(
                 count(raid, false, count, recent, now)
                 return
             }
-            // The third failure also ends a re-ask.
-            val reason = "failed ${count.failures} times: ${count.reason}"
+            // The third failure also ends a re-ask (reaskedAt is now when this try was one).
+            val reason = "$GAVE_UP ${count.failures} times: ${count.reason}"
             refused += "$name: $reason"
             thrice += name
-            record(raid, REFUSED, reason, null, recent, reaskedAt ?: now, now, count)
+            record(raid, REFUSED, reason, null, recent, reaskedAt, now, count)
+            // Logged at once: a later raid that ends the process leaves no summary to name it in.
+            log.warn("Ranking raid {} {}, now refused", name, reason)
         }
 
         /**
@@ -480,7 +494,11 @@ class RankingImportRun(
                 .execute()
         }
 
-        /** Writes the count alone; a raid with no row gets one with no outcome yet. */
+        /**
+         * Writes the count alone; a raid with no row gets one with no outcome yet. The rest of the row
+         * (its entry, outcome and attempted_at) stays the last finished try's. If writing the outcome
+         * or [restore] itself fails afterwards, the try stays counted.
+         */
         fun count(
             raid: ManifestRaid,
             insert: Boolean,
@@ -596,6 +614,7 @@ class RankingImportRun(
     private data class Attempt(
         val entry: tools.jackson.databind.JsonNode,
         val outcome: String?,
+        val reason: String?,
         val failingEntry: tools.jackson.databind.JsonNode?,
         val failures: Int,
         val failureReason: String?,
@@ -606,8 +625,9 @@ class RankingImportRun(
         val db: RankingDownload?,
         val runs: RankingDownload?,
     ) {
-        /** Already refused for its failures on our side, so not refused again with no fetch. */
-        fun refusedForFailures() = outcome == REFUSED && failures >= MAX_FAILURES
+        /** Refused for this entry's failures on our side (not for another entry, nor another reason). */
+        fun gaveUp(current: tools.jackson.databind.JsonNode) =
+            outcome == REFUSED && entry == current && failingEntry == current && reason?.startsWith(GAVE_UP) == true
     }
 
     /** jsonb takes no NUL: an entry with one is kept without it (the import refuses such a raid). */
@@ -639,6 +659,7 @@ class RankingImportRun(
                 Attempt(
                     entry = json.readTree(row.manifestEntry!!.data()),
                     outcome = row.outcome,
+                    reason = row.reason,
                     failingEntry = row.failingEntry?.let { json.readTree(it.data()) },
                     failures = row.failures!!,
                     failureReason = row.failureReason,
@@ -673,6 +694,9 @@ class RankingImportRun(
 
         /** Failures on our side in a row after which a raid is refused (plan 4). */
         const val MAX_FAILURES = 3
+
+        /** How the reason of a raid refused for its failures on our side starts. */
+        const val GAVE_UP = "failed"
 
         /** The reason a count is written with before the work: kept if the process ends during it. */
         const val ENDED = "the run ended while it was imported"
