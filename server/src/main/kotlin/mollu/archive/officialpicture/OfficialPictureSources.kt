@@ -170,6 +170,7 @@ object OfficialPictureSources {
     /** `official_picture_requests.picture_url` and `page_url` are varchar(500). */
     const val MAX_LENGTH = 500
     private val PRINTABLE = 0x21..0x7e
+
     // An encoded percent sign too: %252e is a dot to a host that decodes twice.
     private val ENCODED_PATH_PARTS = Regex("%(2e|2f|5c|25)", RegexOption.IGNORE_CASE)
 }
