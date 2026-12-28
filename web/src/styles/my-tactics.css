@@ -45,14 +45,6 @@
   outline-offset: 2px;
 }
 
-/* My tactics' range tag, at the top right over the art at every width (direction.md 5.8). */
-.mine-link > .plate-tag {
-  position: absolute;
-  top: 8px;
-  right: 10px;
-  z-index: 3;
-}
-
 /* The lobby background of the tactic's terrain; it fades out to the right, where the ground shows.
    Cover, so on a card wider than the picture its fade still lands under the boss (35.2). */
 .ig-bg {

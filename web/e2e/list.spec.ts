@@ -1162,6 +1162,17 @@ test('My tactics tags each card with its range at the top right, over the art', 
       expect
         .soft(touching, `tag ${JSON.stringify(box)} and name ${JSON.stringify(name)} at ${width}`)
         .toBe(false);
+      // Below 40rem the name starts under the tag and still ends inside the art band; from
+      // 40rem it stands at the card's foot as before.
+      if (width < 640) {
+        await expect(card.locator('.ig-none')).toHaveCSS('top', '30px');
+        const art = (await card.locator('.ig-art').boundingBox()) as Box;
+        expect
+          .soft(name.y + name.height, `name inside the art band at ${width}`)
+          .toBeLessThanOrEqual(art.y + art.height);
+      } else {
+        await expect(card.locator('.ig-none')).toHaveCSS('bottom', '8px');
+      }
       // It covers none of the card's words, the missing picture's name included.
       const covered = await card.evaluate((link) => {
         const mark = link.querySelector(':scope > .plate-tag') as Element;
@@ -1193,8 +1204,16 @@ test('My tactics tags each card with its range at the top right, over the art', 
     }
   }
 
-  // The public list has no range tag.
+  // The public list has no range tag, and its missing picture's name keeps its place.
+  await page.route(/\/api\/v1\/tactics(\?.*)?$/, async (route) => {
+    const answer = await route.fetch();
+    const body = await answer.json();
+    for (const item of body.items) item.boss.portraitUrl = null;
+    await route.fulfill({ response: answer, json: body });
+  });
+  await page.setViewportSize({ width: 390, height: 900 });
   await page.goto('/tactics');
   await expectTitles(page, [SECOND]);
   await expect(listOf(page).locator('.plate-tag')).toHaveCount(0);
+  await expect(listOf(page).locator('.ig-none')).toHaveCSS('top', '20px');
 });

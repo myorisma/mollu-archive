@@ -195,10 +195,13 @@ describe('MyTacticsPage', () => {
     expect(within(first).getAllByRole('link')).toHaveLength(1);
     expect(within(first).queryByRole('button')).toBeNull();
     expect(link.querySelector('.mine-likes')?.textContent).toBe('좋아요 0');
-    // No edit or read links, no visibility, draft or content words: the card left them (v7).
+    // No edit or read links, no draft or content words: the card left them (v7). The range is
+    // back, as a tag (direction.md 5.8).
     expect(within(main()).queryByRole('link', { name: /^(고치기|편집|읽기|미리보기)/ })).toBeNull();
-    expect(first.textContent).not.toMatch(/전체 공개|임시저장본|총력전|수정일/);
-    expect(second.textContent).not.toMatch(/링크 공유|대결전/);
+    expect(within(first).getByText('전체 공개')).toBeTruthy();
+    expect(within(second).getByText('링크 공유')).toBeTruthy();
+    expect(first.textContent).not.toMatch(/임시저장본|총력전|수정일/);
+    expect(second.textContent).not.toMatch(/대결전/);
     // A hidden tactic keeps its mark (spec 14).
     expect(within(first).getByText('숨김')).toBeTruthy();
     expect(within(second).queryByText('숨김')).toBeNull();
