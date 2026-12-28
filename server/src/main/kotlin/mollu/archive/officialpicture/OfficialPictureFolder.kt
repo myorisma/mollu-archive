@@ -1,0 +1,104 @@
+package mollu.archive.officialpicture
+
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.NoSuchFileException
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
+import java.nio.file.attribute.BasicFileAttributes
+import java.nio.file.attribute.PosixFilePermission
+import java.time.Duration
+import java.time.Instant
+
+/**
+ * The folder between the fetch step and the upload step (plan section 3): a trust boundary like the
+ * card picture spool. The fetch step leaves `<request ID>.source` (the file as fetched) and
+ * `<request ID>.webp` (its conversion); the upload step reads both, trusting nothing, and removes
+ * them. In production it is one folder with one group shared by the two units (infra/server/install.sh).
+ * Each file is written into `.tmp/` and moved in, so a half-written file never shows.
+ */
+class OfficialPictureFolder(
+    val folder: Path,
+) {
+    private val tmp = folder.resolve(".tmp")
+
+    fun source(id: Long): Path = folder.resolve("$id.source")
+
+    fun converted(id: Long): Path = folder.resolve("$id.webp")
+
+    fun write(
+        target: Path,
+        bytes: ByteArray,
+    ) {
+        Files.createDirectories(tmp)
+        val part = Files.createTempFile(tmp, "picture-", ".part")
+        try {
+            Files.write(part, bytes)
+            // A temporary file is rw------- on POSIX; the upload step runs as another user of the
+            // folder's group.
+            if ("posix" in part.fileSystem.supportedFileAttributeViews()) {
+                Files.setPosixFilePermissions(part, GROUP_READABLE)
+            }
+            Files.move(part, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            Files.deleteIfExists(part)
+        }
+    }
+
+    /**
+     * The bytes of [path] when it is a regular file (no link followed) of at most [maxBytes]; null when
+     * it is missing, is something else or is larger.
+     */
+    fun read(
+        path: Path,
+        maxBytes: Long,
+    ): ByteArray? {
+        val attributes =
+            try {
+                Files.readAttributes(path, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+            } catch (_: NoSuchFileException) {
+                return null
+            }
+        if (!attributes.isRegularFile || attributes.size() > maxBytes) return null
+        val buffer = ByteBuffer.allocate((maxBytes + 1).toInt())
+        try {
+            FileChannel.open(path, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS).use { channel ->
+                while (buffer.hasRemaining() && channel.read(buffer) >= 0) Unit
+            }
+        } catch (_: NoSuchFileException) {
+            return null
+        }
+        return buffer.array().copyOf(buffer.position()).takeIf { it.size <= maxBytes }
+    }
+
+    /** Removes the parts in `.tmp/` older than [age]: a run that died while writing left them. */
+    fun removeParts(age: Duration) {
+        if (!Files.isDirectory(tmp, LinkOption.NOFOLLOW_LINKS)) return
+        val before = Instant.now().minus(age)
+        Files.list(tmp).use { parts ->
+            for (part in parts.toList()) {
+                val attributes = Files.readAttributes(part, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+                if (attributes.isRegularFile &&
+                    attributes.lastModifiedTime().toInstant() < before
+                ) {
+                    Files.deleteIfExists(part)
+                }
+            }
+        }
+    }
+
+    fun remove(id: Long) {
+        Files.deleteIfExists(source(id))
+        Files.deleteIfExists(converted(id))
+    }
+
+    override fun toString(): String = "official picture folder $folder"
+
+    private companion object {
+        val GROUP_READABLE =
+            setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE, PosixFilePermission.GROUP_READ)
+    }
+}
