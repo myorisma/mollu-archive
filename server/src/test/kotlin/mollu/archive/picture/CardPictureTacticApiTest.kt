@@ -367,6 +367,20 @@ class CardPictureTacticApiTest : CardPictureDbTest() {
     }
 
     @Test
+    fun `a tactic already over the quota still saves and loses pictures, and only adding is refused`() {
+        // Made-up rows: a tactic saved under the old, larger limit.
+        val held = (0..TacticLimits.PICTURES_PER_TACTIC + 1).map { insertPicture(tacticId, author, state = "attached") }
+        save(publicId, withPictures(*held.toTypedArray()), author).andExpect { status { isOk() } }
+        save(publicId, withPictures(*held.drop(1).toTypedArray()), author).andExpect { status { isOk() } }
+        assertEquals("removed", row(held.first()).state)
+        val added = insertPicture(tacticId, author)
+        assertEquals(
+            listOf("pictureQuota" to "/tactic/document/parties/0/steps/${held.size - 1}/picture/id"),
+            refused(withPictures(*held.drop(1).toTypedArray(), added)),
+        )
+    }
+
+    @Test
     fun `a save over the member's attached count or bytes is refused`() {
         val elsewhere = tacticId(createTactic(author))
         insertPicture(elsewhere, author, state = "attached", bytes = TacticLimits.PICTURE_BYTES_PER_MEMBER - 1000)

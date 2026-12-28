@@ -82,7 +82,7 @@ class CardPictures(
      * - an ID a card before already has: `duplicatePicture`;
      * - past [TacticLimits.PICTURES_PER_TACTIC], or with the member's attached pictures of other
      *   tactics past [TacticLimits.PICTURES_PER_MEMBER] or [TacticLimits.PICTURE_BYTES_PER_MEMBER]:
-     *   `pictureQuota`.
+     *   `pictureQuota`, only for a picture it does not hold yet (adding is refused, keeping is not).
      *
      * A removed picture is no error: the card loses it in [SaveCheck.document].
      */
@@ -132,9 +132,13 @@ class CardPictures(
                     kept += ref.id
                     count++
                     bytes += row.value4()!!
-                    if (kept.size > TacticLimits.PICTURES_PER_TACTIC ||
-                        count > TacticLimits.PICTURES_PER_MEMBER ||
-                        bytes > TacticLimits.PICTURE_BYTES_PER_MEMBER
+                    // A picture the tactic holds already stays: one saved under a larger limit still saves.
+                    if (row.value3() != ATTACHED &&
+                        (
+                            kept.size > TacticLimits.PICTURES_PER_TACTIC ||
+                                count > TacticLimits.PICTURES_PER_MEMBER ||
+                                bytes > TacticLimits.PICTURE_BYTES_PER_MEMBER
+                        )
                     ) {
                         errors += TacticError(TacticReason.PICTURE_QUOTA, path)
                     }
