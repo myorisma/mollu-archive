@@ -38,12 +38,28 @@
   background: var(--ink);
 }
 
+/* A held portrait opens no picture menu or text selection on a phone (the editor's held blocks). */
 .rr-tile {
   cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .rr-pick-copy .rr-tile {
   cursor: grabbing;
+}
+
+/* Backgrounds are taken away: the bar in Highlight, the copy with an outline (the editor's). */
+@media (forced-colors: active) {
+  .rr-pick[data-drag-source]::after {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .rr-pick-copy > .rr-pick {
+    outline: 2px solid CanvasText;
+  }
 }
 
 /* A dropped tile settles into its place (4.7); none with reduced motion. */

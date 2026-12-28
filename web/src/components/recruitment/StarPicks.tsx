@@ -7,11 +7,11 @@ import {
   type DragStartEvent,
   useDraggable,
 } from '@dnd-kit/react';
-import { type KeyboardEvent, type ReactNode, useMemo, useRef, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import type { Student } from '../../api';
 import type { FormStudent } from '../../recruitment';
 import { indexAtPoint } from '../../tactic/editor/dnd/drop';
-import { movePoint } from '../../tactic/editor/dnd/readDrop';
+import { movePoint, releasePoint } from '../../tactic/editor/dnd/readDrop';
 import { TacticNames } from '../../tactic/names';
 import { copulaOf, objectOf } from '../../tactic/particles';
 import { type PickChoice, StudentSearch } from '../editor/StudentPicker';
@@ -85,7 +85,8 @@ export function StarPicks({
   const keys = useRef({ next: 0, ids: [] as number[] }).current;
   while (keys.ids.length < picks.length) keys.ids.push(keys.next++);
   keys.ids.length = picks.length;
-  // A press that ended a drag is not a press (a drag never removes).
+  // A press that ended a drag is not a press (a drag never removes). Cleared after the drop's own
+  // click, so a later click counts with or without a pointer down before it.
   const dragged = useRef(false);
   // The carried copy (its index in [picks]) and the place it would land, read from the pointer.
   const [carry, setCarried] = useState<{ from: number; to: number } | null>(null);
@@ -97,6 +98,17 @@ export function StarPicks({
   };
   // The copy just dropped, which settles in (4.7).
   const [settled, setSettled] = useState<number | null>(null);
+  // The pointer of the last move handled, to tell a release where it was from one past it.
+  const lastPoint = useRef<{ x: number; y: number } | null>(null);
+  // The place of the copy just dropped, which takes the focus back: it was hidden while carried.
+  const [refocus, setRefocus] = useState<number | null>(null);
+  useEffect(() => {
+    if (refocus === null) return;
+    list.current
+      ?.querySelectorAll<HTMLButtonElement>(':scope > .rr-pick > .rr-tile')
+      [refocus]?.focus();
+    setRefocus(null);
+  }, [refocus]);
 
   const count = (n: number) => `${n}명`;
   /** Whether the copy at [index] is its student's front-most one. */
@@ -116,11 +128,15 @@ export function StarPicks({
    */
   function follow(event: DragMoveEvent) {
     const now = carried.current;
-    if (now === null || !list.current) return;
-    const point = movePoint(event);
+    lastPoint.current = movePoint(event);
+    if (now !== null) setCarry({ ...now, to: placeAt(lastPoint.current, now.to) });
+  }
+
+  function placeAt(point: { x: number; y: number }, to: number): number {
+    if (!list.current) return to;
     const box = list.current.getBoundingClientRect();
     if (point.x < box.left || point.x > box.right || point.y < box.top || point.y > box.bottom) {
-      return;
+      return to;
     }
     const items = [...list.current.querySelectorAll<HTMLElement>(':scope > .rr-pick')];
     const own = items.find((item) => item.hasAttribute('data-drag-source'));
@@ -132,20 +148,27 @@ export function StarPicks({
       point.y >= ownBox.top &&
       point.y <= ownBox.bottom
     ) {
-      return;
+      return to;
     }
     const boxes = items.filter((item) => item !== own).map((item) => item.getBoundingClientRect());
-    const to = indexAtPoint(boxes, point);
-    if (to !== now.to) setCarry({ ...now, to });
+    return indexAtPoint(boxes, point);
   }
 
   function moved(event: DragEndEvent) {
     dragged.current = true;
+    setTimeout(() => {
+      dragged.current = false;
+    });
     const place = carried.current;
+    if (place === null) return;
+    // The library drops a move still waiting at the release (readDrop): read where it was let go.
+    const at = event.canceled ? null : releasePoint(event);
+    const { from } = place;
+    const still = at && at.x === lastPoint.current?.x && at.y === lastPoint.current?.y;
+    const to = event.canceled ? from : at && !still ? placeAt(at, place.to) : place.to;
     setCarry(null);
-    if (event.canceled || place === null) return;
-    const { from, to } = place;
     setSettled(keys.ids[from]);
+    setRefocus(to);
     if (from === to) return;
     const [key] = keys.ids.splice(from, 1);
     keys.ids.splice(to, 0, key);
@@ -165,6 +188,8 @@ export function StarPicks({
   // The focus moves before the copy goes, so it never falls to the page (QA on PR 469): to the next
   // tile, the one before for the last, or the search box for the only one.
   function remove(index: number) {
+    // Not while a tile is carried: the drawn order still counts it.
+    if (carried.current !== null) return;
     const id = picks[index].studentId;
     const tiles = list.current?.querySelectorAll<HTMLButtonElement>('.rr-tile') ?? [];
     if (picks.length === 1) searchBox.current?.querySelector('input')?.focus();

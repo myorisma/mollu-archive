@@ -289,6 +289,67 @@ test('a drag moves a tile and never removes it; the order is saved and read back
   await expect(tiles(page)).toHaveCount(2);
 });
 
+test('a flick let go right after its last move lands where it was let go (94.1)', async ({
+  page,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  await serve(page, [
+    { studentId: ONE, isNew: false },
+    { studentId: TWO, isNew: false },
+    { studentId: OTHER, isNew: false },
+  ]);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/me/recruitment/1');
+  await expect(tiles(page)).toHaveCount(3);
+  const from = await center(tiles(page).nth(2));
+  const to = await center(tiles(page).nth(0));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x - 10, from.y, { steps: 3 });
+  await expect(page.locator('.rr-pick[data-drag-source]')).toHaveCount(1);
+  // One move and the release at once: the place is read where the mouse was let go.
+  // Sent together, so the release comes before the frame that would handle the move.
+  await Promise.all([page.mouse.move(to.x - 20, to.y), page.mouse.up()]);
+  await expect.poll(() => order(page)).toEqual(['코토네', '세리나(크리스마스)', '하루나(새해)']);
+  await expect(tiles(page)).toHaveCount(3);
+  // The focus comes back to the moved tile.
+  await expect(tiles(page).nth(0).locator('.rr-tile')).toBeFocused();
+});
+
+test('a drag forward across a wrapped row lands after the tile let go on (94.1)', async ({
+  page,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  await serve(page, [
+    { studentId: TWO, isNew: false },
+    { studentId: OTHER, isNew: false },
+    { studentId: OTHER, isNew: false },
+    { studentId: ONE, isNew: false },
+  ]);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/me/recruitment/1');
+  await expect(tiles(page)).toHaveCount(4);
+  const tops = await tiles(page).evaluateAll((items) =>
+    items.map((item) => Math.round(item.getBoundingClientRect().top)),
+  );
+  expect(tops[3], 'the last tile is on the second row').toBeGreaterThan(tops[0]);
+  const from = await center(tiles(page).nth(0));
+  const to = await center(tiles(page).nth(3));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 10, from.y, { steps: 3 });
+  await expect(page.locator('.rr-pick[data-drag-source]')).toHaveCount(1);
+  await page.mouse.move(to.x + 20, to.y, { steps: 12 });
+  await expect
+    .poll(() => order(page))
+    .toEqual(['코토네', '코토네', '세리나(크리스마스)', '하루나(새해)']);
+  await page.mouse.up();
+  await expect
+    .poll(() => order(page))
+    .toEqual(['코토네', '코토네', '세리나(크리스마스)', '하루나(새해)']);
+  await expect(page.locator('.rr-picks-status')).toContainText('4번째로 옮겼어요 · 4명');
+});
+
 test('a finger held on a tile drags it; a tap takes it out (94.1)', async ({
   browser,
   browserName,
