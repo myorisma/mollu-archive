@@ -210,26 +210,28 @@ class OfficialPictureFetchStep(
                 .and(t.STATE.notIn(OfficialPictureState.FAILED.value, OfficialPictureState.DONE.value))
                 .fetchSet(t.ID)
         val left = ids - open.filterNotNull().toSet()
-        for (id in left) removeFiles(folder, id)
-        if (left.isNotEmpty()) {
+        // Only the real removals: a failed one is logged by itself, and the next run tries again.
+        val removed = left.count { removeFiles(folder, it) }
+        if (removed > 0) {
             log.warn(
                 "Official picture fetch: removed the files left of {} ended request(s)",
-                left.size,
+                removed,
             )
         }
     }
 
-    /** Removes the files of [id]; a failure is logged, and the next run's [removeLeftovers] tries again. */
+    /** Removes the files of [id], true when it did; a failure is logged, and [removeLeftovers] tries again. */
     private fun removeFiles(
         folder: OfficialPictureFolder,
         id: Long,
-    ) {
+    ): Boolean =
         try {
             folder.remove(id)
+            true
         } catch (e: IOException) {
             log.warn("Official picture request {}: its files cannot be removed: {}", id, e.toString())
+            false
         }
-    }
 
     /**
      * Takes the oldest waiting row of a host that is not stopped and records the attempt (`fetching`) in
