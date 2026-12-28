@@ -265,7 +265,7 @@ test('a drag moves a tile and never removes it; the order is saved and read back
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(from.x - 10, from.y, { steps: 3 });
-  await expect(page.locator('.rr-pick[data-dnd-dragging]')).toHaveCount(1);
+  await expect(page.locator('.rr-pick[data-drag-source]')).toHaveCount(1);
   const mid = await center(tiles(page).nth(1));
   await page.mouse.move(mid.x, mid.y, { steps: 8 });
   await page.waitForTimeout(100);
@@ -313,7 +313,7 @@ test('a finger held on a tile drags it; a tap takes it out (94.1)', async ({
   const from = await center(tiles(page).nth(2));
   const to = await center(tiles(page).nth(0));
   await touch('touchStart', from);
-  await expect(page.locator('.rr-pick[data-dnd-dragging]')).toHaveCount(1);
+  await expect(page.locator('.rr-pick[data-drag-source]')).toHaveCount(1);
   for (let n = 1; n <= 8; n++) {
     await touch('touchMove', { x: from.x + ((to.x - 20 - from.x) * n) / 8, y: from.y });
   }

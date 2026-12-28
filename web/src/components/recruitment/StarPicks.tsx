@@ -1,13 +1,21 @@
-import { Accessibility, Feedback } from '@dnd-kit/dom';
-import { DragDropProvider, type DragEndEvent } from '@dnd-kit/react';
-import { isSortable, useSortable } from '@dnd-kit/react/sortable';
+import { Accessibility } from '@dnd-kit/dom';
+import {
+  DragDropProvider,
+  type DragEndEvent,
+  type DragMoveEvent,
+  DragOverlay,
+  type DragStartEvent,
+  useDraggable,
+} from '@dnd-kit/react';
 import { type KeyboardEvent, type ReactNode, useMemo, useRef, useState } from 'react';
 import type { Student } from '../../api';
 import type { FormStudent } from '../../recruitment';
+import { indexAtPoint } from '../../tactic/editor/dnd/drop';
+import { movePoint } from '../../tactic/editor/dnd/readDrop';
 import { TacticNames } from '../../tactic/names';
 import { copulaOf, objectOf } from '../../tactic/particles';
 import { type PickChoice, StudentSearch } from '../editor/StudentPicker';
-import { pressSensors, SETTLE } from '../editor/stepsDrag';
+import { pressSensors } from '../editor/stepsDrag';
 import { useIcons } from '../GameIcons';
 import { useFace } from '../StudentFace';
 import { PortraitName, PortraitPicture } from '../StudentPortrait';
@@ -73,24 +81,71 @@ export function StarPicks({
     (id) => newOf(id) && owned.has(id) && !kept.has(id),
   );
   const at = Math.min(current, Math.max(picks.length - 1, 0));
-  // Each copy's key, so a tile keeps its element through a drag (the library moves elements).
+  // Each copy's key, so the carried tile keeps its element as it moves through the list.
   const keys = useRef({ next: 0, ids: [] as number[] }).current;
   while (keys.ids.length < picks.length) keys.ids.push(keys.next++);
   keys.ids.length = picks.length;
   // A press that ended a drag is not a press (a drag never removes).
   const dragged = useRef(false);
+  // The carried copy (its index in [picks]) and the place it would land, read from the pointer.
+  const [carry, setCarried] = useState<{ from: number; to: number } | null>(null);
+  // What the drag handlers read: they may run before React draws again.
+  const carried = useRef(carry);
+  const setCarry = (next: { from: number; to: number } | null) => {
+    carried.current = next;
+    setCarried(next);
+  };
+  // The copy just dropped, which settles in (4.7).
+  const [settled, setSettled] = useState<number | null>(null);
 
   const count = (n: number) => `${n}명`;
   /** Whether the copy at [index] is its student's front-most one. */
   const frontOf = (index: number) =>
     picks.findIndex((each) => each.studentId === picks[index].studentId) === index;
 
+  function started(event: DragStartEvent) {
+    dragged.current = true;
+    const from = (event.operation.source?.data as { index: number } | undefined)?.index;
+    if (from !== undefined) setCarry({ from, to: from });
+  }
+
+  /**
+   * The place under the pointer among the other tiles, read from the screen as the editor's blocks
+   * do (readDrop): after every tile whose middle is before the point. Over the carried tile's own
+   * place it stays, which moving would only make jump; off the list it stays too.
+   */
+  function follow(event: DragMoveEvent) {
+    const now = carried.current;
+    if (now === null || !list.current) return;
+    const point = movePoint(event);
+    const box = list.current.getBoundingClientRect();
+    if (point.x < box.left || point.x > box.right || point.y < box.top || point.y > box.bottom) {
+      return;
+    }
+    const items = [...list.current.querySelectorAll<HTMLElement>(':scope > .rr-pick')];
+    const own = items.find((item) => item.hasAttribute('data-drag-source'));
+    const ownBox = own?.getBoundingClientRect();
+    if (
+      ownBox &&
+      point.x >= ownBox.left &&
+      point.x <= ownBox.right &&
+      point.y >= ownBox.top &&
+      point.y <= ownBox.bottom
+    ) {
+      return;
+    }
+    const boxes = items.filter((item) => item !== own).map((item) => item.getBoundingClientRect());
+    const to = indexAtPoint(boxes, point);
+    if (to !== now.to) setCarry({ ...now, to });
+  }
+
   function moved(event: DragEndEvent) {
     dragged.current = true;
-    const { source } = event.operation;
-    if (event.canceled || !isSortable(source)) return;
-    const from = source.initialIndex;
-    const to = source.index;
+    const place = carried.current;
+    setCarry(null);
+    if (event.canceled || place === null) return;
+    const { from, to } = place;
+    setSettled(keys.ids[from]);
     if (from === to) return;
     const [key] = keys.ids.splice(from, 1);
     keys.ids.splice(to, 0, key);
@@ -168,13 +223,13 @@ export function StarPicks({
     <>
       <DragDropProvider
         plugins={PICK_PLUGINS}
-        onDragStart={() => {
-          dragged.current = true;
-        }}
+        onDragStart={started}
+        onDragMove={follow}
         onDragEnd={moved}
       >
         <ul ref={list} className="rr-picks" aria-label="나온 학생">
-          {picks.map((pick, index) => {
+          {carriedOrder(picks.length, carry).map((index) => {
+            const pick = picks[index];
             const known = byId.get(pick.studentId);
             const name = nameOf(pick.studentId);
             // New and 초회 (spec 11.1: the banner's pickup) are the front copy's (94.1, 2026-12-28).
@@ -186,6 +241,9 @@ export function StarPicks({
                 id={keys.ids[index]}
                 index={index}
                 className={pick.kind === 'pickup' ? 'rr-pick rr-spick-pickup' : 'rr-pick'}
+                carried={carry?.from === index}
+                settled={settled === keys.ids[index]}
+                onSettled={() => setSettled(null)}
               >
                 {first && <FirstMark silent />}
                 <button
@@ -237,6 +295,25 @@ export function StarPicks({
             <li className="rr-picks-empty">아래에서 이름을 찾아 Enter로 넣어요.</li>
           )}
         </ul>
+        <DragOverlay dropAnimation={null}>
+          {(source) => {
+            const pick = picks[(source.data as { index: number }).index];
+            const known = pick && byId.get(pick.studentId);
+            return pick ? (
+              <ul className="rr-pick-copy" aria-hidden="true">
+                <li className="rr-pick">
+                  <span className="rr-tile portrait portrait-list">
+                    <PortraitPicture
+                      collectionUrl={known?.collectionUrl}
+                      imageUrl={known?.imageUrl}
+                    />
+                    <PortraitName name={nameOf(pick.studentId)} silent />
+                  </span>
+                </li>
+              </ul>
+            ) : null;
+          }}
+        </DragOverlay>
       </DragDropProvider>
       {picks.length >= 2 && <p className="hint rr-picks-drag">끌어서 옮깁니다.</p>}
       <p className="hint rr-picks-status" aria-live="polite">
@@ -325,15 +402,21 @@ export function StarPicks({
 }
 
 /**
- * The drag of the chosen tiles: the editor's sensors and settle (5.8). No spoken drag texts: after a
- * drop the status line says where the copy went.
+ * The drag of the chosen tiles, as the editor's blocks (5.8): the tile stays in the list as the
+ * place where it would land, a copy follows the pointer. No spoken drag texts: after a drop the
+ * status line says where the copy went.
  */
 const PICK_PLUGINS = (defaults: typeof import('@dnd-kit/dom').defaultPreset.plugins) =>
-  defaults
-    .filter((plugin) => plugin !== Accessibility)
-    .map((plugin) =>
-      plugin === Feedback ? Feedback.configure({ dropAnimation: SETTLE }) : plugin,
-    );
+  defaults.filter((plugin) => plugin !== Accessibility);
+
+/** The indices of [length] copies in the order drawn: the carried one at its place. */
+function carriedOrder(length: number, carry: { from: number; to: number } | null): number[] {
+  const order = Array.from({ length }, (_, index) => index);
+  if (carry === null) return order;
+  order.splice(carry.from, 1);
+  order.splice(carry.to, 0, carry.from);
+  return order;
+}
 
 /** A press on the New corner never starts a drag. */
 const PICK_SENSORS = pressSensors('.rr-new-corner');
@@ -343,22 +426,31 @@ function PickTile({
   id,
   index,
   className,
+  carried,
+  settled,
+  onSettled,
   children,
 }: {
   id: number;
   index: number;
   className: string;
+  /** Carried: drawn as the place where it would land. */
+  carried: boolean;
+  /** Just dropped: settles in. */
+  settled: boolean;
+  onSettled: () => void;
   children: ReactNode;
 }) {
   // The library writes its ARIA onto the handle: one no one meets, so the tile's button keeps its own.
-  const { ref, handleRef } = useSortable({
-    id,
-    index,
-    sensors: PICK_SENSORS,
-    transition: { ...SETTLE, idle: false },
-  });
+  const { ref, handleRef } = useDraggable({ id, data: { index }, sensors: PICK_SENSORS });
   return (
-    <li ref={ref} className={className}>
+    <li
+      ref={ref}
+      className={className}
+      data-drag-source={carried || undefined}
+      data-settled={settled || undefined}
+      onAnimationEnd={onSettled}
+    >
       {children}
       <span ref={handleRef} hidden aria-hidden="true" />
     </li>
