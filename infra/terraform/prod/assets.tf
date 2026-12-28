@@ -51,8 +51,8 @@ locals {
 
   # Prefixes the server may read, list and add to, but never delete from (iam.tf): the official picture
   # upload step (upload-official-pictures, mollu-copy) puts a checked picture under a new key and never
-  # removes one. A person still uploads here too (coupon-picture, by hand), and those objects stay safe
-  # from the role.
+  # removes one. A person still uploads here too (coupon-picture, by hand). The role cannot delete them;
+  # an object it overwrites stays 30 days in the bucket's versions.
   asset_put_only_prefixes = [
     "coupons/picture/",
     "events/key-art/",
