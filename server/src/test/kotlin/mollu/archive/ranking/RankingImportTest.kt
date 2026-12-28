@@ -325,6 +325,17 @@ class RankingImportTest {
     }
 
     @Test
+    fun `one clear with more students than any real one leaves the teams out`() {
+        val crafted = "insert into students select 101, 'five', 90, 0, false, 1, false from range(601)"
+        val (db, runs) = totalAssault("crafted-clear", "$teams\n$crafted")
+        val seasonId = import.import(raid(Content.TOTAL_ASSAULT, "S43", "2022-12-07"), db, runs)
+        assertEquals(
+            "a clear in runs has more than 600 students",
+            dsl.fetchValue("select teams_left_out from ranking_raids where season_id = ?", seasonId),
+        )
+    }
+
+    @Test
     fun `a runid twice in the team tables leaves the teams out and keeps the cut and the curve`() {
         val (db, runs) = totalAssault("runid-twice", "$teams\ninsert into runs values (1, 7)", runs = 10_050)
         val seasonId = import.import(raid(Content.TOTAL_ASSAULT, "S43", "2022-12-07"), db, runs)

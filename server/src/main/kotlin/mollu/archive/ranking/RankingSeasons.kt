@@ -115,6 +115,12 @@ class UnknownStudentsException(
 open class RankingRunException(
     message: String,
     cause: Throwable? = null,
+    /**
+     * A failure that counts towards the raid's three (plan 4): a body past its deadline while it comes
+     * in, a DuckDB time or memory limit, an encoding we do not know. No connection, no answer in time
+     * and a 5xx do not count: they are tried again every night.
+     */
+    val counts: Boolean = false,
 ) : RuntimeException(message, cause)
 
 /** A 403 or 429 from the source: the run ends at once (a 403 also keeps the raid as refused). */

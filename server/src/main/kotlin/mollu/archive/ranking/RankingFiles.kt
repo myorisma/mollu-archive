@@ -229,6 +229,7 @@ class RankingFiles(
                 var members = mutableListOf<Member>()
                 var run: Long? = null
                 var read = 0L
+                var inClear = 0
 
                 fun endParty() {
                     if (members.isNotEmpty()) parties += Party(members)
@@ -251,9 +252,16 @@ class RankingFiles(
                     if (clearId != current) {
                         endClear()
                         current = clearId
+                        inClear = 0
                         rank = rows.int(1, "rank")
                         points = rows.int(2, "point")
                         run = null
+                    }
+                    // One crafted clear could hold the whole table before the cap on sets is reached.
+                    if (++inClear > MAX_CLEAR_MEMBERS) {
+                        throw RaidRefusedException(
+                            "a clear in ${runsTable(armor)} has more than $MAX_CLEAR_MEMBERS students",
+                        )
                     }
                     val runId = rows.long(4, "runid")
                     if (runId != run) {
@@ -355,6 +363,9 @@ class RankingFiles(
 
         /** The most rows of a students table: read as a stream, never held whole (the largest sample has about 350,000). */
         const val MAX_STUDENT_ROWS = 3_000_000L
+
+        /** Students in one clear: at most 120 in the sample files (20 parties), five times that here. */
+        const val MAX_CLEAR_MEMBERS = 600
 
         /** The most rows of a difficulty table: one per difficulty, or per combination of three (8^3). */
         const val MAX_STAT_ROWS = 5_000L

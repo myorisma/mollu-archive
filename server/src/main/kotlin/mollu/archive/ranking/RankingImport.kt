@@ -96,7 +96,11 @@ class RankingImport(
             // The raid is not marked as refused, so the next run tries it again.
             val causes = generateSequence<Throwable>(e) { it.cause }.toList()
             if (causes.any { it is SQLTimeoutException || it.message.orEmpty().contains("Out of Memory Error") }) {
-                throw RankingRunException("could not be read on our side: ${RankingManifest.outside(e.message)}", e)
+                throw RankingRunException(
+                    "could not be read on our side: ${RankingManifest.outside(e.message)}",
+                    e,
+                    counts = true,
+                )
             }
             // A broken or crafted file: an unknown name, a missing column, a file DuckDB cannot open.
             // The reason names the files, not where they are.
@@ -634,7 +638,10 @@ class RankingImport(
          * The most sets of parties of one raid, so that the tallies fit the unit's 256 MB heap. The
          * largest sample has 11,419 (대결전 S40). Measured under the unit's JAVA_OPTS (SerialGC,
          * -Xmx256m), as the sum of the heap pools' peaks with the application's own 73 MB before:
-         * 11,419 sets 148 MB, made-up files with 30,000 sets 186 MB and 60,000 sets 244 MB (at the limit).
+         * 11,419 sets 148 MB; made-up files with 30,000 sets of four parties 201 MB in a test and 244 MB
+         * in a whole run. That sum counts garbage not yet collected: the same 30,000 sets pass with
+         * -Xmx150m and run out of memory with -Xmx128m. Above it the raid is stored without its teams
+         * (plan 4).
          */
         const val MAX_SETS = 30_000
 

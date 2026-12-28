@@ -66,8 +66,13 @@ internal fun decoded(
 ): InputStream =
     when (encoding.lowercase()) {
         "", "identity" -> body
+
         "br" -> BrotliInputStream(body)
-        else -> throw RankingRunException("an answer in '${RankingManifest.outside(encoding)}' cannot be read")
+
+        else -> throw RankingRunException(
+            "an answer in '${RankingManifest.outside(encoding)}' cannot be read",
+            counts = true,
+        )
     }
 
 /** Copies [input] into [into], at most [max] bytes: past it the file is deleted and the raid refused. */
@@ -138,7 +143,8 @@ class HttpRankingSource(
             }
             return bytes
         } catch (e: RaidRefusedException) {
-            throw RankingRunException("manifest.json: ${e.message}", e)
+            val text = e.message.orEmpty()
+            throw RankingRunException(if (text.startsWith("manifest.json")) text else "manifest.json: $text", e)
         } finally {
             Files.deleteIfExists(raw)
         }
@@ -239,13 +245,18 @@ class HttpRankingSource(
                 .GET()
         since?.etag?.let { request.header("If-None-Match", it) }
         since?.lastModified?.let { request.header("If-Modified-Since", it) }
+        // Headers that come just as the deadline passes find it expired and write no file.
+        val lock = Any()
+        var expired = false
         var body: CappedFile? = null
         val handler =
             HttpResponse.BodyHandler { info ->
-                if (info.statusCode() == 200) {
-                    CappedFile(raw, max).also { body = it }
-                } else {
-                    HttpResponse.BodySubscribers.replacing(Unit)
+                synchronized(lock) {
+                    if (info.statusCode() == 200 && !expired) {
+                        CappedFile(raw, max).also { body = it }
+                    } else {
+                        HttpResponse.BodySubscribers.replacing(Unit)
+                    }
                 }
             }
         val answer = client.sendAsync(request.build(), handler)
@@ -253,15 +264,27 @@ class HttpRankingSource(
             answer.get(timeout.toMillis(), TimeUnit.MILLISECONDS)
         } catch (e: TimeoutException) {
             answer.cancel(true)
-            body?.close()
-            throw RankingRunException("$path took longer than ${timeout.toSeconds()} seconds")
+            val coming =
+                synchronized(lock) {
+                    expired = true
+                    body?.close()
+                    body != null
+                }
+            // Only a file that was coming in counts towards the raid's three; no answer in time does not.
+            if (coming) {
+                throw RankingRunException(
+                    "$path took longer than ${timeout.toSeconds()} seconds",
+                    counts = true,
+                )
+            }
+            throw RankingRunException("$path had no answer within ${timeout.toSeconds()} seconds")
         } catch (e: ExecutionException) {
             val cause = e.cause
             if (cause is RaidRefusedException) throw cause
-            // The client's own time limit (until the headers) is the same deadline.
+            // The client's own time limit, which ends with the headers: no answer in time.
             if (cause is java.net.http.HttpTimeoutException) {
-                body?.close()
-                throw RankingRunException("$path took longer than ${timeout.toSeconds()} seconds", cause)
+                synchronized(lock) { body?.close() }
+                throw RankingRunException("$path had no answer within ${timeout.toSeconds()} seconds", cause)
             }
             val text = cause?.message ?: cause?.javaClass?.simpleName
             throw RankingRunException("$path could not be fetched: ${RankingManifest.outside(text)}", cause)

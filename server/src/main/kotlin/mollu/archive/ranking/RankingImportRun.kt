@@ -97,6 +97,9 @@ class RankingImportRun(
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
+    /** Added to the run's ERROR line (raids refused for their third failure); one run at a time holds the lock. */
+    private var note = ""
+
     fun run(arguments: ApplicationArguments): Int {
         val options =
             try {
@@ -124,7 +127,7 @@ class RankingImportRun(
 
     /**
      * [pause] waits between two files; [clock] and [pause] are for tests. A run that does not end with
-     * 0 always ends with one ERROR line: the alarm a person turns the timer off on (plan 4).
+     * 0 ends with one ERROR line of the app: the alarm a person turns the timer off on (plan 4).
      */
     private fun run(
         options: RankingRunOptions,
@@ -141,10 +144,11 @@ class RankingImportRun(
                 log.warn("import-ranking-stats: the run broke off", e)
                 EXIT_FAILED
             }
-        // The only ERROR line of the run, so that one failed run is one alarm; the reasons are the WARN
-        // lines above it. A run that never gets here (the context does not start, the JVM is killed)
-        // is covered by the unit's ExecStopPost line.
-        if (code != EXIT_OK) log.error("import-ranking-stats: ended with exit {}", code)
+        // The app writes one ERROR line; the reasons are the WARN lines above it. The unit adds one when
+        // it fails (ExecStopPost), which alone covers a run that never gets here (the context does not
+        // start, the JVM is killed). The alarm fires once.
+        if (code != EXIT_OK) log.error("import-ranking-stats: ended with exit {}{}", code, note)
+        note = ""
         return code
     }
 
@@ -190,6 +194,7 @@ class RankingImportRun(
         val stored = mutableListOf<String>()
         val refused = mutableListOf<String>()
         val failed = mutableListOf<String>()
+        val thrice = mutableListOf<String>()
         var unchanged = 0
         var fetched = 0
         var files = 0
@@ -213,7 +218,10 @@ class RankingImportRun(
             val raids =
                 manifest.raids
                     .filter { options.season == null || it.date == options.season }
-                    .sortedByDescending { it.date }
+                    // A raid that failed on our side goes last: one that ends the process keeps no other back.
+                    .sortedWith(
+                        compareBy<ManifestRaid> { (attempts[key(it)]?.failures ?: 0) > 0 }.thenByDescending { it.date },
+                    )
             if (options.season != null && raids.isEmpty()) {
                 log.warn("import-ranking-stats: the manifest has no raid starting {}", options.season)
                 return EXIT_FAILED
@@ -222,7 +230,19 @@ class RankingImportRun(
             try {
                 for (raid in raids) {
                     if (options.limit != null && fetched >= options.limit) break
-                    val stop = one(raid, attempts[key(raid)], known, folder)
+                    // Anything one() itself could not handle (a database error while it records) is this
+                    // raid's failure; the other raids and the summary still come.
+                    val failures = failed.size
+                    val stop =
+                        try {
+                            one(raid, attempts[key(raid)], known, folder)
+                        } catch (e: Exception) {
+                            log.warn("Ranking raid {} {} failed", raid.content.code, raid.date, e)
+                            // Counted once: one() may have listed it before its own write failed.
+                            val text = RankingManifest.outside(e.message ?: e.javaClass.simpleName)
+                            if (failed.size == failures) failed += "${raid.content.code} ${raid.date}: $text"
+                            false
+                        }
                     if (stop) break
                 }
             } finally {
@@ -238,6 +258,7 @@ class RankingImportRun(
             )
             refused.forEach { log.warn("import-ranking-stats refused: {}", it) }
             failed.forEach { log.warn("import-ranking-stats failed: {}", it) }
+            if (thrice.isNotEmpty()) note = "; failed 3 times, now refused: ${thrice.joinToString()}"
             return when {
                 failed.isNotEmpty() -> EXIT_FAILED
                 refused.isNotEmpty() -> EXIT_ATTENTION
@@ -273,35 +294,62 @@ class RankingImportRun(
         ): Boolean {
             val name = "${raid.content.code} ${RankingManifest.outside(raid.season)} ${raid.date}"
             val now = clock.instant()
-            val changed = last == null || last.entry != json.readTree(storedEntry(raid))
+            val entry = storedEntry(raid)
+            val current = json.readTree(entry)
+            val changed = last == null || last.entry != current
             val byHand = options.season != null
+            // The count of failures on our side goes with the entry it counts for: another entry starts at 0.
+            val failingBefore = if (last != null && last.failingEntry == current) last.failures else 0
+            val before =
+                Count(last?.failures ?: 0, last?.failingEntry?.let { json.writeValueAsString(it) }, last?.failureReason)
+            val recent =
+                last?.takeIf { !changed }?.recent
+                    ?: !raid.date.isBefore(now.atOffset(ZoneOffset.UTC).toLocalDate().minus(RECENT))
+            // A third failure that ended the process: refused now, with no fetch.
+            if (last != null && !byHand && failingBefore >= MAX_FAILURES && !last.refusedForFailures()) {
+                val reason = "failed $failingBefore times: ${last.failureReason}"
+                refused += "$name: $reason"
+                thrice += name
+                record(
+                    raid,
+                    REFUSED,
+                    reason,
+                    null,
+                    recent,
+                    last.reaskedAt ?: now,
+                    now,
+                    Count(failingBefore, entry, last.failureReason),
+                )
+                return false
+            }
             val reask: Attempt? =
                 last?.takeIf {
                     !changed && !byHand && it.outcome == STORED && it.recent && it.reaskedAt == null &&
                         it.firstStoredAt?.let { first -> !now.isBefore(first.plus(REASK_AFTER)) } == true
                 }
             val due =
-                changed || byHand || reask != null ||
+                changed || byHand || reask != null || failingBefore in 1 until MAX_FAILURES ||
+                    last.outcome == null ||
                     last.outcome == NO_MATCH ||
                     (last.outcome == UNKNOWN_STUDENTS && last.unknownStudents.all { it in known })
             if (!due) {
                 unchanged++
                 return false
             }
-            val recent =
-                last?.takeIf { !changed }?.recent
-                    ?: !raid.date.isBefore(now.atOffset(ZoneOffset.UTC).toLocalDate().minus(RECENT))
             try {
                 import.match(raid)
             } catch (e: RaidRefusedException) {
                 // No match is tried again every run with no fetch; it is not counted as a refusal each day.
                 if (last?.outcome != NO_MATCH || changed || byHand) refused += "$name: ${e.message}"
-                record(raid, NO_MATCH, e.message, null, recent, last?.reaskedAt, now)
+                record(raid, NO_MATCH, e.message, null, recent, last?.reaskedAt, now, Count.NONE)
                 return false
             }
             fetched++
             // A re-ask is spent whatever it comes to: a refused one is not asked again (one fetch, no loop).
             val reaskedAt = if (reask != null) now else last?.reaskedAt
+            // Written before the work, on its own: a process that runs out of memory writes nothing after.
+            val failing = Count(failingBefore + 1, entry, ENDED)
+            count(raid, last == null, failing, recent, now)
             val heap = heapPools()
             heap.forEach { it.resetPeakUsage() }
             try {
@@ -309,7 +357,7 @@ class RankingImportRun(
                 val runs = fetch(raid.runsPath, folder, reask?.runs)
                 if (reask != null && db == null && runs == null) {
                     log.info("Ranking raid {}: asked for once more, both files unchanged", name)
-                    record(raid, STORED, null, null, recent, now, now)
+                    record(raid, STORED, null, null, recent, now, now, Count.NONE)
                     unchanged++
                     return false
                 }
@@ -326,41 +374,143 @@ class RankingImportRun(
                 )
                 try {
                     import.import(raid, dbFile.download, runsFile.download, now)
+                    record(raid, STORED, null, null, recent, reaskedAt, now, Count.NONE)
                     stored += name
-                    record(raid, STORED, null, null, recent, reaskedAt, now)
                 } catch (e: UnknownStudentsException) {
                     refused += "$name: ${e.message}"
-                    record(raid, UNKNOWN_STUDENTS, e.message, e.ids, recent, reaskedAt, now)
+                    record(raid, UNKNOWN_STUDENTS, e.message, e.ids, recent, reaskedAt, now, Count.NONE)
                 } catch (e: RaidRefusedException) {
                     refused += "$name: ${e.message}"
-                    record(raid, REFUSED, e.message, null, recent, reaskedAt, now)
+                    record(raid, REFUSED, e.message, null, recent, reaskedAt, now, Count.NONE)
                 } finally {
                     Files.deleteIfExists(dbFile.download.path)
                     Files.deleteIfExists(runsFile.download.path)
                 }
             } catch (e: RaidRefusedException) {
-                // A file past its size limit, or a path outside the folder.
+                // A file past its size limit, a 404 or 410, or a path outside the folder.
                 refused += "$name: ${e.message}"
-                record(raid, REFUSED, e.message, null, recent, reaskedAt, now)
+                record(raid, REFUSED, e.message, null, recent, reaskedAt, now, Count.NONE)
             } catch (e: SourceStopException) {
                 // A 403 is kept as refused, so that the next run passes it; a 429 keeps nothing.
-                if (e.status == 403) record(raid, REFUSED, "HTTP 403", null, recent, reaskedAt, now)
+                if (e.status == 403) {
+                    record(raid, REFUSED, "HTTP 403", null, recent, reaskedAt, now, Count.NONE)
+                } else {
+                    restore(raid, last, before)
+                }
                 failed += "$name: ${e.message}; the run stops here"
                 return true
             } catch (e: RankingRunException) {
                 failed += "$name: ${e.message}"
+                if (e.counts) {
+                    counted(
+                        raid,
+                        name,
+                        e.message,
+                        failing,
+                        recent,
+                        reaskedAt,
+                        now,
+                    )
+                } else {
+                    restore(raid, last, before)
+                }
             } catch (e: OutOfMemoryError) {
-                // Production exits on it (ExitOnOutOfMemoryError); elsewhere the raid is left for the next run.
+                // Production exits on it (ExitOnOutOfMemoryError), with the count already written.
                 failed += "$name: out of memory"
+                counted(raid, name, "out of memory", failing, recent, reaskedAt, now)
             } catch (e: Exception) {
                 // Anything else of this raid (the write losing its connection): the other raids go on.
                 log.warn("Ranking raid {} failed", name, e)
                 failed += "$name: ${RankingManifest.outside(e.message ?: e.javaClass.simpleName)}"
+                restore(raid, last, before)
             } finally {
                 val peak = heap.sumOf { it.peakUsage.used } shr 20
                 log.info("Ranking raid {}: heap peak {} MB", name, peak)
             }
             return false
+        }
+
+        /** A failure on our side that counts: kept with its reason; the third one refuses the raid. */
+        fun counted(
+            raid: ManifestRaid,
+            name: String,
+            message: String?,
+            failing: Count,
+            recent: Boolean,
+            reaskedAt: Instant?,
+            now: Instant,
+        ) {
+            val count = failing.copy(reason = RankingManifest.outside(message, MAX_REASON - 1))
+            if (count.failures < MAX_FAILURES) {
+                count(raid, false, count, recent, now)
+                return
+            }
+            // The third failure also ends a re-ask.
+            val reason = "failed ${count.failures} times: ${count.reason}"
+            refused += "$name: $reason"
+            thrice += name
+            record(raid, REFUSED, reason, null, recent, reaskedAt ?: now, now, count)
+        }
+
+        /**
+         * A failure that is not the raid's and does not count (no connection, no answer in time, a 5xx,
+         * a 429): the count and its entry go back to what they were, and a row made only for this try
+         * goes again, so that a changed raid stays due.
+         */
+        fun restore(
+            raid: ManifestRaid,
+            last: Attempt?,
+            before: Count,
+        ) {
+            val row =
+                RANKING_RAID_ATTEMPTS.CONTENT
+                    .eq(
+                        raid.content.code,
+                    ).and(RANKING_RAID_ATTEMPTS.START_DATE.eq(raid.date))
+            if (last == null) {
+                dsl.deleteFrom(RANKING_RAID_ATTEMPTS).where(row).execute()
+                return
+            }
+            dsl
+                .update(RANKING_RAID_ATTEMPTS)
+                .set(RANKING_RAID_ATTEMPTS.FAILURES, before.failures)
+                .set(RANKING_RAID_ATTEMPTS.FAILING_ENTRY, before.entry?.let { JSON.valueOf(it) })
+                .set(RANKING_RAID_ATTEMPTS.FAILURE_REASON, before.reason)
+                .where(row)
+                .execute()
+        }
+
+        /** Writes the count alone; a raid with no row gets one with no outcome yet. */
+        fun count(
+            raid: ManifestRaid,
+            insert: Boolean,
+            count: Count,
+            recent: Boolean,
+            now: Instant,
+        ) {
+            val failing = count.entry?.let { JSON.valueOf(it) }
+            if (insert) {
+                dsl
+                    .insertInto(RANKING_RAID_ATTEMPTS)
+                    .set(RANKING_RAID_ATTEMPTS.CONTENT, raid.content.code)
+                    .set(RANKING_RAID_ATTEMPTS.START_DATE, raid.date)
+                    .set(RANKING_RAID_ATTEMPTS.MANIFEST_ENTRY, JSON.valueOf(storedEntry(raid)))
+                    .set(RANKING_RAID_ATTEMPTS.NEW_TO_MANIFEST, recent)
+                    .set(RANKING_RAID_ATTEMPTS.ATTEMPTED_AT, now.atOffset(ZoneOffset.UTC))
+                    .set(RANKING_RAID_ATTEMPTS.FAILURES, count.failures)
+                    .set(RANKING_RAID_ATTEMPTS.FAILING_ENTRY, failing)
+                    .set(RANKING_RAID_ATTEMPTS.FAILURE_REASON, count.reason)
+                    .execute()
+                return
+            }
+            dsl
+                .update(RANKING_RAID_ATTEMPTS)
+                .set(RANKING_RAID_ATTEMPTS.FAILURES, count.failures)
+                .set(RANKING_RAID_ATTEMPTS.FAILING_ENTRY, failing)
+                .set(RANKING_RAID_ATTEMPTS.FAILURE_REASON, count.reason)
+                .where(RANKING_RAID_ATTEMPTS.CONTENT.eq(raid.content.code))
+                .and(RANKING_RAID_ATTEMPTS.START_DATE.eq(raid.date))
+                .execute()
         }
 
         /** One file asked for with no condition: a 304 to that is the source's fault. */
@@ -384,6 +534,7 @@ class RankingImportRun(
             }
         }
 
+        /** The outcome of a finished try, with the count it leaves ([Count.NONE] for every outcome but the third failure). */
         fun record(
             raid: ManifestRaid,
             outcome: String,
@@ -392,12 +543,14 @@ class RankingImportRun(
             recent: Boolean,
             reaskedAt: Instant?,
             now: Instant,
+            count: Count,
         ) {
             val at = now.atOffset(ZoneOffset.UTC)
             val entry = JSON.valueOf(storedEntry(raid))
             val cut = reason?.let { RankingManifest.outside(it, MAX_REASON - 1) }
             val ids: Array<Int?>? = unknown?.map<Int, Int?> { it }?.toTypedArray()
             val reasked = reaskedAt?.atOffset(ZoneOffset.UTC)
+            val failing = count.entry?.let { JSON.valueOf(it) }
             dsl
                 .insertInto(RANKING_RAID_ATTEMPTS)
                 .set(RANKING_RAID_ATTEMPTS.CONTENT, raid.content.code)
@@ -409,6 +562,9 @@ class RankingImportRun(
                 .set(RANKING_RAID_ATTEMPTS.NEW_TO_MANIFEST, recent)
                 .set(RANKING_RAID_ATTEMPTS.REASKED_AT, reasked)
                 .set(RANKING_RAID_ATTEMPTS.ATTEMPTED_AT, at)
+                .set(RANKING_RAID_ATTEMPTS.FAILURES, count.failures)
+                .set(RANKING_RAID_ATTEMPTS.FAILING_ENTRY, failing)
+                .set(RANKING_RAID_ATTEMPTS.FAILURE_REASON, count.reason)
                 .onConflict(RANKING_RAID_ATTEMPTS.CONTENT, RANKING_RAID_ATTEMPTS.START_DATE)
                 .doUpdate()
                 .set(RANKING_RAID_ATTEMPTS.MANIFEST_ENTRY, entry)
@@ -418,21 +574,41 @@ class RankingImportRun(
                 .set(RANKING_RAID_ATTEMPTS.NEW_TO_MANIFEST, recent)
                 .set(RANKING_RAID_ATTEMPTS.REASKED_AT, reasked)
                 .set(RANKING_RAID_ATTEMPTS.ATTEMPTED_AT, at)
+                .set(RANKING_RAID_ATTEMPTS.FAILURES, count.failures)
+                .set(RANKING_RAID_ATTEMPTS.FAILING_ENTRY, failing)
+                .set(RANKING_RAID_ATTEMPTS.FAILURE_REASON, count.reason)
                 .execute()
+        }
+    }
+
+    /** The count of failures on our side, the entry it counts for, and the last reason. */
+    private data class Count(
+        val failures: Int,
+        val entry: String?,
+        val reason: String?,
+    ) {
+        companion object {
+            val NONE = Count(0, null, null)
         }
     }
 
     /** The last try of one raid, with what its stored row (if any) holds for a re-ask. */
     private data class Attempt(
         val entry: tools.jackson.databind.JsonNode,
-        val outcome: String,
+        val outcome: String?,
+        val failingEntry: tools.jackson.databind.JsonNode?,
+        val failures: Int,
+        val failureReason: String?,
         val unknownStudents: List<Int>,
         val recent: Boolean,
         val reaskedAt: Instant?,
         val firstStoredAt: Instant?,
         val db: RankingDownload?,
         val runs: RankingDownload?,
-    )
+    ) {
+        /** Already refused for its failures on our side, so not refused again with no fetch. */
+        fun refusedForFailures() = outcome == REFUSED && failures >= MAX_FAILURES
+    }
 
     /** jsonb takes no NUL: an entry with one is kept without it (the import refuses such a raid). */
     private fun storedEntry(raid: ManifestRaid) = json.writeValueAsString(raid.entry).replace(RankingManifest.NUL, "$1")
@@ -462,7 +638,10 @@ class RankingImportRun(
             key to
                 Attempt(
                     entry = json.readTree(row.manifestEntry!!.data()),
-                    outcome = row.outcome!!,
+                    outcome = row.outcome,
+                    failingEntry = row.failingEntry?.let { json.readTree(it.data()) },
+                    failures = row.failures!!,
+                    failureReason = row.failureReason,
                     unknownStudents = row.unknownStudents?.mapNotNull { it }.orEmpty(),
                     recent = row.newToManifest!!,
                     reaskedAt = row.reaskedAt?.toInstant(),
@@ -491,6 +670,12 @@ class RankingImportRun(
         val REASK_AFTER: Duration = Duration.ofDays(7)
         val BETWEEN_FILES: Duration = Duration.ofSeconds(5)
         const val MAX_REASON = 300
+
+        /** Failures on our side in a row after which a raid is refused (plan 4). */
+        const val MAX_FAILURES = 3
+
+        /** The reason a count is written with before the work: kept if the process ends during it. */
+        const val ENDED = "the run ended while it was imported"
 
         private val JAPAN = java.time.ZoneId.of("Asia/Tokyo")
         private val json: JsonMapper = JsonMapper.builder().build()

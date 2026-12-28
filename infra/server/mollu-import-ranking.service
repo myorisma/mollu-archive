@@ -10,7 +10,8 @@
 #
 # Exit codes: 0 done, 2 a raid was refused (the log's last lines list each one, with its reason; it is
 # kept in ranking_raid_attempts), 1 the run failed on our side (the network, a time or memory limit, a
-# 403 or 429, which stops the run), and nothing of that raid was changed.
+# 403 or 429, which stops the run). A failure on our side is counted for its raid; the third in a
+# row makes it refused (plan 4).
 [Unit]
 Description=mollu-archive Japan ranking import
 After=network-online.target postgresql.service
@@ -23,9 +24,11 @@ Group=mollu
 WorkingDirectory=/opt/mollu
 EnvironmentFile=/etc/mollu/mollu.env
 # 256 MB heap. Measured with these JAVA_OPTS as the sum of the heap pools' peaks, the application's
-# own 73 MB included: the largest sample raid (11,419 sets of parties) 148 MB, made-up files with
-# 30,000 sets (RankingImport.MAX_SETS, past which the teams are left out) 186 MB. DuckDB's own memory
-# (memory_limit 256 MB) is outside the heap.
+# own 73 MB included: the largest sample raid (11,419 sets of parties) 148-154 MB, made-up files with
+# 30,000 sets of four parties (RankingImport.MAX_SETS, past which the teams are left out) 201 MB in a
+# test and 244 MB in a whole run. That sum counts garbage not yet collected: the same 30,000 sets
+# pass with -Xmx150m and run out of memory with -Xmx128m. DuckDB's own memory (memory_limit 256 MB)
+# is outside the heap.
 Environment="JAVA_OPTS=-Xms64m -Xmx256m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError -Djava.io.tmpdir=/var/cache/mollu-ranking"
 # The downloads and DuckDB's native library (53.6 MB unpacked, linux_arm64 1.5.6.0) go to disk here,
 # not to /tmp, which is memory (tmpfs) on Amazon Linux 2023. Each run deletes its downloads; the
@@ -41,8 +44,10 @@ ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/mollu/current.jar import-ranking-st
 # A day brings one or two raids; each is two files of a few MB, 5 seconds apart.
 TimeoutStartSec=30min
 # A run that ended any other way than success (a time limit, an exit on OutOfMemoryError, the
-# kernel's OOM killer, a JVM that does not start) leaves an ERROR line in the shipped log, for the
-# app-errors alarm: the run's own ERROR line is not written when the JVM is killed. Runs as
+# kernel's OOM killer, a JVM that does not start, a manual `systemctl stop` too) leaves an ERROR
+# line in the shipped log, for the app-errors alarm: the run's own ERROR line is not written when the
+# JVM is killed. So the app writes one ERROR line; the unit adds one when it fails; the alarm fires
+# once. Runs as
 # mollu-fetch like ExecStart. $$ is a literal $ for the shell, not a variable systemd fills in.
 ExecStopPost=/bin/sh -c 'if [ "$$SERVICE_RESULT" != success ]; then echo "[import-ranking $$(date -u +%%Y-%%m-%%dT%%H:%%M:%%SZ)] ERROR import-ranking unit $$SERVICE_RESULT ($$EXIT_CODE $$EXIT_STATUS)" >> "$$LOGS_DIRECTORY/import-ranking.log"; fi'
 OOMScoreAdjust=500

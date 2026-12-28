@@ -473,7 +473,7 @@ class RankingImportRunTest {
             assertEquals(RankingImportRun.EXIT_FAILED, go(source = served(mapOf("manifest.json" to status))))
         }
         assertEquals(0, dsl.fetchCount(dsl.selectFrom("ranking_raid_attempts")))
-        // One ERROR line per run, the last of the run: the reason is a WARN line above it.
+        // The app writes one ERROR line per run, the last of it: the reason is a WARN line above it.
         val errors = output.out.lines().filter { " ERROR " in it }
         assertEquals(2, errors.size)
         assert(errors.all { it.endsWith("import-ranking-stats: ended with exit 1") })
@@ -554,6 +554,181 @@ class RankingImportRunTest {
         )) {
             assertFailsWith<IllegalArgumentException> { of(*wrong) }
         }
+    }
+
+    /** What ends the process (an exit on OutOfMemoryError, the unit's time limit): no catch of the raid runs. */
+    private class Killed : Error("the process ended")
+
+    /** The folder, with every fetch of the raid starting [date] answered by [fail]. */
+    private fun failing(
+        date: String,
+        fail: () -> Nothing,
+    ) = folder { path, _ -> if (path.startsWith("JP/$date")) fail() else null }
+
+    private fun failures(date: String) = attempt(date)!!.get("failures") as Int
+
+    private fun errors(output: CapturedOutput) = output.out.lines().filter { " ERROR " in it }
+
+    @Test
+    fun `the count is written before the work, so a run that ends the process keeps it`() {
+        manifest(mapOf("S90" to "20261216"))
+        assertEquals(RankingImportRun.EXIT_FAILED, go(source = failing("20261216") { throw Killed() }))
+        val row = attempt("2026-12-16")!!
+        assertNull(row.get("outcome"))
+        assertEquals(1, row.get("failures"))
+        assertEquals(RankingImportRun.ENDED, row.get("failure_reason"))
+        assertNotNull(row.get("failing_entry"))
+    }
+
+    @Test
+    fun `a raid that failed on our side goes last in the run`() {
+        manifest(mapOf("S43" to "20221207", "S90" to "20261216"))
+        go(source = failing("20261216") { throw Killed() })
+        assertNull(attempt("2022-12-07"))
+        asked.clear()
+        assertEquals(RankingImportRun.EXIT_OK, go())
+        assertEquals(
+            listOf(
+                "JP/20221207.db",
+                "JP/20221207_unfiltered_runs.parquet",
+                "JP/20261216.db",
+                "JP/20261216_unfiltered_runs.parquet",
+            ),
+            asked.map { it.first },
+        )
+        assertEquals(0, failures("2026-12-16"))
+    }
+
+    @Test
+    fun `a changed raid that fails on our side three nights is refused, and what was stored stays`(
+        output: CapturedOutput,
+    ) {
+        manifest(mapOf("S43" to "20221207"))
+        go()
+        changeEntry()
+        val boom = failing("20221207") { throw RankingRunException("took too long", counts = true) }
+        for (night in 1..2) {
+            assertEquals(RankingImportRun.EXIT_FAILED, go(source = boom))
+            assertEquals(night, failures("2022-12-07"))
+            assertEquals("stored", attempt("2022-12-07")!!.get("outcome"))
+        }
+        assertEquals(RankingImportRun.EXIT_FAILED, go(source = boom))
+        val row = attempt("2022-12-07")!!
+        assertEquals("refused", row.get("outcome"))
+        assertEquals("failed 3 times: took too long", row.get("reason"))
+        assert(stored("43"))
+        val last = errors(output).last()
+        assert(last.endsWith("ended with exit 1; failed 3 times, now refused: total_assault S43 2022-12-07")) { last }
+        // Not fetched again until its entry changes.
+        asked.clear()
+        assertEquals(RankingImportRun.EXIT_OK, go())
+        assertEquals(emptyList(), asked)
+    }
+
+    @Test
+    fun `the same entry failing twice and then stored starts the count again`() {
+        manifest(mapOf("S43" to "20221207"))
+        val boom = failing("20221207") { throw OutOfMemoryError("Java heap space") }
+        repeat(2) { go(source = boom) }
+        assertEquals(2, failures("2022-12-07"))
+        assertEquals("out of memory", attempt("2022-12-07")!!.get("failure_reason"))
+        assertEquals(RankingImportRun.EXIT_OK, go())
+        assertEquals(0, failures("2022-12-07"))
+        assertNull(attempt("2022-12-07")!!.get("failing_entry"))
+    }
+
+    @Test
+    fun `any other outcome sets the count to 0, and another entry starts it again`() {
+        manifest(mapOf("S43" to "20221207"))
+        val boom = failing("20221207") { throw RankingRunException("took too long", counts = true) }
+        repeat(2) { go(source = boom) }
+        changeEntry()
+        go(source = boom)
+        assertEquals(1, failures("2022-12-07"))
+        Files.writeString(source.resolve("JP/20221207.db"), "not a database")
+        assertEquals(RankingImportRun.EXIT_ATTENTION, go())
+        assertEquals("refused", attempt("2022-12-07")!!.get("outcome"))
+        assertEquals(0, failures("2022-12-07"))
+    }
+
+    @Test
+    fun `no answer or a 5xx neither counts nor clears, and the changed entry stays due`() {
+        manifest(mapOf("S43" to "20221207"))
+        go()
+        changeEntry()
+        go(source = failing("20221207") { throw RankingRunException("took too long", counts = true) })
+        for (fail in listOf("no answer within 300 seconds", "HTTP 503")) {
+            assertEquals(
+                RankingImportRun.EXIT_FAILED,
+                go(source = failing("20221207") { throw RankingRunException(fail) }),
+            )
+            assertEquals(1, failures("2022-12-07"))
+        }
+        asked.clear()
+        assertEquals(RankingImportRun.EXIT_OK, go())
+        assertEquals(2, asked.size)
+        assertEquals(0, failures("2022-12-07"))
+    }
+
+    @Test
+    fun `a row made only for a try that does not count goes again`() {
+        manifest(mapOf("S43" to "20221207"))
+        go(source = failing("20221207") { throw RankingRunException("HTTP 503") })
+        assertNull(attempt("2022-12-07"))
+    }
+
+    @Test
+    fun `a third failure that ended the process is refused by the next run with no fetch`(output: CapturedOutput) {
+        manifest(mapOf("S43" to "20221207"))
+        repeat(3) { go(source = failing("20221207") { throw Killed() }) }
+        assertEquals(3, failures("2022-12-07"))
+        assertNull(attempt("2022-12-07")!!.get("outcome"))
+        asked.clear()
+        assertEquals(RankingImportRun.EXIT_ATTENTION, go())
+        assertEquals(emptyList(), asked)
+        val row = attempt("2022-12-07")!!
+        assertEquals("refused", row.get("outcome"))
+        assertEquals("failed 3 times: ${RankingImportRun.ENDED}", row.get("reason"))
+        assert(errors(output).last().endsWith("failed 3 times, now refused: total_assault S43 2022-12-07"))
+    }
+
+    @Test
+    fun `a re-ask that fails on our side is tried every night, and the third failure ends it`() {
+        manifest(mapOf("S90" to "20261216"))
+        go(at = "2026-12-20T00:00:00Z")
+        val boom = failing("20261216") { throw RankingRunException("took too long", counts = true) }
+        for (day in listOf("27", "28")) go(at = "2026-12-${day}T00:00:00Z", source = boom)
+        assertEquals(2, failures("2026-12-16"))
+        assertNull(attempt("2026-12-16")!!.get("reasked_at"))
+        go(at = "2026-12-29T00:00:00Z", source = boom)
+        assertEquals("refused", attempt("2026-12-16")!!.get("outcome"))
+        assertNotNull(attempt("2026-12-16")!!.get("reasked_at"))
+        assert(stored("90"))
+    }
+
+    @Test
+    fun `a database error while a raid is recorded keeps the other raids and the summary`(output: CapturedOutput) {
+        manifest(mapOf("S43" to "20221207", "S44" to "20221221"))
+        val source =
+            folder { path, _ ->
+                if (path ==
+                    "JP/20221207.db"
+                ) {
+                    dsl.execute("alter table ranking_raid_attempts rename to ranking_raid_attempts_away")
+                }
+                null
+            }
+        try {
+            assertEquals(RankingImportRun.EXIT_FAILED, go(source = source))
+        } finally {
+            dsl.execute("alter table if exists ranking_raid_attempts_away rename to ranking_raid_attempts")
+        }
+        assert(stored("44"))
+        assert(
+            output.out.lines().any {
+                it.endsWith("import-ranking-stats: 1 stored, 0 unchanged, 0 refused, 1 failed on our side")
+            },
+        )
     }
 
     private companion object {

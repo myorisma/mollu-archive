@@ -136,6 +136,8 @@ class RankingSourceTest {
     ) = serve(path) {
         it.sendResponseHeaders(200, 0)
         try {
+            // The headers go out first, so that a stall is the body's deadline, not the headers'.
+            it.responseBody.flush()
             repeat(bytes) { _ ->
                 it.responseBody.write(1)
                 it.responseBody.flush()
@@ -153,16 +155,41 @@ class RankingSourceTest {
         drip("JP/stall.db", 0)
         drip("manifest.json", 50)
         val source = HttpRankingSource(base, timeout = Duration.ofSeconds(1))
+        val manifests = { manifestLeftovers() }
+        val before = manifests()
         for (name in listOf("drip", "stall")) {
             val into = dir.resolve("$name.db")
             val started = System.nanoTime()
             val error = assertFailsWith<RankingRunException> { source.file("JP/$name.db", into) }
             assertEquals("JP/$name.db took longer than 1 seconds", error.message)
+            // A file that was coming in counts towards the raid's three failures.
+            assertTrue(error.counts)
             assertTrue(Duration.ofNanos(System.nanoTime() - started) < Duration.ofSeconds(4))
         }
         assertFailsWith<RankingRunException> { source.manifest() }
         assertEquals(emptyList(), Files.list(dir).use { it.toList() })
+        assertEquals(before, manifests())
     }
+
+    @Test
+    fun `no answer in time does not count towards the raid's failures`() {
+        serve("JP/silent.db") { _ -> Thread.sleep(3_000) }
+        val source = HttpRankingSource(base, timeout = Duration.ofSeconds(1))
+        val error = assertFailsWith<RankingRunException> { source.file("JP/silent.db", dir.resolve("silent.db")) }
+        assertEquals("JP/silent.db had no answer within 1 seconds", error.message)
+        assertFalse(error.counts)
+        assertEquals(emptyList(), Files.list(dir).use { it.toList() })
+    }
+
+    /** The manifest's raw files in the temp folder, which the manifest download writes to. */
+    private fun manifestLeftovers() =
+        Files.list(Path.of(System.getProperty("java.io.tmpdir"))).use { list ->
+            list
+                .map { it.fileName.toString() }
+                .filter { it.startsWith("mollu-ranking-manifest-") }
+                .toList()
+                .toSet()
+        }
 
     @Test
     fun `a body cut short fails the run`() {
@@ -188,6 +215,10 @@ class RankingSourceTest {
                 ).file("JP/broken.db", dir.resolve("broken.db"))
             }
         assertTrue(error.message!!.startsWith("JP/broken.db cannot be decoded: "))
+        serve("manifest.json") { answer(it, bytes, "Content-Encoding" to "br") }
+        val manifest = assertFailsWith<RankingRunException> { HttpRankingSource(base).manifest() }
+        // The manifest's name once, not "manifest.json: manifest.json …".
+        assertTrue(manifest.message!!.startsWith("manifest.json cannot be decoded: "), manifest.message)
         assertEquals(emptyList(), Files.list(dir).use { it.toList() })
     }
 

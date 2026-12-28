@@ -613,8 +613,9 @@ if [ -n "$ranking_changed" ]; then systemctl daemon-reload; fi
 # without --now, it can still be active): systemd refuses the restart and set -e would end the deploy
 # after the new JAR is live.
 if [ -n "$ranking_changed" ] && systemctl is-active --quiet mollu-import-ranking.timer; then
-  if [ "$(systemctl is-enabled mollu-import-ranking.timer 2> /dev/null || true)" = "masked" ] ||
-    [ "$(systemctl is-enabled mollu-import-ranking.service 2> /dev/null || true)" = "masked" ]; then
+  # masked-runtime too (systemctl mask --runtime).
+  if [[ "$(systemctl is-enabled mollu-import-ranking.timer 2> /dev/null || true)" == masked* ]] ||
+    [[ "$(systemctl is-enabled mollu-import-ranking.service 2> /dev/null || true)" == masked* ]]; then
     log "mollu-import-ranking.timer or its service is masked; leaving it so"
   else
     systemctl restart mollu-import-ranking.timer

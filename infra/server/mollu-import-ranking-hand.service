@@ -33,8 +33,10 @@ ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/mollu/current.jar import-ranking-st
 # The whole first fill of 95 raids is under an hour.
 TimeoutStartSec=2h
 # A run that ended any other way than success (a time limit, an exit on OutOfMemoryError, the
-# kernel's OOM killer, a JVM that does not start) leaves an ERROR line in the shipped log, for the
-# app-errors alarm: the run's own ERROR line is not written when the JVM is killed. Runs as
+# kernel's OOM killer, a JVM that does not start, a manual `systemctl stop` too) leaves an ERROR
+# line in the shipped log, for the app-errors alarm: the run's own ERROR line is not written when the
+# JVM is killed. So the app writes one ERROR line; the unit adds one when it fails; the alarm fires
+# once. Runs as
 # mollu-fetch like ExecStart. $$ is a literal $ for the shell, not a variable systemd fills in.
 ExecStopPost=/bin/sh -c 'if [ "$$SERVICE_RESULT" != success ]; then echo "[import-ranking-hand $$(date -u +%%Y-%%m-%%dT%%H:%%M:%%SZ)] ERROR import-ranking-hand unit $$SERVICE_RESULT ($$EXIT_CODE $$EXIT_STATUS)" >> "$$LOGS_DIRECTORY/import-ranking.log"; fi'
 OOMScoreAdjust=500
