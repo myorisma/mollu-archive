@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
-import { createTactic, openEditor, SMALL_DOCUMENT } from './editor';
+import { createTactic, openEditor, SMALL_DOCUMENT, seriousViolations } from './editor';
 
 // direction.md 56.1 (from 2026-12-28): in the card being edited a block without a target takes only
 // its bare face (or a 퇴각 box only its word) at rest; hover, focus and the chosen block open its
@@ -101,21 +101,31 @@ for (const width of [1440, 390]) {
     context,
   }) => {
     await open(page, context, width);
-    for (const id of IDS) {
-      expect((await box(item(page, id))).width, id).toBeCloseTo(44, 0);
-      expect(await isOpen(item(page, id)), id).toBe(false);
+    for (const id of IDS) expect(await isOpen(item(page, id)), id).toBe(false);
+    // In the line each takes its 44px face and the 20px gap; the target part lies past it.
+    for (const [id, next] of IDS.slice(0, -1).map((each, at) => [each, IDS[at + 1]])) {
+      const a = await box(item(page, id));
+      const b = await box(item(page, next));
+      if (Math.abs(a.y - b.y) < 1) expect(b.x - a.x, `${id} to ${next}`).toBeCloseTo(64, 0);
     }
     const rest = await lineBoxes(page);
+    // The gap after a face is not the block's: the pointer there opens nothing.
+    const face = await box(item(page, 'c').locator('.block-press'));
+    await page.mouse.move(face.x + face.width + 10, face.y + face.height / 2);
+    expect(await isOpen(item(page, 'c')), 'the gap').toBe(false);
+    await page.mouse.move(1, 1);
 
     // The first, a middle and the last block of the first line, and the last of the list.
     const top = (await box(item(page, 'b'))).y;
     const firstLine: string[] = [];
     for (const id of IDS) if (Math.abs((await box(item(page, id))).y - top) < 1) firstLine.push(id);
     const picks = [
-      firstLine[0],
-      firstLine[Math.floor(firstLine.length / 2)],
-      firstLine[firstLine.length - 1],
-      IDS[IDS.length - 1],
+      ...new Set([
+        firstLine[0],
+        firstLine[Math.floor(firstLine.length / 2)],
+        firstLine[firstLine.length - 1],
+        IDS[IDS.length - 1],
+      ]),
     ];
     const card = await box(page.locator('#card-s1'));
     for (const id of picks) {
@@ -127,11 +137,11 @@ for (const width of [1440, 390]) {
       expect(await lineBoxes(page), `${id} hovered`).toEqual(rest);
       const look = await block.evaluate((element) => {
         const style = getComputedStyle(element);
-        return { z: style.zIndex, shadow: style.boxShadow };
+        return { z: Number(style.zIndex), shadow: style.boxShadow };
       });
-      expect(look.z).toBe('5');
-      // Its line, then the float shadow: it reads as lying on top.
-      expect(look.shadow).toMatch(/inset, /);
+      expect(look.z).toBeGreaterThanOrEqual(5);
+      // The 29.5 plate's 1.5px line, no float shadow.
+      expect(look.shadow).toMatch(/^\S.* 0px 0px 0px 1.5px inset$/);
       const next = nextOf(id);
       if (next) {
         // The "+" is pressable over the neighbour: it is what the pointer meets there.
@@ -143,16 +153,22 @@ for (const width of [1440, 390]) {
         expect(hit, `${id}'s "+" is on top`).toBe(true);
       }
 
-      // Chosen: it stays open with the pointer away, and its › stays inside the card.
+      // Chosen: it stays open with the pointer away, its × inside the card.
       await block.locator('.block-press').click();
       await page.mouse.move(1, 1);
       await expect(block).toHaveClass(/\bis-chosen\b/);
       expect(await isOpen(block), `${id} chosen`).toBe(true);
       expect(await lineBoxes(page), `${id} chosen`).toEqual(rest);
-      const later = await box(block.locator('.block-move.is-later'));
-      expect(later.x + later.width, `${id}'s › inside the card`).toBeLessThanOrEqual(
+      const remove = await box(block.locator('.block-delete'));
+      expect(remove.x + remove.width, `${id}'s × inside the card`).toBeLessThanOrEqual(
         card.x + card.width,
       );
+      expect(await seriousViolations(page), `${id} chosen: axe`).toEqual([]);
+      // Let it go (a press on it again) and take the focus off it, so it closes for the next.
+      await block.locator('.block-press').click();
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await page.mouse.move(1, 1);
+      await expect.poll(() => isOpen(block), `${id} let go`).toBe(false);
       await expectNoSidewaysScroll(page);
     }
   });
@@ -171,7 +187,9 @@ test('the "+" is reached by Tab and opens the plate as it takes the focus', asyn
   await expect(block.getByRole('button', { name: 'EX 학생10001 대상 고르기' })).toBeFocused();
   expect(await isOpen(block)).toBe(true);
   expect(await lineBoxes(page)).toEqual(rest);
-  // Out of the block, it closes.
+  // Then its ×; out of the block, it closes.
+  await page.keyboard.press('Tab');
+  await expect(block.locator('.block-delete')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect.poll(() => isOpen(block)).toBe(false);
 });
@@ -194,7 +212,43 @@ test('no plate opens on the carried block or under the pointer while a block is 
   await page.mouse.up();
 });
 
-test('a tap chooses a block and opens its plate', async ({ browser, browserName }) => {
+/** The middle of the neighbour's free part: the 11px of its face the open plate leaves. */
+const freePart = async (page: Page, id: string) => {
+  const face = await box(item(page, id).locator('.block-press'));
+  return { x: face.x + face.width - 5, y: face.y + face.height / 2 };
+};
+
+test('a hovered neighbour rises above an open plate and takes the press', async ({
+  page,
+  context,
+}) => {
+  await open(page, context, 1440);
+  await page.locator('[data-focus="block-c"]').click();
+  expect(await isOpen(item(page, 'c'))).toBe(true);
+  const free = await freePart(page, 'd');
+  await page.mouse.move(free.x, free.y);
+  const d = item(page, 'd');
+  await expect.poll(() => d.evaluate((element) => getComputedStyle(element).zIndex)).toBe('6');
+  // Now the whole of d is on top, the part under c's plate too.
+  const face = await box(d.locator('.block-press'));
+  const hit = await page.evaluate(
+    ({ x, y }) =>
+      document
+        .elementFromPoint(x, y)
+        ?.closest('li')
+        ?.querySelector('[data-focus]')
+        ?.getAttribute('data-focus'),
+    { x: face.x + 6, y: face.y + face.height / 2 },
+  );
+  expect(hit).toBe('block-d');
+  await page.mouse.click(free.x, free.y);
+  await expect(d).toHaveClass(/\bis-chosen\b/);
+});
+
+test('on touch a tap chooses and opens, a second tap lets go, and the neighbour still takes a tap', async ({
+  browser,
+  browserName,
+}) => {
   test.skip(browserName === 'firefox', 'Firefox has no touch emulation');
   const context = await browser.newContext({
     hasTouch: true,
@@ -206,13 +260,27 @@ test('a tap chooses a block and opens its plate', async ({ browser, browserName 
   const publicId = await createTactic(context, page, { document: DOCUMENT });
   await openEditor(page, publicId);
   await page.locator('#card-s1 .card-toggle').tap();
-  const block = item(page, 'c');
-  await expect(block).toBeVisible();
+  const c = item(page, 'c');
+  await expect(c).toBeVisible();
   const rest = await lineBoxes(page);
-  expect(await isOpen(block)).toBe(false);
-  await block.locator('.block-press').tap();
-  await expect(block).toHaveClass(/\bis-chosen\b/);
-  expect(await isOpen(block)).toBe(true);
+  expect(await isOpen(c)).toBe(false);
+  await c.locator('.block-press').tap();
+  await expect(c).toHaveClass(/\bis-chosen\b/);
+  expect(await isOpen(c)).toBe(true);
+  expect(await lineBoxes(page)).toEqual(rest);
+
+  // A tap on the neighbour's free part chooses it, c's plate open over the rest of it.
+  let free = await freePart(page, 'd');
+  await page.touchscreen.tap(free.x, free.y);
+  await expect(item(page, 'd')).toHaveClass(/\bis-chosen\b/);
+
+  // Pressing the chosen block again lets it go; its plate may stay open with the focus on it, and
+  // the neighbour's free part still takes a tap.
+  await item(page, 'd').locator('.block-press').tap();
+  await expect(item(page, 'd')).not.toHaveClass(/\bis-chosen\b/);
+  free = await freePart(page, 'e');
+  await page.touchscreen.tap(free.x, free.y);
+  await expect(item(page, 'e')).toHaveClass(/\bis-chosen\b/);
   expect(await lineBoxes(page)).toEqual(rest);
   await context.close();
 });

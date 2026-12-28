@@ -60,24 +60,37 @@
  * the block, or being chosen (a first tap on touch) shows its red × on the top right, which deletes
  * the whole action, and a target's "−" on the target's top left, which takes the target out (R1).
  * The block does not move: a hover only darkens its plate's line (rules §2, colour only); the lift
- * and the float shadow belong to the dragged block. The chosen block also has ‹ › at its sides to
- * move it. The block list has room round it (20px above, as the × sits 16.5px over the frame; 16px
- * at the left; 44px at the right, for a line's last open "+" plate, 53px past its face, and its ›,
- * 23px past that, direction.md 56.1) so no tool is cut by the steps box.
+ * and the float shadow belong to the dragged block. No arrows: a block is moved by dragging (user,
+ * 2026-12-28). The block list has room round it (20px above, as the × sits 16.5px over the frame;
+ * 16px at the left; at the right 40px, 48px under 48rem, for a line's last open "+" plate and its
+ * ×, 71.5px past its face, direction.md 56.1) so no tool is cut by the steps box.
  */
 .tactic-card.is-editing .block-list {
-  padding: 20px 44px 0 16px;
+  padding: 20px 40px 0 16px;
+}
+
+@media (width < 48rem) {
+  .tactic-card.is-editing .block-list {
+    padding-right: 48px;
+  }
 }
 
 .block.has-tools:is(:focus-within, .is-chosen):not([data-drag-source]) {
   z-index: 3;
 }
 
+/* A hovered or pressed block rises above an open neighbour's plate (56.1): --lift for the plate. */
 @media (hover: hover) {
   .block.has-tools:hover:not([data-drag-source]) {
-    z-index: 3;
+    --lift: 6;
+    z-index: 6;
     --plate-line: var(--ink);
   }
+}
+
+.block.has-tools:active:not([data-drag-source]) {
+  --lift: 6;
+  z-index: 6;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -112,8 +125,7 @@
   outline-offset: 2px;
 }
 
-.block.has-tools:is(:focus-within, .is-chosen) :is(.block-delete, .target-remove),
-.block.has-tools > .block-move {
+.block.has-tools:is(:focus-within, .is-chosen) :is(.block-delete, .target-remove) {
   display: inline-flex;
 }
 
@@ -124,9 +136,8 @@
 }
 
 /* The red ×: 24px, 6px round, a paper halo. 16.5px above the frame, inside the list's 20px top
-   padding, and 18.5px past its right: on a 44px plate it
-   then clears the "+" (right 6px in) sideways and the › (10px below the top) upward, so axe's
-   target-size sees no overlap. */
+   padding, and 18.5px past its right: on a 44px plate it then clears the "+" (right 6px in)
+   sideways, so axe's target-size sees no overlap. */
 .block-delete {
   top: calc(-16.5px - var(--block-edge));
   right: calc(-18.5px - var(--block-edge));
@@ -160,28 +171,60 @@
 }
 
 /*
- * A block without a target in the card being edited (direction.md 56.1, from 2026-12-28): at rest
- * only its bare face, or a 퇴각 box only its word, takes room in the line. Its chevron and "+" lie
- * out of the flow, unseen and not pressable; the "+" keeps its place in the Tab order. Hovered,
- * with the focus inside or chosen (a tap on touch), it opens at once: the part comes back in, and
- * an end margin of the same width keeps the block's place, so the plate lies over the gap and the
- * next block, above them and their tools, and nothing in the line moves. Never while a block is
+ * A block without a target in the card being edited (direction.md 56.1, from 2026-12-28): only its
+ * bare face takes room in the line. Its target part (4px, the 7px chevron, 4px, the 32px "+" and
+ * the plate's 6px end) lies past it by a -53px end margin, unseen and not pressable at rest, the
+ * "+" still in the Tab order. Hovered, with the focus inside, or chosen (a tap on touch), it opens
+ * at once: the 29.5 plate in --ink on --fog, over the gap and the next block, and nothing in the
+ * line moves. A hovered or pressed neighbour rises above it (--lift). Never while a block is
  * carried.
  */
+.block-list > .block.is-pale.has-tools {
+  --plate-line: transparent;
+  margin-inline-end: -53px;
+  background: transparent;
+  pointer-events: none;
+}
+
+.block.is-pale.has-tools > :is(.block-press, .block-tool) {
+  pointer-events: auto;
+}
+
+/* The button's cover spans the whole box: at rest only the face is pressed. */
+.block.is-pale.has-tools > .block-press::after {
+  pointer-events: none;
+}
+
+.block.is-pale.has-tools:is(:focus-within, .is-chosen) > .block-press::after {
+  pointer-events: auto;
+}
+
+/* Forced colors draw the plate's line as a border (tactic-cards.css): none at rest. */
+@media (forced-colors: active) {
+  .block-list > .block.is-pale.has-tools {
+    border-color: transparent;
+  }
+
+  .block-list > .block.is-pale.has-tools:is(:hover, :focus-within, .is-chosen) {
+    border-color: CanvasText;
+  }
+}
+
 .block.has-tools > .block-target.is-empty {
-  position: absolute;
-  top: 0;
-  left: 100%;
-  height: 100%;
   opacity: 0;
   pointer-events: none;
 }
 
-/* Stronger than the hover line above, which a block also takes while another one is carried. */
-.block-list > .block.is-pale.has-tools {
-  --plate-line: transparent;
-  padding-right: 0;
-  background: transparent;
+/*
+ * A 퇴각 box keeps its dotted edge round its word only, so its part is placed out of the flow at
+ * rest and comes back in when open, with an end margin of its own width (4px, the chevron, 4px and
+ * the "+": 47px).
+ */
+.block-gimmick.has-tools > .block-target.is-empty {
+  position: absolute;
+  top: 0;
+  left: 100%;
+  height: 100%;
 }
 
 .block-list:not(:has(> [data-drag-source]))
@@ -193,24 +236,18 @@
   pointer-events: auto;
 }
 
-/* The plate: 4px, the 7px chevron, 4px, the 32px "+" and its 6px end, past the face. */
-.block-list:not(:has(> [data-drag-source])) > .block.is-pale.has-tools:is(:focus-within, .is-chosen) {
+.block-list:not(:has(> [data-drag-source]))
+  > .block.is-pale.has-tools:is(:focus-within, .is-chosen) {
   --plate-line: var(--ink);
-  z-index: 5;
-  margin-inline-end: -53px;
-  padding-right: 6px;
+  z-index: var(--lift, 5);
   background: var(--fog);
-  box-shadow:
-    inset 0 0 0 1.5px var(--plate-line),
-    var(--shadow-float);
+  pointer-events: auto;
 }
 
-/* 퇴각: its 4px, the chevron, 4px and the "+", inside its box. */
 .block-list:not(:has(> [data-drag-source]))
   > .block-gimmick.has-tools:is(:focus-within, .is-chosen):has(> .block-target.is-empty) {
-  z-index: 5;
+  z-index: var(--lift, 5);
   margin-inline-end: -47px;
-  box-shadow: var(--shadow-float);
 }
 
 @media (hover: hover) {
@@ -223,20 +260,17 @@
 
   .block-list:not(:has(> [data-drag-source])) > .block.is-pale.has-tools:hover {
     --plate-line: var(--ink);
-    z-index: 5;
-    margin-inline-end: -53px;
-    padding-right: 6px;
     background: var(--fog);
-    box-shadow:
-      inset 0 0 0 1.5px var(--plate-line),
-      var(--shadow-float);
+    pointer-events: auto;
+  }
+
+  .block.is-pale.has-tools:hover > .block-press::after {
+    pointer-events: auto;
   }
 
   .block-list:not(:has(> [data-drag-source]))
     > .block-gimmick.has-tools:hover:has(> .block-target.is-empty) {
-    z-index: 5;
     margin-inline-end: -47px;
-    box-shadow: var(--shadow-float);
   }
 }
 
@@ -256,31 +290,6 @@
 .target-add:hover {
   background: var(--fog);
   color: var(--ink);
-}
-
-/* ‹ › of the chosen block, 24px, at its middle on each side, 23px past its edge: the gap between
-   blocks is 20px, so on a line with a neighbour each arrow lies 3px over that neighbour's edge, at
-   every width, drawn above it. */
-.block-move {
-  /* Never above 8px, so the × (it ends 7.5px below the top) stays clear of it on a short block. */
-  top: max(calc(50% - 12px), 8px);
-  width: 24px;
-  height: 24px;
-}
-
-.block-move.is-earlier {
-  left: calc(-23px - var(--block-edge));
-}
-
-.block-move.is-later {
-  right: calc(-23px - var(--block-edge));
-}
-
-.block-move[aria-disabled="true"] {
-  border-style: dashed;
-  border-color: var(--line-off);
-  color: var(--ink-muted);
-  cursor: default;
 }
 
 .block-custom-edit {

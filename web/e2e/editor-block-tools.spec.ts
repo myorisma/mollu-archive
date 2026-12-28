@@ -119,7 +119,7 @@ test('a block with a target is one 44px plate, and the card being edited keeps a
   const shadowOf = (id: string) =>
     item(page, id).evaluate((element) => getComputedStyle(element).boxShadow);
   // The plate opens on hover, in --ink (direction.md 56.1).
-  await pale.hover();
+  await pale.locator('.block-press').hover();
   // The line comes in over the 120ms colour change: read it once that has ended.
   await expect.poll(() => shadowOf('b')).toContain(colours.ink);
   expect(await shadowOf('b')).toContain('1.5px');
@@ -276,41 +276,27 @@ test('"−" takes the target out without moving the row, and the focus goes to "
   await expect(plate).not.toHaveClass(/\bis-pale\b/);
 });
 
-test('the chosen block has ‹ › inside the card, and the list leaves them room', async ({
+test('the chosen block has no arrows, and the list leaves its tools room', async ({
   page,
   context,
 }) => {
   await open(page, context);
   await page.locator('[data-focus="block-a"]').click();
-  const earlier = page.getByRole('button', { name: '앞으로', exact: true });
-  const later = page.getByRole('button', { name: '뒤로', exact: true });
-  await expect(earlier).toHaveAttribute('aria-disabled', 'true');
-  await expect(later).toBeVisible();
+  await expect(item(page, 'a')).toHaveClass(/\bis-chosen\b/);
+  // No ‹ ›: a block is dragged, or moved by Alt+← and Alt+→ (user, 2026-12-28).
+  await expect(page.getByRole('button', { name: '앞으로', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '뒤로', exact: true })).toHaveCount(0);
   const list = await box(page.locator('#card-s1 .block-list'));
-  const card = await box(page.locator('#card-s1'));
-  const e = await box(earlier);
-  expect(e.width).toBeCloseTo(24, 1);
-  expect(e.height).toBeCloseTo(24, 1);
-  // The first block's ‹ stays inside its card; the list has 20px above, 16px at the left and 44px
-  // at the right, for a line's last open plate and its › (direction.md 56.1).
-  expect(e.x).toBeGreaterThanOrEqual(card.x);
+  // The list has 20px above, 16px at the left and room at the right for a line's last open plate
+  // (direction.md 56.1).
   const padding = await page
     .locator('#card-s1 .block-list')
     .evaluate((element) => getComputedStyle(element).padding);
-  expect(padding).toBe('20px 44px 0px 16px');
+  expect(padding).toBe('20px 40px 0px 16px');
   const x = await box(page.getByRole('button', { name: 'EX 학생10001 블록 삭제' }).first());
   expect(x.y).toBeGreaterThanOrEqual(list.y);
-
-  await later.click();
-  await expect(later).toBeFocused();
-  await expect(page.locator('#card-s1 .block-press').nth(1)).toHaveAttribute(
-    'data-focus',
-    'block-a',
-  );
 });
 
-// Q16: a card goes by its delete button, never a Delete key, and "되돌리기" in the status line takes
-// it back as one undo, from the keyboard too.
 test('a deleted card comes back with 되돌리기 in the status line', async ({ page, context }) => {
   await open(page, context);
   // The status line does not grow with 되돌리기: the header keeps its height and the list its place
@@ -481,15 +467,12 @@ test('the target picker and 내용 수정 give the focus back to the button the 
   await expect(edit).toBeFocused();
 });
 
-test('the red × of a chosen plate overlaps neither the "+" nor the ›', async ({
-  page,
-  context,
-}) => {
+test('the red × of a chosen plate does not overlap the "+"', async ({ page, context }) => {
   await open(page, context);
   await page.locator('[data-focus="block-b"]').click();
   const pale = item(page, 'b');
   const remove = await box(pale.locator('.block-delete'));
-  for (const other of [pale.locator('.target-add'), pale.locator('.block-move.is-later')]) {
+  for (const other of [pale.locator('.target-add')]) {
     const o = await box(other);
     const apart =
       remove.x + remove.width <= o.x + 0.1 ||
@@ -528,7 +511,7 @@ test('a chosen plate keeps its line', async ({ page, context }) => {
   expect(shadow).toContain('1.5px');
 });
 
-test('the red × overlaps neither ‹ › nor "+" on short and tall chosen blocks', async ({
+test('the red × does not overlap the "+" on short and tall chosen blocks', async ({
   page,
   context,
 }) => {
@@ -560,7 +543,10 @@ test('the red × overlaps neither ‹ › nor "+" on short and tall chosen block
   await expect(item(page, 'a')).toBeVisible();
   let shortest = 100;
   for (const id of ['a', 'b', 'c', 'd', 'g', 'x', 'y']) {
-    await page.locator(`[data-focus="block-${id}"]`).click();
+    // On the right end of its face: the part an open plate before it leaves free (56.1).
+    const press = page.locator(`[data-focus="block-${id}"]`);
+    const face = await box(press);
+    await press.click({ position: { x: face.width - 4, y: face.height / 2 } });
     const block = item(page, id);
     await expect(block).toHaveClass(/is-chosen/);
     // Read the boxes once any change has come to rest.
@@ -569,7 +555,7 @@ test('the red × overlaps neither ‹ › nor "+" on short and tall chosen block
     );
     shortest = Math.min(shortest, (await box(block)).height);
     const remove = await box(block.locator('.block-delete'));
-    const others = block.locator('.block-move, .target-add');
+    const others = block.locator('.target-add');
     for (const other of await others.all()) {
       const o = await box(other);
       const apart =
@@ -612,11 +598,15 @@ test('the "+" shows on hover, focus and choice only, and nothing moves', async (
       .evaluate((e) => getComputedStyle(e).opacity),
   ).toBe('1');
 
-  await pale.hover();
+  await pale.locator('.block-press').hover();
   now = await shown();
   expect(now.opacity).toBe('1');
-  expect(now.shadow).not.toContain('rgba(0, 0, 0, 0) 0px 0px 0px 1.5px inset');
-  expect(rest.pale.width).toBeCloseTo(44, 1);
+  // The line comes in over the 120ms colour change.
+  await expect
+    .poll(async () => (await shown()).shadow)
+    .not.toContain('rgba(0, 0, 0, 0) 0px 0px 0px 1.5px inset');
+  // In the line it takes its 44px face and the 20px gap.
+  expect(rest.next.x - rest.pale.x).toBeCloseTo(64, 1);
   expect((await box(pale)).x).toBeCloseTo(rest.pale.x, 1);
   expect((await box(next)).x).toBeCloseTo(rest.next.x, 1);
 
