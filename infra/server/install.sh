@@ -605,6 +605,33 @@ for unit in mollu-upload-official-pictures.timer mollu-fetch-official-pictures.t
   if [ -n "$official_picture_changed" ]; then systemctl restart "$unit"; fi
 done
 
+# --- Japan ranking import (japan ranking stats plan 4) ------------------------------------------
+# Written and reloaded, never enabled here: a person enables the timer once the first fill is checked
+# (sudo systemctl enable --now mollu-import-ranking.timer). In /usr/local/lib/systemd/system/ so that
+# a mask (a stop request or a block) stays. A timer a person enabled is left on; a changed schedule
+# takes effect from its next start.
+ranking_changed=""
+for unit in mollu-import-ranking.service mollu-import-ranking.timer mollu-import-ranking-hand.service; do
+  ranking_changed+="$(write_if_changed "/usr/local/lib/systemd/system/$unit" 644 root:root < "$HERE/$unit")"
+done
+# The hand unit's options; empty until a person writes them (RANKING_ARGS=--season=YYYYMMDD).
+if [ ! -f /etc/mollu/ranking-hand.env ]; then
+  printf 'RANKING_ARGS=\n' | write_if_changed /etc/mollu/ranking-hand.env 640 root:mollu > /dev/null
+fi
+if [ -n "$ranking_changed" ]; then systemctl daemon-reload; fi
+# A changed schedule reaches a timer a person turned on. Not when it or its service is masked (masked
+# without --now, it can still be active): systemd refuses the restart and set -e would end the deploy
+# after the new JAR is live.
+if [ -n "$ranking_changed" ] && systemctl is-active --quiet mollu-import-ranking.timer; then
+  # masked-runtime too (systemctl mask --runtime).
+  if [[ "$(systemctl is-enabled mollu-import-ranking.timer 2> /dev/null || true)" == masked* ]] ||
+    [[ "$(systemctl is-enabled mollu-import-ranking.service 2> /dev/null || true)" == masked* ]]; then
+    log "mollu-import-ranking.timer or its service is masked; leaving it so"
+  else
+    systemctl restart mollu-import-ranking.timer
+  fi
+fi
+
 # A first copy right away rather than at the timer's next run. Not waited for: a failure prints an
 # ERROR line to the mirror's log, and the timer tries again.
 if [ "$ASSETS_SERVED_BY" = server ]; then
@@ -646,8 +673,9 @@ as_agent() {
     setpriv --reuid="$cw_uid" --regid="$cw_gid" --clear-groups -- "$@"
   fi
 }
-for dir in /var/log/mollu /var/log/mollu-copy /var/log/mollu-fetch; do
-  # mollu-copy appears with the first picture copy or card picture run, mollu-fetch with the first fetch.
+for dir in /var/log/mollu /var/log/mollu-copy /var/log/mollu-fetch /var/log/mollu-ranking; do
+  # mollu-copy appears with the first picture copy or card picture run, mollu-fetch with the first fetch,
+  # mollu-ranking with the first ranking import.
   [ -d "$dir" ] || continue
   file="$(find "$dir" -maxdepth 1 -type f -name '*.log' -print -quit)"
   if ! as_agent test -x "$dir" || { [ -n "$file" ] && ! as_agent test -r "$file"; }; then

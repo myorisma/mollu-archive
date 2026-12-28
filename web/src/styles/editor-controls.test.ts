@@ -113,8 +113,8 @@ describe('the game button family as the primary (direction.md 5.2, 30)', () => {
   });
 });
 
-// direction.md 5.10a (2026-12-24): only the login popup takes the restyled head; every other dialog
-// keeps the 5.8 head with its short sky bar.
+// direction.md 5.10a (2026-12-28): the login popup has the 5.8 head every dialog has, with the logo
+// row above the title and the ×.
 describe('the login popup head', () => {
   it('leaves the shared .dialog-head and its sky bar as they were', () => {
     const head = onlyRule('.dialog-head');
@@ -123,11 +123,18 @@ describe('the login popup head', () => {
     expect(onlyRule('.dialog-head .dialog-title::before').get('background')).toBe('var(--sky)');
   });
 
-  it("writes no raw hex colour for the head, except the title plate's white", () => {
-    const hex = RULES.filter((rule) => rule.selector.includes('.login-popup .dialog-head'))
-      .flatMap((rule) => [...rule.declarations.values()])
-      .filter((value) => /#[0-9a-f]{3,8}\b/i.test(value) && value.toLowerCase() !== '#ffffff');
-    expect(hex).toEqual([]);
+  it('only adds the logo row to the login popup: no band, plate or rule of its own', () => {
+    const own = RULES.filter((rule) =>
+      /\.login-popup .*\.(dialog-head|dialog-title|dialog-close|login-body)(?![\w-])/.test(
+        rule.selector,
+      ),
+    );
+    expect(own.map((rule) => [rule.selector, [...rule.declarations.keys()]])).toEqual([
+      [
+        '.login-popup .dialog-head',
+        ['display', 'grid-template-columns', 'row-gap', 'padding-block-start'],
+      ],
+    ]);
   });
 
   it('draws the re-consent notice as a --fog panel, with no sky line as its edge (rules §4)', () => {
