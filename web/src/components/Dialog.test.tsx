@@ -146,6 +146,27 @@ describe('Dialog on the backdrop', () => {
   });
 });
 
+describe('Dialog while its caller refuses to close', () => {
+  // A second Esc closes a native dialog without a cancel event: the window opens again, with the
+  // focus where it was (a busy yes keeps it, direction.md 5.10).
+  it('opens again after the native close, the focus kept', () => {
+    render(
+      <Dialog title="창" onClose={() => false}>
+        <button type="button">복제하는 중</button>
+        <button type="button">취소</button>
+      </Dialog>,
+    );
+    const dialog = document.querySelector('dialog') as HTMLDialogElement;
+    const busy = screen.getByRole('button', { name: '복제하는 중' });
+    busy.focus();
+    dialog.removeAttribute('open');
+    busy.blur();
+    fireEvent(dialog, new Event('close'));
+    expect(dialog.hasAttribute('open')).toBe(true);
+    expect(document.activeElement).toBe(busy);
+  });
+});
+
 /** A confirm whose yes removes something ([danger]) or commits. */
 function Confirm({ danger }: { danger?: boolean }) {
   const opener = useRef<HTMLButtonElement>(null);

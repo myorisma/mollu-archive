@@ -446,29 +446,12 @@
   }
 }
 
-/* "편집" and "팝업 창으로 보기": quiet utilities from the left, no plate until hovered. */
+/* Every plate of the row is the compact white ig-sub, 신고 a text action, one word size (direction.md
+   5.10c "Row plates", "One tone for the row"): the icon 6px before the word, 8px between items. */
 .read-utilities {
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
-.read-utilities :is(.tool-button, .popup-button) {
-  min-height: 2.75rem;
-  padding: 0 0.625rem;
-  border: 1px solid transparent;
-  border-radius: var(--radius-s);
-  background: none;
-  color: var(--ink);
-  font-size: var(--size-xs);
-  text-decoration: none;
-}
-
-.read-utilities :is(.tool-button, .popup-button):hover {
-  border-color: var(--line);
-  background: var(--fog);
-}
-
-/* 공유 설정 and 복제해서 쓰기 on the compact white plate, 신고 a text action, one word size (direction.md
-   5.10c "Row plates"): the icon 6px before the word, 8px between the two plates. */
 .read-utilities :is(.ig-sub.is-compact, .text-action) {
   gap: 6px;
   font-size: var(--size-xs);
@@ -478,30 +461,26 @@
 .read-utilities .ig-sub.is-compact {
   min-width: 0;
   padding: 0 0.875rem;
-}
-
-.read-utilities .ig-sub + .ig-sub {
-  margin-left: var(--space-1);
-}
-
-.read-utilities .popup-button::before {
-  content: none;
-}
-
-.read-utilities .popup-button:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  text-decoration: none;
 }
 
 .read-utilities .popup-icon {
-  width: 1.125rem;
-  height: 1.125rem;
+  width: 14px;
+  height: 14px;
+}
+
+/* The front window takes the plate's light colour, so it still hides the back one (forced colours
+   keep Canvas, editor-controls.css). */
+@media not (forced-colors: active) {
+  .ig-sub .popup-icon-front {
+    fill: var(--sub-plate);
+  }
 }
 
 /* The author's row stays on one line: below 32rem the popup goes (a phone only opens a new tab),
    below 22.5rem the plates' icons too (5.10c "Row plates"). */
 @media (width < 32rem) {
-  .read-utilities .popup-button {
+  .read-utilities .read-popup {
     display: none;
   }
 }
