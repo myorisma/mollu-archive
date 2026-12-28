@@ -280,7 +280,10 @@ test('the "+" with the focus is above a chosen neighbour\'s open plate', async (
   context,
 }) => {
   await open(page, context, 1440);
-  await page.locator('[data-focus="block-d"]').click();
+  const d = page.locator('[data-focus="block-d"]');
+  await d.click();
+  // WebKit on Linux does not focus a button on a mouse click; focus it for the Tab walk.
+  await d.focus();
   await page.mouse.move(1, 1);
   expect(await isOpen(item(page, 'd'))).toBe(true);
   await page.keyboard.press('Shift+Tab');
