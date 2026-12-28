@@ -695,6 +695,12 @@ class TacticValidatorTest {
         val over = { limit: Int -> "a".repeat(limit + 1) }
         assertOnly(TacticReason.TOO_LONG, "/tactic/description", content(description = over(TacticLimits.DESCRIPTION)))
         assertOnly(TacticReason.TOO_LONG, "$party0/name", withParty(party(name = over(TacticLimits.PARTY_NAME))))
+        assertOnly(
+            TacticReason.TOO_LONG,
+            "$party0/clearTime",
+            withParty(party().copy(clearTime = over(TacticLimits.CLEAR_TIME))),
+        )
+        assertValid(withParty(party().copy(clearTime = "a".repeat(TacticLimits.CLEAR_TIME))))
         assertOnly(TacticReason.TOO_LONG, "$party0/steps/0/memo", withSteps(card("s1", memo = over(TacticLimits.MEMO))))
         assertOnly(TacticReason.TOO_LONG, "$party0/steps/0/label", withSteps(divider("s1", over(TacticLimits.LABEL))))
         assertOnly(
@@ -731,6 +737,7 @@ class TacticValidatorTest {
         assertOnly(TacticReason.INVALID_TEXT, "/tactic/title", content(title = "a\nb"))
         assertOnly(TacticReason.INVALID_TEXT, "/tactic/title", content(title = "a\tb"))
         assertOnly(TacticReason.INVALID_TEXT, "$party0/name", withParty(party(name = "a\u0007")))
+        assertOnly(TacticReason.INVALID_TEXT, "$party0/clearTime", withParty(party().copy(clearTime = "1:39\n.966")))
         assertValid(withSteps(card("s1", memo = "line\nnext\tcol")))
         assertValid(content(description = "line\nnext\tcol"))
         assertOnly(TacticReason.INVALID_TEXT, "$party0/steps/0/memo", withSteps(card("s1", memo = "bell\u0007")))

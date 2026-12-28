@@ -11,6 +11,8 @@ import java.math.BigDecimal
 //
 // - No Kotlin default values anywhere: a missing non-null item (an ID, a list, a boolean) is
 //   rejected and a missing nullable one reads as null, so OpenAPI's `required` matches the server.
+//   Exceptions: Block.Ex.secondTarget and Party.clearTime default to null, so the code that builds
+//   those types did not change when the fields were added.
 // - Every type carries @JsonInclude(NON_NULL): null items are left out inside the document (spec
 //   6.3 "비운 항목"), while the request and response envelopes still write their nulls. On a
 //   sealed interface the annotation reaches its subtypes.
@@ -36,6 +38,8 @@ data class Party(
     val startSkills: List<Int>,
     val startHp: StartHp?,
     val steps: List<Step>,
+    /** The time this party spent, free text (spec 6.3 "Clear time per party"); read only for now. */
+    val clearTime: String? = null,
 )
 
 @JsonInclude(JsonInclude.Include.NON_NULL)

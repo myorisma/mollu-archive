@@ -177,6 +177,8 @@ const party = object({
   startSkills: list(num),
   startHp: optional(object({ bars: optional(num), man: optional(num) })),
   steps: list(step),
+  /** Spec 6.3 "Clear time per party". */
+  clearTime: optional(text),
 });
 
 const content = object({
