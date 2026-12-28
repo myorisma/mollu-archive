@@ -29,6 +29,8 @@ export type PicturesApi = {
   picked: (stepId: string) => void;
   /** 다시 실행 of the 'undo' notice. */
   redo: () => void;
+  /** An upload on its way, until its ID is on the card or it failed: 저장 waits for it. */
+  track: (upload: Promise<void>) => void;
 };
 
 export const PicturesContext = createContext<PicturesApi | null>(null);
