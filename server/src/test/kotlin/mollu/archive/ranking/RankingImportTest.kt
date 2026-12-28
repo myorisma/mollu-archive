@@ -313,7 +313,7 @@ class RankingImportTest {
     fun `an unknown student refuses the raid`() {
         val (db, runs) = totalAssault("unknown", teams.replace("(106, 'five'", "(99999, 'five'"))
         val error =
-            assertFailsWith<RaidRefusedException> {
+            assertFailsWith<UnknownStudentsException> {
                 import.import(
                     raid(Content.TOTAL_ASSAULT, "S43", "2022-12-07"),
                     db,
@@ -321,6 +321,83 @@ class RankingImportTest {
                 )
             }
         assertEquals("unknown students [99999]", error.message)
+        assertEquals(listOf(99999), error.ids)
+    }
+
+    @Test
+    fun `one clear with more students than any real one leaves the teams out`() {
+        val crafted = "insert into students select 101, 'five', 90, 0, false, 1, false from range(601)"
+        val (db, runs) = totalAssault("crafted-clear", "$teams\n$crafted")
+        val seasonId = import.import(raid(Content.TOTAL_ASSAULT, "S43", "2022-12-07"), db, runs)
+        assertEquals(
+            "a clear in runs has more than 600 students",
+            dsl.fetchValue("select teams_left_out from ranking_raids where season_id = ?", seasonId),
+        )
+    }
+
+    @Test
+    fun `a runid twice in the team tables leaves the teams out and keeps the cut and the curve`() {
+        val (db, runs) = totalAssault("runid-twice", "$teams\ninsert into runs values (1, 7)", runs = 10_050)
+        val seasonId = import.import(raid(Content.TOTAL_ASSAULT, "S43", "2022-12-07"), db, runs)
+        assertEquals(
+            "runid-twice.db table runs has a runid twice",
+            dsl.fetchValue("select teams_left_out from ranking_raids where season_id = ?", seasonId),
+        )
+        assertEquals(40_000, dsl.fetchValue("select cut from ranking_raids where season_id = ?", seasonId))
+        assertEquals(0, dsl.fetchCount(dsl.selectFrom("ranking_compositions").where("season_id = ?", seasonId)))
+        assertEquals(2, dsl.fetchCount(dsl.selectFrom("ranking_difficulties").where("season_id = ?", seasonId)))
+    }
+
+    @Test
+    fun `a 대결전 whose every type has empty team tables is teams left out`() {
+        val (db, runs) =
+            grandAssault(
+                "no-type-teams",
+                "insert into combined_difficulty_stats values (['Insane', 'Torment'], 2, 0, 0, 0), " +
+                    "(['Insane', 'Insane'], 2, 0, 0, 0), (['Extreme', 'Insane'], 1, 0, 0, 0), (['Extreme', 'None'], 1, 0, 0, 0)",
+            )
+        duck(db.path) {
+            execute(
+                "delete from students_Special; delete from runs_Special; delete from students_Light; delete from runs_Light",
+            )
+        }
+        val seasonId = import.import(raid(Content.GRAND_ASSAULT, "S40", "2026-12-16", tops), db, runs)
+        assertEquals(
+            "no type has a run with teams",
+            dsl.fetchValue("select teams_left_out from ranking_raids where season_id = ?", seasonId),
+        )
+    }
+
+    @Test
+    fun `a NUL in the entry or a header longer than its column refuses the raid with a reason`() {
+        val (db, runs) = totalAssault("unstorable", teams)
+        val nul =
+            raid(Content.TOTAL_ASSAULT, "S43", "2022-12-07")
+                .copy(entry = json.readTree("""{"season": "S43", "x": "a\u0000b"}"""))
+        assertEquals(
+            "the manifest entry holds a NUL character",
+            assertFailsWith<RaidRefusedException> { import.import(nul, db, runs) }.message,
+        )
+        val longTag = db.copy(etag = "\"" + "e".repeat(300) + "\"")
+        assertEquals(
+            "an ETag is longer than 200",
+            assertFailsWith<RaidRefusedException> {
+                import.import(raid(Content.TOTAL_ASSAULT, "S43", "2022-12-07"), longTag, runs)
+            }.message,
+        )
+        val longDate = runs.copy(lastModified = "x".repeat(65))
+        assertEquals(
+            "a Last-Modified is longer than 64",
+            assertFailsWith<RaidRefusedException> {
+                import.import(raid(Content.TOTAL_ASSAULT, "S43", "2022-12-07"), db, longDate)
+            }.message,
+        )
+        assertEquals(
+            0,
+            dsl.fetchCount(
+                dsl.selectFrom("ranking_raids").where("season_id in (select id from seasons where source = $OURS)"),
+            ),
+        )
     }
 
     @Test
