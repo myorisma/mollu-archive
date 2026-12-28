@@ -12,6 +12,7 @@ import mollu.archive.tactic.document.Step
 import mollu.archive.tactic.document.TacticDocument
 import mollu.archive.tactic.document.TacticJson
 import org.hamcrest.Matchers.contains
+import org.jooq.JSONB
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -238,7 +239,7 @@ class CardPictureTacticApiTest : CardPictureDbTest() {
         val kept = insertPicture(tacticId, author)
         val waiting = insertPicture(tacticId, author)
         save(publicId, withPictures(dropped, kept), author).andExpect { status { isOk() } }
-        assertEquals(emptySet(), jobs())
+        assertEquals(setOf("$waiting.delete.job"), jobs())
 
         save(publicId, withPictures(null, kept), author).andExpect { status { isOk() } }
         val row = row(dropped)
@@ -247,13 +248,39 @@ class CardPictureTacticApiTest : CardPictureDbTest() {
         assertNotNull(row.removedAt)
         assertEquals(tacticId, row.tacticId)
         assertEquals("attached", row(kept).state)
-        // A pending upload the document never named waits for the cleanup.
-        assertEquals("pending", row(waiting).state)
-        assertEquals(setOf("$dropped.delete.job"), jobs())
+        // A pending upload the document never named and no draft names goes with the save.
+        assertEquals(listOf("removed", "orphan"), row(waiting).let { listOf(it.state, it.removedReason) })
+        assertEquals(setOf("$dropped.delete.job", "$waiting.delete.job"), jobs())
         // The local store deletes at once.
         assertFalse(stored(row.storageKey!!))
         assertFalse(stored(row.thumbKey!!))
         assertTrue(stored(row(kept).storageKey!!))
+    }
+
+    @Test
+    fun `a save frees the pending pictures it left out, so the next upload fits`() {
+        // Five uploads, each replaced before the save: only the last one is saved.
+        val ids =
+            (1..TacticLimits.PENDING_PICTURES_PER_TACTIC).map {
+                body(upload().andExpect { status { isCreated() } }.andReturn().response)["id"].asString()
+            }
+        upload().andExpect { problem(429, "pictureQuota") }
+        // A pending picture another stored draft names stays (the cleanup's rule: named anywhere in a draft).
+        val other = createTactic(author)
+        dsl
+            .update(TACTICS)
+            .set(TACTICS.DRAFT, JSONB.valueOf("""{"note":"${ids.first()}"}"""))
+            .where(TACTICS.PUBLIC_ID.eq(other))
+            .execute()
+
+        save(publicId, withPictures(ids.last()), author).andExpect { status { isOk() } }
+        assertEquals("attached", row(ids.last()).state)
+        assertEquals("pending", row(ids.first()).state)
+        for (replaced in ids.drop(1).dropLast(1)) {
+            val gone = row(replaced)
+            assertEquals(listOf("removed", "orphan"), listOf(gone.state, gone.removedReason), replaced)
+        }
+        upload().andExpect { status { isCreated() } }
     }
 
     @Test
