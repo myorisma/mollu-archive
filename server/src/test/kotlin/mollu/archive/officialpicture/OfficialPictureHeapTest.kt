@@ -1,6 +1,5 @@
 package mollu.archive.officialpicture
 
-import mollu.archive.account.AccountDbTest
 import mollu.archive.assets.EventMainPicture
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -23,15 +22,14 @@ import kotlin.test.assertEquals
  * The fetch step's pixel limit against its unit's heap (plan section 4; reviews of PR 615). Each case
  * runs the step's own path, the fetched bytes out of their buffer, the header check and the
  * conversion, in a JVM with the unit's flags (`-Xmx256m`, serial GC, as in
- * infra/server/mollu-fetch-official-pictures.service), beside a ballast as large as the live heap
- * of the application measured here (this Spring context, after a full collection; the unit's
- * non-web context is smaller). It must end there; the peak heap is printed.
+ * infra/server/mollu-fetch-official-pictures.service), beside a ballast of [APPLICATION_HEAP_MB], the
+ * application's own live heap rounded up. It must end there; the peak heap is printed.
  *
  * The cases: just over 1600 wide (the most rows to scale), at most 1600 wide (no scaling: a whole
  * copy of the pixels), each in 8 and in 16 bits a channel with transparency (8 bytes a pixel when
  * decoded), and a file near the 16 MB limit.
  */
-class OfficialPictureHeapTest : AccountDbTest() {
+class OfficialPictureHeapTest {
     /** A picture that compresses well; 16 bits a channel with a transparency of its own when [deep]. */
     private fun picture(
         width: Int,
@@ -85,15 +83,6 @@ class OfficialPictureHeapTest : AccountDbTest() {
         return image
     }
 
-    /** The live heap of this JVM with the application loaded, in MB, after a full collection. */
-    private fun applicationHeap(): Long {
-        repeat(3) {
-            System.gc()
-            Thread.sleep(200)
-        }
-        return ManagementFactory.getMemoryMXBean().heapMemoryUsage.used / MB
-    }
-
     /** This JVM's class path as a `java` argument file, forward slashes so the file needs no escapes. */
     private fun classPathFile(to: Path): Path {
         val path = System.getProperty("java.class.path").replace('\\', '/')
@@ -130,8 +119,7 @@ class OfficialPictureHeapTest : AccountDbTest() {
     fun `a picture at the 6 million pixel limit converts inside the unit's 256 MB heap beside the application`(
         @TempDir dir: Path,
     ) {
-        val ballast = applicationHeap()
-        println("official picture heap: application live heap $ballast MB")
+        val ballast = APPLICATION_HEAP_MB
         val cases =
             listOf(
                 "1601x3747 8-bit" to { picture(1601, 3747, deep = false) },
@@ -155,7 +143,13 @@ class OfficialPictureHeapTest : AccountDbTest() {
     }
 
     private companion object {
-        const val MB = 1024L * 1024
+        /**
+         * The application's live heap after a full collection, measured once in a test JVM that had
+         * loaded only the Spring context with the database (67 to 69 MB; the unit's context has no web
+         * server and is smaller), rounded up. Measured here it would count every context the whole
+         * test run caches.
+         */
+        const val APPLICATION_HEAP_MB = 80L
     }
 }
 
