@@ -184,6 +184,28 @@ describe('the picture slot', () => {
     expect(s1).toMatchObject({ id: 's1', picture: { id: 'p_new' } });
   });
 
+  it('waits for an upload still running when 저장 is pressed, and saves its ID', async () => {
+    const held = heldAnswer();
+    const server = editServer({ [UPLOAD]: held.answer, [PUT]: savedAnswer }, tacticWith({}, []));
+    await openEditor();
+    fireEvent.change(screen.getByRole('textbox', { name: '택틱 제목' }), {
+      target: { value: '고친 제목' },
+    });
+    openCard('코스트 6.5');
+    await choose('s1');
+
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await act(() => settle());
+    expect(server.requests()).not.toContain(PUT);
+    await act(async () => {
+      held.release(uploaded('p_new'));
+      await settle();
+    });
+    expect(server.requests().filter((each) => each === PUT)).toHaveLength(1);
+    const [s1] = lastSaved(server);
+    expect(s1).toMatchObject({ id: 's1', picture: { id: 'p_new' } });
+  });
+
   it('takes a picture pasted with Ctrl+V on the chosen card', async () => {
     const server = editServer({ [UPLOAD]: () => uploaded('p_pasted') }, tacticWith({}, []));
     await openEditor();
