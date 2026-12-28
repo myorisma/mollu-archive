@@ -1579,6 +1579,37 @@ describe('공식 그림 받기', () => {
     await waitFor(() => expect(draftOf(box).coupons[0].pictureKey).toBe(KEY), { timeout: 5000 });
   });
 
+  it('takes a list answer slower than the polling', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let posted = false;
+      serve({
+        'GET /api/v1/admin/official-pictures': async () => {
+          if (!posted) return Response.json({ requests: [], hostStops: [] });
+          // Every answer takes 4 seconds, longer than the 3 between polls.
+          await new Promise((done) => setTimeout(done, 4000));
+          return Response.json({
+            requests: [request({ state: 'done', storageKey: KEY })],
+            hostStops: [],
+          });
+        },
+        'POST /api/v1/admin/official-pictures': () => {
+          posted = true;
+          return Response.json(request(), { status: 201 });
+        },
+      });
+      render(<App />);
+      await screen.findByRole('heading', { level: 1, name: '확정 일정' });
+      const box = couponBox();
+      askCoupon(box, { sourceUrl: PAGE, coupons: [{ code: 'A' }] });
+      await within(box).findByText('기다리는 중');
+      for (let i = 0; i < 6; i++) await vi.advanceTimersByTimeAsync(2000);
+      await waitFor(() => expect(draftOf(box).coupons[0].pictureKey).toBe(KEY));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('puts the key into a draft pasted after the request, of the notice the picture is on', async () => {
     let list: OfficialPictureRequest[] = [];
     serve({
@@ -1632,7 +1663,7 @@ describe('공식 그림 받기', () => {
     list = [request({ id: 2 }), request({ id: 1, state: 'done', storageKey: KEY })];
     await waitFor(() => expect(draftOf(box).coupons[0].pictureKey).toBe(KEY), { timeout: 5000 });
     list = [request({ id: 2, state: 'done', storageKey: second }), list[1]];
-    await within(box).findByText(new RegExp(`넣지 않았습니다.*${second}`), undefined, {
+    await within(box).findByText(new RegExp(`넣지 않았어요.*${second}`), undefined, {
       timeout: 5000,
     });
   }, 15000);

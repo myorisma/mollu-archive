@@ -77,15 +77,42 @@ test('the admin asks for a chapter picture and clears a refused host', async ({ 
   expect(stops.rows).toEqual([]);
 });
 
-test('the box does not scroll sideways on a phone', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 900 });
+test('neither box scrolls sideways on a phone, with a long key wrapped', async ({ page }) => {
+  // A done row in each box: its key wraps, and the copy button beside it must stay inside the box.
+  const target = 'kr-p1-e2e-a-chapter-name-long-enough-to-wrap-on-a-phone';
+  await withDatabase((db) =>
+    db.query(
+      `insert into ${table('official_picture_requests')}
+         (kind, target, picture_url, picture_host, page_url, state, sha256, storage_key, created_at, finished_at)
+       values ('main_chapter', $1, $2, $3, $4, 'done', $5, $6, now(), now()),
+              ('coupon', null, $2, $3, $4, 'done', $5, $7, now(), now())`,
+      [
+        target,
+        PICTURE,
+        HOST,
+        PAGE,
+        'a'.repeat(64),
+        `stories/main-chapter/${target}-0123456789ab.webp`,
+        'coupons/picture/0123456789ab0123456789ab.webp',
+      ],
+    ),
+  );
   await signUp(page, E2E_ADMIN_SUBJECT, '시험운영');
-  await page.goto('/admin/schedule');
-  const box = page.getByRole('region', { name: '일정 공식 그림' }).locator('.official-picture-box');
-  await expect(box.getByRole('heading', { name: '공식 그림 받기' })).toBeVisible();
-  const { scroll, client } = await box.evaluate((el) => ({
-    scroll: el.scrollWidth,
-    client: el.clientWidth,
-  }));
-  expect(scroll).toBeLessThanOrEqual(client);
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/admin/schedule');
+    const schedule = page.getByRole('region', { name: '일정 공식 그림' });
+    const coupon = page.locator('section').filter({
+      has: page.getByRole('heading', { level: 2, name: '쿠폰' }),
+    });
+    for (const section of [schedule, coupon]) {
+      const box = section.locator('.official-picture-box');
+      await expect(box.getByRole('button', { name: '그림 키 복사' })).toBeVisible();
+      const { scroll, client } = await box.evaluate((el) => ({
+        scroll: el.scrollWidth,
+        client: el.clientWidth,
+      }));
+      expect(scroll, `at ${width}`).toBeLessThanOrEqual(client);
+    }
+  }
 });

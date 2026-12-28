@@ -115,16 +115,19 @@ export function OfficialPictureBox({
   const [listError, setListError] = useState<string | null>(null);
   const mine = useRef(new Set<number>());
   const reported = useRef(new Set<number>());
-  // Each list change (a GET started, a request saved) gets the next number; an older GET's answer is dropped.
-  const latest = useRef(0);
+  // Each list change (a GET started, a request saved) gets the next number. A GET's answer is dropped
+  // only when a newer change is already applied, so answers slower than the polling still land.
+  const counter = useRef(0);
+  const applied = useRef(0);
   const clearLook = useGameButton('sub', { small: true });
   const copyText = useCopyText();
 
   const reload = useCallback(async () => {
-    const asked = ++latest.current;
+    const asked = ++counter.current;
     try {
       const answer = await fetchOfficialPictures();
-      if (asked !== latest.current) return;
+      if (asked < applied.current) return;
+      applied.current = asked;
       setList(answer);
       setListError(null);
     } catch (error) {
@@ -177,7 +180,7 @@ export function OfficialPictureBox({
       mine.current.add(saved.id);
       onRequested?.(saved);
       // In the list at once: a failed or late GET then cannot hide it, and it keeps the polling on.
-      latest.current++;
+      applied.current = ++counter.current;
       setList((old) => ({
         requests: [saved, ...(old?.requests ?? []).filter((r) => r.id !== saved.id)],
         hostStops: old?.hostStops ?? [],

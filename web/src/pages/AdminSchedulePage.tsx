@@ -994,21 +994,21 @@ function CouponSection() {
       if (!key) return;
       const now = draftSource(text);
       if (now === undefined) {
-        setDone(`받은 그림 키를 넣을 초안이 없습니다. 직접 넣어 주세요: ${key}`);
+        setDone(`받은 그림 키를 넣을 초안이 없어요. 직접 넣어 주세요: ${key}`);
         return;
       }
       // Asked with no draft yet: the draft of the notice the picture is on.
       if (now !== (askedFor.current.get(request.id) ?? request.pageUrl)) {
-        setDone(`다른 공지의 초안이라 받은 그림 키를 넣지 않았습니다. 직접 넣어 주세요: ${key}`);
+        setDone(`다른 공지의 초안이라 받은 그림 키를 넣지 않았어요. 직접 넣어 주세요: ${key}`);
         return;
       }
       const next = withCouponPicture(text, key, request.pageUrl);
-      if (next === null) setDone(`받은 그림 키를 초안에 넣지 못했습니다. 직접 넣어 주세요: ${key}`);
+      if (next === null) setDone(`받은 그림 키를 초안에 넣지 못했어요. 직접 넣어 주세요: ${key}`);
       else if (next !== text) {
         setText(next);
-        setDone('받은 그림 키를 그림이 없는 쿠폰에 넣었습니다. 미리보기를 다시 눌러 주세요.');
+        setDone('받은 그림 키를 그림이 없는 쿠폰에 넣었어요. 미리보기를 다시 눌러 주세요.');
       } else {
-        setDone(`그림이 없는 쿠폰이 없어 받은 그림 키를 넣지 않았습니다: ${key}`);
+        setDone(`그림이 없는 쿠폰이 없어 받은 그림 키를 넣지 않았어요: ${key}`);
       }
     },
     [text, setDone],

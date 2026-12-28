@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { codeMessage } from '../errorMessages';
 import { HOST_REFUSED, OFFICIAL_PICTURE_REASONS } from './OfficialPictureBox';
 
 // The box speaks in one style, 해요체, as the approved host-stop sentence does.
@@ -37,6 +38,14 @@ describe('official picture box wording', () => {
       server.filter((reason) => !states.has(reason) && !(reason in OFFICIAL_PICTURE_REASONS)),
     ).toEqual([]);
     expect(OFFICIAL_PICTURE_REASONS.interrupted).toMatch(/다시 요청/);
+  });
+
+  it('says the coupon draft lines and the refused request in 해요체 too', () => {
+    const page = readFileSync(join(import.meta.dirname, 'AdminSchedulePage.tsx'), 'utf8');
+    const lines = page.split('\n').filter((line) => line.includes('그림 키'));
+    expect(lines.length).toBeGreaterThan(4);
+    expect(lines.filter((line) => /니다/.test(line))).toEqual([]);
+    expect(codeMessage('officialPictureRejected')).not.toMatch(/니다/);
   });
 
   it('keeps the approved host-stop sentence and has no 습니다 left in the box', () => {

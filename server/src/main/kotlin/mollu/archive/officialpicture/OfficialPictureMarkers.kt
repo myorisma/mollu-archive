@@ -13,6 +13,8 @@ import java.nio.file.Path
  * timer with nothing to do costs a `test`, not a JVM. A run clears its marker only at its end and sets
  * it again from the rows, so a run that is killed leaves it in place and the next timer tries again;
  * only a kill in the moment between that clear and set loses it, until the next request sets it.
+ * A request sets [FETCH_PENDING] inside its transaction; if the commit then rolls back the marker stays,
+ * which costs one fetch run that finds nothing. Clearing it on rollback could erase another request's.
  * [WAKE] is the web app's alone, empty: the fetch unit's path unit watches it. No folder (development and
  * tests by default): nothing is written.
  */
