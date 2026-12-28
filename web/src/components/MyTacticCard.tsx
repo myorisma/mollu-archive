@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { Link } from 'react-router';
 import type { MyTacticItem } from '../api';
 import { TacticNames } from '../tactic/names';
 import { shownScore } from '../tactic/score';
@@ -45,9 +46,9 @@ export type TacticCardItem = Pick<
  * The like mark, the heart and the count, ends line 3 after its own rule, at every width (5.9 "Like
  * mark place", option A). The heart is in color only on a tactic the viewer liked, gray otherwise
  * (5.9 "Liked and not liked"). The mark is text inside the link, not a button: liking stays on the
- * read screen.
+ * read screen. The link hands on [state], the tactic list's entry (fromList).
  */
-export function MyTacticCard({ item }: { item: TacticCardItem }) {
+export function MyTacticCard({ item, state }: { item: TacticCardItem; state?: unknown }) {
   const title = shownTitle(item.title);
   const untitled = item.title.trim() === '';
   const address = `/tactics/${encodeURIComponent(item.publicId)}`;
@@ -56,7 +57,7 @@ export function MyTacticCard({ item }: { item: TacticCardItem }) {
 
   return (
     <li className="mine-item">
-      <a className="mine-link" href={address}>
+      <Link className="mine-link" to={address} state={state}>
         <BandArt boss={item.boss} terrain={item.terrain} />
         <div className="ig-text">
           <p className="ig-top">
@@ -111,7 +112,7 @@ export function MyTacticCard({ item }: { item: TacticCardItem }) {
         <div className="ig-party">
           <PartyPreview preview={item.preview} names={names} />
         </div>
-      </a>
+      </Link>
       {/* The admin's reason for its author, under the card and outside its link (59.3). */}
       {item.hidden && item.hiddenReason && (
         <p className="mine-hidden-reason">숨긴 이유: {item.hiddenReason}</p>

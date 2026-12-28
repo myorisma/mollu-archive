@@ -17,6 +17,7 @@ import {
 } from '../../tactic/listFilter';
 import { TacticNames } from '../../tactic/names';
 import { useArrivalFocus } from '../../useArrivalFocus';
+import { useScrollPlace } from '../../useScrollPlace';
 import { MyTacticCard, type TacticCardItem } from '../MyTacticCard';
 import { Pager } from '../Pager';
 import {
@@ -72,6 +73,7 @@ export function FilteredTactics({
   plainEmpty,
   reloadOnShow = false,
   focusHeading = false,
+  cardState,
 }: {
   screen: ListScreen;
   /** The h1's words, also the document title's. */
@@ -91,6 +93,8 @@ export function FilteredTactics({
   reloadOnShow?: boolean;
   /** Takes the focus to the h1 on the first draw: My tactics after a delete (direction.md 65.4). */
   focusHeading?: boolean;
+  /** The entry state each card's link hands on: the tactic list's (fromList). */
+  cardState?: unknown;
 }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -279,6 +283,8 @@ export function FilteredTactics({
     change({ ...draft, sort }, move ? 'sort' : undefined);
   // From the change to the drawn answer (direction.md 39.2); the first load has its own words.
   const pending = current === null && answer !== null;
+  // Back, or a read screen's "‹ 택틱 목록", comes back to the list's scroll place (5.10c).
+  useScrollPlace(list !== null);
 
   return (
     <div className="list-page" data-pending={pending || undefined}>
@@ -417,7 +423,7 @@ export function FilteredTactics({
               aria-busy={pending || undefined}
             >
               {list.items.map((item) => (
-                <MyTacticCard key={item.publicId} item={item} />
+                <MyTacticCard key={item.publicId} item={item} state={cardState} />
               ))}
             </ul>
             {list.totalPages > 1 && (

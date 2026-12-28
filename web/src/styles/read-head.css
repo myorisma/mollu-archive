@@ -350,10 +350,10 @@
   .read {
     display: grid;
     grid-template-columns: 40rem minmax(0, 1fr);
-    /* At most six pieces on the left (two notices, the head, the tabs, 편성, the delete). The
-       cards span them and a closing 1fr row, which takes their extra height, so the left rows
-       do not stretch. */
-    grid-template-rows: repeat(6, auto) 1fr;
+    /* At most seven pieces on the left (the back link, two notices, the head, the tabs, 편성, the
+       delete). The cards span them and a closing 1fr row, which takes their extra height, so the
+       left rows do not stretch. */
+    grid-template-rows: repeat(7, auto) 1fr;
     column-gap: var(--space-6);
     align-items: start;
   }

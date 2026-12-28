@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation } from 'react-router';
 import { ApiError, fetchTactic, type TacticResponse, type Visibility } from '../api';
+import { BackLink } from '../components/BackLink';
 import { SuspensionNotice } from '../components/SuspensionNotice';
 import { ReadPicturesContext } from '../components/tactic/CardPicture';
 import { PictureRemovalNotice } from '../components/tactic/PictureRemovalNotice';
@@ -8,7 +10,9 @@ import { TacticDelete } from '../components/tactic/TacticDelete';
 import { shownTitle, TacticHead } from '../components/tactic/TacticHead';
 import { type PressedCards, pressCard, TacticView } from '../components/tactic/TacticView';
 import { errorMessage } from '../errorMessages';
+import { listEntry } from '../tactic/listFilter';
 import { TacticNames } from '../tactic/names';
+import { useArrivalFocusOnData } from '../useArrivalFocus';
 
 const SITE = '몰루 아카이브';
 
@@ -34,6 +38,8 @@ export function TacticPage({ publicId, popup = false }: { publicId: string; popu
   // After a reload by the button, the focus goes to the new heading, not to the body that the
   // button leaves when it goes.
   const focusHeading = useRef(false);
+  // Reached by a link inside the app (a list card), the focus goes to the h1 once it is drawn.
+  useArrivalFocusOnData(heading, !popup && state.status !== 'loading');
 
   // [attempt] is in the list to load again: "다시 불러오기" counts it up.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
@@ -68,6 +74,7 @@ export function TacticPage({ publicId, popup = false }: { publicId: string; popu
       return (
         <>
           <title>{`택틱을 불러오는 중 · ${SITE}`}</title>
+          {!popup && <ListLink />}
           <p role="status">불러오는 중입니다.</p>
         </>
       );
@@ -91,6 +98,7 @@ export function TacticPage({ publicId, popup = false }: { publicId: string; popu
       return (
         <>
           <title>{`택틱을 불러오지 못했습니다 · ${SITE}`}</title>
+          {!popup && <ListLink />}
           <h1 ref={heading} tabIndex={-1}>
             택틱을 불러오지 못했습니다
           </h1>
@@ -151,6 +159,7 @@ function TacticRead({
   return (
     <div className="read">
       <title>{`${title} · ${SITE}`}</title>
+      {!popup && <ListLink />}
       {!popup && <SuspensionNotice />}
       {read.hidden && (
         <p role="note" className="read-notice">
@@ -201,6 +210,19 @@ function TacticRead({
       </ReadPicturesContext>
       {!popup && read.mine && <TacticDelete publicId={read.publicId} title={tactic.title} />}
     </div>
+  );
+}
+
+/**
+ * "‹ 택틱 목록" (direction.md 5.10c "Back link"): first in the column, opened from the list with that
+ * entry's conditions and scroll place. Not in the popup, and not on the not-found page, which has
+ * its own one link.
+ */
+function ListLink() {
+  return (
+    <BackLink path="/tactics" entry={listEntry(useLocation().state)}>
+      택틱 목록
+    </BackLink>
   );
 }
 
