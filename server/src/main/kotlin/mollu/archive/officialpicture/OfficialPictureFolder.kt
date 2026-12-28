@@ -10,6 +10,8 @@ import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.attribute.PosixFilePermission
+import java.time.Duration
+import java.time.Instant
 
 /**
  * The folder between the fetch step and the upload step (plan section 3): a trust boundary like the
@@ -70,6 +72,22 @@ class OfficialPictureFolder(
             return null
         }
         return buffer.array().copyOf(buffer.position()).takeIf { it.size <= maxBytes }
+    }
+
+    /** Removes the parts in `.tmp/` older than [age]: a run that died while writing left them. */
+    fun removeParts(age: Duration) {
+        if (!Files.isDirectory(tmp, LinkOption.NOFOLLOW_LINKS)) return
+        val before = Instant.now().minus(age)
+        Files.list(tmp).use { parts ->
+            for (part in parts.toList()) {
+                val attributes = Files.readAttributes(part, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+                if (attributes.isRegularFile &&
+                    attributes.lastModifiedTime().toInstant() < before
+                ) {
+                    Files.deleteIfExists(part)
+                }
+            }
+        }
     }
 
     fun remove(id: Long) {

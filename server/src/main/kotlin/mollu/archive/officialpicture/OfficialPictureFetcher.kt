@@ -172,13 +172,22 @@ class OfficialPictureFetcher(
         }
         val type = headers["content-type"]?.substringBefore(';')?.trim()?.lowercase()
         if (type != "image/png" && type != "image/jpeg") return FetchOutcome.Failed(OfficialPictureReason.WRONG_TYPE)
-        val length = headers["content-length"]?.toLongOrNull()
+        val length =
+            headers["content-length"]?.let {
+                it.toLongOrNull()
+                    ?: return FetchOutcome.Failed(OfficialPictureReason.BAD_ANSWER)
+            }
+        if (length != null && length < 0) return FetchOutcome.Failed(OfficialPictureReason.BAD_ANSWER)
         if (length != null && length > maxBytes) return FetchOutcome.Failed(OfficialPictureReason.TOO_LARGE)
         val chunked = headers["transfer-encoding"]?.lowercase() == "chunked"
         val body = ByteArrayOutputStream()
         val complete =
             if (chunked) {
-                input.chunks(body, maxBytes)
+                try {
+                    input.chunks(body, maxBytes)
+                } catch (_: NegativeChunk) {
+                    return FetchOutcome.Failed(OfficialPictureReason.BAD_ANSWER)
+                }
             } else {
                 input.copy(body, length ?: (maxBytes + 1), maxBytes)
             }
@@ -186,6 +195,9 @@ class OfficialPictureFetcher(
         if (!complete) return FetchOutcome.Failed(OfficialPictureReason.CONNECTION_FAILED)
         return FetchOutcome.Fetched(body.toByteArray(), type)
     }
+
+    /** A chunk that states a negative size. */
+    private class NegativeChunk : RuntimeException()
 
     /** The socket's input, each read bounded by the read timeout and what is left of the whole request. */
     private class DeadlineInput(
@@ -243,6 +255,7 @@ class OfficialPictureFetcher(
         ): Boolean {
             while (out.size() <= max) {
                 val size = line()?.substringBefore(';')?.trim()?.toLongOrNull(HEX) ?: return false
+                if (size < 0) throw NegativeChunk()
                 if (size == 0L) return true
                 if (!copy(out, size, max) || out.size() > max) return out.size() > max
                 if (line() != "") return false
