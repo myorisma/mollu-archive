@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
 import { listItem, listPage } from '../src/testing/listFixtures';
+import { detailStudent } from '../src/testing/studentDetail';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
 import { createTactic, openEditor } from './editor';
 import { READ_EXAMPLE_ID, readPath } from './tactics';
@@ -59,6 +60,70 @@ test('「‹ 택틱 목록」 opens the list it came from, with its conditions a
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(place);
 });
 
+// Review 2026-12-28 (F3): an open fold above the cards came back closed, so the kept scroll place
+// was too far down. Each entry keeps its folds with its scroll place.
+for (const [width, way] of [
+  [390, 'link'],
+  [390, 'back'],
+  [1440, 'link'],
+] as const) {
+  test(`back to the list with its fold open at ${width}, by ${way}`, async ({ page }) => {
+    await serveList(page);
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto('/tactics?sort=likes');
+    let fold: ReturnType<Page['locator']>;
+    if (width === 390) {
+      // 조건 선택 open, a condition picked inside it.
+      fold = page.locator('details.filter-fold');
+      await page.locator('summary.fold-summary').click();
+      await page.getByRole('combobox', { name: '난이도' }).click();
+      await page.getByRole('option', { name: /^HARDCORE/ }).click();
+      await expect(page).toHaveURL('/tactics?difficulty=hardcore&sort=likes');
+      await expect(fold).toHaveAttribute('open', '');
+    } else {
+      // 상세 조건 open with no detailed condition set.
+      fold = page.getByRole('button', { name: /^상세 조건/ });
+      await fold.click();
+      await expect(fold).toHaveAttribute('aria-expanded', 'true');
+    }
+    const card = main(page).getByRole('link', { name: /열째 택틱/ });
+    await card.scrollIntoViewIfNeeded();
+    const place = await page.evaluate(() => window.scrollY);
+    expect(place).toBeGreaterThan(0);
+    await card.click();
+    await expect(page).toHaveURL(readPath(READ_EXAMPLE_ID));
+    if (way === 'link') await back(page).click();
+    else await page.goBack();
+    if (width === 390) await expect(fold).toHaveAttribute('open', '');
+    else await expect(fold).toHaveAttribute('aria-expanded', 'true');
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(place);
+  });
+}
+
+// Page 2 with a condition comes back the same; 내 택틱's cards hand the read screen no entry.
+test('「‹ 택틱 목록」 keeps page 2 and its condition', async ({ page }) => {
+  const items = Array.from({ length: 10 }, (_, at) =>
+    listItem({
+      publicId: at === 0 ? READ_EXAMPLE_ID : `made-up-${at}`,
+      title: `둘째 쪽 ${at + 1}`,
+    }),
+  );
+  await page.route(/\/api\/v1\/tactics\?/, (route) =>
+    route.fulfill({ json: listPage(items, 2, 20) }),
+  );
+  await page.goto('/tactics?difficulty=hardcore&page=2');
+  await expect(main(page).getByRole('link', { name: /둘째 쪽 1\b/ })).toBeVisible();
+  const list = new URL(page.url());
+  expect(list.searchParams.get('page')).toBe('2');
+  expect(list.searchParams.get('difficulty')).toBe('hardcore');
+  await main(page)
+    .getByRole('link', { name: /둘째 쪽 1\b/ })
+    .click();
+  await expect(back(page)).toHaveAttribute('href', `/tactics${list.search}`);
+  await back(page).click();
+  await expect(page).toHaveURL(list.href);
+});
+
 test('「‹ 택틱 목록」 on a read screen opened by its address goes to the plain list', async ({
   page,
 }) => {
@@ -83,6 +148,30 @@ for (const theme of ['light', 'dark'] as const) {
     });
   }
 }
+
+// 5.10c, 68.17: "‹" and the words a gap apart, the link on one line at 320.
+test('「‹ 택틱 목록」 and 「‹ 학생부」 keep a gap after ‹ and one line at 320', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  const student = detailStudent(96_900, '스나오오카미 시로코(라이딩)', {
+    collectionUrl: null,
+    portraitUrl: null,
+    imageUrl: null,
+  });
+  await page.route(`**/api/v1/students/${student.id}`, (route) => route.fulfill({ json: student }));
+  for (const [path, name] of [
+    [readPath(READ_EXAMPLE_ID), '택틱 목록'],
+    [`/students/${student.id}`, '학생부'],
+  ] as const) {
+    await page.goto(path);
+    const link = main(page).getByRole('link', { name, exact: true });
+    await expect(link).toBeVisible();
+    expect(await link.evaluate((element) => getComputedStyle(element).columnGap), path).toBe('4px');
+    // One line: the 44px press box, no taller.
+    expect((await link.boundingBox())?.height, path).toBeLessThanOrEqual(44.5);
+  }
+});
 
 test.describe('the editor', () => {
   test.beforeEach(async () => {
@@ -121,6 +210,24 @@ test.describe('the editor', () => {
         }));
         expect(end.main, `main's end at ${width}`).toBe(end.window);
         await shot(page, `editor-end-${width}-${theme}`);
+      }
+    });
+
+    test(`ends the author's read screen with the word 삭제, ${theme} at 390 and 1440`, async ({
+      page,
+      context,
+    }) => {
+      if (theme === 'dark') await applyDarkTheme(page);
+      await signUp(page, MEMBER_SUBJECT, '작성자');
+      const id = await createTactic(context, page);
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(readPath(id));
+        const remove = main(page).getByRole('button', { name: '택틱 삭제' });
+        await expect(remove).toHaveText('삭제');
+        await remove.scrollIntoViewIfNeeded();
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        await shot(page, `read-end-${width}-${theme}`);
       }
     });
   }

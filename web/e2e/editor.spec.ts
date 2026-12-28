@@ -1045,8 +1045,8 @@ const leaveByScript = (page: Page, how: 'reload' | 'back') => () =>
 
 // Test 15: leaving with edits not saved. Which guard holds which way out (plan 4.7): a history
 // move inside one page load is the router's (`useBlocker`, the site's own window); a link of the
-// sidebar, the header or the footer, a reload, and back to another page load are the browser's
-// (`beforeunload`).
+// sidebar or the header (the editor has no footer), a reload, and back to another page load are
+// the browser's (`beforeunload`).
 test('the 보스 정보 screen saves the tactic under the typed name', async ({ page }) => {
   await signUp(page, MEMBER_SUBJECT, '작성자');
   await startWriting(page);

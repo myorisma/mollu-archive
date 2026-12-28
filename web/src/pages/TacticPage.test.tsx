@@ -394,6 +394,18 @@ describe('「‹ 택틱 목록」', () => {
     expect(back()?.getAttribute('href')).toBe('/tactics');
   });
 
+  it('stays the same link from loading to loaded, so a focus on it is kept', async () => {
+    const held = heldAnswer();
+    serve(held.answer);
+    openAt();
+    const link = back() as HTMLElement;
+    link.focus();
+    await act(async () => held.release(Response.json(tacticResponse())));
+    await screen.findByRole('heading', { level: 1, name: '시험 택틱' });
+    expect(back()).toBe(link);
+    expect(document.activeElement).toBe(link);
+  });
+
   it('is there on the error panel', async () => {
     serve(() => Promise.reject(new TypeError('Failed to fetch')));
     openAt();

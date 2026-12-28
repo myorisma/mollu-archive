@@ -507,5 +507,6 @@
 .back-link {
   align-self: flex-start;
   justify-self: start;
+  gap: var(--space-1);
   margin: 0 0 4px -12px;
 }
