@@ -23,7 +23,7 @@ create table ranking_raids (
   teams_left_out         varchar(300),           -- why the team tables of this raid are empty
   platinum_rank          int          not null,
   cut                    int,                    -- the score at platinum_rank; null with fewer runs
-  curve                  jsonb        not null,   -- [[rank, score], ...], about 450 points
+  curve                  jsonb        not null,   -- [[rank, score], ...]: within 200 points of every rank to 2x the platinum rank, 1,000 below; at most 20,000 points
   first_imported_at      timestamptz  not null,
   imported_at            timestamptz  not null,
   constraint ranking_raids_source_check check (source in ('plana', 'herdatasam', 'leerdix'))

@@ -467,6 +467,30 @@ class RankingImportTest {
     }
 
     @Test
+    fun `a 대결전 parquet with two score columns of one armour type refuses the raid`() {
+        val (db, runs) =
+            grandAssault(
+                "two-light",
+                "insert into combined_difficulty_stats values (['Insane', 'Torment'], 2, 0, 0, 0), " +
+                    "(['Insane', 'Insane'], 2, 0, 0, 0), (['Extreme', 'Insane'], 1, 0, 0, 0), (['Extreme', 'None'], 1, 0, 0, 0)",
+            )
+        val twice = dir.resolve("two-light-runs.parquet")
+        DriverManager.getConnection("jdbc:duckdb:").use { c ->
+            c.createStatement().use {
+                it.execute(
+                    "copy (select *, {'light_point': 1} extra from read_parquet('${sql(runs.path)}')) " +
+                        "to '${sql(twice)}' (format parquet)",
+                )
+            }
+        }
+        val error =
+            assertFailsWith<RaidRefusedException> {
+                import.import(raid(Content.GRAND_ASSAULT, "S40", "2026-12-16", tops), db, runs.copy(path = twice))
+            }
+        assertEquals("the parquet has two score columns of one armour type: [special, light, light]", error.message)
+    }
+
+    @Test
     fun `a 대결전 file naming a difficulty we do not know stores its rows without a difficulty`() {
         val (db, runs) =
             grandAssault(
@@ -539,6 +563,8 @@ class RankingImportTest {
         assertEquals(none, difficulties(null))
         assertEquals(none, difficulties("('Insane', 5, 1, 5, 0, 0), ('Extreme', 8, 5, 12, 0, 0)"))
         assertEquals(none, difficulties("('Insane', 4, 1, 4, 0, 0), ('Extreme', 7, 5, 11, 0, 0)"))
+        // One difficulty in two ranges would be two rows of one key.
+        assertEquals(none, difficulties("('Insane', 4, 1, 4, 0, 0), ('Insane', 8, 5, 12, 0, 0)"))
     }
 
     @Test

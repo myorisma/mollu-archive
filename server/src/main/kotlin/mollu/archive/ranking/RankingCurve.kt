@@ -1,44 +1,70 @@
 package mollu.archive.ranking
 
-import kotlin.math.roundToInt
-
 /**
- * The rank curve (japan ranking stats plan 7): every rank at the top, then fewer and fewer, and
- * always both sides of a jump and of the cut. Scores sit in groups with empty gaps, so evenly
- * spread points would draw slopes that are not there.
+ * The rank curve (japan ranking stats plan 7), thinned by a limit on the score error: the line
+ * between two stored points is never further from the real score of any rank between them than
+ * [NEAR_LIMIT] points down to twice the platinum rank and [FAR_LIMIT] below it. From each stored
+ * point the next is the furthest rank that keeps the limit. Ranks 1 to 100, the last rank and both
+ * sides of each border (the cut, each 총력전 difficulty border) are always kept.
  */
 object RankingCurve {
     private const val EVERY_RANK_TO = 100
+    private const val NEAR_LIMIT = 200
+    private const val FAR_LIMIT = 1_000
 
-    /** Past [EVERY_RANK_TO], each point is this many times the rank of the one before (about 450 points for 280,000 runs). */
-    private const val STEP = 1.025
-
-    /** A drop of more than this share of the higher score is a jump: both sides are kept. */
-    private const val JUMP = 0.05
+    /** A raid whose curve needs more points is refused; the limits are never loosened instead. */
+    const val MAX_POINTS = 20_000
 
     /**
-     * [scores]: index 0 is rank 1. [borders]: ranks to keep with the rank after them (the last rank
-     * of each 총력전 difficulty, the cut). Returns `[rank, score]` pairs by rank.
+     * [scores]: index 0 is rank 1. [borders]: ranks to keep with the rank after them. Returns
+     * `[rank, score]` pairs by rank.
      */
     fun points(
         scores: IntArray,
         borders: Collection<Int>,
+        platinumRank: Int,
     ): List<IntArray> {
         val n = scores.size
         if (n == 0) return emptyList()
-        val ranks = sortedSetOf<Int>()
-        (1..minOf(EVERY_RANK_TO, n)).forEach { ranks += it }
-        var at = EVERY_RANK_TO.toDouble()
-        while (at < n) {
-            at *= STEP
-            ranks += minOf(at.roundToInt(), n)
+        // Indexes from here on: index i is rank i + 1.
+        val kept = (0 until minOf(EVERY_RANK_TO, n)).toMutableList()
+        val stops = sortedSetOf(n - 1)
+        borders.forEach { stops += listOf(it - 1, it) }
+        var from = kept.last()
+        for (stop in stops.filter { it in from + 1 until n }) {
+            segment(scores, from, stop, 2 * platinumRank, kept)
+            from = stop
         }
-        ranks += n
-        for (i in 0 until n - 1) {
-            if (scores[i] - scores[i + 1] > JUMP * scores[i]) ranks += listOf(i + 1, i + 2)
+        return kept.map { intArrayOf(it + 1, scores[it]) }
+    }
+
+    /** Adds the points after index [from] up to index [to], [to] last. Below [nearTo] ranks the limit is [NEAR_LIMIT]. */
+    private fun segment(
+        scores: IntArray,
+        from: Int,
+        to: Int,
+        nearTo: Int,
+        kept: MutableList<Int>,
+    ) {
+        var i = from
+        while (i < to) {
+            // The slopes from i whose line passes within the limit of every rank checked so far.
+            var low = Double.NEGATIVE_INFINITY
+            var high = Double.POSITIVE_INFINITY
+            var best = i + 1
+            for (j in i + 1..to) {
+                val slope = (scores[j] - scores[i]).toDouble() / (j - i)
+                if (slope in low..high) best = j
+                val limit = if (j < nearTo) NEAR_LIMIT else FAR_LIMIT
+                low = maxOf(low, (scores[j] - limit - scores[i]).toDouble() / (j - i))
+                high = minOf(high, (scores[j] + limit - scores[i]).toDouble() / (j - i))
+                if (low > high) break
+            }
+            kept += best
+            // Checked as it grows, so a file that needs a point at every rank stops early.
+            if (kept.size > MAX_POINTS) throw RaidRefusedException("the curve needs more than $MAX_POINTS points")
+            i = best
         }
-        borders.filter { it in 1..n }.forEach { ranks += listOf(it, minOf(it + 1, n)) }
-        return ranks.map { intArrayOf(it, scores[it - 1]) }
     }
 
     /** The score at the platinum rank; none when the raid has fewer runs. */

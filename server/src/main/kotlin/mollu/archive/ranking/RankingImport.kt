@@ -170,6 +170,11 @@ class RankingImport(
             difficultyOf = { _, clear -> stats?.firstOrNull { clear.rank in it.rankFrom..it.rankTo }?.difficulty }
         } else {
             armors = files.armors()
+            if (armors.size != armors.toSet().size) {
+                throw RaidRefusedException(
+                    "the parquet has two score columns of one armour type: ${armors.map { it.code }}",
+                )
+            }
             if (armors.toSet() != raid.topDifficulties.keys) {
                 val manifest = raid.topDifficulties.keys.map { it.code }
                 throw RaidRefusedException("armour types ${armors.map { it.code }} are not the manifest's $manifest")
@@ -279,7 +284,7 @@ class RankingImport(
             teamsLeftOut = leftOutReason,
             platinumRank = platinum,
             cut = RankingCurve.cut(scores, platinum),
-            curve = RankingCurve.points(scores, borders),
+            curve = RankingCurve.points(scores, borders, platinum),
             difficulties = difficulties,
             buckets = kept,
         )
@@ -290,12 +295,14 @@ class RankingImport(
 
     /**
      * `difficulty_stats` must cover every run of the parquet once: ranges from 1 with no gap or
-     * overlap, each as many runs as ranks.
+     * overlap, each as many runs as ranks, and each difficulty once.
      */
     private fun coversEveryRun(
         stats: List<DifficultyStat>,
         scores: IntArray,
     ): Boolean {
+        // One row per difficulty: the table keeps one row per season and difficulty.
+        if (stats.map { it.difficulty }.toSet().size != stats.size) return false
         var next = 1
         for (stat in stats.sortedBy { it.rankFrom }) {
             if (stat.rankFrom != next || stat.rankTo < stat.rankFrom ||
