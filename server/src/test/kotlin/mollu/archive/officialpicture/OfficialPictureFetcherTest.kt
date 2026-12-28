@@ -178,7 +178,7 @@ class OfficialPictureFetcherTest {
     }
 
     @Test
-    fun `a negative length, or a chunk size that is negative or not hex, is a bad answer`() {
+    fun `a negative length, a chunk size that is empty, negative or not hex, or no CRLF is a bad answer`() {
         respond("HTTP/1.1 200 OK\nContent-Type: image/png\nContent-Length: -1\n\n", ByteArray(3))
         assertEquals(OfficialPictureReason.BAD_ANSWER, failed(fetcher().fetch(uri)).reason)
 
@@ -194,6 +194,20 @@ class OfficialPictureFetcherTest {
         respond(
             "HTTP/1.1 200 OK\nContent-Type: image/png\nTransfer-Encoding: chunked\n\n",
             "zz\r\nabc\r\n0\r\n\r\n".toByteArray(),
+        )
+        assertEquals(OfficialPictureReason.BAD_ANSWER, failed(fetcher().fetch(uri)).reason)
+
+        // An empty size line.
+        respond(
+            "HTTP/1.1 200 OK\nContent-Type: image/png\nTransfer-Encoding: chunked\n\n",
+            "\r\nabc\r\n0\r\n\r\n".toByteArray(),
+        )
+        assertEquals(OfficialPictureReason.BAD_ANSWER, failed(fetcher().fetch(uri)).reason)
+
+        // A chunk not ended by CRLF.
+        respond(
+            "HTTP/1.1 200 OK\nContent-Type: image/png\nTransfer-Encoding: chunked\n\n",
+            "3\r\nabcXY\r\n0\r\n\r\n".toByteArray(),
         )
         assertEquals(OfficialPictureReason.BAD_ANSWER, failed(fetcher().fetch(uri)).reason)
     }
