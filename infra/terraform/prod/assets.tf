@@ -47,8 +47,13 @@ locals {
     # Written only by the card picture worker and clean-card-pictures (both mollu-copy); the web unit
     # has no role at all (its IMDS block).
     "user/card-pictures/",
-    # Written by the official picture upload step (upload-official-pictures, mollu-copy) once the fetch
-    # step left a checked picture; a person may still upload here too (coupon-picture, by hand).
+  ]
+
+  # Prefixes the server may read, list and add to, but never delete from (iam.tf): the official picture
+  # upload step (upload-official-pictures, mollu-copy) puts a checked picture under a new key and never
+  # removes one. A person still uploads here too (coupon-picture, by hand), and those objects stay safe
+  # from the role.
+  asset_put_only_prefixes = [
     "coupons/picture/",
     "events/key-art/",
     "stories/main-chapter/",
