@@ -381,6 +381,32 @@ class CardPictureTacticApiTest : CardPictureDbTest() {
     }
 
     @Test
+    fun `a new picture on a card before the held ones is counted after them`() {
+        val step0 = "/tactic/document/parties/0/steps/0/picture/id"
+        // The tactic's limit: five held, a sixth on the first card.
+        val held = (1..TacticLimits.PICTURES_PER_TACTIC).map { insertPicture(tacticId, author, state = "attached") }
+        val added = insertPicture(tacticId, author)
+        assertEquals(listOf("pictureQuota" to step0), refused(withPictures(added, *held.toTypedArray())))
+
+        // The member's count: other tactics' pictures and two held fill it but one.
+        dsl.deleteFrom(CARD_PICTURES).execute()
+        val elsewhere = tacticId(createTactic(author))
+        repeat(
+            TacticLimits.PICTURES_PER_MEMBER - 2,
+        ) { insertPicture(elsewhere, author, state = "attached", files = false) }
+        val two = (1..2).map { insertPicture(tacticId, author, state = "attached") }
+        val third = insertPicture(tacticId, author)
+        assertEquals(listOf("pictureQuota" to step0), refused(withPictures(third, *two.toTypedArray())))
+
+        // The member's bytes: a held picture fills them, a new byte before it is over.
+        dsl.deleteFrom(CARD_PICTURES).execute()
+        insertPicture(elsewhere, author, state = "attached", bytes = TacticLimits.PICTURE_BYTES_PER_MEMBER - 1000)
+        val heavy = insertPicture(tacticId, author, state = "attached", bytes = 1000)
+        val light = insertPicture(tacticId, author, bytes = 1)
+        assertEquals(listOf("pictureQuota" to step0), refused(withPictures(light, heavy)))
+    }
+
+    @Test
     fun `a save over the member's attached count or bytes is refused`() {
         val elsewhere = tacticId(createTactic(author))
         insertPicture(elsewhere, author, state = "attached", bytes = TacticLimits.PICTURE_BYTES_PER_MEMBER - 1000)
