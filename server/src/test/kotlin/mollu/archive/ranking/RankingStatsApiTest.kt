@@ -143,7 +143,7 @@ class RankingStatsApiTest : AccountDbTest() {
     private fun difficulty(
         season: Long,
         armor: String?,
-        difficulty: String,
+        difficulty: String?,
         runs: Int,
         teamClears: Int,
         ranges: String,
@@ -160,7 +160,7 @@ class RankingStatsApiTest : AccountDbTest() {
     private fun composition(
         season: Long,
         armor: String?,
-        difficulty: String,
+        difficulty: String?,
         students: String,
         parties: String,
         clears: Int,
@@ -181,7 +181,7 @@ class RankingStatsApiTest : AccountDbTest() {
     private fun usage(
         season: Long,
         armor: String?,
-        difficulty: String,
+        difficulty: String?,
         student: Int,
         clears: Int,
         own: Int,
@@ -379,5 +379,54 @@ class RankingStatsApiTest : AccountDbTest() {
         assertEquals(1, rows[0]["teamClears"].intValue())
         assertEquals(0, read("/api/v1/ranking-stats/students/306")["seasons"].size())
         mockMvc.get("/api/v1/ranking-stats/students/99999").andExpect { problem(404, "studentNotFound") }
+    }
+
+    @Test
+    fun `pages hold 20 sets, equal clears going to the best rank first`() {
+        // 22 sets in pairs of equal clears, the worse rank of each pair written first.
+        val expected = mutableListOf<List<Int>>()
+        for (i in 0 until 22) {
+            val clears = 40 - i / 2
+            val best = 100 + i / 2 * 2 + (1 - i % 2)
+            composition(ta, null, "torment", "{${1000 + i}}", "[]", clears, best)
+            expected += listOf(clears, best)
+        }
+        expected.sortWith(compareByDescending<List<Int>> { it[0] }.thenBy { it[1] })
+        val pages = (1..2).map { read("/api/v1/ranking-stats/seasons/$ta/compositions?difficulty=torment&page=$it") }
+        assertEquals(listOf(20, 2), pages.map { it["items"].size() })
+        assertEquals(listOf(2, 2), pages.map { it["totalPages"].intValue() })
+        assertEquals(22, pages[0]["totalCount"].intValue())
+        assertEquals(
+            expected,
+            pages.flatMap { page ->
+                page["items"].values().map { listOf(it["clears"].intValue(), it["bestRank"].intValue()) }
+            },
+        )
+    }
+
+    @Test
+    fun `no difficulty is the bucket whose difficulty is not known`() {
+        difficulty(ta, null, null, 3, 1, "null, null, null, null")
+        composition(
+            ta,
+            null,
+            null,
+            "{301, 304}",
+            """[{"students": [301, 304], "assists": {}, "opening": null, "openingClears": 0}]""",
+            clears = 1,
+            best = 9,
+        )
+        usage(ta, null, null, 304, 1, 1, 0, """{"star5": 1}""", "{}")
+        val sets = read("/api/v1/ranking-stats/seasons/$ta/compositions")["items"]
+        assertEquals(listOf(9), sets.values().map { it["bestRank"].intValue() })
+        val usage = read("/api/v1/ranking-stats/seasons/$ta/students")
+        assertEquals(1, usage["clears"].intValue())
+        assertEquals(mapOf(304 to listOf(1, 1, 0)), counts(usage))
+        val filtered = read("/api/v1/ranking-stats/seasons/$ta/students?include=301")
+        assertEquals(mapOf(301 to listOf(1, 1, 0), 304 to listOf(1, 1, 0)), counts(filtered))
+        assertEquals(
+            2,
+            read("/api/v1/ranking-stats/seasons/$ta/compositions?difficulty=insane")["totalCount"].intValue(),
+        )
     }
 }

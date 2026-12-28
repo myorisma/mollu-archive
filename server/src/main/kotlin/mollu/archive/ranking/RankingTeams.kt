@@ -87,7 +87,10 @@ object RankingTeams {
         return if (distinct.size == clear.parties.size) clear else clear.copy(parties = distinct)
     }
 
-    /** A student the player's own twice, or borrowed twice, in one clear (after [fold]): null when none. */
+    /**
+     * A student the player's own twice, or borrowed twice, in one clear (after [fold]), or own and
+     * borrowed in the same party: null when none. Own in one party and borrowed in another is allowed.
+     */
     fun twice(clear: Clear): String? =
         clear.parties
             .flatMap { it.members }
@@ -97,6 +100,11 @@ object RankingTeams {
             .firstOrNull { it.value > 1 }
             ?.let { (key, _) ->
                 "student ${key.first} ${if (key.second) "borrowed" else "own"} twice at rank ${clear.rank}"
+            }
+            ?: clear.parties.firstNotNullOfOrNull { p ->
+                p.members.groupingBy { it.studentId }.eachCount().entries.firstOrNull { it.value > 1 }?.let {
+                    "student ${it.key} own and borrowed in one party at rank ${clear.rank}"
+                }
             }
 
     fun assists(clear: Clear): Int = clear.parties.sumOf { party -> party.members.count { it.assist } }

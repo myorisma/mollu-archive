@@ -56,9 +56,9 @@ data class RankingSeason(
     val source: String,
     /** The runs the file has: not the number of players. */
     val runs: Int,
-    /** Runs with teams: the base of compositions and usage. */
+    /** Runs with teams in the file, kept even when the team tables were left out (see [difficulties]). */
     val teamRuns: Int,
-    /** Every run up to this rank has teams; 0 when rank 1 has none. */
+    /** Every run up to this rank has teams in the file; 0 when rank 1 has none. */
     val teamsCompleteToRank: Int,
     /** The file has the opening skill order. */
     val hasOpeningOrder: Boolean,
@@ -78,7 +78,10 @@ data class RankingDifficulty(
     val armorType: ArmorType?,
     val difficulty: Difficulty?,
     val runs: Int,
-    /** Clears with teams: the base of compositions and usage without a filter. */
+    /**
+     * Clears with teams as stored: the base of compositions and usage without a filter. 0 in every
+     * bucket when the season has no teams, or the import left them out.
+     */
     val teamClears: Int,
     /** 총력전 only: 대결전 files have no rank range per difficulty. */
     val rankFrom: Int?,
@@ -310,6 +313,7 @@ class RankingStatsService(
     ): RankingStudentsResponse {
         val where = compositionsOf(seasonId, filter)
         val c = RANKING_COMPOSITIONS
+        if (!filter.filtered) return unfiltered(seasonId, filter)
         val clears =
             dsl
                 .select(
@@ -319,7 +323,6 @@ class RankingStatsService(
                 .fetchSingle()
                 .value1()!!
                 .toInt()
-        if (!filter.filtered) return unfiltered(seasonId, filter, clears)
         val student = DSL.field(DSL.name("u", "student"), SQLDataType.INTEGER)
         val used =
             dsl
@@ -357,14 +360,20 @@ class RankingStatsService(
     private fun unfiltered(
         seasonId: Long,
         filter: RankingFilter,
-        clears: Int,
     ): RankingStudentsResponse {
+        val d = RANKING_DIFFICULTIES
+        val clears =
+            dsl
+                .select(d.TEAM_CLEARS)
+                .from(d)
+                .where(d.SEASON_ID.eq(seasonId), bucket(d.ARMOR_TYPE, d.DIFFICULTY, filter))
+                .fetchOne()
+                ?.value1() ?: 0
         val u = RANKING_STUDENT_USAGE
         val students =
             dsl
                 .selectFrom(u)
-                .where(u.SEASON_ID.eq(seasonId), u.ARMOR_TYPE.isNotDistinctFrom(filter.armorType?.code))
-                .and(u.DIFFICULTY.isNotDistinctFrom(filter.difficulty?.code))
+                .where(u.SEASON_ID.eq(seasonId), bucket(u.ARMOR_TYPE, u.DIFFICULTY, filter))
                 .fetch {
                     RankingStudentUsage(
                         it.studentId!!,
@@ -379,8 +388,7 @@ class RankingStatsService(
         val fewest =
             dsl
                 .selectFrom(f)
-                .where(f.SEASON_ID.eq(seasonId), f.ARMOR_TYPE.isNotDistinctFrom(filter.armorType?.code))
-                .and(f.DIFFICULTY.isNotDistinctFrom(filter.difficulty?.code))
+                .where(f.SEASON_ID.eq(seasonId), bucket(f.ARMOR_TYPE, f.DIFFICULTY, filter))
                 .fetchOne {
                     RankingFewestWeapons(
                         it.weapons!!.toInt(),
@@ -517,17 +525,27 @@ class RankingStatsService(
         var where =
             c.SEASON_ID
                 .eq(seasonId)
-                .and(c.ARMOR_TYPE.isNotDistinctFrom(filter.armorType?.code))
-                .and(c.DIFFICULTY.isNotDistinctFrom(filter.difficulty?.code))
+                .and(bucket(c.ARMOR_TYPE, c.DIFFICULTY, filter))
         // The 조력자 counts as part of the set (plan 8): `students` holds every student of it once.
         if (filter.include.isNotEmpty()) where = where.and(c.STUDENTS.contains(ids(filter.include)))
         if (filter.exclude.isNotEmpty()) where = where.andNot(DSL.arrayOverlap(c.STUDENTS, ids(filter.exclude)))
         return where
     }
 
-    private fun ids(students: List<Int>): Field<Array<Int?>?> = DSL.`val`(students.toTypedArray<Int?>(), c.STUDENTS)
+    private fun ids(students: List<Int>): Field<Array<Int?>?> =
+        DSL.`val`(students.toTypedArray<Int?>(), RANKING_COMPOSITIONS.STUDENTS)
 
-    private val c get() = RANKING_COMPOSITIONS
+    /**
+     * The filter's bucket. `is not distinct from` would read the same, but PostgreSQL cannot use it as
+     * an index condition: every set of the season would be read.
+     */
+    private fun bucket(
+        armorType: Field<String?>,
+        difficulty: Field<String?>,
+        filter: RankingFilter,
+    ): Condition =
+        (filter.armorType?.let { armorType.eq(it.code) } ?: armorType.isNull)
+            .and(filter.difficulty?.let { difficulty.eq(it.code) } ?: difficulty.isNull)
 
     private fun parties(stored: JSON): List<RankingParty> =
         json.readValue<List<StoredParty>>(stored.data()).map { p ->
