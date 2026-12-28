@@ -60,6 +60,25 @@ class OfficialPictureSourcesTest {
     }
 
     @Test
+    fun `an encoded dot, slash or backslash in any case is refused`() {
+        val news = "https://webusstatic.yo-star.com/bluearchive_jp_web/mainsite/upload/news"
+        assertEquals(PICTURE, check("$news/%2e%2e/%2e%2e/%2e%2e/img/logo.png", jpPage))
+        assertEquals(PICTURE, check("$news/%2E%2E/%2E%2E/img/logo.png", jpPage))
+        assertEquals(PICTURE, check("https://i.ytimg.com/vi/AbCdEfGhIjK/%2e%2e%2fZzZzZzZzZzZ%2fhq720.jpg", ytPage))
+        assertEquals(PICTURE, check("https://i.ytimg.com/vi/AbCdEfGhIjK/a%2Fb.jpg", ytPage))
+        assertEquals(PICTURE, check("$news/a%5cb.png", jpPage))
+        assertEquals(PICTURE, check("$news/a%5Cb.png", jpPage))
+    }
+
+    @Test
+    fun `a letter outside printable ASCII is refused`() {
+        // URI takes it, and the request line would send it as "?", another address.
+        assertEquals(PICTURE, check("https://pbs.twimg.com/media/MadeéUp?format=jpg&name=orig", xPage))
+        assertEquals(PICTURE, check("https://dszw1qtcnsa5e.cloudfront.net/가.png", krPage))
+        assertEquals(PAGE, check(krPicture, "https://forum.nexon.com/bluearchive/board_view?board=1&thread=2 "))
+    }
+
+    @Test
     fun `a wrong path prefix is refused`() {
         assertEquals(PICTURE, check("https://webusstatic.yo-star.com/bluearchive_jp_web/img/logo.png", jpPage))
         assertEquals(PICTURE, check("https://webusstatic.yo-star.com/bluearchive_jp_web/mainsite/upload/news/", jpPage))

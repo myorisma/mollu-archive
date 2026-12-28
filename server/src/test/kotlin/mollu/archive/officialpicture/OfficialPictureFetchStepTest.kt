@@ -10,18 +10,21 @@ import mollu.archive.jooq.tables.references.OFFICIAL_PICTURE_REQUESTS
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.io.TempDir
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.net.InetAddress
 import java.net.InetSocketAddress
-import java.net.Socket
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.OffsetDateTime
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
 import javax.imageio.ImageIO
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -32,6 +35,7 @@ import kotlin.test.assertTrue
  * with made-up paths; the fetcher resolves them to a made-up public address and connects to a local
  * server that answers by path. The pictures are drawn here.
  */
+@ExtendWith(OutputCaptureExtension::class)
 class OfficialPictureFetchStepTest : AccountDbTest() {
     @Autowired
     lateinit var step: OfficialPictureFetchStep
@@ -47,7 +51,9 @@ class OfficialPictureFetchStepTest : AccountDbTest() {
     private val fetcher =
         OfficialPictureFetcher(
             resolve = { listOf(InetAddress.getByName("8.8.8.8")) },
-            open = { _, _, _ -> Socket(InetAddress.getLoopbackAddress(), server.address.port) },
+            open = { raw, _, _, _ ->
+                raw.apply { connect(InetSocketAddress(InetAddress.getLoopbackAddress(), server.address.port)) }
+            },
         )
 
     private val folder get() = OfficialPictureFolder(root)
@@ -215,6 +221,135 @@ class OfficialPictureFetchStepTest : AccountDbTest() {
         assertEquals("pictureNotAllowed", row(id).reason)
         assertEquals("pageNotOfficial", row(page).reason)
         assertEquals(emptyList(), requested.toList())
+    }
+
+    /** A picture of fixed noise: it hardly compresses, as PNG or as WebP. */
+    private fun noise(
+        width: Int,
+        height: Int,
+    ): ByteArray {
+        val image = BufferedImage(width, height, BufferedImage.TYPE_INT_RGB)
+        var seed = 0x2545F491L
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                seed = seed * 6364136223846793005L + 1442695040888963407L
+                image.setRGB(x, y, (seed ushr 40).toInt())
+            }
+        }
+        return ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray()
+    }
+
+    @Test
+    fun `a picture over 6 million pixels, or over 1 MB as WebP, is refused`() {
+        // 2500 x 2500 = 6.25 million pixels: the fetch step's limit, below the hand commands' 16 million.
+        val over = BufferedImage(2500, 2500, BufferedImage.TYPE_BYTE_BINARY)
+        serve("/made-up/over.png", ByteArrayOutputStream().also { ImageIO.write(over, "png", it) }.toByteArray())
+        serve("/made-up/noise.png", noise(1600, 1500))
+        val tooMany = request("/made-up/over.png")
+        val tooLarge = request("/made-up/noise.png")
+
+        step.run(fetcher, folder)
+
+        assertEquals("tooManyPixels", row(tooMany).reason)
+        assertEquals("tooLargeConverted", row(tooLarge).reason)
+    }
+
+    @Test
+    fun `the attempt is recorded before the host is asked, and a run that ended halfway fails its row`() {
+        serve("/made-up/a.png", picture())
+        val id = request("/made-up/a.png")
+        // The host sees the row already fetching.
+        var seen: String? = null
+        val looking =
+            OfficialPictureFetcher(
+                resolve = {
+                    seen = row(id).state
+                    listOf(InetAddress.getByName("8.8.8.8"))
+                },
+                open = { raw, _, _, _ ->
+                    raw.apply { connect(InetSocketAddress(InetAddress.getLoopbackAddress(), server.address.port)) }
+                },
+            )
+        step.run(looking, folder)
+        assertEquals("fetching", seen)
+        assertEquals("fetched", row(id).state)
+
+        // Rows a killed run left: the old one ends as interrupted and is not asked again; one a run
+        // may still be working on stays.
+        val old = request("/made-up/old.png")
+        val fresh = request("/made-up/fresh.png")
+        val t = OFFICIAL_PICTURE_REQUESTS
+        dsl
+            .update(t)
+            .set(t.STATE, "fetching")
+            .set(t.STARTED_AT, OffsetDateTime.now().minusMinutes(11))
+            .where(t.ID.eq(old))
+            .execute()
+        dsl
+            .update(t)
+            .set(t.STATE, "fetching")
+            .set(t.STARTED_AT, OffsetDateTime.now())
+            .where(t.ID.eq(fresh))
+            .execute()
+
+        val result = step.run(fetcher, folder)
+
+        assertEquals(2, result.exitCode)
+        assertEquals("failed" to "interrupted", row(old).state to row(old).reason)
+        assertEquals("fetching", row(fresh).state)
+        assertEquals(listOf("/made-up/a.png"), requested.toList())
+    }
+
+    @Test
+    fun `a folder that cannot be written ends the run, logged, with the row failed`(
+        @TempDir other: Path,
+        output: CapturedOutput,
+    ) {
+        serve("/made-up/a.png", picture())
+        val id = request("/made-up/a.png")
+        val notAFolder = Files.writeString(other.resolve("file"), "")
+
+        val result = step.run(fetcher, OfficialPictureFolder(notAFolder))
+
+        assertEquals(1, result.exitCode)
+        assertEquals("failed" to "folderFailed", row(id).state to row(id).reason)
+        assertTrue(
+            output.out.contains("Official picture fetch failed: the picture folder cannot be written"),
+            output.out,
+        )
+    }
+
+    @Test
+    fun `the host stop is the picture address's host, not the stored column`() {
+        serve("/made-up/refused.png", ByteArray(0), "text/plain", 403)
+        val id = request("/made-up/refused.png")
+        dsl
+            .update(OFFICIAL_PICTURE_REQUESTS)
+            .set(OFFICIAL_PICTURE_REQUESTS.PICTURE_HOST, "made-up.example")
+            .where(OFFICIAL_PICTURE_REQUESTS.ID.eq(id))
+            .execute()
+
+        step.run(fetcher, folder)
+
+        assertEquals(KR_HOST, dsl.fetchSingle(OFFICIAL_PICTURE_HOST_STOPS).host)
+    }
+
+    @Test
+    fun `two runs at once never take the same request`() {
+        val ids =
+            (1..6).map { n ->
+                request("/made-up/$n.png").also { serve("/made-up/$n.png", picture(width = 320 + n)) }
+            }
+        val pool = Executors.newFixedThreadPool(2)
+
+        val runs = List(2) { pool.submit<OfficialPictureFetchResult> { step.run(fetcher, folder) } }
+        val results = runs.map { it.get() }
+        pool.shutdown()
+
+        assertEquals(6, results.sumOf { it.fetched })
+        assertTrue(ids.all { row(it).state == "fetched" })
+        assertEquals(6, requested.size)
+        assertEquals(6, requested.toSet().size)
     }
 
     private companion object {

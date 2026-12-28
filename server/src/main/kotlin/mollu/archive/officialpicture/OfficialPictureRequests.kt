@@ -27,6 +27,9 @@ enum class OfficialPictureState(
     val value: String,
 ) {
     WAITING("waiting"),
+
+    /** Taken by a fetch run, recorded before the host is asked; a run killed halfway leaves it so. */
+    FETCHING("fetching"),
     FETCHED("fetched"),
     DONE("done"),
     FAILED("failed"),
@@ -78,7 +81,7 @@ enum class OfficialPictureReason(
     /** Over 16 MB. */
     TOO_LARGE("tooLarge"),
 
-    /** The header states more pixels than the conversion takes. */
+    /** The header states more pixels than the fetch step converts (6 million, plan section 4). */
     TOO_MANY_PIXELS("tooManyPixels"),
 
     /** The picture cannot be read. */
@@ -89,6 +92,12 @@ enum class OfficialPictureReason(
 
     /** The prefix or the target is taken down. */
     TAKEN_DOWN("takenDown"),
+
+    /** The fetch run that took it ended halfway (killed, out of memory, a restart); not asked again by itself. */
+    INTERRUPTED("interrupted"),
+
+    /** The fetch step could not write the picture folder. */
+    FOLDER_FAILED("folderFailed"),
 
     /** A file in the picture folder is missing or is not what the fetch step wrote. */
     FILE_CHANGED("fileChanged"),

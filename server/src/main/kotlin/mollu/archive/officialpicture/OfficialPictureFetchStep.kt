@@ -18,6 +18,8 @@ import org.springframework.transaction.support.TransactionTemplate
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.nio.file.Path
+import java.time.Duration
+import java.time.OffsetDateTime
 import javax.imageio.ImageIO
 import javax.imageio.stream.MemoryCacheImageInputStream
 
@@ -54,8 +56,10 @@ data class OfficialPictureFetchResult(
  * as its own user with no AWS role, and its unit blocks the metadata address and the private ranges
  * (infra/server/mollu-fetch-official-pictures.service). It never opens the asset store.
  *
- * Each run takes the waiting rows one at a time (`FOR UPDATE SKIP LOCKED`, so two runs never take the
- * same one), oldest first, leaving the rows of a stopped host waiting. For each: the two addresses are
+ * Each run first ends as `interrupted` the rows an earlier run took and never finished. Then it takes the
+ * waiting rows one at a time (`FOR UPDATE SKIP LOCKED`, so two runs never take the same one), oldest first,
+ * leaving the rows of a stopped host waiting, and records the attempt (`fetching`) before the host is asked;
+ * no transaction is open while it fetches. For each: the two addresses are
  * checked again ([OfficialPictureSources]), the picture is fetched once with no retry
  * ([OfficialPictureFetcher]), checked (PNG or JPEG by type and signature, at most 16 MB, the pixel count
  * from the header before the decode) and converted as `mollu coupon-picture` does (WebP, quality 80, at
@@ -77,17 +81,45 @@ class OfficialPictureFetchStep(
         folder: OfficialPictureFolder = OfficialPictureFolder(Path.of(properties.folder)),
     ): OfficialPictureFetchResult {
         var fetched = 0
-        var failed = 0
-        val error =
-            try {
-                while (true) {
-                    val outcome = transactions.execute { takeOne(folder, fetcher) } ?: break
-                    if (outcome) fetched++ else failed++
+        var failed = failInterrupted()
+        var error: String? = null
+        while (true) {
+            val row = transactions.execute { claim() } ?: break
+            val id = row.id!!
+            val outcome = fetchOne(row, fetcher)
+            if (outcome is FetchOutcome.Failed) {
+                transactions.executeWithoutResult {
+                    fail(id, outcome.reason)
+                    outcome.status?.let { stop(OfficialPictureSources.parse(row.pictureUrl!!)!!.host, it) }
                 }
-                null
-            } catch (e: IOException) {
-                "the picture folder cannot be written: ${e.javaClass.simpleName}"
+                log.warn("Official picture request {} failed: {}", id, outcome.reason.value)
+                failed++
+                continue
             }
+            val (source, webp) = (outcome as Converted).let { it.source to it.webp }
+            try {
+                folder.write(folder.source(id), source)
+                folder.write(folder.converted(id), webp)
+            } catch (e: IOException) {
+                transactions.executeWithoutResult { fail(id, OfficialPictureReason.FOLDER_FAILED) }
+                failed++
+                error = "the picture folder cannot be written: ${e.javaClass.simpleName}"
+                break
+            }
+            transactions.executeWithoutResult {
+                val t = OFFICIAL_PICTURE_REQUESTS
+                dsl
+                    .update(t)
+                    .set(t.STATE, OfficialPictureState.FETCHED.value)
+                    .set(t.FETCHED_SHA256, AssetKeys.sha256(source))
+                    .set(t.CONVERTED_SHA256, AssetKeys.sha256(webp))
+                    .set(t.FETCHED_AT, DSL.currentOffsetDateTime())
+                    .where(t.ID.eq(id))
+                    .execute()
+            }
+            log.info("Official picture request {} fetched ({} bytes, {} as WebP)", id, source.size, webp.size)
+            fetched++
+        }
         if (error == null) {
             log.info("Official picture fetch finished (fetched {}, failed {})", fetched, failed)
         } else {
@@ -96,11 +128,31 @@ class OfficialPictureFetchStep(
         return OfficialPictureFetchResult(fetched, failed, error)
     }
 
-    /** Takes and handles one waiting row; null when none is left, else whether it was fetched. */
-    private fun takeOne(
-        folder: OfficialPictureFolder,
-        fetcher: OfficialPictureFetcher,
-    ): Boolean? {
+    /**
+     * Ends as `interrupted` the rows a run took and never finished: killed, out of memory or a restart
+     * (plan section 4). Only those older than [STALE], so a run still working on its row is left alone.
+     * Nothing asks the host again by itself; the admin sends a new request.
+     */
+    private fun failInterrupted(): Int {
+        val t = OFFICIAL_PICTURE_REQUESTS
+        val count =
+            dsl
+                .update(t)
+                .set(t.STATE, OfficialPictureState.FAILED.value)
+                .set(t.REASON, OfficialPictureReason.INTERRUPTED.value)
+                .set(t.FINISHED_AT, DSL.currentOffsetDateTime())
+                .where(t.STATE.eq(OfficialPictureState.FETCHING.value))
+                .and(t.STARTED_AT.lt(OffsetDateTime.now().minus(STALE)))
+                .execute()
+        if (count > 0) log.warn("Official picture fetch: {} request(s) of an earlier run ended halfway", count)
+        return count
+    }
+
+    /**
+     * Takes the oldest waiting row of a host that is not stopped and records the attempt (`fetching`) in
+     * its own short transaction, before the host is asked; null when none is left.
+     */
+    private fun claim(): OfficialPictureRequestsRecord? {
         val t = OFFICIAL_PICTURE_REQUESTS
         val row =
             dsl
@@ -109,35 +161,20 @@ class OfficialPictureFetchStep(
                 .andNotExists(
                     DSL
                         .selectOne()
-                        .from(
-                            OFFICIAL_PICTURE_HOST_STOPS,
-                        ).where(OFFICIAL_PICTURE_HOST_STOPS.HOST.eq(t.PICTURE_HOST)),
+                        .from(OFFICIAL_PICTURE_HOST_STOPS)
+                        .where(OFFICIAL_PICTURE_HOST_STOPS.HOST.eq(t.PICTURE_HOST)),
                 ).orderBy(t.ID)
                 .limit(1)
                 .forUpdate()
                 .skipLocked()
                 .fetchOne() ?: return null
-        val outcome = fetchOne(row, fetcher)
-        if (outcome is FetchOutcome.Failed) {
-            fail(row, outcome.reason)
-            outcome.status?.let { stop(row.pictureHost!!, it) }
-            log.warn("Official picture request {} failed: {}", row.id, outcome.reason.value)
-            return false
-        }
-        val (source, webp) = (outcome as Converted).let { it.source to it.webp }
-        val id = row.id!!
-        folder.write(folder.source(id), source)
-        folder.write(folder.converted(id), webp)
         dsl
             .update(t)
-            .set(t.STATE, OfficialPictureState.FETCHED.value)
-            .set(t.FETCHED_SHA256, AssetKeys.sha256(source))
-            .set(t.CONVERTED_SHA256, AssetKeys.sha256(webp))
-            .set(t.FETCHED_AT, DSL.currentOffsetDateTime())
-            .where(t.ID.eq(id))
+            .set(t.STATE, OfficialPictureState.FETCHING.value)
+            .set(t.STARTED_AT, DSL.currentOffsetDateTime())
+            .where(t.ID.eq(row.id))
             .execute()
-        log.info("Official picture request {} fetched ({} bytes, {} as WebP)", id, source.size, webp.size)
-        return true
+        return row
     }
 
     /** A fetched and converted picture, inside this step only. */
@@ -167,7 +204,7 @@ class OfficialPictureFetchStep(
     }
 
     private fun fail(
-        row: OfficialPictureRequestsRecord,
+        id: Long,
         reason: OfficialPictureReason,
     ) {
         val t = OFFICIAL_PICTURE_REQUESTS
@@ -176,7 +213,7 @@ class OfficialPictureFetchStep(
             .set(t.STATE, OfficialPictureState.FAILED.value)
             .set(t.REASON, reason.value)
             .set(t.FINISHED_AT, DSL.currentOffsetDateTime())
-            .where(t.ID.eq(row.id))
+            .where(t.ID.eq(id))
             .execute()
     }
 
@@ -198,8 +235,15 @@ class OfficialPictureFetchStep(
         /** The largest stored WebP, as `mollu coupon-picture`. */
         const val MAX_CONVERTED_BYTES = 1024 * 1024
 
-        /** The most pixels a source may state: the conversion's own limit ([EventMainPicture.MAX_SOURCE_PIXELS]). */
-        const val MAX_PIXELS = EventMainPicture.MAX_SOURCE_PIXELS
+        /**
+         * The most pixels a source may state, read from its header before the decode (plan section 4): what
+         * the conversion fits in the unit's 256 MB heap, measured (OfficialPictureHeapTest). The hand commands
+         * keep [EventMainPicture.MAX_SOURCE_PIXELS].
+         */
+        const val MAX_PIXELS = 6_000_000L
+
+        /** A fetching row older than this was left by a run that ended halfway: its unit cuts a run at 10 minutes. */
+        val STALE: Duration = Duration.ofMinutes(10)
 
         /** Why [bytes] of [contentType] are refused before the decode, or null. */
         fun checkFile(

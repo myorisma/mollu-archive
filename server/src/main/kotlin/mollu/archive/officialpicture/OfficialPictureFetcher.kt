@@ -1,5 +1,6 @@
 package mollu.archive.officialpicture
 
+import org.slf4j.LoggerFactory
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -10,6 +11,12 @@ import java.net.SocketTimeoutException
 import java.net.URI
 import java.net.UnknownHostException
 import java.time.Duration
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.net.ssl.SNIHostName
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
@@ -32,35 +39,51 @@ sealed interface FetchOutcome {
  * One bare GET of an official picture address (plan section 4, "Connection"). The name is resolved
  * once and every address it gives must pass [allow], or nothing is sent; the connection goes to the
  * first checked address, and TLS is checked against the host name ([tls]). The method and the headers
- * are fixed here; nothing from the request row sets them. Redirects are not followed. Connect and read
- * timeouts and a limit on the whole request, so a slow trickle cannot hold the step. The body is cut off
+ * are fixed here; nothing from the request row sets them. Redirects are not followed.
+ *
+ * Connect and read timeouts, and [totalTimeout] for the whole request, name lookup and TLS handshake
+ * included: the lookup is waited for only until the deadline, and a watchdog armed before the connect
+ * closes the raw socket at the deadline, which ends any read, so a slow trickle cannot hold the step
+ * (a TLS read can wait for a whole record, each inner read with a fresh timeout). The body is cut off
  * past [maxBytes].
  *
- * [resolve], [allow] and [open] are for tests, which serve made-up files on a local port.
+ * [resolve] and [open] are for tests, which serve made-up files on a local port; [open] gets the raw
+ * socket the watchdog closes and the checked address it must connect to.
  */
 class OfficialPictureFetcher(
     private val resolve: (String) -> List<InetAddress> = { InetAddress.getAllByName(it).toList() },
     private val allow: (InetAddress) -> Boolean = AddressGuard::allowed,
-    private val open: (address: InetAddress, host: String, connectTimeout: Duration) -> Socket = ::tls,
+    private val open: (raw: Socket, address: InetAddress, host: String, connectTimeout: Duration) -> Socket = ::tls,
     private val connectTimeout: Duration = Duration.ofSeconds(5),
     private val readTimeout: Duration = Duration.ofSeconds(20),
     private val totalTimeout: Duration = Duration.ofSeconds(60),
     private val maxBytes: Long = MAX_BYTES,
     private val userAgent: String = USER_AGENT,
 ) {
+    private val log = LoggerFactory.getLogger(javaClass)
+
     /** [uri] must have passed [OfficialPictureSources.parse]. */
     fun fetch(uri: URI): FetchOutcome {
         val deadline = System.nanoTime() + totalTimeout.toNanos()
-        val addresses =
-            try {
-                resolve(uri.host)
-            } catch (e: UnknownHostException) {
-                return FetchOutcome.Failed(OfficialPictureReason.NAME_NOT_FOUND)
-            }
-        if (addresses.isEmpty()) return FetchOutcome.Failed(OfficialPictureReason.NAME_NOT_FOUND)
-        if (!addresses.all(allow)) return FetchOutcome.Failed(OfficialPictureReason.PRIVATE_ADDRESS)
-        return try {
-            open(addresses.first(), uri.host, connectTimeout).use { socket ->
+        val raw = Socket()
+        val expired = AtomicBoolean(false)
+        val watchdog =
+            WATCHDOG.schedule(
+                {
+                    expired.set(true)
+                    raw.close()
+                },
+                totalTimeout.toNanos(),
+                TimeUnit.NANOSECONDS,
+            )
+        try {
+            val addresses =
+                when (val found = lookup(uri.host, deadline)) {
+                    is Lookup.Found -> found.addresses
+                    is Lookup.Failed -> return found.outcome
+                }
+            if (!addresses.all(allow)) return FetchOutcome.Failed(OfficialPictureReason.PRIVATE_ADDRESS)
+            return open(raw, addresses.first(), uri.host, connectTimeout).use { socket ->
                 val target = uri.rawPath + (uri.rawQuery?.let { "?$it" } ?: "")
                 val request =
                     "GET $target HTTP/1.1\r\nHost: ${uri.host}\r\nUser-Agent: $userAgent\r\n" +
@@ -72,10 +95,53 @@ class OfficialPictureFetcher(
                 read(DeadlineInput(socket, readTimeout, deadline))
             }
         } catch (e: SocketTimeoutException) {
-            FetchOutcome.Failed(OfficialPictureReason.TIMEOUT)
+            return FetchOutcome.Failed(OfficialPictureReason.TIMEOUT)
         } catch (e: IOException) {
-            FetchOutcome.Failed(OfficialPictureReason.CONNECTION_FAILED)
+            return FetchOutcome.Failed(
+                if (expired.get()) OfficialPictureReason.TIMEOUT else OfficialPictureReason.CONNECTION_FAILED,
+            )
+        } finally {
+            watchdog.cancel(false)
+            raw.close()
         }
+    }
+
+    private sealed interface Lookup {
+        class Found(
+            val addresses: List<InetAddress>,
+        ) : Lookup
+
+        class Failed(
+            val outcome: FetchOutcome.Failed,
+        ) : Lookup
+    }
+
+    /**
+     * The host's addresses, waited for until [deadline]. A failed lookup is logged as such, apart from
+     * the refused, blocked and HTTP failures, since a blocked resolver looks like a missing name.
+     */
+    private fun lookup(
+        host: String,
+        deadline: Long,
+    ): Lookup {
+        val failed = { cause: String, reason: OfficialPictureReason ->
+            log.warn("Name lookup failed for {}: {}", host, cause)
+            Lookup.Failed(FetchOutcome.Failed(reason))
+        }
+        val addresses =
+            try {
+                CompletableFuture
+                    .supplyAsync({ resolve(host) }, LOOKUPS)
+                    .get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS)
+            } catch (e: TimeoutException) {
+                return failed("no answer in time", OfficialPictureReason.TIMEOUT)
+            } catch (e: ExecutionException) {
+                val cause = e.cause
+                if (cause !is UnknownHostException) throw cause ?: e
+                return failed("${cause.javaClass.simpleName}: ${cause.message}", OfficialPictureReason.NAME_NOT_FOUND)
+            }
+        if (addresses.isEmpty()) return failed("no address", OfficialPictureReason.NAME_NOT_FOUND)
+        return Lookup.Found(addresses)
     }
 
     private fun read(input: DeadlineInput): FetchOutcome {
@@ -88,10 +154,11 @@ class OfficialPictureFetcher(
                     ?.toInt()
             }
         val headers = mutableMapOf<String, String>()
+        var lines = 0
         while (true) {
             val line = input.line() ?: return FetchOutcome.Failed(OfficialPictureReason.BAD_ANSWER)
             if (line.isEmpty()) break
-            if (headers.size >= MAX_HEADERS) return FetchOutcome.Failed(OfficialPictureReason.BAD_ANSWER)
+            if (++lines > MAX_HEADERS) return FetchOutcome.Failed(OfficialPictureReason.BAD_ANSWER)
             val colon = line.indexOf(':')
             if (colon > 0) headers[line.substring(0, colon).trim().lowercase()] = line.substring(colon + 1).trim()
         }
@@ -188,29 +255,42 @@ class OfficialPictureFetcher(
         const val MAX_BYTES = 16L * 1024 * 1024
         const val USER_AGENT = "mollu-archive-picture-fetch (+https://mollu-archive.app)"
         private val STATUS = Regex("^HTTP/1\\.[01] ([0-9]{3})(?: .*)?$")
-        private const val MAX_LINE = 8192
-        private const val MAX_HEADERS = 100
+        const val MAX_LINE = 8192
+        const val MAX_HEADERS = 100
         private const val BUFFER = 8192
         private const val HEX = 16
         private const val HTTPS_PORT = 443
 
-        /** A TLS socket to [address] on 443, its certificate checked against [host] (SNI and host name). */
+        /** Closes the raw socket of a request at its deadline. */
+        private val WATCHDOG =
+            Executors.newSingleThreadScheduledExecutor {
+                Thread(
+                    it,
+                    "official-picture-watchdog",
+                ).apply { isDaemon = true }
+            }
+
+        /** Runs the name lookups, which cannot be cut off, so a stuck one is only left behind. */
+        private val LOOKUPS =
+            Executors.newCachedThreadPool { Thread(it, "official-picture-lookup").apply { isDaemon = true } }
+
+        /**
+         * [raw] connected to [address] on 443 and wrapped in TLS, its certificate checked against [host] (SNI and
+         * host name). [factory] is for tests, which trust a made-up certificate.
+         */
         fun tls(
+            raw: Socket,
             address: InetAddress,
             host: String,
             connectTimeout: Duration,
+            factory: SSLSocketFactory = SSLSocketFactory.getDefault() as SSLSocketFactory,
+            port: Int = HTTPS_PORT,
         ): Socket {
-            val raw = Socket()
             try {
-                raw.connect(InetSocketAddress(address, HTTPS_PORT), connectTimeout.toMillis().toInt())
+                raw.connect(InetSocketAddress(address, port), connectTimeout.toMillis().toInt())
                 raw.soTimeout = connectTimeout.toMillis().toInt()
                 val ssl =
-                    (SSLSocketFactory.getDefault() as SSLSocketFactory).createSocket(
-                        raw,
-                        host,
-                        HTTPS_PORT,
-                        true,
-                    ) as SSLSocket
+                    factory.createSocket(raw, host, port, true) as SSLSocket
                 ssl.sslParameters =
                     ssl.sslParameters.apply {
                         endpointIdentificationAlgorithm = "HTTPS"
