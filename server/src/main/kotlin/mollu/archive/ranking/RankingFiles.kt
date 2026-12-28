@@ -118,7 +118,7 @@ class RankingFiles(
     /** 총력전: `difficulty_stats`, or null when the file has none, names a difficulty we do not know or has a bad value. */
     fun difficultyStats(): List<DifficultyStat>? {
         if ("difficulty_stats" !in tables) return null
-        cappedTable("difficulty_stats")
+        cappedTable("difficulty_stats", MAX_STAT_ROWS)
         val rows =
             orNone {
                 query(
@@ -149,27 +149,29 @@ class RankingFiles(
      */
     fun combinedCounts(order: List<ArmorType>): Map<ArmorType, Map<Difficulty?, Int>>? {
         if ("combined_difficulty_stats" !in tables) return null
-        cappedTable("combined_difficulty_stats")
+        cappedTable("combined_difficulty_stats", MAX_STAT_ROWS)
         val wrong =
             query(
                 "select count(*) from f.combined_difficulty_stats " +
                     "where len(difficulties) is distinct from ${order.size} or run_count is null or run_count < 0",
             ) { it.long(1, "count") }
         if (wrong.single() > 0) return null
-        val counts = order.associateWith { mutableMapOf<Difficulty?, Int>() }
+        val counts = order.associateWith { mutableMapOf<Difficulty?, Long>() }
         val rows =
             orNone {
                 query(
                     "select i, d, sum(run_count) from (" +
                         "select unnest(difficulties) d, generate_subscripts(difficulties, 1) i, run_count " +
                         "from f.combined_difficulty_stats) group by all",
-                ) { Triple(it.int(1, "position"), it.text(2, "difficulty"), it.int(3, "run_count")) }
+                ) { Triple(it.int(1, "position"), it.text(2, "difficulty"), it.long(3, "run_count")) }
             } ?: return null
         for ((position, name, runs) in rows) {
             val difficulty = if (name == NONE) null else RankingManifest.difficultyOrNull(name) ?: return null
-            counts.getValue(order[position - 1]).merge(difficulty, runs, Int::plus)
+            counts.getValue(order[position - 1]).merge(difficulty, runs, Long::plus)
         }
-        return counts
+        // More runs than any parquet may hold is no count we can use; below it no sum wraps an Int.
+        if (counts.values.any { it.values.sum() > maxRows }) return null
+        return counts.mapValues { (_, byDifficulty) -> byDifficulty.mapValues { it.value.toInt() } }
     }
 
     /** The ranks of the runs with teams (`complete_runs`), smallest first. */
@@ -185,6 +187,9 @@ class RankingFiles(
                 "and table_name = '${studentsTable(armor)}' and column_name = 'mulligan'",
         ) { it.text(1, "data type") }.singleOrNull().let { it != null && it != "BOOLEAN" }
 
+    /** The rows of the runs table for [armor] (null: 총력전). */
+    fun runCount(armor: ArmorType?): Long = cappedTable(runsTable(armor))
+
     /** Whether the file has teams for [armor] (null: the 총력전 tables). */
     fun hasTeams(armor: ArmorType?): Boolean = runsTable(armor) in tables && studentsTable(armor) in tables
 
@@ -193,9 +198,19 @@ class RankingFiles(
         armor: ArmorType?,
         consume: (Clear) -> Unit,
     ) {
-        cappedTable(runsTable(armor))
         cappedTable("complete_runs")
         val students = cappedTable(studentsTable(armor))
+        // A runid on two crunids would count its party in two clears.
+        val (runs, distinct) =
+            query("select count(*), count(distinct runid) from ${table(runsTable(armor))}") {
+                it.long(1, "count") to it.long(2, "count")
+            }.single()
+        if (runs >
+            maxRows
+        ) {
+            throw RaidRefusedException("$dbName table ${runsTable(armor)} has $runs rows, more than $maxRows")
+        }
+        if (runs != distinct) throw RaidRefusedException("$dbName table ${runsTable(armor)} has a runid twice")
         val opening = hasOpening(armor)
         val score = if (armor == null) "c.point" else "c.\"${fileName(armor)}_point\""
         val sql =
@@ -293,15 +308,19 @@ class RankingFiles(
 
     private fun cappedParquet() = capped("read_parquet('$runsPath')", runsName)
 
-    private fun cappedTable(name: String) = capped(table(name), "$dbName table $name")
+    private fun cappedTable(
+        name: String,
+        cap: Long = maxRows,
+    ) = capped(table(name), "$dbName table $name", cap)
 
     /** The rows of [from], refused above the cap. [label] names it in the reason, never with its path. */
     private fun capped(
         from: String,
         label: String,
+        cap: Long = maxRows,
     ): Long {
         val rows = query("select count(*) from $from") { it.long(1, "count") }.single()
-        if (rows > maxRows) throw RaidRefusedException("$label has $rows rows, more than $maxRows")
+        if (rows > cap) throw RaidRefusedException("$label has $rows rows, more than $cap")
         return rows
     }
 
@@ -329,9 +348,13 @@ class RankingFiles(
 
         /**
          * The most rows one table or the parquet may have. The largest sample has 284,374 runs and
-         * about 350,000 students rows; the lists are on the Java heap, outside DuckDB's limit.
+         * about 350,000 students rows; what is read sits on the Java heap, outside DuckDB's limit,
+         * and must fit a 256 MB heap.
          */
-        const val MAX_ROWS = 2_000_000L
+        const val MAX_ROWS = 600_000L
+
+        /** The most rows of a difficulty table: one per difficulty, or per combination of three (8^3). */
+        const val MAX_STAT_ROWS = 5_000L
 
         /** The time limit of one statement. It does not cover fetching a streamed result. */
         const val QUERY_SECONDS = 60

@@ -542,6 +542,28 @@ class RankingImportTest {
     }
 
     @Test
+    fun `an empty students table is teams left out, in a 총력전 and for a 대결전 type with runs`() {
+        val (db, runs) = totalAssault("no-students", "$teams\ndelete from students")
+        val seasonId = import.import(raid(Content.TOTAL_ASSAULT, "S43", "2022-12-07"), db, runs)
+        assertEquals(
+            "no run with teams joins its students",
+            dsl.fetchValue("select teams_left_out from ranking_raids where season_id = ?", seasonId),
+        )
+        val (gaDb, gaRuns) =
+            grandAssault(
+                "special-runs-only",
+                "insert into combined_difficulty_stats values (['Insane', 'Torment'], 2, 0, 0, 0), " +
+                    "(['Insane', 'Insane'], 2, 0, 0, 0), (['Extreme', 'Insane'], 1, 0, 0, 0), (['Extreme', 'None'], 1, 0, 0, 0)",
+            )
+        duck(gaDb.path) { execute("delete from students_Special") }
+        val gaSeason = import.import(raid(Content.GRAND_ASSAULT, "S40", "2026-12-16", tops), gaDb, gaRuns)
+        assertEquals(
+            "no run with teams joins its students for special",
+            dsl.fetchValue("select teams_left_out from ranking_raids where season_id = ?", gaSeason),
+        )
+    }
+
+    @Test
     fun `an empty complete_runs is logged as teams left out`() {
         val (db, runs) = totalAssault("no-complete", "$teams\ndelete from complete_runs")
         val seasonId = import.import(raid(Content.TOTAL_ASSAULT, "S43", "2022-12-07"), db, runs)

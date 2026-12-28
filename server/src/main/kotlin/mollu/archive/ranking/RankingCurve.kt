@@ -16,6 +16,12 @@ object RankingCurve {
     const val MAX_POINTS = 20_000
 
     /**
+     * The most scores the scan may look at, about a second's work. A real curve looks at each score
+     * a few times; only a crafted one makes the scan run on past its points.
+     */
+    const val MAX_STEPS = 60_000_000L
+
+    /**
      * [scores]: index 0 is rank 1. [borders]: ranks to keep with the rank after them. Returns
      * `[rank, score]` pairs by rank.
      */
@@ -31,8 +37,9 @@ object RankingCurve {
         val stops = sortedSetOf(n - 1)
         borders.forEach { stops += listOf(it - 1, it) }
         var from = kept.last()
+        val budget = longArrayOf(MAX_STEPS)
         for (stop in stops.filter { it in from + 1 until n }) {
-            segment(scores, from, stop, 2 * platinumRank, kept)
+            segment(scores, from, stop, 2 * platinumRank, kept, budget)
             from = stop
         }
         return kept.map { intArrayOf(it + 1, scores[it]) }
@@ -45,6 +52,7 @@ object RankingCurve {
         to: Int,
         nearTo: Int,
         kept: MutableList<Int>,
+        budget: LongArray,
     ) {
         var i = from
         while (i < to) {
@@ -53,6 +61,7 @@ object RankingCurve {
             var high = Double.POSITIVE_INFINITY
             var best = i + 1
             for (j in i + 1..to) {
+                if (--budget[0] < 0) throw RaidRefusedException("the curve needs more than $MAX_STEPS steps")
                 val slope = (scores[j] - scores[i]).toDouble() / (j - i)
                 if (slope in low..high) best = j
                 val limit = if (j < nearTo) NEAR_LIMIT else FAR_LIMIT

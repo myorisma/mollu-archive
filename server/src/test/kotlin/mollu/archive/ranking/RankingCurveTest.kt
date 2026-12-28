@@ -52,6 +52,20 @@ class RankingCurveTest {
     }
 
     @Test
+    fun `the limit is 200 points up to twice the platinum rank and 1,000 after it`() {
+        // 140 ranks falling by 1,000 a rank, with one rank 500 points below the line. Platinum rank 60.
+        fun ranks(dipAt: Int) =
+            RankingCurve
+                .points(IntArray(140) { 1_000_000 - 1_000 * it - (if (it == dipAt - 1) 500 else 0) }, emptyList(), 60)
+                .map { it[0] }
+        // At rank 120 (twice 60) the line from rank 100 to 140 is 500 off, over 200: the scan stops
+        // before the dip (119), keeps it (120) and goes on from it to the last rank.
+        assertEquals((1..100).toList() + listOf(119, 120, 140), ranks(120))
+        // At rank 121, 500 off is within 1,000: one line from rank 100 to the last.
+        assertEquals((1..100).toList() + listOf(140), ranks(121))
+    }
+
+    @Test
     fun `a curve that needs more than 20,000 points refuses the raid`() {
         val zigzag = IntArray(50_000) { if (it % 2 == 0) 1_000_000 else 990_000 }
         assertEquals(

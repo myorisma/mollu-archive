@@ -66,6 +66,21 @@ class RankingFilesTest {
     }
 
     @Test
+    fun `the reader runs with one thread, its memory limit, no extensions and no temp files`() {
+        files().use { files ->
+            fun setting(name: String) =
+                files.query("select current_setting('$name')::varchar") { it.getString(1) }.single()
+            assertEquals("1", setting("threads"))
+            assertEquals("244.1 MiB", setting("memory_limit"))
+            assertEquals("false", setting("autoinstall_known_extensions"))
+            assertEquals("false", setting("autoload_known_extensions"))
+            assertEquals("", setting("temp_directory"))
+            assertEquals("false", setting("enable_external_access"))
+            assertEquals("true", setting("lock_configuration"))
+        }
+    }
+
+    @Test
     fun `a view is not a table`() {
         val view =
             files(
@@ -122,17 +137,29 @@ class RankingFilesTest {
             "insert into complete_runs values (1, 999, 1); "
 
     @Test
-    fun `a runid twice cannot multiply the joined rows past the students table`() {
-        val twice =
-            teamTables +
-                "insert into runs values (1, 1), (1, 1), (1, 1); " +
-                "insert into students values (101, 'five', 90, 0, 0, 1, 0), (102, 'five', 90, 1, 1, 1, 0)"
-        files(twice).use { files ->
-            assertEquals(
-                "students joins more rows than it has",
-                assertFailsWith<RaidRefusedException> { files.clears(null) {} }.message,
-            )
-        }
+    fun `a runid or crunid twice cannot count a party in two clears`() {
+        val students = "insert into students values (101, 'five', 90, 0, 0, 1, 0), (102, 'five', 90, 1, 1, 1, 0)"
+
+        fun refused(tables: String) =
+            files(tables).use { files ->
+                assertFailsWith<RaidRefusedException> {
+                    files.clears(null) {}
+                }.message
+            }
+        assertEquals(
+            "raid1.db table runs has a runid twice",
+            refused(
+                teamTables +
+                    "insert into runs values (1, 1), (1, 2); insert into complete_runs values (2, 998, 2); $students",
+            ),
+        )
+        assertEquals(
+            "students joins more rows than it has",
+            refused(
+                teamTables +
+                    "insert into runs values (1, 1); insert into complete_runs values (1, 998, 2), (1, 997, 3); $students",
+            ),
+        )
     }
 
     @Test

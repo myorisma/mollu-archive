@@ -113,6 +113,11 @@ object RankingManifest {
                 val difficulties = list(entry, "difficulty")
                 val sameLength = armors.size == difficulties.size
                 if (!sameLength) throw ManifestEntryException("armors and difficulty differ in length")
+                if (armors.map { armorType(it) }.toSet().size !=
+                    armors.size
+                ) {
+                    throw ManifestEntryException("armors names a type twice")
+                }
                 armors.zip(difficulties).associate { (armor, difficulty) -> armorType(armor) to difficulty(difficulty) }
             } else {
                 emptyMap()

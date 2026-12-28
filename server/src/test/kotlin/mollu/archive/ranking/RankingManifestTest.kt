@@ -109,6 +109,18 @@ class RankingManifestTest {
     }
 
     @Test
+    fun `a 대결전 entry naming one armour type twice is refused`() {
+        val twice =
+            entry("20261216")
+                .replace("Total Assault", "Grand Assault")
+                .replace(
+                    "\"source\"",
+                    "\"armors\": [\"Light\", \"light\"], \"difficulty\": [\"Insane\", \"Torment\"], \"source\"",
+                )
+        assertEquals(listOf("JP[0] (S1 20261216): armors names a type twice"), read(twice).refused)
+    }
+
+    @Test
     fun `two entries for one raid are both left out`() {
         val read = read(entry("20221207"), entry("20221207", season = "S2"), entry("20221214"))
         assertEquals(listOf(LocalDate.of(2022, 12, 14)), read.raids.map { it.date })

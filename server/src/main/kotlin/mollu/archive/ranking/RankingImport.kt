@@ -208,6 +208,7 @@ class RankingImport(
         val teamArmors = armors.filter { files.hasTeams(it) }
         val missing = armors - teamArmors.toSet()
         val joinNone = mutableListOf<ArmorType?>()
+        var anyClear = false
         val studentsOf = teamArmors.associateWith { files.studentIds(it) }
         val unknown = (studentsOf.values.flatten().toSet() - knownStudents).sorted()
         if (unknown.isNotEmpty()) {
@@ -257,10 +258,24 @@ class RankingImport(
                 }
                 buckets.getOrPut(Bucket(armor, difficultyOf(armor, clear))) { BucketTally() }.add(clear)
             }
-            // An armour type whose tables are empty has no teams of its own; one whose rows join nothing is broken.
-            if (clears == 0 && studentsOf.getValue(armor).isNotEmpty()) joinNone += armor
-            if (armor == null && clears != teamRanks.size) {
-                log.warn("Ranking raid {}: {} of {} runs with teams join their students", name, clears, teamRanks.size)
+            anyClear = anyClear || clears > 0
+            // Only a 대결전 type may have no teams of its own, and only with both its tables empty (plan 7:
+            // a run is in the .db when one type has teams). Any other type without a clear is broken.
+            val rightlyEmpty = armor != null && files.runCount(armor) == 0L && studentsOf.getValue(armor).isEmpty()
+            if (clears == 0 && rightlyEmpty) {
+                log.info("Ranking raid {}: no teams for {}, its tables are empty", name, armor.code)
+            } else if (clears == 0) {
+                joinNone += armor
+            } else if (clears != teamRanks.size) {
+                // P3 counts on team_clears, not team_runs, for this reason.
+                val type = armor?.let { " for ${it.code}" } ?: ""
+                log.warn(
+                    "Ranking raid {}: {} of {} runs with teams join their students{}",
+                    name,
+                    clears,
+                    teamRanks.size,
+                    type,
+                )
             }
         }
         if (multiAssist > 0) log.warn("Ranking raid {}: {} clears with more than one 조력자", name, multiAssist)
@@ -278,6 +293,10 @@ class RankingImport(
 
                 joinNone.isNotEmpty() -> {
                     "no run with teams joins its students" + forArmors(joinNone)
+                }
+
+                !anyClear -> {
+                    "no type has a run with teams"
                 }
 
                 else -> {
