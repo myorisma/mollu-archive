@@ -13,7 +13,7 @@ class RankingTeamsTest {
         build: Build = Build.STAR5,
         assist: Boolean = false,
         opening: Int? = slot,
-    ) = Member(id, build, 90, slot, assist, opening)
+    ) = Member(id, build, slot, assist, opening)
 
     private fun party(vararg members: Member) = Party(members.toList())
 

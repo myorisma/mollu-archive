@@ -124,8 +124,8 @@ object RankingManifest {
             internal = text(entry, "internal"),
             terrains = terrains.toSet(),
             source = source,
-            dbPath = path(entry, "db", Regex("""[A-Z]{2}/[0-9]{8}\.db"""), region),
-            runsPath = path(entry, "unfiltered_runs", Regex("""[A-Z]{2}/[0-9]{8}_unfiltered_runs\.parquet"""), region),
+            dbPath = path(entry, "db", "$region/${DATE.format(date)}.db"),
+            runsPath = path(entry, "unfiltered_runs", "$region/${DATE.format(date)}_unfiltered_runs.parquet"),
             topDifficulties = tops,
             entry = entry,
         )
@@ -151,13 +151,10 @@ object RankingManifest {
     private fun path(
         entry: JsonNode,
         key: String,
-        shape: Regex,
-        region: String,
+        expected: String,
     ): String {
         val path = text(entry, key)
-        if (!shape.matches(path) || !path.startsWith("$region/")) {
-            throw ManifestEntryException("$key '${outside(path)}' is not $region/${shape.pattern.substringAfter('/')}")
-        }
+        if (path != expected) throw ManifestEntryException("$key '${outside(path)}' is not $expected")
         return path
     }
 

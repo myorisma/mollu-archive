@@ -37,7 +37,6 @@ enum class Build(
 data class Member(
     val studentId: Int,
     val build: Build,
-    val level: Int,
     val slot: Int,
     val assist: Boolean,
     val opening: Int?,

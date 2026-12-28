@@ -521,8 +521,50 @@ class RankingImportTest {
     }
 
     @Test
+    fun `a 대결전 type with empty team tables keeps the teams of the other types`() {
+        val (db, runs) =
+            grandAssault(
+                "empty-special",
+                "insert into combined_difficulty_stats values (['Insane', 'Torment'], 2, 0, 0, 0), " +
+                    "(['Insane', 'Insane'], 2, 0, 0, 0), (['Extreme', 'Insane'], 1, 0, 0, 0), (['Extreme', 'None'], 1, 0, 0, 0)",
+            )
+        duck(db.path) { execute("delete from students_Special; delete from runs_Special") }
+        val seasonId = import.import(raid(Content.GRAND_ASSAULT, "S40", "2026-12-16", tops), db, runs)
+        assertNull(dsl.fetchValue("select teams_left_out from ranking_raids where season_id = ?", seasonId))
+        assertEquals(
+            listOf<Any?>("light"),
+            dsl
+                .fetch(
+                    "select distinct armor_type from ranking_compositions where season_id = ?",
+                    seasonId,
+                ).map { it.get(0) },
+        )
+    }
+
+    @Test
+    fun `an empty complete_runs is logged as teams left out`() {
+        val (db, runs) = totalAssault("no-complete", "$teams\ndelete from complete_runs")
+        val seasonId = import.import(raid(Content.TOTAL_ASSAULT, "S43", "2022-12-07"), db, runs)
+        assertEquals(
+            "complete_runs is empty",
+            dsl.fetchValue("select teams_left_out from ranking_raids where season_id = ?", seasonId),
+        )
+    }
+
+    @Test
+    fun `unknown students are named up to ten, then counted`() {
+        val many = (1..12).joinToString(", ") { "(${90_000 + it}, 'five', 90, 3, false, 6, false)" }
+        val (db, runs) = totalAssault("many-unknown", "$teams\ninsert into students values $many")
+        val error =
+            assertFailsWith<RaidRefusedException> {
+                import.import(raid(Content.TOTAL_ASSAULT, "S43", "2022-12-07"), db, runs)
+            }
+        assertEquals("unknown students ${(90_001..90_010).toList()} and 2 more", error.message)
+    }
+
+    @Test
     fun `a file that cannot be read refuses the raid with the cause`() {
-        val (db, runs) = totalAssault("no-column", "$teams\nalter table students drop column level")
+        val (db, runs) = totalAssault("no-column", "$teams\nalter table students drop column slot")
         val error =
             assertFailsWith<RaidRefusedException> {
                 import.import(raid(Content.TOTAL_ASSAULT, "S43", "2022-12-07"), db, runs)

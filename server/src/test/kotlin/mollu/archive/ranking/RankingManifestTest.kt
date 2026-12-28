@@ -85,9 +85,7 @@ class RankingManifestTest {
         RankingManifest.read("""{"databases": {"JP": [${entries.joinToString()}]}}""".toByteArray(), "JP")
 
     @Test
-    fun `a file path outside the region's files is refused`() {
-        val db = """is not JP/[0-9]{8}\.db"""
-        val runs = """is not JP/[0-9]{8}_unfiltered_runs\.parquet"""
+    fun `a file path other than the region's files of the entry's date is refused`() {
         val read =
             read(
                 entry("20221207", db = "../../x"),
@@ -95,13 +93,15 @@ class RankingManifestTest {
                 entry("20221209", runs = "../../x"),
                 entry("20221210", db = "EU/20221210.db"),
                 entry("20221211"),
+                entry("20221212", db = "JP/20221213.db"),
             )
         assertEquals(
             listOf(
-                "JP[0] (S1 20221207): db '../../x' $db",
-                "JP[1] (S1 20221208): db 'https://other.host/x' $db",
-                "JP[2] (S1 20221209): unfiltered_runs '../../x' $runs",
-                "JP[3] (S1 20221210): db 'EU/20221210.db' $db",
+                "JP[0] (S1 20221207): db '../../x' is not JP/20221207.db",
+                "JP[1] (S1 20221208): db 'https://other.host/x' is not JP/20221208.db",
+                "JP[2] (S1 20221209): unfiltered_runs '../../x' is not JP/20221209_unfiltered_runs.parquet",
+                "JP[3] (S1 20221210): db 'EU/20221210.db' is not JP/20221210.db",
+                "JP[5] (S1 20221212): db 'JP/20221213.db' is not JP/20221212.db",
             ),
             read.refused,
         )

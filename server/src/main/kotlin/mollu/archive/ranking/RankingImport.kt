@@ -208,8 +208,12 @@ class RankingImport(
         val teamArmors = armors.filter { files.hasTeams(it) }
         val missing = armors - teamArmors.toSet()
         val joinNone = mutableListOf<ArmorType?>()
-        val unknown = teamArmors.flatMap { files.studentIds(it) }.toSet() - knownStudents
-        if (unknown.isNotEmpty()) throw RaidRefusedException("unknown students ${unknown.sorted()}")
+        val studentsOf = teamArmors.associateWith { files.studentIds(it) }
+        val unknown = (studentsOf.values.flatten().toSet() - knownStudents).sorted()
+        if (unknown.isNotEmpty()) {
+            val more = if (unknown.size > 10) " and ${unknown.size - 10} more" else ""
+            throw RaidRefusedException("unknown students ${unknown.take(10)}$more")
+        }
 
         val rules = leftOut.filter { it.content == raid.content && it.startDay == season.startDay }
         rules.filter { it.build == null }.forEach {
@@ -253,17 +257,26 @@ class RankingImport(
                 }
                 buckets.getOrPut(Bucket(armor, difficultyOf(armor, clear))) { BucketTally() }.add(clear)
             }
-            if (clears == 0) joinNone += armor
+            // An armour type whose tables are empty has no teams of its own; one whose rows join nothing is broken.
+            if (clears == 0 && studentsOf.getValue(armor).isNotEmpty()) joinNone += armor
+            if (armor == null && clears != teamRanks.size) {
+                log.warn("Ranking raid {}: {} of {} runs with teams join their students", name, clears, teamRanks.size)
+            }
         }
         if (multiAssist > 0) log.warn("Ranking raid {}: {} clears with more than one 조력자", name, multiAssist)
         if (rules.any { it.build != null }) log.info("Ranking raid {}: {} runs left out by rule", name, matchedRules)
         val leftOutReason =
             when {
+                teamRanks.isEmpty() -> {
+                    "complete_runs is empty"
+                }
+
+                // A type without tables drops the teams of the whole raid: its clears would be missing from every count.
                 missing.isNotEmpty() -> {
                     "no team tables" + forArmors(missing)
                 }
 
-                teamRanks.isNotEmpty() && joinNone.isNotEmpty() -> {
+                joinNone.isNotEmpty() -> {
                     "no run with teams joins its students" + forArmors(joinNone)
                 }
 
