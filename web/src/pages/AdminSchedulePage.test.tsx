@@ -1489,9 +1489,7 @@ describe('공식 그림 받기', () => {
     render(<App />);
     await screen.findByRole('heading', { level: 1, name: '확정 일정' });
     const box = scheduleBox();
-    expect(
-      await within(box).findByText('다른 주소로 넘기는 응답이라 받지 않았어요.'),
-    ).toBeTruthy();
+    expect(await within(box).findByText('다른 주소로 넘기는 응답이라 받지 않았어요.')).toBeTruthy();
     // A 403 may be a wrong path too: the user-approved words send the admin to the address first.
     expect(
       within(box).getByText(
