@@ -389,15 +389,29 @@ async function animationsEnded(page: Page): Promise<void> {
 }
 
 /**
+ * Puts the pointer over every toast shown, or takes it away again, by events alone: the page's own
+ * pointer stays where it is. A done toast goes by itself after 4s or more, and the pointer over it
+ * holds that clock (direction.md 65.4).
+ */
+const pointToasts = (page: Page, type: 'pointerover' | 'pointerout') =>
+  page.evaluate((type) => {
+    for (const toast of document.querySelectorAll('.toast'))
+      toast.dispatchEvent(new PointerEvent(type, { bubbles: true }));
+  }, type);
+
+/**
  * The serious and critical violations of the page as it is, its animations ended; a contrast one
- * with the colours and the ratio axe measured.
+ * with the colours and the ratio axe measured. A toast is held while axe reads: one whose time ran
+ * out during the read was measured half faded out (CI run 52203386296).
  */
 export async function seriousViolations(page: Page): Promise<string[]> {
+  await pointToasts(page, 'pointerover');
   await animationsEnded(page);
   await hideAriaReflection(page);
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
+  await pointToasts(page, 'pointerout');
   return results.violations
     .filter((rule) => rule.impact === 'serious' || rule.impact === 'critical')
     .flatMap((rule) =>
