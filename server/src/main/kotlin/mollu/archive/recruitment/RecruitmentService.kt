@@ -561,10 +561,14 @@ class RecruitmentService(
                         .groupBy { it.studentId }
                         .mapValues { (_, copies) -> copies.first().isNew!! },
             )
+        // The period's exchanges, sent from the form, after the record: the cap counts its pulls. One
+        // transaction, so a refused list leaves the record unsaved too (design standard 94.1).
+        val exchangeOffered =
+            body.exchanges?.let { writeExchanges(memberId, banners, banner.facts.periodId, it, now).offered }.orEmpty()
         // As a delete does: the old period's split goes with its last record (plan 5.7 P4).
         moved?.let { dropSplitsWithoutRecords(banners.getValue(it.facts.bannerId).facts.periodId) }
         recalculate(memberId, banners, pityAuto)
-        val newStudents = offer(memberId, offered, banner.periodStartsAt, now)
+        val newStudents = offer(memberId, (offered + exchangeOffered).distinct(), banner.periodStartsAt, now)
         return page(memberId, bannerId, banners, pityAuto).copy(newStudents = newStudents)
     }
 
@@ -607,11 +611,39 @@ class RecruitmentService(
         lockMember(memberId)
         val banners = loadBanners()
         val now = clock.now()
+        val written = writeExchanges(memberId, banners, periodId, body.students, now)
+        val newStudents = offer(memberId, written.offered, written.period.periodStartsAt, now)
+        return exchangeBlock(
+            View(banners, emptyMap(), written.students.toSet()),
+            written.period,
+            written.pulls,
+            written.students,
+            written.news,
+            false,
+        )!!.copy(newStudents = newStudents)
+    }
+
+    private class WrittenExchanges(
+        val period: Banner,
+        val pulls: Int,
+        val students: List<Int>,
+        val news: Set<Int>,
+        val offered: List<Int>,
+    )
+
+    /** Replaces the period's exchanges after the checks of [exchanges]; the caller holds the member's lock. */
+    private fun writeExchanges(
+        memberId: Long,
+        banners: Map<Long, Banner>,
+        periodId: Long,
+        requested: List<RecruitmentExchangeRequest>,
+        now: Instant,
+    ): WrittenExchanges {
         val periodBanners = banners.values.filter { it.facts.periodId == periodId && !it.periodStartsAt.isAfter(now) }
         val period = periodBanners.firstOrNull() ?: throw RecruitmentException(RecruitmentError.PERIOD_NOT_FOUND)
         check(RecruitmentPity.oldRule(period.periodEndsAt), RecruitmentError.NO_EXCHANGE)
         val formOf = oneForm(banners)
-        val students = body.students.map { formOf(it.studentId) }
+        val students = requested.map { formOf(it.studentId) }
         val pickups = periodBanners.flatMap { it.facts.pickupIds }.toSet()
         check(students.size <= EXCHANGES_MAX && students.all { it in pickups }, RecruitmentError.INVALID_EXCHANGE)
         val records =
@@ -644,7 +676,7 @@ class RecruitmentService(
         val markedInRecords =
             if (records.isEmpty()) emptySet() else recordNews(memberId, records.map { it.facts.bannerId }, formOf)
         val ownNew =
-            body.students
+            requested
                 .filter { it.isNew != null }
                 .groupBy { formOf(it.studentId) }
                 .mapValues { (_, copies) -> copies.first().isNew!! }
@@ -687,10 +719,7 @@ class RecruitmentService(
             .deleteFrom(RECRUITMENT_EXCHANGE_CHECKS)
             .where(RECRUITMENT_EXCHANGE_CHECKS.USER_ID.eq(memberId), RECRUITMENT_EXCHANGE_CHECKS.PERIOD_ID.eq(periodId))
             .execute()
-        val newStudents = offer(memberId, offered, period.periodStartsAt, now)
-        val news = ids.filter { isNew.getValue(it) }.toSet()
-        return exchangeBlock(View(banners, emptyMap(), students.toSet()), period, pulls, students, news, false)!!
-            .copy(newStudents = newStudents)
+        return WrittenExchanges(period, pulls, students, ids.filter { isNew.getValue(it) }.toSet(), offered)
     }
 
     /**

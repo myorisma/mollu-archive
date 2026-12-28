@@ -336,6 +336,13 @@ data class RecruitmentRecordRequest(
     val ownChoice: Boolean = false,
     /** At most 500 characters; blank is none. */
     val memo: String? = null,
+    /**
+     * The whole exchange list of the banner's period, as [RecruitmentExchangesRequest.students], saved with
+     * the record in one transaction (all or nothing). Null leaves the exchanges as they are. `noExchange`
+     * for a period from 2026-11-10, `invalidExchange` and `tooManyExchanges` as on the exchanges PUT.
+     */
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+    val exchanges: List<RecruitmentExchangeRequest>? = null,
 )
 
 /**

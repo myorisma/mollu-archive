@@ -140,6 +140,65 @@ class RecruitmentExchangeApiTest : TacticDbTest() {
             }.andExpect { problem(403, SecurityProblems.CSRF) }
     }
 
+    /** Design standard 94.1, spec 8 (2026-12-28): the form saves the period's exchanges with its record. */
+    @Test
+    fun `a record save carries the period's exchanges, counted with its own pulls, and a later save without them keeps them`() {
+        save(oldFes, pulls(150)).andExpect { status { isOk() } }
+        // 150 saved + 250 here: 400 points, two exchanges, in one request.
+        save(
+            oldPickup,
+            """{"gemPulls": 250, "exchanges": [{"studentId": $SPECIAL_20001}, {"studentId": $STRIKER_9001, "isNew": false}]}""",
+        ).andExpect {
+            status { isOk() }
+            jsonPath("$.record.pulls") { value(250) }
+        }
+        mockMvc.get("/api/v1/me/recruitment") { cookie(member) }.andExpect {
+            jsonPath("$.periods[0].exchanges.points") { value(400) }
+            jsonPath("$.periods[0].exchanges.students.length()") { value(2) }
+            jsonPath("$.periods[0].exchanges.students[0].id") { value(SPECIAL_20001) }
+            jsonPath("$.periods[0].exchanges.students[0].isNew") { value(true) }
+            jsonPath("$.periods[0].exchanges.students[1].isNew") { value(false) }
+        }
+        // Left out: the exchanges stay as they are.
+        save(oldPickup, pulls(260)).andExpect { status { isOk() } }
+        assertEquals(2, dsl.fetchCount(RECRUITMENT_EXCHANGES))
+        // An empty list clears them.
+        save(oldPickup, """{"gemPulls": 260, "exchanges": []}""").andExpect { status { isOk() } }
+        assertEquals(0, dsl.fetchCount(RECRUITMENT_EXCHANGES))
+    }
+
+    @Test
+    fun `a record save whose exchanges pass the cap is refused whole - neither the record nor the list changes`() {
+        save(oldPickup, pulls(200)).andExpect { status { isOk() } }
+        exchange(oldPeriod, STRIKER_9001).andExpect { status { isOk() } }
+        // 399 pulls allow one; two are refused, and the 399 is not saved either.
+        save(
+            oldPickup,
+            """{"gemPulls": 399, "exchanges": [{"studentId": $STRIKER_9001}, {"studentId": $SPECIAL_20001}]}""",
+        ).andExpect { problem(400, "tooManyExchanges") }
+        mockMvc.get("/api/v1/me/recruitment/records/$oldPickup") { cookie(member) }.andExpect {
+            jsonPath("$.record.pulls") { value(200) }
+        }
+        assertEquals(1, dsl.fetchCount(RECRUITMENT_EXCHANGES))
+        // A student who is no pickup of the period: refused whole too.
+        save(oldPickup, """{"gemPulls": 400, "exchanges": [{"studentId": $STRIKER_10001}]}""")
+            .andExpect { problem(400, "invalidExchange") }
+        mockMvc.get("/api/v1/me/recruitment/records/$oldPickup") { cookie(member) }.andExpect {
+            jsonPath("$.record.pulls") { value(200) }
+        }
+    }
+
+    @Test
+    fun `a record save of a period from 2026-11-10 with exchanges gets noExchange and saves nothing`() {
+        save(newBanner, """{"gemPulls": 200, "endStack": 10, "exchanges": [{"studentId": $STRIKER_10001}]}""")
+            .andExpect { problem(400, "noExchange") }
+        mockMvc.get("/api/v1/me/recruitment/records/$newBanner") { cookie(member) }.andExpect {
+            jsonPath("$.record") { value(null) }
+        }
+        // Left out, the same save goes through.
+        save(newBanner, """{"gemPulls": 200, "endStack": 10}""").andExpect { status { isOk() } }
+    }
+
     @Test
     fun `the banners of a period share one pool - 400 points allow two exchanges, a third is refused`() {
         save(oldPickup, pulls(250)).andExpect { status { isOk() } }
