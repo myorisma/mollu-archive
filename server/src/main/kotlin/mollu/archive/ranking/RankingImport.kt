@@ -19,6 +19,7 @@ import tools.jackson.databind.json.JsonMapper
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
+import java.sql.SQLTimeoutException
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -67,7 +68,11 @@ class RankingImport(
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
-    /** Stores the raid and returns our season's id, or throws [RaidRefusedException] with the reason. */
+    /**
+     * Stores the raid and returns our season's id, or throws [RaidRefusedException] with the reason
+     * ([UnknownStudentsException] when only our student table lacks some ids), or
+     * [RankingRunException] when the failure is ours (a time or memory limit), not the file's.
+     */
     fun import(
         raid: ManifestRaid,
         db: RankingDownload,
@@ -80,12 +85,24 @@ class RankingImport(
         val season: JapanSeason
         val data: RaidData
         try {
+            storable(raid, db, runs)
             season = RankingSeasons.match(raid, seasons)
             data = RankingFiles(db.path, runs.path).use { read(name, raid, season, it, known) }
         } catch (e: RaidRefusedException) {
             log.warn("Ranking raid {} refused: {}", name, e.message)
             throw e
         } catch (e: Exception) {
+            // Our side, not the file: a statement past its time limit or DuckDB past its memory limit.
+            // Not the file's fault: counted for the raid, which the next run tries again (refused after
+            // three in a row, plan 4).
+            val causes = generateSequence<Throwable>(e) { it.cause }.toList()
+            if (causes.any { it is SQLTimeoutException || it.message.orEmpty().contains("Out of Memory Error") }) {
+                throw RankingRunException(
+                    "could not be read on our side: ${RankingManifest.outside(e.message)}",
+                    e,
+                    counts = true,
+                )
+            }
             // A broken or crafted file: an unknown name, a missing column, a file DuckDB cannot open.
             // The reason names the files, not where they are.
             val folders =
@@ -127,6 +144,29 @@ class RankingImport(
         )
         return season.id
     }
+
+    /** What PostgreSQL would refuse as a raw error: a NUL in the entry (jsonb), a header past its column. */
+    private fun storable(
+        raid: ManifestRaid,
+        db: RankingDownload,
+        runs: RankingDownload,
+    ) {
+        if (RankingManifest.NUL.containsMatchIn(
+                raid.entry.toString(),
+            )
+        ) {
+            throw RaidRefusedException("the manifest entry holds a NUL character")
+        }
+        for (file in listOf(db, runs)) {
+            if ((file.etag?.length ?: 0) > MAX_ETAG) throw RaidRefusedException("an ETag is longer than $MAX_ETAG")
+            if ((file.lastModified?.length ?: 0) > MAX_LAST_MODIFIED) {
+                throw RaidRefusedException("a Last-Modified is longer than $MAX_LAST_MODIFIED")
+            }
+        }
+    }
+
+    /** Our season of [raid], or [RaidRefusedException]: needs the manifest entry only. */
+    fun match(raid: ManifestRaid): JapanSeason = RankingSeasons.match(raid, japanSeasons(raid.content))
 
     /** Reads everything of one raid from its files. [name] is for the log. */
     fun read(
@@ -213,7 +253,7 @@ class RankingImport(
         val unknown = (studentsOf.values.flatten().toSet() - knownStudents).sorted()
         if (unknown.isNotEmpty()) {
             val more = if (unknown.size > 10) " and ${unknown.size - 10} more" else ""
-            throw RaidRefusedException("unknown students ${unknown.take(10)}$more")
+            throw UnknownStudentsException("unknown students ${unknown.take(10)}$more", unknown)
         }
 
         val rules = leftOut.filter { it.content == raid.content && it.startDay == season.startDay }
@@ -230,58 +270,79 @@ class RankingImport(
         var firstBreak: String? = null
         var multiAssist = 0
         var matchedRules = 0
-        for (armor in teamArmors) {
-            var clears = 0
-            files.clears(armor) { read ->
-                clears++
-                val clear = RankingTeams.fold(read)
-                val twice = RankingTeams.twice(clear)
-                if (twice != null) {
-                    if (broken++ == 0) firstBreak = "${armor?.code ?: ""} $twice".trim()
-                    return@clears
-                }
-                if (RankingTeams.assists(clear) > 1) multiAssist++
-                val ruled =
-                    rules.any { rule ->
-                        rule.build != null &&
-                            clear.rank == rule.rank &&
-                            clear.parties.any { party ->
-                                party.members.any {
-                                    it.studentId == rule.studentId &&
-                                        it.build == rule.build
-                                }
-                            }
+        var teamBreak: String? = null
+        var sets = 0
+        // A team table that breaks leaves the teams out, not the raid: the cut and the curve come from the
+        // parquet (plan 8). Unknown students still refuse the raid, to be fetched again (plan 4).
+        try {
+            for (armor in teamArmors) {
+                var clears = 0
+                files.clears(armor) { read ->
+                    clears++
+                    val clear = RankingTeams.fold(read)
+                    val twice = RankingTeams.twice(clear)
+                    if (twice != null) {
+                        if (broken++ == 0) firstBreak = "${armor?.code ?: ""} $twice".trim()
+                        return@clears
                     }
-                if (ruled) {
-                    matchedRules++
-                    return@clears
+                    if (RankingTeams.assists(clear) > 1) multiAssist++
+                    val ruled =
+                        rules.any { rule ->
+                            rule.build != null &&
+                                clear.rank == rule.rank &&
+                                clear.parties.any { party ->
+                                    party.members.any {
+                                        it.studentId == rule.studentId &&
+                                            it.build == rule.build
+                                    }
+                                }
+                        }
+                    if (ruled) {
+                        matchedRules++
+                        return@clears
+                    }
+                    val tally = buckets.getOrPut(Bucket(armor, difficultyOf(armor, clear))) { BucketTally() }
+                    val before = tally.compositions.size
+                    tally.add(clear)
+                    sets += tally.compositions.size - before
+                    // The tallies live on the heap: past this many sets of parties the file is not one we know.
+                    if (sets > MAX_SETS) throw RaidRefusedException("more than $MAX_SETS sets of parties")
                 }
-                buckets.getOrPut(Bucket(armor, difficultyOf(armor, clear))) { BucketTally() }.add(clear)
+                anyClear = anyClear || clears > 0
+                // Only a 대결전 type may have no teams of its own, and only with both its tables empty (plan 7:
+                // a run is in the .db when one type has teams). Any other type without a clear is broken.
+                val rightlyEmpty = armor != null && files.runCount(armor) == 0L && studentsOf.getValue(armor).isEmpty()
+                if (clears == 0 && rightlyEmpty) {
+                    log.info("Ranking raid {}: no teams for {}, its tables are empty", name, armor.code)
+                } else if (clears == 0) {
+                    joinNone += armor
+                } else if (clears != teamRanks.size) {
+                    // P3 counts on team_clears, not team_runs, for this reason. In a 대결전 a run need not have
+                    // teams for every type, so it is no warning there.
+                    val line = "Ranking raid {}: {} of {} runs with teams join their students{}"
+                    val type = armor?.let { " for ${it.code}" } ?: ""
+                    if (armor ==
+                        null
+                    ) {
+                        log.warn(line, name, clears, teamRanks.size, type)
+                    } else {
+                        log.info(line, name, clears, teamRanks.size, type)
+                    }
+                }
             }
-            anyClear = anyClear || clears > 0
-            // Only a 대결전 type may have no teams of its own, and only with both its tables empty (plan 7:
-            // a run is in the .db when one type has teams). Any other type without a clear is broken.
-            val rightlyEmpty = armor != null && files.runCount(armor) == 0L && studentsOf.getValue(armor).isEmpty()
-            if (clears == 0 && rightlyEmpty) {
-                log.info("Ranking raid {}: no teams for {}, its tables are empty", name, armor.code)
-            } else if (clears == 0) {
-                joinNone += armor
-            } else if (clears != teamRanks.size) {
-                // P3 counts on team_clears, not team_runs, for this reason.
-                val type = armor?.let { " for ${it.code}" } ?: ""
-                log.warn(
-                    "Ranking raid {}: {} of {} runs with teams join their students{}",
-                    name,
-                    clears,
-                    teamRanks.size,
-                    type,
-                )
-            }
+        } catch (e: UnknownStudentsException) {
+            throw e
+        } catch (e: RaidRefusedException) {
+            teamBreak = e.message
         }
         if (multiAssist > 0) log.warn("Ranking raid {}: {} clears with more than one 조력자", name, multiAssist)
         if (rules.any { it.build != null }) log.info("Ranking raid {}: {} runs left out by rule", name, matchedRules)
         val leftOutReason =
             when {
+                teamBreak != null -> {
+                    teamBreak
+                }
+
                 teamRanks.isEmpty() -> {
                     "complete_runs is empty"
                 }
@@ -549,7 +610,7 @@ class RankingImport(
                 )
             }
 
-    private fun studentIds(): Set<Int> =
+    fun studentIds(): Set<Int> =
         dsl
             .select(STUDENTS.ID)
             .from(STUDENTS)
@@ -573,6 +634,21 @@ class RankingImport(
     private companion object {
         val JAPAN: ZoneId = ZoneId.of("Asia/Tokyo")
         const val BATCH = 1000
+
+        /**
+         * The most sets of parties of one raid, so that the tallies fit the unit's 256 MB heap. The
+         * largest sample has 11,419 (대결전 S40). Measured under the unit's JAVA_OPTS (SerialGC,
+         * -Xmx256m), as the sum of the heap pools' peaks with the application's own 73 MB before:
+         * 11,419 sets 148 MB; made-up files with 30,000 sets of four parties 201 MB in a test and 244 MB
+         * in a whole run. That sum counts garbage not yet collected: the same 30,000 sets pass with
+         * -Xmx150m and run out of memory with -Xmx128m. Above it the raid is stored without its teams
+         * (plan 4).
+         */
+        const val MAX_SETS = 30_000
+
+        /** The ETag and Last-Modified columns of V91. */
+        const val MAX_ETAG = 200
+        const val MAX_LAST_MODIFIED = 64
         val json: JsonMapper = JsonMapper.builder().build()
     }
 }

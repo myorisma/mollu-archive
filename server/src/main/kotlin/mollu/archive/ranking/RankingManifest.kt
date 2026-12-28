@@ -81,10 +81,16 @@ object RankingManifest {
     }
 
     /** Text from outside for a log line: no control characters, at most 80 characters. */
-    fun outside(text: String?): String {
+    fun outside(
+        text: String?,
+        max: Int = 80,
+    ): String {
         val clean = text.orEmpty().filterNot { it.isISOControl() }
-        return if (clean.length <= 80) clean else clean.take(80) + "…"
+        return if (clean.length <= max) clean else clean.take(max) + "…"
     }
+
+    /** An escaped NUL in JSON text: \\u0000 after an even number of backslashes (none, or escaped ones). */
+    val NUL = Regex("""(?<!\\)((?:\\\\)*)\\u0000""")
 
     private fun raid(
         entry: JsonNode,

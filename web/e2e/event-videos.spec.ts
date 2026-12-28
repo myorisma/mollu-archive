@@ -1,15 +1,22 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { eventVideoHalves, GUIDE_VIDEOS, OFFICIAL_VIDEOS } from '../src/eventVideos';
 import { seriousViolations } from './editor';
 
 // 영상 on the event page (direction.md 90.8, 90.9; rework plan 7.4) at 390 and 1280: nothing of
 // YouTube before the press, the player in the plate's place after it, and the small player docked
 // at the bottom right once its place scrolls out of view, with the quiet panel holding the place.
-// The list lives in the web code, so the test takes its first official video; the event around it
-// is made up and served by the test, and YouTube's player is a blank page served by the test.
+// The list lives in the web code, so the test takes an event of it, one with two videos in its
+// 한국 half where there is one, so that plates after the open one reflow; the event around the
+// videos is made up and served by the test, and YouTube's player is a blank page served by it.
 
-const VIDEO = OFFICIAL_VIDEOS[0];
+const EVENT =
+  OFFICIAL_VIDEOS.flatMap((video) => video.eventIds).find(
+    (eventId) => (eventVideoHalves(eventId)?.kr.length ?? 0) >= 2,
+  ) ?? OFFICIAL_VIDEOS[0]?.eventIds[0];
 const WIDTHS = [390, 1280] as const;
+
+/** A host of YouTube's: the player, its pictures and its streams. */
+const YOUTUBE = /(^|\.)(youtube\.com|youtube-nocookie\.com|youtu\.be|ytimg\.com|googlevideo\.com)$/;
 
 const stage = (number: number) => ({
   stageId: 100 + number,
@@ -28,9 +35,6 @@ const stage = (number: number) => ({
 
 async function serve(page: Page, eventId: number, youTube: string[], more: object[] = []) {
   await page.clock.setFixedTime(new Date('2026-12-10T03:00:00Z'));
-  page.on('request', (request) => {
-    if (/youtube/.test(request.url())) youTube.push(request.url());
-  });
   await page.route('**/api/v1/events/*', (route) =>
     route.fulfill({
       json: {
@@ -48,8 +52,16 @@ async function serve(page: Page, eventId: number, youTube: string[], more: objec
   await page.route('**/api/v1/students', (route) =>
     route.fulfill({ json: { anyReleasedOn: false, students: [] } }),
   );
-  await page.route('https://www.youtube-nocookie.com/**', (route) =>
-    route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>player</title>' }),
+  // Every request to YouTube is caught here and none leaves the machine.
+  await page.route(
+    (url) => YOUTUBE.test(url.hostname),
+    (route) => {
+      youTube.push(route.request().url());
+      return route.fulfill({
+        contentType: 'text/html',
+        body: '<!doctype html><title>player</title>',
+      });
+    },
   );
 }
 
@@ -57,8 +69,8 @@ for (const width of WIDTHS) {
   test(`a video plays only on a press and follows the scroll small (${width})`, async ({
     page,
   }) => {
-    test.skip(!VIDEO, 'no official video entered yet');
-    const eventId = VIDEO.eventIds[0];
+    test.skip(!EVENT, 'no official video entered yet');
+    const eventId = EVENT as number;
     // The first plate drawn: 한국 before 일본.
     const halves = eventVideoHalves(eventId);
     const first = halves?.kr[0] ?? halves?.jp[0];
@@ -77,6 +89,7 @@ for (const width of WIDTHS) {
 
     await plate.click();
     const frame = page.locator('iframe.video-player');
+    await expect.poll(() => youTube.length, 'the press reaches the player').toBeGreaterThan(0);
     await expect(frame).toHaveAttribute(
       'src',
       `https://www.youtube-nocookie.com/embed/${first.videoId}?autoplay=1`,
@@ -129,6 +142,60 @@ for (const width of WIDTHS) {
     // Within 1px: the layout's sub-pixel rounding moves the row by up to about 0.8px (QA, 2026-12-28).
     const after = (await row.boundingBox())?.y ?? Number.NaN;
     expect(Math.abs(after - before)).toBeLessThanOrEqual(1);
+  });
+}
+
+/** The labels that are not whole on one line (design rules 6). */
+const cutOrWrapped = (labels: Locator) =>
+  labels.evaluateAll((nodes) =>
+    nodes
+      .filter((node) => {
+        const text = document.createRange();
+        text.selectNodeContents(node);
+        return text.getClientRects().length !== 1 || node.scrollWidth > node.clientWidth;
+      })
+      .map((node) => node.textContent),
+  );
+
+// The narrowest phone holds every label entered, not only the fullest half's.
+test('every video label is on one line at 320', async ({ page }) => {
+  test.skip(!EVENT, 'no official video entered yet');
+  await page.setViewportSize({ width: 320, height: 900 });
+  for (const eventId of new Set(OFFICIAL_VIDEOS.flatMap((video) => video.eventIds))) {
+    await serve(page, eventId, []);
+    await page.goto(`/stories/events/${eventId}`);
+    const labels = page.locator('.ev-video-label');
+    await expect(labels.first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    expect(await cutOrWrapped(labels), `event ${eventId}`).toEqual([]);
+  }
+});
+
+// The fullest half entered (three or more videos in one region): every plate and label holds.
+const FULL = OFFICIAL_VIDEOS.flatMap((video) => video.eventIds).find((eventId) => {
+  const halves = eventVideoHalves(eventId);
+  return !!halves && Math.max(halves.kr.length, halves.jp.length) >= 3;
+});
+
+for (const width of [320, 390, 1440, 1920] as const) {
+  test(`a full half of videos holds (${width})`, async ({ page }) => {
+    test.skip(!FULL, 'no event with three videos in one region entered yet');
+    const halves = FULL ? eventVideoHalves(FULL) : null;
+    if (!FULL || !halves) return;
+    const youTube: string[] = [];
+    await serve(page, FULL, youTube);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/stories/events/${FULL}`);
+    const labels = page.locator('.ev-video-label');
+    await expect(labels).toHaveText([...halves.kr, ...halves.jp].map((video) => video.label));
+    await page.evaluate(() => document.fonts.ready);
+    expect(await cutOrWrapped(labels), 'every label on one line, whole').toEqual([]);
+    const sideways = await page.evaluate(() => {
+      window.scrollTo(9999, window.scrollY);
+      return window.scrollX;
+    });
+    expect(sideways, 'no sideways scroll').toBe(0);
+    expect(youTube, 'nothing goes to YouTube before the press').toEqual([]);
   });
 }
 

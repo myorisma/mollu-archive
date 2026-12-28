@@ -18,10 +18,12 @@ import mollu.archive.officialpicture.OfficialPictureFetchStep
 import mollu.archive.officialpicture.OfficialPictureUploadStep
 import mollu.archive.picture.CardPictureCleanup
 import mollu.archive.picture.CardPictureWorker
+import mollu.archive.ranking.RankingImportRun
 import mollu.archive.recruitment.RecruitmentBannerImport
 import mollu.archive.recruitment.RecruitmentEventFill
 import mollu.archive.recruitment.RecruitmentEventProposal
 import org.slf4j.LoggerFactory
+import org.springframework.boot.ApplicationArguments
 import org.springframework.boot.Banner
 import org.springframework.boot.WebApplicationType
 import org.springframework.boot.builder.SpringApplicationBuilder
@@ -177,6 +179,14 @@ enum class BaseDataCommand(
      * none is set (old rule and banner pictures plan 4.3a). Sends no request.
      */
     FILL_RECRUITMENT_EVENTS("fill-recruitment-events"),
+
+    /**
+     * Imports the Japan ranking data (japan ranking stats plan 4): the manifest, then each raid that is
+     * new, changed or due, newest first. `--season=YYYYMMDD` takes one raid by its Japanese start date,
+     * `--limit=N` at most N raids, `--source=<folder>` a folder of copies in place of the address, and
+     * `--clear` alone deletes every ranking row. Production runs it as its own unit, off until enabled.
+     */
+    IMPORT_RANKING_STATS("import-ranking-stats"),
 }
 
 /**
@@ -305,6 +315,10 @@ object BaseDataCli {
 
                 BaseDataCommand.FILL_RECRUITMENT_EVENTS -> {
                     it.getBean(RecruitmentEventFill::class.java).run()
+                }
+
+                BaseDataCommand.IMPORT_RANKING_STATS -> {
+                    it.getBean(RankingImportRun::class.java).run(it.getBean(ApplicationArguments::class.java))
                 }
             }
         }
