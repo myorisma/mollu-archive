@@ -2238,6 +2238,7 @@ export interface components {
             /** @enum {string|null} */
             half?: "first" | "second" | null;
             jp?: components["schemas"]["MainStoryDateResponse"] | null;
+            jpDateUnofficial?: boolean | null;
             kr?: components["schemas"]["MainStoryDateResponse"] | null;
             krForecast?: components["schemas"]["MainStoryDateResponse"] | null;
             pictureUrl?: string | null;

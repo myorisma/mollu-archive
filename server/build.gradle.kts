@@ -34,6 +34,9 @@ val jooqVersion = "3.21.9"
 // (plan step 4, section 9) and only the copy commands load it, never the web app.
 val awsSdkVersion = "2.59.9"
 
+// DuckDB's JDBC driver, pinned exactly (spec 9.1); checked on the sample files written by DuckDB 1.4.1.
+val duckdbVersion = "1.5.6.0"
+
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
@@ -79,6 +82,14 @@ dependencies {
     // native code must only ever see pixels the server decoded itself (CardPictureCodec).
     implementation("com.twelvemonkeys.imageio:imageio-webp:3.15.3")
     implementation("com.github.usefulness:webp-imageio:0.11.0")
+
+    // Japan ranking files (japan ranking stats plan 3): DuckDB reads both the .db and the parquet.
+    // One jar per platform, as the one with every platform is 85 MB: the server program holds the
+    // Linux arm64 one only; tests add x86_64 Linux (CI) and Windows (this PC), bootRun adds Windows.
+    implementation("org.duckdb:duckdb_jdbc:$duckdbVersion:linux_arm64")
+    testRuntimeOnly("org.duckdb:duckdb_jdbc:$duckdbVersion:linux_amd64")
+    testRuntimeOnly("org.duckdb:duckdb_jdbc:$duckdbVersion:windows_amd64")
+    developmentOnly("org.duckdb:duckdb_jdbc:$duckdbVersion:windows_amd64")
 
     // jOOQ code generation reads the Flyway SQL files. No running database is needed.
     jooqCodegen("org.jooq:jooq-meta-extensions:$jooqVersion")

@@ -72,13 +72,21 @@ resource "aws_iam_role_policy" "app" {
         Resource = [for p in local.asset_read_only_prefixes : "${aws_s3_bucket.assets.arn}/${p}*"]
       },
       {
+        # The official picture upload adds under these (local.asset_put_only_prefixes); no s3:DeleteObject,
+        # so neither its run nor a broken-in copy can remove a stored picture.
+        Sid      = "PutOfficialPictures"
+        Effect   = "Allow"
+        Action   = ["s3:PutObject", "s3:GetObject"]
+        Resource = [for p in local.asset_put_only_prefixes : "${aws_s3_bucket.assets.arn}/${p}*"]
+      },
+      {
         Sid      = "ListAssets"
         Effect   = "Allow"
         Action   = "s3:ListBucket"
         Resource = aws_s3_bucket.assets.arn
         Condition = {
           StringLike = {
-            "s3:prefix" = [for p in concat(local.asset_writer_prefixes, local.asset_read_only_prefixes) : "${p}*"]
+            "s3:prefix" = [for p in concat(local.asset_writer_prefixes, local.asset_put_only_prefixes, local.asset_read_only_prefixes) : "${p}*"]
           }
         }
       },
