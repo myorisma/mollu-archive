@@ -18,6 +18,9 @@ import org.springframework.transaction.support.TransactionTemplate
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.nio.file.Path
+import java.time.Clock
+import java.time.Duration
+import java.time.OffsetDateTime
 import javax.imageio.ImageIO
 import javax.imageio.stream.MemoryCacheImageInputStream
 
@@ -56,8 +59,10 @@ data class OfficialPictureFetchResult(
  * as its own user with no AWS role, and its unit blocks the metadata address and the private ranges
  * (infra/server/mollu-fetch-official-pictures.service). It never opens the asset store.
  *
- * Each run takes the waiting rows one at a time (`FOR UPDATE SKIP LOCKED`, so two runs never take the
- * same one), oldest first, leaving the rows of a stopped host waiting. For each: the two addresses are
+ * Each run first ends as `interrupted` the rows an earlier run took and never finished. Then it takes the
+ * waiting rows one at a time (`FOR UPDATE SKIP LOCKED`, so two runs never take the same one), oldest first,
+ * leaving the rows of a stopped host waiting, and records the attempt (`fetching`) before the host is asked;
+ * no transaction is open while it fetches. For each: the two addresses are
  * checked again ([OfficialPictureSources]), the picture is fetched once with no retry
  * ([OfficialPictureFetcher]), checked (PNG or JPEG by type and signature, at most 16 MB, the pixel count
  * from the header before the decode) and converted as `mollu coupon-picture` does (WebP, quality 80, at
@@ -73,23 +78,71 @@ class OfficialPictureFetchStep(
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
-    /** One run; [fetcher] and [folder] are for tests. */
+    /**
+     * One run. It takes no new request once it is [budget] old, so the unit's 10 minutes never cut a
+     * request in half; the rest stay waiting for the next run. [fetcher], [folder] and [clock] are for tests.
+     */
     fun run(
         fetcher: OfficialPictureFetcher = OfficialPictureFetcher(),
         folder: OfficialPictureFolder = OfficialPictureFolder(Path.of(properties.folder)),
+        clock: Clock = Clock.systemUTC(),
+        budget: Duration = RUN_BUDGET,
     ): OfficialPictureFetchResult {
+        val started = clock.instant()
         var fetched = 0
-        var failed = 0
-        val error =
-            try {
-                while (true) {
-                    val outcome = transactions.execute { takeOne(folder, fetcher) } ?: break
-                    if (outcome) fetched++ else failed++
-                }
-                null
-            } catch (e: IOException) {
-                "the picture folder cannot be written: ${e.javaClass.simpleName}"
+        var failed = failInterrupted(folder)
+        var error: String? = null
+        while (true) {
+            if (Duration.between(started, clock.instant()) >= budget) {
+                log.info("Official picture fetch: {} old, the waiting requests are left for the next run", budget)
+                break
             }
+            val row = transactions.execute { claim() } ?: break
+            val id = row.id!!
+            val outcome = fetchOne(row, fetcher)
+            if (outcome is FetchOutcome.Failed) {
+                transactions.executeWithoutResult {
+                    fail(id, outcome.reason)
+                    outcome.status?.let { stop(OfficialPictureSources.parse(row.pictureUrl!!)!!.host, it) }
+                }
+                log.warn("Official picture request {} failed: {}", id, outcome.reason.value)
+                failed++
+                continue
+            }
+            val (source, webp) = (outcome as Converted).let { it.source to it.webp }
+            try {
+                folder.write(folder.source(id), source)
+                folder.write(folder.converted(id), webp)
+            } catch (e: IOException) {
+                transactions.executeWithoutResult { fail(id, OfficialPictureReason.FOLDER_FAILED) }
+                // The first file may be in: nothing will read it.
+                removeFiles(folder, id)
+                failed++
+                error = "the picture folder cannot be written: ${e.javaClass.simpleName}"
+                break
+            }
+            val recorded =
+                transactions.execute {
+                    val t = OFFICIAL_PICTURE_REQUESTS
+                    dsl
+                        .update(t)
+                        .set(t.STATE, OfficialPictureState.FETCHED.value)
+                        .set(t.FETCHED_SHA256, AssetKeys.sha256(source))
+                        .set(t.CONVERTED_SHA256, AssetKeys.sha256(webp))
+                        .set(t.FETCHED_AT, DSL.currentOffsetDateTime())
+                        .where(t.ID.eq(id))
+                        .and(t.STATE.eq(OfficialPictureState.FETCHING.value))
+                        .execute()
+                }
+            if (recorded != 1) {
+                // Another run ended the row meanwhile (a run by hand, past the stale limit): its end stays.
+                removeFiles(folder, id)
+                log.warn("Official picture request {} was ended by another run while it was fetched", id)
+                continue
+            }
+            log.info("Official picture request {} fetched ({} bytes, {} as WebP)", id, source.size, webp.size)
+            fetched++
+        }
         if (error == null) {
             log.info("Official picture fetch finished (fetched {}, failed {})", fetched, failed)
         } else {
@@ -98,11 +151,89 @@ class OfficialPictureFetchStep(
         return OfficialPictureFetchResult(fetched, failed, error)
     }
 
-    /** Takes and handles one waiting row; null when none is left, else whether it was fetched. */
-    private fun takeOne(
+    /**
+     * Ends as `interrupted` the rows a run took and never finished: killed, out of memory or a restart
+     * (plan section 4). Only those older than [STALE], so a run still working on its row is left alone.
+     * Nothing asks the host again by itself; the admin sends a new request. Their files, and the parts in
+     * `.tmp/` such a run left, are removed.
+     */
+    private fun failInterrupted(folder: OfficialPictureFolder): Int {
+        val t = OFFICIAL_PICTURE_REQUESTS
+        val ids =
+            dsl
+                .update(t)
+                .set(t.STATE, OfficialPictureState.FAILED.value)
+                .set(t.REASON, OfficialPictureReason.INTERRUPTED.value)
+                .set(t.FINISHED_AT, DSL.currentOffsetDateTime())
+                .where(t.STATE.eq(OfficialPictureState.FETCHING.value))
+                .and(t.STARTED_AT.lt(OffsetDateTime.now().minus(STALE)))
+                .returningResult(t.ID)
+                .fetch(t.ID)
+        for (id in ids) removeFiles(folder, id!!)
+        try {
+            folder.removeParts(STALE)
+        } catch (e: IOException) {
+            log.warn("Official picture fetch: the old parts cannot be removed: {}", e.toString())
+        }
+        removeLeftovers(folder)
+        if (ids.isNotEmpty()) {
+            log.warn(
+                "Official picture fetch: {} request(s) of an earlier run ended halfway",
+                ids.size,
+            )
+        }
+        return ids.size
+    }
+
+    /**
+     * Removes the files older than [STALE] whose row is ended (failed or done) or gone: what a removal
+     * that failed, or a run (of either step) that died between its row and its files, left. The row
+     * is always ended first, so a file of a row still waiting, fetching or fetched is never touched.
+     */
+    private fun removeLeftovers(folder: OfficialPictureFolder) {
+        val ids =
+            try {
+                folder.ids(STALE)
+            } catch (e: IOException) {
+                log.warn("Official picture fetch: the picture folder cannot be listed: {}", e.toString())
+                return
+            }
+        if (ids.isEmpty()) return
+        val t = OFFICIAL_PICTURE_REQUESTS
+        val open =
+            dsl
+                .select(t.ID)
+                .from(t)
+                .where(t.ID.`in`(ids))
+                .and(t.STATE.notIn(OfficialPictureState.FAILED.value, OfficialPictureState.DONE.value))
+                .fetchSet(t.ID)
+        val left = ids - open.filterNotNull().toSet()
+        for (id in left) removeFiles(folder, id)
+        if (left.isNotEmpty()) {
+            log.warn(
+                "Official picture fetch: removed the files left of {} ended request(s)",
+                left.size,
+            )
+        }
+    }
+
+    /** Removes the files of [id]; a failure is logged, and the next run's [removeLeftovers] tries again. */
+    private fun removeFiles(
         folder: OfficialPictureFolder,
-        fetcher: OfficialPictureFetcher,
-    ): Boolean? {
+        id: Long,
+    ) {
+        try {
+            folder.remove(id)
+        } catch (e: IOException) {
+            log.warn("Official picture request {}: its files cannot be removed: {}", id, e.toString())
+        }
+    }
+
+    /**
+     * Takes the oldest waiting row of a host that is not stopped and records the attempt (`fetching`) in
+     * its own short transaction, before the host is asked; null when none is left.
+     */
+    private fun claim(): OfficialPictureRequestsRecord? {
         val t = OFFICIAL_PICTURE_REQUESTS
         val row =
             dsl
@@ -111,35 +242,20 @@ class OfficialPictureFetchStep(
                 .andNotExists(
                     DSL
                         .selectOne()
-                        .from(
-                            OFFICIAL_PICTURE_HOST_STOPS,
-                        ).where(OFFICIAL_PICTURE_HOST_STOPS.HOST.eq(t.PICTURE_HOST)),
+                        .from(OFFICIAL_PICTURE_HOST_STOPS)
+                        .where(OFFICIAL_PICTURE_HOST_STOPS.HOST.eq(t.PICTURE_HOST)),
                 ).orderBy(t.ID)
                 .limit(1)
                 .forUpdate()
                 .skipLocked()
                 .fetchOne() ?: return null
-        val outcome = fetchOne(row, fetcher)
-        if (outcome is FetchOutcome.Failed) {
-            fail(row, outcome.reason)
-            outcome.status?.let { stop(row.pictureHost!!, it) }
-            log.warn("Official picture request {} failed: {}", row.id, outcome.reason.value)
-            return false
-        }
-        val (source, webp) = (outcome as Converted).let { it.source to it.webp }
-        val id = row.id!!
-        folder.write(folder.source(id), source)
-        folder.write(folder.converted(id), webp)
         dsl
             .update(t)
-            .set(t.STATE, OfficialPictureState.FETCHED.value)
-            .set(t.FETCHED_SHA256, AssetKeys.sha256(source))
-            .set(t.CONVERTED_SHA256, AssetKeys.sha256(webp))
-            .set(t.FETCHED_AT, DSL.currentOffsetDateTime())
-            .where(t.ID.eq(id))
+            .set(t.STATE, OfficialPictureState.FETCHING.value)
+            .set(t.STARTED_AT, DSL.currentOffsetDateTime())
+            .where(t.ID.eq(row.id))
             .execute()
-        log.info("Official picture request {} fetched ({} bytes, {} as WebP)", id, source.size, webp.size)
-        return true
+        return row
     }
 
     /** A fetched and converted picture, inside this step only. */
@@ -153,6 +269,10 @@ class OfficialPictureFetchStep(
         fetcher: OfficialPictureFetcher,
     ): FetchOutcome {
         OfficialPictureSources.problem(row.pictureUrl!!, row.pageUrl!!)?.let { return FetchOutcome.Failed(it) }
+        // The host stops go by picture_host: a row whose column is not its address's host would pass one.
+        if (OfficialPictureSources.parse(row.pictureUrl!!)!!.host != row.pictureHost) {
+            return FetchOutcome.Failed(OfficialPictureReason.PICTURE_NOT_ALLOWED)
+        }
         val answer = fetcher.fetch(OfficialPictureSources.parse(row.pictureUrl!!)!!)
         if (answer !is FetchOutcome.Fetched) return answer
         checkFile(answer.bytes, answer.contentType)?.let { return FetchOutcome.Failed(it) }
@@ -169,7 +289,7 @@ class OfficialPictureFetchStep(
     }
 
     private fun fail(
-        row: OfficialPictureRequestsRecord,
+        id: Long,
         reason: OfficialPictureReason,
     ) {
         val t = OFFICIAL_PICTURE_REQUESTS
@@ -178,7 +298,8 @@ class OfficialPictureFetchStep(
             .set(t.STATE, OfficialPictureState.FAILED.value)
             .set(t.REASON, reason.value)
             .set(t.FINISHED_AT, DSL.currentOffsetDateTime())
-            .where(t.ID.eq(row.id))
+            .where(t.ID.eq(id))
+            .and(t.STATE.eq(OfficialPictureState.FETCHING.value))
             .execute()
     }
 
@@ -200,8 +321,22 @@ class OfficialPictureFetchStep(
         /** The largest stored WebP, as `mollu coupon-picture`. */
         const val MAX_CONVERTED_BYTES = 1024 * 1024
 
-        /** The most pixels a source may state: the conversion's own limit ([EventMainPicture.MAX_SOURCE_PIXELS]). */
-        const val MAX_PIXELS = EventMainPicture.MAX_SOURCE_PIXELS
+        /**
+         * The most pixels a source may state, read from its header before the decode (plan section 4): what
+         * the conversion fits in the unit's 384 MB heap, measured (OfficialPictureHeapTest). The hand commands
+         * keep [EventMainPicture.MAX_SOURCE_PIXELS].
+         */
+        const val MAX_PIXELS = 6_000_000L
+
+        /** A fetching row older than this was left by a run that ended halfway: its unit cuts a run at 10 minutes. */
+        val STALE: Duration = Duration.ofMinutes(10)
+
+        /**
+         * A run takes no new request after this. It counts from [run], the unit's 10 minutes from the
+         * process start: the start-up, one more request (a minute at most) and its conversion must fit in
+         * the rest.
+         */
+        val RUN_BUDGET: Duration = Duration.ofMinutes(7)
 
         /** Why [bytes] of [contentType] are refused before the decode, or null. */
         fun checkFile(

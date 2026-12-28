@@ -340,6 +340,29 @@ class EventPageApiTest {
         }
     }
 
+    /** Links plan 5: the event names its main story chapter once that chapter is entered. */
+    @Test
+    fun `an event lists its linked main story chapter once it is entered`() {
+        event(854, "first", "2026-04-01T11:00", "2026-05-26T11:00")
+        assertEquals(emptyList(), events.detail(854, now).mainStoryChapters)
+        assertEquals(emptyList(), events.detail(844, now).mainStoryChapters)
+
+        dsl.execute(
+            "insert into schedule_entries (source_url, notice_date, region, kind, starts_at, ends_at, " +
+                "after_maintenance, details, created_at) values " +
+                "('https://forum.nexon.com/bluearchive/board_view?thread=9', " +
+                "cast('2026-03-01' as date), 'kr', 'main_story', $T, null, false, cast(? as jsonb), now())",
+            ts("2026-03-02T11:00"),
+            """{"part": 1, "volume": "Ex. 데카그라마톤 편", "chapter": 3}""",
+        )
+        mockMvc.get("/api/v1/events/854").andExpect {
+            jsonPath("$.mainStoryChapters.length()") { value(1) }
+            jsonPath("$.mainStoryChapters[0].part") { value(1) }
+            jsonPath("$.mainStoryChapters[0].volume") { value("Ex. 데카그라마톤 편") }
+            jsonPath("$.mainStoryChapters[0].chapter") { value(3) }
+        }
+    }
+
     private fun event(
         id: Int,
         runType: String,

@@ -581,18 +581,21 @@ done
 
 # --- Official pictures: the upload step (official picture fetch plan, section 3) -----------------
 # After the new JAR, as the card picture units, and in /usr/local/lib/systemd/system/ so a masked unit
-# stays masked. The path unit starts the upload when the fetch step leaves a file.
+# stays masked. A saved request starts the fetch (the path unit), a fetch run starts the upload when it
+# ends, and the two timers take what a run left.
 official_picture_changed=""
-for unit in mollu-upload-official-pictures.service mollu-upload-official-pictures.path mollu-fetch-official-pictures.path; do
+for unit in mollu-upload-official-pictures.service mollu-upload-official-pictures.timer \
+  mollu-fetch-official-pictures.timer mollu-fetch-official-pictures.path; do
   official_picture_changed+="$(write_if_changed "/usr/local/lib/systemd/system/$unit" 644 root:root < "$HERE/$unit")"
 done
 if [ -n "$official_picture_changed" ]; then systemctl daemon-reload; fi
-for unit in mollu-fetch-official-pictures.path mollu-upload-official-pictures.path; do
+for unit in mollu-upload-official-pictures.timer mollu-fetch-official-pictures.timer mollu-fetch-official-pictures.path; do
   if [ "$(systemctl is-enabled "$unit" 2> /dev/null || true)" = "masked" ]; then
     log "$unit is masked; leaving it so"
     continue
   fi
   systemctl enable --now "$unit"
+  # A changed schedule or path takes effect from the next start.
   if [ -n "$official_picture_changed" ]; then systemctl restart "$unit"; fi
 done
 

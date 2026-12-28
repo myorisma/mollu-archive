@@ -5,15 +5,25 @@
 # holds no AWS rights: its own user, and no process of it reaches the instance metadata or a private
 # range (below). The upload step (mollu-copy, the role) never opens an outside address.
 #
-# Started by mollu-fetch-official-pictures.path when the web app saves a request. Installed to
-# /usr/local/lib/systemd/system/ like the copy units, so that it can be masked.
+# Started at once by mollu-fetch-official-pictures.path when the web app saves a request (it leaves
+# a marker in a folder of its own, never in the picture folder), and by
+# mollu-fetch-official-pictures.timer (two minutes after boot, then ten minutes after each run ends:
+# the requests a run left at minute 7, and the rows of a killed run, which it ends as interrupted).
+# When it ends, whatever its exit code, it starts the upload step (OnSuccess and OnFailure below); the
+# upload timer catches a start that is missed. Installed to /usr/local/lib/systemd/system/ like the
+# copy units, so that it can be masked.
 #
-# Exit codes: 0 done, 2 a request failed (its row says why; no retry), 1 the run failed (the picture
-# folder cannot be written).
+# Exit codes: 0 done (also when it stopped at minute 7 with requests left for the next run), 2 a
+# request failed (its row says why; no retry), 1 the run failed (the picture folder cannot be
+# written).
 [Unit]
 Description=mollu-archive official picture fetch
 After=network-online.target postgresql.service
 Wants=network-online.target postgresql.service
+# Exit 2 (a request failed) is a failure to systemd: OnFailure too, so the other requests of the run
+# are uploaded at once.
+OnSuccess=mollu-upload-official-pictures.service
+OnFailure=mollu-upload-official-pictures.service
 
 [Service]
 Type=oneshot
@@ -26,21 +36,43 @@ SupplementaryGroups=mollu-pictures
 WorkingDirectory=/opt/mollu
 # MOLLU_OFFICIALPICTURES_FOLDER and the database settings come from mollu.env (install.sh).
 EnvironmentFile=/etc/mollu/mollu.env
-Environment="JAVA_OPTS=-Xms64m -Xmx256m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
+# 384 MB holds the 6-million-pixel limit of the fetch step (OfficialPictureHeapTest, which runs with
+# this line's JAVA_OPTS). Peak heap measured beside an 80 MB ballast for the application's own live
+# heap (67 to 69 MB measured), as the sum of the heap pools' peaks (an upper bound):
+#   1601x3747  8-bit 203 MB, 16-bit with transparency 222 MB
+#   1600x3750  8-bit 226 MB, 16-bit with transparency 245 MB (no scaling: a whole copy of the pixels)
+#   2300x2300 noise, a file near 16 MB: 224 MB
+#   1600x3750, 16-bit with transparency and a file near 16 MB at once: 282 MB, the worst, about
+#   100 MB under the limit
+# Under 320 MB that last one was 301 MB, under 256 MB the others reached 241 MB: too close.
+# A run that still ends out of memory leaves its row fetching, and the next run ends it as
+# interrupted, without fetching it again.
+Environment="JAVA_OPTS=-Xms64m -Xmx384m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
 LogsDirectory=mollu-fetch
 LogsDirectoryMode=0750
 Environment=LOGGING_FILE_NAME=/var/log/mollu-fetch/fetch-official-pictures.log
 ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/mollu/current.jar fetch-official-pictures
 # A request is bounded at 60 seconds; a run takes one or a few.
 TimeoutStartSec=10min
+# The first to go when memory runs out: the web app and PostgreSQL stay.
+OOMScoreAdjust=500
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict
 ProtectHome=yes
 ReadWritePaths=/var/spool/mollu-official-pictures
-# The second fence after the code's address check (plan section 4): the metadata address
-# (169.254.0.0/16, and the Nitro IPv6 one in fc00::/7) and every private range. Localhost stays open:
-# the database and the name lookup (systemd-resolved's stub on 127.0.0.53) are on it, so for localhost
-# the code check and the host list are the guard. Check on the server after the first deploy that a
-# name still resolves under this unit (the private operations guide).
+# The second fence after the code's address check (plan section 4): the IPAddressDeny line at the end
+# blocks the metadata address (169.254.0.0/16, and the Nitro IPv6 one in fc00::/7), link-local
+# (fe80::/10) and every private range (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16). Localhost stays
+# open for the database, so for localhost the code check and the host list are the guard.
+#
+# Name lookups: nothing in infra/ fixes which resolver /etc/resolv.conf names (Amazon Linux 2023 is left
+# as it comes; network.tf only turns on the VPC's DNS). Assumed here: the VPC resolver at the VPC base
+# plus two, 10.20.0.2 (cidr_block 10.20.0.0/16, infra/terraform/prod/network.tf:10), which the deny
+# below would block; the one allow line is an exception inside that deny's 10.0.0.0/8 and lets only it
+# through (systemd: an address on both lists is allowed). If the server names another resolver,
+# change this one line: the systemd-resolved stub 127.0.0.53 needs no line,
+# Amazon DNS 169.254.169.253 needs IPAddressAllow=169.254.169.253/32. AddressGuard still refuses any of
+# them as a picture address. A blocked lookup shows in the log as "Name lookup failed for <host>".
+IPAddressAllow=10.20.0.2/32
 IPAddressDeny=169.254.0.0/16 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 fc00::/7 fe80::/10

@@ -84,7 +84,7 @@ describe('App', () => {
     const source = screen.getByRole('link', { name: 'SchaleDB' });
     expect(source.getAttribute('href')).toBe('https://schaledb.com/');
     expect(source.closest('li')?.textContent).toBe(
-      '학생·보스·시즌·일정·이벤트 스테이지 정보와 이벤트 보너스 학생·이벤트 재화 이름, 능력치 계산 수치, 학생 아이콘·상반신 이미지, 지형·타입 아이콘: SchaleDB',
+      'SchaleDB학생·보스·일정·이벤트 등 게임 정보 전반과 학생 그림, 아이콘',
     );
     // On the references page, no longer in the footer.
     expect(screen.getByRole('main').contains(source)).toBe(true);
@@ -643,57 +643,65 @@ describe('App by address', () => {
     }
   });
 
-  it('lists the data sources and the font license on the references page, and nothing more', () => {
+  it('lists one row per source under four headings on the references page', () => {
     openAt('/references');
     stubFetch({});
     render(<App />);
 
     const page = screen.getByRole('article');
-    // The license text carries the credit of GyeonggiTitle's rights holder, Gyeonggi Province, as
-    // the KOGL type 1 mark on the official page asks, and the OFL 1.1 text for Pretendard.
-    expect(within(page).getByRole('link', { name: '폰트 라이선스' }).getAttribute('href')).toBe(
-      '/licenses/fonts.txt',
-    );
-    expect(within(page).getByRole('link', { name: 'SchaleDB' }).getAttribute('href')).toBe(
-      'https://schaledb.com/',
-    );
-    // SchaleDB is another site: the external-link icon before it; the fonts file is ours.
     expect(
       within(page)
-        .getByRole('link', { name: 'SchaleDB' })
-        .firstElementChild?.matches('svg.external-icon[aria-hidden="true"]'),
-    ).toBe(true);
+        .getAllByRole('heading', { level: 2 })
+        .map((heading) => heading.textContent),
+    ).toEqual(['게임 정보와 그림', '계산과 수치', '공식 안내', '라이선스']);
+    // Spec 7 "참고 자료 from 2026-12-28": the name, its link, the line under it.
     expect(
-      within(page).getByRole('link', { name: '폰트 라이선스' }).querySelector('svg'),
-    ).toBeNull();
-    // The X and YouTube marks' notice (direction.md 74.3), ours too: no external-link icon.
-    expect(
-      within(page).getByRole('link', { name: 'X·유튜브 마크 안내' }).getAttribute('href'),
-    ).toBe('/licenses/brand-marks.txt');
-    // Another is the recruitment guide, built on the official notice and video (plan 2026-12-22 9).
-    expect(within(page).getAllByRole('listitem')).toHaveLength(7);
-    // The 보물찾기 presets' board values (spec 11.2): the site, linked to its repository.
-    const treasure = within(page).getByRole('link', { name: 'alphaorderly/blueaka_game' });
-    expect(treasure.getAttribute('href')).toBe('https://github.com/alphaorderly/blueaka_game');
-    expect(treasure.closest('li')?.textContent).toBe(
-      '보물찾기 판 구성 값: treasure.alphaorderly.com (alphaorderly/blueaka_game)',
-    );
-    // The stat calculator's sources (Step 12 plan A5): 몰루로그's code and the 능력 개방 rate.
-    const mollulog = within(page).getByRole('link', { name: '몰루로그' });
-    expect(mollulog.getAttribute('href')).toBe('https://github.com/dtrippers/mollulog');
-    expect(mollulog.closest('li')?.textContent).toBe('학생 능력치 계산식: 몰루로그 (Apache-2.0)');
-    const arca = within(page).getByRole('link', { name: '아카라이브 블루 아카이브 채널' });
-    expect(arca.getAttribute('href')).toBe('https://arca.live/b/bluearchive/117016239');
-    expect(within(page).getByRole('link', { name: '나무위키' }).getAttribute('href')).toBe(
-      'https://namu.wiki/',
-    );
-    expect(arca.closest('li')?.textContent).toBe(
-      '능력 개방 수치: 아카라이브 블루 아카이브 채널, 나무위키',
-    );
+      within(page)
+        .getAllByRole('listitem')
+        .map((row) => {
+          const link = within(row).getByRole('link');
+          return [link.textContent, link.getAttribute('href'), row.querySelector('p')?.textContent];
+        }),
+    ).toEqual([
+      [
+        'SchaleDB',
+        'https://schaledb.com/',
+        '학생·보스·일정·이벤트 등 게임 정보 전반과 학생 그림, 아이콘',
+      ],
+      ['몰루로그', 'https://github.com/dtrippers/mollulog', '학생 능력치 계산식 · Apache-2.0'],
+      [
+        'alphaorderly/blueaka_game',
+        'https://github.com/alphaorderly/blueaka_game',
+        '보물찾기 판 구성 (treasure.alphaorderly.com)',
+      ],
+      [
+        '넥슨 포럼 공지',
+        'https://forum.nexon.com/bluearchive/',
+        '일정, 모집 배너, 쿠폰, 업데이트 소식, 모집 규칙',
+      ],
+      ['블루 아카이브 일본 공식 사이트', 'https://bluearchive.jp/', '일본 일정과 제목'],
+      [
+        '공식 유튜브',
+        'https://www.youtube.com/channel/UCj0iColXMAjPA92rH-AXVGQ',
+        '모집 규칙 안내 영상',
+      ],
+      [
+        '모집 규칙 정리',
+        '/guides/recruitment',
+        '위 공지와 영상을 우리 말로 정리한 이 사이트의 페이지',
+      ],
+      ['폰트 라이선스', '/licenses/fonts.txt', '경기천년제목, Pretendard'],
+      ['X·유튜브 마크 안내', '/licenses/brand-marks.txt', '홈 공식 링크의 X·유튜브 마크'],
+    ]);
+    // The external-link icon on links that leave the site, and only there.
+    for (const link of within(page).getAllByRole('link')) {
+      expect(
+        link.firstElementChild?.matches('svg.external-icon[aria-hidden="true"]') ?? false,
+        link.textContent ?? '',
+      ).toBe(link.getAttribute('href')?.startsWith('https://'));
+    }
     // The unofficial notice stays in the footer, the one place it is in.
     expect(page.textContent).not.toContain('비공식 팬 사이트');
-    expect(page.textContent).not.toContain('분류 글자 그림');
-    expect(page.textContent).not.toContain('보스 배너');
   });
 
   it('names the backups in the privacy policy', () => {

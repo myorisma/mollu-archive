@@ -23,6 +23,7 @@
 @import "./styles/account.css";
 @import "./styles/me.css";
 @import "./styles/read.css";
+@import "./styles/references.css";
 @import "./styles/editor-controls.css";
 @import "./styles/editor-spec-table.css";
 @import "./styles/editor-pickers.css";
@@ -48,6 +49,7 @@
 @import "./styles/event-stages.css";
 @import "./styles/event-head.css";
 @import "./styles/event-videos.css";
+@import "./styles/main-story.css";
 @import "./styles/admin.css";
 @import "./styles/inquiry.css";
 @import "./styles/my-students.css";

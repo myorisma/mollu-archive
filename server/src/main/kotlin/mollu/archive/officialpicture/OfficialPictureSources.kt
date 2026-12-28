@@ -38,6 +38,8 @@ object OfficialPictureSources {
                 "Korean board",
                 "dszw1qtcnsa5e.cloudfront.net",
                 { path, _ -> path.length > 1 },
+                // shortcut: any board number of the game's forum passes; neither the plan nor the code holds the
+                // list of official boards, so the admin's check covers a thread of another board.
                 page = { uri ->
                     val query = queryOf(uri)
                     "".takeIf {
@@ -103,10 +105,13 @@ object OfficialPictureSources {
 
     /**
      * [address] as an https address on port 443 with a host, no user name or password, no fragment and
-     * no `.`/`..` path segment; null for anything else.
+     * no `.`/`..` path segment, printable ASCII only (a letter outside it would be sent as `?`), and no
+     * encoded dot, slash, backslash or percent sign (`%2e`, `%2f`, `%5c`, `%25` in any case), which a host
+     * may decode, once or twice, into a path the checks never saw; null for anything else.
      */
     fun parse(address: String): URI? {
-        if (address.length > MAX_LENGTH) return null
+        if (address.length > MAX_LENGTH || address.any { it.code !in PRINTABLE }) return null
+        if (ENCODED_PATH_PARTS.containsMatchIn(address)) return null
         val uri =
             try {
                 URI(address)
@@ -164,4 +169,8 @@ object OfficialPictureSources {
 
     /** `official_picture_requests.picture_url` and `page_url` are varchar(500). */
     const val MAX_LENGTH = 500
+    private val PRINTABLE = 0x21..0x7e
+
+    // An encoded percent sign too: %252e is a dot to a host that decodes twice.
+    private val ENCODED_PATH_PARTS = Regex("%(2e|2f|5c|25)", RegexOption.IGNORE_CASE)
 }

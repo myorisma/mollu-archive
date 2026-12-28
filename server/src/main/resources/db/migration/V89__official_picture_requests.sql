@@ -11,6 +11,11 @@
 -- picture_host: the picture address's host, so a step can skip the hosts stopped below.
 -- fetched_sha256, converted_sha256: what the fetch step wrote (source file and WebP); the upload step
 -- computes both again and refuses a file that changed. sha256 and storage_key: written by the upload.
+-- state 'fetching' with started_at: the fetch step records the attempt in its own short transaction before
+-- it asks the host. A run killed halfway leaves the row so; a later run marks it failed ('interrupted'),
+-- and nothing asks the host again by itself: the admin sends a new request (plan section 4).
+-- requested_by: null once that account is gone; a finished request stays, as a fill's pin and the record
+-- of its source page (plan section 5).
 create table official_picture_requests (
   id               bigint generated always as identity primary key,
   kind             varchar(16)  not null,
@@ -24,13 +29,20 @@ create table official_picture_requests (
   converted_sha256 varchar(64),
   sha256           varchar(64),
   storage_key      varchar(200),
-  requested_by     bigint       not null references users (id) on delete cascade,
+  requested_by     bigint       references users (id) on delete set null,
   created_at       timestamptz  not null,
+  started_at       timestamptz,
   fetched_at       timestamptz,
   finished_at      timestamptz,
   constraint official_picture_requests_kind_check check (kind in ('coupon', 'key_art', 'main_chapter')),
   constraint official_picture_requests_target_check check ((kind = 'coupon') = (target is null)),
-  constraint official_picture_requests_state_check check (state in ('waiting', 'fetched', 'done', 'failed')),
+  constraint official_picture_requests_state_check check (
+    state in ('waiting', 'fetching', 'fetched', 'done', 'failed')
+  ),
+  constraint official_picture_requests_started_check check (state <> 'fetching' or started_at is not null),
+  constraint official_picture_requests_fetched_check check (
+    state <> 'fetched' or (fetched_sha256 is not null and converted_sha256 is not null)
+  ),
   constraint official_picture_requests_reason_check check ((state = 'failed') = (reason is not null)),
   constraint official_picture_requests_url_check check (
     picture_url like 'https://%' and page_url like 'https://%'

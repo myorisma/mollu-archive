@@ -214,8 +214,8 @@ test('the references page credits the board values', async ({ page }) => {
   await page.goto('/references');
   const link = page.getByRole('link', { name: 'alphaorderly/blueaka_game' });
   await expect(link).toHaveAttribute('href', 'https://github.com/alphaorderly/blueaka_game');
-  await expect(page.getByRole('listitem').filter({ has: link })).toHaveText(
-    '보물찾기 판 구성 값: treasure.alphaorderly.com (alphaorderly/blueaka_game)',
+  await expect(page.getByRole('listitem').filter({ has: link })).toContainText(
+    '보물찾기 판 구성 (treasure.alphaorderly.com)',
   );
 });
 

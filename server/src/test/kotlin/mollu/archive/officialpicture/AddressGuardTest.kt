@@ -18,6 +18,8 @@ class AddressGuardTest {
             "255.255.255.255", "::", "::1", "fc00::1", "fdff::1", "fe80::1", "febf::1", "ff02::1",
             // IPv4-mapped: checked as the IPv4 address inside it.
             "::ffff:127.0.0.1", "::ffff:169.254.169.254", "::ffff:10.0.0.1",
+            // IPv4-compatible with an inside address, NAT64 and 6to4.
+            "::10.0.0.1", "::169.254.169.254", "::127.0.0.1", "64:ff9b::808:808", "64:ff9b:1::a00:1", "2002:a00:1::1",
         ],
     )
     fun `an inside address is refused`(address: String) {
@@ -28,7 +30,7 @@ class AddressGuardTest {
     @ValueSource(
         strings = [
             "1.1.1.1", "8.8.8.8", "100.63.255.255", "100.128.0.1", "172.15.0.1", "172.32.0.1",
-            "192.167.1.1", "13.124.0.1", "2001:db8::1", "2600:9000::1", "::ffff:8.8.8.8",
+            "192.167.1.1", "13.124.0.1", "2001:db8::1", "2600:9000::1", "::ffff:8.8.8.8", "::8.8.8.8",
         ],
     )
     fun `a public address passes`(address: String) {

@@ -59,6 +59,12 @@ class PendingIdentities(
         session.maxInactiveInterval = Math.toIntExact(properties.pendingTimeout.toSeconds())
     }
 
+    /** The names of the pending attributes this request's session lacks (all with no session). Never makes a session. */
+    fun missingAttributes(request: HttpServletRequest): List<String> {
+        val session = request.getSession(false) ?: return ATTRIBUTES
+        return ATTRIBUTES.filter { session.getAttribute(it) == null }
+    }
+
     fun clear(request: HttpServletRequest) {
         request.getSession(false)?.let(::clear)
     }

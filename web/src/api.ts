@@ -137,6 +137,10 @@ export type SchedulePreview = components['schemas']['SchedulePreviewResponse'];
 export type ScheduleSaved = components['schemas']['ScheduleSaveResponse'];
 export type ScheduleList = components['schemas']['ScheduleListResponse'];
 export type MainStoryPicture = components['schemas']['MainStoryPictureResponse'];
+// 메인 스토리 (spec 8 `GET /stories/main`; direction.md 91, 91.1).
+export type MainStory = components['schemas']['MainStoryResponse'];
+export type MainStoryVolume = components['schemas']['MainStoryVolumeResponse'];
+export type MainStoryChapter = components['schemas']['MainStoryChapterResponse'];
 export type Coupon = components['schemas']['CouponItem'];
 export type CouponReward = components['schemas']['CouponReward'];
 export type CouponNotice = components['schemas']['CouponNotice'];
@@ -385,6 +389,11 @@ export function fetchEventStage(
   signal?: AbortSignal,
 ): Promise<EventStageDetail> {
   return getJson<EventStageDetail>(`/api/v1/events/${eventId}/stages/${stageId}`, signal);
+}
+
+/** 메인 스토리: every entered chapter in story order (spec 8 `GET /stories/main`). */
+export function fetchMainStory(signal?: AbortSignal): Promise<MainStory> {
+  return getJson<MainStory>('/api/v1/stories/main', signal);
 }
 
 /** This Korean month's birthdays and the latest three Korean notices (spec 8 `GET /home`). */

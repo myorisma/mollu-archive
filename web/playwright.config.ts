@@ -195,6 +195,12 @@ const BOSS_REWARDS = /[\\/]boss-rewards\.spec\.ts$/;
 /** A year on every date, one line each (direction.md 102): home, /raids and 미래시. */
 const YEAR_DATES = /[\\/]year-dates\.spec\.ts$/;
 
+/**
+ * 메인 스토리 (direction.md 91.1, 91.2): the jump's landing and focus with no scroll anchoring
+ * (Safari), and the date lines with the 「비공식」 tag in their column, as WebKit's wider glyphs run.
+ */
+const MAIN_STORY = /[\\/]main-story\.spec\.ts$/;
+
 export default defineConfig({
   testDir: './e2e',
   // Browser tests only: e2e/*.test.ts are Vitest's unit tests of the helpers here.
@@ -261,6 +267,7 @@ export default defineConfig({
         RAID_DATES,
         BOSS_REWARDS,
         YEAR_DATES,
+        MAIN_STORY,
       ],
     },
     {

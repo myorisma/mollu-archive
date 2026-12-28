@@ -1028,6 +1028,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stories/main": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["main"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/students": {
         parameters: {
             query?: never;
@@ -1702,6 +1718,7 @@ export interface components {
             /** Format: int32 */
             eventId: number;
             keyArtUrl?: string | null;
+            mainStoryChapters: components["schemas"]["EventMainStoryChapter"][];
             name?: string | null;
             pickups: components["schemas"]["EventPickupResponse"][];
             rerunDiffers: boolean;
@@ -1740,6 +1757,13 @@ export interface components {
         };
         EventListResponse: {
             events: components["schemas"]["EventItemResponse"][];
+        };
+        EventMainStoryChapter: {
+            /** Format: int32 */
+            chapter: number;
+            /** Format: int32 */
+            part: number;
+            volume: string;
         };
         EventPeriodResponse: {
             /** Format: date-time */
@@ -2205,6 +2229,23 @@ export interface components {
             thumbUrl: string;
             url: string;
         };
+        MainStoryChapterResponse: {
+            /** Format: int32 */
+            chapter: number;
+            chapterTitle?: string | null;
+            chapterTitleOriginal?: string | null;
+            events: components["schemas"]["MainStoryEventResponse"][];
+            /** @enum {string|null} */
+            half?: "first" | "second" | null;
+            jp?: components["schemas"]["MainStoryDateResponse"] | null;
+            kr?: components["schemas"]["MainStoryDateResponse"] | null;
+            krForecast?: components["schemas"]["MainStoryDateResponse"] | null;
+            pictureUrl?: string | null;
+        };
+        MainStoryDateResponse: {
+            /** Format: date-time */
+            startsAt: string;
+        };
         MainStoryEntry: {
             afterMaintenance?: boolean | null;
             /** Format: int32 */
@@ -2231,9 +2272,28 @@ export interface components {
             volume: string;
             volumeOriginal?: string | null;
         };
+        MainStoryEventResponse: {
+            /** Format: int32 */
+            eventId: number;
+            name?: string | null;
+        };
+        MainStoryPartResponse: {
+            /** Format: int32 */
+            part: number;
+            volumes: components["schemas"]["MainStoryVolumeResponse"][];
+        };
         MainStoryPictureResponse: {
             key: string;
             url: string;
+        };
+        MainStoryResponse: {
+            parts: components["schemas"]["MainStoryPartResponse"][];
+        };
+        MainStoryVolumeResponse: {
+            bannerUrl?: string | null;
+            chapters: components["schemas"]["MainStoryChapterResponse"][];
+            volume: string;
+            volumeOriginal?: string | null;
         };
         MaintenanceEntry: {
             afterMaintenance?: boolean | null;
@@ -7098,6 +7158,26 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    main: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every entered main story chapter, Korean and Japanese paired, in story order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MainStoryResponse"];
                 };
             };
         };
