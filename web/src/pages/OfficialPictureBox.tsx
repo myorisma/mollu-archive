@@ -29,6 +29,14 @@ const STATES: Record<string, [string, TagTone]> = {
   failed: ['실패', 'bad'],
 };
 
+/**
+ * A 403 stops the host: a wrong path can answer 403 too, so the words send the admin to the address
+ * first (user-approved text, plan section 4).
+ */
+export const HOST_REFUSED =
+  '이미지 서버가 요청을 거절했어요. 주소가 틀려도 이렇게 나올 수 있으니 주소를 먼저 확인해 주세요.';
+const HOST_RATE_LIMITED = '요청이 너무 많다는 응답(429)을 받아 이 호스트는 멈췄습니다.';
+
 /** The fixed reasons in our words (plan section 3, step 5), never the raw error. */
 export const OFFICIAL_PICTURE_REASONS: Record<string, string> = {
   pageNotOfficial: '공식 공지·게시글·영상 주소가 아닙니다.',
@@ -42,7 +50,7 @@ export const OFFICIAL_PICTURE_REASONS: Record<string, string> = {
   connectionFailed: '그림 호스트에 연결하지 못했습니다.',
   timeout: '시간 안에 받지 못했습니다.',
   redirect: '다른 주소로 넘기는 응답이라 받지 않았습니다.',
-  refused: '호스트가 거절했습니다(403). 이 호스트는 멈췄습니다.',
+  refused: HOST_REFUSED,
   rateLimited: '요청이 너무 많다는 응답입니다(429). 이 호스트는 멈췄습니다.',
   badAnswer: '그림이 아닌 응답을 받았습니다.',
   wrongType: 'PNG나 JPEG 그림이 아닙니다.',
@@ -240,7 +248,7 @@ export function OfficialPictureBox({
       {list?.hostStops.map((stop) => (
         <p key={stop.host} className="official-picture-stop">
           <span>
-            {stop.host}: {stop.status} 응답 뒤로 멈춤
+            {stop.host}: {stop.status === 403 ? HOST_REFUSED : HOST_RATE_LIMITED}
           </span>
           <button
             type="button"

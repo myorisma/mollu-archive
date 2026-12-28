@@ -1458,7 +1458,10 @@ describe('공식 그림 받기', () => {
   });
 
   it('says a refusal and a failed request in our words, and clears a stopped host', async () => {
-    let stops = [{ host: 'pbs.twimg.com', status: 429, stoppedAt: '2026-01-01T00:00:00Z' }];
+    let stops = [
+      { host: 'pbs.twimg.com', status: 429, stoppedAt: '2026-01-01T00:00:00Z' },
+      { host: 'dszw1qtcnsa5e.cloudfront.net', status: 403, stoppedAt: '2026-01-01T00:00:00Z' },
+    ];
     const server = serve({
       'GET /api/v1/admin/official-pictures': () =>
         Response.json({
@@ -1489,6 +1492,12 @@ describe('공식 그림 받기', () => {
     expect(
       await within(box).findByText('다른 주소로 넘기는 응답이라 받지 않았습니다.'),
     ).toBeTruthy();
+    // A 403 may be a wrong path too: the user-approved words send the admin to the address first.
+    expect(
+      within(box).getByText(
+        'dszw1qtcnsa5e.cloudfront.net: 이미지 서버가 요청을 거절했어요. 주소가 틀려도 이렇게 나올 수 있으니 주소를 먼저 확인해 주세요.',
+      ),
+    ).toBeTruthy();
     fireEvent.change(within(box).getByRole('textbox', { name: '이벤트 번호' }), {
       target: { value: '801' },
     });
@@ -1499,6 +1508,7 @@ describe('공식 그림 받기', () => {
 
     fireEvent.click(within(box).getAllByRole('button', { name: '다시 받기 허용' })[0]);
     await waitFor(() => expect(within(box).queryByText(/pbs.twimg.com/)).toBeNull());
+    expect(within(box).getAllByRole('button', { name: '다시 받기 허용' })).toHaveLength(0);
     expect(server.requests()).toContain(
       'DELETE /api/v1/admin/official-pictures/host-stops?host=pbs.twimg.com',
     );
