@@ -49,11 +49,20 @@ locals {
     "user/card-pictures/",
   ]
 
+  # Prefixes the server may read, list and add to, but never delete from (iam.tf): the official picture
+  # upload step (upload-official-pictures, mollu-copy) puts a checked picture under a new key and never
+  # removes one. A person still uploads here too (coupon-picture, by hand). The role cannot delete them;
+  # an object it overwrites stays 30 days in the bucket's versions.
+  asset_put_only_prefixes = [
+    "coupons/picture/",
+    "events/key-art/",
+    "stories/main-chapter/",
+  ]
+
   # Prefixes the server may only read and list (iam.tf): a person uploads these from a local
   # folder, and the server only records what it finds (fill-class-images, fill-ui-sprites,
   # fill-boss-banners, fill-boss-insane, fill-boss-lobby-bg, fill-event-banners, fill-event-enter,
-  # fill-event-main, fill-event-logo, fill-event-key-art, fill-story-main-chapter,
-  # fill-raid-pictures, fill-detail-pictures; coupons/picture/ from coupon-picture; ui/stack-help/,
+  # fill-event-main, fill-event-logo, fill-raid-pictures, fill-detail-pictures; ui/stack-help/,
   # items/currency/ and ui/raid-grade/ by hand, one file at a time after the user's OK; items/reward/
   # (keys items/reward/<kind>/<id>.png), bosses/skill-icon/, enemies/icon/ and recruitment/pickup/ by
   # upload commands after the user's OK on the list; spec 11.1).
@@ -72,20 +81,17 @@ locals {
     "events/enter/",
     "events/main/",
     "events/logo/",
-    "events/key-art/",
     "multi-floor-raids/",
     "enemies/drill/",
     "ui/timeattack-rules/",
     "ui/arena-maps/",
     "stories/main-volume/",
-    "stories/main-chapter/",
     "ui/school/",
     "students/weapon/",
     "students/skill-icon/",
     "items/equipment/",
     "items/gear/",
     "items/gift/",
-    "coupons/picture/",
     "ui/stack-help/",
     "items/currency/",
     "items/reward/",

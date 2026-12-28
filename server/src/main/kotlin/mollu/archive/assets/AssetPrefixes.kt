@@ -133,8 +133,9 @@ object AssetPrefixes {
     /**
      * The home's event key art (spec 11.1 v1.207), one per SchaleDB event ID: the picture of the
      * event's official Korean notice, scaled to at most 1600px wide and encoded as WebP by the upload
-     * as [EVENT_MAIN]. Written only by the upload a person runs ([EventPictureUpload]); the server role
-     * may only read and list it.
+     * as [EVENT_MAIN]. Written by the upload a person runs ([EventPictureUpload]). The official picture upload step adds
+     * here too; the server role may read, list and put, never delete (Terraform's
+     * `local.asset_put_only_prefixes`).
      */
     const val EVENT_KEY_ART = "events/key-art/"
 
@@ -148,8 +149,9 @@ object AssetPrefixes {
     /**
      * The home's main story chapter key art (spec 11.1 "Main story chapter key art"), by chapter
      * picture name: the picture of the chapter's official notice, as a WebP at most 1600px wide.
-     * Written only by the upload a person runs ([StoryPictureUpload]); the server role may only read
-     * and list it.
+     * Written by the upload a person runs ([StoryPictureUpload]). The official picture upload step adds
+     * here too; the server role may read, list and put, never delete (Terraform's
+     * `local.asset_put_only_prefixes`).
      */
     const val STORY_MAIN_CHAPTER = "stories/main-chapter/"
 
@@ -222,8 +224,10 @@ object AssetPrefixes {
 
     /**
      * The 쿠폰 pictures (spec 11.1 "쿠폰 pictures"): each coupon notice's coupon picture, as a WebP at
-     * most 1600px wide, keyed by the source file's hash. Written only by the upload a person runs
-     * ([CouponPictureUpload]); the coupon draft names the key, so the server only reads it.
+     * most 1600px wide, keyed by the source file's hash. Written by the upload a person runs
+     * ([CouponPictureUpload]); the coupon draft names the key. The official picture upload step adds
+     * here too; the server role may read, list and put, never delete (Terraform's
+     * `local.asset_put_only_prefixes`).
      */
     const val COUPON_PICTURE = "coupons/picture/"
 

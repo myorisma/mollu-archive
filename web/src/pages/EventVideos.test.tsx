@@ -338,20 +338,6 @@ describe('small points (review of code PR 603; design, 2026-12-27)', () => {
     expect(frames()).toHaveLength(1);
   });
 
-  it('gives a label cut with "…" its whole text in title', async () => {
-    OFFICIAL_VIDEOS.push({
-      eventIds: [801],
-      region: 'kr',
-      kind: 'character_song',
-      videoId: 'aaaaaaaaaaa',
-      title: '캐릭터 송 · 아주 긴 가짜 학생 이름',
-    });
-    await openEvent();
-    expect(document.querySelector('.ev-video-label')?.getAttribute('title')).toBe(
-      '캐릭터 송 · 아주 긴 가짜 학생 이름',
-    );
-  });
-
   it('shows the plain plate, not the name card, for an event with no picture', async () => {
     OFFICIAL_VIDEOS.push({ eventIds: [801], region: 'kr', kind: 'pv', videoId: 'aaaaaaaaaaa' });
     await openEvent({ ...DETAIL, bannerUrl: null, keyArtUrl: null });

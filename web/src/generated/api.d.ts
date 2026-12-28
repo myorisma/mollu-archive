@@ -116,6 +116,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/official-pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listOfficialPictures"];
+        put?: never;
+        post: operations["requestOfficialPicture"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/official-pictures/host-stops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["clearOfficialPictureHostStop"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/recruitment/banners": {
         parameters: {
             query?: never;
@@ -2468,6 +2500,49 @@ export interface components {
              */
             type: "none";
         };
+        OfficialPictureError: {
+            path: string;
+            reason: string;
+        };
+        OfficialPictureHostStopView: {
+            host: string;
+            /** Format: int32 */
+            status: number;
+            /** Format: date-time */
+            stoppedAt: string;
+        };
+        OfficialPictureListResponse: {
+            hostStops: components["schemas"]["OfficialPictureHostStopView"][];
+            requests: components["schemas"]["OfficialPictureRequestView"][];
+        };
+        OfficialPictureProblem: {
+            code: string;
+            detail: string;
+            errors: components["schemas"]["OfficialPictureError"][];
+            /** Format: int32 */
+            status: number;
+            title: string;
+        };
+        OfficialPictureRequestBody: {
+            kind: string;
+            pageUrl: string;
+            pictureUrl: string;
+            target?: string | null;
+        };
+        OfficialPictureRequestView: {
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            id: number;
+            imageUrl?: string | null;
+            kind: string;
+            pageUrl: string;
+            pictureUrl: string;
+            reason?: string | null;
+            state: string;
+            storageKey?: string | null;
+            target?: string | null;
+        };
         OtherEntry: {
             afterMaintenance?: boolean | null;
             /** Format: date-time */
@@ -4149,6 +4224,88 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
+            };
+        };
+    };
+    listOfficialPictures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The newest 20 requests and the stopped hosts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfficialPictureListResponse"];
+                };
+            };
+        };
+    };
+    requestOfficialPicture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfficialPictureRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Saved as waiting; the fetch step is woken. Nothing is fetched here. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfficialPictureRequestView"];
+                };
+            };
+            /** @description `code`: `officialPictureRejected`, with `reason`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OfficialPictureProblem"];
+                };
+            };
+            /** @description `code`: `forbidden` (not the admin) or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    clearOfficialPictureHostStop: {
+        parameters: {
+            query: {
+                host: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The host may be fetched again; its waiting requests go on. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
