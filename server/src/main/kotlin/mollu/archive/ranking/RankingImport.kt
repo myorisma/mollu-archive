@@ -1,0 +1,460 @@
+package mollu.archive.ranking
+
+import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.Content
+import mollu.archive.basedata.Difficulty
+import mollu.archive.basedata.Terrain
+import mollu.archive.jooq.tables.references.RANKING_COMPOSITIONS
+import mollu.archive.jooq.tables.references.RANKING_DIFFICULTIES
+import mollu.archive.jooq.tables.references.RANKING_FEWEST_WEAPON_CLEARS
+import mollu.archive.jooq.tables.references.RANKING_RAIDS
+import mollu.archive.jooq.tables.references.RANKING_STUDENT_USAGE
+import mollu.archive.jooq.tables.references.SEASONS
+import mollu.archive.jooq.tables.references.STUDENTS
+import org.jooq.DSLContext
+import org.jooq.JSON
+import org.slf4j.LoggerFactory
+import org.springframework.stereotype.Service
+import tools.jackson.databind.json.JsonMapper
+import java.nio.file.Files
+import java.nio.file.Path
+import java.security.MessageDigest
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.util.HexFormat
+
+/** A file as downloaded: where it is, and the headers to ask for it again with. */
+data class RankingDownload(
+    val path: Path,
+    val etag: String?,
+    val lastModified: String?,
+)
+
+/** One row of `ranking_difficulties`. */
+data class DifficultyRow(
+    val bucket: Bucket,
+    val runs: Int,
+    val rankFrom: Int?,
+    val rankTo: Int?,
+    val scoreFrom: Int?,
+    val scoreTo: Int?,
+)
+
+/** What one raid's files give, before it is written. */
+class RaidData(
+    val runs: Int,
+    val teamRuns: Int,
+    val teamsCompleteToRank: Int,
+    val hasOpeningOrder: Boolean,
+    /** Why the team tables are empty; null when they are kept. */
+    val teamsLeftOut: String?,
+    val platinumRank: Int,
+    val cut: Int?,
+    val curve: List<IntArray>,
+    val difficulties: List<DifficultyRow>,
+    val buckets: Map<Bucket, BucketTally>,
+)
+
+/**
+ * The import of one raid (japan ranking stats plan 4 to 7): matches it with our season, reads its
+ * two files and replaces that season's rows in one transaction. Fetching the files and the daily
+ * timer are not here (plan 10, P2).
+ */
+@Service
+class RankingImport(
+    private val dsl: DSLContext,
+) {
+    private val log = LoggerFactory.getLogger(javaClass)
+
+    /** Stores the raid and returns our season's id, or throws [RaidRefusedException] with the reason. */
+    fun import(
+        raid: ManifestRaid,
+        db: RankingDownload,
+        runs: RankingDownload,
+        now: Instant = Instant.now(),
+    ): Long {
+        val season = RankingSeasons.match(raid, japanSeasons(raid.content))
+        val name = "${raid.content.code} ${raid.season} ${raid.date}"
+        val data = RankingFiles(db.path, runs.path).use { read(name, raid, season, it, studentIds()) }
+        write(season.id, raid, db, runs, data, now)
+        log.info(
+            "Ranking raid {} stored as season {}: {} runs, {} with teams, cut {}{}",
+            name,
+            season.id,
+            data.runs,
+            data.teamRuns,
+            data.cut,
+            data.teamsLeftOut?.let { "; team tables left out: $it" } ?: "",
+        )
+        return season.id
+    }
+
+    /** Reads everything of one raid from its files. [name] is for the log. */
+    fun read(
+        name: String,
+        raid: ManifestRaid,
+        season: JapanSeason,
+        files: RankingFiles,
+        knownStudents: Set<Int>,
+        leftOut: List<LeftOutRun> = RankingTeams.LEFT_OUT,
+    ): RaidData {
+        val scores = files.scores()
+        val platinum = RankingSeasons.platinumRank(raid.content, season.startDay)
+        val teamRanks = files.teamRanks()
+        var completeTo = 0
+        while (completeTo < teamRanks.size && teamRanks[completeTo] == completeTo + 1) completeTo++
+
+        val difficulties = mutableListOf<DifficultyRow>()
+        val borders = mutableListOf(platinum)
+        val armors: List<ArmorType?>
+        val difficultyOf: (ArmorType?, Clear) -> Difficulty?
+        if (raid.content == Content.TOTAL_ASSAULT) {
+            armors = listOf(null)
+            val stats = files.difficultyStats()
+            if (stats == null) {
+                log.warn("Ranking raid {}: no difficulty_stats, so no difficulty", name)
+                difficulties += DifficultyRow(Bucket(null, null), scores.size, null, null, null, null)
+            } else {
+                stats.forEach {
+                    difficulties +=
+                        DifficultyRow(
+                            Bucket(null, it.difficulty),
+                            it.runs,
+                            it.rankFrom,
+                            it.rankTo,
+                            it.scoreFrom,
+                            it.scoreTo,
+                        )
+                    borders += it.rankTo
+                }
+            }
+            difficultyOf = { _, clear -> stats?.firstOrNull { clear.rank in it.rankFrom..it.rankTo }?.difficulty }
+        } else {
+            armors = files.armors()
+            if (armors.toSet() != raid.topDifficulties.keys) {
+                val manifest = raid.topDifficulties.keys.map { it.code }
+                throw RaidRefusedException("armour types ${armors.map { it.code }} are not the manifest's $manifest")
+            }
+            val bands = grandAssaultBands(name, raid, files, armors)
+            armors.forEach { armor ->
+                val own = bands?.getValue(armor)
+                if (own == null) {
+                    val sorted = files.armorScores(armor)
+                    difficulties +=
+                        DifficultyRow(
+                            Bucket(armor, null),
+                            sorted.size,
+                            null,
+                            null,
+                            sorted.lastOrNull(),
+                            sorted.firstOrNull(),
+                        )
+                } else {
+                    own.bands.forEach {
+                        difficulties +=
+                            DifficultyRow(Bucket(armor, it.difficulty), it.runs, null, null, it.scoreFrom, it.scoreTo)
+                    }
+                    val zeros = own.zeroRuns
+                    if (zeros > 0) difficulties += DifficultyRow(Bucket(armor, null), zeros, null, null, 0, 0)
+                }
+            }
+            difficultyOf = { armor, clear -> bands?.getValue(armor!!)?.difficultyOf(clear.score) }
+        }
+
+        val teamArmors = armors.filter { files.hasTeams(it) }
+        val unknown = teamArmors.flatMap { files.studentIds(it) }.toSet() - knownStudents
+        if (unknown.isNotEmpty()) throw RaidRefusedException("unknown students ${unknown.sorted()}")
+
+        val rules = leftOut.filter { it.content == raid.content && it.startDay == season.startDay }
+        rules.filter { it.build == null }.forEach {
+            log.warn(
+                "Ranking raid {}: the run at rank {} with student {} is not left out, as its build is not known",
+                name,
+                it.rank,
+                it.studentId,
+            )
+        }
+        val buckets = sortedMapOf<Bucket, BucketTally>(compareBy({ it.armor }, { it.difficulty }))
+        var broken = 0
+        var firstBreak: String? = null
+        var multiAssist = 0
+        var matchedRules = 0
+        for (armor in teamArmors) {
+            files.clears(armor) { read ->
+                val clear = RankingTeams.fold(read)
+                val twice = RankingTeams.twice(clear)
+                if (twice != null) {
+                    if (broken++ == 0) firstBreak = "${armor?.code ?: ""} $twice".trim()
+                    return@clears
+                }
+                if (RankingTeams.assists(clear) > 1) multiAssist++
+                val ruled =
+                    rules.any { rule ->
+                        rule.build != null &&
+                            clear.rank == rule.rank &&
+                            clear.parties.any { party ->
+                                party.members.any {
+                                    it.studentId == rule.studentId &&
+                                        it.build == rule.build
+                                }
+                            }
+                    }
+                if (ruled) {
+                    matchedRules++
+                    return@clears
+                }
+                buckets.getOrPut(Bucket(armor, difficultyOf(armor, clear))) { BucketTally() }.add(clear)
+            }
+        }
+        if (multiAssist > 0) log.warn("Ranking raid {}: {} clears with more than one 조력자", name, multiAssist)
+        if (rules.any { it.build != null }) log.info("Ranking raid {}: {} runs left out by rule", name, matchedRules)
+        val leftOutReason = firstBreak?.let { "$broken clears with a student twice, the first: $it" }
+        if (leftOutReason != null) log.warn("Ranking raid {}: team tables left out, {}", name, leftOutReason)
+
+        val kept = if (leftOutReason == null) buckets else emptyMap()
+        val listed = difficulties.map { it.bucket }.toSet()
+        kept.keys.filter { it !in listed }.forEach { difficulties += DifficultyRow(it, 0, null, null, null, null) }
+        return RaidData(
+            runs = scores.size,
+            teamRuns = teamRanks.size,
+            teamsCompleteToRank = completeTo,
+            hasOpeningOrder = teamArmors.any { files.hasOpening(it) },
+            teamsLeftOut = leftOutReason,
+            platinumRank = platinum,
+            cut = RankingCurve.cut(scores, platinum),
+            curve = RankingCurve.points(scores, borders),
+            difficulties = difficulties,
+            buckets = kept,
+        )
+    }
+
+    /**
+     * The difficulty bands of every armour type, or null when one check fails for one of them (then
+     * the raid's rows have no difficulty). The order of `combined_difficulty_stats`' lists is the
+     * order of the score columns.
+     */
+    private fun grandAssaultBands(
+        name: String,
+        raid: ManifestRaid,
+        files: RankingFiles,
+        armors: List<ArmorType>,
+    ): Map<ArmorType, ArmorBands>? {
+        val counts = files.combinedCounts(armors)
+        if (counts == null) {
+            log.warn("Ranking raid {}: no usable combined_difficulty_stats, so no difficulty", name)
+            return null
+        }
+        val bands = mutableMapOf<ArmorType, ArmorBands>()
+        for (armor in armors) {
+            when (
+                val result =
+                    RankingBands.derive(
+                        armor,
+                        files.armorScores(armor),
+                        counts.getValue(armor),
+                        raid.topDifficulties[armor],
+                    )
+            ) {
+                is RankingBands.Derived -> {
+                    bands[armor] = result.bands
+                }
+
+                is RankingBands.Failed -> {
+                    log.warn(
+                        "Ranking raid {}: armour type {} failed the {} check ({}), so no difficulty",
+                        name,
+                        armor.code,
+                        result.check,
+                        result.detail,
+                    )
+                    return null
+                }
+            }
+        }
+        return bands
+    }
+
+    private fun write(
+        seasonId: Long,
+        raid: ManifestRaid,
+        db: RankingDownload,
+        runs: RankingDownload,
+        data: RaidData,
+        now: Instant,
+    ) {
+        val dbSha = sha256(db.path)
+        val runsSha = sha256(runs.path)
+        val at = now.atOffset(ZoneOffset.UTC)
+        dsl.transaction { configuration ->
+            val tx = configuration.dsl()
+            val first =
+                tx
+                    .select(RANKING_RAIDS.FIRST_IMPORTED_AT)
+                    .from(RANKING_RAIDS)
+                    .where(RANKING_RAIDS.SEASON_ID.eq(seasonId))
+                    .fetchOne(RANKING_RAIDS.FIRST_IMPORTED_AT) ?: at
+            tx.deleteFrom(RANKING_RAIDS).where(RANKING_RAIDS.SEASON_ID.eq(seasonId)).execute()
+            tx
+                .insertInto(RANKING_RAIDS)
+                .set(RANKING_RAIDS.SEASON_ID, seasonId)
+                .set(RANKING_RAIDS.SOURCE, raid.source)
+                .set(RANKING_RAIDS.MANIFEST_ENTRY, JSON.valueOf(json.writeValueAsString(raid.entry)))
+                .set(RANKING_RAIDS.DB_ETAG, db.etag)
+                .set(RANKING_RAIDS.DB_LAST_MODIFIED, db.lastModified)
+                .set(RANKING_RAIDS.DB_SHA256, dbSha)
+                .set(RANKING_RAIDS.RUNS_ETAG, runs.etag)
+                .set(RANKING_RAIDS.RUNS_LAST_MODIFIED, runs.lastModified)
+                .set(RANKING_RAIDS.RUNS_SHA256, runsSha)
+                .set(RANKING_RAIDS.RUNS, data.runs)
+                .set(RANKING_RAIDS.TEAM_RUNS, data.teamRuns)
+                .set(RANKING_RAIDS.TEAMS_COMPLETE_TO_RANK, data.teamsCompleteToRank)
+                .set(RANKING_RAIDS.HAS_OPENING_ORDER, data.hasOpeningOrder)
+                .set(RANKING_RAIDS.TEAMS_LEFT_OUT, data.teamsLeftOut)
+                .set(RANKING_RAIDS.PLATINUM_RANK, data.platinumRank)
+                .set(RANKING_RAIDS.CUT, data.cut)
+                .set(RANKING_RAIDS.CURVE, JSON.valueOf(json.writeValueAsString(data.curve)))
+                .set(RANKING_RAIDS.FIRST_IMPORTED_AT, first)
+                .set(RANKING_RAIDS.IMPORTED_AT, at)
+                .execute()
+
+            val counted = data.buckets.mapValues { it.value.clears }
+            tx
+                .batchInsert(
+                    data.difficulties.map { row ->
+                        tx.newRecord(RANKING_DIFFICULTIES).apply {
+                            this.seasonId = seasonId
+                            armorType = row.bucket.armor?.code
+                            difficulty = row.bucket.difficulty?.code
+                            this.runs = row.runs
+                            teamClears = counted[row.bucket] ?: 0
+                            rankFrom = row.rankFrom
+                            rankTo = row.rankTo
+                            scoreFrom = row.scoreFrom
+                            scoreTo = row.scoreTo
+                        }
+                    },
+                ).execute()
+
+            for ((bucket, tally) in data.buckets) {
+                val armor = bucket.armor?.code
+                val difficulty = bucket.difficulty?.code
+                tally.compositions.values.chunked(BATCH).forEach { chunk ->
+                    tx
+                        .batchInsert(
+                            chunk.map { set ->
+                                tx.newRecord(RANKING_COMPOSITIONS).apply {
+                                    this.seasonId = seasonId
+                                    armorType = armor
+                                    this.difficulty = difficulty
+                                    students = set.students.toTypedArray()
+                                    parties = JSON.valueOf(json.writeValueAsString(compositionParties(set)))
+                                    partyCount = set.parties.size.toShort()
+                                    clears = set.clears
+                                    bestRank = set.bestRank
+                                }
+                            },
+                        ).execute()
+                }
+                tx
+                    .batchInsert(
+                        tally.usage.map { (studentId, usage) ->
+                            tx.newRecord(RANKING_STUDENT_USAGE).apply {
+                                this.seasonId = seasonId
+                                armorType = armor
+                                this.difficulty = difficulty
+                                this.studentId = studentId
+                                clears = usage.clears
+                                ownClears = usage.ownClears
+                                assistClears = usage.assistClears
+                                ownBuilds =
+                                    JSON.valueOf(json.writeValueAsString(usage.ownBuilds.mapKeys { it.key.code }))
+                                assistBuilds =
+                                    JSON.valueOf(json.writeValueAsString(usage.assistBuilds.mapKeys { it.key.code }))
+                            }
+                        },
+                    ).execute()
+                tally.fewest?.let { fewest ->
+                    tx
+                        .insertInto(RANKING_FEWEST_WEAPON_CLEARS)
+                        .set(RANKING_FEWEST_WEAPON_CLEARS.SEASON_ID, seasonId)
+                        .set(RANKING_FEWEST_WEAPON_CLEARS.ARMOR_TYPE, armor)
+                        .set(RANKING_FEWEST_WEAPON_CLEARS.DIFFICULTY, difficulty)
+                        .set(RANKING_FEWEST_WEAPON_CLEARS.WEAPONS, fewest.weapons.toShort())
+                        .set(RANKING_FEWEST_WEAPON_CLEARS.RANK, fewest.clear.rank)
+                        .set(RANKING_FEWEST_WEAPON_CLEARS.SCORE, fewest.clear.score)
+                        .set(
+                            RANKING_FEWEST_WEAPON_CLEARS.PARTIES,
+                            JSON.valueOf(
+                                json.writeValueAsString(
+                                    fewest.clear.parties.map { party ->
+                                        party.members.map {
+                                            mapOf(
+                                                "id" to it.studentId,
+                                                "build" to it.build.code,
+                                                "assist" to it.assist,
+                                            )
+                                        }
+                                    },
+                                ),
+                            ),
+                        ).execute()
+                }
+            }
+        }
+    }
+
+    private fun compositionParties(set: CompositionTally): List<Map<String, Any?>> =
+        set.parties.mapIndexed { index, students ->
+            val opening = set.opening(index)
+            mapOf(
+                "students" to students,
+                "assists" to set.assists[index].toSortedMap().mapKeys { it.key.toString() },
+                "opening" to opening?.first,
+                "openingClears" to (opening?.second ?: 0),
+            )
+        }
+
+    private fun japanSeasons(content: Content): List<JapanSeason> =
+        dsl
+            .select(SEASONS.ID, SEASONS.SEASON_DISPLAY, SEASONS.BOSS_KEY, SEASONS.TERRAIN, SEASONS.STARTS_AT)
+            .from(SEASONS)
+            .where(SEASONS.REGION.eq("jp"), SEASONS.CONTENT.eq(content.code))
+            .fetch { row ->
+                JapanSeason(
+                    id = row.value1()!!,
+                    content = content,
+                    display = row.value2()!!,
+                    bossKey = row.value3()!!,
+                    terrain = Terrain.fromCode(row.value4()!!)!!,
+                    startDay = row.value5()!!.atZoneSameInstant(JAPAN).toLocalDate(),
+                )
+            }
+
+    private fun studentIds(): Set<Int> =
+        dsl
+            .select(STUDENTS.ID)
+            .from(STUDENTS)
+            .fetchSet(STUDENTS.ID)
+            .filterNotNull()
+            .toSet()
+
+    private fun sha256(path: Path): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        Files.newInputStream(path).use { input ->
+            val buffer = ByteArray(1 shl 16)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return HexFormat.of().formatHex(digest.digest())
+    }
+
+    private companion object {
+        val JAPAN: ZoneId = ZoneId.of("Asia/Tokyo")
+        const val BATCH = 1000
+        val json: JsonMapper = JsonMapper.builder().build()
+    }
+}
