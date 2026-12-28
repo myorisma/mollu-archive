@@ -68,6 +68,9 @@ class OfficialPictureSourcesTest {
         assertEquals(PICTURE, check("https://i.ytimg.com/vi/AbCdEfGhIjK/a%2Fb.jpg", ytPage))
         assertEquals(PICTURE, check("$news/a%5cb.png", jpPage))
         assertEquals(PICTURE, check("$news/a%5Cb.png", jpPage))
+        // The QA examples under the allowed prefix, as given.
+        assertEquals(PICTURE, check("$news/%2e%2e/%2e%2e/x.png", jpPage))
+        assertEquals(PICTURE, check("$news/..%2F..%2Fx.png", jpPage))
     }
 
     @Test
