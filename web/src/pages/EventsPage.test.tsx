@@ -1,4 +1,5 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import type { EventDetail, EventItem } from '../api';
@@ -11,6 +12,7 @@ import {
   problem,
   setCsrfCookie,
 } from '../testing/fakeServer';
+import { EventMainStoryLinks } from './EventPage';
 
 // 이벤트 스토리 on screen (direction.md 90.1–90.3, 90.5), with made-up events and students.
 
@@ -290,6 +292,30 @@ describe('the event page (90.2, 90.3)', () => {
     expect(picture().getAttribute('src')).toBe(RUNNING.bannerUrl);
   });
 
+  it('links no main story chapter while 메인 스토리 is 준비 중, and each one once it opens (90.2)', async () => {
+    openAt('/stories/events/801');
+    const chapters = [{ part: 1, volume: 'Ex. 시험 편', chapter: 3 }];
+    stubFetch({
+      '/api/v1/events/801': () => Response.json({ ...DETAIL, mainStoryChapters: chapters }),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '가짜 축제' });
+    expect(screen.queryByRole('link', { name: /^메인 스토리 ·/ })).toBeNull();
+    cleanup();
+
+    render(
+      <MemoryRouter>
+        <EventMainStoryLinks chapters={chapters} linked />
+      </MemoryRouter>,
+    );
+    const link = screen.getByRole('link', { name: '메인 스토리 · Ex. 시험 편 3장' });
+    expect(link.getAttribute('href')).toBe(
+      `/stories/main#${encodeURIComponent('p1-Ex.-시험-편-c3')}`,
+    );
+    expect(link.getAttribute('title')).toBe('메인 스토리 · Ex. 시험 편 3장');
+  });
+
   it('shows the head, then each currency with a bonus list and no source line', async () => {
     openAt('/stories/events/801');
     stubFetch({
@@ -410,6 +436,8 @@ describe('the event page (90.2, 90.3)', () => {
     expect(pictures()[0]?.getAttribute('aria-hidden')).toBe('true');
     // The picture adds no words: the heading and the section's name stay the currency's.
     expect(screen.getByRole('region', { name: '재화 1' })).toBeTruthy();
+    // The Image is made in an effect, which can run after the heading shows: wait for it.
+    await waitFor(() => expect(loaded.map((image) => image.src)).toEqual([pictureUrl]));
     act(() => {
       for (const image of loaded) image.onerror?.();
     });

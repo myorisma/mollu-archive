@@ -1,0 +1,311 @@
+/* 메인 스토리 (direction.md 91, 91.1): the jump row, the 부 headings, the volume heads and the chapter
+   rows. The page is the container its columns ask. */
+.ms {
+  container: ms / inline-size;
+  max-width: none;
+}
+
+/* Anchor links in a wrapping row, 8px apart, not sticky (91.1 "Jump row"). */
+.ms-jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
+}
+
+.ms-jumps a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--link);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 120ms;
+}
+
+.ms-jumps a:hover {
+  background: color-mix(in srgb, var(--link) 10%, var(--paper));
+}
+
+/* One note under the jump row when a row has 「비공식」 (xs, --ink-muted). */
+.ms-unofficial-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: calc(-1 * var(--space-4)) 0 var(--space-6);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+/* After its date on the same line, never wrapped. */
+.ms-unofficial {
+  margin-inline-start: 6px;
+  white-space: nowrap;
+}
+
+.ms-unofficial-note .ms-unofficial {
+  margin-inline-start: 0;
+}
+
+.ms-part + .ms-part {
+  margin-top: var(--space-7);
+}
+
+/* The 부 heading line keeps its padding with and without the mark, so nothing moves. */
+.page .ms-part-head {
+  margin: 0 -8px var(--space-4);
+  padding: 6px 8px;
+  border-radius: var(--radius-s);
+}
+
+/* Clear of the 56px top bar under 64rem, and of the window's top above. */
+.ms-part-head,
+.ms-row {
+  scroll-margin-top: 5rem;
+}
+
+.ms-volume + .ms-volume {
+  margin-top: var(--space-6);
+}
+
+.ms-volume-head {
+  margin-bottom: var(--space-3);
+}
+
+/* One line, never wrapped (rules 6): a long name one size smaller, then "…" with the whole name in
+   its title (91.2). */
+.page .ms-volume-head h3 {
+  margin: var(--space-2) 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page .ms-volume-head h3.is-long {
+  font-size: var(--size-sm);
+}
+
+.ms-volume-head p {
+  margin: 0;
+}
+
+/* The banner whole on --fog, or the plate with no word: the banner's own 983:345 box, 240px at 390. */
+.ms-banner {
+  display: block;
+  width: min(100%, 240px);
+  aspect-ratio: 983 / 345;
+  overflow: hidden;
+  border-radius: var(--radius-s);
+  background: var(--fog);
+}
+
+.ms-banner img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ms-banner.is-plate {
+  background: linear-gradient(135deg, var(--mist), var(--fog));
+}
+
+.ms-span,
+.ms-dates {
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.ms-original {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.ms-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A text row (91.1): the words, then the dates, then the key art under them below 40rem. */
+.ms-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-2);
+  border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: var(--radius-s);
+}
+
+.ms-text {
+  min-width: 0;
+}
+
+.ms-text p,
+.ms-dates,
+.ms-events {
+  margin: 0;
+}
+
+.ms-name-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.ms-name {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* Wraps between words, never cut (91.1). */
+.ms-title {
+  word-break: keep-all;
+}
+
+.ms-dates,
+.ms-events {
+  padding: 0;
+  list-style: none;
+}
+
+/* One line per event, ending in "…" with its full name in title. */
+.ms-events a {
+  display: block;
+  line-height: 44px;
+  overflow: hidden;
+  color: var(--link);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ms-events a:hover {
+  color: var(--link-hover);
+}
+
+/* 16:9, 120px, whole; an empty box draws nothing. */
+.ms-art {
+  display: block;
+  width: 120px;
+}
+
+.ms-art:empty {
+  display: none;
+}
+
+.ms-art img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-s);
+  background: var(--fog);
+  object-fit: contain;
+}
+
+/* From 40rem: words | dates | the 120px picture column, kept empty without art so dates line up. */
+@container ms (inline-size >= 40rem) {
+  .ms-row {
+    /* A fixed dates column, wide enough for 「한국 예상 2027.01.20」, so every row lines up. */
+    grid-template-columns: minmax(0, 1fr) 10.5rem 120px;
+    align-items: start;
+    gap: var(--space-4);
+  }
+
+  .ms-art:empty {
+    display: block;
+  }
+}
+
+/* From 60rem the volume head is a left column beside its rows (20rem; 24rem at 1920). */
+@container ms (inline-size >= 60rem) {
+  .ms-volume {
+    display: grid;
+    grid-template-columns: 20rem minmax(0, 1fr);
+    gap: var(--space-5);
+    align-items: start;
+  }
+
+  .ms-banner {
+    width: 100%;
+  }
+}
+
+/* 99.9rem: the content box can come out a hair under the 100rem frame (read-head.css). */
+@container ms (inline-size >= 99.9rem) {
+  .ms-volume {
+    grid-template-columns: 24rem minmax(0, 56rem);
+  }
+}
+
+/* The landing mark (91.1): a 3px --link edge and a sky ground, easing from 22% to 14% on arrival. */
+.ms [data-landed] {
+  background-color: color-mix(in srgb, var(--sky) 14%, var(--paper));
+  box-shadow: inset 3px 0 0 var(--link);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ms [data-landed] {
+    animation: ms-landed 1.2s ease-out;
+  }
+}
+
+@keyframes ms-landed {
+  from {
+    background-color: color-mix(in srgb, var(--sky) 22%, var(--paper));
+  }
+}
+
+@media (forced-colors: active) {
+  .ms [data-landed] {
+    outline: 2px solid Highlight;
+  }
+
+  .ms-jumps a {
+    border-color: CanvasText;
+  }
+}
+
+/* The home's 메인 스토리 rows once the page is open (91.1): the name links to its chapter, and its
+   box covers the row. Here, after home.css, since home.css is at its 600-line cap. */
+.home-story-row:has(.home-story-link) {
+  position: relative;
+}
+
+.home-story-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.home-story-link::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.home-story-row:hover .home-story-link {
+  color: var(--link-hover);
+}
+
+/* The focus ring goes round the whole row the link covers, on its ::after: the name's box is cut by
+   its line's overflow. */
+.home-story-link:focus-visible {
+  outline: none;
+}
+
+.home-story-link:focus-visible::after {
+  border-radius: var(--radius-s);
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
