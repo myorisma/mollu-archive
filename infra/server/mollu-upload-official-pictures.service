@@ -6,13 +6,17 @@
 #
 # Started when a fetch run ends (OnSuccess and OnFailure of mollu-fetch-official-pictures.service),
 # and by mollu-upload-official-pictures.timer for a start that was missed. Installed to
-# /usr/local/lib/systemd/system/ like the copy units, so that a takedown can mask it.
+# /usr/local/lib/systemd/system/ like the copy units, so that a takedown can mask it: mask this
+# service and mollu-upload-official-pictures.timer together.
 #
-# Exit codes: 0 done, 2 a request failed (its row says why: taken down, a file changed, the store
-# refused), 1 the run failed (the store cannot be opened).
+# Exit codes: 0 done, 2 a request failed (its row says why: taken down, a file changed, a bad
+# target), 1 the run failed (the store cannot be opened or failed a call; the request it was on stays
+# fetched with its files, and the next run uploads it).
 [Unit]
 Description=mollu-archive official picture upload
-After=network-online.target postgresql.service
+# After a fetch that is running: the upload then takes everything that run left, and the two JVMs
+# never run side by side.
+After=network-online.target postgresql.service mollu-fetch-official-pictures.service
 Wants=network-online.target postgresql.service
 
 [Service]

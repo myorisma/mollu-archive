@@ -3,6 +3,8 @@ package mollu.archive.officialpicture
 import mollu.archive.account.AccountDbTest
 import mollu.archive.assets.AssetKeys
 import mollu.archive.assets.AssetPrefixes
+import mollu.archive.assets.AssetStore
+import mollu.archive.assets.AssetStoreException
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.EventMainPicture
 import mollu.archive.assets.EventPictureKind
@@ -15,6 +17,7 @@ import mollu.archive.jooq.tables.references.EVENT_PICTURES
 import mollu.archive.jooq.tables.references.OFFICIAL_PICTURE_REQUESTS
 import mollu.archive.jooq.tables.references.OPERATION_FLAGS
 import mollu.archive.jooq.tables.references.STORY_PICTURES
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -23,6 +26,7 @@ import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermission
 import java.time.OffsetDateTime
 import javax.imageio.ImageIO
 import kotlin.test.assertEquals
@@ -236,6 +240,111 @@ class OfficialPictureUploadStepTest : AccountDbTest() {
         assertEquals(1, result.filled, result.toString())
         val picture = dsl.fetchSingle(STORY_PICTURES, STORY_PICTURES.NAME.eq(name))
         assertEquals(row(id).storageKey to PAGE, picture.storageKey to picture.sourceUrl)
+    }
+
+    @Test
+    fun `a key the store has not listed is never read, as S3 refuses a missing key without the list right`() {
+        // S3 answers 403, not 404, for a missing key to a role that may list only under a prefix.
+        val s3Like =
+            object : AssetStore by store {
+                override fun read(key: String): ByteArray? =
+                    if (key in store.list("")) store.read(key) else throw AssetStoreException("403 on $key")
+            }
+        val source = png(15)
+        val id = fetched(source = source)
+
+        assertEquals(0, step.run(s3Like, folder).exitCode)
+
+        assertEquals("done", row(id).state)
+        assertEquals(listOf(row(id).storageKey), store.list(AssetPrefixes.COUPON_PICTURE))
+    }
+
+    @Test
+    fun `a store failure ends the run with the request still fetched and its files kept`() {
+        val failing =
+            object : AssetStore by store {
+                override fun put(
+                    key: String,
+                    bytes: ByteArray,
+                    contentType: String,
+                ): Unit = throw AssetStoreException("503 on $key")
+            }
+        val first = fetched(source = png(16))
+        val second = fetched(source = png(17))
+
+        val result = step.run(failing, folder)
+
+        assertEquals(1, result.exitCode)
+        // Rolled back: no outside fetch is needed again, the next run uploads them.
+        for (id in listOf(first, second)) {
+            assertEquals("fetched", row(id).state)
+            assertTrue(Files.exists(folder.source(id)) && Files.exists(folder.converted(id)))
+        }
+    }
+
+    @Test
+    fun `a row with a target its kind cannot have fails alone, and the queue goes on`() {
+        val number = fetched(OfficialPictureKind.KEY_ART, "abc", png(18))
+        val path = fetched(OfficialPictureKind.MAIN_CHAPTER, "../x", png(19))
+        val good = fetched(source = png(21))
+
+        assertEquals(2, run().exitCode)
+
+        // (A coupon with a target never gets in: the table refuses it.)
+        for (id in listOf(number, path)) {
+            assertEquals(
+                "failed" to "invalidTarget",
+                row(id).state to row(id).reason,
+            )
+        }
+        assertEquals("done", row(good).state)
+        assertEquals(listOf(row(good).storageKey), store.list(""))
+    }
+
+    @Test
+    fun `a taken-down chapter ends its request as failed with nothing written`() {
+        val name = "kr-p2-vol9-madeup-c2"
+        dsl
+            .insertInto(STORY_PICTURES)
+            .set(STORY_PICTURES.KIND, "main_chapter")
+            .set(STORY_PICTURES.NAME, name)
+            .set(STORY_PICTURES.TAKEN_DOWN, true)
+            .set(STORY_PICTURES.CREATED_AT, OffsetDateTime.now())
+            .set(STORY_PICTURES.UPDATED_AT, OffsetDateTime.now())
+            .execute()
+        val id = fetched(OfficialPictureKind.MAIN_CHAPTER, name, png(22))
+
+        run()
+
+        assertEquals("failed" to "takenDown", row(id).state to row(id).reason)
+        assertEquals(emptyList(), store.list(""))
+    }
+
+    @Test
+    fun `a file that is a folder or cannot be read fails its request alone`() {
+        val folderInPlace = fetched(source = png(23))
+        Files.delete(folder.converted(folderInPlace))
+        Files.createDirectories(folder.converted(folderInPlace))
+        val good = fetched(source = png(24))
+
+        assertEquals(2, run().exitCode)
+
+        assertEquals("fileChanged", row(folderInPlace).reason)
+        assertEquals("done", row(good).state)
+    }
+
+    @Test
+    fun `a file the step may not read fails its request alone`() {
+        assumeTrue("posix" in folderRoot.fileSystem.supportedFileAttributeViews(), "POSIX rights only")
+        val unreadable = fetched(source = png(25))
+        Files.setPosixFilePermissions(folder.source(unreadable), emptySet<PosixFilePermission>())
+        assumeTrue(!Files.isReadable(folder.source(unreadable)), "a user that reads every file")
+        val good = fetched(source = png(26))
+
+        assertEquals(2, run().exitCode)
+
+        assertEquals("fileChanged", row(unreadable).reason)
+        assertEquals("done", row(good).state)
     }
 
     private companion object {
