@@ -484,6 +484,16 @@ describe('the home 메인 스토리 and 공식 링크 (direction.md 71.4, 62.9)'
     expect(container.querySelector('.home-story-plate')?.textContent).toBe('1부 Vol.21장 후반');
   });
 
+  it('writes a prologue on its plate without a chapter number', () => {
+    const chapter = { part: 2, volume: '프롤로그', chapter: 0, startsAt: '2026-12-09T02:00:00Z' };
+    const { container } = render(<StoryPicture chapter={chapter} />);
+    const plate = container.querySelector('.home-story-plate');
+    expect([
+      plate?.querySelector('small')?.textContent,
+      plate?.querySelector('b')?.textContent,
+    ]).toEqual(['2부', '프롤로그']);
+  });
+
   it('draws one row with both tags when both servers are on the same chapter', async () => {
     const chapter = {
       part: 2,

@@ -259,7 +259,8 @@ type Chapter = NonNullable<Home['mainStory']['kr']>;
 /**
  * A row's picture (design 71.4): the chapter's key art in a 16:9 box, whole (`object-fit:
  * contain`), decoration. With none, or one that fails, a 16:9 plate: "{N}부 {volume's first word}"
- * small over "{N}장" and its half large, so the row keeps its height. [pictureUrl] is the chapter
+ * small over "{N}장" and its half large, so the row keeps its height; a prologue (chapter 0) has
+ * "{N}부" over its volume, 「프롤로그」 (main story plan 3). [pictureUrl] is the chapter
  * key art only; the old volume banners are never drawn on the home (they wait for a story page).
  */
 export function StoryPicture({ chapter, pictureUrl }: { chapter: Chapter; pictureUrl?: string }) {
@@ -271,14 +272,13 @@ export function StoryPicture({ chapter, pictureUrl }: { chapter: Chapter; pictur
       </span>
     );
   const half = chapter.half === 'first' ? ' 전반' : chapter.half === 'second' ? ' 후반' : '';
+  const prologue = chapter.chapter === 0;
   return (
     <span className="home-story-pic home-story-plate" aria-hidden="true">
       <small>
-        {chapter.part}부 {chapter.volume.split(' ')[0]}
+        {prologue ? `${chapter.part}부` : `${chapter.part}부 ${chapter.volume.split(' ')[0]}`}
       </small>
-      <b>
-        {chapter.chapter}장{half}
-      </b>
+      <b>{prologue ? `${chapter.volume}${half}` : `${chapter.chapter}장${half}`}</b>
     </span>
   );
 }

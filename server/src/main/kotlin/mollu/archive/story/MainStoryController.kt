@@ -13,6 +13,7 @@ import mollu.archive.schedule.ForecastState
 import mollu.archive.schedule.MainStoryDetails
 import mollu.archive.schedule.MainStoryHalf
 import mollu.archive.schedule.MainStoryPictures
+import mollu.archive.schedule.ScheduleDraftCheck
 import mollu.archive.schedule.ScheduleEntries
 import mollu.archive.schedule.ScheduleKind
 import mollu.archive.schedule.ScheduleRegion
@@ -60,6 +61,8 @@ data class MainStoryChapterResponse(
     /** The entered start per server; null where the chapter is not entered. */
     val kr: MainStoryDateResponse?,
     val jp: MainStoryDateResponse?,
+    /** Whether [jp] is not from an official notice (spec 8, 11.2: a Namu Wiki date); null without [jp]. */
+    val jpDateUnofficial: Boolean?,
     /** The 미래시's Korean date of a chapter with no Korean entry; null when there is none. */
     val krForecast: MainStoryDateResponse?,
     /** The linked events that have opened on some server (links plan 5), by ID; empty when none. */
@@ -116,6 +119,7 @@ class MainStoryService(
         val region: ScheduleRegion,
         val details: MainStoryDetails,
         val startsAt: Instant,
+        val sourceUrl: String,
     ) {
         val key get() = Key(details.part, details.volume, details.chapter, details.half)
     }
@@ -165,6 +169,7 @@ class MainStoryService(
                 pictureUrl = assets.urlOf(both.firstNotNullOfOrNull { it.details.pictureKey?.let(chapterArt::get) }),
                 kr = kr?.let { MainStoryDateResponse(it.startsAt) },
                 jp = jp?.let { MainStoryDateResponse(it.startsAt) },
+                jpDateUnofficial = jp?.let { ScheduleDraftCheck.isUnofficial(it.sourceUrl) },
                 // The forecast of the Japanese entry shown, so a later entry's never stands in for it.
                 krForecast =
                     jp
@@ -235,7 +240,7 @@ class MainStoryService(
 
     private fun entries(): List<Stored> =
         ScheduleEntries(dsl).read().mapNotNull { row ->
-            (row.details as? MainStoryDetails)?.let { Stored(row.region, it, row.startsAt.toInstant()) }
+            (row.details as? MainStoryDetails)?.let { Stored(row.region, it, row.startsAt.toInstant(), row.sourceUrl) }
         }
 
     /** `main-volume` name to the stored file's key, for the rows not taken down. */

@@ -82,8 +82,8 @@ data class StoryPicture(
         const val MAX_NAME = 100
         private const val HASH_LENGTH = 12
 
-        /** V61 `story_pictures_name_check`. */
-        val NAME = Regex("^(kr|jp)-p[1-9][0-9]{0,2}-[a-z0-9]+(-[a-z0-9]+)*-c[1-9][0-9]{0,2}(-first|-second)?$")
+        /** `story_pictures_name_check` (V61; chapter 0, a prologue, from V90). */
+        val NAME = Regex("^(kr|jp)-p[1-9][0-9]{0,2}-[a-z0-9]+(-[a-z0-9]+)*-c(0|[1-9][0-9]{0,2})(-first|-second)?$")
         private val SHA256 = Regex("^[0-9a-f]{64}$")
         private val KEY_NAME = Regex("^([a-z0-9-]+)-[0-9a-f]{$HASH_LENGTH}\\.webp$")
 

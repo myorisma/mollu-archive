@@ -774,6 +774,51 @@ class AdminScheduleApiTest : TacticDbTest() {
         assertEquals(2, dsl.fetchCount(SCHEDULE_ENTRIES, SCHEDULE_ENTRIES.REGION.eq("jp")))
     }
 
+    /** Main story plan 3 "Unofficial dates": a Japanese date no official notice gives. */
+    @Test
+    fun `a Japan draft of main story chapters only may name a Namu Wiki page`() {
+        val chapter = """{"kind":"main_story","startsAt":"$START","part":1,"volume":"Vol.9","chapter":2}"""
+        val event = """{"kind":"event","startsAt":"$START","endsAt":"$END","eventId":null,"runType":"first"}"""
+        // With an event, another kind, in Korea, or another wiki address: refused as before.
+        assertEquals(
+            listOf("invalidSourceUrl /sourceUrl", "kindNotForRegion /entries/1/kind"),
+            refusals(save(draft(WIKI_URL, region = "\"jp\"", entries = listOf(chapter, event)))),
+        )
+        assertEquals(
+            listOf("invalidSourceUrl /sourceUrl"),
+            refusals(save(draft(WIKI_URL, region = "\"jp\"", entries = listOf(chapter, PICKUP_ALONE)))),
+        )
+        assertEquals(listOf("invalidSourceUrl /sourceUrl"), refusals(save(draft(WIKI_URL, entries = listOf(chapter)))))
+        for (url in listOf("https://namu.wiki/jump/x", "https://en.namu.wiki/w/x", "http://namu.wiki/w/x")) {
+            assertEquals(
+                listOf("invalidSourceUrl /sourceUrl"),
+                refusals(save(draft(url, region = "\"jp\"", entries = listOf(chapter)))),
+            )
+        }
+        assertEquals(0, dsl.fetchCount(SCHEDULE_ENTRIES))
+
+        save(draft(WIKI_URL, region = "\"jp\"", entries = listOf(chapter))).andExpect { status { isOk() } }
+        assertEquals(1, dsl.fetchCount(SCHEDULE_ENTRIES, SCHEDULE_ENTRIES.SOURCE_URL.eq(WIKI_URL)))
+    }
+
+    /** Main story plan 3: a prologue is the volume 「프롤로그」 with chapter 0. */
+    @Test
+    fun `a prologue is saved as chapter 0, and a chapter below 0 is refused`() {
+        fun chapter(n: Int) = """{"kind":"main_story","startsAt":"$START","part":2,"volume":"프롤로그","chapter":$n}"""
+        assertEquals(
+            listOf("numberOutOfRange /entries/0/chapter"),
+            refusals(save(draft(KR_URL, entries = listOf(chapter(-1))))),
+        )
+        save(draft(KR_URL, entries = listOf(chapter(0)))).andExpect { status { isOk() } }
+        val saved =
+            dsl
+                .select(SCHEDULE_ENTRIES.DETAILS)
+                .from(SCHEDULE_ENTRIES)
+                .fetchSingle()
+                .value1()!!
+        assertEquals(json.readTree("""{"part":2,"volume":"프롤로그","chapter":0}"""), json.readTree(saved.data()))
+    }
+
     @Test
     fun `a recorded drill or raid must match its record, and takes its attack type, boss name and key`() {
         insertObservation(
@@ -996,6 +1041,7 @@ class AdminScheduleApiTest : TacticDbTest() {
         const val KR_URL = "https://forum.nexon.com/bluearchive/board_view?board=1076&thread=1"
         const val KR_URL_2 = "https://forum.nexon.com/bluearchive/board_view?board=1076&thread=2"
         const val JP_URL = "https://bluearchive.jp/news/newsJump/1"
+        const val WIKI_URL = "https://namu.wiki/w/test"
         const val START = "2026-01-02T15:00+09:00"
         const val END = "2026-01-16T10:59+09:00"
 

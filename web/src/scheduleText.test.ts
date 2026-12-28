@@ -124,6 +124,23 @@ describe('entryText', () => {
       },
       '2부 Ex. 가짜 편 3장 · 第3章「仮の題」',
     ],
+    // A prologue is chapter 0, written with no number (main story plan 3).
+    [
+      { kind: 'main_story', startsAt: START, part: 1, volume: '프롤로그', chapter: 0 },
+      '1부 프롤로그',
+    ],
+    [
+      {
+        kind: 'main_story',
+        startsAt: START,
+        part: 2,
+        volume: '프롤로그',
+        chapter: 0,
+        volumeOriginal: '仮の序章',
+        chapterTitleOriginal: '仮の題',
+      },
+      '2부 프롤로그 · 仮の序章「仮の題」',
+    ],
     [
       { kind: 'event', startsAt: START, endsAt: END, eventId: 844, runType: 'rerun' },
       '테스트 이벤트 (844) · 복각',

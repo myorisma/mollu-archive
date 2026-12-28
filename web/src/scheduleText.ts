@@ -139,10 +139,12 @@ export type ChapterName = {
 /**
  * A main story chapter as the screen writes it: "{part}부 {volume} {chapter}장" with " 전반" or
  * " 후반" when the chapter is split (design standard 62.8: the home's first line and the 미래시).
+ * A prologue, chapter 0, has no number: "{part}부 프롤로그" (main story plan 3).
  */
 export function mainStoryLabel(story: ChapterName): string {
   const half = story.half === 'first' ? ' 전반' : story.half === 'second' ? ' 후반' : '';
-  return `${story.part}부 ${story.volume} ${story.chapter}장${half}`;
+  const chapter = story.chapter === 0 ? '' : ` ${story.chapter}장`;
+  return `${story.part}부 ${story.volume}${chapter}${half}`;
 }
 
 /**
@@ -157,6 +159,7 @@ export function mainStoryOriginal(story: {
   const { volumeOriginal, chapterTitleOriginal } = story;
   if (!volumeOriginal && !chapterTitleOriginal) return null;
   const title = chapterTitleOriginal ? `「${chapterTitleOriginal}」` : '';
+  if (story.chapter === 0) return `${volumeOriginal ?? ''}${title}`;
   return `${volumeOriginal ? `${volumeOriginal} ` : ''}第${story.chapter}章${title}`;
 }
 

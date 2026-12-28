@@ -188,6 +188,11 @@ class AdminUpdateNoticesApiTest : TacticDbTest() {
                 ),
             ),
         )
+        // A wiki address is for Japanese main story drafts only (main story plan 3), never an update notice.
+        assertEquals(
+            listOf("invalidSourceUrl /sourceUrl"),
+            refusals(create(notice("https://namu.wiki/w/test", region = "jp"))),
+        )
         // Only kr and jp; the strict reading refuses another region and an unknown field.
         assertEquals(listOf("invalidValue /region"), refusals(create(notice(KR_URL, region = "global"))))
         assertEquals(
