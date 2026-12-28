@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
 import java.io.ByteArrayInputStream
 import java.io.IOException
+import java.io.UncheckedIOException
 import java.nio.file.Path
 import java.time.Clock
 import java.time.Duration
@@ -193,6 +194,9 @@ class OfficialPictureFetchStep(
             try {
                 folder.ids(STALE)
             } catch (e: IOException) {
+                log.warn("Official picture fetch: the picture folder cannot be listed: {}", e.toString())
+                return
+            } catch (e: UncheckedIOException) {
                 log.warn("Official picture fetch: the picture folder cannot be listed: {}", e.toString())
                 return
             }

@@ -1,5 +1,6 @@
 package mollu.archive.officialpicture
 
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.file.Files
@@ -56,10 +57,12 @@ class OfficialPictureFolder(
         path: Path,
         maxBytes: Long,
     ): ByteArray? {
+        // Any error (missing, unreadable, swapped while read) is null: the request fails alone, and the
+        // queue behind it goes on.
         val attributes =
             try {
                 Files.readAttributes(path, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
-            } catch (_: NoSuchFileException) {
+            } catch (_: IOException) {
                 return null
             }
         if (!attributes.isRegularFile || attributes.size() > maxBytes) return null
@@ -68,7 +71,7 @@ class OfficialPictureFolder(
             FileChannel.open(path, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS).use { channel ->
                 while (buffer.hasRemaining() && channel.read(buffer) >= 0) Unit
             }
-        } catch (_: NoSuchFileException) {
+        } catch (_: IOException) {
             return null
         }
         return buffer.array().copyOf(buffer.position()).takeIf { it.size <= maxBytes }
@@ -105,12 +108,13 @@ class OfficialPictureFolder(
                             ?.get(1)
                             ?.toLongOrNull()
                     val modified =
-                        Files
-                            .readAttributes(
-                                file,
-                                BasicFileAttributes::class.java,
-                                LinkOption.NOFOLLOW_LINKS,
-                            ).lastModifiedTime()
+                        try {
+                            Files
+                                .readAttributes(file, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+                                .lastModifiedTime()
+                        } catch (_: NoSuchFileException) {
+                            return@mapNotNull null // removed while listed (the upload step)
+                        }
                     id?.takeIf { modified.toInstant() < before }
                 }.toSet()
         }

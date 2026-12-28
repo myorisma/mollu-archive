@@ -1,6 +1,7 @@
 package mollu.archive.officialpicture
 
 import mollu.archive.assets.AssetPrefixes
+import mollu.archive.assets.StoryPicture
 
 /** The kinds an official picture request may be for (plan section 3), with the prefix each goes under. */
 enum class OfficialPictureKind(
@@ -17,8 +18,27 @@ enum class OfficialPictureKind(
     MAIN_CHAPTER("main_chapter", AssetPrefixes.STORY_MAIN_CHAPTER),
     ;
 
+    /** Whether [target] is one this kind may have: none, an event number, or a chapter picture name. */
+    fun takes(target: String?): Boolean =
+        when (this) {
+            COUPON -> {
+                target == null
+            }
+
+            KEY_ART -> {
+                target != null && EVENT_ID.matches(target)
+            }
+
+            MAIN_CHAPTER -> {
+                target != null && target.length <= StoryPicture.MAX_NAME &&
+                    StoryPicture.NAME.matches(target)
+            }
+        }
+
     companion object {
         fun of(value: String): OfficialPictureKind? = entries.firstOrNull { it.value == value }
+
+        private val EVENT_ID = Regex("^[1-9][0-9]{0,3}$")
     }
 }
 
@@ -102,6 +122,6 @@ enum class OfficialPictureReason(
     /** A file in the picture folder is missing or is not what the fetch step wrote. */
     FILE_CHANGED("fileChanged"),
 
-    /** The asset store refused or could not be reached. */
-    STORE_FAILED("storeFailed"),
+    /** The row's target is not one its kind may have (a row not written by the admin screen). */
+    INVALID_TARGET("invalidTarget"),
 }

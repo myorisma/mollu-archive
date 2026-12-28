@@ -583,8 +583,11 @@ for unit in mollu-upload-official-pictures.service mollu-upload-official-picture
 done
 if [ -n "$official_picture_changed" ]; then systemctl daemon-reload; fi
 for unit in mollu-upload-official-pictures.timer mollu-fetch-official-pictures.timer; do
-  if [ "$(systemctl is-enabled "$unit" 2> /dev/null || true)" = "masked" ]; then
-    log "$unit is masked; leaving it so"
+  # A takedown masks the timer and its service together; either one masked leaves both off (systemd
+  # will not start a timer whose service is masked).
+  if [ "$(systemctl is-enabled "$unit" 2> /dev/null || true)" = "masked" ] ||
+    [ "$(systemctl is-enabled "${unit%.timer}.service" 2> /dev/null || true)" = "masked" ]; then
+    log "$unit or its service is masked; leaving it so"
     continue
   fi
   systemctl enable --now "$unit"

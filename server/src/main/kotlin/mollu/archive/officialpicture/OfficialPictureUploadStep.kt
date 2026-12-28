@@ -114,6 +114,11 @@ class OfficialPictureUploadStep(
         val kind = OfficialPictureKind.of(row.kind!!)!!
         val reason =
             when {
+                // Before anything reads it: a target its kind cannot have fails this row alone.
+                !kind.takes(row.target) -> {
+                    OfficialPictureReason.INVALID_TARGET
+                }
+
                 takenDown(dsl, kind, row.target) -> {
                     OfficialPictureReason.TAKEN_DOWN
                 }
@@ -128,13 +133,10 @@ class OfficialPictureUploadStep(
                         val target = store()
                         // A STOP ends the run with the row still fetched, to be uploaded once it is lifted.
                         if (target.isStopped()) throw AssetStoreException("the asset store holds a STOP file")
-                        try {
-                            if (target.read(key) == null) target.put(key, webp, ImageFormat.WEBP.contentType)
-                        } catch (e: AssetStoreException) {
-                            log.warn("Official picture request {}: the asset store failed: {}", id, e.message)
-                            fail(row, OfficialPictureReason.STORE_FAILED)
-                            return id to false
-                        }
+                        // Only a listed key is read (S3 refuses a missing one to a role that lists under a
+                        // prefix), and a stored key is kept. A store failure ends the run: the row rolls back
+                        // to fetched with its files, for the next run, with no new outside fetch.
+                        if (key !in target.list(kind.prefix)) target.put(key, webp, ImageFormat.WEBP.contentType)
                         dsl
                             .update(t)
                             .set(t.STATE, OfficialPictureState.DONE.value)
@@ -220,7 +222,7 @@ class OfficialPictureUploadStep(
                     dsl.fetchExists(
                         EVENT_PICTURES,
                         EVENT_PICTURES.EVENT_ID
-                            .eq(target!!.toInt())
+                            .eq(target!!.toInt()) // [OfficialPictureKind.takes] checked it
                             .and(EVENT_PICTURES.KIND.eq("key_art"))
                             .and(EVENT_PICTURES.TAKEN_DOWN.isTrue),
                     )

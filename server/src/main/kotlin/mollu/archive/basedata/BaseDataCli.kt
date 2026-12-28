@@ -156,7 +156,7 @@ enum class BaseDataCommand(
     /**
      * Uploads the fetched official pictures from the picture folder into the asset store and marks each
      * request done with its key (official picture fetch plan, section 3). Production runs it as
-     * mollu-copy, the user with the asset role, started when the fetch step leaves a file.
+     * mollu-copy, the user with the asset role, started when a fetch run ends, or by its timer.
      */
     UPLOAD_OFFICIAL_PICTURES("upload-official-pictures"),
 
