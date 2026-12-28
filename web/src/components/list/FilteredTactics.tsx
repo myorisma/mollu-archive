@@ -17,7 +17,7 @@ import {
 } from '../../tactic/listFilter';
 import { TacticNames } from '../../tactic/names';
 import { useArrivalFocus } from '../../useArrivalFocus';
-import { useScrollPlace } from '../../useScrollPlace';
+import { useEntryState, useScrollPlace } from '../../useScrollPlace';
 import { MyTacticCard, type TacticCardItem } from '../MyTacticCard';
 import { Pager } from '../Pager';
 import {
@@ -240,10 +240,10 @@ export function FilteredTactics({
   // knows the ones last drawn and, from the moment the panel applies a change, the panel's, so its
   // own moves, a pager link and the page's own replace of a page number leave the fold as it is.
   // Nothing closes it but its own button.
-  const [detailOpen, setDetailOpen] = useState(false);
+  const [detailOpen, setDetailOpen] = useEntryState('list-detail', false);
   const detail = useMemo<DetailFold>(
     () => ({ open: detailOpen, setOpen: setDetailOpen }),
-    [detailOpen],
+    [detailOpen, setDetailOpen],
   );
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each new address, by its key
   useEffect(() => {
