@@ -280,15 +280,14 @@ test('the "+" with the focus is above a chosen neighbour\'s open plate', async (
   context,
 }) => {
   await open(page, context, 1440);
-  const d = page.locator('[data-focus="block-d"]');
-  await d.click();
-  // WebKit on Linux does not focus a button on a mouse click; focus it for the Tab walk.
-  await d.focus();
+  await page.locator('[data-focus="block-d"]').click();
   await page.mouse.move(1, 1);
   expect(await isOpen(item(page, 'd'))).toBe(true);
-  await page.keyboard.press('Shift+Tab');
+  // This test is about stacking; reaching the "+" by Tab is the test above.
   const plus = item(page, 'c').getByRole('button', { name: 'EX 학생10001 대상 고르기' });
+  await plus.focus();
   await expect(plus).toBeFocused();
+  expect(await isOpen(item(page, 'd'))).toBe(true);
   const at = await box(plus);
   const hit = await page.evaluate(
     ({ x, y }) => document.elementFromPoint(x, y)?.closest('li')?.contains(document.activeElement),
