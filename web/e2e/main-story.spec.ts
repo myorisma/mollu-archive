@@ -8,15 +8,20 @@ const day = (offset: number) => new Date(Date.UTC(2024, 0, 10 + offset * 9, 2)).
 
 type Chapter = Record<string, unknown> & { chapter: number };
 
-/** 1부 of six volumes and 2부 of four, five chapters each; the last volume only in Japan. */
+/**
+ * 1부 of six volumes and 2부 of a prologue and four volumes, five chapters each; the last volume only
+ * in Japan, two of its Japanese dates unofficial (the last one, so its span has the tag too). 1부's
+ * first volume has a banner and one chapter a picture (a file the app serves, standing in).
+ */
 function story() {
   let n = 0;
-  const volume = (index: number, japanOnly = false) => ({
+  const volume = (index: number, japanOnly = false, pictures = false) => ({
     volume:
       index === 0
         ? `Vol.${index + 1} 아주 길게 지은 가짜 이름의 시험 편`
         : `Vol.${index + 1} 시험 편`,
     ...(japanOnly ? { volumeOriginal: `Vol.${index + 1} 試験編` } : {}),
+    bannerUrl: pictures ? '/favicon-32.png' : null,
     chapters: Array.from({ length: 5 }, (_, c): Chapter => {
       n += 1;
       return {
@@ -29,6 +34,8 @@ function story() {
         kr: japanOnly ? null : { startsAt: day(n) },
         jp: { startsAt: day(n - 30) },
         krForecast: japanOnly ? { startsAt: day(n + 60) } : null,
+        jpDateUnofficial: japanOnly && (c === 0 || c === 4),
+        pictureUrl: pictures && c === 2 ? '/favicon-32.png' : null,
         events:
           c === 1
             ? [{ eventId: 9001 + n, name: '아주 길게 지은 가짜 이벤트 이름 ~부제까지 붙은 이름~' }]
@@ -38,19 +45,36 @@ function story() {
   });
   return {
     parts: [
-      { part: 1, volumes: Array.from({ length: 6 }, (_, i) => volume(i)) },
-      { part: 2, volumes: Array.from({ length: 4 }, (_, i) => volume(i, i === 3)) },
+      { part: 1, volumes: Array.from({ length: 6 }, (_, i) => volume(i, false, i === 0)) },
+      {
+        part: 2,
+        volumes: [
+          {
+            volume: '프롤로그',
+            chapters: [
+              {
+                chapter: 0,
+                chapterTitle: '프롤로그',
+                kr: { startsAt: day(0) },
+                jp: null,
+                events: [],
+              },
+            ],
+          },
+          ...Array.from({ length: 4 }, (_, i) => volume(i, i === 3)),
+        ],
+      },
     ],
   };
 }
 
-async function serve(page: Page, admin: boolean) {
-  if (admin)
+async function serve(page: Page, viewer: 'guest' | 'member' | 'admin') {
+  if (viewer !== 'guest')
     await page.route('**/api/v1/me', (route) =>
       route.fulfill({
         json: {
           displayName: '테스트선생',
-          role: 'admin',
+          role: viewer,
           joinedAt: '2026-11-27T01:00:00Z',
           identities: [{ provider: 'google' }],
           namecardBackground: 'sky',
@@ -61,24 +85,34 @@ async function serve(page: Page, admin: boolean) {
   await page.route('**/api/v1/stories/main', (route) => route.fulfill({ json: story() }));
 }
 
-test('a guest still gets the 준비 중 page and the menu says 준비 중', async ({ page }) => {
-  await serve(page, false);
-  await page.goto('/stories/main');
-  await expect(page.getByRole('heading', { level: 1, name: '메인 스토리' })).toBeVisible();
-  await expect(page.getByText('이 화면은 준비 중입니다.')).toBeVisible();
-  await expect(page.locator('.ms')).toHaveCount(0);
-});
+for (const viewer of ['guest', 'member'] as const)
+  test(`a ${viewer} still gets the 준비 중 page and asks for no chapter`, async ({ page }) => {
+    await serve(page, viewer);
+    const asked: string[] = [];
+    page.on('request', (request) => asked.push(new URL(request.url()).pathname));
+    // 준비 중 shows while the account loads too: wait for GET /me's answer first.
+    const me = page.waitForResponse((response) => response.url().endsWith('/api/v1/me'));
+    await page.goto('/stories/main');
+    await me;
+    await expect(
+      page.getByRole('button', { name: viewer === 'guest' ? '로그인' : '로그아웃' }).first(),
+    ).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: '메인 스토리' })).toBeVisible();
+    await expect(page.getByText('이 화면은 준비 중입니다.')).toBeVisible();
+    await expect(page.locator('.ms')).toHaveCount(0);
+    expect(asked).not.toContain('/api/v1/stories/main');
+  });
 
 for (const width of [390, 1440])
   test(`at ${width} each jump lands clear of the header with the mark, and nothing scrolls sideways`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
-    await serve(page, true);
+    await serve(page, 'admin');
     await page.goto('/stories/main');
     const jumps = page.getByRole('navigation', { name: '바로 가기' });
     await expect(jumps.getByRole('link')).toHaveText(['1부', '2부', '최신 장으로']);
-    await expect(page.locator('.ms-row')).toHaveCount(50);
+    await expect(page.locator('.ms-row')).toHaveCount(51);
 
     // No sideways scroll (scrollTo then scrollX, as Chromium hides up to 15px otherwise).
     expect(
@@ -101,6 +135,13 @@ for (const width of [390, 1440])
       const top = (await target.boundingBox())?.y ?? -1;
       expect(top).toBeGreaterThanOrEqual(bar && bar.height > 0 ? bar.y + bar.height : 0);
       expect(top).toBeLessThan(900);
+      // The focus is on the landed item, and taking it scrolled nothing again.
+      expect(await page.evaluate(() => document.activeElement?.id)).toBe(
+        await target.getAttribute('id'),
+      );
+      const settled = await page.evaluate(() => window.scrollY);
+      await page.waitForTimeout(300);
+      expect(await page.evaluate(() => window.scrollY)).toBe(settled);
     };
 
     // 「최신 장으로」: 2부 Vol.3 5장, the latest Korean date; the Japan-only volume after it came out
@@ -112,12 +153,42 @@ for (const width of [390, 1440])
     await jumps.getByRole('link', { name: '2부' }).click();
     await landedClear('#p2');
 
-    // The dates line up on every row from 40rem: with and without a picture, a forecast line or 예정.
+    // The dates line up on every row from 40rem: with and without a picture, a forecast line, 예정
+    // or 「비공식」; each date line, the tag included, fits its 10.5rem column on one line (91.2).
     if (width === 1440) {
+      await expect(page.locator('.ms-row .ms-art img')).toHaveCount(1);
+      await expect(page.locator('.ms-banner img')).toHaveCount(1);
       const dates = await page
         .locator('.ms-dates')
         .evaluateAll((all) => all.map((each) => Math.round(each.getBoundingClientRect().left)));
       expect(new Set(dates).size).toBe(1);
+      const lines = await page.locator('.ms-dates li').evaluateAll((all) =>
+        all.map((li) => {
+          const range = document.createRange();
+          range.selectNodeContents(li);
+          return {
+            text: li.textContent,
+            width: range.getBoundingClientRect().width,
+            column: (li.parentElement as HTMLElement).getBoundingClientRect().width,
+            height: Math.round(li.getBoundingClientRect().height),
+          };
+        }),
+      );
+      const tagged = lines.filter((line) => line.text?.includes('비공식'));
+      expect(tagged).toHaveLength(2);
+      for (const line of lines) {
+        expect(line.width, line.text ?? '').toBeLessThanOrEqual(line.column);
+      }
+      // One line each: a tagged line is as tall as a plain one.
+      expect(new Set(lines.map((line) => line.height)).size).toBe(1);
+      const widest = Math.max(...tagged.map((line) => line.width));
+      test.info().annotations.push({
+        type: 'measure',
+        description: `widest tagged date line ${widest.toFixed(1)}px of a ${tagged[0].column.toFixed(1)}px column`,
+      });
+      console.log(
+        `MEASURE widest tagged date line ${widest.toFixed(1)}px of ${tagged[0].column.toFixed(1)}px`,
+      );
     }
 
     // The event link stays on one line with "…".

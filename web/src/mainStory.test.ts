@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MainStory, MainStoryChapter } from './api';
+import type { MainStory } from './api';
 import {
   chapterAnchor,
   chapterDates,
@@ -7,6 +7,7 @@ import {
   latestChapter,
   mainStoryHref,
   mainStoryOpen,
+  type StoryChapter,
   targetOf,
   volumeSpan,
 } from './mainStory';
@@ -14,11 +15,11 @@ import { SITE_NAV, type SiteNavGroup } from './siteNav';
 
 const at = (day: string) => ({ startsAt: `${day}T02:00:00Z` });
 
-function chapter(changes: Partial<MainStoryChapter> = {}): MainStoryChapter {
+function chapter(changes: Partial<StoryChapter> = {}): StoryChapter {
   return { chapter: 1, events: [], kr: at('2026-01-10'), jp: at('2025-06-01'), ...changes };
 }
 
-function story(volumes: [number, string, MainStoryChapter[]][]): MainStory {
+function story(volumes: [number, string, StoryChapter[]][]): MainStory {
   const parts = [...new Set(volumes.map(([part]) => part))];
   return {
     parts: parts.map((part) => ({
@@ -31,7 +32,8 @@ function story(volumes: [number, string, MainStoryChapter[]][]): MainStory {
 }
 
 describe('the main story anchors (direction.md 91.1)', () => {
-  it('writes a chapter as 「1장 전반」, 「1장 후반」 or 「2장」', () => {
+  it('writes a chapter as 「1장 전반」, 「1장 후반」 or 「2장」, and a prologue (0) not at all', () => {
+    expect(chapterLabel({ chapter: 0, half: null })).toBe('');
     expect(chapterLabel({ chapter: 1, half: 'first' })).toBe('1장 전반');
     expect(chapterLabel({ chapter: 1, half: 'second' })).toBe('1장 후반');
     expect(chapterLabel({ chapter: 2, half: null })).toBe('2장');
@@ -65,44 +67,79 @@ describe('the dates of a chapter row (direction.md 91.1, 102)', () => {
   it('writes both servers, and a Japan-only chapter as 예정 with its forecast or 미정', () => {
     expect(chapterDates(chapter())).toEqual({
       soon: false,
-      lines: ['한국 2026.01.10', '일본 2025.06.01'],
+      lines: [{ text: '한국 2026.01.10' }, { text: '일본 2025.06.01' }],
     });
     expect(chapterDates(chapter({ kr: null, krForecast: at('2027-01-20') }))).toEqual({
       soon: true,
-      lines: ['일본 2025.06.01', '한국 예상 2027.01.20'],
+      lines: [{ text: '일본 2025.06.01' }, { text: '한국 예상 2027.01.20' }],
     });
     expect(chapterDates(chapter({ kr: null }))).toEqual({
       soon: true,
-      lines: ['일본 2025.06.01', '한국 미정'],
+      lines: [{ text: '일본 2025.06.01' }, { text: '한국 미정' }],
     });
     expect(chapterDates(chapter({ jp: null }))).toEqual({
       soon: false,
-      lines: ['한국 2026.01.10'],
+      lines: [{ text: '한국 2026.01.10' }],
+    });
+  });
+
+  it('marks a Japanese date no official notice gives, and only that line', () => {
+    expect(chapterDates(chapter({ jpDateUnofficial: true }))).toEqual({
+      soon: false,
+      lines: [{ text: '한국 2026.01.10' }, { text: '일본 2025.06.01', unofficial: true }],
+    });
+    // The flag without a Japanese date marks nothing.
+    expect(chapterDates(chapter({ jp: null, jpDateUnofficial: true })).lines).toEqual([
+      { text: '한국 2026.01.10' },
+    ]);
+  });
+
+  it('tags a Japanese span whose end is unofficial, never a Korean one (91.2)', () => {
+    const volume = (chapters: StoryChapter[]) => ({ volume: 'Vol.1', chapters });
+    const japan = (unofficial: [boolean, boolean, boolean]) =>
+      volume(
+        unofficial.map((each, i) =>
+          chapter({
+            chapter: i + 1,
+            kr: null,
+            jp: at(`2025-0${i + 6}-01`),
+            jpDateUnofficial: each,
+          }),
+        ),
+      );
+    expect(volumeSpan(japan([false, false, true]))).toEqual({
+      text: '일본 2025.06.01 ~ 08.01',
+      unofficial: true,
+    });
+    expect(volumeSpan(japan([true, false, false]))?.unofficial).toBe(true);
+    // Only the two ends count.
+    expect(volumeSpan(japan([false, true, false]))).toEqual({ text: '일본 2025.06.01 ~ 08.01' });
+    expect(volumeSpan(volume([chapter({ jpDateUnofficial: true })]))).toEqual({
+      text: '한국 2026.01.10',
     });
   });
 
   it('spans a volume by its Korean dates, the end year only when it differs; Japan when only there', () => {
-    const volume = (chapters: MainStoryChapter[]) => ({ volume: 'Vol.1', chapters });
+    const volume = (chapters: StoryChapter[]) => ({ volume: 'Vol.1', chapters });
+    const span = (each: ReturnType<typeof volume>) => volumeSpan(each)?.text;
     expect(
-      volumeSpan(
+      span(
         volume([chapter({ kr: at('2025-01-23') }), chapter({ chapter: 2, kr: at('2026-03-10') })]),
       ),
     ).toBe('한국 2025.01.23 ~ 2026.03.10');
     expect(
-      volumeSpan(
+      span(
         volume([chapter({ kr: at('2026-01-23') }), chapter({ chapter: 2, kr: at('2026-03-10') })]),
       ),
     ).toBe('한국 2026.01.23 ~ 03.10');
-    expect(volumeSpan(volume([chapter()]))).toBe('한국 2026.01.10');
+    expect(span(volume([chapter()]))).toBe('한국 2026.01.10');
     expect(
-      volumeSpan(
+      span(
         volume([chapter({ kr: null }), chapter({ chapter: 2, kr: null, jp: at('2025-09-01') })]),
       ),
     ).toBe('일본 2025.06.01 ~ 09.01');
     // A Japan-only chapter of a Korean volume adds no Japanese date to the span.
-    expect(volumeSpan(volume([chapter(), chapter({ chapter: 2, kr: null })]))).toBe(
-      '한국 2026.01.10',
-    );
+    expect(span(volume([chapter(), chapter({ chapter: 2, kr: null })]))).toBe('한국 2026.01.10');
   });
 });
 

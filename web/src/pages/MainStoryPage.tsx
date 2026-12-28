@@ -1,11 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router';
-import {
-  fetchMainStory,
-  type MainStory,
-  type MainStoryChapter,
-  type MainStoryVolume,
-} from '../api';
+import { Link, useLocation, useNavigationType } from 'react-router';
+import { fetchMainStory, type MainStory } from '../api';
 import { useFace } from '../components/StudentFace';
 import { SoonTag, Tag } from '../components/Tag';
 import { eventPath, eventTitle } from '../events';
@@ -15,10 +10,12 @@ import {
   chapterLabel,
   latestChapter,
   partAnchor,
+  type StoryChapter,
   targetOf,
   volumeSpan,
 } from '../mainStory';
 import { useArrivalFocus } from '../useArrivalFocus';
+import { useScrollPlace } from '../useScrollPlace';
 
 type Answer = { status: 'loaded'; story: MainStory } | { status: 'failed' };
 
@@ -34,6 +31,7 @@ export function MainStoryPage() {
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [reloads, setReloads] = useState(0);
   const location = useLocation();
+  const navigationType = useNavigationType();
 
   // [reloads] is in the list to ask again after a failure.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
@@ -53,10 +51,24 @@ export function MainStoryPage() {
   const ids = useMemo(() => new Set(story ? anchorsOf(story) : []), [story]);
   const landed = targetOf(ids, location.hash);
 
-  // Each jump (a new location key) scrolls to its item, the same one twice included.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the key is the trigger
+  // Back from an event page puts the page where it was, once the rows are in.
+  useScrollPlace(story !== null);
+
+  // Each jump (a new location key) scrolls to its item, the same one twice included, and takes the
+  // focus there, so Tab and a screen reader go on from it; the focus scrolls nothing again (91.2).
+  // Pressing the menu item further down (a new entry with no hash) goes back to the top and the h1,
+  // as /news does. Back and Forward to a place already scrolled keep it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the key is the trigger, the type is read for it
   useEffect(() => {
-    if (landed) document.getElementById(landed)?.scrollIntoView({ block: 'start' });
+    if (navigationType === 'POP' && window.scrollY > 0) return;
+    if (landed) {
+      const target = document.getElementById(landed);
+      target?.scrollIntoView({ block: 'start' });
+      target?.focus({ preventScroll: true });
+    } else if (!location.hash && navigationType !== 'POP') {
+      window.scrollTo(0, 0);
+      heading.current?.focus();
+    }
   }, [landed, location.key]);
 
   // The mark's ease starts again on each jump: the marked item is drawn anew under this key.
@@ -103,12 +115,19 @@ export function MainStoryPage() {
         ) : (
           <>
             <JumpRow story={story} />
+            {hasUnofficial(story) && (
+              <p className="ms-unofficial-note">
+                <UnofficialTag />
+                공식 공지에 없는 일본 날짜예요.
+              </p>
+            )}
             {story.parts.map((part) => (
               <section key={part.part} className="ms-part" aria-labelledby={partAnchor(part.part)}>
                 <h2
                   key={keyOf(partAnchor(part.part))}
                   id={partAnchor(part.part)}
                   className="ms-part-head"
+                  tabIndex={-1}
                   data-landed={partAnchor(part.part) === landed ? '' : undefined}
                 >
                   {part.part}부
@@ -154,6 +173,28 @@ function anchorsOf(story: MainStory): string[] {
   ]);
 }
 
+function hasUnofficial(story: MainStory): boolean {
+  return story.parts.some((part) =>
+    part.volumes.some((volume) =>
+      volume.chapters.some((chapter: StoryChapter) => chapter.jpDateUnofficial && chapter.jp),
+    ),
+  );
+}
+
+/**
+ * 「비공식」 after a Japanese date no official notice gives (91.2): the shared tag, read as 「비공식
+ * 날짜」 by its hidden word, 6px after the date on the same line.
+ */
+function UnofficialTag() {
+  return (
+    <span className="ms-unofficial">
+      <Tag tone="muted" look="soft" size="s">
+        비공식<span className="visually-hidden"> 날짜</span>
+      </Tag>
+    </span>
+  );
+}
+
 /** 「1부」, 「2부」 … and 「최신 장으로」 (91.1): anchor links in a wrapping row, not sticky. */
 function JumpRow({ story }: { story: MainStory }) {
   const latest = latestChapter(story, new Date());
@@ -170,13 +211,13 @@ function JumpRow({ story }: { story: MainStory }) {
 }
 
 /** The banner whole, or the empty plate (the h3 names the volume), the h3, its original, its span. */
-function VolumeHead({ volume }: { volume: MainStoryVolume }) {
+function VolumeHead({ volume }: { volume: MainStory['parts'][number]['volumes'][number] }) {
   const banner = useFace(volume.bannerUrl);
   const span = volumeSpan(volume);
   return (
     <div className="ms-volume-head">
       <span className={banner.src ? 'ms-banner' : 'ms-banner is-plate'} aria-hidden="true">
-        {banner.src && <img src={banner.src} alt="" onError={banner.fail} />}
+        {banner.src && <img src={banner.src} alt="" loading="lazy" onError={banner.fail} />}
       </span>
       <h3>{volume.volume}</h3>
       {volume.volumeOriginal && (
@@ -184,13 +225,19 @@ function VolumeHead({ volume }: { volume: MainStoryVolume }) {
           {volume.volumeOriginal}
         </p>
       )}
-      {span && <p className="ms-span">{span}</p>}
+      {span && (
+        <p className="ms-span">
+          {span.text}
+          {span.unofficial && <UnofficialTag />}
+        </p>
+      )}
     </div>
   );
 }
 
 /**
- * One chapter and half (91.1): the name, the title in quotes, the Japanese original (sent only
+ * One chapter and half (91.1): the name (none for a prologue, 91.2), the title in quotes (none when
+ * a prologue's title would repeat its volume's 「프롤로그」), the Japanese original (sent only
  * while Korea has none), one line per linked event; the dates in a column of their own; the key
  * art, if any, in the row's last column.
  */
@@ -200,19 +247,24 @@ function ChapterRow({
   landed,
 }: {
   id: string;
-  chapter: MainStoryChapter;
+  chapter: StoryChapter;
   landed: boolean;
 }) {
   const art = useFace(chapter.pictureUrl);
   const dates = chapterDates(chapter);
+  const label = chapterLabel(chapter);
+  const title =
+    chapter.chapter === 0 && chapter.chapterTitle === '프롤로그' ? null : chapter.chapterTitle;
   return (
-    <li id={id} className="ms-row" data-landed={landed ? '' : undefined}>
+    <li id={id} className="ms-row" tabIndex={-1} data-landed={landed ? '' : undefined}>
       <div className="ms-text">
-        <p className="ms-name-line">
-          <span className="ms-name">{chapterLabel(chapter)}</span>
-          {dates.soon && <SoonTag />}
-        </p>
-        {chapter.chapterTitle && <p className="ms-title">“{chapter.chapterTitle}”</p>}
+        {(label || dates.soon) && (
+          <p className="ms-name-line">
+            {label && <span className="ms-name">{label}</span>}
+            {dates.soon && <SoonTag />}
+          </p>
+        )}
+        {title && <p className="ms-title">“{title}”</p>}
         {chapter.chapterTitleOriginal && (
           <p className="ms-original" lang="ja">
             {chapter.chapterTitleOriginal}
@@ -235,10 +287,15 @@ function ChapterRow({
       </div>
       <ul className="ms-dates">
         {dates.lines.map((line) => (
-          <li key={line}>{line}</li>
+          <li key={line.text}>
+            {line.text}
+            {line.unofficial && <UnofficialTag />}
+          </li>
         ))}
       </ul>
-      <span className="ms-art">{art.src && <img src={art.src} alt="" onError={art.fail} />}</span>
+      <span className="ms-art">
+        {art.src && <img src={art.src} alt="" loading="lazy" onError={art.fail} />}
+      </span>
     </li>
   );
 }

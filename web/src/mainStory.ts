@@ -9,6 +9,16 @@ import { dateRangeText, dateText } from './tactic/format';
 export const MAIN_STORY_PATH = '/stories/main';
 
 /**
+ * A chapter as the page reads it. shortcut: `jpDateUnofficial` (a Japanese date no official notice
+ * gives; absent = official) is not in the generated types yet; the server field comes in the next
+ * server PR, and this widening goes then.
+ */
+export type StoryChapter = MainStoryChapter & { jpDateUnofficial?: boolean };
+
+/** A date line of a row; [unofficial] for a Japanese date no official notice gives (비공식). */
+export type DateLine = { text: string; unofficial?: true };
+
+/**
  * Whether the page is open to everyone: its menu item is no longer 준비 중. Until the past chapters
  * are entered it is held (plan 2026-12-28 6.1), and the home and event pages link to it only once
  * it opens.
@@ -18,8 +28,12 @@ export function mainStoryOpen(groups: readonly SiteNavGroup[] = SITE_NAV): boole
   return item !== undefined && !item.comingSoon;
 }
 
-/** 「1장 전반」: a chapter's number and half, as the page and the event page's link write it. */
+/**
+ * 「1장 전반」: a chapter's number and half, as the page and the event page's link write it; empty for
+ * a prologue, chapter 0, which has no 「장」 (91.2).
+ */
 export function chapterLabel(name: Pick<ChapterName, 'chapter' | 'half'>): string {
+  if (name.chapter === 0) return '';
   const half = name.half === 'first' ? ' 전반' : name.half === 'second' ? ' 후반' : '';
   return `${name.chapter}장${half}`;
 }
@@ -58,33 +72,47 @@ export function targetOf(ids: ReadonlySet<string>, hash: string): string | null 
  * A row's date lines (91.1, 102): 「한국 2026.12.08」 and 「일본 2025.10.01」; a chapter with no
  * Korean entry is [soon] (예정) with 「한국 예상 …」 or 「한국 미정」 after its Japanese date.
  */
-export function chapterDates(chapter: MainStoryChapter): { soon: boolean; lines: string[] } {
-  const lines: string[] = [];
-  if (chapter.kr) lines.push(`한국 ${dateText(chapter.kr.startsAt)}`);
-  if (chapter.jp) lines.push(`일본 ${dateText(chapter.jp.startsAt)}`);
+export function chapterDates(chapter: StoryChapter): { soon: boolean; lines: DateLine[] } {
+  const lines: DateLine[] = [];
+  if (chapter.kr) lines.push({ text: `한국 ${dateText(chapter.kr.startsAt)}` });
+  if (chapter.jp)
+    lines.push({
+      text: `일본 ${dateText(chapter.jp.startsAt)}`,
+      ...(chapter.jpDateUnofficial ? { unofficial: true as const } : {}),
+    });
   const soon = !chapter.kr && !!chapter.jp;
   if (soon)
-    lines.push(
-      chapter.krForecast ? `한국 예상 ${dateText(chapter.krForecast.startsAt)}` : '한국 미정',
-    );
+    lines.push({
+      text: chapter.krForecast ? `한국 예상 ${dateText(chapter.krForecast.startsAt)}` : '한국 미정',
+    });
   return { soon, lines };
 }
 
 /**
  * A volume's span (91.1): 「한국 2025.01.23 ~ 2026.03.10」 of its Korean dates; 「일본 …」 when it
- * has none; no forecast.
+ * has none, [unofficial] when either end is a Japanese date no official notice gives (91.2); no
+ * forecast.
  */
-export function volumeSpan(volume: MainStoryVolume): string | null {
+export function volumeSpan(
+  volume: Omit<MainStoryVolume, 'chapters'> & { chapters: StoryChapter[] },
+): DateLine | null {
   for (const [server, name] of [
     ['kr', '한국'],
     ['jp', '일본'],
   ] as const) {
-    const times = volume.chapters
-      .flatMap((chapter) => (chapter[server] ? [chapter[server].startsAt] : []))
-      .sort((a, b) => Date.parse(a) - Date.parse(b));
-    const first = times.at(0);
-    const last = times.at(-1);
-    if (first && last) return `${name} ${dateRangeText(first, last)}`;
+    const dated = volume.chapters
+      .flatMap((chapter) => {
+        const date = chapter[server];
+        return date ? [{ at: date.startsAt, unofficial: chapter.jpDateUnofficial }] : [];
+      })
+      .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+    const first = dated.at(0);
+    const last = dated.at(-1);
+    if (!first || !last) continue;
+    const text = `${name} ${dateRangeText(first.at, last.at)}`;
+    return server === 'jp' && (first.unofficial || last.unofficial)
+      ? { text, unofficial: true }
+      : { text };
   }
   return null;
 }

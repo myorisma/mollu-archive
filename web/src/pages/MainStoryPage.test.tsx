@@ -1,13 +1,14 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../App';
-import type { MainStory, MainStoryChapter } from '../api';
-import { member, notLoggedIn, openAt } from '../testing/fakeServer';
+import type { MainStory } from '../api';
+import type { StoryChapter } from '../mainStory';
+import { member, notLoggedIn, openAt, settle } from '../testing/fakeServer';
 
 const at = (day: string) => ({ startsAt: `${day}T02:00:00Z` });
 
-function chapter(changes: Partial<MainStoryChapter> = {}): MainStoryChapter {
+function chapter(changes: Partial<StoryChapter> = {}): StoryChapter {
   return { chapter: 1, events: [], kr: at('2025-02-01'), jp: at('2024-08-01'), ...changes };
 }
 
@@ -75,14 +76,22 @@ function stubFetch(viewer: 'guest' | 'member' | 'admin', story: () => Response) 
 }
 
 const scrolled = vi.fn();
+const realFocus = HTMLElement.prototype.focus;
+/** Each focus call's options, the call itself kept. */
+const focused = vi.fn(function (this: HTMLElement, options?: FocusOptions) {
+  realFocus.call(this, options);
+});
 
 beforeEach(() => {
   scrolled.mockClear();
   Element.prototype.scrollIntoView = scrolled;
+  focused.mockClear();
+  HTMLElement.prototype.focus = focused;
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-28T00:00:00Z') });
 });
 
 afterEach(() => {
+  HTMLElement.prototype.focus = realFocus;
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -102,7 +111,10 @@ describe('메인 스토리 /stories/main while held (plan 2026-12-28 6.1)', () =
     const fetchMock = stubFetch(viewer, () => Response.json(STORY));
     openPage();
     const main = screen.getByRole('main');
-    await within(main).findByText('이 화면은 준비 중입니다.');
+    // 준비 중 shows while the account loads too: wait until the account is applied.
+    await screen.findByRole('button', { name: viewer === 'guest' ? '로그인' : '로그아웃' });
+    await act(() => settle());
+    expect(within(main).getByText('이 화면은 준비 중입니다.')).toBeTruthy();
     expect(within(main).getByRole('heading', { level: 1 }).textContent).toBe('메인 스토리');
     expect(fetchMock.mock.calls.map(([url]) => String(url))).not.toContain('/api/v1/stories/main');
   });
@@ -189,7 +201,7 @@ describe('메인 스토리 (direction.md 91, 91.1)', () => {
     expect(heads[2].querySelector('.ms-original')?.textContent).toBe('Ex. 未来編');
   });
 
-  it('has a jump row of 부 and 최신 장으로, each marking where it lands', async () => {
+  it('has a jump row of 부 and 최신 장으로, each marking and focusing where it lands', async () => {
     stubFetch('admin', () => Response.json(STORY));
     const router = openPage();
     const jumps = await screen.findByRole('navigation', { name: '바로 가기' });
@@ -202,7 +214,12 @@ describe('메인 스토리 (direction.md 91, 91.1)', () => {
     fireEvent.click(within(jumps).getByRole('link', { name: '2부' }));
     await waitFor(() => expect(document.getElementById('p2')?.dataset.landed).toBeDefined());
     expect(router.state.location.hash).toBe('#p2');
-    expect(scrolled).toHaveBeenCalled();
+    // Tab and a screen reader go on from the landed item, and its focus scrolls nothing again.
+    const part = document.getElementById('p2') as HTMLElement;
+    await waitFor(() => expect(document.activeElement).toBe(part));
+    expect(part.tabIndex).toBe(-1);
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    expect(focused).toHaveBeenLastCalledWith({ preventScroll: true });
 
     // The latest chapter whose date has come: 2부 Ex. 미래 편 1장, out in Japan on 12.01.
     fireEvent.click(within(jumps).getByRole('link', { name: '최신 장으로' }));
@@ -210,6 +227,10 @@ describe('메인 스토리 (direction.md 91, 91.1)', () => {
       expect(document.getElementById('p2-Ex.-미래-편-c1')?.dataset.landed).toBeDefined(),
     );
     expect(document.getElementById('p2')?.dataset.landed).toBeUndefined();
+    const row = document.getElementById('p2-Ex.-미래-편-c1') as HTMLElement;
+    await waitFor(() => expect(document.activeElement).toBe(row));
+    expect(row.tabIndex).toBe(-1);
+    expect(scrolled).toHaveBeenCalledTimes(2);
   });
 
   it('lands on the chapter an address names, a half-less one on its 전반', async () => {
@@ -219,6 +240,115 @@ describe('메인 스토리 (direction.md 91, 91.1)', () => {
       expect(document.getElementById('p2-Vol.1-가짜-편-c1-first')?.dataset.landed).toBeDefined(),
     );
     expect(document.querySelectorAll('[data-landed]')).toHaveLength(1);
+  });
+
+  it('marks a Japanese date no official notice gives, with one note under the jump row', async () => {
+    const marked: MainStory = {
+      parts: [
+        {
+          part: 1,
+          volumes: [
+            {
+              volume: 'Vol.1 시험 편',
+              chapters: [chapter({ jpDateUnofficial: true }), chapter({ chapter: 2 })],
+            },
+            {
+              volume: 'Ex. 일본 편',
+              chapters: [
+                chapter({ kr: null, jp: at('2024-10-01') }),
+                chapter({ chapter: 2, kr: null, jp: at('2024-11-01'), jpDateUnofficial: true }),
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    stubFetch('admin', () => Response.json(marked));
+    openPage();
+    await screen.findByRole('heading', { level: 2, name: '1부' });
+    const [first, second] = rows();
+    const jp = [...first.querySelectorAll('.ms-dates li')][1] as HTMLElement;
+    // The tag reads 「비공식 날짜」: its hidden 「 날짜」 is inside it (91.2).
+    expect(jp.textContent).toBe('일본 2024.08.01비공식 날짜');
+    const tag = jp.querySelector('.plate-tag') as HTMLElement;
+    expect(tag.className).toBe('plate-tag is-muted is-soft is-s is-plain');
+    expect(tag.getAttribute('aria-hidden')).toBeNull();
+    expect(tag.querySelector('.visually-hidden')?.textContent).toBe(' 날짜');
+    expect(second.querySelector('.plate-tag')).toBeNull();
+    // A Japanese span with an unofficial end has the tag; the Korean span does not.
+    const spans = [...document.querySelectorAll<HTMLElement>('.ms-span')];
+    expect(spans.map((each) => each.textContent)).toEqual([
+      '한국 2025.02.01',
+      '일본 2024.10.01 ~ 11.01비공식 날짜',
+    ]);
+    const note = document.querySelector('.ms-unofficial-note') as HTMLElement;
+    expect(note.textContent).toBe('비공식 날짜공식 공지에 없는 일본 날짜예요.');
+    expect(note.previousElementSibling?.className).toBe('ms-jumps');
+    expect(document.querySelectorAll('.ms-unofficial-note')).toHaveLength(1);
+  });
+
+  it('writes a prologue once: its volume head, no number line, no title line that repeats it (91.2)', async () => {
+    const prologue = (title?: string): MainStory => ({
+      parts: [
+        {
+          part: 2,
+          volumes: [
+            { volume: '프롤로그', chapters: [chapter({ chapter: 0, chapterTitle: title })] },
+          ],
+        },
+      ],
+    });
+    stubFetch('admin', () => Response.json(prologue('프롤로그')));
+    openPage();
+    await screen.findByRole('heading', { level: 3, name: '프롤로그' });
+    let [row] = rows();
+    expect(row.querySelector('.ms-name-line')).toBeNull();
+    expect(row.querySelector('.ms-title')).toBeNull();
+    expect(row.id).toBe('p2-프롤로그-c0');
+    expect(screen.getAllByText(/프롤로그/)).toHaveLength(1);
+    cleanup();
+
+    stubFetch('admin', () => Response.json(prologue('다른 제목')));
+    openPage();
+    await screen.findByRole('heading', { level: 3, name: '프롤로그' });
+    [row] = rows();
+    expect(row.querySelector('.ms-name-line')).toBeNull();
+    expect(row.querySelector('.ms-title')?.textContent).toBe('“다른 제목”');
+  });
+
+  it('goes back to the top and the h1 when its menu item is pressed further down', async () => {
+    stubFetch('admin', () => Response.json(STORY));
+    const router = openPage(`/stories/main#p2`);
+    await waitFor(() => expect(document.activeElement?.id).toBe('p2'));
+    const top = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    await act(() => router.navigate('/stories/main'));
+    expect(top).toHaveBeenCalledWith(0, 0);
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+    expect(document.querySelector('[data-landed]')).toBeNull();
+  });
+
+  it('keeps the place it is brought back to, not jumping to the hash again', async () => {
+    stubFetch('admin', () => Response.json(STORY));
+    const router = openPage(`/stories/main#p2`);
+    await waitFor(() => expect(document.activeElement?.id).toBe('p2'));
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    // The page was left 1200px down, and back (POP) puts it there again (useScrollPlace).
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 1200 });
+    await act(() => router.navigate('/stories/events/9001'));
+    await act(() => router.navigate(-1));
+    await screen.findByRole('heading', { level: 2, name: '1부' });
+    await act(() => settle());
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
+  });
+
+  it('has no note when every date is official', async () => {
+    stubFetch('admin', () => Response.json(STORY));
+    openPage();
+    await screen.findByRole('heading', { level: 2, name: '1부' });
+    expect(document.querySelector('.ms-unofficial-note')).toBeNull();
+    expect(screen.queryByText('비공식')).toBeNull();
   });
 
   it('says so when nothing is entered', async () => {

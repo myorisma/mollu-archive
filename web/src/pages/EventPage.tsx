@@ -362,7 +362,8 @@ export function EventMainStoryLinks({
   return (
     <ul className="ev-story-links">
       {chapters.map((chapter) => {
-        const text = `메인 스토리 · ${chapter.volume} ${chapterLabel(chapter)}`;
+        // A prologue has no 「장」: 「메인 스토리 · 프롤로그」.
+        const text = `메인 스토리 · ${[chapter.volume, chapterLabel(chapter)].filter(Boolean).join(' ')}`;
         return (
           <li key={text}>
             <Link to={mainStoryHref(chapter)} title={text}>

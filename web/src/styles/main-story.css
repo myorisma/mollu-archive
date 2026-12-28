@@ -32,6 +32,27 @@
   background: color-mix(in srgb, var(--link) 10%, var(--paper));
 }
 
+/* One note under the jump row when a row has 「비공식」 (xs, --ink-muted). */
+.ms-unofficial-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: calc(-1 * var(--space-4)) 0 var(--space-6);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+/* After its date on the same line, never wrapped. */
+.ms-unofficial {
+  margin-inline-start: 6px;
+  white-space: nowrap;
+}
+
+.ms-unofficial-note .ms-unofficial {
+  margin-inline-start: 0;
+}
+
 .ms-part + .ms-part {
   margin-top: var(--space-7);
 }
@@ -89,6 +110,7 @@
 .ms-span,
 .ms-dates {
   color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
   font-size: var(--size-xs);
   font-weight: 700;
 }
@@ -211,7 +233,8 @@
   }
 }
 
-@container ms (inline-size >= 100rem) {
+/* 99.9rem: the content box can come out a hair under the 100rem frame (read-head.css). */
+@container ms (inline-size >= 99.9rem) {
   .ms-volume {
     grid-template-columns: 24rem minmax(0, 56rem);
   }
@@ -264,4 +287,16 @@
 
 .home-story-row:hover .home-story-link {
   color: var(--link-hover);
+}
+
+/* The focus ring goes round the whole row the link covers, on its ::after: the name's box is cut by
+   its line's overflow. */
+.home-story-link:focus-visible {
+  outline: none;
+}
+
+.home-story-link:focus-visible::after {
+  border-radius: var(--radius-s);
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
