@@ -283,7 +283,7 @@ test('the chosen block has no arrows, and the list leaves its tools room', async
   await open(page, context);
   await page.locator('[data-focus="block-a"]').click();
   await expect(item(page, 'a')).toHaveClass(/\bis-chosen\b/);
-  // No ‹ ›: a block is dragged, or moved by Alt+← and Alt+→ (user, 2026-12-28).
+  // No ‹ ›: a block is moved by dragging only (user, 2026-12-08 and 2026-12-28).
   await expect(page.getByRole('button', { name: '앞으로', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '뒤로', exact: true })).toHaveCount(0);
   const list = await box(page.locator('#card-s1 .block-list'));
@@ -297,6 +297,8 @@ test('the chosen block has no arrows, and the list leaves its tools room', async
   expect(x.y).toBeGreaterThanOrEqual(list.y);
 });
 
+// Q16: a card goes by its delete button, never a Delete key, and "되돌리기" in the status line takes
+// it back as one undo, from the keyboard too.
 test('a deleted card comes back with 되돌리기 in the status line', async ({ page, context }) => {
   await open(page, context);
   // The status line does not grow with 되돌리기: the header keeps its height and the list its place

@@ -79,24 +79,23 @@
   z-index: 3;
 }
 
-/* A hovered or pressed block rises above an open neighbour's plate (56.1): --lift for the plate. */
+/* Open plates stack (56.1, --lift): the one with the focus above one only chosen, and a hovered or
+   pressed block above both. */
+.block.has-tools:focus-within:not([data-drag-source]) {
+  --lift: 6;
+}
+
 @media (hover: hover) {
   .block.has-tools:hover:not([data-drag-source]) {
-    --lift: 6;
-    z-index: 6;
+    --lift: 7;
+    z-index: 7;
     --plate-line: var(--ink);
   }
 }
 
 .block.has-tools:active:not([data-drag-source]) {
-  --lift: 6;
-  z-index: 6;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .block.has-tools {
-    transition: box-shadow 0.12s;
-  }
+  --lift: 7;
+  z-index: 7;
 }
 
 .block-tool {
@@ -182,8 +181,21 @@
 .block-list > .block.is-pale.has-tools {
   --plate-line: transparent;
   margin-inline-end: -53px;
-  background: transparent;
   pointer-events: none;
+}
+
+/* The carried one keeps the --fog of its place (editor-steps.css), its face wide. */
+.block-list > .block.is-pale.has-tools:not([data-drag-source]) {
+  background: transparent;
+}
+
+.block-list > .block.is-pale.has-tools[data-drag-source] {
+  margin-inline-end: 0;
+  padding-inline-end: 0;
+}
+
+.block-list > .block.is-pale.has-tools[data-drag-source] > .block-target.is-empty {
+  display: none;
 }
 
 .block.is-pale.has-tools > :is(.block-press, .block-tool) {
@@ -199,10 +211,11 @@
   pointer-events: auto;
 }
 
-/* Forced colors draw the plate's line as a border (tactic-cards.css): none at rest. */
+/* Forced colors draw the plate's line as a border (tactic-cards.css): Canvas at rest, as a
+   transparent one would be forced to a system colour. */
 @media (forced-colors: active) {
   .block-list > .block.is-pale.has-tools {
-    border-color: transparent;
+    border-color: Canvas;
   }
 
   .block-list > .block.is-pale.has-tools:is(:hover, :focus-within, .is-chosen) {
@@ -213,6 +226,49 @@
 .block.has-tools > .block-target.is-empty {
   opacity: 0;
   pointer-events: none;
+}
+
+/* While anything is dragged no block shows its tools, nor a pale block its outline round the
+   closed part (56.1). */
+.edit-steps[data-carrying] .block.has-tools :is(.block-delete, .target-remove) {
+  display: none;
+}
+
+.edit-steps[data-carrying] .block.is-pale.has-tools {
+  outline: none;
+}
+
+/* A closed block's flash (a digit key) and settle (a drop) are drawn on its face, not on the part
+   laid past it (editor-layout.css). */
+.block-list
+  > .block.is-pale.has-tools:not(:focus-within, .is-chosen):is([data-flash], [data-settled]) {
+  outline: none;
+  animation: none;
+}
+
+.block-list > .block.is-pale.has-tools:not(:focus-within, .is-chosen)[data-flash] > .block-press {
+  border-radius: var(--radius-s);
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .block-list > .block.is-pale.has-tools:not(:focus-within, .is-chosen)[data-flash] > .block-press {
+    animation: block-flash 1.2s ease-out;
+  }
+
+  .block-list
+    > .block.is-pale.has-tools:not(:focus-within, .is-chosen)[data-settled]
+    > .block-press {
+    border-radius: var(--radius-s);
+    animation: block-settle 160ms cubic-bezier(0.2, 0.7, 0.3, 1);
+  }
+}
+
+@media (forced-colors: active) {
+  .block-list > .block.is-pale.has-tools:not(:focus-within, .is-chosen)[data-flash] > .block-press {
+    outline-color: Highlight;
+  }
 }
 
 /*
@@ -227,7 +283,8 @@
   height: 100%;
 }
 
-.block-list:not(:has(> [data-drag-source]))
+.edit-steps:not([data-carrying])
+  .block-list
   > .block.has-tools:is(:focus-within, .is-chosen)
   > .block-target.is-empty {
   position: static;
@@ -236,7 +293,8 @@
   pointer-events: auto;
 }
 
-.block-list:not(:has(> [data-drag-source]))
+.edit-steps:not([data-carrying])
+  .block-list
   > .block.is-pale.has-tools:is(:focus-within, .is-chosen) {
   --plate-line: var(--ink);
   z-index: var(--lift, 5);
@@ -244,21 +302,22 @@
   pointer-events: auto;
 }
 
-.block-list:not(:has(> [data-drag-source]))
+.edit-steps:not([data-carrying])
+  .block-list
   > .block-gimmick.has-tools:is(:focus-within, .is-chosen):has(> .block-target.is-empty) {
   z-index: var(--lift, 5);
   margin-inline-end: -47px;
 }
 
 @media (hover: hover) {
-  .block-list:not(:has(> [data-drag-source])) > .block.has-tools:hover > .block-target.is-empty {
+  .edit-steps:not([data-carrying]) .block-list > .block.has-tools:hover > .block-target.is-empty {
     position: static;
     height: auto;
     opacity: 1;
     pointer-events: auto;
   }
 
-  .block-list:not(:has(> [data-drag-source])) > .block.is-pale.has-tools:hover {
+  .edit-steps:not([data-carrying]) .block-list > .block.is-pale.has-tools:hover {
     --plate-line: var(--ink);
     background: var(--fog);
     pointer-events: auto;
@@ -268,7 +327,8 @@
     pointer-events: auto;
   }
 
-  .block-list:not(:has(> [data-drag-source]))
+  .edit-steps:not([data-carrying])
+    .block-list
     > .block-gimmick.has-tools:hover:has(> .block-target.is-empty) {
     margin-inline-end: -47px;
   }

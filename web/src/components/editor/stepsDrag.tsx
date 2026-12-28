@@ -394,7 +394,7 @@ export function BlockDragCopy({ steps, names }: { steps: readonly Step[]; names:
         return block ? (
           // biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it
           <ol className="block-list drag-copy" role="list" aria-hidden="true">
-            <BlockItem block={block} names={names} editing />
+            <BlockItem block={block} names={names} />
           </ol>
         ) : null;
       }}

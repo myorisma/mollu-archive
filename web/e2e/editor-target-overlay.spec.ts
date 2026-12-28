@@ -55,7 +55,7 @@ const box = async (target: Locator) => {
 /** The ids in the block list, in order, after [id]; undefined at the end. */
 const nextOf = (id: string) => [...IDS, 'r', 'p'][[...IDS, 'r', 'p'].indexOf(id) + 1];
 
-/** Whether the block's "+" plate is open: its slot drawn and the float shadow on the plate. */
+/** Whether the block's "+" plate is open: its slot drawn. */
 const isOpen = (block: Locator) =>
   block.evaluate((element) => {
     const slot = element.querySelector(':scope > .block-target.is-empty');
@@ -160,16 +160,20 @@ for (const width of [1440, 390]) {
       expect(await isOpen(block), `${id} chosen`).toBe(true);
       expect(await lineBoxes(page), `${id} chosen`).toEqual(rest);
       const remove = await box(block.locator('.block-delete'));
+      const face = await box(block.locator('.block-press'));
+      expect(
+        remove.x + remove.width - (face.x + face.width),
+        `${id}'s × past its face`,
+      ).toBeCloseTo(71.5, 0);
       expect(remove.x + remove.width, `${id}'s × inside the card`).toBeLessThanOrEqual(
         card.x + card.width,
       );
+      await expectNoSidewaysScroll(page);
       expect(await seriousViolations(page), `${id} chosen: axe`).toEqual([]);
-      // Let it go (a press on it again) and take the focus off it, so it closes for the next.
+      // A press on it again lets it go and closes it, the focus taken off it.
       await block.locator('.block-press').click();
-      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       await page.mouse.move(1, 1);
       await expect.poll(() => isOpen(block), `${id} let go`).toBe(false);
-      await expectNoSidewaysScroll(page);
     }
   });
 }
@@ -194,22 +198,124 @@ test('the "+" is reached by Tab and opens the plate as it takes the focus', asyn
   await expect.poll(() => isOpen(block)).toBe(false);
 });
 
-test('no plate opens on the carried block or under the pointer while a block is dragged', async ({
+/** Whether the chosen block shows nothing of its open state: no plate, no ×, no outline. */
+const isShut = (block: Locator) =>
+  block.evaluate((element) => {
+    const slot = element.querySelector(':scope > .block-target.is-empty');
+    const remove = element.querySelector('.block-delete');
+    return {
+      plate: slot !== null && getComputedStyle(slot).opacity === '1',
+      remove: remove !== null && getComputedStyle(remove).display !== 'none',
+      outline: getComputedStyle(element).outlineStyle !== 'none',
+    };
+  });
+const SHUT = { plate: false, remove: false, outline: false };
+
+test('no plate opens on the carried block, its copy or under the pointer while a block is dragged', async ({
   page,
   context,
 }) => {
   await open(page, context, 1440);
+  // A chosen block closes while another is carried.
+  await page.locator('[data-focus="block-g"]').click();
+  expect(await isOpen(item(page, 'g'))).toBe(true);
   const source = item(page, 'b').locator('.block-press');
   const from = await box(source);
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(from.x + from.width / 2 + 8, from.y + from.height / 2 + 8, { steps: 4 });
-  await expect(item(page, 'b')).toHaveAttribute('data-drag-source', /.*/);
+  const carried = item(page, 'b');
+  await expect(carried).toHaveAttribute('data-drag-source', /.*/);
+  // Its place is its face, on --fog (direction.md 5.8).
+  const place = await carried.evaluate((element) => ({
+    width: element.getBoundingClientRect().width,
+    background: getComputedStyle(element).backgroundColor,
+  }));
+  expect(place.width, 'the carried place').toBeCloseTo(44, 0);
+  expect(place.background).not.toBe('rgba(0, 0, 0, 0)');
+  // The copy that follows the pointer is the closed block: its face, no plate.
+  const copy = page.locator('.drag-copy > li');
+  await expect(copy).toBeVisible();
+  expect(await copy.getAttribute('class')).not.toMatch(/\bis-pale\b/);
+  expect((await box(copy)).width, 'the copy').toBeCloseTo(44, 0);
+  expect(await isShut(item(page, 'g')), 'g while b is carried').toEqual(SHUT);
+
   const over = await box(item(page, 'e').locator('.block-press'));
   await page.mouse.move(over.x + over.width / 2, over.y + over.height / 2, { steps: 12 });
   for (const id of IDS) expect(await isOpen(item(page, id)), id).toBe(false);
+  // The empty place where it would land is a face wide.
+  expect((await box(page.locator('#card-s1 .block-list > li.block-slot'))).width).toBeCloseTo(
+    44,
+    0,
+  );
+  expect(await isShut(item(page, 'g')), 'g with b over e').toEqual(SHUT);
   await page.keyboard.press('Escape');
   await page.mouse.up();
+  await expect(item(page, 'g')).toHaveClass(/\bis-chosen\b/);
+});
+
+test('a chosen block closes while a palette chip is carried', async ({ page, context }) => {
+  await open(page, context, 1440);
+  await page.locator('[data-focus="block-g"]').click();
+  expect(await isOpen(item(page, 'g'))).toBe(true);
+  const chip = page
+    .getByRole('complementary', { name: '블록 추가' })
+    .getByRole('group', { name: 'EX 스킬' })
+    .getByRole('button', { name: '학생10001' });
+  await chip.scrollIntoViewIfNeeded();
+  const from = await box(chip);
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2 + 8, from.y + from.height / 2 + 8, { steps: 4 });
+  const over = await box(item(page, 'e').locator('.block-press'));
+  await page.mouse.move(over.x + 4, over.y + over.height / 2, { steps: 12 });
+  await expect(page.locator('#card-s1 .block-list > li.block-slot')).toBeVisible();
+  expect(await isShut(item(page, 'g'))).toEqual(SHUT);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+});
+
+test('the "+" with the focus is above a chosen neighbour\'s open plate', async ({
+  page,
+  context,
+}) => {
+  await open(page, context, 1440);
+  await page.locator('[data-focus="block-d"]').click();
+  await page.mouse.move(1, 1);
+  expect(await isOpen(item(page, 'd'))).toBe(true);
+  await page.keyboard.press('Shift+Tab');
+  const plus = item(page, 'c').getByRole('button', { name: 'EX 학생10001 대상 고르기' });
+  await expect(plus).toBeFocused();
+  const at = await box(plus);
+  const hit = await page.evaluate(
+    ({ x, y }) => document.elementFromPoint(x, y)?.closest('li')?.contains(document.activeElement),
+    { x: at.x + at.width - 4, y: at.y + at.height / 2 },
+  );
+  expect(hit, 'c\'s "+" is on top of d').toBe(true);
+});
+
+test('at 390 a chosen block stays under the steps header stuck on the page', async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  await openEditor(page, await createTactic(context, page, { document: DOCUMENT }));
+  await page.locator('#card-s1 .card-toggle').click();
+  await page.locator('[data-focus="block-c"]').click();
+  await page.mouse.move(1, 1);
+  const head = page.locator('.steps-head');
+  // Scroll the page until c is behind the header.
+  const c = await box(item(page, 'c'));
+  const headHeight = (await box(head)).height;
+  await page.evaluate((by) => window.scrollBy(0, by), c.y + c.height / 2 - headHeight / 2);
+  await expect.poll(async () => (await box(head)).y).toBeCloseTo(0, 0);
+  const now = await box(item(page, 'c'));
+  const hit = await page.evaluate(
+    ({ x, y }) => document.elementFromPoint(x, y)?.closest('.steps-head') !== null,
+    { x: now.x + now.width / 2, y: headHeight / 2 },
+  );
+  expect(hit, 'the header is drawn over the chosen block').toBe(true);
 });
 
 /** The middle of the neighbour's free part: the 11px of its face the open plate leaves. */
@@ -228,7 +334,7 @@ test('a hovered neighbour rises above an open plate and takes the press', async 
   const free = await freePart(page, 'd');
   await page.mouse.move(free.x, free.y);
   const d = item(page, 'd');
-  await expect.poll(() => d.evaluate((element) => getComputedStyle(element).zIndex)).toBe('6');
+  await expect.poll(() => d.evaluate((element) => getComputedStyle(element).zIndex)).toBe('7');
   // Now the whole of d is on top, the part under c's plate too.
   const face = await box(d.locator('.block-press'));
   const hit = await page.evaluate(
@@ -274,10 +380,11 @@ test('on touch a tap chooses and opens, a second tap lets go, and the neighbour 
   await page.touchscreen.tap(free.x, free.y);
   await expect(item(page, 'd')).toHaveClass(/\bis-chosen\b/);
 
-  // Pressing the chosen block again lets it go; its plate may stay open with the focus on it, and
-  // the neighbour's free part still takes a tap.
+  // Pressing the chosen block again lets it go and closes it, and the neighbour's free part still
+  // takes a tap.
   await item(page, 'd').locator('.block-press').tap();
   await expect(item(page, 'd')).not.toHaveClass(/\bis-chosen\b/);
+  await expect.poll(() => isOpen(item(page, 'd')), 'd let go').toBe(false);
   free = await freePart(page, 'e');
   await page.touchscreen.tap(free.x, free.y);
   await expect(item(page, 'e')).toHaveClass(/\bis-chosen\b/);
@@ -285,20 +392,32 @@ test('on touch a tap chooses and opens, a second tap lets go, and the neighbour 
   await context.close();
 });
 
-test('a 퇴각 box without a target is its word at rest and opens its "+" over its neighbour', async ({
-  page,
-  context,
-}) => {
-  await open(page, context, 1440);
-  const retreat = item(page, 'r');
-  const rest = await lineBoxes(page);
-  const word = (await box(retreat)).width;
-  expect(await isOpen(retreat)).toBe(false);
-  await retreat.locator('.block-press').hover();
-  await expect.poll(() => isOpen(retreat)).toBe(true);
-  // 4px, the 7px chevron, 4px, the 32px "+".
-  expect((await box(retreat)).width - word).toBeCloseTo(47, 0);
-  expect(await lineBoxes(page)).toEqual(rest);
-  await retreat.getByRole('button', { name: '퇴각 대상 고르기' }).click();
-  await expect(page.getByRole('dialog', { name: '대상 선택' })).toBeVisible();
-});
+for (const width of [1440, 390])
+  test(`a 퇴각 box without a target is its word at rest and opens its "+" over its neighbour, at ${width}`, async ({
+    page,
+    context,
+  }) => {
+    await open(page, context, width);
+    const retreat = item(page, 'r');
+    const rest = await lineBoxes(page);
+    const word = (await box(retreat)).width;
+    expect(await isOpen(retreat)).toBe(false);
+    await retreat.locator('.block-press').hover();
+    await expect.poll(() => isOpen(retreat)).toBe(true);
+    // 4px, the 7px chevron, 4px, the 32px "+".
+    expect((await box(retreat)).width - word).toBeCloseTo(47, 0);
+    expect(await lineBoxes(page)).toEqual(rest);
+    // Chosen, it stays open with its × inside the card.
+    await retreat.locator('.block-press').click();
+    await page.mouse.move(1, 1);
+    await expect(retreat).toHaveClass(/\bis-chosen\b/);
+    expect(await isOpen(retreat)).toBe(true);
+    expect(await lineBoxes(page)).toEqual(rest);
+    const remove = await box(retreat.locator('.block-delete'));
+    const card = await box(page.locator('#card-s1'));
+    expect(remove.x + remove.width).toBeLessThanOrEqual(card.x + card.width);
+    await expectNoSidewaysScroll(page);
+    expect(await seriousViolations(page)).toEqual([]);
+    await retreat.getByRole('button', { name: '퇴각 대상 고르기' }).click();
+    await expect(page.getByRole('dialog', { name: '대상 선택' })).toBeVisible();
+  });

@@ -138,6 +138,8 @@ export function StepsEditor({
   const list = useRef<HTMLOListElement>(null);
   /** The block just dropped, which settles in. */
   const [settled, setSettled] = useState<string | null>(null);
+  // Whether anything is being dragged in these steps.
+  const [carrying, setCarrying] = useState(false);
   /**
    * The step just deleted (Q16): "되돌리기" shows in the status line while the content is still the
    * one the delete left, so it always undoes that delete, one step, as Ctrl+Z does.
@@ -176,12 +178,14 @@ export function StepsEditor({
     list,
     onStart: () => {
       setSettled(null);
+      setCarrying(true);
       startDrag();
     },
     onEnd: dropped,
   });
 
   function dropped(move: DropMove | null, thing: Dragged | null, keys: boolean) {
+    setCarrying(false);
     finishDrag(move && ((now) => applyMove(now, party, move)));
     // A card moved in the list loses the focus in the browser: back to its handle.
     if (keys && thing?.kind === 'step') focusLater(handleFocus(thing.stepId));
@@ -202,6 +206,7 @@ export function StepsEditor({
     list,
     onStart: () => {
       setSettled(null);
+      setCarrying(true);
       startDrag();
     },
     onEnd: droppedNew,
@@ -216,6 +221,7 @@ export function StepsEditor({
     item: PaletteItem | null,
     refused: NewBlockPlace | null,
   ) {
+    setCarrying(false);
     const why = place ?? refused;
     if (place === null || item === null || !takesNewBlock(steps, place)) {
       finishDrag(null);
@@ -472,6 +478,8 @@ export function StepsEditor({
             <ol
               ref={list}
               className="step-list edit-steps"
+              // Any drag, of a card, a block or a palette chip: no block shows its tools or plate.
+              data-carrying={carrying || undefined}
               // biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it
               role="list"
               onAnimationEnd={() => setSettled(null)}

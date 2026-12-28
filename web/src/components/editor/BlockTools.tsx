@@ -107,7 +107,12 @@ export function useBlockTools({
     const target = block.type === 'custom' ? null : (block.target ?? null);
     return {
       pressed: chosen,
-      onPress: () => onChooseBlock(chosen ? null : block.id),
+      onPress: (event) => {
+        onChooseBlock(chosen ? null : block.id);
+        // A press of the mouse or a finger that lets the block go takes the focus off it too, so
+        // its plate closes over the neighbour it covers (direction.md 56.1); a key keeps it.
+        if (chosen && event.detail > 0) event.currentTarget.blur();
+      },
       focusKey: blockFocus(block.id),
       removeTarget: target && (
         <button

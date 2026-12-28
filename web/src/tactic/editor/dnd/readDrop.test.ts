@@ -7,6 +7,7 @@ import {
   newBlockAt,
   newCardBar,
   overIndex,
+  sourceSize,
   stepDragId,
   stepTarget,
 } from './readDrop';
@@ -106,6 +107,37 @@ describe('the card and index under a dragged block', () => {
     expect(blockAt(list, { x: 1, y: 1 })).toBeNull();
     over('elsewhere');
     expect(blockAt(list, { x: 1, y: 1 })).toBeNull();
+  });
+
+  // direction.md 56.1: a block without a target in the card being edited is 97px wide with a
+  // -53px end margin; only its 44px face is its place in the line.
+  it('splits a bare block at the middle of its face, not of its box', () => {
+    const { list } = screen();
+    for (const id of ['one', 'two']) {
+      const element = document.getElementById(id) as HTMLElement;
+      const left = id === 'one' ? 0 : 64;
+      element.getBoundingClientRect = () =>
+        ({ left, right: left + 97, width: 97, top: 0, bottom: 40 }) as DOMRect;
+      element.style.marginRight = '-53px';
+    }
+    // The right half of the first face (22 to 44px) is after it.
+    expect(blockAt(list, { x: 30, y: 20 })).toEqual({ stepId: 's1', index: 1 });
+    expect(blockAt(list, { x: 20, y: 20 })).toEqual({ stepId: 's1', index: 0 });
+    expect(blockAt(list, { x: 95, y: 20 })).toEqual({ stepId: 's1', index: 2 });
+  });
+});
+
+describe('the size of what is picked up', () => {
+  it('is its place in the line: its box less a negative end margin', () => {
+    const element = document.body.appendChild(document.createElement('li'));
+    element.getBoundingClientRect = () => ({ width: 97, height: 44 }) as DOMRect;
+    element.style.marginRight = '-53px';
+    const of = (node: HTMLElement) =>
+      sourceSize({ source: { element: node } } as unknown as Parameters<typeof sourceSize>[0]);
+    expect(of(element)).toEqual({ width: 44, height: 44 });
+    element.style.marginRight = '0px';
+    expect(of(element)).toEqual({ width: 97, height: 44 });
+    element.remove();
   });
 });
 
