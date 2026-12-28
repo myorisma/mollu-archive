@@ -723,6 +723,14 @@ class RankingImportRunTest {
             ),
         )
         changeEntry()
+        repeat(3) { go(source = failing("20221207") { throw RankingRunException("took too long", counts = true) }) }
+        assertEquals("failed 3 times: took too long", attempt("2022-12-07")!!.get("reason"))
+        assertEquals(0, failures("2022-12-07"))
+        // Another entry again (changeEntry() twice would give the same one).
+        Files.writeString(
+            source.resolve("manifest.json"),
+            Files.readString(source.resolve("manifest.json")).replace("\"label\": \"new\"", "\"label\": \"newer\""),
+        )
         repeat(3) { go(source = failing("20221207") { throw Killed() }) }
         asked.clear()
         assertEquals(RankingImportRun.EXIT_ATTENTION, go())
@@ -775,6 +783,24 @@ class RankingImportRunTest {
         go(RankingRunOptions(season = LocalDate.of(2022, 12, 7)), source = boom)
         assertEquals(1, failures("2022-12-07"))
         assertEquals("failed 3 times: took too long", attempt("2022-12-07")!!.get("reason"))
+    }
+
+    @Test
+    fun `a third failure that ended the process ends a re-ask that was due, and only then`() {
+        manifest(mapOf("S90" to "20261216"))
+        go(at = "2026-12-20T00:00:00Z")
+        val killed = failing("20261216") { throw Killed() }
+        for (day in listOf("27", "28", "29")) go(at = "2026-12-${day}T00:00:00Z", source = killed)
+        assertNull(attempt("2026-12-16")!!.get("reasked_at"))
+        go(at = "2026-12-30T00:00:00Z")
+        assertEquals("refused", attempt("2026-12-16")!!.get("outcome"))
+        assertNotNull(attempt("2026-12-16")!!.get("reasked_at"))
+        // A raid that was never stored has no re-ask to end.
+        manifest(mapOf("S44" to "20221221"))
+        repeat(3) { go(source = failing("20221221") { throw Killed() }) }
+        go()
+        assertEquals("refused", attempt("2022-12-21")!!.get("outcome"))
+        assertNull(attempt("2022-12-21")!!.get("reasked_at"))
     }
 
     @Test
