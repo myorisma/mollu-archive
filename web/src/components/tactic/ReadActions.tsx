@@ -13,13 +13,23 @@ import {
   pressLike,
   type Reactions,
 } from '../../tactic/reactions';
+import { Dialog } from '../Dialog';
 import { useGameButton } from '../GameButton';
 import { LikeHeart } from '../GameIcons';
-import { ExternalIcon, FlagIcon, ForkIcon, HeartIcon, PencilIcon, ShareIcon } from '../icons';
+import {
+  ExternalIcon,
+  FlagIcon,
+  ForkIcon,
+  HeartIcon,
+  PencilIcon,
+  PopupWindowIcon,
+  ShareIcon,
+} from '../icons';
 import { useLoginPopup } from '../LoginPopup';
-import { PopupButton, usePopupWindow } from '../PopupButton';
+import { NEW_WINDOW, usePopupWindow } from '../PopupButton';
 import { ShareDialog } from '../ShareDialog';
 import { AdminTacticTools } from './AdminTacticTools';
+import { shownTitle } from './TacticHead';
 
 /** The popup window's address (plan step 11, section 7.1). */
 export const popupPath = (publicId: string) => `/tactics/${encodeURIComponent(publicId)}/popup`;
@@ -27,18 +37,9 @@ export const popupPath = (publicId: string) => `/tactics/${encodeURIComponent(pu
 /** The popup's features: a narrow window, as the editor's preview (plan step 8, 4.12-9). */
 export const POPUP_WINDOW = 'popup,width=520,height=800';
 
-/**
- * The author's "편집" (strip "s1", user decision 2026-12-07): a link to the editor, the first quiet
- * utility of the row under the description, with a pencil.
- */
-function EditLink({ publicId }: { publicId: string }) {
-  return (
-    <a className="tool-button" href={`/tactics/${encodeURIComponent(publicId)}/edit`}>
-      <PencilIcon />
-      편집
-    </a>
-  );
-}
+/** The fork dialog's line after the title (direction.md 5.10 "Confirm before duplicating"). */
+export const FORK_TEXT =
+  '이 택틱을 복제해 내 택틱에 새로 만듭니다. 복제한 택틱은 비공개로 시작하고, 원본은 바뀌지 않습니다.';
 
 type Press = keyof typeof LOGIN_FOR;
 
@@ -78,6 +79,10 @@ export function useReadActions({
   // A press that waits for its answer: another press of the same button is let go (5.10).
   const waiting = useRef({ like: false });
   const [forking, setForking] = useState(false);
+  // The yes was pressed and waits for its answer: a second press in the same moment is let go.
+  const forkSent = useRef(false);
+  const [asking, setAsking] = useState(false);
+  const [askFailure, setAskFailure] = useState<string | null>(null);
   /** The server said the tactic is hidden now, after the screen opened (403 `tacticHidden`). */
   const [hiddenSince, setHiddenSince] = useState(false);
   const [failure, setFailure] = useState<{ text: string; hidden?: true } | null>(null);
@@ -89,9 +94,12 @@ export function useReadActions({
   const likeButton = useRef<HTMLButtonElement>(null);
   const shareButton = useRef<HTMLButtonElement>(null);
   const reportButton = useRef<HTMLButtonElement>(null);
-  // 공유 설정 and 복제해서 쓰기 are the compact white ig-sub, 신고 the quiet text action (direction.md
-  // 51.2c, 5.10c "Row plates").
+  // Every plate of the row is the compact white ig-sub, 신고 the quiet text action (direction.md
+  // 51.2c, 5.10c "Row plates", "One tone for the row").
   const sub = useGameButton('sub', { className: 'is-compact' });
+  // The fork dialog's yes is the blue ig-ok (direction.md 5.10 "Confirm before duplicating").
+  const yes = useGameButton('ok', { small: true });
+  const no = useGameButton('sub', { small: true });
   const pressButtons = { fork: forkButton, like: likeButton, report: reportButton };
   const [adminHidden, setAdminHidden] = useState(read.hidden);
 
@@ -126,19 +134,42 @@ export function useReadActions({
     setFailure({ text: what.text, hidden: what.hidden });
   }
 
-  async function fork() {
+  function fork() {
     setFailure(null);
     if (forkOff || asksLogin('fork')) return;
+    setAskFailure(null);
+    setAsking(true);
+  }
+
+  /** The dialog's 「복제」: one copy per press, the window held until the answer. */
+  async function forkConfirmed() {
+    if (forkSent.current) return;
+    forkSent.current = true;
+    setAskFailure(null);
     setForking(true);
     try {
       const made = await forkTactic(publicId);
       // The new tactic's editor, as after "만들기" (plan 6.1).
       navigate(`/tactics/${encodeURIComponent(made.publicId)}/edit`);
     } catch (error: unknown) {
+      forkSent.current = false;
       setForking(false);
-      failed(error, 'fork');
+      const what = failureOf(error, 'fork');
+      // A login or a hidden tactic closes the window and answers as the row does; else the
+      // line stands in the window and the yes may be pressed again.
+      if (what.kind === 'login' || what.hidden) {
+        setAsking(false);
+        failed(error, 'fork');
+      } else {
+        setAskFailure(what.text);
+      }
     }
   }
+
+  const closeAsk = () => {
+    if (forkSent.current) return false;
+    setAsking(false);
+  };
 
   async function like() {
     setFailure(null);
@@ -195,7 +226,16 @@ export function useReadActions({
   const row = (
     <div className="read-actions">
       <div className="read-actions-row read-utilities">
-        {read.mine && <EditLink publicId={publicId} />}
+        {read.mine && (
+          <a
+            className={sub.className}
+            style={sub.style}
+            href={`/tactics/${encodeURIComponent(publicId)}/edit`}
+          >
+            <PencilIcon />
+            편집
+          </a>
+        )}
         {read.mine && (
           <button
             type="button"
@@ -224,7 +264,16 @@ export function useReadActions({
           <ForkIcon />
           복제해서 쓰기
         </button>
-        <PopupButton word="팝업 창으로 보기" onClick={openPopup} />
+        <button
+          type="button"
+          className={`${sub.className} read-popup`}
+          style={sub.style}
+          onClick={openPopup}
+        >
+          <PopupWindowIcon className="popup-icon tool-icon" />
+          팝업 창으로 보기
+          <span className="visually-hidden">{` ${NEW_WINDOW}`}</span>
+        </button>
         {!read.mine && (
           <button type="button" ref={reportButton} className="text-action" onClick={report}>
             <FlagIcon />
@@ -259,6 +308,44 @@ export function useReadActions({
             <ExternalIcon />새 탭에서 팝업 창 열기
           </a>
         </p>
+      )}
+      {asking && (
+        <Dialog
+          title="택틱을 복제할까요?"
+          onClose={closeAsk}
+          initialFocus=".dialog-cancel"
+          returnFocus={forkButton}
+          className="delete-dialog"
+        >
+          <div className="dialog-body">
+            <p className="delete-dialog-title">{shownTitle(read.tactic.title)}</p>
+            <p>{FORK_TEXT}</p>
+          </div>
+          {askFailure && (
+            <p role="alert" className="error dialog-error">
+              {askFailure}
+            </p>
+          )}
+          <p className="dialog-actions">
+            <button
+              type="button"
+              className={yes.className}
+              style={yes.style}
+              aria-disabled={forking || undefined}
+              onClick={forkConfirmed}
+            >
+              {forking ? '복제하는 중' : '복제'}
+            </button>
+            <button
+              type="button"
+              className={`${no.className} dialog-cancel`}
+              style={no.style}
+              onClick={closeAsk}
+            >
+              취소
+            </button>
+          </p>
+        </Dialog>
       )}
       {sharing && (
         <ShareDialog

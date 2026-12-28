@@ -14,9 +14,9 @@ const LINE = {
  * the front one with a filled title bar. Its inside takes the plate's color (--popup-fill), so it
  * covers the back window.
  */
-export function PopupWindowIcon() {
+export function PopupWindowIcon({ className = 'popup-icon' }: { className?: string }) {
   return (
-    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" className="popup-icon">
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" className={className}>
       <rect
         x="6.5"
         y="2.5"
