@@ -4,7 +4,6 @@ import {
   eventVideoHalves,
   GUIDE_VIDEOS,
   type GuideVideo,
-  labelParts,
   OFFICIAL_VIDEOS,
   type OfficialVideo,
   videoListProblems,
@@ -26,20 +25,6 @@ const guide = (more: Partial<GuideVideo>): GuideVideo => ({
   videoId: 'ggggggggggg',
   channel: '가짜 채널',
   ...more,
-});
-
-describe('labelParts', () => {
-  it('cuts at " · ", which stays with the part before it', () => {
-    expect(labelParts('애니메이션 PV · 가짜 학생 · 둘')).toEqual([
-      '애니메이션 PV ·',
-      '가짜 학생 ·',
-      '둘',
-    ]);
-  });
-
-  it('leaves a label without one whole', () => {
-    expect(labelParts('애니메이션 PV')).toEqual(['애니메이션 PV']);
-  });
 });
 
 describe('the lists in the code', () => {

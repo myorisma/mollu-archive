@@ -42,24 +42,24 @@ export const OFFICIAL_VIDEOS: OfficialVideo[] = [
     region: 'jp',
     kind: 'pv',
     videoId: 'mPldRHiVUDM',
-    title: '애니메이션 PV · 슈에링',
+    title: '애니 PV · 슈에링',
   },
   {
     eventIds: [859],
     region: 'jp',
     kind: 'pv',
     videoId: 'ssle28bs24E',
-    title: '애니메이션 PV · 키사키와 슌',
+    title: '애니 PV · 키사키와 슌',
   },
   { eventIds: [859], region: 'kr', kind: 'pv', videoId: 'jtQykqoftXw' },
   { eventIds: [848], region: 'jp', kind: 'pv', videoId: 'TaPDSxMs3lI' },
-  { eventIds: [848], region: 'jp', kind: 'pv', videoId: 'zngPhQ_QDbg', title: '애니메이션 PV' },
-  { eventIds: [848], region: 'kr', kind: 'pv', videoId: 'ljgm83Bwz2E', title: '애니메이션 PV' },
+  { eventIds: [848], region: 'jp', kind: 'pv', videoId: 'zngPhQ_QDbg', title: '애니 PV' },
+  { eventIds: [848], region: 'kr', kind: 'pv', videoId: 'ljgm83Bwz2E', title: '애니 PV' },
   { eventIds: [847], region: 'jp', kind: 'pv', videoId: '67tyJ2q5JXU' },
-  { eventIds: [847], region: 'jp', kind: 'pv', videoId: 'sw9mbUAowco', title: '애니메이션 PV' },
+  { eventIds: [847], region: 'jp', kind: 'pv', videoId: 'sw9mbUAowco', title: '애니 PV' },
   { eventIds: [847], region: 'kr', kind: 'pv', videoId: '_ziFNMOZoxU' },
   { eventIds: [846], region: 'jp', kind: 'pv', videoId: 'HnT8JCFWFzU' },
-  { eventIds: [846], region: 'jp', kind: 'pv', videoId: 'DG4p_WxWB10', title: '애니메이션 PV' },
+  { eventIds: [846], region: 'jp', kind: 'pv', videoId: 'DG4p_WxWB10', title: '애니 PV' },
   { eventIds: [846], region: 'kr', kind: 'pv', videoId: 'VlvwbZsoN50' },
   { eventIds: [846], region: 'kr', kind: 'pv', videoId: '4FD3kOuOvF0', title: '스토리 PV' },
 ];
@@ -76,10 +76,6 @@ const KIND_WORD: Record<OfficialVideo['kind'], string> = {
 export const REGION_WORD: Record<OfficialVideo['region'], string> = { kr: '한국', jp: '일본' };
 
 export type LabeledVideo = { videoId: string; label: string };
-
-/** A label's parts, cut at " · " (it stays with the part before): it wraps only between them. */
-export const labelParts = (label: string) =>
-  label.split(' · ').map((part, index, all) => (index < all.length - 1 ? `${part} ·` : part));
 
 /**
  * An event's official videos by region, in list order, each with its label: the title, else the

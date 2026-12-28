@@ -80,10 +80,6 @@
   color: var(--ink);
   font-size: var(--size-xs);
   font-weight: 700;
-}
-
-/* A label wraps only between its parts, at " · ". */
-.ev-video-label > span {
   white-space: nowrap;
 }
 

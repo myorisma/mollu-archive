@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { eventVideoHalves, GUIDE_VIDEOS, OFFICIAL_VIDEOS } from '../src/eventVideos';
 import { seriousViolations } from './editor';
 
@@ -145,6 +145,32 @@ for (const width of WIDTHS) {
   });
 }
 
+/** The labels that are not whole on one line (design rules 6). */
+const cutOrWrapped = (labels: Locator) =>
+  labels.evaluateAll((nodes) =>
+    nodes
+      .filter((node) => {
+        const text = document.createRange();
+        text.selectNodeContents(node);
+        return text.getClientRects().length !== 1 || node.scrollWidth > node.clientWidth;
+      })
+      .map((node) => node.textContent),
+  );
+
+// The narrowest phone holds every label entered, not only the fullest half's.
+test('every video label is on one line at 320', async ({ page }) => {
+  test.skip(!EVENT, 'no official video entered yet');
+  await page.setViewportSize({ width: 320, height: 900 });
+  for (const eventId of new Set(OFFICIAL_VIDEOS.flatMap((video) => video.eventIds))) {
+    await serve(page, eventId, []);
+    await page.goto(`/stories/events/${eventId}`);
+    const labels = page.locator('.ev-video-label');
+    await expect(labels.first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    expect(await cutOrWrapped(labels), `event ${eventId}`).toEqual([]);
+  }
+});
+
 // The fullest half entered (three or more videos in one region): every plate and label holds.
 const FULL = OFFICIAL_VIDEOS.flatMap((video) => video.eventIds).find((eventId) => {
   const halves = eventVideoHalves(eventId);
@@ -163,29 +189,7 @@ for (const width of [320, 390, 1440, 1920] as const) {
     const labels = page.locator('.ev-video-label');
     await expect(labels).toHaveText([...halves.kr, ...halves.jp].map((video) => video.label));
     await page.evaluate(() => document.fonts.ready);
-    // A label wraps only between its parts, at " · ", and nothing of it is cut (rules 18, 19).
-    const shapes = await labels.evaluateAll((nodes) =>
-      nodes.map((node) => {
-        const parts = [...node.querySelectorAll('span')].map((part) => [...part.getClientRects()]);
-        return {
-          label: node.textContent,
-          lines: new Set(parts.flat().map((rect) => Math.round(rect.top))).size,
-          broken: parts.some((rects) => rects.length !== 1),
-          cut:
-            node.scrollWidth > node.clientWidth ||
-            getComputedStyle(node).textOverflow === 'ellipsis',
-        };
-      }),
-    );
-    // Only the longest label, on the narrowest phone, takes a second line.
-    expect(shapes).toEqual(
-      [...halves.kr, ...halves.jp].map(({ label }) => ({
-        label,
-        lines: width === 320 && label === '애니메이션 PV · 키사키와 슌' ? 2 : 1,
-        broken: false,
-        cut: false,
-      })),
-    );
+    expect(await cutOrWrapped(labels), 'every label on one line, whole').toEqual([]);
     const sideways = await page.evaluate(() => {
       window.scrollTo(9999, window.scrollY);
       return window.scrollX;

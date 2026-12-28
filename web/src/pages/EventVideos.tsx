@@ -1,15 +1,9 @@
-import { Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { EventDetail } from '../api';
 import { PlayIcon } from '../components/icons';
 import { Tag } from '../components/Tag';
 import { useVideo, VideoPlayer } from '../components/tactic/VideoPlayer';
-import {
-  challengeGuides,
-  eventVideoHalves,
-  labelParts,
-  REGION_WORD,
-  watchUrl,
-} from '../eventVideos';
+import { challengeGuides, eventVideoHalves, REGION_WORD, watchUrl } from '../eventVideos';
 import { EventArt } from './EventsPage';
 
 /** The words in the list place while its video plays in the small player (90.8). */
@@ -155,14 +149,7 @@ export function EventVideos({ event, eventVideo }: { event: EventDetail; eventVi
                         className="ev-video-plate"
                         eventVideo={eventVideo}
                       />
-                      <p className="ev-video-label">
-                        {labelParts(label).map((part, index) => (
-                          <Fragment key={part}>
-                            {index > 0 && ' '}
-                            <span>{part}</span>
-                          </Fragment>
-                        ))}
-                      </p>
+                      <p className="ev-video-label">{label}</p>
                     </li>
                   );
                 })}
