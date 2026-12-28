@@ -39,6 +39,10 @@ create table official_picture_requests (
   constraint official_picture_requests_state_check check (
     state in ('waiting', 'fetching', 'fetched', 'done', 'failed')
   ),
+  constraint official_picture_requests_started_check check (state <> 'fetching' or started_at is not null),
+  constraint official_picture_requests_fetched_check check (
+    state <> 'fetched' or (fetched_sha256 is not null and converted_sha256 is not null)
+  ),
   constraint official_picture_requests_reason_check check ((state = 'failed') = (reason is not null)),
   constraint official_picture_requests_url_check check (
     picture_url like 'https://%' and page_url like 'https://%'

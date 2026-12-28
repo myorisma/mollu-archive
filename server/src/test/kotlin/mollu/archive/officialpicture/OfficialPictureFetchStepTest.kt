@@ -15,18 +15,27 @@ import org.junit.jupiter.api.io.TempDir
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
+import org.springframework.transaction.support.TransactionTemplate
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.FileTime
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
 import java.time.OffsetDateTime
+import java.time.ZoneOffset
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import javax.imageio.ImageIO
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -39,6 +48,9 @@ import kotlin.test.assertTrue
 class OfficialPictureFetchStepTest : AccountDbTest() {
     @Autowired
     lateinit var step: OfficialPictureFetchStep
+
+    @Autowired
+    lateinit var transactions: TransactionTemplate
 
     @TempDir
     lateinit var root: Path
@@ -141,6 +153,122 @@ class OfficialPictureFetchStepTest : AccountDbTest() {
         // A second run finds nothing left.
         assertEquals(0, step.run(fetcher, folder).fetched)
         assertEquals(listOf("/made-up/a.png"), requested.toList())
+    }
+
+    @Test
+    fun `a run takes no new request once it is 8 minutes old, and the rest stay waiting`() {
+        val ids = (1..3).map { n -> request("/made-up/$n.png").also { serve("/made-up/$n.png", picture()) } }
+        // Each look at the clock is 5 minutes later: the start, then 5 (one request), then 10 (no more).
+        var now = Instant.parse("2026-12-28T00:00:00Z")
+        val ticking =
+            object : Clock() {
+                override fun getZone() = ZoneOffset.UTC
+
+                override fun withZone(zone: java.time.ZoneId?) = this
+
+                override fun instant(): Instant = now.also { now = now.plus(Duration.ofMinutes(5)) }
+            }
+
+        val result = step.run(fetcher, folder, ticking)
+
+        assertEquals(1, result.fetched)
+        assertEquals(listOf("fetched", "waiting", "waiting"), ids.map { row(it).state })
+        assertEquals(Duration.ofMinutes(8), OfficialPictureFetchStep.RUN_BUDGET)
+    }
+
+    @Test
+    fun `the first file of a request whose second cannot be written is removed`() {
+        serve("/made-up/a.png", picture())
+        val id = request("/made-up/a.png")
+        // The WebP's place is a folder that is not empty: the move into it fails.
+        Files.createDirectories(root.resolve("$id.webp")).resolve("x").let { Files.writeString(it, "") }
+
+        val result = step.run(fetcher, folder)
+
+        assertEquals(1, result.exitCode)
+        assertEquals("failed" to "folderFailed", row(id).state to row(id).reason)
+        assertFalse(Files.exists(root.resolve("$id.source")))
+    }
+
+    @Test
+    fun `the files of a run that ended halfway, and its old parts, are removed`() {
+        val old = request("/made-up/old.png")
+        val t = OFFICIAL_PICTURE_REQUESTS
+        dsl
+            .update(t)
+            .set(t.STATE, "fetching")
+            .set(t.STARTED_AT, OffsetDateTime.now().minusMinutes(11))
+            .where(t.ID.eq(old))
+            .execute()
+        folder.write(folder.source(old), byteArrayOf(1))
+        folder.write(folder.converted(old), byteArrayOf(2))
+        val tmp = Files.createDirectories(root.resolve(".tmp"))
+        val stale = Files.writeString(tmp.resolve("picture-1.part"), "")
+        Files.setLastModifiedTime(stale, FileTime.from(Instant.now().minus(Duration.ofMinutes(11))))
+        val current = Files.writeString(tmp.resolve("picture-2.part"), "")
+
+        step.run(fetcher, folder)
+
+        assertEquals("failed" to "interrupted", row(old).state to row(old).reason)
+        assertFalse(Files.exists(folder.source(old)))
+        assertFalse(Files.exists(folder.converted(old)))
+        assertFalse(Files.exists(stale))
+        assertTrue(Files.exists(current))
+    }
+
+    @Test
+    fun `a row another run already ended keeps its end, and its files are removed`() {
+        serve("/made-up/a.png", picture())
+        val id = request("/made-up/a.png")
+        val t = OFFICIAL_PICTURE_REQUESTS
+        // While this run fetches, another one ends the row as interrupted.
+        val ending =
+            OfficialPictureFetcher(
+                resolve = {
+                    dsl
+                        .update(t)
+                        .set(t.STATE, "failed")
+                        .set(t.REASON, "interrupted")
+                        .where(t.ID.eq(id))
+                        .execute()
+                    listOf(InetAddress.getByName("8.8.8.8"))
+                },
+                open = { raw, _, _, _ ->
+                    raw.apply { connect(InetSocketAddress(InetAddress.getLoopbackAddress(), server.address.port)) }
+                },
+            )
+
+        step.run(ending, folder)
+
+        assertEquals("failed" to "interrupted", row(id).state to row(id).reason)
+        assertNull(row(id).fetchedSha256)
+        assertFalse(Files.exists(folder.source(id)))
+        assertFalse(Files.exists(folder.converted(id)))
+    }
+
+    @Test
+    fun `a fetching row needs its start, and a fetched one both hashes`() {
+        val id = request("/made-up/a.png")
+        val t = OFFICIAL_PICTURE_REQUESTS
+        val started =
+            assertFailsWith<RuntimeException> {
+                dsl
+                    .update(t)
+                    .set(t.STATE, "fetching")
+                    .where(t.ID.eq(id))
+                    .execute()
+            }
+        assertTrue("official_picture_requests_started_check" in started.message.orEmpty(), started.message)
+        val fetched =
+            assertFailsWith<RuntimeException> {
+                dsl
+                    .update(t)
+                    .set(t.STATE, "fetched")
+                    .set(t.FETCHED_SHA256, "a".repeat(64))
+                    .where(t.ID.eq(id))
+                    .execute()
+            }
+        assertTrue("official_picture_requests_fetched_check" in fetched.message.orEmpty(), fetched.message)
     }
 
     @Test
@@ -320,7 +448,7 @@ class OfficialPictureFetchStepTest : AccountDbTest() {
     }
 
     @Test
-    fun `the host stop is the picture address's host, not the stored column`() {
+    fun `a row whose stored host is not its address's host is refused without a request`() {
         serve("/made-up/refused.png", ByteArray(0), "text/plain", 403)
         val id = request("/made-up/refused.png")
         dsl
@@ -331,7 +459,9 @@ class OfficialPictureFetchStepTest : AccountDbTest() {
 
         step.run(fetcher, folder)
 
-        assertEquals(KR_HOST, dsl.fetchSingle(OFFICIAL_PICTURE_HOST_STOPS).host)
+        assertEquals("failed" to "pictureNotAllowed", row(id).state to row(id).reason)
+        assertEquals(emptyList(), requested.toList())
+        assertEquals(0, dsl.fetchCount(OFFICIAL_PICTURE_HOST_STOPS))
     }
 
     @Test
@@ -350,6 +480,36 @@ class OfficialPictureFetchStepTest : AccountDbTest() {
         assertTrue(ids.all { row(it).state == "fetched" })
         assertEquals(6, requested.size)
         assertEquals(6, requested.toSet().size)
+    }
+
+    @Test
+    fun `a request another run holds is skipped, and the next one is taken`() {
+        val held = request("/made-up/held.png")
+        val next = request("/made-up/next.png").also { serve("/made-up/next.png", picture()) }
+        val locked = CountDownLatch(1)
+        val done = CountDownLatch(1)
+        val holder =
+            Thread {
+                transactions.executeWithoutResult {
+                    dsl
+                        .selectFrom(
+                            OFFICIAL_PICTURE_REQUESTS,
+                        ).where(OFFICIAL_PICTURE_REQUESTS.ID.eq(held))
+                        .forUpdate()
+                        .fetch()
+                    locked.countDown()
+                    done.await()
+                }
+            }.apply { start() }
+        locked.await()
+
+        val result = step.run(fetcher, folder)
+        done.countDown()
+        holder.join()
+
+        assertEquals(1, result.fetched)
+        assertEquals("waiting" to "fetched", row(held).state to row(next).state)
+        assertEquals(listOf("/made-up/next.png"), requested.toList())
     }
 
     private companion object {

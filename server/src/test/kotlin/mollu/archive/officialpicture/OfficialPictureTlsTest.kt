@@ -3,6 +3,7 @@ package mollu.archive.officialpicture
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
@@ -113,6 +114,7 @@ class OfficialPictureTlsTest {
     }
 
     @Test
+    @Timeout(10)
     fun `a handshake that trickles is cut off at the limit for the whole request`() {
         // A TLS record header that states 16000 bytes, then one byte every 200 ms: each read of the
         // handshake gets a byte well inside its own timeout, so only the whole-request limit ends it.
