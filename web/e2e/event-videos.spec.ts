@@ -5,10 +5,14 @@ import { seriousViolations } from './editor';
 // 영상 on the event page (direction.md 90.8, 90.9; rework plan 7.4) at 390 and 1280: nothing of
 // YouTube before the press, the player in the plate's place after it, and the small player docked
 // at the bottom right once its place scrolls out of view, with the quiet panel holding the place.
-// The list lives in the web code, so the test takes its first official video; the event around it
-// is made up and served by the test, and YouTube's player is a blank page served by the test.
+// The list lives in the web code, so the test takes an event of it, one with two videos in its
+// 한국 half where there is one, so that plates after the open one reflow; the event around the
+// videos is made up and served by the test, and YouTube's player is a blank page served by it.
 
-const VIDEO = OFFICIAL_VIDEOS[0];
+const EVENT =
+  OFFICIAL_VIDEOS.flatMap((video) => video.eventIds).find(
+    (eventId) => (eventVideoHalves(eventId)?.kr.length ?? 0) >= 2,
+  ) ?? OFFICIAL_VIDEOS[0]?.eventIds[0];
 const WIDTHS = [390, 1280] as const;
 
 /** A host of YouTube's: the player, its pictures and its streams. */
@@ -65,8 +69,8 @@ for (const width of WIDTHS) {
   test(`a video plays only on a press and follows the scroll small (${width})`, async ({
     page,
   }) => {
-    test.skip(!VIDEO, 'no official video entered yet');
-    const eventId = VIDEO.eventIds[0];
+    test.skip(!EVENT, 'no official video entered yet');
+    const eventId = EVENT as number;
     // The first plate drawn: 한국 before 일본.
     const halves = eventVideoHalves(eventId);
     const first = halves?.kr[0] ?? halves?.jp[0];
@@ -159,15 +163,29 @@ for (const width of [320, 390, 1440, 1920] as const) {
     const labels = page.locator('.ev-video-label');
     await expect(labels).toHaveText([...halves.kr, ...halves.jp].map((video) => video.label));
     await page.evaluate(() => document.fonts.ready);
-    const broken = await labels.evaluateAll((nodes) =>
-      nodes
-        .filter((node) => {
-          const size = Number.parseFloat(getComputedStyle(node).fontSize);
-          return node.getBoundingClientRect().height > size * 2;
-        })
-        .map((node) => node.textContent),
+    // A label wraps only between its parts, at " · ", and nothing of it is cut (rules 18, 19).
+    const shapes = await labels.evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const parts = [...node.querySelectorAll('span')].map((part) => [...part.getClientRects()]);
+        return {
+          label: node.textContent,
+          lines: new Set(parts.flat().map((rect) => Math.round(rect.top))).size,
+          broken: parts.some((rects) => rects.length !== 1),
+          cut:
+            node.scrollWidth > node.clientWidth ||
+            getComputedStyle(node).textOverflow === 'ellipsis',
+        };
+      }),
     );
-    expect(broken, 'no wrapped label').toEqual([]);
+    // Only the longest label, on the narrowest phone, takes a second line.
+    expect(shapes).toEqual(
+      [...halves.kr, ...halves.jp].map(({ label }) => ({
+        label,
+        lines: width === 320 && label === '애니메이션 PV · 키사키와 슌' ? 2 : 1,
+        broken: false,
+        cut: false,
+      })),
+    );
     const sideways = await page.evaluate(() => {
       window.scrollTo(9999, window.scrollY);
       return window.scrollX;

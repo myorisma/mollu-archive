@@ -77,6 +77,10 @@ export const REGION_WORD: Record<OfficialVideo['region'], string> = { kr: '한�
 
 export type LabeledVideo = { videoId: string; label: string };
 
+/** A label's parts, cut at " · " (it stays with the part before): it wraps only between them. */
+export const labelParts = (label: string) =>
+  label.split(' · ').map((part, index, all) => (index < all.length - 1 ? `${part} ·` : part));
+
 /**
  * An event's official videos by region, in list order, each with its label: the title, else the
  * kind, numbered when the kind comes more than once in that region (「PV 1」, 「PV 2」). Null when

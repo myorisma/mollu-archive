@@ -338,7 +338,7 @@ describe('small points (review of code PR 603; design, 2026-12-27)', () => {
     expect(frames()).toHaveLength(1);
   });
 
-  it('gives a label cut with "…" its whole text in title', async () => {
+  it('shows a whole label in parts, one span each, with no title', async () => {
     OFFICIAL_VIDEOS.push({
       eventIds: [801],
       region: 'kr',
@@ -347,9 +347,13 @@ describe('small points (review of code PR 603; design, 2026-12-27)', () => {
       title: '캐릭터 송 · 아주 긴 가짜 학생 이름',
     });
     await openEvent();
-    expect(document.querySelector('.ev-video-label')?.getAttribute('title')).toBe(
-      '캐릭터 송 · 아주 긴 가짜 학생 이름',
-    );
+    const label = document.querySelector('.ev-video-label');
+    expect(label?.textContent).toBe('캐릭터 송 · 아주 긴 가짜 학생 이름');
+    expect([...(label?.querySelectorAll('span') ?? [])].map((part) => part.textContent)).toEqual([
+      '캐릭터 송 ·',
+      '아주 긴 가짜 학생 이름',
+    ]);
+    expect(label?.hasAttribute('title')).toBe(false);
   });
 
   it('shows the plain plate, not the name card, for an event with no picture', async () => {
