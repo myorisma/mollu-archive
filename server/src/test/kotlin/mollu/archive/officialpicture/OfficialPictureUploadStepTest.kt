@@ -283,6 +283,30 @@ class OfficialPictureUploadStepTest : AccountDbTest() {
     }
 
     @Test
+    fun `the upload marker is cleared when all is uploaded, and stays after a store failure`(
+        @TempDir requests: Path,
+    ) {
+        val marker = requests.resolve(OfficialPictureMarkers.UPLOAD_PENDING)
+        val markers = OfficialPictureMarkers(requests)
+        val failing =
+            object : AssetStore by store {
+                override fun put(
+                    key: String,
+                    bytes: ByteArray,
+                    contentType: String,
+                ): Unit = throw AssetStoreException("503 on $key")
+            }
+        fetched(source = png(22))
+        Files.createFile(marker)
+
+        assertEquals(1, step.run(failing, folder, markers).exitCode)
+        assertTrue(Files.exists(marker))
+
+        assertEquals(0, step.run(store, folder, markers).exitCode)
+        assertFalse(Files.exists(marker))
+    }
+
+    @Test
     fun `a row with a target its kind cannot have fails alone, and the queue goes on`() {
         val number = fetched(OfficialPictureKind.KEY_ART, "abc", png(18))
         val path = fetched(OfficialPictureKind.MAIN_CHAPTER, "../x", png(19))

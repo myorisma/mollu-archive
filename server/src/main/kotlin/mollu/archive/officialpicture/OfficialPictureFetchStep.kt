@@ -27,13 +27,13 @@ import javax.imageio.stream.MemoryCacheImageInputStream
 
 /**
  * `mollu.official-pictures` (plan section 3). [folder]: the picture folder between the two steps
- * (production: `/var/spool/mollu-official-pictures`, from mollu.env). [wakeFile]: the file the web app
- * writes after saving a request, which the fetch unit's path unit watches; none in development.
+ * (production: `/var/spool/mollu-official-pictures`, from mollu.env). [requestFolder]: the folder of
+ * the run markers and the wake file ([OfficialPictureMarkers]); none in development.
  */
 @ConfigurationProperties("mollu.official-pictures")
 data class OfficialPicturesProperties(
     val folder: String = "storage/official-pictures",
-    val wakeFile: String? = null,
+    val requestFolder: String? = null,
 )
 
 @Configuration(proxyBeanMethods = false)
@@ -81,13 +81,15 @@ class OfficialPictureFetchStep(
 
     /**
      * One run. It takes no new request once it is [budget] old, so the unit's 10 minutes never cut a
-     * request in half; the rest stay waiting for the next run. [fetcher], [folder] and [clock] are for tests.
+     * request in half; the rest stay waiting for the next run. At its end it sets the markers from the
+     * rows ([OfficialPictureMarkers]). [fetcher], [folder], [clock] and [markers] are for tests.
      */
     fun run(
         fetcher: OfficialPictureFetcher = OfficialPictureFetcher(),
         folder: OfficialPictureFolder = OfficialPictureFolder(Path.of(properties.folder)),
         clock: Clock = Clock.systemUTC(),
         budget: Duration = RUN_BUDGET,
+        markers: OfficialPictureMarkers = OfficialPictureMarkers.of(properties),
     ): OfficialPictureFetchResult {
         val started = clock.instant()
         var fetched = 0
@@ -144,12 +146,39 @@ class OfficialPictureFetchStep(
             log.info("Official picture request {} fetched ({} bytes, {} as WebP)", id, source.size, webp.size)
             fetched++
         }
+        mark(markers)
         if (error == null) {
             log.info("Official picture fetch finished (fetched {}, failed {})", fetched, failed)
         } else {
             log.error("Official picture fetch failed: {} (fetched {}, failed {})", error, fetched, failed)
         }
         return OfficialPictureFetchResult(fetched, failed, error)
+    }
+
+    /**
+     * Clears [OfficialPictureMarkers.FETCH_PENDING], then sets it again while a row still needs a fetch
+     * run: waiting on a host that is not stopped (left at the budget, or saved after the last look), or
+     * fetching (a killed run's, which a run ends as interrupted once it is [STALE]). Cleared first, so
+     * that a request saved meanwhile is either seen here or sets it itself. Sets
+     * [OfficialPictureMarkers.UPLOAD_PENDING] while a row is fetched.
+     */
+    private fun mark(markers: OfficialPictureMarkers) {
+        val t = OFFICIAL_PICTURE_REQUESTS
+        markers.clear(OfficialPictureMarkers.FETCH_PENDING)
+        val waiting =
+            t.STATE.eq(OfficialPictureState.WAITING.value).andNotExists(
+                DSL
+                    .selectOne()
+                    .from(
+                        OFFICIAL_PICTURE_HOST_STOPS,
+                    ).where(OFFICIAL_PICTURE_HOST_STOPS.HOST.eq(t.PICTURE_HOST)),
+            )
+        if (dsl.fetchExists(t, waiting.or(t.STATE.eq(OfficialPictureState.FETCHING.value)))) {
+            markers.set(OfficialPictureMarkers.FETCH_PENDING)
+        }
+        if (dsl.fetchExists(t, t.STATE.eq(OfficialPictureState.FETCHED.value))) {
+            markers.set(OfficialPictureMarkers.UPLOAD_PENDING)
+        }
     }
 
     /**

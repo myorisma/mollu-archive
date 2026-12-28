@@ -31,6 +31,10 @@ Environment="JAVA_OPTS=-Xms64m -Xmx256m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOut
 LogsDirectory=mollu-copy
 LogsDirectoryMode=0750
 Environment=LOGGING_FILE_NAME=/var/log/mollu-copy/upload-official-pictures.log
+# Only while a request is fetched (OfficialPictureMarkers): a fetch run sets upload-pending when it
+# leaves one, and each upload run clears it at its end and sets it again while one is still fetched
+# (a store failure). A killed run leaves it, and the timer tries again.
+ExecCondition=/usr/bin/test -e /var/spool/mollu-picture-requests/upload-pending
 # The fetch and the upload never run side by side (their two JVMs beside the web app): both hold this
 # lock in the picture folder (not a request file name, so the steps never touch it) for their whole
 # run. The JVM starts only once it is held. The upload waits for a running fetch however long it
@@ -41,6 +45,6 @@ NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict
 ProtectHome=yes
-ReadWritePaths=/var/spool/mollu-official-pictures
+ReadWritePaths=/var/spool/mollu-official-pictures /var/spool/mollu-picture-requests
 # No IPAddressDeny for the instance metadata address: like the copy units, it writes the asset bucket
 # with the instance role.

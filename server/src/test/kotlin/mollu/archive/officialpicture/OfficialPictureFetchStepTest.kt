@@ -177,6 +177,65 @@ class OfficialPictureFetchStepTest : AccountDbTest() {
     }
 
     @Test
+    fun `a run clears the fetch marker when nothing waits, and sets the upload marker for what it fetched`(
+        @TempDir requests: Path,
+    ) {
+        serve("/made-up/m.png", picture())
+        request("/made-up/m.png")
+        Files.createFile(requests.resolve(OfficialPictureMarkers.FETCH_PENDING))
+
+        step.run(fetcher, folder, markers = OfficialPictureMarkers(requests))
+
+        assertFalse(Files.exists(requests.resolve(OfficialPictureMarkers.FETCH_PENDING)))
+        assertTrue(Files.exists(requests.resolve(OfficialPictureMarkers.UPLOAD_PENDING)))
+    }
+
+    @Test
+    fun `the fetch marker stays for a request left at the budget or a killed run's row, not a stopped host's`(
+        @TempDir requests: Path,
+    ) {
+        val marker = requests.resolve(OfficialPictureMarkers.FETCH_PENDING)
+        val markers = OfficialPictureMarkers(requests)
+        val stopped = request("/made-up/s.png", host = JP_HOST, page = JP_PAGE)
+        dsl
+            .insertInto(OFFICIAL_PICTURE_HOST_STOPS)
+            .set(OFFICIAL_PICTURE_HOST_STOPS.HOST, JP_HOST)
+            .set(OFFICIAL_PICTURE_HOST_STOPS.STATUS, 429)
+            .set(OFFICIAL_PICTURE_HOST_STOPS.STOPPED_AT, OffsetDateTime.now())
+            .execute()
+        step.run(fetcher, folder, markers = markers)
+        assertEquals("waiting", row(stopped).state)
+        assertFalse(Files.exists(marker), "a stopped host's request waits for a person, not a timer")
+
+        // A run killed a minute ago: its row is ended only once it is 10 minutes old.
+        val killed = request("/made-up/k.png")
+        dsl
+            .update(OFFICIAL_PICTURE_REQUESTS)
+            .set(OFFICIAL_PICTURE_REQUESTS.STATE, "fetching")
+            .set(OFFICIAL_PICTURE_REQUESTS.STARTED_AT, OffsetDateTime.now().minusMinutes(1))
+            .where(OFFICIAL_PICTURE_REQUESTS.ID.eq(killed))
+            .execute()
+        step.run(fetcher, folder, markers = markers)
+        assertEquals("fetching", row(killed).state)
+        assertTrue(Files.exists(marker))
+
+        dsl.deleteFrom(OFFICIAL_PICTURE_REQUESTS).where(OFFICIAL_PICTURE_REQUESTS.ID.eq(killed)).execute()
+        Files.delete(marker)
+        (1..2).forEach { n -> request("/made-up/b$n.png").also { serve("/made-up/b$n.png", picture()) } }
+        var now = Instant.parse("2026-12-28T00:00:00Z")
+        val ticking =
+            object : Clock() {
+                override fun getZone() = ZoneOffset.UTC
+
+                override fun withZone(zone: java.time.ZoneId?) = this
+
+                override fun instant(): Instant = now.also { now = now.plus(Duration.ofMinutes(5)) }
+            }
+        step.run(fetcher, folder, ticking, markers = markers)
+        assertTrue(Files.exists(marker), "the request left at the budget")
+    }
+
+    @Test
     fun `the first file of a request whose second cannot be written is removed`() {
         serve("/made-up/a.png", picture())
         val id = request("/made-up/a.png")

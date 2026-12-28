@@ -28,7 +28,7 @@ ReadWritePaths=/var/log/mollu
 # reach it through the group mollu-spool (install.sh).
 SupplementaryGroups=mollu-spool
 ReadWritePaths=/var/spool/mollu-card-pictures
-# The official picture wake file (MOLLU_OFFICIALPICTURES_WAKEFILE): written after a request is saved,
+# The official picture markers (MOLLU_OFFICIALPICTURES_REQUESTFOLDER): set after a request is saved,
 # so the fetch unit starts. The web app never fetches a picture itself.
 ReadWritePaths=/var/spool/mollu-picture-requests
 # No process of this unit reaches the instance metadata service (IPv4 and the Nitro IPv6 address),

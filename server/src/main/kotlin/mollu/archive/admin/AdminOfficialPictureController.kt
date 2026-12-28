@@ -9,6 +9,7 @@ import mollu.archive.jooq.tables.references.GAME_EVENTS
 import mollu.archive.jooq.tables.references.OFFICIAL_PICTURE_HOST_STOPS
 import mollu.archive.jooq.tables.references.OFFICIAL_PICTURE_REQUESTS
 import mollu.archive.officialpicture.OfficialPictureKind
+import mollu.archive.officialpicture.OfficialPictureMarkers
 import mollu.archive.officialpicture.OfficialPictureReason
 import mollu.archive.officialpicture.OfficialPictureSources
 import mollu.archive.officialpicture.OfficialPictureUploadStep
@@ -17,7 +18,6 @@ import mollu.archive.security.CurrentMember
 import mollu.archive.security.SecurityConfig
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
-import org.slf4j.LoggerFactory
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
@@ -26,6 +26,8 @@ import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionSynchronization
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.GetMapping
@@ -35,9 +37,6 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
-import java.io.IOException
-import java.nio.file.Files
-import java.nio.file.Path
 import java.time.Instant
 import io.swagger.v3.oas.annotations.media.Content as MediaContent
 
@@ -119,8 +118,6 @@ class AdminOfficialPictureController(
     private val current: CurrentMember,
     private val properties: OfficialPicturesProperties,
 ) {
-    private val log = LoggerFactory.getLogger(javaClass)
-
     @GetMapping
     @ApiResponse(
         responseCode = "200",
@@ -248,17 +245,17 @@ class AdminOfficialPictureController(
     }
 
     /**
-     * Touches the wake file the fetch unit's path unit watches (`mollu.official-pictures.wake-file`);
-     * nothing when none is set (development and tests: the step is run by hand). A failure is logged
-     * only: the request stays saved, and the next wake takes it.
+     * Once the request (or the cleared stop) is committed, sets the fetch marker and writes the wake file the
+     * fetch unit's path unit watches ([OfficialPictureMarkers]): after the commit, so that the run the wake
+     * starts sees the row. Nothing when no request folder is set (development and tests: the step is run by
+     * hand). A failure is logged only.
      */
     private fun wake() {
-        val file = properties.wakeFile?.takeIf { it.isNotBlank() } ?: return
-        try {
-            Files.writeString(Path.of(file), Instant.now().toString())
-        } catch (e: IOException) {
-            log.warn("The official picture fetch could not be woken: {}", e.javaClass.simpleName)
-        }
+        TransactionSynchronizationManager.registerSynchronization(
+            object : TransactionSynchronization {
+                override fun afterCommit() = OfficialPictureMarkers.of(properties).wakeFetch()
+            },
+        )
     }
 
     @ExceptionHandler(OfficialPictureRejected::class)

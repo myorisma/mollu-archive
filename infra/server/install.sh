@@ -28,9 +28,11 @@ PGDATA=/var/lib/pgsql/data
 CARD_PICTURE_SPOOL=/var/spool/mollu-card-pictures
 # Also in the ReadWritePaths of the official picture units.
 OFFICIAL_PICTURE_FOLDER=/var/spool/mollu-official-pictures
-# The web app writes the wake file here after saving a request; mollu-fetch-official-pictures.path
-# watches it. Also in the ReadWritePaths of mollu.service.
-PICTURE_REQUEST_WAKE_DIR=/var/spool/mollu-picture-requests
+# The run markers and the wake file (OfficialPictureMarkers): the web app sets fetch-pending and writes
+# wake after saving a request (mollu-fetch-official-pictures.path watches wake); the two steps set and
+# clear their markers, which their units' ExecCondition checks. Never the picture folder. Also in the
+# ReadWritePaths of mollu.service and the two official picture services.
+PICTURE_REQUEST_DIR=/var/spool/mollu-picture-requests
 
 log() { echo "[install $(date +%H:%M:%S)] $*"; }
 
@@ -121,8 +123,9 @@ getent group mollu-pictures > /dev/null || groupadd --system mollu-pictures
 usermod -aG mollu-pictures mollu-fetch
 usermod -aG mollu-pictures mollu-copy
 install -d -m 2770 -o root -g mollu-pictures "$OFFICIAL_PICTURE_FOLDER" "$OFFICIAL_PICTURE_FOLDER/.tmp"
-# Only the web app writes the wake file; it carries no data (the request is the row).
-install -d -m 750 -o mollu -g mollu "$PICTURE_REQUEST_WAKE_DIR"
+# Empty files only (the request is the row). Group mollu: the web app's, and the primary group of both
+# steps' units (Group=mollu), so that each can set and clear a marker another user left.
+install -d -m 2770 -o mollu -g mollu "$PICTURE_REQUEST_DIR"
 
 # --- Settings from Parameter Store -------------------------------------------------------------
 # /mollu/prod/config/<KEY> are plain settings that Terraform writes. /mollu/prod/secret/<KEY> are
@@ -308,7 +311,7 @@ app_env_changed="$(
     # worker invalidates.
     echo "MOLLU_CARDPICTURES_SPOOL=$CARD_PICTURE_SPOOL"
     echo "MOLLU_OFFICIALPICTURES_FOLDER=$OFFICIAL_PICTURE_FOLDER"
-    echo "MOLLU_OFFICIALPICTURES_WAKEFILE=$PICTURE_REQUEST_WAKE_DIR/wake"
+    echo "MOLLU_OFFICIALPICTURES_REQUESTFOLDER=$PICTURE_REQUEST_DIR"
     if [ "$ASSETS_DISTRIBUTION_ID" != none ]; then echo "MOLLU_CARDPICTURES_DISTRIBUTIONID=$ASSETS_DISTRIBUTION_ID"; fi
     printf '%s' "$secret_lines"
   } | write_if_changed /etc/mollu/mollu.env 640 root:mollu
