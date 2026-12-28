@@ -31,7 +31,7 @@ const fullCard = (id: string) => ({
 });
 
 /** A card with a memo and one written-in block between two full cards: chosen, the block gets
-    both move notes (FullMoveNotes) and 내용 수정. s4 is closed with a memo, s5 has none. */
+    내용 수정. s4 is closed with a memo, s5 has none. */
 const DOCUMENT = {
   schemaVersion: 2,
   parties: [
@@ -75,7 +75,8 @@ async function openChosen(page: Page, context: Parameters<typeof createTactic>[0
     .getByRole('button', { name: /메모 카드 블록/ })
     .first()
     .click();
-  await expect(page.locator('#card-s2 .choice-why')).toHaveCount(2);
+  await expect(page.locator('#card-s2 .block.is-chosen')).toBeVisible();
+  await expect(page.locator('#card-s2').getByRole('button', { name: /내용 수정/ })).toBeVisible();
 }
 
 const box = async (page: Page, selector: string) => {
@@ -209,12 +210,13 @@ test('grows the stacked memo while focused, up to 4 lines, and shows its first l
 }) => {
   await openChosen(page, context, 1280);
   const field = page.locator('#card-s2 .memo-edit textarea');
-  const label = page.locator('#card-s2 .memo-edit label');
-  const timing = page.locator('#card-s2 .timing-editor');
   const height = async () => (await box(page, '#card-s2 .memo-edit textarea')).height;
   await field.scrollIntoViewIfNeeded();
-  const labelAt = (await box(page, '#card-s2 .memo-edit label')).y;
-  const timingAt = (await box(page, '#card-s2 .timing-editor')).y;
+  // In the card: the steps box may scroll to keep the caret in view as the field grows.
+  const inCard = async (selector: string) =>
+    (await box(page, selector)).y - (await box(page, '#card-s2')).y;
+  const labelAt = await inCard('#card-s2 .memo-edit label');
+  const timingAt = await inCard('#card-s2 .timing-editor');
   expect(await height()).toBeCloseTo(36, 0);
 
   await field.click();
@@ -231,8 +233,8 @@ test('grows the stacked memo while focused, up to 4 lines, and shows its first l
     .poll(() => field.evaluate((node) => node.scrollHeight - node.clientHeight - node.scrollTop))
     .toBeLessThanOrEqual(1);
   // Only the field grows: 시점 and the label stay where they were.
-  expect((await label.boundingBox())?.y).toBeCloseTo(labelAt, 0);
-  expect((await timing.boundingBox())?.y).toBeCloseTo(timingAt, 0);
+  expect(await inCard('#card-s2 .memo-edit label')).toBeCloseTo(labelAt, 0);
+  expect(await inCard('#card-s2 .timing-editor')).toBeCloseTo(timingAt, 0);
 
   await field.evaluate((node) => (node as HTMLTextAreaElement).blur());
   await expect.poll(height).toBeCloseTo(36, 0);

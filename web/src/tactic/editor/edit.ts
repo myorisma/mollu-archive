@@ -667,36 +667,6 @@ export function moveBlock(
 }
 
 /**
- * Where "앞으로" ([by] -1) or "뒤로" (1) takes the block at [from] (direction.md 5.8 "카드를 넘는
- * 앞으로·뒤로"): one place along its card, or past its card's end into the card before (at that
- * card's end) or after (at its start). Dividers hold no block and are passed. [full] says that card
- * takes no more. Null at the party's first and last block.
- */
-export function blockNeighbour(
-  steps: readonly Step[],
-  from: BlockPlace,
-  by: -1 | 1,
-): { to: BlockPlace; crossed: boolean; full: boolean } | null {
-  const at = steps.findIndex((step) => step.id === from.stepId);
-  const card = steps[at];
-  if (card?.kind !== 'card' || card.blocks[from.index] === undefined) return null;
-  const index = from.index + by;
-  if (index >= 0 && index < card.blocks.length) {
-    return { to: { stepId: card.id, index }, crossed: false, full: false };
-  }
-  for (let next = at + by; next >= 0 && next < steps.length; next += by) {
-    const step = steps[next];
-    if (step.kind !== 'card') continue;
-    return {
-      to: { stepId: step.id, index: by < 0 ? step.blocks.length : 0 },
-      crossed: true,
-      full: step.blocks.length >= TACTIC_LIMITS.BLOCKS_PER_CARD,
-    };
-  }
-  return null;
-}
-
-/**
  * The student of an EX, basic skill or copy block. An EX's step tag is the student's own (spec 6.5
  * 2), so it goes when the student changes and stays when the student is the same.
  */

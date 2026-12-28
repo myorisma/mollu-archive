@@ -102,26 +102,26 @@ test('a block with a target is one 44px plate, and the card being edited keeps a
   // No names under the faces.
   await expect(page.locator('.edit-steps .block .student-name')).toHaveCount(0);
 
-  // Without a target, in the card being edited: the same plate in --line, round the face and "+".
+  // Without a target, in the card being edited: the same plate round the face and "+" when open.
   const pale = item(page, 'b');
   await expect(pale).toHaveClass(/\bis-pale\b/);
   expect((await box(pale)).height).toBeCloseTo(44, 1);
   const colours = await page.evaluate(() => {
     const probe = document.createElement('span');
     document.body.append(probe);
-    probe.style.color = 'var(--line)';
-    const line = getComputedStyle(probe).color;
     probe.style.color = 'var(--line-strong)';
     const strong = getComputedStyle(probe).color;
+    probe.style.color = 'var(--ink)';
+    const ink = getComputedStyle(probe).color;
     probe.remove();
-    return { line, strong };
+    return { strong, ink };
   });
   const shadowOf = (id: string) =>
     item(page, id).evaluate((element) => getComputedStyle(element).boxShadow);
-  // The pale frame shows on hover (direction.md 56.1).
-  await pale.hover();
+  // The plate opens on hover, in --ink (direction.md 56.1).
+  await pale.locator('.block-press').hover();
   // The line comes in over the 120ms colour change: read it once that has ended.
-  await expect.poll(() => shadowOf('b')).toContain(colours.line);
+  await expect.poll(() => shadowOf('b')).toContain(colours.ink);
   expect(await shadowOf('b')).toContain('1.5px');
   expect(await shadowOf('a')).toContain(colours.strong);
   const add = page.getByRole('button', { name: 'EX 학생10001 대상 고르기' });
@@ -276,36 +276,25 @@ test('"−" takes the target out without moving the row, and the focus goes to "
   await expect(plate).not.toHaveClass(/\bis-pale\b/);
 });
 
-test('the chosen block has ‹ › inside the card, and the list leaves them room', async ({
+test('the chosen block has no arrows, and the list leaves its tools room', async ({
   page,
   context,
 }) => {
   await open(page, context);
   await page.locator('[data-focus="block-a"]').click();
-  const earlier = page.getByRole('button', { name: '앞으로', exact: true });
-  const later = page.getByRole('button', { name: '뒤로', exact: true });
-  await expect(earlier).toHaveAttribute('aria-disabled', 'true');
-  await expect(later).toBeVisible();
+  await expect(item(page, 'a')).toHaveClass(/\bis-chosen\b/);
+  // No ‹ ›: a block is moved by dragging only (user, 2026-12-08 and 2026-12-28).
+  await expect(page.getByRole('button', { name: '앞으로', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '뒤로', exact: true })).toHaveCount(0);
   const list = await box(page.locator('#card-s1 .block-list'));
-  const card = await box(page.locator('#card-s1'));
-  const e = await box(earlier);
-  expect(e.width).toBeCloseTo(24, 1);
-  expect(e.height).toBeCloseTo(24, 1);
-  // The first block's ‹ stays inside its card; the list has 20px above and 16px at the sides.
-  expect(e.x).toBeGreaterThanOrEqual(card.x);
+  // The list has 20px above, 16px at the left and room at the right for a line's last open plate
+  // (direction.md 56.1).
   const padding = await page
     .locator('#card-s1 .block-list')
     .evaluate((element) => getComputedStyle(element).padding);
-  expect(padding).toBe('20px 16px 0px');
+  expect(padding).toBe('20px 40px 0px 16px');
   const x = await box(page.getByRole('button', { name: 'EX 학생10001 블록 삭제' }).first());
   expect(x.y).toBeGreaterThanOrEqual(list.y);
-
-  await later.click();
-  await expect(later).toBeFocused();
-  await expect(page.locator('#card-s1 .block-press').nth(1)).toHaveAttribute(
-    'data-focus',
-    'block-a',
-  );
 });
 
 // Q16: a card goes by its delete button, never a Delete key, and "되돌리기" in the status line takes
@@ -464,6 +453,7 @@ test('the target picker and 내용 수정 give the focus back to the button the 
 }) => {
   await open(page, context);
   const add = page.getByRole('button', { name: 'EX 학생10001 대상 고르기' });
+  await item(page, 'b').locator('.block-press').hover();
   await add.click();
   const picker = page.getByRole('dialog', { name: '대상 선택' });
   await picker.getByRole('button', { name: '닫기' }).click();
@@ -479,15 +469,12 @@ test('the target picker and 내용 수정 give the focus back to the button the 
   await expect(edit).toBeFocused();
 });
 
-test('the red × of a chosen plate overlaps neither the "+" nor the ›', async ({
-  page,
-  context,
-}) => {
+test('the red × of a chosen plate does not overlap the "+"', async ({ page, context }) => {
   await open(page, context);
   await page.locator('[data-focus="block-b"]').click();
   const pale = item(page, 'b');
   const remove = await box(pale.locator('.block-delete'));
-  for (const other of [pale.locator('.target-add'), pale.locator('.block-move.is-later')]) {
+  for (const other of [pale.locator('.target-add')]) {
     const o = await box(other);
     const apart =
       remove.x + remove.width <= o.x + 0.1 ||
@@ -526,7 +513,7 @@ test('a chosen plate keeps its line', async ({ page, context }) => {
   expect(shadow).toContain('1.5px');
 });
 
-test('the red × overlaps neither ‹ › nor "+" on short and tall chosen blocks', async ({
+test('the red × does not overlap the "+" on short and tall chosen blocks', async ({
   page,
   context,
 }) => {
@@ -558,7 +545,10 @@ test('the red × overlaps neither ‹ › nor "+" on short and tall chosen block
   await expect(item(page, 'a')).toBeVisible();
   let shortest = 100;
   for (const id of ['a', 'b', 'c', 'd', 'g', 'x', 'y']) {
-    await page.locator(`[data-focus="block-${id}"]`).click();
+    // On the right end of its face: the part an open plate before it leaves free (56.1).
+    const press = page.locator(`[data-focus="block-${id}"]`);
+    const face = await box(press);
+    await press.click({ position: { x: face.width - 4, y: face.height / 2 } });
     const block = item(page, id);
     await expect(block).toHaveClass(/is-chosen/);
     // Read the boxes once any change has come to rest.
@@ -567,7 +557,7 @@ test('the red × overlaps neither ‹ › nor "+" on short and tall chosen block
     );
     shortest = Math.min(shortest, (await box(block)).height);
     const remove = await box(block.locator('.block-delete'));
-    const others = block.locator('.block-move, .target-add');
+    const others = block.locator('.target-add');
     for (const other of await others.all()) {
       const o = await box(other);
       const apart =
@@ -582,8 +572,9 @@ test('the red × overlaps neither ‹ › nor "+" on short and tall chosen block
   expect(shortest).toBeLessThan(40);
 });
 
-// direction.md 56.1: a target-less block's "+" and pale frame show only on hover, with focus inside,
-// or on the chosen block; at rest they keep their room and the "+" stays in the Tab order.
+// direction.md 56.1: a target-less block's "+" and plate show only on hover, with focus inside, or
+// on the chosen block; at rest the block is its bare face, the "+" stays in the Tab order, and the
+// open plate lies over its neighbour (more in editor-target-overlay.spec.ts).
 test('the "+" shows on hover, focus and choice only, and nothing moves', async ({
   page,
   context,
@@ -609,11 +600,16 @@ test('the "+" shows on hover, focus and choice only, and nothing moves', async (
       .evaluate((e) => getComputedStyle(e).opacity),
   ).toBe('1');
 
-  await pale.hover();
+  await pale.locator('.block-press').hover();
   now = await shown();
   expect(now.opacity).toBe('1');
-  expect(now.shadow).not.toContain('rgba(0, 0, 0, 0) 0px 0px 0px 1.5px inset');
-  expect((await box(pale)).width).toBeCloseTo(rest.pale.width, 1);
+  // The line comes in over the 120ms colour change.
+  await expect
+    .poll(async () => (await shown()).shadow)
+    .not.toContain('rgba(0, 0, 0, 0) 0px 0px 0px 1.5px inset');
+  // In the line it takes its 44px face and the 20px gap.
+  expect(rest.next.x - rest.pale.x).toBeCloseTo(64, 1);
+  expect((await box(pale)).x).toBeCloseTo(rest.pale.x, 1);
   expect((await box(next)).x).toBeCloseTo(rest.next.x, 1);
 
   // From the keyboard: the block button, then Tab to the "+", which shows as it takes the focus.
@@ -690,6 +686,8 @@ for (const width of [1280, 390, 320]) {
     await expect(item(page, 'p').locator('.player-hand')).toHaveCount(1);
     await expect(item(page, 'p').locator('.target-add')).toHaveCount(0);
     await expect(item(page, 'r').locator('.player-hand')).toHaveCount(0);
+    // Its "+" opens with the box (direction.md 56.1).
+    await item(page, 'r').locator('.block-press').hover();
     await item(page, 'r').getByRole('button', { name: '퇴각 대상 고르기' }).click();
     const dialog = page.getByRole('dialog', { name: '대상 선택' });
     const offered = dialog.getByRole('list', { name: '대상 후보' }).getByRole('button');

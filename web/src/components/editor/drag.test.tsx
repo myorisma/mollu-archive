@@ -543,64 +543,6 @@ describe('dragging a palette chip', () => {
   });
 });
 
-describe('"앞으로" and "뒤로" past a card', () => {
-  const tool = (name: '앞으로' | '뒤로') => screen.getByRole('button', { name });
-  const choose = async (id: string) => {
-    await act(async () => {
-      fireEvent.click(document.querySelector(`[data-focus="block-${id}"]`) as HTMLElement);
-    });
-  };
-
-  it("go to the neighbour card, say where, and keep the focus and the block's choice", async () => {
-    await openEditor();
-    await chooseFirstCard();
-    await choose('b2');
-    expect(tool('뒤로').getAttribute('aria-describedby')).toBeTruthy();
-    expect(screen.getByText('다음 카드(03:30.000)의 처음으로 갑니다.')).toBeTruthy();
-
-    await act(async () => {
-      fireEvent.click(tool('뒤로'));
-    });
-
-    expect(shown()).toEqual(['s1:x', 's2:b2,b3,b4', 's3:', 's4:x,x']);
-    expect(screen.getByText('03:30.000 카드의 처음으로 옮겼습니다.')).toBeTruthy();
-    expect(document.activeElement).toBe(tool('뒤로'));
-    expect(document.querySelector('[data-focus="block-b2"]')?.getAttribute('aria-pressed')).toBe(
-      'true',
-    );
-
-    // Within the card the words say the place alone.
-    await act(async () => {
-      fireEvent.click(tool('뒤로'));
-    });
-    expect(screen.getByText('2번째로 옮겼습니다.')).toBeTruthy();
-    expect(shown()[1]).toBe('s2:b3,b2,b4');
-  });
-
-  it("are off at the party's ends, and say why over a full card", async () => {
-    const full = structuredClone(EXAMPLE);
-    (full.parties[0].steps[1] as CardStep).blocks = Array.from(
-      { length: TACTIC_LIMITS.BLOCKS_PER_CARD },
-      (_, n) => ({ type: 'custom', id: `f${n}`, label: `${n}` }),
-    );
-    await openEditor(full);
-    await chooseFirstCard();
-    await choose('b1');
-    expect(tool('앞으로').getAttribute('aria-disabled')).toBe('true');
-    expect(tool('앞으로').getAttribute('aria-describedby')).toBeNull();
-
-    await choose('b2');
-    expect(tool('뒤로').getAttribute('aria-disabled')).toBe('true');
-    const why = document.getElementById(tool('뒤로').getAttribute('aria-describedby') as string);
-    expect(why?.textContent).toBe('03:30.000 카드에 블록이 30개라 옮길 수 없습니다.');
-    expect(why?.className).toBe('choice-why');
-    await act(async () => {
-      fireEvent.click(tool('뒤로'));
-    });
-    expect(shown()[0]).toBe('s1:b1,b2');
-  });
-});
-
 // direction.md 29.6: the block tools of the card being edited.
 describe('the block tools', () => {
   const block = (id: string) =>
@@ -635,7 +577,8 @@ describe('the block tools', () => {
     expect(screen.queryByRole('button', { name: '되돌리기' })).toBeNull();
   });
 
-  // T8: the block button has no keys of its own; × and ‹ › do these, and Ctrl+Z takes them back.
+  // T8: the block button has no keys of its own; × deletes and a drag moves (no keyboard move, user
+  // 2026-12-08, design 32.4 Q4), and Ctrl+Z takes them back.
   it('does nothing on Delete, Backspace or Alt+←/→ on the block button', async () => {
     await openEditor();
     await chooseFirstCard();
@@ -652,28 +595,7 @@ describe('the block tools', () => {
     expect(document.activeElement).toBe(block('b1'));
   });
 
-  it('keeps the focus on the pressed ‹, or on the block once ‹ is off', async () => {
-    await openEditor();
-    await chooseFirstCard();
-    await choose('b2');
-    const earlier = () => screen.getByRole('button', { name: '앞으로' });
-    await act(async () => {
-      fireEvent.click(earlier());
-    });
-    // At the party's first place ‹ is off: the focus goes to the block button.
-    expect(shown()[0]).toBe('s1:b2,b1');
-    expect(earlier().getAttribute('aria-disabled')).toBe('true');
-    expect(document.activeElement).toBe(block('b2'));
-
-    const later = () => screen.getByRole('button', { name: '뒤로' });
-    await act(async () => {
-      fireEvent.click(later());
-    });
-    expect(shown()[0]).toBe('s1:b1,b2');
-    expect(document.activeElement).toBe(later());
-  });
-
-  it('shows the tools in the order block, "−", ×, then ‹ › on the chosen block', async () => {
+  it('shows the tools in the order block, "−", ×, with no arrows on the chosen block', async () => {
     await openEditor();
     await chooseFirstCard();
     await choose('b1');
@@ -685,10 +607,8 @@ describe('the block tools', () => {
       'block',
       'EX 시험학생이(수영복) 대상 시험학생일 빼기',
       'EX 시험학생이(수영복) 블록 삭제',
-      '앞으로',
-      '뒤로',
     ]);
-    expect(screen.getByText('끌어서 옮기거나, 고른 블록의 ‹ ›로 옮깁니다.')).toBeTruthy();
+    expect(screen.getByText('끌어서 옮깁니다.')).toBeTruthy();
     expect(screen.queryByRole('group', { name: '선택한 블록 도구' })).toBeNull();
   });
 });
