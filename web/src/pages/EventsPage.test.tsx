@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
@@ -436,6 +436,8 @@ describe('the event page (90.2, 90.3)', () => {
     expect(pictures()[0]?.getAttribute('aria-hidden')).toBe('true');
     // The picture adds no words: the heading and the section's name stay the currency's.
     expect(screen.getByRole('region', { name: '재화 1' })).toBeTruthy();
+    // The Image is made in an effect, which can run after the heading shows: wait for it.
+    await waitFor(() => expect(loaded.map((image) => image.src)).toEqual([pictureUrl]));
     act(() => {
       for (const image of loaded) image.onerror?.();
     });
