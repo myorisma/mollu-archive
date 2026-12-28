@@ -1,9 +1,10 @@
 /*
  * An EX's second "+" (direction.md 56.3): the dashed slot 4px after the first target, no chevron.
- * Its -36px end margin cancels it and the gap, so the plate stays the one-target plate and the slot
- * lies past its end, unseen and not pressable at rest, still in the Tab order. It opens with the
- * first "+" (56.1): hovered, with the focus inside, or chosen, over the gap and the next block on
- * --fog; never while a block is carried.
+ * At rest its -36px end margin cancels it and the gap, so the plate is the one-target plate and the
+ * slot lies unseen past its end, not pressable, still in the Tab order. It opens with the first "+"
+ * (56.1): hovered, with the focus inside, or chosen, the plate grows over the gap and the next block
+ * by the block's own -36px end margin, its × at the new end, and nothing in the line moves. Never
+ * while a block is carried. Forced colors keep the plate's Canvas (tactic-cards.css).
  */
 .target-add.is-second {
   margin-inline-end: -36px;
@@ -13,32 +14,28 @@
 
 .edit-steps:not([data-carrying])
   .block-list
-  > .block.has-tools:is(:focus-within, .is-chosen)
-  .target-add.is-second {
-  opacity: 1;
-  background: var(--fog);
-  pointer-events: auto;
+  > .block.has-tools:is(:focus-within, .is-chosen):has(.target-add.is-second) {
+  z-index: var(--lift, 5);
+  margin-inline-end: -36px;
 }
 
 .edit-steps:not([data-carrying])
   .block-list
-  > .block.has-tools:is(:focus-within, .is-chosen):has(.target-add.is-second) {
-  z-index: var(--lift, 5);
+  > .block.has-tools:is(:focus-within, .is-chosen)
+  .target-add.is-second {
+  margin-inline-end: 0;
+  opacity: 1;
+  pointer-events: auto;
 }
 
 @media (hover: hover) {
-  .edit-steps:not([data-carrying]) .block-list > .block.has-tools:hover .target-add.is-second {
-    opacity: 1;
-    background: var(--fog);
-    pointer-events: auto;
+  .edit-steps:not([data-carrying]) .block-list > .block.has-tools:hover:has(.target-add.is-second) {
+    margin-inline-end: -36px;
   }
-}
 
-@media (forced-colors: active) {
-  .edit-steps:not([data-carrying])
-    .block-list
-    > .block.has-tools:is(:hover, :focus-within, .is-chosen)
-    .target-add.is-second {
-    background: Canvas;
+  .edit-steps:not([data-carrying]) .block-list > .block.has-tools:hover .target-add.is-second {
+    margin-inline-end: 0;
+    opacity: 1;
+    pointer-events: auto;
   }
 }
