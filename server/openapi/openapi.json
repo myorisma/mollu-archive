@@ -7410,6 +7410,9 @@
               "type" : "null"
             } ]
           },
+          "jpDateUnofficial" : {
+            "type" : [ "boolean", "null" ]
+          },
           "kr" : {
             "oneOf" : [ {
               "$ref" : "#/components/schemas/MainStoryDateResponse"

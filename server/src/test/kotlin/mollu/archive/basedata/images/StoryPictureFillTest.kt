@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.dao.DataIntegrityViolationException
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -215,6 +216,25 @@ class StoryPictureFillTest : BaseDataDbTest() {
         assertEquals(1, upload(pictures))
         assertTrue(lines.single().contains("$name.png or $name.jpg is missing"), lines.toString())
         assertEquals(emptyList(), store.list(AssetPrefixes.STORY_MAIN_CHAPTER))
+    }
+
+    /** Main story plan 3: a prologue is chapter 0, in the name and in V61's check (V90). */
+    @Test
+    fun `a prologue's picture is named c0, and the table takes that name only`() {
+        fun stored(name: String) =
+            try {
+                dsl.execute(
+                    "insert into story_pictures (name, kind, created_at, updated_at) values (?, 'main_chapter', now(), now())",
+                    name,
+                )
+                true
+            } catch (_: DataIntegrityViolationException) {
+                false
+            }
+        val names =
+            listOf("jp-p1-prologue-c0", "kr-p2-prologue-c0-first", "kr-p2-vol1-test-c10", "kr-p2-x-c00", "kr-p2-x-c01")
+        assertEquals(listOf(true, true, true, false, false), names.map { StoryPicture.NAME.matches(it) })
+        assertEquals(listOf(true, true, true, false, false), names.map(::stored))
     }
 
     @Test

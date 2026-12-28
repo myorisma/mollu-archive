@@ -55,9 +55,11 @@ import { errorMessage } from '../errorMessages';
 import { eventName, studentName } from '../forecast';
 import { KIND_LABELS, TERRAIN_LABELS } from '../labels';
 import {
+  type ChapterName,
   COUPON_REASON_MESSAGES,
   entryText,
   errorLine,
+  mainStoryLabel,
   periodText,
   REASON_MESSAGES,
   regionText,
@@ -87,8 +89,8 @@ function chapterLabel(entry: {
   chapter?: unknown;
   half?: unknown;
 }): string {
-  const half = entry.half === 'first' ? ' 전반' : entry.half === 'second' ? ' 후반' : '';
-  return `${entry.part}부 ${entry.volume} ${entry.chapter}장${half}`;
+  // The draft is not checked yet; the label only tells its entries apart.
+  return mainStoryLabel(entry as ChapterName);
 }
 
 /**

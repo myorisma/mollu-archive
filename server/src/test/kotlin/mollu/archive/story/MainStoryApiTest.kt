@@ -318,7 +318,58 @@ class MainStoryApiTest {
             jsonPath("$.parts[0].volumes[0].chapters[0].chapter") { value(1) }
             jsonPath("$.parts[0].volumes[0].chapters[0].jp.startsAt") { exists() }
             jsonPath("$.parts[0].volumes[0].chapters[0].events") { isArray() }
+            jsonPath("$.parts[0].volumes[0].chapters[0].jpDateUnofficial") { value(false) }
         }
+    }
+
+    /** Spec 8, main story plan 3 "Unofficial dates": the source address says it; nothing else is stored. */
+    @Test
+    fun `a Japanese date from Namu Wiki is marked as not official`() {
+        entry("kr", "thread=1", 1, "Vol.1 시험 편", 1, "2021-11-09T11:00")
+        entry("jp", "1", 1, "Vol.1 시험 편", 1, "2021-02-04T11:00", url = "https://namu.wiki/w/test")
+        entry("jp", "2", 1, "Vol.1 시험 편", 2, "2021-03-04T11:00")
+        entry("kr", "thread=3", 1, "Vol.1 시험 편", 3, "2021-12-09T11:00")
+
+        val chapters = firstVolume(emptyList()).chapters
+        assertEquals(listOf(true, false, null), chapters.map { it.jpDateUnofficial })
+        assertEquals(kst("2021-02-04T11:00"), chapters[0].jp?.startsAt)
+    }
+
+    @Test
+    fun `an official Japanese date wins over an earlier wiki date of the same chapter`() {
+        entry("jp", "1", 1, "Vol.1 시험 편", 1, "2021-02-04T11:00", url = "https://namu.wiki/w/test")
+        entry("jp", "2", 1, "Vol.1 시험 편", 1, "2021-03-04T11:00")
+
+        val chapter = firstVolume(emptyList()).chapters.single()
+        assertEquals(kst("2021-03-04T11:00"), chapter.jp?.startsAt)
+        assertEquals(false, chapter.jpDateUnofficial)
+    }
+
+    /** Spec 8 v1.410: a prologue is the volume 「프롤로그」 with chapter 0, first in its 부 by the list. */
+    @Test
+    fun `a prologue is chapter 0 and comes first in its part, with its key art`() {
+        entry("kr", "thread=1", 2, "Vol.0 총학생회 편", 1, "2026-01-01T11:00")
+        entry(
+            "kr",
+            "thread=2",
+            2,
+            "프롤로그",
+            0,
+            "2026-02-01T11:00",
+            more = """, "pictureKey": "stories/main-chapter/kr-p2-prologue-c0"""",
+        )
+        chapterPicture("kr-p2-prologue-c0")
+
+        val volumes =
+            stories
+                .main(now)
+                .parts
+                .single()
+                .volumes
+        assertEquals(listOf("프롤로그", "Vol.0 총학생회 편"), volumes.map { it.volume })
+        val prologue = volumes[0].chapters.single()
+        assertEquals(0, prologue.chapter)
+        assertEquals("/images/stories/main-chapter/kr-p2-prologue-c0-0123456789ab.webp", prologue.pictureUrl)
     }
 
     /** The checked lists (plan 2, links plan 3). */
@@ -334,8 +385,34 @@ class MainStoryApiTest {
         assertEquals(links.size, links.distinct().size)
         for (l in links) {
             assertTrue(l.eventId in 1..9999 && l.part > 0 && l.chapter > 0, "$l")
-            assertTrue(MainStoryDetails.isVolume(l.volume), "$l")
+            // A label the volume list does not hold never matches an entry.
+            assertTrue(volumes.any { it.part == l.part && it.volume == l.volume }, "$l")
         }
+    }
+
+    /** The order the user confirmed on 2026-12-28 (spec 8 v1.410), labels letter for letter, no banners yet. */
+    @Test
+    fun `the volume list is the game menu's order`() {
+        assertEquals(
+            listOf(
+                1 to "프롤로그",
+                1 to "Vol.1 대책위원회 편",
+                1 to "Vol.2 태엽감는 꽃의 파반느 편",
+                1 to "Vol.3 에덴조약 편",
+                1 to "Vol.4 카르바노그의 토끼 편",
+                1 to "Vol.5 백화요란 편",
+                1 to "Vol.6 흘러간 시간들의 오라토리오 편",
+                1 to "최종편",
+                1 to "Ex. 데카그라마톤 편",
+                2 to "프롤로그",
+                2 to "Vol.0 총학생회 편",
+                2 to "Vol.1 불꽃과 그림자 편",
+                2 to "Vol.2 오디세이아 편",
+                2 to "Ex. 로어추적 편",
+            ),
+            MainStoryLists.VOLUMES.map { it.part to it.volume },
+        )
+        assertTrue(MainStoryLists.VOLUMES.all { it.bannerSlug == null })
     }
 
     private fun entry(
@@ -347,13 +424,14 @@ class MainStoryApiTest {
         start: String,
         half: String? = null,
         more: String = "",
+        url: String = if (region == "kr") "$NOTICE?$thread" else "$JP_NEWS/$thread",
     ) {
         val halfField = half?.let { """, "half": "$it"""" } ?: ""
         dsl.execute(
             "insert into schedule_entries (source_url, notice_date, region, kind, starts_at, ends_at, " +
                 "after_maintenance, details, created_at) values (?, cast(? as date), ?, 'main_story', " +
                 "cast(? as timestamptz), null, false, cast(? as jsonb), now())",
-            if (region == "kr") "$NOTICE?$thread" else "$JP_NEWS/$thread",
+            url,
             LocalDateTime.parse(start).toLocalDate().toString(),
             region,
             LocalDateTime.parse(start).atOffset(ZoneOffset.ofHours(9)).toString(),
