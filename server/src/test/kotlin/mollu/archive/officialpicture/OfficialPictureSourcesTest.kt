@@ -60,7 +60,7 @@ class OfficialPictureSourcesTest {
     }
 
     @Test
-    fun `an encoded dot, slash or backslash in any case is refused`() {
+    fun `an encoded dot, slash, backslash or percent sign in any case is refused`() {
         val news = "https://webusstatic.yo-star.com/bluearchive_jp_web/mainsite/upload/news"
         assertEquals(PICTURE, check("$news/%2e%2e/%2e%2e/%2e%2e/img/logo.png", jpPage))
         assertEquals(PICTURE, check("$news/%2E%2E/%2E%2E/img/logo.png", jpPage))
@@ -71,6 +71,9 @@ class OfficialPictureSourcesTest {
         // The QA examples under the allowed prefix, as given.
         assertEquals(PICTURE, check("$news/%2e%2e/%2e%2e/x.png", jpPage))
         assertEquals(PICTURE, check("$news/..%2F..%2Fx.png", jpPage))
+        // Encoded twice: a host that decodes twice would see the dots.
+        assertEquals(PICTURE, check("$news/%252e%252e/%252e%252e/x.png", jpPage))
+        assertEquals(PICTURE, check("$news/a%25b.png", jpPage))
     }
 
     @Test
