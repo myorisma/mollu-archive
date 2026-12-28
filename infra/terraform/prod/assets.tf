@@ -47,13 +47,17 @@ locals {
     # Written only by the card picture worker and clean-card-pictures (both mollu-copy); the web unit
     # has no role at all (its IMDS block).
     "user/card-pictures/",
+    # Written by the official picture upload step (upload-official-pictures, mollu-copy) once the fetch
+    # step left a checked picture; a person may still upload here too (coupon-picture, by hand).
+    "coupons/picture/",
+    "events/key-art/",
+    "stories/main-chapter/",
   ]
 
   # Prefixes the server may only read and list (iam.tf): a person uploads these from a local
   # folder, and the server only records what it finds (fill-class-images, fill-ui-sprites,
   # fill-boss-banners, fill-boss-insane, fill-boss-lobby-bg, fill-event-banners, fill-event-enter,
-  # fill-event-main, fill-event-logo, fill-event-key-art, fill-story-main-chapter,
-  # fill-raid-pictures, fill-detail-pictures; coupons/picture/ from coupon-picture; ui/stack-help/,
+  # fill-event-main, fill-event-logo, fill-raid-pictures, fill-detail-pictures; ui/stack-help/,
   # items/currency/ and ui/raid-grade/ by hand, one file at a time after the user's OK; items/reward/
   # (keys items/reward/<kind>/<id>.png), bosses/skill-icon/, enemies/icon/ and recruitment/pickup/ by
   # upload commands after the user's OK on the list; spec 11.1).
@@ -72,20 +76,17 @@ locals {
     "events/enter/",
     "events/main/",
     "events/logo/",
-    "events/key-art/",
     "multi-floor-raids/",
     "enemies/drill/",
     "ui/timeattack-rules/",
     "ui/arena-maps/",
     "stories/main-volume/",
-    "stories/main-chapter/",
     "ui/school/",
     "students/weapon/",
     "students/skill-icon/",
     "items/equipment/",
     "items/gear/",
     "items/gift/",
-    "coupons/picture/",
     "ui/stack-help/",
     "items/currency/",
     "items/reward/",
