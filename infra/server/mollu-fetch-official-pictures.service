@@ -30,7 +30,8 @@ EnvironmentFile=/etc/mollu/mollu.env
 # 256 MB holds the 6-million-pixel limit of the fetch step (OfficialPictureHeapTest): beside an 80 MB
 # ballast for the application's own live heap (67 to 69 MB measured), the worst case measured is
 # 241 MB at most (a file near 16 MB; a 1600x3750 16-bit picture with transparency, 233 MB). A run that
-# still ends out of memory leaves its row fetching, and the next run ends it as interrupted, without fetching it again.
+# still ends out of memory leaves its row fetching, and the next run ends it as interrupted, without
+# fetching it again.
 Environment="JAVA_OPTS=-Xms64m -Xmx256m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
 LogsDirectory=mollu-fetch
 LogsDirectoryMode=0750
