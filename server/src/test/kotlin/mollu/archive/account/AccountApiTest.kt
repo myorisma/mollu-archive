@@ -9,6 +9,9 @@ import mollu.archive.security.SecurityProblems
 import mollu.archive.security.problem
 import mollu.archive.security.withCsrf
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.http.MediaType
 import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user
@@ -214,6 +217,48 @@ class AccountApiTest : AccountDbTest() {
         mockMvc.get("/api/v1/signup") { cookie(reconsent) }.andExpect {
             jsonPath("$.pending.provider") { value("google") }
             jsonPath("$.pending.reason") { value("reconsent") }
+        }
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension::class)
+    fun `a session cookie without a pending login, sign-up open, logs one warning without ids`(output: CapturedOutput) {
+        val warning = "Sign-up open but no pending login"
+        setSignupOpen(true)
+
+        // A pending login found, and a member: no warning.
+        val pending = pendingSessionCookie(PendingReason.SIGNUP, "kept-subject")
+        mockMvc.get("/api/v1/signup") { cookie(pending) }.andExpect { jsonPath("$.pending.reason") { value("signup") } }
+        mockMvc.get("/api/v1/signup") { cookie(memberSessionCookie(insertMember("diag-member"), Role.MEMBER)) }
+        assertTrue(warning !in output.out, output.out)
+
+        val unknown = sessionCookie("no-such-session-id")
+        mockMvc.get("/api/v1/signup") { cookie(unknown) }.andExpect { jsonPath("$.pending") { value(null) } }
+        val partial = pendingSessionCookie(PendingReason.SIGNUP, "lost-subject")
+        dsl
+            .deleteFrom(SPRING_SESSION_ATTRIBUTES)
+            .where(SPRING_SESSION_ATTRIBUTES.ATTRIBUTE_NAME.eq(PendingIdentities.SUBJECT))
+            .execute()
+        mockMvc.get("/api/v1/signup") { cookie(partial) }.andExpect { jsonPath("$.pending") { value(null) } }
+        // Found with nothing missing: the pending login expired.
+        val expired =
+            pendingSessionCookie(PendingReason.SIGNUP, "old-subject", expiresAt = clock.now().minusSeconds(1))
+        mockMvc.get("/api/v1/signup") { cookie(expired) }.andExpect { jsonPath("$.pending") { value(null) } }
+
+        val lines = output.out.lines().filter { warning in it }
+        assertEquals(3, lines.size, output.out)
+        assertTrue(
+            lines[0].endsWith(
+                "sessionFound=false, missing=[mollu.pending.provider, mollu.pending.subject, " +
+                    "mollu.pending.reason, mollu.pending.expiresAt]",
+            ),
+            lines[0],
+        )
+        assertTrue(lines[1].endsWith("sessionFound=true, missing=[mollu.pending.subject]"), lines[1])
+        assertTrue(lines[2].endsWith("sessionFound=true, missing=[]"), lines[2])
+        val secrets = listOf(unknown, partial, expired).flatMap { listOf(it.value, sessionId(it)) }
+        for (secret in secrets + listOf("lost-subject", "old-subject")) {
+            assertTrue(lines.none { secret in it }, "$secret in $lines")
         }
     }
 

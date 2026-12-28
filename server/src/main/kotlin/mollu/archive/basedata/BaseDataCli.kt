@@ -14,6 +14,7 @@ import mollu.archive.basedata.images.RaidPictureFiller
 import mollu.archive.basedata.images.StoryPictureFiller
 import mollu.archive.basedata.images.StudentArtCopier
 import mollu.archive.basedata.images.UiIconCopier
+import mollu.archive.officialpicture.OfficialPictureFetchStep
 import mollu.archive.picture.CardPictureCleanup
 import mollu.archive.picture.CardPictureWorker
 import mollu.archive.recruitment.RecruitmentBannerImport
@@ -145,6 +146,13 @@ enum class BaseDataCommand(
     CLEAN_CARD_PICTURES("clean-card-pictures"),
 
     /**
+     * Fetches the waiting official picture requests the admin saved, checks and converts each into the
+     * picture folder (official picture fetch plan, section 3). Production runs it as its own unit with no
+     * AWS role and no inside address.
+     */
+    FETCH_OFFICIAL_PICTURES("fetch-official-pictures"),
+
+    /**
      * Loads the reviewed recruitment banner file into `recruitment_banners` (recruitment record plan
      * 9 step 5). Sends no request. Run after the import (the pickup students must be there).
      */
@@ -269,6 +277,10 @@ object BaseDataCli {
 
                 BaseDataCommand.CLEAN_CARD_PICTURES -> {
                     it.getBean(CardPictureCleanup::class.java).run().exitCode
+                }
+
+                BaseDataCommand.FETCH_OFFICIAL_PICTURES -> {
+                    it.getBean(OfficialPictureFetchStep::class.java).run().exitCode
                 }
 
                 BaseDataCommand.IMPORT_RECRUITMENT_BANNERS -> {

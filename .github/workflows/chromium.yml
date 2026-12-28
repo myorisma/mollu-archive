@@ -28,7 +28,7 @@ jobs:
         id: shards
         run: |
           shards=(
-            'e2e/(raids|editor-dnd|editor-block-tools|kind-word|editor-pictures|control-height|account-name|admin-card-pictures|editor-ex-tags|formation-card-name|guest-me)\.spec\.ts$'
+            'e2e/(raids|editor-dnd|editor-block-tools|kind-word|editor-pictures|control-height|account-name|admin-card-pictures|editor-ex-tags|formation-card-name|guest-me|main-story)\.spec\.ts$'
             'e2e/(future|student-detail|site-frame|editor-spec|sidebar-place|editor-fill|account-settings|inquiry|recruitment-first-copy|game-icons|login-return|screens|student-icons|tag-colours)\.spec\.ts$'
             'e2e/(my-students-import|event-page|event-videos|widths|read|boss-rewards|student-book|home-tactics-card|boss-banners|editor-autosave|login-popup-look|raid-skills|year-dates)\.spec\.ts$'
             'e2e/(recruitment|list|home-balance|editor-party|rail|admin-schedule|my-info-layout|account|home-campaign|editor-palette|editor-wrap|passkey-add)\.spec\.ts$'
@@ -140,6 +140,13 @@ jobs:
           SERVER_TOMCAT_ACCESSLOG_DIRECTORY: ${{ github.workspace }}/web/jar-log
           SERVER_TOMCAT_ACCESSLOG_PATTERN: "%{yyyy-MM-dd'T'HH:mm:ss.SSS}t %I %r %s %D sess=%{SESSION}c"
         run: npx playwright test --project=chromium --project=chromium-dark '${{ matrix.files }}'
+      # The JAR's WARN and ERROR lines in the job log, readable without the artifact. They hold no
+      # session ids or secrets; the session DEBUG lines stay in the artifact only.
+      - name: Server warnings of a failed run
+        if: failure()
+        working-directory: web
+        # The log rolls at about 10 MB (session DEBUG is on), into gzip files zgrep reads too.
+        run: zgrep -hE '^[0-9T:.+-]+Z? +(WARN|ERROR) ' jar-log/mollu-archive.log* || true
       # Made-up test data only (web/e2e/global-setup.ts), and the JAR's log of this run.
       - name: Keep the traces of failed tests
         if: failure()

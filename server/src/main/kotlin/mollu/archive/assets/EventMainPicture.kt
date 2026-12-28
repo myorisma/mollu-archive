@@ -45,6 +45,9 @@ object EventMainPicture {
     /** Lanczos-3: three lobes on each side. */
     private const val LOBES = 3
 
+    /** The most weights an axis keeps for reuse: 16 MB. */
+    private const val MAX_KEPT_WEIGHTS = 2_000_000
+
     fun webp(png: ByteArray): ByteArray {
         val source = decodeOrThrow(png)
         val scaled =
@@ -133,7 +136,13 @@ object EventMainPicture {
         return out
     }
 
-    /** Lanczos-3 in two passes, rows then columns, on the three colour channels. */
+    /**
+     * Lanczos-3 in two passes, rows then columns, on the three colour channels. The row pass is made one
+     * source row at a time and kept only while the column pass still needs it, so beside the picture and
+     * its result it holds a few rows, not a float copy of the whole source (which ran a 6-million-pixel
+     * picture out of a 256 MB heap). The sums are the same, in the same order, as the full two passes:
+     * the pixels, and so the WebP hashes the pins hold, do not change (EventMainPictureScaleTest).
+     */
     fun scale(
         image: BufferedImage,
         width: Int,
@@ -141,66 +150,106 @@ object EventMainPicture {
     ): BufferedImage {
         val w = image.width
         val h = image.height
-        val argb = image.getRGB(0, 0, w, h, null, 0, w)
-        val channels = FloatArray(w * h * 3)
-        for (i in argb.indices) {
-            channels[i * 3] = (argb[i] shr 16 and 0xFF).toFloat()
-            channels[i * 3 + 1] = (argb[i] shr 8 and 0xFF).toFloat()
-            channels[i * 3 + 2] = (argb[i] and 0xFF).toFloat()
-        }
-        val rows = pass(channels, w, h, width, horizontal = true)
-        val both = pass(rows, width, h, height, horizontal = false)
+        val across = Weights(w, width)
+        val down = Weights(h, height)
+        val source = IntArray(w)
+        // The row pass of the source rows the column pass needs now, by row number.
+        val rows = ArrayDeque<FloatArray>()
+        var firstRow = 0
         val out = BufferedImage(width, height, BufferedImage.TYPE_INT_RGB)
-        val pixels = IntArray(width * height)
-        for (i in pixels.indices) {
-            val r = both[i * 3].roundToInt().coerceIn(0, 255)
-            val g = both[i * 3 + 1].roundToInt().coerceIn(0, 255)
-            val b = both[i * 3 + 2].roundToInt().coerceIn(0, 255)
-            pixels[i] = (r shl 16) or (g shl 8) or b
-        }
-        out.setRGB(0, 0, width, height, pixels, 0, width)
-        return out
-    }
-
-    /** One axis: [w]×[h] in, the axis resampled to [length]. */
-    private fun pass(
-        input: FloatArray,
-        w: Int,
-        h: Int,
-        length: Int,
-        horizontal: Boolean,
-    ): FloatArray {
-        val from = if (horizontal) w else h
-        val across = if (horizontal) h else w
-        val outW = if (horizontal) length else w
-        val out = FloatArray(outW * (if (horizontal) h else length) * 3)
-        val ratio = from.toDouble() / length
-        val stretch = max(ratio, 1.0)
-        val support = LOBES * stretch
-        for (i in 0 until length) {
-            val center = (i + 0.5) * ratio - 0.5
-            val first = max(0, ceil(center - support).toInt())
-            val last = min(from - 1, floor(center + support).toInt())
-            val weights = DoubleArray(last - first + 1) { lanczos((first + it - center) / stretch) }
-            val sum = weights.sum()
-            for (k in weights.indices) weights[k] /= sum
-            for (j in 0 until across) {
+        val line = IntArray(width)
+        for (i in 0 until height) {
+            val first = down.first(i)
+            val weights = down.of(i)
+            while (firstRow < first && rows.isNotEmpty()) {
+                rows.removeFirst()
+                firstRow++
+            }
+            if (rows.isEmpty()) firstRow = first
+            while (firstRow + rows.size < first + weights.size) {
+                image.getRGB(0, firstRow + rows.size, w, 1, source, 0, w)
+                rows.addLast(rowPass(source, across, width))
+            }
+            for (j in 0 until width) {
                 var r = 0.0
                 var g = 0.0
                 var b = 0.0
                 for (k in weights.indices) {
-                    val at = if (horizontal) (j * w + first + k) * 3 else ((first + k) * w + j) * 3
-                    r += input[at] * weights[k]
-                    g += input[at + 1] * weights[k]
-                    b += input[at + 2] * weights[k]
+                    val row = rows[first + k - firstRow]
+                    r += row[j * 3] * weights[k]
+                    g += row[j * 3 + 1] * weights[k]
+                    b += row[j * 3 + 2] * weights[k]
                 }
-                val to = if (horizontal) (j * outW + i) * 3 else (i * outW + j) * 3
-                out[to] = r.toFloat()
-                out[to + 1] = g.toFloat()
-                out[to + 2] = b.toFloat()
+                line[j] = (channel(r) shl 16) or (channel(g) shl 8) or channel(b)
             }
+            out.setRGB(0, i, width, 1, line, 0, width)
         }
         return out
+    }
+
+    /** One value as the full pass stored it (a float), rounded into 0..255. */
+    private fun channel(sum: Double): Int =
+        sum
+            .toFloat()
+            .roundToInt()
+            .coerceIn(0, 255)
+
+    /** One source row resampled across to [length] by [weights], three floats a pixel. */
+    private fun rowPass(
+        argb: IntArray,
+        weights: Weights,
+        length: Int,
+    ): FloatArray {
+        val out = FloatArray(length * 3)
+        for (i in 0 until length) {
+            val first = weights.first(i)
+            val row = weights.of(i)
+            var r = 0.0
+            var g = 0.0
+            var b = 0.0
+            for (k in row.indices) {
+                val pixel = argb[first + k]
+                r += (pixel shr 16 and 0xFF).toFloat() * row[k]
+                g += (pixel shr 8 and 0xFF).toFloat() * row[k]
+                b += (pixel and 0xFF).toFloat() * row[k]
+            }
+            out[i * 3] = r.toFloat()
+            out[i * 3 + 1] = g.toFloat()
+            out[i * 3 + 2] = b.toFloat()
+        }
+        return out
+    }
+
+    /**
+     * The Lanczos weights of one axis, [from] long resampled to [length], as the full pass made them: per
+     * output place its first source place and its weights. Kept when they are small (an ordinary picture);
+     * made again for each use when the axis shrinks so much that keeping them all would fill the memory.
+     */
+    private class Weights(
+        private val from: Int,
+        length: Int,
+    ) {
+        private val ratio = from.toDouble() / length
+        private val stretch = max(ratio, 1.0)
+        private val support = LOBES * stretch
+        private val kept: Array<DoubleArray>? =
+            if (length * (2 * support + 1) <= MAX_KEPT_WEIGHTS) Array(length) { make(it) } else null
+
+        fun first(i: Int): Int = max(0, ceil(center(i) - support).toInt())
+
+        fun of(i: Int): DoubleArray = kept?.get(i) ?: make(i)
+
+        private fun center(i: Int) = (i + 0.5) * ratio - 0.5
+
+        private fun make(i: Int): DoubleArray {
+            val center = center(i)
+            val first = first(i)
+            val last = min(from - 1, floor(center + support).toInt())
+            val weights = DoubleArray(last - first + 1) { lanczos((first + it - center) / stretch) }
+            val sum = weights.sum()
+            for (k in weights.indices) weights[k] /= sum
+            return weights
+        }
     }
 
     private fun lanczos(x: Double): Double =

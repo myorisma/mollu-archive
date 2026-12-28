@@ -9,7 +9,7 @@ import {
   useParams,
 } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
-import { AccountProvider } from './account';
+import { AccountProvider, useAccount, viewerOf } from './account';
 import { IconsProvider } from './components/GameIcons';
 import { AdminRoute, ComingSoonRoute, GoHome } from './components/Guards';
 import { LoginPopupProvider } from './components/LoginPopup';
@@ -32,6 +32,7 @@ import { EventsPage } from './pages/EventsPage';
 import { FuturePage } from './pages/FuturePage';
 import { HomePage } from './pages/HomePage';
 import { InquiryPage } from './pages/InquiryPage';
+import { MainStoryPage } from './pages/MainStoryPage';
 import { MePage } from './pages/MePage';
 import { MyStudentsPage } from './pages/MyStudentsPage';
 import { MyTacticsPage } from './pages/MyTacticsPage';
@@ -53,7 +54,7 @@ import { TacticPopupPage } from './pages/TacticPopupPage';
 import { TermsPage } from './pages/TermsPage';
 import { TreasurePage } from './pages/TreasurePage';
 import { REFERENCES_PATH } from './references';
-import { comingSoonScreens } from './siteNav';
+import { type ComingSoon, comingSoonScreens } from './siteNav';
 import { presetOf, TREASURE_PRESETS } from './treasurePresets';
 
 /**
@@ -104,6 +105,16 @@ function TreasureRoute() {
   const preset = /^\d{1,9}$/.test(eventId) ? presetOf(Number(eventId)) : undefined;
   if (!preset) return <GoHome notice="missing" />;
   return <TreasurePage key={eventId} preset={preset} />;
+}
+
+/**
+ * 메인 스토리 (direction.md 91.1). While its item is 준비 중 with `adminPreview` (siteNav.ts), only
+ * the admin sees the page; anyone else gets the 준비 중 page as before (plan 2026-12-28 6.1).
+ */
+function MainStoryRoute({ held }: { held?: ComingSoon }) {
+  const { account } = useAccount();
+  if (held && viewerOf(account) !== 'admin') return <ComingSoonRoute screen={held} />;
+  return <MainStoryPage />;
 }
 
 /** The editor of a tactic; a new id is a new editor, with nothing of the one before. */
@@ -233,11 +244,22 @@ export const routes: RouteObject[] = [
           </AdminRoute>
         ),
       },
-      ...comingSoonScreens().map((screen) => ({
-        path: screen.item.href.slice(1),
+      {
+        path: 'stories/main',
         caseSensitive: true,
-        element: <ComingSoonRoute screen={screen} />,
-      })),
+        element: (
+          <MainStoryRoute
+            held={comingSoonScreens().find((screen) => screen.item.href === '/stories/main')}
+          />
+        ),
+      },
+      ...comingSoonScreens()
+        .filter((screen) => !screen.item.adminPreview)
+        .map((screen) => ({
+          path: screen.item.href.slice(1),
+          caseSensitive: true,
+          element: <ComingSoonRoute screen={screen} />,
+        })),
       { path: '*', element: <GoHome notice="missing" /> },
     ],
   },
