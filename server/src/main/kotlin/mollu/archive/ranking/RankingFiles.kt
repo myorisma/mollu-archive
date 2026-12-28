@@ -199,7 +199,7 @@ class RankingFiles(
         consume: (Clear) -> Unit,
     ) {
         cappedTable("complete_runs")
-        val students = cappedTable(studentsTable(armor))
+        val students = cappedTable(studentsTable(armor), MAX_STUDENT_ROWS)
         // A runid on two crunids would count its party in two clears.
         val (runs, distinct) =
             query("select count(*), count(distinct runid) from ${table(runsTable(armor))}") {
@@ -229,6 +229,7 @@ class RankingFiles(
                 var members = mutableListOf<Member>()
                 var run: Long? = null
                 var read = 0L
+                var inClear = 0
 
                 fun endParty() {
                     if (members.isNotEmpty()) parties += Party(members)
@@ -251,9 +252,16 @@ class RankingFiles(
                     if (clearId != current) {
                         endClear()
                         current = clearId
+                        inClear = 0
                         rank = rows.int(1, "rank")
                         points = rows.int(2, "point")
                         run = null
+                    }
+                    // One crafted clear could hold the whole table before the cap on sets is reached.
+                    if (++inClear > MAX_CLEAR_MEMBERS) {
+                        throw RaidRefusedException(
+                            "a clear in ${runsTable(armor)} has more than $MAX_CLEAR_MEMBERS students",
+                        )
                     }
                     val runId = rows.long(4, "runid")
                     if (runId != run) {
@@ -276,7 +284,7 @@ class RankingFiles(
 
     /** Every student id with teams for [armor]. */
     fun studentIds(armor: ArmorType?): Set<Int> {
-        cappedTable(studentsTable(armor))
+        cappedTable(studentsTable(armor), MAX_STUDENT_ROWS)
         return query("select distinct sid from f.${studentsTable(armor)}") { it.int(1, "sid") }.toSet()
     }
 
@@ -352,6 +360,12 @@ class RankingFiles(
          * and must fit a 256 MB heap.
          */
         const val MAX_ROWS = 600_000L
+
+        /** The most rows of a students table: read as a stream, never held whole (the largest sample has about 350,000). */
+        const val MAX_STUDENT_ROWS = 3_000_000L
+
+        /** Students in one clear: at most 120 in the sample files (20 parties), five times that here. */
+        const val MAX_CLEAR_MEMBERS = 600
 
         /** The most rows of a difficulty table: one per difficulty, or per combination of three (8^3). */
         const val MAX_STAT_ROWS = 5_000L
