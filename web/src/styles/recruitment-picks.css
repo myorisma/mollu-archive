@@ -1,0 +1,37 @@
+/* 모집 학생 목록's chosen tiles while dragged (94.1, from 2026-12-28). */
+/* Dragging (94.1, the editor's look, 5.8): the tile floats; where it would land is a --fog box of its
+   size with the 4px --ink bar at its left. */
+.rr-pick[data-dnd-dragging] {
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  box-shadow: var(--shadow-float);
+}
+
+:root[data-theme="dark"] .rr-pick[data-dnd-dragging] {
+  outline: 1px solid var(--line-strong);
+  background: var(--mist);
+}
+
+.rr-pick[data-dnd-placeholder] {
+  border-radius: var(--radius-s);
+  outline: none;
+  background: var(--fog);
+}
+
+.rr-pick[data-dnd-placeholder] > :not(template) {
+  visibility: hidden;
+}
+
+.rr-pick[data-dnd-placeholder]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 4px;
+  background: var(--ink);
+}
+
+.rr-tile {
+  cursor: grab;
+}

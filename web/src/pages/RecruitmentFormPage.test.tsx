@@ -181,8 +181,11 @@ describe('모집 학생 목록: the search and the chosen list (94.0, 94.1)', ()
     expect(tiles().map((tile) => tile.querySelector('.visually-hidden')?.textContent)).toEqual([
       '코토네 New, 한 명 빼기',
       '미카 New, 한 명 빼기',
-      '코토네 New, 한 명 빼기',
+      '코토네, 한 명 빼기',
     ]);
+    // New is the front copy's (94.1, 2026-12-28): the later 코토네 has no corner.
+    expect(tiles().length).toBe(3);
+    expect(chosen().querySelectorAll('.rr-new-corner')).toHaveLength(2);
     // No ×n tag and no grid of portraits any more.
     expect(document.querySelector('.rr-count-badge')).toBeNull();
     expect(screen.queryByRole('list', { name: '★3 학생' })).toBeNull();
@@ -197,7 +200,7 @@ describe('모집 학생 목록: the search and the chosen list (94.0, 94.1)', ()
     expect(putOf(server)?.students.map((each) => each.studentId)).toEqual([7, 7]);
   });
 
-  it('marks the pickup’s first copy 초회 under its 픽업 tag; the button says it (spec 11.1, 103)', async () => {
+  it('marks the pickup’s first copy 초회 and every pickup copy Pick Up!; the button says 초회 (spec 11.1, 103, 72.3)', async () => {
     serve();
     await open('/me/recruitment/3');
     type('모집', '10');
@@ -207,13 +210,17 @@ describe('모집 학생 목록: the search and the chosen list (94.0, 94.1)', ()
     expect(tiles().map((tile) => tile.querySelector('.visually-hidden')?.textContent)).toEqual([
       '학생가(수영복) New 초회, 한 명 빼기',
       '코토네 New, 한 명 빼기',
-      '학생가(수영복) New, 한 명 빼기',
+      '학생가(수영복), 한 명 빼기',
     ]);
     const picks = [...chosen().querySelectorAll('.rr-pick')];
     const mark = picks[0].querySelector('.first-mark') as HTMLElement;
-    // After the 픽업 tag, outside the button, and silent: the button carries the word.
-    expect(mark.previousElementSibling?.className).toBe('rr-spick-tag');
+    // Outside the button, and silent: the button carries the word.
     expect(mark.closest('button')).toBeNull();
+    // No 픽업 word: Pick Up! on both pickup copies, silent, its words without the picture.
+    expect(chosen().querySelector('.rr-spick-tag')).toBeNull();
+    const marks = picks.map((pick) => pick.querySelector('.rr-pu'));
+    expect(marks.map((each) => each?.textContent ?? null)).toEqual(['Pick Up!', null, 'Pick Up!']);
+    expect(marks[0]?.getAttribute('aria-hidden')).toBe('true');
     expect(mark.querySelector('.visually-hidden')).toBeNull();
     expect(mark.querySelector('.first-mark-text')?.textContent).toBe('초회!');
     expect(picks[1].querySelector('.first-mark')).toBeNull();

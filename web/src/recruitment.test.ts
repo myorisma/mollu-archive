@@ -14,6 +14,7 @@ import {
   formOf,
   groupCopies,
   manualReasonText,
+  moveCopy,
   movedForm,
   oneFormPerStudent,
   periodGemsText,
@@ -625,6 +626,23 @@ describe('the ★3 picks (direction.md 72.2, 72.3; old-rule plan 6, 6.1, 7.3)', 
     expect(
       storedCount(record({ star3Count: 1 }), formOf(record({ star3Count: 1 }), { value: 0 })),
     ).toBeNull();
+  });
+  // A drag changes the order, not the picks (94.1, 2026-12-28): the stored count stays.
+  it('keeps the stored count through a reorder, the same students with the same copies', () => {
+    const saved = record({
+      star3Count: 4,
+      students: [
+        { studentId: 101, kind: 'pickup', pityTag: null, tagSource: 'auto', isNew: true },
+        { studentId: 102, kind: 'other', pityTag: null, tagSource: 'auto', isNew: false },
+        { studentId: 101, kind: 'pickup', pityTag: null, tagSource: 'auto', isNew: true },
+      ],
+    });
+    const form = formOf(saved, { value: 0 });
+    const moved = moveCopy(form.students, 1, 0);
+    expect(moved.map((each) => each.studentId)).toEqual([102, 101, 101]);
+    expect(storedCount(saved, { ...form, students: moved })).toBe(4);
+    const swapped = [...form.students.slice(0, 2), { ...form.students[1] }];
+    expect(storedCount(saved, { ...form, students: swapped })).toBeNull();
   });
 });
 

@@ -75,22 +75,26 @@ type Spoken = NonNullable<
 >;
 
 /** Settling at the drop and the others making room (direction.md 4.7). */
-const SETTLE = { duration: 160, easing: 'cubic-bezier(.2, .7, .3, 1)' };
+export const SETTLE = { duration: 160, easing: 'cubic-bezier(.2, .7, .3, 1)' };
 
-/** A mouse drags a block past 6px, so a press still chooses it; a finger presses and holds. */
-const BLOCK_SENSORS = [
+/**
+ * A mouse drags past 6px, so a press is still a press; a finger presses and holds. A press that
+ * starts on [tools] (a selector) stays a press.
+ */
+export const pressSensors = (tools: string) => [
   PointerSensor.configure({
     activationConstraints: (event) =>
       event.pointerType === 'touch'
         ? [new PointerActivationConstraints.Delay({ value: 250, tolerance: 5 })]
         : [new PointerActivationConstraints.Distance({ value: 6 })],
-    // The block's own button is where the drag starts; a press on one of its tools (×, "−", "+")
-    // stays a press (direction.md 29.6).
     preventActivation: (event) =>
-      event.target instanceof Element && event.target.closest('.block-tool') !== null,
+      event.target instanceof Element && event.target.closest(tools) !== null,
     activatorElements: (source) => [source.element],
   }),
 ];
+
+/** The block's own button is where the drag starts; its tools (×, "−", "+") stay presses (29.6). */
+const BLOCK_SENSORS = pressSensors('.block-tool');
 
 /**
  * How far a pointer let go may be from the point the place on the screen was read at and still

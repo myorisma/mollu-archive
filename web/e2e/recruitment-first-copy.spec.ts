@@ -176,7 +176,7 @@ async function measure(page: Page, tiles: string) {
           drawn: mark?.querySelector('.first-mark-text') != null,
           picture: (mark?.querySelector('img') as HTMLImageElement | null)?.naturalWidth ?? 0,
           newMark: box(tile.querySelector('.pickup-new'), pic),
-          pickupTag: box(tile.querySelector('.rr-spick-tag'), pic),
+          pickupMark: box(tile.querySelector('.rr-pu'), pic),
         };
       }),
     };
@@ -192,7 +192,7 @@ const overlaps = (a: Box | null, b: Box | null, width: number) =>
   b.y < a.bottom;
 
 for (const scheme of ['light', 'dark'] as const) {
-  test(`초회 sits at the portrait's top right on the card and under the 픽업 tag in the form (103, ${scheme})`, async ({
+  test(`초회 sits at the portrait's top right on the card and in the form (103, ${scheme})`, async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -241,15 +241,17 @@ for (const scheme of ['light', 'dark'] as const) {
       expect.soft(form.sideways, `form sideways at ${width}`).toBeLessThanOrEqual(0);
       const [tile] = form.tiles;
       expect.soft(tile.mark?.right, `form mark right at ${width}`).toBeCloseTo(-8, 0);
-      // Under the 픽업 tag: top 11px, less the tilt's 2.3px.
-      expect.soft(tile.mark?.y, `form mark top at ${width}`).toBeCloseTo(8.7, 0);
-      // It touches neither New nor the 픽업 tag (103 checks).
+      // As on the card (2026-12-28: Pick Up! took the 픽업 tag's place, at the lower left).
+      expect.soft(tile.mark?.y, `form mark top at ${width}`).toBeCloseTo(-9.3, 0);
+      // It touches neither New nor Pick Up! (103 checks), nor the next tile's New.
       expect
-        .soft(
-          overlaps(tile.mark, tile.pickupTag, 72),
-          `form mark clear of the 픽업 tag at ${width}`,
-        )
+        .soft(overlaps(tile.mark, tile.pickupMark, 72), `form mark clear of Pick Up! at ${width}`)
         .toBe(false);
+      const near = await firstMarkClearance(page, '.rr-picks');
+      expect.soft(near.gaps.length, `form mark beside New at ${width}`).toBe(1);
+      for (const gap of near.gaps) {
+        expect.soft(gap, `form mark clear of the next New at ${width}`).toBeGreaterThan(0);
+      }
       expect
         .soft(overlaps(tile.mark, tile.newMark, 72), `form mark clear of New at ${width}`)
         .toBe(false);
