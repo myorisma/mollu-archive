@@ -28,6 +28,11 @@ PGDATA=/var/lib/pgsql/data
 CARD_PICTURE_SPOOL=/var/spool/mollu-card-pictures
 # Also in the ReadWritePaths of the official picture units.
 OFFICIAL_PICTURE_FOLDER=/var/spool/mollu-official-pictures
+# The run markers and the wake file (OfficialPictureMarkers): the web app sets fetch-pending and writes
+# wake after saving a request (mollu-fetch-official-pictures.path watches wake); the two steps set and
+# clear their markers, which their units' ExecCondition checks. Never the picture folder. Also in the
+# ReadWritePaths of mollu.service and the two official picture services.
+PICTURE_REQUEST_DIR=/var/spool/mollu-picture-requests
 
 log() { echo "[install $(date +%H:%M:%S)] $*"; }
 
@@ -118,6 +123,9 @@ getent group mollu-pictures > /dev/null || groupadd --system mollu-pictures
 usermod -aG mollu-pictures mollu-fetch
 usermod -aG mollu-pictures mollu-copy
 install -d -m 2770 -o root -g mollu-pictures "$OFFICIAL_PICTURE_FOLDER" "$OFFICIAL_PICTURE_FOLDER/.tmp"
+# Empty files only (the request is the row). Group mollu: the web app's, and the primary group of both
+# steps' units (Group=mollu), so that each can set and clear a marker another user left.
+install -d -m 2770 -o mollu -g mollu "$PICTURE_REQUEST_DIR"
 
 # --- Settings from Parameter Store -------------------------------------------------------------
 # /mollu/prod/config/<KEY> are plain settings that Terraform writes. /mollu/prod/secret/<KEY> are
@@ -303,6 +311,7 @@ app_env_changed="$(
     # worker invalidates.
     echo "MOLLU_CARDPICTURES_SPOOL=$CARD_PICTURE_SPOOL"
     echo "MOLLU_OFFICIALPICTURES_FOLDER=$OFFICIAL_PICTURE_FOLDER"
+    echo "MOLLU_OFFICIALPICTURES_REQUESTFOLDER=$PICTURE_REQUEST_DIR"
     if [ "$ASSETS_DISTRIBUTION_ID" != none ]; then echo "MOLLU_CARDPICTURES_DISTRIBUTIONID=$ASSETS_DISTRIBUTION_ID"; fi
     printf '%s' "$secret_lines"
   } | write_if_changed /etc/mollu/mollu.env 640 root:mollu
@@ -575,23 +584,24 @@ done
 
 # --- Official pictures: the upload step (official picture fetch plan, section 3) -----------------
 # After the new JAR, as the card picture units, and in /usr/local/lib/systemd/system/ so a masked unit
-# stays masked. A fetch run starts the upload when it ends; the two timers take what a run left.
+# stays masked. A saved request starts the fetch (the path unit), a fetch run starts the upload when it
+# ends, and the two timers take what a run left.
 official_picture_changed=""
 for unit in mollu-upload-official-pictures.service mollu-upload-official-pictures.timer \
-  mollu-fetch-official-pictures.timer; do
+  mollu-fetch-official-pictures.timer mollu-fetch-official-pictures.path; do
   official_picture_changed+="$(write_if_changed "/usr/local/lib/systemd/system/$unit" 644 root:root < "$HERE/$unit")"
 done
 if [ -n "$official_picture_changed" ]; then systemctl daemon-reload; fi
-for unit in mollu-upload-official-pictures.timer mollu-fetch-official-pictures.timer; do
-  # A takedown masks the timer and its service together; either one masked leaves both off (systemd
-  # will not start a timer whose service is masked).
+for unit in mollu-upload-official-pictures.timer mollu-fetch-official-pictures.timer mollu-fetch-official-pictures.path; do
+  # A takedown masks the timer (and the path unit) and its service together; either one masked leaves
+  # them off (systemd will not start a timer or path unit whose service is masked).
   if [ "$(systemctl is-enabled "$unit" 2> /dev/null || true)" = "masked" ] ||
-    [ "$(systemctl is-enabled "${unit%.timer}.service" 2> /dev/null || true)" = "masked" ]; then
+    [ "$(systemctl is-enabled "${unit%.*}.service" 2> /dev/null || true)" = "masked" ]; then
     log "$unit or its service is masked; leaving it so"
     continue
   fi
   systemctl enable --now "$unit"
-  # A changed schedule takes effect from the next start.
+  # A changed schedule or path takes effect from the next start.
   if [ -n "$official_picture_changed" ]; then systemctl restart "$unit"; fi
 done
 

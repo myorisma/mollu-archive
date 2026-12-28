@@ -73,7 +73,7 @@ resource "aws_iam_role_policy" "app" {
       },
       {
         # The official picture upload adds under these (local.asset_put_only_prefixes); no s3:DeleteObject,
-        # so neither its run nor a broken-in copy can remove a stored picture.
+        # so the role cannot delete here; an object it overwrites stays 30 days in the bucket's versions.
         Sid      = "PutOfficialPictures"
         Effect   = "Allow"
         Action   = ["s3:PutObject", "s3:GetObject"]

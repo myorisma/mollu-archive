@@ -41,6 +41,78 @@
   border-radius: var(--radius-m);
 }
 
+/* 공식 그림 받기 (official picture fetch plan, section 3): the request form, the stopped hosts and the
+   newest requests of the kind, each a line with its state tag, a 4rem thumbnail and its key, which
+   breaks anywhere and keeps its copy icon after it. */
+.official-picture-box {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.official-picture-box h3,
+.official-picture-stop {
+  margin: 0;
+}
+
+/* Room at the end for the leaned plates of the fields and the switch (skewX(-10deg), controls.css):
+   at full width their corner would stick out by about 3px and scroll the box sideways at 390. */
+.official-picture-box > .form {
+  padding-inline-end: 4px;
+}
+
+/* The kind switch lines up with the fields under it (24rem, controls.css). */
+.official-picture-box .toggle-segments {
+  max-width: 24rem;
+}
+
+.official-picture-stop {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  color: var(--warn);
+}
+
+.official-picture-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.official-picture-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.official-picture-thumb {
+  width: 4rem;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-m);
+  background: var(--official-picture) center / contain no-repeat;
+}
+
+.official-picture-reason {
+  color: var(--ink-muted);
+}
+
+/* The copy button's -0.375rem margin reaches past its end: room for it inside the box. */
+.official-picture-key {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  min-width: 0;
+  padding-inline-end: 0.375rem;
+}
+
+.official-picture-key code {
+  overflow-wrap: anywhere;
+}
+
 /* 신고 (direction.md 59.2): a section per reported tactic. Each meta part keeps one line; the line
    wraps between them. */
 .report-title {

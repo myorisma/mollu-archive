@@ -2,9 +2,9 @@
 # the timer starts (boot or install), once the web app is up and after the card picture worker's first
 # run at two, and then an hour after each run ends: the requests a run left at minute 7, and the rows
 # of a killed run, which the next run ends as interrupted. A saved request starts the fetch at once
-# (a path unit, with the admin screen PR), so only those wait; an hour, not minutes, so that a JVM of
+# (mollu-fetch-official-pictures.path), so only those wait; an hour, not minutes, so that a JVM of
 # 384 MB does not start for nothing every few minutes on a 2 GB server. Mask it together with its
-# service.
+# service and the path unit.
 [Unit]
 Description=mollu-archive official picture fetch retries
 

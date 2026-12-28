@@ -58,10 +58,14 @@ class OfficialPictureUploadStep(
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
-    /** One run; [store] and [folder] are for tests. */
+    /**
+     * One run. At its end (also after a store failure) it clears [OfficialPictureMarkers.UPLOAD_PENDING]
+     * and sets it again while a row is still fetched. [store], [folder] and [markers] are for tests.
+     */
     fun run(
         store: AssetStore? = null,
         folder: OfficialPictureFolder = OfficialPictureFolder(Path.of(properties.folder)),
+        markers: OfficialPictureMarkers = OfficialPictureMarkers.of(properties),
     ): OfficialPictureUploadResult {
         var uploaded = 0
         var failed = 0
@@ -88,6 +92,17 @@ class OfficialPictureUploadStep(
             } finally {
                 if (store == null) (opened as? AutoCloseable)?.close()
             }
+        markers.clear(OfficialPictureMarkers.UPLOAD_PENDING)
+        val t = OFFICIAL_PICTURE_REQUESTS
+        // A failed look sets it again: without it no timer run would take what is left.
+        val left =
+            try {
+                dsl.fetchExists(t, t.STATE.eq(OfficialPictureState.FETCHED.value))
+            } catch (e: RuntimeException) {
+                markers.set(OfficialPictureMarkers.UPLOAD_PENDING)
+                throw e
+            }
+        if (left) markers.set(OfficialPictureMarkers.UPLOAD_PENDING)
         if (error == null) {
             log.info("Official picture upload finished (uploaded {}, failed {})", uploaded, failed)
         } else {

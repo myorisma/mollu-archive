@@ -1,5 +1,6 @@
 package mollu.archive.officialpicture
 
+import org.slf4j.LoggerFactory
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
@@ -58,11 +59,13 @@ class OfficialPictureFolder(
         maxBytes: Long,
     ): ByteArray? {
         // Any error (missing, unreadable, swapped while read) is null: the request fails alone, and the
-        // queue behind it goes on.
+        // queue behind it goes on. Logged but for a missing file, so that a folder every run fails on
+        // (a lost group, say) shows in the log.
         val attributes =
             try {
                 Files.readAttributes(path, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
-            } catch (_: IOException) {
+            } catch (e: IOException) {
+                unreadable(path, e)
                 return null
             }
         if (!attributes.isRegularFile || attributes.size() > maxBytes) return null
@@ -71,7 +74,8 @@ class OfficialPictureFolder(
             FileChannel.open(path, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS).use { channel ->
                 while (buffer.hasRemaining() && channel.read(buffer) >= 0) Unit
             }
-        } catch (_: IOException) {
+        } catch (e: IOException) {
+            unreadable(path, e)
             return null
         }
         return buffer.array().copyOf(buffer.position()).takeIf { it.size <= maxBytes }
@@ -83,7 +87,12 @@ class OfficialPictureFolder(
         val before = Instant.now().minus(age)
         Files.list(tmp).use { parts ->
             for (part in parts.toList()) {
-                val attributes = Files.readAttributes(part, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+                val attributes =
+                    try {
+                        Files.readAttributes(part, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+                    } catch (_: NoSuchFileException) {
+                        continue // removed while listed
+                    }
                 if (attributes.isRegularFile &&
                     attributes.lastModifiedTime().toInstant() < before
                 ) {
@@ -120,14 +129,31 @@ class OfficialPictureFolder(
         }
     }
 
-    fun remove(id: Long) {
-        Files.deleteIfExists(source(id))
-        Files.deleteIfExists(converted(id))
+    /** Removes the two files of [id]; true when there was one to remove. */
+    fun remove(id: Long): Boolean {
+        val source = Files.deleteIfExists(source(id))
+        val converted = Files.deleteIfExists(converted(id))
+        return source || converted
+    }
+
+    private fun unreadable(
+        path: Path,
+        e: IOException,
+    ) {
+        if (e !is NoSuchFileException) {
+            log.warn(
+                "Official picture file {} cannot be read: {}",
+                path.fileName,
+                e.toString(),
+            )
+        }
     }
 
     override fun toString(): String = "official picture folder $folder"
 
     private companion object {
+        val log = LoggerFactory.getLogger(OfficialPictureFolder::class.java)
+
         val FILE = Regex("""([1-9][0-9]{0,18})\.(source|webp)""")
 
         val GROUP_READABLE =

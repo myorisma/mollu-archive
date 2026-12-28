@@ -7,6 +7,7 @@ import mollu.archive.basedata.images.ImageFormat
 import mollu.archive.jooq.tables.records.OfficialPictureRequestsRecord
 import mollu.archive.jooq.tables.references.OFFICIAL_PICTURE_HOST_STOPS
 import mollu.archive.jooq.tables.references.OFFICIAL_PICTURE_REQUESTS
+import org.jooq.exception.DataAccessException
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -32,6 +33,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 import javax.imageio.ImageIO
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -51,6 +53,9 @@ class OfficialPictureFetchStepTest : AccountDbTest() {
 
     @Autowired
     lateinit var transactions: TransactionTemplate
+
+    @Autowired
+    lateinit var properties: OfficialPicturesProperties
 
     @TempDir
     lateinit var root: Path
@@ -174,6 +179,106 @@ class OfficialPictureFetchStepTest : AccountDbTest() {
         assertEquals(1, result.fetched)
         assertEquals(listOf("fetched", "waiting", "waiting"), ids.map { row(it).state })
         assertEquals(Duration.ofMinutes(7), OfficialPictureFetchStep.RUN_BUDGET)
+    }
+
+    @Test
+    fun `a run clears the fetch marker when nothing waits, and sets the upload marker for what it fetched`(
+        @TempDir requests: Path,
+    ) {
+        serve("/made-up/m.png", picture())
+        request("/made-up/m.png")
+        Files.createFile(requests.resolve(OfficialPictureMarkers.FETCH_PENDING))
+
+        step.run(fetcher, folder, markers = OfficialPictureMarkers(requests))
+
+        assertFalse(Files.exists(requests.resolve(OfficialPictureMarkers.FETCH_PENDING)))
+        assertTrue(Files.exists(requests.resolve(OfficialPictureMarkers.UPLOAD_PENDING)))
+    }
+
+    @Test
+    fun `the fetch marker stays for a request left at the budget or a killed run's row, not a stopped host's`(
+        @TempDir requests: Path,
+    ) {
+        val marker = requests.resolve(OfficialPictureMarkers.FETCH_PENDING)
+        val markers = OfficialPictureMarkers(requests)
+        val stopped = request("/made-up/s.png", host = JP_HOST, page = JP_PAGE)
+        dsl
+            .insertInto(OFFICIAL_PICTURE_HOST_STOPS)
+            .set(OFFICIAL_PICTURE_HOST_STOPS.HOST, JP_HOST)
+            .set(OFFICIAL_PICTURE_HOST_STOPS.STATUS, 429)
+            .set(OFFICIAL_PICTURE_HOST_STOPS.STOPPED_AT, OffsetDateTime.now())
+            .execute()
+        step.run(fetcher, folder, markers = markers)
+        assertEquals("waiting", row(stopped).state)
+        assertFalse(Files.exists(marker), "a stopped host's request waits for a person, not a timer")
+
+        // A run killed a minute ago: its row is ended only once it is 10 minutes old.
+        val killed = request("/made-up/k.png")
+        dsl
+            .update(OFFICIAL_PICTURE_REQUESTS)
+            .set(OFFICIAL_PICTURE_REQUESTS.STATE, "fetching")
+            .set(OFFICIAL_PICTURE_REQUESTS.STARTED_AT, OffsetDateTime.now().minusMinutes(1))
+            .where(OFFICIAL_PICTURE_REQUESTS.ID.eq(killed))
+            .execute()
+        step.run(fetcher, folder, markers = markers)
+        assertEquals("fetching", row(killed).state)
+        assertTrue(Files.exists(marker))
+
+        dsl.deleteFrom(OFFICIAL_PICTURE_REQUESTS).where(OFFICIAL_PICTURE_REQUESTS.ID.eq(killed)).execute()
+        Files.delete(marker)
+        (1..2).forEach { n -> request("/made-up/b$n.png").also { serve("/made-up/b$n.png", picture()) } }
+        var now = Instant.parse("2026-12-28T00:00:00Z")
+        val ticking =
+            object : Clock() {
+                override fun getZone() = ZoneOffset.UTC
+
+                override fun withZone(zone: java.time.ZoneId?) = this
+
+                override fun instant(): Instant = now.also { now = now.plus(Duration.ofMinutes(5)) }
+            }
+        step.run(fetcher, folder, ticking, markers = markers)
+        assertTrue(Files.exists(marker), "the request left at the budget")
+    }
+
+    @Test
+    fun `a run killed after a fetched request still leaves the upload marker`(
+        @TempDir requests: Path,
+    ) {
+        serve("/made-up/u1.png", picture())
+        request("/made-up/u1.png")
+        request("/made-up/u2.png")
+        // The second connection kills the run, as running out of memory would.
+        val opened = AtomicInteger()
+        val killing =
+            OfficialPictureFetcher(
+                resolve = { listOf(InetAddress.getByName("8.8.8.8")) },
+                open = { raw, _, _, _ ->
+                    if (opened.incrementAndGet() == 2) throw Error("killed")
+                    raw.apply { connect(InetSocketAddress(InetAddress.getLoopbackAddress(), server.address.port)) }
+                },
+            )
+
+        assertFailsWith<Error> { step.run(killing, folder, markers = OfficialPictureMarkers(requests)) }
+
+        assertTrue(Files.exists(requests.resolve(OfficialPictureMarkers.UPLOAD_PENDING)))
+    }
+
+    @Test
+    fun `a failed look at the end sets the fetch marker again`(
+        @TempDir requests: Path,
+    ) {
+        Files.createFile(requests.resolve(OfficialPictureMarkers.FETCH_PENDING))
+        val failing = OfficialPictureFetchStep(failingExists(dsl), transactions, properties)
+
+        assertFailsWith<DataAccessException> {
+            failing.run(
+                fetcher,
+                folder,
+                markers = OfficialPictureMarkers(requests),
+            )
+        }
+
+        assertTrue(Files.exists(requests.resolve(OfficialPictureMarkers.FETCH_PENDING)))
     }
 
     @Test
