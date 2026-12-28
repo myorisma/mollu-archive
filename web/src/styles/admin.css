@@ -41,6 +41,64 @@
   border-radius: var(--radius-m);
 }
 
+/* 공식 그림 받기 (official picture fetch plan, section 3): the request form, the stopped hosts and the
+   newest requests of the kind, each a line with its state tag, a 4rem thumbnail and its key, which
+   breaks anywhere and keeps its copy icon after it. */
+.official-picture-box {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.official-picture-box h3,
+.official-picture-stop {
+  margin: 0;
+}
+
+.official-picture-stop {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  color: var(--warn);
+}
+
+.official-picture-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.official-picture-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.official-picture-thumb {
+  width: 4rem;
+  height: auto;
+  border-radius: var(--radius-m);
+}
+
+.official-picture-reason {
+  color: var(--ink-muted);
+}
+
+.official-picture-key {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  min-width: 0;
+}
+
+.official-picture-key code {
+  overflow-wrap: anywhere;
+}
+
 /* 신고 (direction.md 59.2): a section per reported tactic. Each meta part keeps one line; the line
    wraps between them. */
 .report-title {

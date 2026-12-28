@@ -13,6 +13,7 @@ import type {
   Baselines,
   CouponNotice,
   ForecastItem,
+  OfficialPictureRequest,
   ScheduleList,
   ScheduleNotice,
   SchedulePreview,
@@ -29,7 +30,7 @@ import {
   setCsrfCookie,
 } from '../testing/fakeServer';
 import { item, sampleForecast } from '../testing/forecastFixtures';
-import { anchorOptions, withAnchor, withTerrain } from './AdminSchedulePage';
+import { anchorOptions, withAnchor, withCouponPicture, withTerrain } from './AdminSchedulePage';
 
 // The page's live region repeats the visible lines: queries look at the visible ones.
 configure({ defaultIgnore: 'script, style, .visually-hidden[aria-live]' });
@@ -98,6 +99,7 @@ function serve(routes: Record<string, Answer> = {}, list: () => ScheduleList = (
     'GET /api/v1/admin/schedule/baselines': () => Response.json(BASELINES),
     'GET /api/v1/admin/schedule/notices': () => Response.json([]),
     'GET /api/v1/admin/coupons': () => Response.json({ notices: [] }),
+    'GET /api/v1/admin/official-pictures': () => Response.json({ requests: [], hostStops: [] }),
     'GET /api/v1/admin/schedule/main-story-pictures': () =>
       Response.json([
         {
@@ -1369,5 +1371,136 @@ describe('AdminSchedulePage 쿠폰', () => {
       '쿠폰 2 · endsAt: 이 종류는 종료 시각이 있어야 합니다.',
     ]);
     expect(screen.queryByRole('table', { name: /쿠폰 미리보기/ })).toBeNull();
+  });
+});
+
+describe('공식 그림 받기', () => {
+  const PICTURE = 'https://dszw1qtcnsa5e.cloudfront.net/made-up/a.png';
+  const PAGE = 'https://forum.nexon.com/bluearchive/board_view?board=1039&thread=1';
+  const KEY = 'coupons/picture/0123456789ab.webp';
+  const request = (over: Partial<OfficialPictureRequest> = {}): OfficialPictureRequest => ({
+    id: 1,
+    kind: 'coupon',
+    target: null,
+    pictureUrl: PICTURE,
+    pageUrl: PAGE,
+    state: 'waiting',
+    reason: null,
+    storageKey: null,
+    imageUrl: null,
+    createdAt: '2026-01-01T00:00:00Z',
+    ...over,
+  });
+  const couponBox = () =>
+    screen.getByRole('heading', { level: 2, name: '쿠폰' }).closest('section') as HTMLElement;
+  const scheduleBox = () => screen.getByRole('region', { name: '일정 공식 그림' });
+
+  it('sets the picture on each coupon without one, keeps the text when nothing changes', () => {
+    const draft = JSON.stringify({
+      sourceUrl: PAGE,
+      coupons: [{ code: 'A' }, { code: 'B', pictureKey: 'k' }],
+    });
+    expect(JSON.parse(withCouponPicture(draft, KEY, PAGE) ?? '')).toEqual({
+      sourceUrl: PAGE,
+      coupons: [
+        { code: 'A', pictureKey: KEY, pictureSourceUrl: PAGE },
+        { code: 'B', pictureKey: 'k' },
+      ],
+    });
+    const full = JSON.stringify({ coupons: [{ code: 'B', pictureKey: 'k' }] });
+    expect(withCouponPicture(full, KEY, PAGE)).toBe(full);
+    expect(withCouponPicture('not json', KEY, PAGE)).toBe('not json');
+    // A repeated field the rewrite would drop.
+    expect(withCouponPicture('{"coupons":[{"code":"A","code":"B"}]}', KEY, PAGE)).toBeNull();
+  });
+
+  it('sends a coupon request and puts the done key into the coupon draft', async () => {
+    let list: OfficialPictureRequest[] = [];
+    const server = serve({
+      'GET /api/v1/admin/official-pictures': () => Response.json({ requests: list, hostStops: [] }),
+      'POST /api/v1/admin/official-pictures': () => {
+        list = [request({ state: 'done', storageKey: KEY, imageUrl: '/images/a.webp' })];
+        return Response.json(request(), { status: 201 });
+      },
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '확정 일정' });
+    const box = couponBox();
+    fireEvent.change(within(box).getByRole('textbox', { name: '쿠폰 초안(JSON)' }), {
+      target: { value: JSON.stringify({ sourceUrl: PAGE, coupons: [{ code: 'A' }] }) },
+    });
+    fireEvent.change(within(box).getByRole('textbox', { name: '그림 주소' }), {
+      target: { value: PICTURE },
+    });
+    fireEvent.change(within(box).getByRole('textbox', { name: '그림이 있는 공식 페이지 주소' }), {
+      target: { value: PAGE },
+    });
+    fireEvent.click(within(box).getByRole('button', { name: '그림 받기' }));
+
+    await waitFor(() =>
+      expect(
+        JSON.parse(
+          (within(box).getByRole('textbox', { name: '쿠폰 초안(JSON)' }) as HTMLTextAreaElement)
+            .value,
+        ),
+      ).toEqual({
+        sourceUrl: PAGE,
+        coupons: [{ code: 'A', pictureKey: KEY, pictureSourceUrl: PAGE }],
+      }),
+    );
+    expect(server.sent.find((r) => r.method === 'POST')?.body).toEqual({
+      kind: 'coupon',
+      pictureUrl: PICTURE,
+      pageUrl: PAGE,
+    });
+    expect(within(box).getByText(KEY)).toBeTruthy();
+    expect(within(box).getByText('완료')).toBeTruthy();
+  });
+
+  it('says a refusal and a failed request in our words, and clears a stopped host', async () => {
+    let stops = [{ host: 'pbs.twimg.com', status: 429, stoppedAt: '2026-01-01T00:00:00Z' }];
+    const server = serve({
+      'GET /api/v1/admin/official-pictures': () =>
+        Response.json({
+          requests: [
+            request({ id: 2, kind: 'key_art', target: '801', state: 'failed', reason: 'redirect' }),
+          ],
+          hostStops: stops,
+        }),
+      'POST /api/v1/admin/official-pictures': () =>
+        new Response(
+          JSON.stringify({
+            title: 'Bad Request',
+            status: 400,
+            detail: 'x',
+            code: 'officialPictureRejected',
+            errors: [{ reason: 'pageNotOfficial', path: '/pageUrl' }],
+          }),
+          { status: 400, headers: { 'Content-Type': 'application/problem+json' } },
+        ),
+      'DELETE /api/v1/admin/official-pictures/host-stops?*': () => {
+        stops = [];
+        return new Response(null, { status: 204 });
+      },
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '확정 일정' });
+    const box = scheduleBox();
+    expect(
+      await within(box).findByText('다른 주소로 넘기는 응답이라 받지 않았습니다.'),
+    ).toBeTruthy();
+    fireEvent.change(within(box).getByRole('textbox', { name: '이벤트 번호' }), {
+      target: { value: '801' },
+    });
+    fireEvent.click(within(box).getByRole('button', { name: '그림 받기' }));
+    expect((await within(box).findByRole('alert')).textContent).toBe(
+      '공식 공지·게시글·영상 주소가 아닙니다.',
+    );
+
+    fireEvent.click(within(box).getAllByRole('button', { name: '다시 받기 허용' })[0]);
+    await waitFor(() => expect(within(box).queryByText(/pbs.twimg.com/)).toBeNull());
+    expect(server.requests()).toContain(
+      'DELETE /api/v1/admin/official-pictures/host-stops?host=pbs.twimg.com',
+    );
   });
 });

@@ -23,11 +23,13 @@ import javax.imageio.stream.MemoryCacheImageInputStream
 
 /**
  * `mollu.official-pictures` (plan section 3). [folder]: the picture folder between the two steps
- * (production: `/var/spool/mollu-official-pictures`, from mollu.env).
+ * (production: `/var/spool/mollu-official-pictures`, from mollu.env). [wakeFile]: the file the web app
+ * writes after saving a request, which the fetch unit's path unit watches; none in development.
  */
 @ConfigurationProperties("mollu.official-pictures")
 data class OfficialPicturesProperties(
     val folder: String = "storage/official-pictures",
+    val wakeFile: String? = null,
 )
 
 @Configuration(proxyBeanMethods = false)

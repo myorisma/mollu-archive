@@ -142,6 +142,11 @@ export type CouponReward = components['schemas']['CouponReward'];
 export type CouponNotice = components['schemas']['CouponNotice'];
 export type CouponSaved = components['schemas']['CouponSaveResponse'];
 export type CouponList = components['schemas']['CouponListResponse'];
+// 공식 그림 받기 (official picture fetch plan, section 3).
+export type OfficialPictureRequestBody = components['schemas']['OfficialPictureRequestBody'];
+export type OfficialPictureRequest = components['schemas']['OfficialPictureRequestView'];
+export type OfficialPictureKind = 'coupon' | 'key_art' | 'main_chapter';
+export type OfficialPictureList = components['schemas']['OfficialPictureListResponse'];
 export type ScheduleError = components['schemas']['ScheduleError'];
 export type ScheduleReason = ScheduleError['reason'];
 export type Baselines = components['schemas']['BaselinesResponse'];
@@ -216,6 +221,7 @@ export type ErrorCode =
   // 쿠폰's mark: no coupon open now has that code.
   | 'couponNotFound'
   | 'couponRejected'
+  | 'officialPictureRejected'
   // 403 from a write of a member whose writing is suspended (spec 11.3).
   | 'writeSuspended';
 
@@ -972,6 +978,30 @@ export function fetchSchedule(signal?: AbortSignal): Promise<ScheduleList> {
  */
 export async function deleteScheduleNotice(sourceUrl: string): Promise<void> {
   await send('DELETE', `${SCHEDULE}?${new URLSearchParams({ sourceUrl })}`);
+}
+
+const OFFICIAL_PICTURES = '/api/v1/admin/official-pictures';
+
+/**
+ * Asks the server to fetch an official picture (official picture fetch plan, section 3): saved as
+ * waiting; the fetch runs outside the web app.
+ *
+ * @throws ApiError 400 `officialPictureRejected` with its one error.
+ */
+export function requestOfficialPicture(
+  body: OfficialPictureRequestBody,
+): Promise<OfficialPictureRequest> {
+  return sendJson<OfficialPictureRequest>('POST', OFFICIAL_PICTURES, body);
+}
+
+/** The newest official picture requests and the stopped hosts. */
+export function fetchOfficialPictures(signal?: AbortSignal): Promise<OfficialPictureList> {
+  return getJson<OfficialPictureList>(OFFICIAL_PICTURES, signal);
+}
+
+/** Lets a host stopped after a 403 or 429 be fetched again. */
+export async function clearOfficialPictureHostStop(host: string): Promise<void> {
+  await send('DELETE', `${OFFICIAL_PICTURES}/host-stops?${new URLSearchParams({ host })}`);
 }
 
 const ADMIN_COUPONS = '/api/v1/admin/coupons';

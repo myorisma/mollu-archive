@@ -1,0 +1,12 @@
+# Managed by infra/server/install.sh. Starts mollu-fetch-official-pictures.service when the web app
+# saves an official picture request or clears a stopped host: it writes the wake file
+# (MOLLU_OFFICIALPICTURES_WAKEFILE). The fetch takes every waiting request before it ends, so a wake
+# while it runs is taken by that run or starts the next.
+[Unit]
+Description=mollu-archive official picture requests
+
+[Path]
+PathChanged=/var/spool/mollu-picture-requests/wake
+
+[Install]
+WantedBy=paths.target

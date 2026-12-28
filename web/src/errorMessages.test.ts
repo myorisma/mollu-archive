@@ -47,6 +47,7 @@ const CODES: Record<ErrorCode, true> = {
   updateNoticeNotFound: true,
   couponNotFound: true,
   couponRejected: true,
+  officialPictureRejected: true,
   writeSuspended: true,
 };
 const codes = Object.keys(CODES) as ErrorCode[];

@@ -28,6 +28,9 @@ PGDATA=/var/lib/pgsql/data
 CARD_PICTURE_SPOOL=/var/spool/mollu-card-pictures
 # Also in the ReadWritePaths of the official picture units.
 OFFICIAL_PICTURE_FOLDER=/var/spool/mollu-official-pictures
+# The web app writes the wake file here after saving a request; mollu-fetch-official-pictures.path
+# watches it. Also in the ReadWritePaths of mollu.service.
+PICTURE_REQUEST_WAKE_DIR=/var/spool/mollu-picture-requests
 
 log() { echo "[install $(date +%H:%M:%S)] $*"; }
 
@@ -118,6 +121,8 @@ getent group mollu-pictures > /dev/null || groupadd --system mollu-pictures
 usermod -aG mollu-pictures mollu-fetch
 usermod -aG mollu-pictures mollu-copy
 install -d -m 2770 -o root -g mollu-pictures "$OFFICIAL_PICTURE_FOLDER" "$OFFICIAL_PICTURE_FOLDER/.tmp"
+# Only the web app writes the wake file; it carries no data (the request is the row).
+install -d -m 750 -o mollu -g mollu "$PICTURE_REQUEST_WAKE_DIR"
 
 # --- Settings from Parameter Store -------------------------------------------------------------
 # /mollu/prod/config/<KEY> are plain settings that Terraform writes. /mollu/prod/secret/<KEY> are
@@ -303,6 +308,7 @@ app_env_changed="$(
     # worker invalidates.
     echo "MOLLU_CARDPICTURES_SPOOL=$CARD_PICTURE_SPOOL"
     echo "MOLLU_OFFICIALPICTURES_FOLDER=$OFFICIAL_PICTURE_FOLDER"
+    echo "MOLLU_OFFICIALPICTURES_WAKEFILE=$PICTURE_REQUEST_WAKE_DIR/wake"
     if [ "$ASSETS_DISTRIBUTION_ID" != none ]; then echo "MOLLU_CARDPICTURES_DISTRIBUTIONID=$ASSETS_DISTRIBUTION_ID"; fi
     printf '%s' "$secret_lines"
   } | write_if_changed /etc/mollu/mollu.env 640 root:mollu
@@ -577,16 +583,18 @@ done
 # After the new JAR, as the card picture units, and in /usr/local/lib/systemd/system/ so a masked unit
 # stays masked. The path unit starts the upload when the fetch step leaves a file.
 official_picture_changed=""
-for unit in mollu-upload-official-pictures.service mollu-upload-official-pictures.path; do
+for unit in mollu-upload-official-pictures.service mollu-upload-official-pictures.path mollu-fetch-official-pictures.path; do
   official_picture_changed+="$(write_if_changed "/usr/local/lib/systemd/system/$unit" 644 root:root < "$HERE/$unit")"
 done
 if [ -n "$official_picture_changed" ]; then systemctl daemon-reload; fi
-if [ "$(systemctl is-enabled mollu-upload-official-pictures.path 2> /dev/null || true)" = "masked" ]; then
-  log "mollu-upload-official-pictures.path is masked; leaving it so"
-else
-  systemctl enable --now mollu-upload-official-pictures.path
-  if [ -n "$official_picture_changed" ]; then systemctl restart mollu-upload-official-pictures.path; fi
-fi
+for unit in mollu-fetch-official-pictures.path mollu-upload-official-pictures.path; do
+  if [ "$(systemctl is-enabled "$unit" 2> /dev/null || true)" = "masked" ]; then
+    log "$unit is masked; leaving it so"
+    continue
+  fi
+  systemctl enable --now "$unit"
+  if [ -n "$official_picture_changed" ]; then systemctl restart "$unit"; fi
+done
 
 # A first copy right away rather than at the timer's next run. Not waited for: a failure prints an
 # ERROR line to the mirror's log, and the timer tries again.

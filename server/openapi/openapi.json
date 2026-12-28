@@ -359,6 +359,89 @@
         "tags" : [ "admin-inquiry-controller" ]
       }
     },
+    "/api/v1/admin/official-pictures" : {
+      "get" : {
+        "operationId" : "listOfficialPictures",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OfficialPictureListResponse"
+                }
+              }
+            },
+            "description" : "The newest 20 requests and the stopped hosts."
+          }
+        },
+        "tags" : [ "admin-official-picture-controller" ]
+      },
+      "post" : {
+        "operationId" : "requestOfficialPicture",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OfficialPictureRequestBody"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OfficialPictureRequestView"
+                }
+              }
+            },
+            "description" : "Saved as waiting; the fetch step is woken. Nothing is fetched here."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OfficialPictureProblem"
+                }
+              }
+            },
+            "description" : "`code`: `officialPictureRejected`, with `reason`."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `forbidden` (not the admin) or `csrf`."
+          }
+        },
+        "tags" : [ "admin-official-picture-controller" ]
+      }
+    },
+    "/api/v1/admin/official-pictures/host-stops" : {
+      "delete" : {
+        "operationId" : "clearOfficialPictureHostStop",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "host",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "The host may be fetched again; its waiting requests go on."
+          }
+        },
+        "tags" : [ "admin-official-picture-controller" ]
+      }
+    },
     "/api/v1/admin/recruitment/banners" : {
       "get" : {
         "operationId" : "list_1",
@@ -7924,6 +8007,134 @@
           }
         },
         "required" : [ "type" ]
+      },
+      "OfficialPictureError" : {
+        "type" : "object",
+        "properties" : {
+          "path" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "path", "reason" ]
+      },
+      "OfficialPictureHostStopView" : {
+        "type" : "object",
+        "properties" : {
+          "host" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stoppedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "host", "status", "stoppedAt" ]
+      },
+      "OfficialPictureListResponse" : {
+        "type" : "object",
+        "properties" : {
+          "hostStops" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OfficialPictureHostStopView"
+            }
+          },
+          "requests" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OfficialPictureRequestView"
+            }
+          }
+        },
+        "required" : [ "hostStops", "requests" ]
+      },
+      "OfficialPictureProblem" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "detail" : {
+            "type" : "string"
+          },
+          "errors" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OfficialPictureError"
+            }
+          },
+          "status" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "detail", "errors", "status", "title" ]
+      },
+      "OfficialPictureRequestBody" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string"
+          },
+          "pageUrl" : {
+            "type" : "string"
+          },
+          "pictureUrl" : {
+            "type" : "string"
+          },
+          "target" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "kind", "pageUrl", "pictureUrl" ]
+      },
+      "OfficialPictureRequestView" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "imageUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "pageUrl" : {
+            "type" : "string"
+          },
+          "pictureUrl" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : [ "string", "null" ]
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "storageKey" : {
+            "type" : [ "string", "null" ]
+          },
+          "target" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "createdAt", "id", "kind", "pageUrl", "pictureUrl", "state" ]
       },
       "OtherEntry" : {
         "type" : "object",

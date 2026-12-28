@@ -5,7 +5,8 @@
 # holds no AWS rights: its own user, and no process of it reaches the instance metadata or a private
 # range (below). The upload step (mollu-copy, the role) never opens an outside address.
 #
-# Installed to /usr/local/lib/systemd/system/ like the copy units, so that it can be masked.
+# Started by mollu-fetch-official-pictures.path when the web app saves a request. Installed to
+# /usr/local/lib/systemd/system/ like the copy units, so that it can be masked.
 #
 # Exit codes: 0 done, 2 a request failed (its row says why; no retry), 1 the run failed (the picture
 # folder cannot be written).
