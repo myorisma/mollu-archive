@@ -84,8 +84,8 @@ const BLOCK_SENSORS = [
       event.pointerType === 'touch'
         ? [new PointerActivationConstraints.Delay({ value: 250, tolerance: 5 })]
         : [new PointerActivationConstraints.Distance({ value: 6 })],
-    // The block's own button is where the drag starts; a press on one of its tools (×, "−", "+",
-    // ‹ ›) stays a press (direction.md 29.6).
+    // The block's own button is where the drag starts; a press on one of its tools (×, "−", "+")
+    // stays a press (direction.md 29.6).
     preventActivation: (event) =>
       event.target instanceof Element && event.target.closest('.block-tool') !== null,
     activatorElements: (source) => [source.element],
@@ -333,7 +333,8 @@ export function useStepDrag(party: number, stepId: string, index: number) {
 /**
  * A block of the chosen card, dragged by its own button. The handle given to the library is an
  * element no one meets: the library writes its ARIA onto the handle, and the block's button has
- * its own ("눌림" for the chosen block). The way without dragging is "앞으로" and "뒤로".
+ * its own ("눌림" for the chosen block). Dragging is the only way to move a block (user,
+ * 2026-12-08 and 2026-12-28).
  */
 export function DraggableBlock({
   block,

@@ -710,21 +710,6 @@ test('Esc leaves a card and a block where they were', async ({ page, context }) 
   expect(drafts).toEqual([UNCHANGED]);
 });
 
-test('"앞으로" and "뒤로" carry a block across cards', async ({ page, context }) => {
-  await open(page, context);
-  await chooseFirstCard(page);
-  await blockButton(page, 'c').click();
-  const later = page.getByRole('button', { name: '뒤로', exact: true });
-  await expect(later).toHaveAccessibleDescription('다음 카드(즉시)의 처음으로 갑니다.');
-
-  await later.click();
-
-  await expectShown(page, ['s1:a,b', 's2:c,d', 's3:', 's4:']);
-  await expect(announced(page, '즉시 카드의 처음으로 옮겼습니다.')).toHaveCount(1);
-  await expect(later).toBeFocused();
-  await expect(blockButton(page, 'c')).toHaveAttribute('aria-pressed', 'true');
-});
-
 // Test 11: a finger held on a handle or a block. Touch is made through the browser's own
 // protocol, which only Chromium has.
 test('a finger held on a handle or a block drags it', async ({ browser, browserName }) => {
@@ -767,14 +752,28 @@ test('a finger held on a handle or a block drags it', async ({ browser, browserN
   await expectShown(page, ['s2:d', 's1:a,b,c', 's3:', 's4:']);
 
   await chooseFirstCard(page);
+  // Within its card: past the card's last block (the only way to move a block by touch, as ‹ › are
+  // gone; direction.md 29.6).
+  const c = await blockButton(page, 'c').boundingBox();
+  if (!c) throw new Error('not drawn');
+  await holdAndMove(blockButton(page, 'b'), page.locator('.drag-copy'), {
+    x: c.x + c.width + 10,
+    y: c.y + c.height / 2,
+  });
+  await expect(page.locator('#card-s1 .block-slot')).toHaveCount(1);
+  await touch('touchEnd');
+  await dropped(page);
+  await expectShown(page, ['s2:d', 's1:a,c,b', 's3:', 's4:']);
+
+  // To another card.
   const empty = await center(card(page, 's4'));
   await holdAndMove(blockButton(page, 'a'), page.locator('.drag-copy'), empty);
   await expect(page.locator('#card-s4 .block-slot')).toHaveCount(1);
   await touch('touchEnd');
-  await expectShown(page, ['s2:d', 's1:b,c', 's3:', 's4:a']);
+  await expectShown(page, ['s2:d', 's1:c,b', 's3:', 's4:a']);
 
   await draftKept(page);
-  expect(drafts.at(-1)).toEqual(['s2:d', 's1:b,c', 's3:', 's4:a']);
+  expect(drafts.at(-1)).toEqual(['s2:d', 's1:c,b', 's3:', 's4:a']);
 
   // A finger held on a palette chip and let go where it was still adds its block, as a tap does.
   const chip = palette(page).getByRole('group', { name: '기본 스킬' }).getByRole('button').first();

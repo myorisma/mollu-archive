@@ -36,7 +36,7 @@ import { IgTextArea } from '../IgField';
 import { BlockList } from '../tactic/BlockList';
 import { StepList } from '../tactic/StepList';
 import { type CardDrag, cardItem, TacticCard, TimingButton } from '../tactic/TacticCard';
-import { BLOCK_TOOLS_HINT, blockWords, FullMoveNotes, useBlockTools } from './BlockTools';
+import { BLOCK_TOOLS_HINT, blockWords, useBlockTools } from './BlockTools';
 import { CopyWarning } from './CopyWarning';
 import { errorsAt, FieldErrors, focusPressed, useEditor } from './EditorContext';
 import { ClosingDivider, StartHpDivider } from './FixedDivider';
@@ -327,7 +327,6 @@ export function StepsEditor({
       if (out.left) setDeleted({ stepId: step.id, left: out.left, text });
       focusLater(next ? stepFocus(next.id) : ADD_CARD);
     },
-    open: (stepId) => onChoose(stepId),
     chooseBlock: (blockId) => onChooseBlock(blockId),
   };
   const actions = useRef(latest);
@@ -335,7 +334,6 @@ export function StepsEditor({
   const [act] = useState<StepActions>(() => ({
     toggle: (stepId) => actions.current.toggle(stepId),
     remove: (stepId) => actions.current.remove(stepId),
-    open: (stepId) => actions.current.open(stepId),
     chooseBlock: (blockId) => actions.current.chooseBlock(blockId),
   }));
 
@@ -595,7 +593,6 @@ const NO_ERRORS: string[] = [];
 type StepActions = {
   toggle: (stepId: string) => void;
   remove: (stepId: string) => void;
-  open: (stepId: string) => void;
   chooseBlock: (blockId: string | null) => void;
 };
 
@@ -704,7 +701,6 @@ const StepItem = memo(function StepItem({
       onChoose={choose}
       chosenBlock={chosenBlock}
       onChooseBlock={act.chooseBlock}
-      onOpenCard={act.open}
       onRemove={() => act.remove(step.id)}
       errors={errors}
       copyWarning={copyWarning}
@@ -816,7 +812,6 @@ function ChosenCard({
   onChoose,
   chosenBlock,
   onChooseBlock,
-  onOpenCard,
   onRemove,
   errors,
   copyWarning,
@@ -831,7 +826,6 @@ function ChosenCard({
   onChoose: () => void;
   chosenBlock: string | null;
   onChooseBlock: (blockId: string | null) => void;
-  onOpenCard: (stepId: string) => void;
   onRemove: () => void;
   errors: string[];
   copyWarning: boolean;
@@ -841,7 +835,7 @@ function ChosenCard({
   away: boolean;
   settled: string | null;
 }) {
-  const { content, edit, names, announce, focusLater, locked, errors: all } = useEditor();
+  const { edit, names, announce, focusLater, locked, errors: all } = useEditor();
   const memoId = useId();
   // The timing's own errors are said at its field, the card's others above the blocks.
   const timingErrors = errorsAt(
@@ -855,16 +849,13 @@ function ChosenCard({
   const [tool, setTool] = useState<Tool>(null);
   // The button that opened the tool's window, named because WebKit does not focus a clicked one.
   const toolOpener = useRef<HTMLElement | null>(null);
-  const steps = content.document.parties[party]?.steps ?? NO_STEPS;
   const at = step.blocks.findIndex((block) => block.id === chosenBlock);
   const block = at < 0 ? undefined : step.blocks[at];
   const blockTools = useBlockTools({
     party,
     step,
-    steps,
     chosenBlock,
     onChooseBlock,
-    onCrossed: onOpenCard,
     onAddTarget: (blockId, opener) => {
       toolOpener.current = opener;
       setTool({ kind: 'target', blockId });
@@ -949,9 +940,6 @@ function ChosenCard({
           onChange={(timing) => edit((now) => setTiming(now, party, step.id, timing))}
         />
         {step.blocks.length > 0 && <p className="card-hint">{BLOCK_TOOLS_HINT}</p>}
-        {block && !locked && (
-          <FullMoveNotes steps={steps} stepId={step.id} block={block} index={at} />
-        )}
         {/* A written-in block's words are changed here; the block's own tools are on it
             (direction.md 29.6). No "변형 이름" (5.8, 2026-11-30). */}
         {block?.type === 'custom' && (
