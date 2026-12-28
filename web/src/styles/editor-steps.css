@@ -7,8 +7,6 @@
 /* The container of the card side layout (37.2): the list's width, not the screen's. */
 .edit-steps {
   container: steps / inline-size;
-  /* The open plates' z-index (editor-cards.css) stays inside: the sticky header and bar are above. */
-  isolation: isolate;
   padding-inline-start: 2.25rem;
 }
 

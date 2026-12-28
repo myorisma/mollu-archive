@@ -79,6 +79,11 @@
   z-index: 3;
 }
 
+/* The open plates' z-index stays inside the steps: the sticky header and bar are above. */
+.edit-steps {
+  isolation: isolate;
+}
+
 /* Open plates stack (56.1, --lift): the one with the focus above one only chosen, and a hovered or
    pressed block above both. */
 .block.has-tools:focus-within:not([data-drag-source]) {
