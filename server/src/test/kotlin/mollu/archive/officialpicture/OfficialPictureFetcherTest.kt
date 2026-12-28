@@ -178,7 +178,7 @@ class OfficialPictureFetcherTest {
     }
 
     @Test
-    fun `a negative length or chunk size is a bad answer`() {
+    fun `a negative length, or a chunk size that is negative or not hex, is a bad answer`() {
         respond("HTTP/1.1 200 OK\nContent-Type: image/png\nContent-Length: -1\n\n", ByteArray(3))
         assertEquals(OfficialPictureReason.BAD_ANSWER, failed(fetcher().fetch(uri)).reason)
 
@@ -188,6 +188,12 @@ class OfficialPictureFetcherTest {
         respond(
             "HTTP/1.1 200 OK\nContent-Type: image/png\nTransfer-Encoding: chunked\n\n",
             "-3\r\nabc\r\n0\r\n\r\n".toByteArray(),
+        )
+        assertEquals(OfficialPictureReason.BAD_ANSWER, failed(fetcher().fetch(uri)).reason)
+
+        respond(
+            "HTTP/1.1 200 OK\nContent-Type: image/png\nTransfer-Encoding: chunked\n\n",
+            "zz\r\nabc\r\n0\r\n\r\n".toByteArray(),
         )
         assertEquals(OfficialPictureReason.BAD_ANSWER, failed(fetcher().fetch(uri)).reason)
     }

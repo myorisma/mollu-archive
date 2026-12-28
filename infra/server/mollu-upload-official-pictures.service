@@ -4,7 +4,8 @@
 # events/key-art/ or stories/main-chapter/, and marks the request done with the key. It holds the
 # instance role and so never opens an outside address: it reads only the folder and the rows.
 #
-# Started by mollu-upload-official-pictures.path when the fetch step leaves a file. Installed to
+# Started when a fetch run ends (OnSuccess and OnFailure of mollu-fetch-official-pictures.service),
+# and by mollu-upload-official-pictures.timer for a start that was missed. Installed to
 # /usr/local/lib/systemd/system/ like the copy units, so that a takedown can mask it.
 #
 # Exit codes: 0 done, 2 a request failed (its row says why: taken down, a file changed, the store

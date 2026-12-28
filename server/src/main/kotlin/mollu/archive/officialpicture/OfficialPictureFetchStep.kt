@@ -114,7 +114,7 @@ class OfficialPictureFetchStep(
             } catch (e: IOException) {
                 transactions.executeWithoutResult { fail(id, OfficialPictureReason.FOLDER_FAILED) }
                 // The first file may be in: nothing will read it.
-                runCatching { folder.remove(id) }
+                removeFiles(folder, id)
                 failed++
                 error = "the picture folder cannot be written: ${e.javaClass.simpleName}"
                 break
@@ -134,7 +134,7 @@ class OfficialPictureFetchStep(
                 }
             if (recorded != 1) {
                 // Another run ended the row meanwhile (a run by hand, past the stale limit): its end stays.
-                runCatching { folder.remove(id) }
+                removeFiles(folder, id)
                 log.warn("Official picture request {} was ended by another run while it was fetched", id)
                 continue
             }
@@ -167,8 +167,13 @@ class OfficialPictureFetchStep(
                 .and(t.STARTED_AT.lt(OffsetDateTime.now().minus(STALE)))
                 .returningResult(t.ID)
                 .fetch(t.ID)
-        for (id in ids) runCatching { folder.remove(id!!) }
-        runCatching { folder.removeParts(STALE) }
+        for (id in ids) removeFiles(folder, id!!)
+        try {
+            folder.removeParts(STALE)
+        } catch (e: IOException) {
+            log.warn("Official picture fetch: the old parts cannot be removed: {}", e.toString())
+        }
+        removeLeftovers(folder)
         if (ids.isNotEmpty()) {
             log.warn(
                 "Official picture fetch: {} request(s) of an earlier run ended halfway",
@@ -176,6 +181,50 @@ class OfficialPictureFetchStep(
             )
         }
         return ids.size
+    }
+
+    /**
+     * Removes the files older than [STALE] whose row is ended (failed or done) or gone: what a removal
+     * that failed, or a run (of either step) that died between its row and its files, left. The row
+     * is always ended first, so a file of a row still waiting, fetching or fetched is never touched.
+     */
+    private fun removeLeftovers(folder: OfficialPictureFolder) {
+        val ids =
+            try {
+                folder.ids(STALE)
+            } catch (e: IOException) {
+                log.warn("Official picture fetch: the picture folder cannot be listed: {}", e.toString())
+                return
+            }
+        if (ids.isEmpty()) return
+        val t = OFFICIAL_PICTURE_REQUESTS
+        val open =
+            dsl
+                .select(t.ID)
+                .from(t)
+                .where(t.ID.`in`(ids))
+                .and(t.STATE.notIn(OfficialPictureState.FAILED.value, OfficialPictureState.DONE.value))
+                .fetchSet(t.ID)
+        val left = ids - open.filterNotNull().toSet()
+        for (id in left) removeFiles(folder, id)
+        if (left.isNotEmpty()) {
+            log.warn(
+                "Official picture fetch: removed the files left of {} ended request(s)",
+                left.size,
+            )
+        }
+    }
+
+    /** Removes the files of [id]; a failure is logged, and the next run's [removeLeftovers] tries again. */
+    private fun removeFiles(
+        folder: OfficialPictureFolder,
+        id: Long,
+    ) {
+        try {
+            folder.remove(id)
+        } catch (e: IOException) {
+            log.warn("Official picture request {}: its files cannot be removed: {}", id, e.toString())
+        }
     }
 
     /**
@@ -272,7 +321,7 @@ class OfficialPictureFetchStep(
 
         /**
          * The most pixels a source may state, read from its header before the decode (plan section 4): what
-         * the conversion fits in the unit's 320 MB heap, measured (OfficialPictureHeapTest). The hand commands
+         * the conversion fits in the unit's 384 MB heap, measured (OfficialPictureHeapTest). The hand commands
          * keep [EventMainPicture.MAX_SOURCE_PIXELS].
          */
         const val MAX_PIXELS = 6_000_000L
@@ -280,8 +329,12 @@ class OfficialPictureFetchStep(
         /** A fetching row older than this was left by a run that ended halfway: its unit cuts a run at 10 minutes. */
         val STALE: Duration = Duration.ofMinutes(10)
 
-        /** A run takes no new request after this: one more takes at most a minute and its conversion. */
-        val RUN_BUDGET: Duration = Duration.ofMinutes(8)
+        /**
+         * A run takes no new request after this. It counts from [run], the unit's 10 minutes from the
+         * process start: the start-up, one more request (a minute at most) and its conversion must fit in
+         * the rest.
+         */
+        val RUN_BUDGET: Duration = Duration.ofMinutes(7)
 
         /** Why [bytes] of [contentType] are refused before the decode, or null. */
         fun checkFile(

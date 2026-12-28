@@ -17,6 +17,7 @@ import org.jooq.impl.DSL
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
+import java.io.IOException
 import java.nio.file.Path
 
 /** What one upload run did; [exitCode] 0 all uploaded, 2 some failed, 1 the run failed. */
@@ -73,7 +74,12 @@ class OfficialPictureUploadStep(
                             takeOne(folder) { opened ?: AssetStores.open(assets).also { opened = it } }
                         } ?: break
                     // Only once the row's end is committed: a rolled-back row keeps its files for the next run.
-                    folder.remove(id)
+                    try {
+                        folder.remove(id)
+                    } catch (e: IOException) {
+                        // The fetch step removes the files of an ended row at its next run.
+                        log.warn("Official picture request {}: its files cannot be removed: {}", id, e.toString())
+                    }
                     if (ok) uploaded++ else failed++
                 }
                 null

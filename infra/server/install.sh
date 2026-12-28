@@ -575,18 +575,22 @@ done
 
 # --- Official pictures: the upload step (official picture fetch plan, section 3) -----------------
 # After the new JAR, as the card picture units, and in /usr/local/lib/systemd/system/ so a masked unit
-# stays masked. The path unit starts the upload when the fetch step leaves a file.
+# stays masked. A fetch run starts the upload when it ends; the two timers take what a run left.
 official_picture_changed=""
-for unit in mollu-upload-official-pictures.service mollu-upload-official-pictures.path; do
+for unit in mollu-upload-official-pictures.service mollu-upload-official-pictures.timer \
+  mollu-fetch-official-pictures.timer; do
   official_picture_changed+="$(write_if_changed "/usr/local/lib/systemd/system/$unit" 644 root:root < "$HERE/$unit")"
 done
 if [ -n "$official_picture_changed" ]; then systemctl daemon-reload; fi
-if [ "$(systemctl is-enabled mollu-upload-official-pictures.path 2> /dev/null || true)" = "masked" ]; then
-  log "mollu-upload-official-pictures.path is masked; leaving it so"
-else
-  systemctl enable --now mollu-upload-official-pictures.path
-  if [ -n "$official_picture_changed" ]; then systemctl restart mollu-upload-official-pictures.path; fi
-fi
+for unit in mollu-upload-official-pictures.timer mollu-fetch-official-pictures.timer; do
+  if [ "$(systemctl is-enabled "$unit" 2> /dev/null || true)" = "masked" ]; then
+    log "$unit is masked; leaving it so"
+    continue
+  fi
+  systemctl enable --now "$unit"
+  # A changed schedule takes effect from the next start.
+  if [ -n "$official_picture_changed" ]; then systemctl restart "$unit"; fi
+done
 
 # A first copy right away rather than at the timer's next run. Not waited for: a failure prints an
 # ERROR line to the mirror's log, and the timer tries again.
