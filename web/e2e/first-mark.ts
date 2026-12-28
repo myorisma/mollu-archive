@@ -8,7 +8,7 @@ import type { Page } from '@playwright/test';
  */
 export async function firstMarkClearance(page: Page, list: string) {
   return page.evaluate((selector) => {
-    const items = [...document.querySelectorAll(`${selector} > .portrait`)];
+    const items = [...document.querySelectorAll(`${selector} > :is(.portrait, .rr-pick)`)];
     const gaps: number[] = [];
     for (const item of items) {
       const mark = item.querySelector(':scope > .first-mark');

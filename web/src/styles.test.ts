@@ -298,7 +298,6 @@ describe('the type', () => {
       '.rr-stats .rr-stat-basis: var(--size-2xs)',
       '.rr-stat-star dd::before: var(--size-2xs)',
       '.rr-new-slot: var(--size-2xs)',
-      '.rr-spick-tag: var(--size-2xs)',
       // The marks of the 스택 bubble's drawn gauge (94.2), inside a picture named as a whole.
       '.rr-stack-picture-lens, .rr-stack-picture-slot: var(--size-2xs)',
       '.rr-stack-picture-mark: var(--size-2xs)',

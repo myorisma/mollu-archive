@@ -642,6 +642,18 @@ export function removeCopy(students: readonly FormStudent[], studentId: number):
   return at < 0 ? [...students] : students.filter((_, index) => index !== at);
 }
 
+/** The copy at [from] moved to [to]: a drag (94.1). Its hand-set 반천장 tag and New go with it. */
+export function moveCopy(
+  students: readonly FormStudent[],
+  from: number,
+  to: number,
+): FormStudent[] {
+  const next = [...students];
+  const [copy] = next.splice(from, 1);
+  next.splice(to, 0, copy);
+  return next;
+}
+
 export function setNew(
   students: readonly FormStudent[],
   studentId: number,
@@ -674,9 +686,11 @@ export function storedCount(
 ): number | null {
   if (!record || record.studentsUnnamed || form.studentsUnnamed) return null;
   if (record.star3Count === record.students.length) return null;
+  // The same students with the same copies, in any order: a drag keeps it (94.1, 2026-12-28).
+  const sorted = (ids: number[]) => ids.sort((a, b) => a - b).join(',');
   const same =
-    form.students.length === record.students.length &&
-    form.students.every((each, index) => each.studentId === record.students[index].studentId);
+    sorted(form.students.map((each) => each.studentId)) ===
+    sorted(record.students.map((each) => each.studentId));
   return same ? record.star3Count : null;
 }
 
