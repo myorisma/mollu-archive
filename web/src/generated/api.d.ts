@@ -2561,6 +2561,7 @@ export interface components {
             startsAt: string;
         };
         Party: {
+            clearTime?: string | null;
             members: components["schemas"]["Member"][];
             name?: string | null;
             startHp?: components["schemas"]["StartHp"] | null;

@@ -8337,6 +8337,9 @@
       "Party" : {
         "type" : "object",
         "properties" : {
+          "clearTime" : {
+            "type" : [ "string", "null" ]
+          },
           "members" : {
             "type" : "array",
             "items" : {
