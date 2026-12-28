@@ -1508,7 +1508,7 @@ describe('공식 그림 받기', () => {
 
     fireEvent.click(within(box).getAllByRole('button', { name: '다시 받기 허용' })[0]);
     await waitFor(() => expect(within(box).queryByText(/pbs.twimg.com/)).toBeNull());
-    expect(within(box).getAllByRole('button', { name: '다시 받기 허용' })).toHaveLength(0);
+    expect(within(box).queryAllByRole('button', { name: '다시 받기 허용' })).toHaveLength(0);
     expect(server.requests()).toContain(
       'DELETE /api/v1/admin/official-pictures/host-stops?host=pbs.twimg.com',
     );

@@ -175,6 +175,8 @@ class OfficialPictureFetchStep(
             folder.removeParts(STALE)
         } catch (e: IOException) {
             log.warn("Official picture fetch: the old parts cannot be removed: {}", e.toString())
+        } catch (e: UncheckedIOException) {
+            log.warn("Official picture fetch: the old parts cannot be removed: {}", e.toString())
         }
         removeLeftovers(folder)
         if (ids.isNotEmpty()) {
@@ -222,14 +224,13 @@ class OfficialPictureFetchStep(
         }
     }
 
-    /** Removes the files of [id], true when it did; a failure is logged, and [removeLeftovers] tries again. */
+    /** Removes the files of [id], true when there was a file and it went; a failure is logged, and [removeLeftovers] tries again. */
     private fun removeFiles(
         folder: OfficialPictureFolder,
         id: Long,
     ): Boolean =
         try {
             folder.remove(id)
-            true
         } catch (e: IOException) {
             log.warn("Official picture request {}: its files cannot be removed: {}", id, e.toString())
             false

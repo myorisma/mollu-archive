@@ -321,7 +321,7 @@ class OfficialPictureUploadStepTest : AccountDbTest() {
     }
 
     @Test
-    fun `a file that is a folder or cannot be read fails its request alone`() {
+    fun `a folder in place of the WebP fails its request alone`() {
         val folderInPlace = fetched(source = png(23))
         Files.delete(folder.converted(folderInPlace))
         Files.createDirectories(folder.converted(folderInPlace))

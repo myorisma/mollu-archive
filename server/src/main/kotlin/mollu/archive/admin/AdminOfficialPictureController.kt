@@ -5,7 +5,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse
 import mollu.archive.account.AccountError
 import mollu.archive.account.AccountException
 import mollu.archive.assets.AssetsProperties
-import mollu.archive.assets.StoryPicture
 import mollu.archive.jooq.tables.references.GAME_EVENTS
 import mollu.archive.jooq.tables.references.OFFICIAL_PICTURE_HOST_STOPS
 import mollu.archive.jooq.tables.references.OFFICIAL_PICTURE_REQUESTS
@@ -237,32 +236,16 @@ class AdminOfficialPictureController(
     private fun targetOf(
         kind: OfficialPictureKind,
         target: String?,
-    ): String? =
-        when (kind) {
-            OfficialPictureKind.COUPON -> {
-                if (!target.isNullOrEmpty()) throw OfficialPictureRejected("invalidTarget", "/target")
-                null
-            }
-
-            OfficialPictureKind.KEY_ART -> {
-                val id =
-                    target?.takeIf { EVENT_ID.matches(it) }?.toInt()
-                        ?: throw OfficialPictureRejected("invalidTarget", "/target")
-                if (!dsl.fetchExists(
-                        GAME_EVENTS,
-                        GAME_EVENTS.EVENT_ID.eq(id),
-                    )
-                ) {
-                    throw OfficialPictureRejected("unknownEvent", "/target")
-                }
-                id.toString()
-            }
-
-            OfficialPictureKind.MAIN_CHAPTER -> {
-                target?.takeIf { it.length <= StoryPicture.MAX_NAME && StoryPicture.NAME.matches(it) }
-                    ?: throw OfficialPictureRejected("invalidTarget", "/target")
-            }
+    ): String? {
+        val stored = target?.takeIf { it.isNotEmpty() }
+        if (!kind.takes(stored)) throw OfficialPictureRejected("invalidTarget", "/target")
+        if (kind == OfficialPictureKind.KEY_ART &&
+            !dsl.fetchExists(GAME_EVENTS, GAME_EVENTS.EVENT_ID.eq(stored!!.toInt()))
+        ) {
+            throw OfficialPictureRejected("unknownEvent", "/target")
         }
+        return stored
+    }
 
     /**
      * Touches the wake file the fetch unit's path unit watches (`mollu.official-pictures.wake-file`);
@@ -299,6 +282,5 @@ class AdminOfficialPictureController(
     private companion object {
         const val PROBLEM_JSON = MediaType.APPLICATION_PROBLEM_JSON_VALUE
         const val LIST_SIZE = 20
-        val EVENT_ID = Regex("^[1-9][0-9]{0,3}$")
     }
 }

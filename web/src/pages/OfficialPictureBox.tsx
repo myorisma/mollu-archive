@@ -60,7 +60,6 @@ export const OFFICIAL_PICTURE_REASONS: Record<string, string> = {
   unreadable: '그림을 읽지 못했습니다.',
   tooLargeConverted: 'WebP로 바꿔도 1MB를 넘습니다.',
   fileChanged: '받은 파일이 바뀌어 올리지 않았습니다.',
-  storeFailed: '저장소에 올리지 못했습니다.',
 };
 
 const POLL_MS = 3000;

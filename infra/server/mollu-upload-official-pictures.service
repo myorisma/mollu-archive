@@ -14,9 +14,7 @@
 # fetched with its files, and the next run uploads it).
 [Unit]
 Description=mollu-archive official picture upload
-# After a fetch that is running: the upload then takes everything that run left, and the two JVMs
-# never run side by side.
-After=network-online.target postgresql.service mollu-fetch-official-pictures.service
+After=network-online.target postgresql.service
 Wants=network-online.target postgresql.service
 
 [Service]
@@ -33,8 +31,12 @@ Environment="JAVA_OPTS=-Xms64m -Xmx256m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOut
 LogsDirectory=mollu-copy
 LogsDirectoryMode=0750
 Environment=LOGGING_FILE_NAME=/var/log/mollu-copy/upload-official-pictures.log
-ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/mollu/current.jar upload-official-pictures
-TimeoutStartSec=5min
+# The fetch and the upload never run side by side (their two JVMs beside the web app): both hold this
+# lock in the picture folder (not a request file name, so the steps never touch it) for their whole
+# run. The JVM starts only once it is held. The upload waits for a running fetch however long it
+# takes (a fetch ends within its own ten minutes), so its limit is that plus its own five.
+ExecStart=/usr/bin/flock /var/spool/mollu-official-pictures/.run.lock /usr/bin/java $JAVA_OPTS -jar /opt/mollu/current.jar upload-official-pictures
+TimeoutStartSec=15min
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict

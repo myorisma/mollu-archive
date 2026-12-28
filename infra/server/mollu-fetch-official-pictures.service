@@ -52,9 +52,14 @@ Environment="JAVA_OPTS=-Xms64m -Xmx384m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOut
 LogsDirectory=mollu-fetch
 LogsDirectoryMode=0750
 Environment=LOGGING_FILE_NAME=/var/log/mollu-fetch/fetch-official-pictures.log
-ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/mollu/current.jar fetch-official-pictures
-# A request is bounded at 60 seconds; a run takes one or a few.
-TimeoutStartSec=10min
+# Never beside the upload: both hold this lock for their whole run (the upload unit says more). A fetch
+# waits at most two minutes for an upload (normally well under one), then fails without starting the
+# JVM: its requests stay waiting for the next wake or the timer, and OnFailure starts an upload that
+# finds nothing to do.
+ExecStart=/usr/bin/flock --wait 120 /var/spool/mollu-official-pictures/.run.lock /usr/bin/java $JAVA_OPTS -jar /opt/mollu/current.jar fetch-official-pictures
+# A request is bounded at 60 seconds; a run takes one or a few, within its own seven minutes. Two
+# more for the lock.
+TimeoutStartSec=12min
 # The first to go when memory runs out: the web app and PostgreSQL stay.
 OOMScoreAdjust=500
 NoNewPrivileges=yes
