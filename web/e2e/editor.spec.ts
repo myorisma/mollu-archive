@@ -287,7 +287,7 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
 
   // Deleted from the end of the read screen (direction.md 29.7): gone from the list and from its
   // address.
-  await page.getByRole('button', { name: '이 택틱 삭제' }).click();
+  await page.getByRole('button', { name: '택틱 삭제' }).click();
   await page
     .getByRole('dialog', { name: '택틱을 삭제할까요?' })
     .getByRole('button', { name: '삭제', exact: true })
@@ -1046,8 +1046,8 @@ const leaveByScript = (page: Page, how: 'reload' | 'back') => () =>
 
 // Test 15: leaving with edits not saved. Which guard holds which way out (plan 4.7): a history
 // move inside one page load is the router's (`useBlocker`, the site's own window); a link of the
-// sidebar, the header or the footer, a reload, and back to another page load are the browser's
-// (`beforeunload`).
+// sidebar or the header (the editor has no footer), a reload, and back to another page load are
+// the browser's (`beforeunload`).
 test('the 보스 정보 screen saves the tactic under the typed name', async ({ page }) => {
   await signUp(page, MEMBER_SUBJECT, '작성자');
   await startWriting(page);
@@ -1147,11 +1147,18 @@ test('leaving with edits not saved asks first', async ({ page }) => {
     expect(browserAsked, `the browser asked nothing for ${what}`).toEqual([]);
   }
 
-  // A reload, the logo and a footer link load a new page: the browser asks, the site not.
+  // A reload, the logo and the rail's mark load a new page: the browser asks, the site not. (The
+  // editor has no footer, direction.md 5.8.)
   const ways: [string, () => Promise<unknown>][] = [
     ['a reload', leaveByScript(page, 'reload')],
     ['the logo', () => page.getByRole('link', { name: '몰루 아카이브' }).click()],
-    ['a footer link', () => page.getByRole('link', { name: '서비스 이용 약관' }).click()],
+    [
+      "the rail's mark",
+      async () => {
+        await page.getByRole('button', { name: '사이드 메뉴 접기' }).click();
+        await page.getByRole('link', { name: '몰루 아카이브' }).click();
+      },
+    ],
   ];
   for (const [what, leave] of ways) {
     const question = await browserQuestion(page, leave);
@@ -1160,6 +1167,8 @@ test('leaving with edits not saved asks first', async ({ page }) => {
     await stillHere();
     await expect(appQuestion, `no site window for ${what}`).toHaveCount(0);
   }
+  // The sidebar open again, for its links below.
+  await page.getByRole('button', { name: '사이드 메뉴 펼치기' }).click();
 
   // Leaving by the site's window goes; the edit is in the draft, and the saved tactic keeps the name
   // it was made with, after its boss.

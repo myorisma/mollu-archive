@@ -1,4 +1,5 @@
 import type { ArmorType, Content, Difficulty, Terrain, Visibility } from '../api';
+import type { ListEntry } from '../components/BackLink';
 import { ARMOR_TYPE_LABELS, CONTENT_LABELS, DIFFICULTY_LABELS, TERRAIN_LABELS } from '../labels';
 import { VISIBILITIES, visibilityName } from './visibility';
 
@@ -36,6 +37,19 @@ export const MINE_SCREEN: ListScreen = {
   liked: false,
   visibility: true,
 };
+
+/**
+ * The entry state of a read screen opened from the tactic list's cards: its "‹ 택틱 목록" opens
+ * the list with the same conditions at the same scroll place (direction.md 5.10c).
+ */
+export function fromList({ key, search }: ListEntry): { fromList: ListEntry } {
+  return { fromList: { key, search } };
+}
+
+/** The tactic list entry in the entry's [state], or null when it was not opened from there. */
+export function listEntry(state: unknown): ListEntry | null {
+  return (state as { fromList?: ListEntry } | null)?.fromList ?? null;
+}
 
 /** A student of `include` or `assist`, with the grade that the tactic must meet, or none. */
 export type StudentPick = { id: number; grade: number | null };

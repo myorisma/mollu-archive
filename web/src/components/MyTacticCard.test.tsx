@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MyTacticItem } from '../api';
 import { myTacticItem } from '../testing/myTacticFixtures';
@@ -17,6 +18,7 @@ function draw(changes: Partial<MyTacticItem> = {}) {
     <ul>
       <MyTacticCard item={myTacticItem(changes)} />
     </ul>,
+    { wrapper: MemoryRouter },
   );
   return screen.getByRole('listitem');
 }

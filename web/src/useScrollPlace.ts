@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigationType } from 'react-router';
 
 /** The window's scroll place per history entry (the router's location key), for this page load. */
@@ -37,3 +37,28 @@ export function useScrollPlace(ready: boolean): void {
     return () => window.removeEventListener('scroll', keep);
   }, [ready, location.key]);
 }
+
+/** Other state of each entry the page wants back with its scroll place: its folds. */
+const kept = new Map<string, unknown>();
+
+/**
+ * A state of the page kept per history entry, as [useScrollPlace] keeps the scroll place: back to
+ * an entry (Back, or a link that names it in `scrollOf`) starts from the value it had there, so a
+ * fold open above the list is open again before the scroll place is put back. Each [name] is its
+ * own value.
+ */
+export function useEntryState<T>(name: string, initial: T): [T, (value: T) => void] {
+  const location = useLocation();
+  const from = useNavigationType() === 'POP' ? location.key : scrollOf(location.state);
+  const [value, setValue] = useState<T>(() => {
+    const id = `${name} ${from ?? ''}`;
+    return kept.has(id) ? (kept.get(id) as T) : initial;
+  });
+  useLayoutEffect(() => {
+    kept.set(`${name} ${location.key}`, value);
+  }, [name, location.key, value]);
+  return [value, setValue];
+}
+
+/** Tests only: every test starts on a router entry of the same key. */
+export const forgetEntryState = () => kept.clear();

@@ -209,6 +209,19 @@ describe('MyTacticsPage', () => {
     expect(screen.queryByRole('navigation', { name: '페이지 이동' })).toBeNull();
   });
 
+  // The read screen's 「‹ 택틱 목록」 goes back to the tactic list's entry only (direction.md 5.10c).
+  it('opens a card in the app and hands the read screen no list entry', async () => {
+    serve();
+    const router = await open();
+    const link = within(main().querySelector('.board-list > li') as HTMLElement).getByRole('link');
+    await act(async () => {
+      fireEvent.click(link);
+      await settle();
+    });
+    expect(router.state.location.pathname).toBe(link.getAttribute('href'));
+    expect(router.state.location.state).toBeNull();
+  });
+
   it('says so when there is no tactic, with the way to the tactic list', async () => {
     serve({}, 0);
     await open();

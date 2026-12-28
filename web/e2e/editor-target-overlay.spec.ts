@@ -62,14 +62,18 @@ const isOpen = (block: Locator) =>
     return slot !== null && getComputedStyle(slot).opacity === '1';
   });
 
-/** Every box in the list, by id: the line must not move when a plate opens. */
+/**
+ * Every box in the list, by id, from the card's corner: the line must not move when a plate opens
+ * (a hover that scrolls the page moves the card with it, not the line inside it).
+ */
 const lineBoxes = (page: Page) =>
-  page.locator('#card-s1 .block-list > li.block').evaluateAll((items) =>
-    items.map((element) => {
+  page.locator('#card-s1 .block-list > li.block').evaluateAll((items) => {
+    const card = document.querySelector('#card-s1')?.getBoundingClientRect();
+    return items.map((element) => {
       const r = element.getBoundingClientRect();
-      return `${Math.round(r.x)},${Math.round(r.y)}`;
-    }),
-  );
+      return `${Math.round(r.x - (card?.x ?? 0))},${Math.round(r.y - (card?.y ?? 0))}`;
+    });
+  });
 
 async function expectNoSidewaysScroll(page: Page) {
   const x = await page.evaluate(() => {

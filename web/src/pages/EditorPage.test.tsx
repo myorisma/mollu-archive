@@ -1093,7 +1093,7 @@ describe('EditorPage', () => {
   it('has no delete: it is at the end of the read screen (direction.md 29.7)', async () => {
     serveExample();
     await openEditor();
-    expect(screen.queryByRole('button', { name: '이 택틱 삭제' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '택틱 삭제' })).toBeNull();
     expect(screen.queryByRole('heading', { name: '택틱 삭제' })).toBeNull();
   });
 

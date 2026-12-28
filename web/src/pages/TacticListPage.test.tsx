@@ -13,10 +13,12 @@ import {
   settle,
 } from '../testing/fakeServer';
 import { listItem, listPage } from '../testing/listFixtures';
+import { forgetEntryState } from '../useScrollPlace';
 
 beforeEach(() => setCsrfCookie('list-token'));
 
 afterEach(() => {
+  forgetEntryState();
   cleanup();
   clearCsrfCookie();
   vi.unstubAllGlobals();

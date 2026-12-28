@@ -716,8 +716,8 @@
 }
 
 /*
- * A read card's picture (direction.md 32.10 "Read card"): a small 28px "그림" button at the card's
- * top right, in the 시점 row (the 2rem band, 2px above and below), above the card's cover (z-index
+ * A read card's picture (direction.md 32.10 "Read card"): a small "그림" button at the card's top
+ * right, in the 시점 row (the 2rem band, 2px above and below), above the card's cover (z-index
  * 2, .card-toggle). The popup and the preview add ↗ (a link). Not stored yet: the muted words alone.
  */
 .tactic-card > .card-picture {
@@ -730,36 +730,31 @@
   box-sizing: border-box;
   height: 1.75rem;
   padding: 0 var(--space-2);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
-  background: var(--paper);
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--size-xs);
-  font-weight: 700;
-  line-height: 1;
-  text-decoration: none;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-/* Its press area is 44px high (28px drawn), out of the flow. */
-.tactic-card > .card-picture::after {
-  content: "";
-  position: absolute;
-  inset: -9px 0;
-}
-
-.tactic-card > .card-picture:hover {
-  background: var(--fog);
-}
-
-.tactic-card > .card-picture.is-pending {
-  border-color: transparent;
-  background: none;
+  border: 1px solid transparent;
   color: var(--ink-muted);
+  font-size: var(--size-xs);
   font-weight: 500;
-  cursor: default;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* The button is the white in-game one (ig-sub, 5.2) with no pattern: a 28px plate at the row's
+   place (card top +2px to +30px) in the 44px press box, which reaches past the row. */
+.tactic-card > .card-picture.ig-sub {
+  --plate-inset: 8px;
+  top: -6px;
+  border: 0;
+  min-width: 0;
+  height: 2.75rem;
+  min-height: 0;
+  padding: 0 12px;
+  color: var(--sub-ink);
+  font-weight: 700;
+}
+
+.tactic-card > .card-picture.ig-sub::before,
+.tactic-card > .card-picture.ig-sub::after {
+  border-radius: 5px;
 }
 
 .start-why {
