@@ -165,10 +165,6 @@ class CardPictures(
      * After a save of tactic [tacticId] that [checkSave] passed: its pending pictures in [kept]
      * become attached, and its attached pictures not in [kept] are removed (`deleted`), their
      * objects deleted after the commit (plan 3.4). The draft is not looked at: a save empties it.
-     *
-     * Its pending pictures the save left out (replaced or taken off a card before it) go too, as
-     * `orphan`: the daily cleanup's rule ([CardPictureCleanup] step 1) without its day's wait, so the
-     * pending quota frees at the save, as its message says. One that a stored draft names stays.
      */
     fun attach(
         tacticId: Long,
@@ -189,23 +185,6 @@ class CardPictures(
                 .and(CARD_PICTURES.STATE.eq(ATTACHED))
                 .and(if (kept.isEmpty()) DSL.trueCondition() else CARD_PICTURES.ID.notIn(kept)),
             now,
-        )
-        remove(
-            CARD_PICTURES.TACTIC_ID
-                .eq(tacticId)
-                .and(CARD_PICTURES.STATE.eq(PENDING))
-                .andNotExists(
-                    DSL
-                        .selectOne()
-                        .from(TACTICS)
-                        .where(
-                            TACTICS.DRAFT.isNotNull.and(
-                                DSL.position(TACTICS.DRAFT.cast(SQLDataType.VARCHAR), CARD_PICTURES.ID).gt(0),
-                            ),
-                        ),
-                ),
-            now,
-            ORPHAN,
         )
     }
 
@@ -733,7 +712,6 @@ class CardPictures(
         const val ATTACHED = "attached"
         const val REMOVED = "removed"
         const val DELETED = "deleted"
-        private const val ORPHAN = "orphan"
         const val ADMIN = "admin"
 
         /** The reason recorded when the admin gives none (spec 11.4). */

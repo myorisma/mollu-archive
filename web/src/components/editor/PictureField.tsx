@@ -61,7 +61,7 @@ export function PictureField({ party, step }: { party: number; step: CardStep })
   const send = useRef<(file: File) => void>(() => {});
   send.current = (file) => {
     if (locked || upload.kind === 'uploading') return;
-    pictures.track(start(file));
+    void start(file);
   };
 
   // The slot's controls unmount while it uploads: when the upload ends, the focus goes to the

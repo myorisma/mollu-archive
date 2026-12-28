@@ -787,8 +787,6 @@ export function Editor({
   // Its own context, which changes only with the pictures and the notices (PicturesContext.tsx).
   const showingOffer = notice?.kind === 'offer';
   const redoPicture = useRef(() => {});
-  // The uploads on their way (PicturesContext 'track').
-  const uploads = useRef(new Set<Promise<void>>());
   redoPicture.current = () => travel('redo');
   const pictures = useMemo<PicturesApi>(
     () => ({
@@ -814,10 +812,6 @@ export function Editor({
         });
       },
       redo: () => redoPicture.current(),
-      track: (upload) => {
-        uploads.current.add(upload);
-        void upload.finally(() => uploads.current.delete(upload));
-      },
     }),
     [publicId, known, notes, givenUp, removedAt, showingOffer],
   );
@@ -999,13 +993,7 @@ export function Editor({
     }
     // Nothing to save: 저장 is off and a press does nothing (direction.md 29.1).
     if (saving || draft.discarding || clean) return;
-    // An upload still on its way goes on its card first, so the save names it (a failed one is
-    // left out): the server frees at the save every pending picture the save leaves out.
-    if (uploads.current.size > 0) {
-      await Promise.allSettled([...uploads.current]);
-      if (lockedRef.current) return;
-    }
-    autosave.changed(latestEdited.current);
+    autosave.changed(edited);
     setResult(null);
     const outcome = await autosave.save();
     // The answer may be late. The focus goes to a refusal's panel only if the person has not gone
