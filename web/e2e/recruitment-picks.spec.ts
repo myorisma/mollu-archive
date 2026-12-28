@@ -350,6 +350,68 @@ test('a drag forward across a wrapped row lands after the tile let go on (94.1)'
   await expect(page.locator('.rr-picks-status')).toContainText('4번째로 옮겼어요 · 4명');
 });
 
+test('a quick forward flick lands at the release point, not one past it (94.1)', async ({
+  page,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  await serve(page, [
+    { studentId: TWO, isNew: false },
+    { studentId: OTHER, isNew: false },
+    { studentId: ONE, isNew: false },
+    { studentId: OTHER, isNew: false },
+    { studentId: ONE, isNew: false },
+    { studentId: OTHER, isNew: false },
+  ]);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/me/recruitment/1');
+  await expect(tiles(page)).toHaveCount(6);
+  const from = await center(tiles(page).nth(0));
+  const box = await tiles(page).nth(4).boundingBox();
+  if (!box) throw new Error('not drawn');
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 10, from.y);
+  // No waits: the release comes before the carried tile is drawn as its place.
+  await Promise.all([
+    page.mouse.move(box.x + box.width * 0.75, box.y + box.height / 2),
+    page.mouse.up(),
+  ]);
+  await expect.poll(async () => (await order(page)).indexOf('하루나(새해)')).toBe(4);
+});
+
+test('a finger held still and let go keeps the tile, even with a late click (94.1)', async ({
+  page,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  await serve(page, [
+    { studentId: ONE, isNew: false },
+    { studentId: TWO, isNew: false },
+    { studentId: OTHER, isNew: false },
+  ]);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/me/recruitment/1');
+  await expect(tiles(page)).toHaveCount(3);
+  const tile = tiles(page).nth(1).locator('.rr-tile');
+  const { x, y } = await center(tile);
+  // A finger's pointer events, held 400 ms (past the touch delay); its click comes a task later.
+  const finger = { pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y };
+  await tile.dispatchEvent('pointerdown', { ...finger, button: 0, buttons: 1 });
+  await expect(page.locator('.rr-pick[data-drag-source]')).toHaveCount(1);
+  await page.waitForTimeout(150);
+  await tile.evaluate((element, init) => {
+    element.dispatchEvent(new PointerEvent('pointerup', { ...init, bubbles: true, button: 0 }));
+    setTimeout(
+      () => element.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })),
+      30,
+    );
+  }, finger);
+  await page.waitForTimeout(300);
+  await expect(tiles(page)).toHaveCount(3);
+  // The next press is a press again.
+  await tile.click();
+  await expect(tiles(page)).toHaveCount(2);
+});
+
 test('a finger held on a tile drags it; a tap takes it out (94.1)', async ({
   browser,
   browserName,
