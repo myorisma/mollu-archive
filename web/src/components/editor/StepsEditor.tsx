@@ -23,9 +23,11 @@ import {
   setCustomLabel,
   setDividerLabel,
   setMemo,
+  setSecondTarget,
   setTarget,
   setTiming,
 } from '../../tactic/editor/edit';
+import { takesTwoTargets } from '../../tactic/editor/targets';
 import { timingText } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import type { TacticNames } from '../../tactic/names';
@@ -50,7 +52,7 @@ import {
   useStepDrag,
   useStepsDrag,
 } from './stepsDrag';
-import { TargetPicker } from './TargetPicker';
+import { TargetPicker, TwoTargetPicker } from './TargetPicker';
 import { TextDialog } from './TextDialog';
 import { TimingInput } from './TimingInput';
 
@@ -88,7 +90,8 @@ export function cardWords(step: CardStep): string {
   return shown === null ? '시점 없는 카드' : `${shown} 카드`;
 }
 
-type Tool = { kind: 'target'; blockId: string } | { kind: 'label' } | null;
+/** [second]: opened from an EX's second "+" (spec 6.3 "Second target of an EX block"). */
+type Tool = { kind: 'target'; blockId: string; second: boolean } | { kind: 'label' } | null;
 
 /**
  * A party's cards and dividers (direction.md 5.8 "카드", option A): the cards that are not chosen
@@ -864,9 +867,9 @@ function ChosenCard({
     step,
     chosenBlock,
     onChooseBlock,
-    onAddTarget: (blockId, opener) => {
+    onAddTarget: (blockId, opener, second) => {
       toolOpener.current = opener;
-      setTool({ kind: 'target', blockId });
+      setTool({ kind: 'target', blockId, second });
     },
     cardFocus: stepFocus(step.id),
   });
@@ -987,7 +990,24 @@ function ChosenCard({
         </div>
         {copyWarning && <CopyWarning />}
       </div>
-      {picking && picking.type !== 'custom' && (
+      {picking?.type === 'ex' && takesTwoTargets(picking, names) && tool?.kind === 'target' && (
+        <TwoTargetPicker
+          party={party}
+          first={tool.second ? (picking.target ?? null) : null}
+          onPick={([first, second]) => {
+            edit((now) => {
+              const set = setTarget(now, party, step.id, picking.id, first);
+              return setSecondTarget(set, party, step.id, picking.id, second ?? null);
+            });
+            announce('대상을 골랐습니다.');
+            setTool(null);
+            focusLater(`block-${picking.id}`);
+          }}
+          onClose={() => setTool(null)}
+          returnFocus={toolOpener}
+        />
+      )}
+      {picking && picking.type !== 'custom' && !takesTwoTargets(picking, names) && (
         <TargetPicker
           party={party}
           membersOnly={picking.type === 'gimmick'}

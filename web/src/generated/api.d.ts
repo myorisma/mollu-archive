@@ -1846,6 +1846,7 @@ export interface components {
             /** Format: int64 */
             exTagId?: number | null;
             id: string;
+            secondTarget?: components["schemas"]["Target"] | null;
             /** Format: int32 */
             studentId: number;
             target?: components["schemas"]["Target"] | null;
@@ -3355,6 +3356,8 @@ export interface components {
             number?: number | null;
             /** Format: int32 */
             order: number;
+            /** Format: int32 */
+            targetCount: number;
         };
         StudentGearResponse: {
             bondRanks: number[];
@@ -3618,7 +3621,7 @@ export interface components {
         TacticError: {
             path: string;
             /** @enum {string} */
-            reason: "unknownKind" | "unsupportedSchemaVersion" | "unknownStudent" | "unknownGimmick" | "gimmickOfOtherBoss" | "gimmickTargetNotAllowed" | "gimmickTargetNotMember" | "unknownExTag" | "startSkillNotMember" | "multipleAssists" | "studentTwiceInParty" | "studentInTwoParties" | "tooManyStartSkills" | "duplicateStartSkill" | "unknownBoss" | "contentNotForBoss" | "terrainNotForBoss" | "armorTypeNotBossArmor" | "difficultyTooHigh" | "bossNotReleased" | "unknownSeason" | "seasonMismatch" | "seasonNotRepresentative" | "tooLarge" | "tooLong" | "tooMany" | "invalidVideoUrl" | "invalidText" | "numberOutOfRange" | "noUniqueItem" | "startHpRequired" | "invalidId" | "duplicateId" | "unknownPicture" | "duplicatePicture" | "pictureQuota" | "unknownProperty" | "invalidValue" | "duplicateProperty" | "duplicateSlot" | "invalidTimeRemaining" | "publishConditionUnmet" | "malformedJson";
+            reason: "unknownKind" | "unsupportedSchemaVersion" | "unknownStudent" | "unknownGimmick" | "gimmickOfOtherBoss" | "gimmickTargetNotAllowed" | "gimmickTargetNotMember" | "unknownExTag" | "secondTargetNotAllowed" | "secondTargetSame" | "startSkillNotMember" | "multipleAssists" | "studentTwiceInParty" | "studentInTwoParties" | "tooManyStartSkills" | "duplicateStartSkill" | "unknownBoss" | "contentNotForBoss" | "terrainNotForBoss" | "armorTypeNotBossArmor" | "difficultyTooHigh" | "bossNotReleased" | "unknownSeason" | "seasonMismatch" | "seasonNotRepresentative" | "tooLarge" | "tooLong" | "tooMany" | "invalidVideoUrl" | "invalidText" | "numberOutOfRange" | "noUniqueItem" | "startHpRequired" | "invalidId" | "duplicateId" | "unknownPicture" | "duplicatePicture" | "pictureQuota" | "unknownProperty" | "invalidValue" | "duplicateProperty" | "duplicateSlot" | "invalidTimeRemaining" | "publishConditionUnmet" | "malformedJson";
         };
         TacticForkedFrom: {
             available: boolean;

@@ -33,8 +33,8 @@ function student(
  * which the palette follows (1충전 first). A switched-off tag is not in the list.
  */
 export const TAGS_10004: Student['exTags'] = [
-  { id: 802, name: '2충전', mark: 'charge', number: 2, modeState: null, order: 2 },
-  { id: 801, name: '1충전', mark: 'charge', number: 1, modeState: null, order: 1 },
+  { id: 802, name: '2충전', mark: 'charge', number: 2, modeState: null, order: 2, targetCount: 1 },
+  { id: 801, name: '1충전', mark: 'charge', number: 1, modeState: null, order: 1, targetCount: 1 },
 ];
 
 /**

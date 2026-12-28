@@ -23,6 +23,7 @@ import mollu.archive.tactic.TacticTestData.COMMON_GIMMICK
 import mollu.archive.tactic.TacticTestData.EX_TAG_10001
 import mollu.archive.tactic.TacticTestData.EX_TAG_10001_OFF
 import mollu.archive.tactic.TacticTestData.EX_TAG_20001
+import mollu.archive.tactic.TacticTestData.EX_TAG_TWO_TARGETS
 import mollu.archive.tactic.TacticTestData.FORM_DEALER
 import mollu.archive.tactic.TacticTestData.FORM_TANKER
 import mollu.archive.tactic.TacticTestData.RETREAT_GIMMICK
@@ -229,6 +230,109 @@ class TacticValidatorTest {
             ),
             errors(withBlocks(ex("b1", 99999, exTagId = EX_TAG_10001))),
         )
+    }
+
+    @Test
+    fun `a second target is two different students on a tag that takes two`() {
+        val one = Target.Student(TacticTestData.SAME_NAME_TANKER)
+        val two = Target.Student(TacticTestData.SAME_NAME_DEALER)
+        assertValid(
+            withBlocks(
+                ex("b1", STRIKER_10001, exTagId = EX_TAG_TWO_TARGETS, target = one, secondTarget = two),
+                ex("b2", STRIKER_10001, exTagId = EX_TAG_TWO_TARGETS, target = one),
+                ex("b3", STRIKER_10001, exTagId = EX_TAG_TWO_TARGETS),
+                // A boss saved before keeps reading: it only gets no second place.
+                ex("b4", STRIKER_10001, exTagId = EX_TAG_TWO_TARGETS, target = Target.Boss),
+            ),
+        )
+        val notAllowed = TacticReason.SECOND_TARGET_NOT_ALLOWED
+        assertEquals(
+            listOf(
+                TacticError(notAllowed, "$party0/steps/0/blocks/0/secondTarget"),
+                TacticError(notAllowed, "$party0/steps/0/blocks/1/secondTarget"),
+                TacticError(notAllowed, "$party0/steps/0/blocks/2/secondTarget"),
+                TacticError(notAllowed, "$party0/steps/0/blocks/3/secondTarget"),
+                TacticError(notAllowed, "$party0/steps/0/blocks/4/secondTarget"),
+                TacticError(TacticReason.SECOND_TARGET_SAME, "$party0/steps/0/blocks/5/secondTarget"),
+            ),
+            errors(
+                withBlocks(
+                    // No tag, a tag that takes one, then a first target that is no student, a second
+                    // that is no student, a second with no first, and the same student twice.
+                    ex("b1", STRIKER_10001, target = one, secondTarget = two),
+                    ex("b2", STRIKER_10001, exTagId = EX_TAG_10001, target = one, secondTarget = two),
+                    ex("b3", STRIKER_10001, exTagId = EX_TAG_TWO_TARGETS, target = Target.Boss, secondTarget = two),
+                    ex("b4", STRIKER_10001, exTagId = EX_TAG_TWO_TARGETS, target = one, secondTarget = Target.Boss),
+                    ex("b5", STRIKER_10001, exTagId = EX_TAG_TWO_TARGETS, secondTarget = two),
+                    ex("b6", STRIKER_10001, exTagId = EX_TAG_TWO_TARGETS, target = one, secondTarget = one),
+                ),
+            ),
+        )
+        // The second student must exist; another student's tag is named once, as unknownExTag.
+        assertEquals(
+            listOf(
+                TacticError(TacticReason.UNKNOWN_STUDENT, "$party0/steps/0/blocks/0/secondTarget/studentId"),
+                TacticError(TacticReason.UNKNOWN_EX_TAG, "$party0/steps/0/blocks/1/exTagId"),
+            ),
+            errors(
+                withBlocks(
+                    ex(
+                        "b1",
+                        STRIKER_10001,
+                        exTagId = EX_TAG_TWO_TARGETS,
+                        target = one,
+                        secondTarget = Target.Student(99999),
+                    ),
+                    ex("b2", SPECIAL_20001, exTagId = EX_TAG_TWO_TARGETS, target = one, secondTarget = two),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `the two forms of one student are one target, and a form switch keeps a saved pair valid`() {
+        val pair =
+            ex(
+                "b1",
+                FORM_TANKER,
+                exTagId = EX_TAG_TWO_TARGETS,
+                target = Target.Student(FORM_DEALER),
+                secondTarget = Target.Student(FORM_TANKER),
+            )
+        // The tag is STRIKER_10001's in the made-up references, so the block is that student's.
+        assertEquals(
+            listOf(TacticError(TacticReason.SECOND_TARGET_SAME, "$party0/steps/0/blocks/0/secondTarget")),
+            errors(withBlocks(pair.copy(studentId = STRIKER_10001))),
+        )
+
+        // Saved with one form as a target; the party then switches that member to the other form.
+        fun saved(form: Int) =
+            content(
+                document =
+                    document(
+                        listOf(
+                            party(
+                                members = listOf(member(Slot.STRIKER1, STRIKER_10001), member(Slot.STRIKER2, form)),
+                                startSkills = emptyList(),
+                                steps =
+                                    listOf(
+                                        card(
+                                            "s1",
+                                            blocks =
+                                                listOf(
+                                                    pair.copy(
+                                                        studentId = STRIKER_10001,
+                                                        secondTarget = Target.Student(STRIKER_9001),
+                                                    ),
+                                                ),
+                                        ),
+                                    ),
+                            ),
+                        ),
+                    ),
+            )
+        assertValid(saved(FORM_DEALER))
+        assertValid(saved(FORM_TANKER))
     }
 
     @Test
@@ -1163,9 +1267,10 @@ class TacticValidatorTest {
 
         private val exTags =
             listOf(
-                ExTagReference(EX_TAG_10001, STRIKER_10001),
-                ExTagReference(EX_TAG_10001_OFF, STRIKER_10001),
-                ExTagReference(EX_TAG_20001, SPECIAL_20001),
+                ExTagReference(EX_TAG_10001, STRIKER_10001, 1),
+                ExTagReference(EX_TAG_10001_OFF, STRIKER_10001, 1),
+                ExTagReference(EX_TAG_20001, SPECIAL_20001, 1),
+                ExTagReference(EX_TAG_TWO_TARGETS, STRIKER_10001, 2),
             ).associateBy { it.id }
 
         override fun season(id: Long): SeasonReference? = seasons[id]

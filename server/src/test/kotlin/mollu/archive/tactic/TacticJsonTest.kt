@@ -182,6 +182,28 @@ class TacticJsonTest {
         assertFalse("exTagId" in written.substringAfter("\"b2\""), "no tag, no property")
     }
 
+    /** Spec 6.3 "Second target of an EX block": read and written back as it is; the validator checks it. */
+    @Test
+    fun `an EX block's second target reads and writes back the same`() {
+        val json =
+            doc(
+                steps =
+                    card(
+                        """{"type":"ex","id":"b1","studentId":20060,"target":{"kind":"student","studentId":10001},""" +
+                            """"exTagId":26,"secondTarget":{"kind":"student","studentId":10002}}""",
+                    ),
+            )
+        val card = assertIs<Step.Card>(mapper.readValue(json, TacticDocument::class.java).parties[0].steps[0])
+        assertEquals(
+            listOf(Block.Ex("b1", 20060, null, Target.Student(10001), 26, Target.Student(10002))),
+            card.blocks,
+        )
+        assertEquals(
+            mapper.readTree(json),
+            mapper.readTree(mapper.writeValueAsString(mapper.readValue(json, TacticDocument::class.java))),
+        )
+    }
+
     @TestFactory
     fun `only an EX block takes a tag, and only as a whole number`(): List<DynamicTest> =
         cases(
@@ -190,6 +212,12 @@ class TacticJsonTest {
                 doc(steps = card("""{"type":"basic","id":"b1","studentId":10001,"exTagId":12}""")),
                 UNKNOWN_PROPERTY,
                 "$BLOCK_PATH/exTagId",
+            ),
+            Case(
+                "a second target on a basic skill",
+                doc(steps = card("""{"type":"basic","id":"b1","studentId":10001,"secondTarget":{"kind":"boss"}}""")),
+                UNKNOWN_PROPERTY,
+                "$BLOCK_PATH/secondTarget",
             ),
             Case(
                 "a tag on a copy",

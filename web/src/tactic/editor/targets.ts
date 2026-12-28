@@ -1,4 +1,5 @@
-import type { Gimmick, TacticDocument, Target } from '../../api';
+import type { Block, Gimmick, TacticDocument, Target } from '../../api';
+import type { TacticNames } from '../names';
 
 // Whom a skill block may be used on, as the editor offers it (plan step 8, 4.12 detail 5): this
 // party's strikers (the assist too), the boss, the boss's gimmicks and a written-in one. Specials
@@ -34,16 +35,29 @@ export function targetCandidates(
   party: number,
   bossGimmicks: readonly Pick<Gimmick, 'id' | 'active'>[],
 ): Target[] {
-  const members = document.parties[party]?.members ?? [];
-  const strikers = members
-    .filter((member) => member.slot.startsWith('striker'))
-    .toSorted((a, b) => a.slot.localeCompare(b.slot))
-    .map((member): Target => ({ kind: 'student', studentId: member.studentId }));
+  const strikers = strikerCandidates(document, party);
   const used = gimmicksInDocument(document);
   const gimmicks = bossGimmicks
     .filter((gimmick) => gimmick.active || used.has(gimmick.id))
     .map((gimmick): Target => ({ kind: 'gimmick', gimmickId: gimmick.id }));
   return [...strikers, { kind: 'boss' }, ...gimmicks];
+}
+
+/** The party's strikers in their slots, the assist too. */
+export function strikerCandidates(document: TacticDocument, party: number): Target[] {
+  const members = document.parties[party]?.members ?? [];
+  return members
+    .filter((member) => member.slot.startsWith('striker'))
+    .toSorted((a, b) => a.slot.localeCompare(b.slot))
+    .map((member): Target => ({ kind: 'student', studentId: member.studentId }));
+}
+
+/**
+ * Whether an EX block's tag takes two students (`targetCount` 2, spec 6.3 "Second target of an EX
+ * block"): its picker then offers the party's strikers only, two at most.
+ */
+export function takesTwoTargets(block: Block, names: TacticNames): boolean {
+  return names.exTag(block)?.targetCount === 2;
 }
 
 /**

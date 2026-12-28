@@ -1,0 +1,41 @@
+/*
+ * An EX's second "+" (direction.md 56.3): the dashed slot 4px after the first target, no chevron.
+ * At rest its -36px end margin cancels it and the gap, so the plate is the one-target plate and the
+ * slot lies unseen past its end, not pressable, still in the Tab order. It opens with the first "+"
+ * (56.1): hovered, with the focus inside, or chosen, the plate grows over the gap and the next block
+ * by the block's own -36px end margin, its × at the new end, and nothing in the line moves. Never
+ * while a block is carried. Forced colors keep the plate's Canvas (tactic-cards.css).
+ */
+.target-add.is-second {
+  margin-inline-end: -36px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.edit-steps:not([data-carrying])
+  .block-list
+  > .block.has-tools:is(:focus-within, .is-chosen):has(.target-add.is-second) {
+  z-index: var(--lift, 5);
+  margin-inline-end: -36px;
+}
+
+.edit-steps:not([data-carrying])
+  .block-list
+  > .block.has-tools:is(:focus-within, .is-chosen)
+  .target-add.is-second {
+  margin-inline-end: 0;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: hover) {
+  .edit-steps:not([data-carrying]) .block-list > .block.has-tools:hover:has(.target-add.is-second) {
+    margin-inline-end: -36px;
+  }
+
+  .edit-steps:not([data-carrying]) .block-list > .block.has-tools:hover .target-add.is-second {
+    margin-inline-end: 0;
+    opacity: 1;
+    pointer-events: auto;
+  }
+}

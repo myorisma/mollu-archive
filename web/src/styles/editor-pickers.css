@@ -527,3 +527,11 @@
   min-width: 0;
   max-width: none;
 }
+
+/* The count of a two-target picker beside its title, "1/2" (direction.md 56.3). */
+.picker-count {
+  color: var(--ink-muted);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}

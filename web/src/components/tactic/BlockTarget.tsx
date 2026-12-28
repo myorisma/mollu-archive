@@ -19,12 +19,22 @@ export function targetSpoken(target: Target, names: TacticNames): string {
 
 /**
  * The hidden words of a block's target, ", 대상 좌 컨트롤러, 기믹" (a student and the boss without
- * a kind). In the editor they are inside the block's button, so they are part of its name.
+ * a kind), and of an EX's two: ", 대상 아리스(무장), 슈에링(수영복)". In the editor they are
+ * inside the block's button, so they are part of its name.
  */
-export function TargetSpoken({ target, names }: { target: Target; names: TacticNames }) {
-  return (
-    <span className="visually-hidden target-spoken">, 대상 {targetSpoken(target, names)}</span>
-  );
+export function TargetSpoken({
+  target,
+  second,
+  names,
+}: {
+  target: Target;
+  second?: Target | null;
+  names: TacticNames;
+}) {
+  const words = second
+    ? `${targetSpoken(target, names)}, ${targetSpoken(second, names)}`
+    : targetSpoken(target, names);
+  return <span className="visually-hidden target-spoken">, 대상 {words}</span>;
 }
 
 /**
@@ -37,8 +47,37 @@ export function TargetSpoken({ target, names }: { target: Target; names: TacticN
  * In the editor the drawn target sits beside the block's button and above its cover, so a click on
  * it (a face, the 보스 chip, a gimmick or a written-in one) is handed to that button: it chooses the
  * block, as a click anywhere on the block does.
+ *
+ * An EX's [second] target follows the first after the same chevron, 4px apart, with its own "−"
+ * ([secondControl]); [after] is the editor's second "+" when there is none yet (direction.md 56.3).
  */
 export function BlockTarget({
+  target,
+  names,
+  control,
+  second,
+  secondControl,
+  after,
+}: {
+  target: Target;
+  names: TacticNames;
+  control?: ReactNode;
+  second?: Target | null;
+  secondControl?: ReactNode;
+  after?: ReactNode;
+}) {
+  return (
+    <span className="block-target">
+      <span className="target-chevron" aria-hidden="true" />
+      <TargetWho target={target} names={names} control={control} />
+      {second && <TargetWho target={second} names={names} control={secondControl} />}
+      {after}
+    </span>
+  );
+}
+
+/** One drawn target, with the editor's "−" on its top left. */
+function TargetWho({
   target,
   names,
   control,
@@ -65,14 +104,11 @@ export function BlockTarget({
       break;
   }
   return (
-    <span className="block-target">
-      <span className="target-chevron" aria-hidden="true" />
-      <span className="target-who">
-        <span className="target-drawn" aria-hidden="true" onClick={pressBlock}>
-          {drawn}
-        </span>
-        {control}
+    <span className="target-who">
+      <span className="target-drawn" aria-hidden="true" onClick={pressBlock}>
+        {drawn}
       </span>
+      {control}
     </span>
   );
 }

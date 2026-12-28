@@ -118,10 +118,11 @@ internal data class ExTagRow(
     val enabled: Boolean,
     val seedId: String?,
     val fileKey: String?,
+    val targetCount: Int,
 ) {
     /**
      * Still as the seed step made it (spec 6.2 "씨앗 빈 태그"): named "추가 n", other, without a
-     * number or state, switched on and no file entry applied. A tag anyone changed is not.
+     * number or state, one target, switched on and no file entry applied. A tag anyone changed is not.
      */
     val blankSeed: Boolean
         get() =
@@ -131,6 +132,7 @@ internal data class ExTagRow(
                 mark == ExTagMark.OTHER.code &&
                 number == null &&
                 modeState == null &&
+                targetCount == 1 &&
                 BLANK_NAME.matches(name)
 
     companion object {
@@ -275,6 +277,7 @@ internal class BaseDataTables(
                 enabled = r.enabled!!,
                 seedId = r.seedId,
                 fileKey = r.fileKey,
+                targetCount = r.targetCount!!.toInt(),
             )
         }
 
@@ -295,6 +298,7 @@ internal class BaseDataTables(
             .set(STUDENT_EX_TAGS.NUMBER, values.number?.toShort())
             .set(STUDENT_EX_TAGS.MODE_STATE, values.modeState?.code)
             .set(STUDENT_EX_TAGS.DISPLAY_ORDER, values.order)
+            .set(STUDENT_EX_TAGS.TARGET_COUNT, values.targets.toShort())
             .set(STUDENT_EX_TAGS.ENABLED, enabled)
             .set(STUDENT_EX_TAGS.SEED_ID, seedId)
             .set(STUDENT_EX_TAGS.FILE_KEY, fileKey)
@@ -318,6 +322,7 @@ internal class BaseDataTables(
             .set(STUDENT_EX_TAGS.NUMBER, values.number?.toShort())
             .set(STUDENT_EX_TAGS.MODE_STATE, values.modeState?.code)
             .set(STUDENT_EX_TAGS.DISPLAY_ORDER, values.order)
+            .set(STUDENT_EX_TAGS.TARGET_COUNT, values.targets.toShort())
             .set(STUDENT_EX_TAGS.ENABLED, enabled)
             .set(STUDENT_EX_TAGS.FILE_KEY, fileKey)
             .set(STUDENT_EX_TAGS.UPDATED_AT, now)

@@ -121,6 +121,41 @@ describe('readDraft', () => {
     expect(readDraft(draft)).toBeNull();
   });
 
+  // Spec 6.3 "Second target of an EX block": an old EX without one reads as before (above).
+  it('reads an EX block with a second target', () => {
+    const blocks = [
+      {
+        type: 'ex',
+        id: 't1',
+        studentId: 20060,
+        exTagId: 26,
+        target: { kind: 'student', studentId: 10001 },
+        secondTarget: { kind: 'student', studentId: 10002 },
+      },
+    ];
+    const draft = changed(stored(draftOf(content())), [...first, 'steps', 0, 'blocks'], blocks);
+    const step = readDraft(draft)?.document.parties[0].steps[0];
+    expect(step?.kind === 'card' ? step.blocks : null).toEqual(blocks);
+  });
+
+  it.each<[string, unknown]>([
+    [
+      'an EX with a wrong second target',
+      { type: 'ex', id: 't1', studentId: 1, secondTarget: { kind: 'x' } },
+    ],
+    [
+      'a basic skill with a second target',
+      { type: 'basic', id: 't1', studentId: 1, secondTarget: { kind: 'boss' } },
+    ],
+    [
+      'a copy with a second target',
+      { type: 'copy', id: 't1', studentId: 1, secondTarget: { kind: 'boss' } },
+    ],
+  ])('does not read %s', (_, block) => {
+    const draft = changed(stored(draftOf(content())), [...first, 'steps', 0, 'blocks'], [block]);
+    expect(readDraft(draft)).toBeNull();
+  });
+
   it('takes out a member’s old stats', () => {
     const draft = changed(stored(draftOf(content())), [...first, 'members', 0, 'spec'], {
       star: 5,

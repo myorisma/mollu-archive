@@ -4,8 +4,9 @@ import type { MouseEvent, ReactNode } from 'react';
  * How the editor presses a block of the chosen card (direction.md 5.8 "블록"), and the block's own
  * tools there (direction.md 29.6): [tools] are drawn as the block's own buttons beside its button
  * (a button holds no button), and a skill block draws [removeTarget] on its target's top left, or,
- * with no target, [addTarget] after the chevron inside a pale frame (Fd). The block draws them; the
- * editor makes them.
+ * with no target, [addTarget] after the chevron inside a pale frame (Fd). An EX whose tag takes two
+ * students draws [removeSecondTarget] on its second target, or [addSecondTarget] after the first
+ * (spec 6.3 "Second target of an EX block"). The block draws them; the editor makes them.
  */
 export type BlockPress = {
   pressed: boolean;
@@ -14,6 +15,8 @@ export type BlockPress = {
   tools?: ReactNode;
   removeTarget?: ReactNode;
   addTarget?: ReactNode;
+  removeSecondTarget?: ReactNode;
+  addSecondTarget?: ReactNode;
 };
 
 /**

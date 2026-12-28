@@ -90,6 +90,9 @@ object TacticTestData {
     /** [SPECIAL_20001]'s tag "모드 진입" (mode, on), enabled. */
     const val EX_TAG_20001 = 43L
 
+    /** [STRIKER_10001]'s tag of `target_count` 2; only the validator's made-up references have it. */
+    const val EX_TAG_TWO_TARGETS = 44L
+
     private val at: OffsetDateTime = OffsetDateTime.of(2026, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC)
 
     /** The seasons' numbers: `seasons.id` is `generated always`, so they come back from the insert. */

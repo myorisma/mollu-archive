@@ -56,6 +56,8 @@ data class StudentExTag(
     val modeState: ExTagModeState?,
     /** The admins' order within the student. */
     val order: Int,
+    /** How many students the player picks with it: 1, or 2 where an `ex` block may have a `secondTarget`. */
+    val targetCount: Int,
 )
 
 /** A [StudentExTag] with its student, as one query reads it. */
@@ -77,6 +79,7 @@ fun DSLContext.exTags(condition: Condition = DSL.noCondition()): List<OwnedExTag
         STUDENT_EX_TAGS.NUMBER,
         STUDENT_EX_TAGS.MODE_STATE,
         STUDENT_EX_TAGS.DISPLAY_ORDER,
+        STUDENT_EX_TAGS.TARGET_COUNT,
     ).from(STUDENT_EX_TAGS)
         .where(condition)
         .orderBy(STUDENT_EX_TAGS.STUDENT_ID.asc(), STUDENT_EX_TAGS.DISPLAY_ORDER.asc(), STUDENT_EX_TAGS.ID.asc())
@@ -97,6 +100,7 @@ fun DSLContext.exTags(condition: Condition = DSL.noCondition()): List<OwnedExTag
                                 checkNotNull(ExTagModeState.fromCode(it)) { "Unknown EX tag mode state: $it" }
                             },
                         order = r.value7()!!,
+                        targetCount = r.value8()!!.toInt(),
                     ),
             )
         }

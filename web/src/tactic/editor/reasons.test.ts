@@ -14,6 +14,8 @@ const REASONS: Record<TacticReason, true> = {
   unknownStudent: true,
   unknownGimmick: true,
   unknownExTag: true,
+  secondTargetNotAllowed: true,
+  secondTargetSame: true,
   gimmickOfOtherBoss: true,
   gimmickTargetNotAllowed: true,
   gimmickTargetNotMember: true,
@@ -195,6 +197,16 @@ describe('pathToField', () => {
       'gimmickOfOtherBoss',
       '/tactic/document/parties/0/steps/1/blocks/1/target/gimmickId',
       { area: 'block', party: 0, stepId: 's2', blockId: 'b4', field: 'target' },
+    ],
+    [
+      'secondTargetSame',
+      '/tactic/document/parties/0/steps/0/blocks/1/secondTarget',
+      { area: 'block', party: 0, stepId: 's1', blockId: 'b2', field: 'secondTarget' },
+    ],
+    [
+      'unknownStudent',
+      '/tactic/document/parties/0/steps/0/blocks/1/secondTarget/studentId',
+      { area: 'block', party: 0, stepId: 's1', blockId: 'b2', field: 'secondTarget' },
     ],
     [
       'tooLong',
