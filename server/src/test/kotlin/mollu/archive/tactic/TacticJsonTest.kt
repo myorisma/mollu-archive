@@ -182,6 +182,15 @@ class TacticJsonTest {
         assertFalse("exTagId" in written.substringAfter("\"b2\""), "no tag, no property")
     }
 
+    /** Spec 6.3 "Clear time per party": read and written back as it is; the validator checks it. */
+    @Test
+    fun `a party's clear time reads and writes back the same`() {
+        val json = doc(party(extra = ""","clearTime":"1:39.966""""))
+        val read = mapper.readValue(json, TacticDocument::class.java)
+        assertEquals(mapper.readTree(json), mapper.readTree(mapper.writeValueAsString(read)))
+        assertFalse("clearTime" in mapper.writeValueAsString(mapper.readValue(doc(), TacticDocument::class.java)))
+    }
+
     /** Spec 6.3 "Second target of an EX block": read and written back as it is; the validator checks it. */
     @Test
     fun `an EX block's second target reads and writes back the same`() {
