@@ -1,20 +1,17 @@
-/* The read screen's "택틱 삭제" (direction.md 29.7): the very end, author only, the shape of 탈퇴. */
+/* The read screen's 「삭제」 (direction.md 29.7): the very end, author only, after a rule. */
 .read-delete {
   margin-top: var(--space-6);
-  padding-top: var(--space-5);
+  padding-top: var(--space-1);
   border-top: 1px solid var(--line);
 }
 
-.read-delete h2 {
-  margin: 0 0 var(--space-2);
-  font-size: var(--size-md);
-}
-
-.read-delete :where(p) {
-  margin: 0 0 var(--space-3);
+/* The word's glyphs on the content edge, as 「‹ 택틱 목록」. */
+.read-delete > .text-action {
+  margin-left: -12px;
 }
 
 .read-delete .read-delete-failure {
+  margin: 0;
   color: var(--error);
   font-weight: 700;
 }

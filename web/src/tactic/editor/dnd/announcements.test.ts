@@ -4,7 +4,6 @@ import type { TacticNames } from '../../names';
 import {
   canceledText,
   cardCalled,
-  cardInBrackets,
   droppedText,
   handleName,
   movedOverText,
@@ -53,12 +52,6 @@ describe('cards are called by their timing, with their place when that is not en
     expect(cardCalled(STEPS, 'k1')).toBe('6.5 카드(1번째)');
     expect(cardCalled(STEPS, 'k3')).toBe('6.5 카드(3번째)');
     expect(cardCalled(STEPS, 'k5')).toBe('시점 없는 카드(5번째)');
-  });
-
-  it('in brackets', () => {
-    expect(cardInBrackets(STEPS, 'k2')).toBe('Auto');
-    expect(cardInBrackets(STEPS, 'k3')).toBe('6.5, 3번째');
-    expect(cardInBrackets(STEPS, 'k5')).toBe('시점 없음, 5번째');
   });
 
   it('on the handles, which always say the place', () => {

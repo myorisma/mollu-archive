@@ -452,8 +452,8 @@ test('the head and the row for the author, a member and a visitor (5.10c)', asyn
   await expect(page.getByRole('dialog', { name: '로그인' })).toBeVisible();
 });
 
-// direction.md 29.7: the delete left the editor for a "택틱 삭제" section at the very end of the
-// read screen, author only, not in the popup; its dialog is 32rem with "취소" first.
+// direction.md 29.7: the delete left the editor for the word 「삭제」 at the very end of the read
+// screen, author only, not in the popup; its dialog is 32rem with "취소" first.
 test('the author deletes the tactic from the end of the read screen', async ({ page, context }) => {
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const publicId = await createTactic(context, page, { title: '지울 택틱' });
@@ -461,12 +461,14 @@ test('the author deletes the tactic from the end of the read screen', async ({ p
   // Not in the popup, and the popup's head has no 편집.
   await page.goto(`${readPath(publicId)}/popup`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('지울 택틱');
-  await expect(page.getByRole('button', { name: '이 택틱 삭제' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '택틱 삭제' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: '편집', exact: true })).toHaveCount(0);
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await openTactic(page, publicId);
-  const section = page.getByRole('region', { name: '택틱 삭제' });
+  const remove = page.getByRole('button', { name: '택틱 삭제' });
+  await expect(remove).toHaveText('삭제');
+  const section = page.locator('.read-delete');
   // The page's last part, after a 1px rule, like 내 정보's 탈퇴.
   expect(
     await section.evaluate((element) => ({
@@ -478,7 +480,6 @@ test('the author deletes the tactic from the end of the read screen', async ({ p
       ),
     })),
   ).toEqual({ last: true, rule: '1px', afterView: true });
-  const remove = section.getByRole('button', { name: '이 택틱 삭제' });
   // Firefox gives 43.9999.
   expect((await remove.boundingBox())?.height).toBeGreaterThanOrEqual(43.99);
 

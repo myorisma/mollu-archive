@@ -201,7 +201,8 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   const card = cardOf(page, '코스트 6.5');
   await expect(card.locator('li.block')).toHaveCount(3);
   await expectDrawn(card.locator('li.block-ex img').first());
-  // A new block has no target: its "+" opens the picker (direction.md 29.6).
+  // A new block has no target: its "+" opens the picker (direction.md 29.6), shown on hover (56.1).
+  await card.getByRole('button', { name: `EX ${DRAWN}`, exact: true }).hover();
   await card.getByRole('button', { name: `EX ${DRAWN} 대상 고르기` }).click();
   await page
     .getByRole('dialog', { name: '대상 선택' })
@@ -286,7 +287,7 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
 
   // Deleted from the end of the read screen (direction.md 29.7): gone from the list and from its
   // address.
-  await page.getByRole('button', { name: '이 택틱 삭제' }).click();
+  await page.getByRole('button', { name: '택틱 삭제' }).click();
   await page
     .getByRole('dialog', { name: '택틱을 삭제할까요?' })
     .getByRole('button', { name: '삭제', exact: true })
@@ -1045,8 +1046,8 @@ const leaveByScript = (page: Page, how: 'reload' | 'back') => () =>
 
 // Test 15: leaving with edits not saved. Which guard holds which way out (plan 4.7): a history
 // move inside one page load is the router's (`useBlocker`, the site's own window); a link of the
-// sidebar, the header or the footer, a reload, and back to another page load are the browser's
-// (`beforeunload`).
+// sidebar or the header (the editor has no footer), a reload, and back to another page load are
+// the browser's (`beforeunload`).
 test('the 보스 정보 screen saves the tactic under the typed name', async ({ page }) => {
   await signUp(page, MEMBER_SUBJECT, '작성자');
   await startWriting(page);
@@ -1146,11 +1147,18 @@ test('leaving with edits not saved asks first', async ({ page }) => {
     expect(browserAsked, `the browser asked nothing for ${what}`).toEqual([]);
   }
 
-  // A reload, the logo and a footer link load a new page: the browser asks, the site not.
+  // A reload, the logo and the rail's mark load a new page: the browser asks, the site not. (The
+  // editor has no footer, direction.md 5.8.)
   const ways: [string, () => Promise<unknown>][] = [
     ['a reload', leaveByScript(page, 'reload')],
     ['the logo', () => page.getByRole('link', { name: '몰루 아카이브' }).click()],
-    ['a footer link', () => page.getByRole('link', { name: '서비스 이용 약관' }).click()],
+    [
+      "the rail's mark",
+      async () => {
+        await page.getByRole('button', { name: '사이드 메뉴 접기' }).click();
+        await page.getByRole('link', { name: '몰루 아카이브' }).click();
+      },
+    ],
   ];
   for (const [what, leave] of ways) {
     const question = await browserQuestion(page, leave);
@@ -1159,6 +1167,8 @@ test('leaving with edits not saved asks first', async ({ page }) => {
     await stillHere();
     await expect(appQuestion, `no site window for ${what}`).toHaveCount(0);
   }
+  // The sidebar open again, for its links below.
+  await page.getByRole('button', { name: '사이드 메뉴 펼치기' }).click();
 
   // Leaving by the site's window goes; the edit is in the draft, and the saved tactic keeps the name
   // it was made with, after its boss.
@@ -1317,22 +1327,12 @@ test('the keyboard alone makes a card and works on its blocks', async ({ page, c
 
   await press(ex);
   await expect(ex).toHaveAttribute('aria-pressed', 'true');
-  // The chosen block's ‹ › (direction.md 29.6).
-  const later = card.getByRole('button', { name: '뒤로', exact: true });
-  const earlier = card.getByRole('button', { name: '앞으로', exact: true });
-  await press(later);
-  await expectOrder(/오토/, `EX ${DRAWN}`);
-  // At the party's end › is off: the focus goes to the block button (direction.md 29.6).
-  await expect(later).toHaveAttribute('aria-disabled', 'true');
-  await expect(ex, 'the focus goes to the block once › is off').toBeFocused();
-  await expect(page.getByText('2번째로 옮겼습니다.')).toHaveCount(1);
-
-  await press(earlier);
-  await expectOrder(`EX ${DRAWN}`, /오토/);
-  await expect(ex).toBeFocused();
+  // No arrows on the chosen block: a block is moved by dragging (user, 2026-12-28).
+  await expect(card.getByRole('button', { name: '뒤로', exact: true })).toHaveCount(0);
+  await expect(card.getByRole('button', { name: '앞으로', exact: true })).toHaveCount(0);
 
   // The block button has no keys of its own (T8): Alt+→ and Delete leave it as it is.
-  await tabTo(page, ex, 'Shift+Tab');
+  await expect(ex).toBeFocused();
   await page.keyboard.press('Alt+ArrowRight');
   await page.keyboard.press('Delete');
   await expectOrder(`EX ${DRAWN}`, /오토/);
@@ -1400,7 +1400,7 @@ for (const theme of ['light', 'dark'] as const) {
       const panel = page.getByRole('tabpanel');
       await panel.locator('.card-toggle').first().click();
       await panel.locator('.block-press').first().click();
-      await expect(panel.locator('.block.is-chosen .block-move')).toHaveCount(2);
+      await expect(panel.locator('.block.is-chosen .block-delete')).toBeVisible();
       for (const width of widths) {
         await expectFits(page, width, `editor, party ${party + 1} with a chosen card`);
       }

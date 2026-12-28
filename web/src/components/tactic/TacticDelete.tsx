@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useAccount } from '../../account';
 import { ApiError, deleteTactic } from '../../api';
@@ -8,7 +8,7 @@ import { useGameButton } from '../GameButton';
 import { useLoginPopup } from '../LoginPopup';
 import { shownTitle } from './TacticHead';
 
-/** The section's line, and the dialog's after the title (direction.md 29.7, "2 짧게"). */
+/** The dialog's line after the title (direction.md 29.7, "2 짧게"). */
 export const DELETE_TEXT =
   '삭제하면 내 택틱에서 사라지고 링크로도 볼 수 없습니다. 되돌릴 수 없습니다.';
 
@@ -21,9 +21,10 @@ const deleteLogin = (ended: boolean) =>
 
 /**
  * "택틱 삭제" (direction.md 29.7, user decision "1 D (추천)", 2026-12-06): the author's delete, at
- * the very end of the read screen, never in the popup. It has the shape of 내 정보's 탈퇴 (5.10b): an
- * h2, one line, and the quiet danger text action (51.3), after a 1px rule, so it is never next to an
- * everyday button. The dialog (32rem, "취소" first) names the tactic.
+ * the very end of the read screen, never in the popup: after a 1px rule, the word 「삭제」 alone as
+ * the quiet danger text action (51.3; user 2026-12-28, "그냥 삭제 폰트만 남기고 누르면 안내창
+ * 띄우는 걸로"), named 「택틱 삭제」. The dialog (32rem, "취소" first) names the tactic and says
+ * what the delete does.
  *
  * After 204, and after a 404 (it is gone already, which is what was asked), My tactics opens with
  * "택틱을 삭제했습니다." in place of this history entry, so back does not return to a page that is
@@ -33,7 +34,6 @@ const deleteLogin = (ended: boolean) =>
  * The delete takes no revision (spec 8): the read screen holds no unsaved edits.
  */
 export function TacticDelete({ publicId, title }: { publicId: string; title: string }) {
-  const titleId = useId();
   const navigate = useNavigate();
   const { account, setSessionEnded } = useAccount();
   const openLogin = useLoginPopup();
@@ -77,27 +77,24 @@ export function TacticDelete({ publicId, title }: { publicId: string; title: str
   };
 
   return (
-    <section aria-labelledby={titleId} className="read-delete">
-      <h2 id={titleId}>택틱 삭제</h2>
-      <p className="hint">{DELETE_TEXT}</p>
-      <p>
-        <button
-          ref={opener}
-          type="button"
-          className="text-action text-action-danger"
-          aria-haspopup="dialog"
-          onClick={() => {
-            setFailed(false);
-            if (account.status === 'visitor') {
-              openLogin({ hint: deleteLogin(account.sessionEnded === true), returnFocus: opener });
-              return;
-            }
-            setOpen(true);
-          }}
-        >
-          이 택틱 삭제
-        </button>
-      </p>
+    <div className="read-delete">
+      <button
+        ref={opener}
+        type="button"
+        className="text-action text-action-danger"
+        aria-label="택틱 삭제"
+        aria-haspopup="dialog"
+        onClick={() => {
+          setFailed(false);
+          if (account.status === 'visitor') {
+            openLogin({ hint: deleteLogin(account.sessionEnded === true), returnFocus: opener });
+            return;
+          }
+          setOpen(true);
+        }}
+      >
+        삭제
+      </button>
       {failed && (
         <p role="alert" className="read-delete-failure">
           {DELETE_FAILED}
@@ -136,6 +133,6 @@ export function TacticDelete({ publicId, title }: { publicId: string; title: str
           </p>
         </Dialog>
       )}
-    </section>
+    </div>
   );
 }

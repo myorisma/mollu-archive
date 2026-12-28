@@ -8,7 +8,7 @@ import {
   blockClass,
   dragAttributes,
 } from './BlockPress';
-import { BlockTarget, BlockTargetSlot, PlusMark, TargetSpoken } from './BlockTarget';
+import { BlockTarget, BlockTargetSlot, TargetSpoken } from './BlockTarget';
 import { StudentFigure } from './StudentFigure';
 
 /** The blocks drawn as a student's face: an EX, a basic skill and a copy (spec 6.3). */
@@ -47,31 +47,17 @@ export function SkillBlock({
   names,
   press,
   drag,
-  editing = false,
 }: {
   block: SkillBlockData;
   names: TacticNames;
   press?: BlockPress;
   drag?: BlockDrag;
-  /**
-   * Drawn as in the card being edited without a press: the copy a drag carries keeps the pale
-   * plate and a "+" drawn for the eye only.
-   */
-  editing?: boolean;
 }) {
   const student = names.student(block.studentId);
   const tag = names.exTag(block);
   const target = block.target ?? null;
   const second = block.type === 'ex' ? (block.secondTarget ?? null) : null;
-  const slot =
-    target !== null
-      ? undefined
-      : (press?.addTarget ??
-        (editing ? (
-          <span className="block-tool target-add" aria-hidden="true">
-            <PlusMark />
-          </span>
-        ) : undefined));
+  const slot = target !== null ? undefined : press?.addTarget;
   let kind = `block block-${block.type}`;
   if (target !== null) kind += ' is-framed';
   else if (slot) kind += ' is-framed is-pale';

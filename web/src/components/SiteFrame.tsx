@@ -18,6 +18,7 @@ import { toggleFold, useFoldedGroups } from '../navFold';
 import {
   chooseRail,
   EDITOR_RAIL_QUERY,
+  isEditorScreen,
   RAIL_SCREEN_QUERY,
   railFor,
   useChosenRail,
@@ -109,6 +110,8 @@ export function SiteFrame({ path, children }: Props) {
   // Widening past 64rem closes it for good, so narrowing again does not open it unasked.
   if (besidePage && menu.open) menu.close();
   const drawerOpen = menu.open && !besidePage;
+  // The editor draws no footer, at any width (user 2026-12-28; direction.md 5.8).
+  const footer = !isEditorScreen(path);
   // Where the menu button is not shown, the focus that was in the drawer goes to the sidebar's
   // first control: the same menu, now beside the page.
   const focusSidebar = () => {
@@ -217,7 +220,7 @@ export function SiteFrame({ path, children }: Props) {
         <ToastProvider>{children}</ToastProvider>
         <DisplayNameResetNotice />
       </main>
-      <SiteFooter />
+      {footer && <SiteFooter />}
     </div>
   );
 }

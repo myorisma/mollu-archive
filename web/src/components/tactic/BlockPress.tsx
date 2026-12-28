@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 
 /**
  * How the editor presses a block of the chosen card (direction.md 5.8 "블록"), and the block's own
@@ -10,7 +10,7 @@ import type { ReactNode } from 'react';
  */
 export type BlockPress = {
   pressed: boolean;
-  onPress: () => void;
+  onPress: (event: MouseEvent<HTMLButtonElement>) => void;
   focusKey: string;
   tools?: ReactNode;
   removeTarget?: ReactNode;

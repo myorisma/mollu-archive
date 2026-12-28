@@ -408,20 +408,38 @@ export async function seriousViolations(page: Page): Promise<string[]> {
   await pointToasts(page, 'pointerover');
   await animationsEnded(page);
   await hideAriaReflection(page);
+  // The one allowed target-size miss: the block button a chosen block's open "+" plate lies over
+  // (direction.md 56.1); a press on its free part raises it.
+  await page.evaluate(() => {
+    for (const open of document.querySelectorAll('.block-list > .block.is-pale.is-chosen')) {
+      open.nextElementSibling
+        ?.querySelector(':scope > .block-press')
+        ?.setAttribute('data-covered', '');
+    }
+  });
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
+  await page.evaluate(() => {
+    for (const element of document.querySelectorAll('[data-covered]')) {
+      element.removeAttribute('data-covered');
+    }
+  });
   await pointToasts(page, 'pointerout');
+  const allowed = (rule: { id: string }, node: { html: string }) =>
+    rule.id === 'target-size' && node.html.includes('data-covered');
   return results.violations
     .filter((rule) => rule.impact === 'serious' || rule.impact === 'critical')
     .flatMap((rule) =>
-      rule.nodes.map((node) => {
-        const seen = rule.id === 'color-contrast' ? node.any[0]?.data : null;
-        const colours = seen
-          ? ` (${seen.fgColor} on ${seen.bgColor}, ${seen.contrastRatio}:1)`
-          : '';
-        return `${rule.id}: ${node.target.join(' ')}${colours}`;
-      }),
+      rule.nodes
+        .filter((node) => !allowed(rule, node))
+        .map((node) => {
+          const seen = rule.id === 'color-contrast' ? node.any[0]?.data : null;
+          const colours = seen
+            ? ` (${seen.fgColor} on ${seen.bgColor}, ${seen.contrastRatio}:1)`
+            : '';
+          return `${rule.id}: ${node.target.join(' ')}${colours}`;
+        }),
     );
 }
 

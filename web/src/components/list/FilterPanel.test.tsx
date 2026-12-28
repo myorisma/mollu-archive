@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Icons } from '../../api';
 import { EMPTY_FILTER, type ListFilter } from '../../tactic/listFilter';
@@ -50,6 +51,7 @@ describe('FilterPanel', () => {
         change={() => {}}
         detail={{ open: false, setOpen: () => {} }}
       />,
+      { wrapper: MemoryRouter },
     );
     const headings = container.querySelectorAll('h2');
     expect(headings).toHaveLength(1);
@@ -68,6 +70,7 @@ describe('FilterPanel', () => {
         change={() => {}}
         detail={{ open: false, setOpen: () => {} }}
       />,
+      { wrapper: MemoryRouter },
     );
     const pill = container.querySelector('.filter-summary .cond');
     const english = pill?.querySelector('[lang="en"]');

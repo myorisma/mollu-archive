@@ -1,17 +1,23 @@
 import { useMemo } from 'react';
+import { Link } from 'react-router';
 import type { MyTacticItem } from '../api';
 import { TacticNames } from '../tactic/names';
 import { shownScore } from '../tactic/score';
+import { visibilityName } from '../tactic/visibility';
 import { LikeHeart } from './GameIcons';
 import { NumText } from './NumText';
+import { Tag } from './Tag';
 import { BandArt, BandDifficulty, BandWhere } from './tactic/ArtBand';
 import { PartyPreview } from './tactic/PartyPreview';
 import { removedLine } from './tactic/PictureRemovalNotice';
 import { shownTitle } from './tactic/TacticHead';
 
+/** The range tag's tone on My tactics (direction.md 5.8 "내 택틱"). */
+const RANGE_TONES = { private: 'muted', link: 'info', public: 'good' } as const;
+
 /**
  * What the card draws: a My tactics item, or a tactic list item (spec 8 `GET /tactics`, the same
- * names and rules). Only My tactics knows the hidden mark and its reason.
+ * names and rules). Only My tactics knows the range, the hidden mark and its reason.
  */
 export type TacticCardItem = Pick<
   MyTacticItem,
@@ -28,6 +34,7 @@ export type TacticCardItem = Pick<
   | 'likeCount'
   | 'liked'
 > & {
+  visibility?: MyTacticItem['visibility'];
   hidden?: boolean;
   hiddenReason?: string | null;
   removedPictures?: number | null;
@@ -42,12 +49,14 @@ export type TacticCardItem = Pick<
  * box right of the words, placed by its face point and drawn at its scale); at the bottom left,
  * party 1.
  *
+ * On My tactics, a tag at the top right, over the art, says who can see the tactic.
+ *
  * The like mark, the heart and the count, ends line 3 after its own rule, at every width (5.9 "Like
  * mark place", option A). The heart is in color only on a tactic the viewer liked, gray otherwise
  * (5.9 "Liked and not liked"). The mark is text inside the link, not a button: liking stays on the
- * read screen.
+ * read screen. The link hands on [state], the tactic list's entry (fromList).
  */
-export function MyTacticCard({ item }: { item: TacticCardItem }) {
+export function MyTacticCard({ item, state }: { item: TacticCardItem; state?: unknown }) {
   const title = shownTitle(item.title);
   const untitled = item.title.trim() === '';
   const address = `/tactics/${encodeURIComponent(item.publicId)}`;
@@ -56,7 +65,7 @@ export function MyTacticCard({ item }: { item: TacticCardItem }) {
 
   return (
     <li className="mine-item">
-      <a className="mine-link" href={address}>
+      <Link className="mine-link" to={address} state={state}>
         <BandArt boss={item.boss} terrain={item.terrain} />
         <div className="ig-text">
           <p className="ig-top">
@@ -111,7 +120,15 @@ export function MyTacticCard({ item }: { item: TacticCardItem }) {
         <div className="ig-party">
           <PartyPreview preview={item.preview} names={names} />
         </div>
-      </a>
+        {item.visibility && (
+          <>
+            {' '}
+            <Tag tone={RANGE_TONES[item.visibility]} look="soft" size="s">
+              {visibilityName(item.visibility)}
+            </Tag>
+          </>
+        )}
+      </Link>
       {/* The admin's reason for its author, under the card and outside its link (59.3). */}
       {item.hidden && item.hiddenReason && (
         <p className="mine-hidden-reason">숨긴 이유: {item.hiddenReason}</p>

@@ -7,7 +7,6 @@ import {
   addCard,
   addDivider,
   addParty,
-  blockNeighbour,
   clearMember,
   moveBlock,
   moveParty,
@@ -193,57 +192,6 @@ describe('moving a block to another card', () => {
     expect(moveBlock(before, 0, at('s1', 0), at('s4', 99))).toBe(before);
     // Within the full card a block still changes place.
     expect(blockIds(moveBlock(before, 0, at('full', 0), at('full', 1)), 'full')[1]).toBe('full-0');
-  });
-});
-
-describe('a block\'s neighbour, for "앞으로" and "뒤로"', () => {
-  const steps = [
-    cardOfMany('a', 2),
-    { kind: 'divider', id: 'line', label: '2페이즈' } as const,
-    cardOfMany('b', 0),
-    cardOfMany('c', TACTIC_LIMITS.BLOCKS_PER_CARD),
-  ];
-
-  it('is the next place in the card', () => {
-    expect(blockNeighbour(steps, at('a', 0), 1)).toEqual({
-      to: at('a', 1),
-      crossed: false,
-      full: false,
-    });
-    expect(blockNeighbour(steps, at('a', 1), -1)?.to).toEqual(at('a', 0));
-  });
-
-  it("past the card's end is the next card's start, the dividers passed", () => {
-    expect(blockNeighbour(steps, at('a', 1), 1)).toEqual({
-      to: at('b', 0),
-      crossed: true,
-      full: false,
-    });
-    expect(blockNeighbour(steps, at('c', 0), -1)).toEqual({
-      to: at('b', 0),
-      crossed: true,
-      full: false,
-    });
-  });
-
-  it("before the card's start is the card before, at its end", () => {
-    const two = [cardOfMany('a', 2), cardOfMany('b', 1)];
-    expect(blockNeighbour(two, at('b', 0), -1)?.to).toEqual(at('a', 2));
-  });
-
-  it('says that a full card takes no more', () => {
-    const two = [cardOfMany('a', 1), cardOfMany('c', TACTIC_LIMITS.BLOCKS_PER_CARD)];
-    expect(blockNeighbour(two, at('a', 0), 1)).toEqual({
-      to: at('c', 0),
-      crossed: true,
-      full: true,
-    });
-  });
-
-  it("is none before the party's first block and after its last", () => {
-    expect(blockNeighbour(steps, at('a', 0), -1)).toBeNull();
-    expect(blockNeighbour(steps, at('c', TACTIC_LIMITS.BLOCKS_PER_CARD - 1), 1)).toBeNull();
-    expect(blockNeighbour(steps, at('line', 0), 1)).toBeNull();
   });
 });
 
