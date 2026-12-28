@@ -28,7 +28,7 @@ data class ManifestRaid(
     /** One or more (`Indoor,Street`). */
     val terrains: Set<Terrain>,
     val source: String,
-    /** Paths under `/v2/`. */
+    /** Paths under `/v2/`, checked: `<REGION>/<date>.db` and `<REGION>/<date>_unfiltered_runs.parquet`. */
     val dbPath: String,
     val runsPath: String,
     /** 대결전: the highest difficulty per armour type, in the manifest's order. Empty for 총력전. */
@@ -56,47 +56,63 @@ object RankingManifest {
     ): ManifestRead {
         val entries = mapper.readTree(json).path("databases").path(region)
         require(entries.isArray) { "The manifest has no databases.$region list." }
-        val raids = mutableListOf<ManifestRaid>()
+        val read = mutableListOf<Pair<String, ManifestRaid>>()
         val refused = mutableListOf<String>()
         for (index in 0 until entries.size()) {
             val entry = entries.get(index)
+            val name = "$region[$index] (${label(entry, "season")} ${label(entry, "date")})"
             try {
-                raids += raid(entry)
+                read += name to raid(entry, region)
             } catch (e: ManifestEntryException) {
-                refused += "$region[$index] (${label(entry, "season")} ${label(entry, "date")}): ${e.message}"
+                refused += "$name: ${e.message}"
             }
         }
+        // Two entries for one raid: neither is taken, as either could be the wrong one.
+        val twice =
+            read
+                .groupBy { (_, raid) ->
+                    raid.content to raid.date
+                }.filterValues { it.size > 1 }
+                .values
+                .flatten()
+        twice.forEach { (name, _) -> refused += "$name: another entry has the same type and date" }
         refused.forEach { log.warn("Ranking manifest entry left out: {}", it) }
-        return ManifestRead(raids, refused)
+        return ManifestRead((read - twice.toSet()).map { it.second }, refused)
     }
 
-    private fun raid(entry: JsonNode): ManifestRaid {
+    /** Text from outside for a log line: no control characters, at most 80 characters. */
+    fun outside(text: String?): String {
+        val clean = text.orEmpty().filterNot { it.isISOControl() }
+        return if (clean.length <= 80) clean else clean.take(80) + "…"
+    }
+
+    private fun raid(
+        entry: JsonNode,
+        region: String,
+    ): ManifestRaid {
         val content =
             when (val type = text(entry, "type")) {
                 TOTAL_ASSAULT -> Content.TOTAL_ASSAULT
                 GRAND_ASSAULT -> Content.GRAND_ASSAULT
-                else -> throw ManifestEntryException("unknown type '$type'")
+                else -> throw ManifestEntryException("unknown type '${outside(type)}'")
             }
         val date =
             text(entry, "date").let {
                 runCatching { LocalDate.parse(it, DATE) }.getOrNull()
-                    ?: throw ManifestEntryException("date '$it' is not YYYYMMDD")
+                    ?: throw ManifestEntryException("date '${outside(it)}' is not YYYYMMDD")
             }
         val terrains =
             text(entry, "terrain").split(',').map { name ->
-                Terrain.fromSchaleDb(name.trim()) ?: throw ManifestEntryException("unknown terrain '$name'")
+                Terrain.fromSchaleDb(name.trim()) ?: throw ManifestEntryException("unknown terrain '${outside(name)}'")
             }
         val source = text(entry, "source")
-        if (source !in SOURCES) throw ManifestEntryException("unknown source '$source'")
+        if (source !in SOURCES) throw ManifestEntryException("unknown source '${outside(source)}'")
         val tops =
             if (content == Content.GRAND_ASSAULT) {
                 val armors = list(entry, "armors")
                 val difficulties = list(entry, "difficulty")
-                if (armors.size !=
-                    difficulties.size
-                ) {
-                    throw ManifestEntryException("armors and difficulty differ in length")
-                }
+                val sameLength = armors.size == difficulties.size
+                if (!sameLength) throw ManifestEntryException("armors and difficulty differ in length")
                 armors.zip(difficulties).associate { (armor, difficulty) -> armorType(armor) to difficulty(difficulty) }
             } else {
                 emptyMap()
@@ -108,8 +124,8 @@ object RankingManifest {
             internal = text(entry, "internal"),
             terrains = terrains.toSet(),
             source = source,
-            dbPath = text(entry, "db"),
-            runsPath = text(entry, "unfiltered_runs"),
+            dbPath = path(entry, "db", Regex("""[A-Z]{2}/[0-9]{8}\.db"""), region),
+            runsPath = path(entry, "unfiltered_runs", Regex("""[A-Z]{2}/[0-9]{8}_unfiltered_runs\.parquet"""), region),
             topDifficulties = tops,
             entry = entry,
         )
@@ -118,17 +134,32 @@ object RankingManifest {
     /** The files' armour type names: `Light`, `Heavy`, `Special`, `Elastic`, `Composite`. */
     fun armorType(name: String): ArmorType =
         ArmorType.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
-            ?: throw ManifestEntryException("unknown armour type '$name'")
+            ?: throw ManifestEntryException("unknown armour type '${outside(name)}'")
 
     /** The files' difficulty names: `Normal` … `VeryHard` … `Lunatic`. */
     fun difficulty(name: String): Difficulty =
+        difficultyOrNull(name) ?: throw ManifestEntryException("unknown difficulty '${outside(name)}'")
+
+    fun difficultyOrNull(name: String): Difficulty? =
         Difficulty.entries.firstOrNull { it.name.replace("_", "").equals(name, ignoreCase = true) }
-            ?: throw ManifestEntryException("unknown difficulty '$name'")
 
     private fun label(
         entry: JsonNode,
         key: String,
-    ): String = entry.get(key)?.takeIf { it.isString }?.stringValue() ?: "?"
+    ): String = outside(entry.get(key)?.takeIf { it.isString }?.stringValue() ?: "?")
+
+    private fun path(
+        entry: JsonNode,
+        key: String,
+        shape: Regex,
+        region: String,
+    ): String {
+        val path = text(entry, key)
+        if (!shape.matches(path) || !path.startsWith("$region/")) {
+            throw ManifestEntryException("$key '${outside(path)}' is not $region/${shape.pattern.substringAfter('/')}")
+        }
+        return path
+    }
 
     private fun text(
         entry: JsonNode,

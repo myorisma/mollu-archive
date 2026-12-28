@@ -46,7 +46,9 @@ object RankingSeasons {
 
     private val TERRAIN_SUFFIX = Regex("_(Street|Outdoor|Indoor)$")
     private val NUMBER = Regex("""S(\d+)""")
-    private val BETA = Regex("""B\d""")
+
+    /** The two 대결전 betas, each by its own start day (plan 5). */
+    private val BETAS = mapOf("B1" to LocalDate.of(2023, 6, 28), "B2" to LocalDate.of(2023, 7, 12))
 
     fun match(
         raid: ManifestRaid,
@@ -56,13 +58,18 @@ object RankingSeasons {
         val season = found.singleOrNull() ?: throw RaidRefusedException("${found.size} seasons start on ${raid.date}")
         val number =
             when {
-                BETA.matches(raid.season) -> "BETA"
+                raid.season in BETAS -> "BETA".takeIf { BETAS[raid.season] == raid.date }
                 else -> NUMBER.matchEntire(raid.season)?.groupValues?.get(1)
             }
-        if (number != season.display) throw RaidRefusedException("number ${raid.season} is not our ${season.display}")
+        if (number != season.display) {
+            throw RaidRefusedException("number ${RankingManifest.outside(raid.season)} is not our ${season.display}")
+        }
         val name = raid.internal.replace(TERRAIN_SUFFIX, "")
-        val boss = BOSSES[name] ?: throw RaidRefusedException("boss '$name' is not in the name map")
-        if (boss != season.bossKey) throw RaidRefusedException("boss '$name' is not our ${season.bossKey}")
+        val boss =
+            BOSSES[name] ?: throw RaidRefusedException("boss '${RankingManifest.outside(name)}' is not in the name map")
+        if (boss != season.bossKey) {
+            throw RaidRefusedException("boss '${RankingManifest.outside(name)}' is not our ${season.bossKey}")
+        }
         if (season.terrain !in raid.terrains) {
             throw RaidRefusedException("terrain ${raid.terrains} has not our ${season.terrain.code}")
         }
@@ -95,4 +102,5 @@ object RankingSeasons {
 /** The raid is not stored; the message says why (plan 4: kept with its reason). */
 class RaidRefusedException(
     message: String,
-) : RuntimeException(message)
+    cause: Throwable? = null,
+) : RuntimeException(message, cause)

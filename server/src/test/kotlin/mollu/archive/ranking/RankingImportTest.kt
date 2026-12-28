@@ -7,9 +7,12 @@ import mollu.archive.basedata.Terrain
 import org.jooq.DSLContext
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.io.TempDir
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 import tools.jackson.databind.json.JsonMapper
 import java.nio.file.Path
 import java.sql.DriverManager
@@ -18,6 +21,7 @@ import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -26,6 +30,7 @@ import kotlin.test.assertTrue
  * written here with DuckDB in the tables and column types the real files have.
  */
 @SpringBootTest
+@ExtendWith(OutputCaptureExtension::class)
 class RankingImportTest {
     @Autowired
     lateinit var dsl: DSLContext
@@ -86,6 +91,9 @@ class RankingImportTest {
         name: String,
         teams: String,
         runs: Int = 12,
+        stats: String? =
+            "('Insane', 4, 1, 4, 99996, 99999), " +
+                "('Extreme', ${runs - 4}, 5, $runs, ${50000 - runs}, 49995)",
     ): Pair<RankingDownload, RankingDownload> {
         val db = dir.resolve("$name.db")
         val parquet = dir.resolve("$name.parquet")
@@ -97,17 +105,16 @@ class RankingImportTest {
                     "'UE30', 'UE40', 'UE50', 'UE60'), " +
                     "level UTINYINT, slot UTINYINT, assist BOOLEAN, runid UINTEGER, mulligan BOOLEAN)",
             )
-            execute(
-                "create table difficulty_stats (difficulty_level VARCHAR, run_count UINTEGER, start_rank " +
-                    "UINTEGER, end_rank UINTEGER, " +
-                    "min_point INTEGER, max_point INTEGER)",
-            )
+            if (stats != null) {
+                execute(
+                    "create table difficulty_stats (difficulty_level VARCHAR, run_count UINTEGER, start_rank " +
+                        "UINTEGER, end_rank UINTEGER, min_point INTEGER, max_point INTEGER)",
+                )
+                execute("insert into difficulty_stats values $stats")
+            }
             // Ranks 1 to 4 Insane (score 100,000 - rank), 5 to [runs] Extreme (50,000 - rank).
             execute(
                 "create table all_runs as select (r * 7)::INTEGER crunid, (case when r <= 4 then 100000 - r else 50000 - r end)::INTEGER point, r::INTEGER rank from range(1, ${runs + 1}) t(r)",
-            )
-            execute(
-                "insert into difficulty_stats values ('Insane', 4, 1, 4, 99996, 99999), ('Extreme', ${runs - 4}, 5, $runs, ${50000 - runs}, 49995)",
             )
             execute(teams)
             execute("copy (select * from all_runs order by rank) to '${sql(parquet)}' (format parquet)")
@@ -457,6 +464,114 @@ class RankingImportTest {
             listOf(listOf<Any?>("light", null, 6, 2), listOf<Any?>("special", null, 6, 1)),
             rows.map { it.intoList() },
         )
+    }
+
+    @Test
+    fun `a 대결전 file naming a difficulty we do not know stores its rows without a difficulty`() {
+        val (db, runs) =
+            grandAssault(
+                "unknown-difficulty",
+                "insert into combined_difficulty_stats values (['Insane', 'Torment'], 2, 0, 0, 0), " +
+                    "(['Insane', 'Insane'], 2, 0, 0, 0), (['Extreme', 'Insane'], 1, 0, 0, 0), (['Ultra', 'None'], 1, 0, 0, 0)",
+            )
+        val seasonId = import.import(raid(Content.GRAND_ASSAULT, "S40", "2026-12-16", tops), db, runs)
+        assertEquals(
+            listOf<Any?>(null, null),
+            dsl.fetch("select difficulty from ranking_difficulties where season_id = ?", seasonId).map { it.get(0) },
+        )
+    }
+
+    @Test
+    fun `missing team tables or teams that join no run are logged as left out, not a quiet success`() {
+        fun leftOut(teams: String): Any? {
+            val (db, runs) = totalAssault("teams${teams.hashCode()}", teams)
+            val seasonId = import.import(raid(Content.TOTAL_ASSAULT, "S43", "2022-12-07"), db, runs)
+            assertEquals(0, dsl.fetchCount(dsl.selectFrom("ranking_compositions").where("season_id = ?", seasonId)))
+            return dsl.fetchValue("select teams_left_out from ranking_raids where season_id = ?", seasonId)
+        }
+        assertEquals("no team tables", leftOut("$teams\nalter table students rename to students_old"))
+        val noJoin =
+            teams.replace("insert into runs values", "insert into runs values (99, 999),") +
+                "\ndelete from runs where runid < 99"
+        assertEquals("no run with teams joins its students", leftOut(noJoin))
+    }
+
+    @Test
+    fun `a file that cannot be read refuses the raid with the cause`() {
+        val (db, runs) = totalAssault("no-column", "$teams\nalter table students drop column level")
+        val error =
+            assertFailsWith<RaidRefusedException> {
+                import.import(raid(Content.TOTAL_ASSAULT, "S43", "2022-12-07"), db, runs)
+            }
+        assertTrue(error.message!!.startsWith("the files could not be read: "))
+        assertTrue(error.cause is java.sql.SQLException)
+    }
+
+    @Test
+    fun `a broken file refuses the raid, logs one line with its name and changes nothing`(output: CapturedOutput) {
+        val (db, runs) = totalAssault("garbage", teams)
+        val seasonId = import.import(raid(Content.TOTAL_ASSAULT, "S43", "2022-12-07"), db, runs)
+        val before = dsl.fetchValue("select imported_at from ranking_raids where season_id = ?", seasonId)
+        java.nio.file.Files
+            .write(db.path, ByteArray(4096) { (it * 31).toByte() })
+        val error =
+            assertFailsWith<RaidRefusedException> {
+                import.import(raid(Content.TOTAL_ASSAULT, "S43", "2022-12-07"), db, runs)
+            }
+        assertTrue(error.cause is java.sql.SQLException)
+        val lines = output.all.lines().filter { "could not be read" in it }
+        assertEquals(1, lines.size)
+        assertTrue(" WARN " in lines.single() && "garbage.db or garbage.parquet could not be read" in lines.single())
+        assertFalse(dir.toString() in lines.single() || sql(dir) in lines.single())
+        assertEquals(before, dsl.fetchValue("select imported_at from ranking_raids where season_id = ?", seasonId))
+    }
+
+    @Test
+    fun `difficulty_stats that is missing, overlaps or misses runs gives no difficulty`() {
+        fun difficulties(stats: String?): List<Any?> {
+            val (db, runs) = totalAssault("stats${stats.hashCode()}", teams, stats = stats)
+            val seasonId = import.import(raid(Content.TOTAL_ASSAULT, "S43", "2022-12-07"), db, runs)
+            return dsl.fetch("select difficulty, runs from ranking_difficulties where season_id = ?", seasonId).map {
+                it.intoList()
+            }
+        }
+        val none = listOf<Any?>(listOf(null, 12))
+        assertEquals(none, difficulties(null))
+        assertEquals(none, difficulties("('Insane', 5, 1, 5, 0, 0), ('Extreme', 8, 5, 12, 0, 0)"))
+        assertEquals(none, difficulties("('Insane', 4, 1, 4, 0, 0), ('Extreme', 7, 5, 11, 0, 0)"))
+    }
+
+    @Test
+    fun `importing one season again leaves the other seasons alone`() {
+        val (db, runs) = totalAssault("first", teams)
+        val first = import.import(raid(Content.TOTAL_ASSAULT, "S43", "2022-12-07"), db, runs)
+        val other = import.import(raid(Content.TOTAL_ASSAULT, "S80", "2025-07-30"), db, runs)
+        import.import(raid(Content.TOTAL_ASSAULT, "S43", "2022-12-07"), db, runs)
+        assertTrue(first != other)
+        assertEquals(1, dsl.fetchCount(dsl.selectFrom("ranking_raids").where("season_id = ?", other)))
+        assertEquals(2, dsl.fetchCount(dsl.selectFrom("ranking_difficulties").where("season_id = ?", other)))
+        assertEquals(4, dsl.fetchCount(dsl.selectFrom("ranking_compositions").where("season_id = ?", other)))
+    }
+
+    @Test
+    fun `a season is matched by its start day in Japan, not in UTC`() {
+        // 2025-07-29 16:30 UTC is 2025-07-30 01:30 in Japan.
+        dsl.execute(
+            "update seasons set starts_at = cast('2025-07-29T16:30:00Z' as timestamptz) where source = $OURS and season_display = '80'",
+        )
+        val (db, runs) = totalAssault("japan-day", teams)
+        val seasonId = import.import(raid(Content.TOTAL_ASSAULT, "S80", "2025-07-30"), db, runs)
+        assertEquals(
+            "80",
+            dsl.fetchValue("select season_display from seasons where id = ?", seasonId),
+        )
+        assertFailsWith<RaidRefusedException> {
+            import.import(
+                raid(Content.TOTAL_ASSAULT, "S80", "2025-07-29"),
+                db,
+                runs,
+            )
+        }
     }
 
     private companion object {

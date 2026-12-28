@@ -28,7 +28,8 @@ enum class Build(
 
     companion object {
         fun fromFile(value: String): Build =
-            entries.firstOrNull { it.file == value } ?: throw RaidRefusedException("unknown build '$value'")
+            entries.firstOrNull { it.file == value }
+                ?: throw RaidRefusedException("unknown build '${RankingManifest.outside(value)}'")
     }
 }
 

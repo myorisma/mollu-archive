@@ -74,9 +74,47 @@ class RankingImport(
         runs: RankingDownload,
         now: Instant = Instant.now(),
     ): Long {
-        val season = RankingSeasons.match(raid, japanSeasons(raid.content))
-        val name = "${raid.content.code} ${raid.season} ${raid.date}"
-        val data = RankingFiles(db.path, runs.path).use { read(name, raid, season, it, studentIds()) }
+        val name = "${raid.content.code} ${RankingManifest.outside(raid.season)} ${raid.date}"
+        val seasons = japanSeasons(raid.content)
+        val known = studentIds()
+        val season: JapanSeason
+        val data: RaidData
+        try {
+            season = RankingSeasons.match(raid, seasons)
+            data = RankingFiles(db.path, runs.path).use { read(name, raid, season, it, known) }
+        } catch (e: RaidRefusedException) {
+            log.warn("Ranking raid {} refused: {}", name, e.message)
+            throw e
+        } catch (e: Exception) {
+            // A broken or crafted file: an unknown name, a missing column, a file DuckDB cannot open.
+            // The reason names the files, not where they are.
+            val folders =
+                listOf(db.path, runs.path).mapNotNull {
+                    it
+                        .toAbsolutePath()
+                        .normalize()
+                        .parent
+                        ?.toString()
+                }
+            val reason =
+                RankingManifest.outside(
+                    folders.fold(e.message.orEmpty()) { text, folder ->
+                        text
+                            .replace(
+                                "$folder${java.io.File.separator}",
+                                "",
+                            ).replace(folder.replace('\\', '/') + "/", "")
+                    },
+                )
+            log.warn(
+                "Ranking raid {} refused: {} or {} could not be read: {}",
+                name,
+                db.path.fileName,
+                runs.path.fileName,
+                reason,
+            )
+            throw RaidRefusedException("the files could not be read: $reason", e)
+        }
         write(season.id, raid, db, runs, data, now)
         log.info(
             "Ranking raid {} stored as season {}: {} runs, {} with teams, cut {}{}",
@@ -111,9 +149,9 @@ class RankingImport(
         val difficultyOf: (ArmorType?, Clear) -> Difficulty?
         if (raid.content == Content.TOTAL_ASSAULT) {
             armors = listOf(null)
-            val stats = files.difficultyStats()
+            val stats = files.difficultyStats()?.takeIf { coversEveryRun(it, scores) }
             if (stats == null) {
-                log.warn("Ranking raid {}: no difficulty_stats, so no difficulty", name)
+                log.warn("Ranking raid {}: no usable difficulty_stats, so no difficulty", name)
                 difficulties += DifficultyRow(Bucket(null, null), scores.size, null, null, null, null)
             } else {
                 stats.forEach {
@@ -163,6 +201,8 @@ class RankingImport(
         }
 
         val teamArmors = armors.filter { files.hasTeams(it) }
+        val missing = armors - teamArmors.toSet()
+        val joinNone = mutableListOf<ArmorType?>()
         val unknown = teamArmors.flatMap { files.studentIds(it) }.toSet() - knownStudents
         if (unknown.isNotEmpty()) throw RaidRefusedException("unknown students ${unknown.sorted()}")
 
@@ -181,7 +221,9 @@ class RankingImport(
         var multiAssist = 0
         var matchedRules = 0
         for (armor in teamArmors) {
+            var clears = 0
             files.clears(armor) { read ->
+                clears++
                 val clear = RankingTeams.fold(read)
                 val twice = RankingTeams.twice(clear)
                 if (twice != null) {
@@ -206,10 +248,24 @@ class RankingImport(
                 }
                 buckets.getOrPut(Bucket(armor, difficultyOf(armor, clear))) { BucketTally() }.add(clear)
             }
+            if (clears == 0) joinNone += armor
         }
         if (multiAssist > 0) log.warn("Ranking raid {}: {} clears with more than one 조력자", name, multiAssist)
         if (rules.any { it.build != null }) log.info("Ranking raid {}: {} runs left out by rule", name, matchedRules)
-        val leftOutReason = firstBreak?.let { "$broken clears with a student twice, the first: $it" }
+        val leftOutReason =
+            when {
+                missing.isNotEmpty() -> {
+                    "no team tables" + forArmors(missing)
+                }
+
+                teamRanks.isNotEmpty() && joinNone.isNotEmpty() -> {
+                    "no run with teams joins its students" + forArmors(joinNone)
+                }
+
+                else -> {
+                    firstBreak?.let { "$broken clears with a student twice, the first: $it" }
+                }
+            }
         if (leftOutReason != null) log.warn("Ranking raid {}: team tables left out, {}", name, leftOutReason)
 
         val kept = if (leftOutReason == null) buckets else emptyMap()
@@ -227,6 +283,29 @@ class RankingImport(
             difficulties = difficulties,
             buckets = kept,
         )
+    }
+
+    private fun forArmors(armors: List<ArmorType?>) =
+        armors.filterNotNull().takeIf { it.isNotEmpty() }?.joinToString(", ", " for ") { it.code } ?: ""
+
+    /**
+     * `difficulty_stats` must cover every run of the parquet once: ranges from 1 with no gap or
+     * overlap, each as many runs as ranks.
+     */
+    private fun coversEveryRun(
+        stats: List<DifficultyStat>,
+        scores: IntArray,
+    ): Boolean {
+        var next = 1
+        for (stat in stats.sortedBy { it.rankFrom }) {
+            if (stat.rankFrom != next || stat.rankTo < stat.rankFrom ||
+                stat.runs != stat.rankTo - stat.rankFrom + 1
+            ) {
+                return false
+            }
+            next = stat.rankTo + 1
+        }
+        return next == scores.size + 1
     }
 
     /**

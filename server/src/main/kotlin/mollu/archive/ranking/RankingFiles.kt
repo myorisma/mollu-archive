@@ -22,127 +22,156 @@ data class DifficultyStat(
  * One raid's two files, read with DuckDB (japan ranking stats plan 3): the `.db` (teams) and the
  * parquet (every run). Opened in memory, with one thread, a memory limit, no extensions and no
  * access to any file but these two (and the `.db`'s write-ahead log name, which DuckDB looks for),
- * nor to the network; the `.db` is attached read-only. The files are not all alike (research 7), so
- * the reader looks at each file's tables and columns.
+ * nor to the network; the `.db` is attached read-only and the settings are locked. Only base tables
+ * are read, never views; every table is counted before it is read, every statement has a time
+ * limit, and every value is checked as it is read. The files are not all alike (research 7), so the
+ * reader looks at each file's tables and columns. A file that breaks any of this is refused.
  */
 class RankingFiles(
     db: Path,
     runs: Path,
+    /** The most rows of any one table or of the parquet. */
+    private val maxRows: Long = MAX_ROWS,
 ) : AutoCloseable {
     private val dbPath = sqlPath(db)
     private val runsPath = sqlPath(runs)
     private val connection: Connection =
-        DriverManager.getConnection(
-            "jdbc:duckdb:",
-            Properties().apply {
-                setProperty("threads", "1")
-                setProperty("memory_limit", MEMORY_LIMIT)
-                setProperty("autoinstall_known_extensions", "false")
-                setProperty("autoload_known_extensions", "false")
-                setProperty("allowed_paths", "['$dbPath', '$dbPath.wal', '$runsPath']")
-                setProperty("enable_external_access", "false")
-                setProperty("temp_directory", "")
-                setProperty("lock_configuration", "true")
-                setProperty("jdbc_stream_results", "true")
-            },
-        )
+        DriverManager.getConnection("jdbc:duckdb:", Properties().apply { setProperty("jdbc_stream_results", "true") })
 
     init {
         try {
-            connection.createStatement().use { it.execute("attach '$dbPath' as f (read_only)") }
+            // In this order: allowed_paths cannot be set once external access is off, and the lock comes last.
+            listOf(
+                "set threads = 1",
+                "set memory_limit = '$MEMORY_LIMIT'",
+                "set autoinstall_known_extensions = false",
+                "set autoload_known_extensions = false",
+                "set temp_directory = ''",
+                "set allowed_paths = ['$dbPath', '$dbPath.wal', '$runsPath']",
+                "set enable_external_access = false",
+                "attach '$dbPath' as f (read_only)",
+                "set lock_configuration = true",
+            ).forEach { sql -> statement().use { it.execute(sql) } }
         } catch (e: Exception) {
             connection.close()
             throw e
         }
     }
 
-    /** The `.db`'s tables. */
+    /** The `.db`'s base tables. A view is not a table here: it would run a query of the file's own. */
     val tables: Set<String> by lazy {
-        query("select table_name from information_schema.tables where table_catalog = 'f'") { it.getString(1) }.toSet()
+        query(
+            "select table_name from information_schema.tables where table_catalog = 'f' and table_schema = 'main' " +
+                "and table_type = 'BASE TABLE'",
+        ) { it.text(1, "table name") }
+            .toSet()
+            .also { if ("complete_runs" !in it) throw RaidRefusedException("the .db has no complete_runs table") }
     }
 
-    /** Every run's score, index 0 at rank 1. The ranks must run from 1 with no gap. */
+    /** Every run's score, index 0 at rank 1. The ranks run from 1 with no gap, and no score is above the one before. */
     fun scores(): IntArray {
-        val rows =
-            query("select rank, point from read_parquet('$runsPath') order by rank") {
-                it.getLong(1) to
-                    it.getLong(2)
-            }
-        rows.forEachIndexed { index, (rank, _) ->
+        capped("read_parquet('$runsPath')")
+        val scores = mutableListOf<Int>()
+        query("select rank, point from read_parquet('$runsPath') order by rank") {
+            it.int(1, "rank") to
+                it.int(2, "point")
+        }.forEachIndexed { index, (rank, point) ->
             if (rank !=
-                index + 1L
+                index + 1
             ) {
                 throw RaidRefusedException("the parquet's ranks have a gap or a repeat at ${index + 1}")
             }
+            if (point < 0) throw RaidRefusedException("the parquet's score at rank $rank is below 0")
+            if (index > 0 &&
+                point > scores[index - 1]
+            ) {
+                throw RaidRefusedException("the parquet's score rises at rank $rank")
+            }
+            scores += point
         }
-        return IntArray(rows.size) { rows[it].second.toInt() }
+        return scores.toIntArray()
     }
 
     /** 대결전: the armour types of the parquet's score columns, in column order. Empty for 총력전. */
     fun armors(): List<ArmorType> =
         query(
             "select name from parquet_schema('$runsPath') where name like '%\\_point' escape '\\'",
-        ) { it.getString(1) }
+        ) { it.text(1, "column") }
             .map { RankingManifest.armorType(it.removeSuffix("_point")) }
 
     /** One armour type's scores, highest first. */
     fun armorScores(armor: ArmorType): IntArray {
-        val rows =
-            query("select \"${fileName(armor)}_point\" from read_parquet('$runsPath') order by 1 desc") { it.getInt(1) }
-        return rows.toIntArray()
+        capped("read_parquet('$runsPath')")
+        val column = "${fileName(armor)}_point"
+        return query("select \"$column\" from read_parquet('$runsPath') order by 1 desc") { rows ->
+            rows.int(1, column).also { if (it < 0) throw RaidRefusedException("a $column is below 0") }
+        }.toIntArray()
     }
 
-    /** 총력전: `difficulty_stats`, or null when the file has none. */
+    /** 총력전: `difficulty_stats`, or null when the file has none or names a difficulty we do not know. */
     fun difficultyStats(): List<DifficultyStat>? {
         if ("difficulty_stats" !in tables) return null
-        return query(
-            "select difficulty_level, run_count, start_rank, end_rank, min_point, max_point from f.difficulty_stats order by start_rank",
-        ) {
-            DifficultyStat(
-                RankingManifest.difficulty(it.getString(1)),
-                it.getInt(2),
-                it.getInt(3),
-                it.getInt(4),
-                it.getInt(5),
-                it.getInt(6),
-            )
-        }
+        capped(table("difficulty_stats"))
+        val rows =
+            query(
+                "select difficulty_level, run_count, start_rank, end_rank, min_point, max_point " +
+                    "from ${table("difficulty_stats")} " +
+                    "order by start_rank",
+            ) { rows ->
+                RankingManifest.difficultyOrNull(rows.text(1, "difficulty_level"))?.let {
+                    DifficultyStat(
+                        it,
+                        rows.int(2, "run_count"),
+                        rows.int(3, "start_rank"),
+                        rows.int(4, "end_rank"),
+                        rows.int(5, "min_point"),
+                        rows.int(6, "max_point"),
+                    )
+                }
+            }
+        return if (rows.any { it == null }) null else rows.filterNotNull()
     }
 
     /**
      * 대결전: `combined_difficulty_stats` summed per armour type and difficulty, the positions of its
-     * lists taken in [order]; `None` is the null key. Null when the file has none, or when a list's
-     * length is not the number of armour types.
+     * lists taken in [order]; `None` is the null key. Null when the file has none, a list's length
+     * is not the number of armour types, a name is not a difficulty we know or a count is below 0.
      */
     fun combinedCounts(order: List<ArmorType>): Map<ArmorType, Map<Difficulty?, Int>>? {
         if ("combined_difficulty_stats" !in tables) return null
+        capped(table("combined_difficulty_stats"))
         val wrong =
             query(
-                "select count(*) from f.combined_difficulty_stats where len(difficulties) <> ${order.size}",
-            ) { it.getLong(1) }
+                "select count(*) from f.combined_difficulty_stats " +
+                    "where len(difficulties) is distinct from ${order.size} or run_count is null or run_count < 0",
+            ) { it.long(1, "count") }
         if (wrong.single() > 0) return null
         val counts = order.associateWith { mutableMapOf<Difficulty?, Int>() }
-        query(
-            "select i, d, sum(run_count) from (" +
-                "select unnest(difficulties) d, generate_subscripts(difficulties, 1) i, run_count " +
-                "from f.combined_difficulty_stats) group by all",
-        ) { Triple(it.getInt(1), it.getString(2), it.getLong(3).toInt()) }
-            .forEach { (position, name, runs) ->
-                val difficulty = if (name == NONE) null else RankingManifest.difficulty(name)
-                counts.getValue(order[position - 1]).merge(difficulty, runs, Int::plus)
-            }
+        val rows =
+            query(
+                "select i, d, sum(run_count) from (" +
+                    "select unnest(difficulties) d, generate_subscripts(difficulties, 1) i, run_count " +
+                    "from f.combined_difficulty_stats) group by all",
+            ) { Triple(it.int(1, "position"), it.text(2, "difficulty"), it.int(3, "run_count")) }
+        for ((position, name, runs) in rows) {
+            val difficulty = if (name == NONE) null else RankingManifest.difficultyOrNull(name) ?: return null
+            counts.getValue(order[position - 1]).merge(difficulty, runs, Int::plus)
+        }
         return counts
     }
 
     /** The ranks of the runs with teams (`complete_runs`), smallest first. */
-    fun teamRanks(): IntArray = query("select rank from f.complete_runs order by rank") { it.getInt(1) }.toIntArray()
+    fun teamRanks(): IntArray {
+        capped(table("complete_runs"))
+        return query("select rank from f.complete_runs order by rank") { it.int(1, "rank") }.toIntArray()
+    }
 
     /** The file has the opening skill order: `mulligan` as numbers (old files have a BOOLEAN that is always false). */
     fun hasOpening(armor: ArmorType?): Boolean =
         query(
-            "select data_type from information_schema.columns where table_catalog = 'f' " +
+            "select data_type from information_schema.columns where table_catalog = 'f' and table_schema = 'main' " +
                 "and table_name = '${studentsTable(armor)}' and column_name = 'mulligan'",
-        ) { it.getString(1) }.singleOrNull().let { it != null && it != "BOOLEAN" }
+        ) { it.text(1, "data type") }.singleOrNull().let { it != null && it != "BOOLEAN" }
 
     /** Whether the file has teams for [armor] (null: the 총력전 tables). */
     fun hasTeams(armor: ArmorType?): Boolean = runsTable(armor) in tables && studentsTable(armor) in tables
@@ -152,6 +181,9 @@ class RankingFiles(
         armor: ArmorType?,
         consume: (Clear) -> Unit,
     ) {
+        capped(table(runsTable(armor)))
+        capped(table("complete_runs"))
+        capped(table(studentsTable(armor)))
         val opening = hasOpening(armor)
         val score = if (armor == null) "c.point" else "c.\"${fileName(armor)}_point\""
         val sql =
@@ -161,7 +193,7 @@ class RankingFiles(
                 " from f.${runsTable(armor)} r join f.${studentsTable(armor)} s on s.runid = r.runid " +
                 "join f.complete_runs c on cast(c.crunid as bigint) = cast(r.crunid as bigint) " +
                 "order by c.rank, c.crunid, r.runid, s.slot"
-        connection.createStatement().use { statement ->
+        statement().use { statement ->
             statement.executeQuery(sql).use { rows ->
                 var current: Long? = null
                 var rank = 0
@@ -181,27 +213,27 @@ class RankingFiles(
                     parties.clear()
                 }
                 while (rows.next()) {
-                    val clearId = rows.getLong(3)
+                    val clearId = rows.long(3, "crunid")
                     if (clearId != current) {
                         endClear()
                         current = clearId
-                        rank = rows.getInt(1)
-                        points = rows.getInt(2)
+                        rank = rows.int(1, "rank")
+                        points = rows.int(2, "point")
                         run = null
                     }
-                    val runId = rows.getLong(4)
+                    val runId = rows.long(4, "runid")
                     if (runId != run) {
                         endParty()
                         run = runId
                     }
                     members +=
                         Member(
-                            studentId = rows.getInt(5),
-                            build = Build.fromFile(rows.getString(6)),
-                            level = rows.getInt(7),
-                            slot = rows.getInt(8),
-                            assist = rows.getBoolean(9),
-                            opening = rows.getObject(10)?.let { rows.getInt(10) },
+                            studentId = rows.int(5, "sid"),
+                            build = Build.fromFile(rows.text(6, "build")),
+                            level = rows.int(7, "level"),
+                            slot = rows.int(8, "slot"),
+                            assist = rows.bool(9, "assist"),
+                            opening = if (opening) rows.int(10, "mulligan") else null,
                         )
                 }
                 endClear()
@@ -210,20 +242,36 @@ class RankingFiles(
     }
 
     /** Every student id with teams for [armor]. */
-    fun studentIds(armor: ArmorType?): Set<Int> =
-        query("select distinct sid from f.${studentsTable(armor)}") { it.getInt(1) }.toSet()
+    fun studentIds(armor: ArmorType?): Set<Int> {
+        capped(table(studentsTable(armor)))
+        return query("select distinct sid from f.${studentsTable(armor)}") { it.int(1, "sid") }.toSet()
+    }
 
     override fun close() = connection.close()
 
-    private fun <T> query(
+    /** Runs one query through the reader's own locked connection. */
+    internal fun <T> query(
         sql: String,
         row: (ResultSet) -> T,
     ): List<T> =
-        connection.createStatement().use { statement ->
+        statement().use { statement ->
             statement.executeQuery(sql).use { rows ->
                 buildList { while (rows.next()) add(row(rows)) }
             }
         }
+
+    private fun statement() = connection.createStatement().apply { queryTimeout = QUERY_SECONDS }
+
+    /** `f.<name>`, refused unless it is one of the `.db`'s base tables. */
+    private fun table(name: String): String {
+        if (name !in tables) throw RaidRefusedException("the .db has no table $name")
+        return "f.$name"
+    }
+
+    private fun capped(from: String) {
+        val rows = query("select count(*) from $from") { it.long(1, "count") }.single()
+        if (rows > maxRows) throw RaidRefusedException("$from has $rows rows, more than $maxRows")
+    }
 
     private fun runsTable(armor: ArmorType?) = if (armor == null) "runs" else "runs_${fileName(armor)}"
 
@@ -232,6 +280,15 @@ class RankingFiles(
     companion object {
         /** DuckDB's own memory, outside the Java heap (plan 4: the server has 2 GB). */
         const val MEMORY_LIMIT = "256MB"
+
+        /**
+         * The most rows one table or the parquet may have. The largest sample has 284,374 runs and
+         * about 350,000 students rows; the lists are on the Java heap, outside DuckDB's limit.
+         */
+        const val MAX_ROWS = 2_000_000L
+
+        /** The time limit of one statement. It does not cover fetching a streamed result. */
+        const val QUERY_SECONDS = 60
         private const val NONE = "None"
 
         /** `Light`, `Elastic`: the armour type as the files write it in table and column names. */
@@ -244,8 +301,40 @@ class RankingFiles(
                     .normalize()
                     .toString()
                     .replace('\\', '/')
-            require('\'' !in text && '"' !in text) { "A ranking file path must not hold quotes: $text" }
+            require('\'' !in text && '"' !in text) { "A ranking file path must not hold quotes" }
             return text
         }
+
+        private fun ResultSet.long(
+            index: Int,
+            what: String,
+        ): Long {
+            val value = getLong(index)
+            if (wasNull()) throw RaidRefusedException("a $what is empty")
+            return value
+        }
+
+        private fun ResultSet.int(
+            index: Int,
+            what: String,
+        ): Int {
+            val value = long(index, what)
+            if (value !in Int.MIN_VALUE..Int.MAX_VALUE) throw RaidRefusedException("a $what is out of range: $value")
+            return value.toInt()
+        }
+
+        private fun ResultSet.bool(
+            index: Int,
+            what: String,
+        ): Boolean {
+            val value = getBoolean(index)
+            if (wasNull()) throw RaidRefusedException("a $what is empty")
+            return value
+        }
+
+        private fun ResultSet.text(
+            index: Int,
+            what: String,
+        ): String = getString(index) ?: throw RaidRefusedException("a $what is empty")
     }
 }

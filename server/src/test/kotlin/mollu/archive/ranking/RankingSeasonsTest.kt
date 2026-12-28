@@ -62,4 +62,32 @@ class RankingSeasonsTest {
         assertEquals("boss 'Binah' is not our nightmare", refused(raid(internal = "Binah_Indoor")))
         assertEquals("terrain [STREET] has not our indoor", refused(raid(terrains = setOf(Terrain.STREET))))
     }
+
+    @Test
+    fun `each beta is tied to its own start day`() {
+        val betas =
+            seasons +
+                JapanSeason(5, Content.GRAND_ASSAULT, "BETA", "binah", Terrain.STREET, LocalDate.parse("2023-07-12"))
+
+        fun beta(
+            season: String,
+            date: String,
+        ) = raid(season, date, "Binah_Street", setOf(Terrain.STREET), Content.GRAND_ASSAULT)
+
+        fun refused(raid: ManifestRaid) =
+            assertFailsWith<RaidRefusedException> { RankingSeasons.match(raid, betas) }.message
+        assertEquals(5, RankingSeasons.match(beta("B2", "2023-07-12"), betas).id)
+        assertEquals("number B2 is not our BETA", refused(beta("B2", "2023-06-28")))
+        assertEquals("number B1 is not our BETA", refused(beta("B1", "2023-07-12")))
+    }
+
+    @Test
+    fun `the platinum rank changes on each border day, not the day before`() {
+        fun total(day: String) = RankingSeasons.platinumRank(Content.TOTAL_ASSAULT, LocalDate.parse(day))
+
+        fun grand(day: String) = RankingSeasons.platinumRank(Content.GRAND_ASSAULT, LocalDate.parse(day))
+        assertEquals(listOf(10_000, 15_000), listOf(total("2023-02-28"), total("2023-03-01")))
+        assertEquals(listOf(15_000, 20_000), listOf(total("2023-08-29"), total("2023-08-30")))
+        assertEquals(listOf(15_000, 20_000), listOf(grand("2023-09-12"), grand("2023-09-13")))
+    }
 }

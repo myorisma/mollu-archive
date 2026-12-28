@@ -38,9 +38,10 @@ create table ranking_difficulties (
   rank_from   int,                     -- 총력전 only: 대결전 files have no rank range per difficulty
   rank_to     int,
   score_from  int,
-  score_to    int
+  score_to    int,
+  constraint ranking_difficulties_armor_check check (armor_type in ('light', 'heavy', 'special', 'elastic', 'composite')),
+  constraint ranking_difficulties_difficulty_check check (difficulty in ('normal', 'hard', 'very_hard', 'hardcore', 'extreme', 'insane', 'torment', 'lunatic'))
 );
-create index ranking_difficulties_season_idx on ranking_difficulties (season_id);
 
 -- One set of parties: the same whatever the order of the parties or of the students in them.
 -- parties: [{"students": [id, ...], "assists": {"id": clears}, "opening": [n, ...] | null,
@@ -53,7 +54,9 @@ create table ranking_compositions (
   parties     jsonb       not null,
   party_count smallint    not null,
   clears      int         not null,
-  best_rank   int         not null
+  best_rank   int         not null,
+  constraint ranking_compositions_armor_check check (armor_type in ('light', 'heavy', 'special', 'elastic', 'composite')),
+  constraint ranking_compositions_difficulty_check check (difficulty in ('normal', 'hard', 'very_hard', 'hardcore', 'extreme', 'insane', 'torment', 'lunatic'))
 );
 create index ranking_compositions_season_idx on ranking_compositions (season_id, armor_type, difficulty);
 create index ranking_compositions_students_idx on ranking_compositions using gin (students);
@@ -68,9 +71,10 @@ create table ranking_student_usage (
   own_clears    int         not null,
   assist_clears int         not null,
   own_builds    jsonb       not null,
-  assist_builds jsonb       not null
+  assist_builds jsonb       not null,
+  constraint ranking_student_usage_armor_check check (armor_type in ('light', 'heavy', 'special', 'elastic', 'composite')),
+  constraint ranking_student_usage_difficulty_check check (difficulty in ('normal', 'hard', 'very_hard', 'hardcore', 'extreme', 'insane', 'torment', 'lunatic'))
 );
-create index ranking_student_usage_season_idx on ranking_student_usage (season_id, armor_type, difficulty);
 create index ranking_student_usage_student_idx on ranking_student_usage (student_id);
 
 -- The one clear with the fewest 전용무기 among the player's own students; a tie goes to the best
@@ -83,6 +87,14 @@ create table ranking_fewest_weapon_clears (
   weapons    smallint    not null,
   rank       int         not null,
   score      int         not null,
-  parties    jsonb       not null
+  parties    jsonb       not null,
+  constraint ranking_fewest_weapon_clears_armor_check check (armor_type in ('light', 'heavy', 'special', 'elastic', 'composite')),
+  constraint ranking_fewest_weapon_clears_difficulty_check check (difficulty in ('normal', 'hard', 'very_hard', 'hardcore', 'extreme', 'insane', 'torment', 'lunatic'))
 );
-create index ranking_fewest_weapon_clears_season_idx on ranking_fewest_weapon_clears (season_id);
+
+-- One row per bucket: a null armour type or difficulty is a value here. jOOQ cannot parse nulls not distinct.
+/* [jooq ignore start] */
+alter table ranking_difficulties add constraint ranking_difficulties_key unique nulls not distinct (season_id, armor_type, difficulty);
+alter table ranking_student_usage add constraint ranking_student_usage_key unique nulls not distinct (season_id, armor_type, difficulty, student_id);
+alter table ranking_fewest_weapon_clears add constraint ranking_fewest_weapon_clears_key unique nulls not distinct (season_id, armor_type, difficulty);
+/* [jooq ignore stop] */

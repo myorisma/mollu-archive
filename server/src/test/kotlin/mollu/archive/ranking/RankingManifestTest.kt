@@ -71,4 +71,64 @@ class RankingManifestTest {
     fun `a region that is not there is an error`() {
         assertFailsWith<IllegalArgumentException> { RankingManifest.read(manifest, "KR") }
     }
+
+    private fun entry(
+        date: String,
+        db: String = "JP/$date.db",
+        runs: String = "JP/${date}_unfiltered_runs.parquet",
+        season: String = "S1",
+    ) = """{"internal": "Chesed_Indoor", "season": "$season", "date": "$date", "terrain": "Indoor",
+        |"type": "Total Assault", "source": "plana", "db": "$db", "unfiltered_runs": "$runs"}
+        """.trimMargin()
+
+    private fun read(vararg entries: String) =
+        RankingManifest.read("""{"databases": {"JP": [${entries.joinToString()}]}}""".toByteArray(), "JP")
+
+    @Test
+    fun `a file path outside the region's files is refused`() {
+        val db = """is not JP/[0-9]{8}\.db"""
+        val runs = """is not JP/[0-9]{8}_unfiltered_runs\.parquet"""
+        val read =
+            read(
+                entry("20221207", db = "../../x"),
+                entry("20221208", db = "https://other.host/x"),
+                entry("20221209", runs = "../../x"),
+                entry("20221210", db = "EU/20221210.db"),
+                entry("20221211"),
+            )
+        assertEquals(
+            listOf(
+                "JP[0] (S1 20221207): db '../../x' $db",
+                "JP[1] (S1 20221208): db 'https://other.host/x' $db",
+                "JP[2] (S1 20221209): unfiltered_runs '../../x' $runs",
+                "JP[3] (S1 20221210): db 'EU/20221210.db' $db",
+            ),
+            read.refused,
+        )
+        assertEquals(listOf("JP/20221211.db"), read.raids.map { it.dbPath })
+    }
+
+    @Test
+    fun `two entries for one raid are both left out`() {
+        val read = read(entry("20221207"), entry("20221207", season = "S2"), entry("20221214"))
+        assertEquals(listOf(LocalDate.of(2022, 12, 14)), read.raids.map { it.date })
+        assertEquals(
+            listOf(
+                "JP[0] (S1 20221207): another entry has the same type and date",
+                "JP[1] (S2 20221207): another entry has the same type and date",
+            ),
+            read.refused,
+        )
+    }
+
+    @Test
+    fun `outside text in a log line has no control characters and is cut`() {
+        assertEquals("ab", RankingManifest.outside("a\nb\u001b"))
+        assertEquals("x".repeat(80) + "…", RankingManifest.outside("x".repeat(500)))
+        assertEquals("", RankingManifest.outside(null))
+        assertEquals(
+            listOf("JP[0] (S1 20221207): unknown source 'ab'"),
+            read(entry("20221207").replace("plana", "a\\nb")).refused,
+        )
+    }
 }
