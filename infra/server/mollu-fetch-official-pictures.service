@@ -7,9 +7,9 @@
 #
 # Started at once by mollu-fetch-official-pictures.path when the web app saves a request (it leaves
 # a marker in a folder of its own, never in the picture folder), and by
-# mollu-fetch-official-pictures.timer (two minutes after boot, then ten minutes after each run ends:
-# the requests a run left at minute 7, and the rows of a killed run, which it ends as interrupted).
-# When it ends, whatever its exit code, it starts the upload step (OnSuccess and OnFailure below); the
+# mollu-fetch-official-pictures.timer (two minutes after boot, then an hour after each run ends: the
+# requests a run left at minute 7, and the rows of a killed run, which it ends as interrupted). When
+# it ends, whatever its exit code, it starts the upload step (OnSuccess and OnFailure below); the
 # upload timer catches a start that is missed. Installed to /usr/local/lib/systemd/system/ like the
 # copy units, so that it can be masked.
 #
