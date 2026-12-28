@@ -2,12 +2,12 @@ import { expect, type Page, test } from '@playwright/test';
 import { expectFits } from './editor';
 import { applyDarkTheme } from './theme-attribute';
 
-// The login popup's restyled head (docs/design/direction.md 5.10a, 2026-12-24): the sky band with
-// the logo, the title as a plate, the 25rem width and the white passkey button, at 390 and 1440 in
-// both themes, with no sideways scroll and no serious axe violation; and another dialog that uses
-// .dialog-head keeps the 5.8 look. The steps and texts are LoginPopup.test.tsx's.
+// The login popup (docs/design/direction.md 5.10a): the 5.8 head every dialog has, with the logo on
+// a row above the title and the ×, on every step, at 320, 390 and 1440 in both themes, with no
+// sideways scroll and no serious axe violation; the 25rem width and the white passkey button. The
+// texts are LoginPopup.test.tsx's.
 
-const SIZES = [390, 1440];
+const SIZES = [320, 390, 1440];
 /** A folder for photographs of the popup, when the run names one (the PR's pictures). */
 const SHOTS = process.env.LOGIN_SHOTS;
 
@@ -17,16 +17,26 @@ async function headLook(page: Page, selector: string) {
     const dialog = document.querySelector(root) as HTMLElement;
     const head = dialog.querySelector('.dialog-head') as HTMLElement;
     const title = head.querySelector('.dialog-title') as HTMLElement;
+    const close = head.querySelector('.dialog-close') as HTMLElement;
+    const logo = head.querySelector('.dialog-head-logo');
     const bar = getComputedStyle(title, '::before');
+    const [headStyle, titleStyle] = [getComputedStyle(head), getComputedStyle(title)];
+    const [words, cross] = [title.getBoundingClientRect(), close.getBoundingClientRect()];
     return {
-      width: Math.round(dialog.getBoundingClientRect().width),
-      headDisplay: getComputedStyle(head).display,
-      headBorderBottom: getComputedStyle(head).borderBottomWidth,
-      titleBackground: getComputedStyle(title).backgroundColor,
-      titleClip: getComputedStyle(title).clipPath,
-      barDisplay: bar.display,
-      barWidth: bar.width,
-      logo: head.querySelector('.dialog-head-logo') !== null,
+      shared: [
+        headStyle.backgroundImage,
+        headStyle.borderBottom,
+        titleStyle.backgroundColor,
+        titleStyle.clipPath,
+        titleStyle.fontSize,
+        titleStyle.color,
+        bar.display,
+        bar.width,
+        bar.backgroundColor,
+      ],
+      // The × sits on the title's row, to its right.
+      oneRow: cross.top < words.bottom && words.top < cross.bottom && cross.left >= words.right - 1,
+      logoAbove: logo !== null && logo.getBoundingClientRect().bottom <= words.top,
     };
   }, selector);
 }
@@ -90,66 +100,26 @@ async function passkeyContrast(page: Page): Promise<number> {
   );
 }
 
-for (const theme of ['light', 'dark'] as const) {
-  test(`the login popup in the site's look, ${theme}`, async ({ page }) => {
-    if (theme === 'dark') await applyDarkTheme(page);
-    // Discord is off in this run; offer it so all three method buttons show.
-    await page.route('**/api/v1/signup', async (route) => {
-      if (route.request().method() !== 'GET') return route.fallback();
-      const response = await route.fetch();
-      const status = await response.json();
-      await route.fulfill({ response, json: { ...status, providers: ['google', 'discord'] } });
-    });
-    await page.goto('/?login=error');
-    const dialog = page.getByRole('dialog', { name: '로그인' });
-    await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('alert')).toBeVisible();
+/** Each step of the popup: the address that opens it and what `GET /signup` says for it. */
+const STEPS = [
+  { step: 'login', flag: 'error', title: '로그인', status: {} },
+  {
+    step: 'signup',
+    flag: 'signup',
+    title: '가입',
+    status: { signupOpen: true, pending: { provider: 'discord', reason: 'signup' } },
+  },
+  {
+    step: 'consent',
+    flag: 'consent',
+    title: '약관 동의',
+    status: { signupOpen: true, pending: { provider: 'discord', reason: 'reconsent' } },
+  },
+  { step: 'closed', flag: 'signup', title: '가입', status: { signupOpen: false, pending: null } },
+];
 
-    for (const width of SIZES) {
-      await expectFits(page, width, `login popup, ${theme}`);
-      const box = await dialog.boundingBox();
-      expect(box?.width, `the popup's width at ${width}px`).toBeLessThanOrEqual(
-        Math.min(400, width - 32) + 1,
-      );
-      if (width === 1440) expect(box?.width).toBeCloseTo(400, 0);
-
-      if (SHOTS) await dialog.screenshot({ path: `${SHOTS}/login-${width}-${theme}.png` });
-      const look = await headLook(page, 'dialog.login-popup');
-      // The plate: white words on --title-plate, cut at its right end; the short sky bar is gone.
-      expect(look.titleBackground).toBe(
-        theme === 'dark' ? 'rgb(47, 116, 208)' : 'rgb(45, 70, 100)',
-      );
-      expect(look.titleClip).toContain('polygon');
-      expect(look.barDisplay).toBe('none');
-      expect(look.logo).toBe(true);
-      // Every control stays 44px or more, and the three method buttons are one height, 44px.
-      const heights = await dialog
-        .locator('a.login-provider, button.login-provider, .dialog-close')
-        .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height));
-      for (const height of heights) expect(height).toBeGreaterThanOrEqual(44);
-      const methods = await dialog
-        .locator(':is(.is-google, .is-discord, .is-passkey).login-provider')
-        .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height));
-      expect(methods, `the method buttons' heights at ${width}px`).toEqual([44, 44, 44]);
-      // Only the logo of the theme shows.
-      const shown = await dialog
-        .locator('.dialog-head-logo img')
-        .evaluateAll((imgs) =>
-          imgs
-            .filter((img) => getComputedStyle(img).display !== 'none')
-            .map((img) => img.className),
-        );
-      expect(shown).toEqual([theme === 'dark' ? 'dialog-logo-night' : 'dialog-logo-paper']);
-    }
-    // The plate stays white in the dark theme, so the passkey words keep its navy word colour.
-    if (theme === 'dark') expect(await passkeyContrast(page)).toBeGreaterThanOrEqual(4.5);
-  });
-}
-
-test('another dialog with .dialog-head keeps the 5.8 head', async ({ page }) => {
-  await page.goto('/?login=error');
-  await expect(page.getByRole('dialog', { name: '로그인' })).toBeVisible();
-  // A stand-in for the card picture window, which uses the same head classes.
+/** A stand-in for another window with the shared head, as the card picture window draws it. */
+async function otherHead(page: Page) {
   await page.evaluate(() => {
     const other = document.createElement('dialog');
     other.className = 'dialog other-dialog';
@@ -158,16 +128,68 @@ test('another dialog with .dialog-head keeps the 5.8 head', async ({ page }) => 
       '<div class="dialog-head"><h2 class="dialog-title">다른 창</h2><button type="button" class="dialog-close" aria-label="닫기"></button></div>';
     document.body.append(other);
   });
-  const other = await headLook(page, 'dialog.other-dialog');
-  expect(other.headDisplay).toBe('flex');
-  expect(other.headBorderBottom).toBe('1px');
-  expect(other.titleBackground).toBe('rgba(0, 0, 0, 0)');
-  expect(other.titleClip).toBe('none');
-  expect(other.barDisplay).not.toBe('none');
-  expect(other.barWidth).toBe('4px');
-  expect(other.logo).toBe(false);
-  expect(other.width).not.toBe(400);
-});
+  const look = await headLook(page, 'dialog.other-dialog');
+  await page.locator('dialog.other-dialog').evaluate((element) => element.remove());
+  return look.shared;
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  for (const { step, flag, title, status } of STEPS) {
+    test(`the ${step} step has the shared dialog head with the logo above, ${theme}`, async ({
+      page,
+    }) => {
+      if (theme === 'dark') await applyDarkTheme(page);
+      await page.route('**/api/v1/signup', async (route) => {
+        if (route.request().method() !== 'GET') return route.fulfill({ status: 204 });
+        const response = await route.fetch();
+        // Discord is off in this run; offer it so all three method buttons show.
+        const json = { ...(await response.json()), providers: ['google', 'discord'], ...status };
+        await route.fulfill({ response, json });
+      });
+      await page.goto(`/?login=${flag}`);
+      const dialog = page.getByRole('dialog', { name: title });
+      await expect(dialog).toBeVisible();
+      // The first focus is the step's own first control, not the ×.
+      await expect(dialog.locator('[data-autofocus]').first()).toBeFocused();
+
+      for (const width of SIZES) {
+        await expectFits(page, width, `login popup ${step}, ${theme}`);
+        const box = await dialog.boundingBox();
+        expect(box?.width, `the popup's width at ${width}px`).toBeLessThanOrEqual(
+          Math.min(400, width - 32) + 1,
+        );
+        if (width === 1440) expect(box?.width).toBeCloseTo(400, 0);
+        if (SHOTS) await dialog.screenshot({ path: `${SHOTS}/${step}-${width}-${theme}.png` });
+
+        const look = await headLook(page, 'dialog.login-popup');
+        expect(look.oneRow, `the title and the × on one row at ${width}px`).toBe(true);
+        expect(look.logoAbove, `the logo above the title at ${width}px`).toBe(true);
+        expect(look.shared).toEqual(await otherHead(page));
+        await expect(dialog.locator('.dialog-head-logo img:visible')).toHaveCSS('height', '32px');
+        // Every button in the head and the three method buttons stay 44px or more.
+        const heights = await dialog
+          .locator('a.login-provider, button.login-provider, .dialog-close')
+          .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height));
+        for (const height of heights) expect(height).toBeGreaterThanOrEqual(44);
+        // Only the logo of the theme shows.
+        const shown = await dialog
+          .locator('.dialog-head-logo img')
+          .evaluateAll((imgs) =>
+            imgs
+              .filter((img) => getComputedStyle(img).display !== 'none')
+              .map((img) => img.className),
+          );
+        expect(shown).toEqual([theme === 'dark' ? 'dialog-logo-night' : 'dialog-logo-paper']);
+      }
+      // The plate stays white in the dark theme, so the passkey words keep its navy word colour.
+      if (theme === 'dark' && step === 'login') {
+        expect(await passkeyContrast(page)).toBeGreaterThanOrEqual(4.5);
+      }
+      await dialog.getByRole('button', { name: '닫기' }).first().click();
+      await expect(dialog).toBeHidden();
+    });
+  }
+}
 
 // The one control height in the popup (direction.md 96): three 36px plates in 44px boxes with the
 // words on one line, 12px between the plates, and 「또는」 as far from the plates as before.
