@@ -12,7 +12,7 @@ import mollu.archive.tactic.document.Step
 import mollu.archive.tactic.document.TacticDocument
 import mollu.archive.tactic.document.TacticJson
 import org.hamcrest.Matchers.contains
-import org.jooq.JSONB
+import org.jooq.JSON
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -33,6 +33,7 @@ import java.awt.Color
 import java.io.InputStream
 import java.nio.file.Files
 import java.time.Duration
+import java.time.OffsetDateTime
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
@@ -269,7 +270,8 @@ class CardPictureTacticApiTest : CardPictureDbTest() {
         val other = createTactic(author)
         dsl
             .update(TACTICS)
-            .set(TACTICS.DRAFT, JSONB.valueOf("""{"note":"${ids.first()}"}"""))
+            .set(TACTICS.DRAFT, JSON.valueOf("""{"note":"${ids.first()}"}"""))
+            .set(TACTICS.DRAFT_SAVED_AT, OffsetDateTime.now())
             .where(TACTICS.PUBLIC_ID.eq(other))
             .execute()
 
