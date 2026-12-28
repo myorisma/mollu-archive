@@ -6,9 +6,18 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardOpenOption
 import java.time.Duration
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CompletionStage
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Flow
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /** What a request for one file came to. */
 sealed interface Fetched {
@@ -88,11 +97,15 @@ internal fun copyCapped(
 
 /**
  * The source's own address (plan 2): HTTPS, or HTTP to this machine only (the tests' fake server).
- * Redirects are not followed, so every request goes to this one host.
+ * Redirects are not followed, so every request goes to this one host. Each request has one deadline,
+ * [timeout], for the whole of it, body included: the body goes to a file as it arrives, at most
+ * [maxFileBytes], and a request past its deadline is cancelled, so a source that stalls or drips
+ * cannot hold the run. A file is decoded from that copy only once it has all arrived.
  */
 class HttpRankingSource(
     base: String,
     private val maxFileBytes: Long = RankingSource.MAX_FILE_BYTES,
+    private val timeout: Duration = Duration.ofMinutes(5),
     private val client: HttpClient =
         HttpClient
             .newBuilder()
@@ -110,16 +123,25 @@ class HttpRankingSource(
     }
 
     override fun manifest(): ByteArray {
-        val answer = send("manifest.json", null)
-        if (answer.statusCode() != 200) throw RankingRunException("manifest.json: HTTP ${answer.statusCode()}")
-        val body = decoded(encoding(answer), answer.body())
-        val bytes = body.use { it.readNBytes(RankingSource.MAX_MANIFEST_BYTES.toInt() + 1) }
-        if (bytes.size >
-            RankingSource.MAX_MANIFEST_BYTES
-        ) {
-            throw RankingRunException("manifest.json is larger than 1 MB")
+        val raw = Files.createTempFile("mollu-ranking-manifest-", ".raw")
+        try {
+            val answer = send("manifest.json", null, raw, RankingSource.MAX_MANIFEST_BYTES)
+            if (answer.statusCode() != 200) throw RankingRunException("manifest.json: HTTP ${answer.statusCode()}")
+            val bytes =
+                decodedFile("manifest.json", answer, raw).use {
+                    it.readNBytes(RankingSource.MAX_MANIFEST_BYTES.toInt() + 1)
+                }
+            if (bytes.size >
+                RankingSource.MAX_MANIFEST_BYTES
+            ) {
+                throw RankingRunException("manifest.json is larger than 1 MB")
+            }
+            return bytes
+        } catch (e: RaidRefusedException) {
+            throw RankingRunException("manifest.json: ${e.message}", e)
+        } finally {
+            Files.deleteIfExists(raw)
         }
-        return bytes
     }
 
     override fun file(
@@ -127,70 +149,122 @@ class HttpRankingSource(
         into: Path,
         since: RankingDownload?,
     ): Fetched {
-        val answer = send(path, since)
-        return when (answer.statusCode()) {
-            304 -> {
-                answer.body().close()
-                Fetched.NotModified
-            }
+        val raw = into.resolveSibling("${into.fileName}.raw")
+        try {
+            val answer = send(path, since, raw, maxFileBytes)
+            return when (answer.statusCode()) {
+                304 -> {
+                    Fetched.NotModified
+                }
 
-            200 -> {
-                val bytes =
-                    try {
-                        decoded(encoding(answer), answer.body()).use { copyCapped(it, into, maxFileBytes) }
-                    } catch (e: java.io.IOException) {
-                        // A cut connection or a broken Brotli stream: tried again on the next run.
-                        throw RankingRunException("$path could not be read: ${RankingManifest.outside(e.message)}", e)
-                    }
-                val headers = answer.headers()
-                Fetched.File(
-                    RankingDownload(
-                        into,
-                        headers.firstValue("ETag").orElse(null),
-                        headers.firstValue("Last-Modified").orElse(null),
-                    ),
-                    bytes,
-                )
-            }
+                200 -> {
+                    val bytes = decodedFile(path, answer, raw).use { copyCapped(it, into, maxFileBytes) }
+                    val headers = answer.headers()
+                    Fetched.File(
+                        RankingDownload(
+                            into,
+                            headers.firstValue("ETag").orElse(null),
+                            headers.firstValue("Last-Modified").orElse(null),
+                        ),
+                        bytes,
+                    )
+                }
 
-            // Gone at the source: kept as refused, tried again when the entry changes or by hand.
-            404, 410 -> {
-                answer.body().close()
-                throw RaidRefusedException("HTTP ${answer.statusCode()}")
-            }
+                // Gone at the source: kept as refused, tried again when the entry changes or by hand.
+                404, 410 -> {
+                    throw RaidRefusedException("HTTP ${answer.statusCode()}")
+                }
 
-            // The source refuses us: the run ends at once.
-            403, 429 -> {
-                answer.body().close()
-                throw SourceStopException("$path: HTTP ${answer.statusCode()}", answer.statusCode())
-            }
+                // The source refuses us: the run ends at once.
+                403, 429 -> {
+                    throw SourceStopException("$path: HTTP ${answer.statusCode()}", answer.statusCode())
+                }
 
-            else -> {
-                answer.body().close()
-                throw RankingRunException("$path: HTTP ${answer.statusCode()}")
+                else -> {
+                    throw RankingRunException("$path: HTTP ${answer.statusCode()}")
+                }
             }
+        } finally {
+            Files.deleteIfExists(raw)
         }
     }
 
+    /**
+     * The answer's bytes from [raw], decoded. The whole body has arrived, so a stream that cannot be
+     * decoded is the file's fault, not the network's.
+     */
+    private fun decodedFile(
+        path: String,
+        answer: HttpResponse<*>,
+        raw: Path,
+    ): InputStream {
+        val file = Files.newInputStream(raw)
+        val input =
+            try {
+                decoded(encoding(answer), file)
+            } catch (e: Exception) {
+                // Closed here, so that the raw copy can be deleted (Windows keeps an open file).
+                file.close()
+                if (e is java.io.IOException) {
+                    throw RaidRefusedException("$path cannot be decoded: ${RankingManifest.outside(e.message)}")
+                }
+                throw e
+            }
+        return object : java.io.FilterInputStream(input) {
+            override fun read(
+                b: ByteArray,
+                off: Int,
+                len: Int,
+            ): Int =
+                try {
+                    super.read(b, off, len)
+                } catch (e: java.io.IOException) {
+                    throw RaidRefusedException("$path cannot be decoded: ${RankingManifest.outside(e.message)}")
+                }
+        }
+    }
+
+    /** Sends one request; a 200's body goes into [raw], at most [max] bytes, any other is dropped. */
     private fun send(
         path: String,
         since: RankingDownload?,
-    ): HttpResponse<InputStream> {
+        raw: Path,
+        max: Long,
+    ): HttpResponse<Unit> {
         val request =
             HttpRequest
                 .newBuilder(base.resolve(path))
-                .timeout(Duration.ofMinutes(2))
+                .timeout(timeout)
                 .header("Accept-Encoding", ACCEPTED_ENCODINGS)
                 .GET()
         since?.etag?.let { request.header("If-None-Match", it) }
         since?.lastModified?.let { request.header("If-Modified-Since", it) }
+        var body: CappedFile? = null
+        val handler =
+            HttpResponse.BodyHandler { info ->
+                if (info.statusCode() == 200) {
+                    CappedFile(raw, max).also { body = it }
+                } else {
+                    HttpResponse.BodySubscribers.replacing(Unit)
+                }
+            }
+        val answer = client.sendAsync(request.build(), handler)
         return try {
-            client.send(request.build(), HttpResponse.BodyHandlers.ofInputStream())
-        } catch (e: java.io.IOException) {
-            throw RankingRunException(
-                "$path could not be fetched: ${RankingManifest.outside(e.message ?: e.javaClass.simpleName)}",
-                e,
-            )
+            answer.get(timeout.toMillis(), TimeUnit.MILLISECONDS)
+        } catch (e: TimeoutException) {
+            answer.cancel(true)
+            body?.close()
+            throw RankingRunException("$path took longer than ${timeout.toSeconds()} seconds")
+        } catch (e: ExecutionException) {
+            val cause = e.cause
+            if (cause is RaidRefusedException) throw cause
+            // The client's own time limit (until the headers) is the same deadline.
+            if (cause is java.net.http.HttpTimeoutException) {
+                body?.close()
+                throw RankingRunException("$path took longer than ${timeout.toSeconds()} seconds", cause)
+            }
+            val text = cause?.message ?: cause?.javaClass?.simpleName
+            throw RankingRunException("$path could not be fetched: ${RankingManifest.outside(text)}", cause)
         }
     }
 
@@ -200,6 +274,63 @@ class HttpRankingSource(
             .firstValue("Content-Encoding")
             .orElse("")
             .trim()
+
+    /** Writes a body into [file] as it arrives; past [max] bytes it stops and refuses the raid. */
+    private class CappedFile(
+        private val file: Path,
+        private val max: Long,
+    ) : HttpResponse.BodySubscriber<Unit> {
+        private val done = CompletableFuture<Unit>()
+        private val channel =
+            FileChannel.open(
+                file,
+                StandardOpenOption.CREATE,
+                StandardOpenOption.WRITE,
+                StandardOpenOption.TRUNCATE_EXISTING,
+            )
+        private lateinit var subscription: Flow.Subscription
+        private var written = 0L
+
+        override fun getBody(): CompletionStage<Unit> = done
+
+        override fun onSubscribe(subscription: Flow.Subscription) {
+            this.subscription = subscription
+            subscription.request(1)
+        }
+
+        override fun onNext(item: List<ByteBuffer>) {
+            try {
+                for (buffer in item) {
+                    written += buffer.remaining()
+                    if (written >
+                        max
+                    ) {
+                        throw RaidRefusedException(
+                            "${file.fileName.toString().removeSuffix(".raw")} is larger than $max bytes",
+                        )
+                    }
+                    synchronized(this) { while (buffer.hasRemaining()) channel.write(buffer) }
+                }
+                subscription.request(1)
+            } catch (e: Exception) {
+                subscription.cancel()
+                onError(e)
+            }
+        }
+
+        override fun onError(throwable: Throwable) {
+            close()
+            done.completeExceptionally(throwable)
+        }
+
+        /** Also from the caller at the deadline, so that the partial file can be deleted. */
+        fun close() = synchronized(this) { channel.close() }
+
+        override fun onComplete() {
+            close()
+            done.complete(Unit)
+        }
+    }
 }
 
 /** A folder with the source's layout (`manifest.json`, `JP/…`), for a run on a PC from copies. */

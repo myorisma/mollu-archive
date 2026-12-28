@@ -3,6 +3,9 @@
 # start date), RANKING_ARGS=--limit=10 (at most ten raids, newest first) or RANKING_ARGS=--clear
 # (every ranking row deleted). Everything else as mollu-import-ranking.service; both take the same
 # lock, so they never run at once. Start it with `sudo systemctl start mollu-import-ranking-hand`.
+# The file keeps its last value: write it before every start. A --clear left there empties every
+# ranking row at the next start, and an empty RANKING_ARGS fetches every raid that is due (all 95
+# the first time).
 [Unit]
 Description=mollu-archive Japan ranking import by hand
 After=network-online.target postgresql.service
@@ -29,6 +32,11 @@ Environment=LOGGING_FILE_NAME=/var/log/mollu-ranking/import-ranking.log
 ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/mollu/current.jar import-ranking-stats $RANKING_ARGS
 # The whole first fill of 95 raids is under an hour.
 TimeoutStartSec=2h
+# A run that ended any other way than success (a time limit, an exit on OutOfMemoryError, the
+# kernel's OOM killer, a JVM that does not start) leaves an ERROR line in the shipped log, for the
+# app-errors alarm: the run's own ERROR line is not written when the JVM is killed. Runs as
+# mollu-fetch like ExecStart. $$ is a literal $ for the shell, not a variable systemd fills in.
+ExecStopPost=/bin/sh -c 'if [ "$$SERVICE_RESULT" != success ]; then echo "[import-ranking-hand $$(date -u +%%Y-%%m-%%dT%%H:%%M:%%SZ)] ERROR import-ranking-hand unit $$SERVICE_RESULT ($$EXIT_CODE $$EXIT_STATUS)" >> "$$LOGS_DIRECTORY/import-ranking.log"; fi'
 OOMScoreAdjust=500
 NoNewPrivileges=yes
 PrivateTmp=yes

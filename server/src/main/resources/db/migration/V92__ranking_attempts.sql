@@ -10,7 +10,7 @@ create table ranking_raid_attempts (
   outcome           varchar(20)  not null,
   reason            varchar(300),           -- why, when not stored
   unknown_students  int[],                  -- the ids our student table lacked (outcome unknown_students)
-  new_to_manifest   boolean      not null,   -- first seen by a daily run, not by the first fill
+  new_to_manifest   boolean      not null,   -- started within 21 days of its first try: asked for once more 7 days after it is stored
   reasked_at        timestamptz,            -- when its files were asked for once more (7 days on)
   attempted_at      timestamptz  not null,
   primary key (content, start_date),

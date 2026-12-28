@@ -94,7 +94,8 @@ class RankingImport(
         } catch (e: Exception) {
             // Our side, not the file: a statement past its time limit or DuckDB past its memory limit.
             // The raid is not marked as refused, so the next run tries it again.
-            if (e is SQLTimeoutException || e.message.orEmpty().contains("Out of Memory Error")) {
+            val causes = generateSequence<Throwable>(e) { it.cause }.toList()
+            if (causes.any { it is SQLTimeoutException || it.message.orEmpty().contains("Out of Memory Error") }) {
                 throw RankingRunException("could not be read on our side: ${RankingManifest.outside(e.message)}", e)
             }
             // A broken or crafted file: an unknown name, a missing column, a file DuckDB cannot open.
@@ -145,7 +146,12 @@ class RankingImport(
         db: RankingDownload,
         runs: RankingDownload,
     ) {
-        if ("\\u0000" in raid.entry.toString()) throw RaidRefusedException("the manifest entry holds a NUL character")
+        if (RankingManifest.NUL.containsMatchIn(
+                raid.entry.toString(),
+            )
+        ) {
+            throw RaidRefusedException("the manifest entry holds a NUL character")
+        }
         for (file in listOf(db, runs)) {
             if ((file.etag?.length ?: 0) > MAX_ETAG) throw RaidRefusedException("an ETag is longer than $MAX_ETAG")
             if ((file.lastModified?.length ?: 0) > MAX_LAST_MODIFIED) {
@@ -624,8 +630,13 @@ class RankingImport(
         val JAPAN: ZoneId = ZoneId.of("Asia/Tokyo")
         const val BATCH = 1000
 
-        /** The most sets of parties of one raid; the largest sample has 11,419 (대결전 S40). */
-        const val MAX_SETS = 100_000
+        /**
+         * The most sets of parties of one raid, so that the tallies fit the unit's 256 MB heap. The
+         * largest sample has 11,419 (대결전 S40). Measured under the unit's JAVA_OPTS (SerialGC,
+         * -Xmx256m), as the sum of the heap pools' peaks with the application's own 73 MB before:
+         * 11,419 sets 148 MB, made-up files with 30,000 sets 186 MB and 60,000 sets 244 MB (at the limit).
+         */
+        const val MAX_SETS = 30_000
 
         /** The ETag and Last-Modified columns of V91. */
         const val MAX_ETAG = 200

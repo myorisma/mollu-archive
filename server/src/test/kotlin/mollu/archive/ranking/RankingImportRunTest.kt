@@ -140,28 +140,36 @@ class RankingImportRunTest {
 
     private fun sql(path: Path) = path.toAbsolutePath().toString().replace('\\', '/')
 
-    /** The folder, with the conditional requests of a re-ask answered as [notModified] says. */
-    private fun folder(notModified: Boolean = false) =
-        object : RankingSource {
-            val folder = FolderRankingSource(source)
+    /**
+     * The folder, with the conditional requests of a re-ask answered as [notModified] says; [answer]
+     * answers (or throws) for a path in place of the folder when it gives a result.
+     */
+    private fun folder(
+        notModified: Boolean = false,
+        answer: (String, RankingDownload?) -> Fetched? = { _, _ -> null },
+    ) = object : RankingSource {
+        val folder = FolderRankingSource(source)
 
-            override fun manifest() = folder.manifest()
+        override fun manifest() = folder.manifest()
 
-            override fun file(
-                path: String,
-                into: Path,
-                since: RankingDownload?,
-            ): Fetched {
-                asked += path to since
-                return if (since != null && notModified) Fetched.NotModified else folder.file(path, into, since)
-            }
+        override fun file(
+            path: String,
+            into: Path,
+            since: RankingDownload?,
+        ): Fetched {
+            asked += path to since
+            answer(path, since)?.let { return it }
+            return if (since != null && notModified) Fetched.NotModified else folder.file(path, into, since)
         }
+    }
 
     private fun go(
         options: RankingRunOptions = RankingRunOptions(),
         at: String = "2026-12-28T00:00:00Z",
         source: RankingSource = folder(),
-    ) = run.run(options, source, Clock.fixed(Instant.parse(at), ZoneOffset.UTC)) { pauses += it }
+    ) = run.run(options, source, Clock.fixed(Instant.parse(at), ZoneOffset.UTC), { pauses += it }, temp)
+
+    private val temp get() = Files.createDirectories(dir.resolve("temp"))
 
     private fun attempt(date: String) =
         dsl.fetchOne("select * from ranking_raid_attempts where start_date = cast(? as date)", date)
@@ -186,15 +194,17 @@ class RankingImportRunTest {
         // No match is not fetched: only the two files of S43, five seconds apart.
         assertEquals(listOf("JP/20221207.db", "JP/20221207_unfiltered_runs.parquet"), asked.map { it.first })
         assertEquals(listOf(Duration.ofSeconds(5)), pauses)
-        assertEquals(
-            0L,
-            Files.list(dir).use {
-                it
-                    .filter { p ->
-                        p.fileName.toString().startsWith("mollu-ranking-")
-                    }.count()
-            },
-        )
+        assertEquals(emptyList(), Files.list(temp).use { it.toList() })
+    }
+
+    @Test
+    fun `a run removes what a killed run left in the temp folder`() {
+        val old = Files.createDirectories(temp.resolve("mollu-ranking-123"))
+        Files.writeString(old.resolve("20221207.db"), "half")
+        Files.writeString(temp.resolve("other.txt"), "kept")
+        manifest(mapOf("S43" to "20221207"))
+        assertEquals(RankingImportRun.EXIT_OK, go())
+        assertEquals(listOf("other.txt"), Files.list(temp).use { it.map { p -> p.fileName.toString() }.toList() })
     }
 
     @Test
@@ -258,6 +268,93 @@ class RankingImportRunTest {
         assertEquals("refused", attempt("2022-12-07")!!.get("outcome"))
         asked.clear()
         go()
+        assertEquals(emptyList(), asked)
+        // By hand: fetched again whatever its last outcome.
+        go(RankingRunOptions(season = LocalDate.of(2022, 12, 7)))
+        assertEquals(2, asked.size)
+        // A changed entry: fetched again too.
+        changeEntry()
+        asked.clear()
+        go()
+        assertEquals(2, asked.size)
+    }
+
+    private fun changeEntry() =
+        Files.writeString(
+            source.resolve("manifest.json"),
+            Files.readString(source.resolve("manifest.json")).replace("\"Indoor\",", "\"Indoor\", \"label\": \"new\","),
+        )
+
+    @Test
+    fun `a failed import again keeps what was stored for the raid`() {
+        manifest(mapOf("S43" to "20221207"))
+        go()
+        Files.writeString(source.resolve("JP/20221207.db"), "not a database")
+        changeEntry()
+        assertEquals(RankingImportRun.EXIT_ATTENTION, go())
+        assertEquals("refused", attempt("2022-12-07")!!.get("outcome"))
+        assert(stored("43"))
+    }
+
+    @Test
+    fun `one raid's unexpected failure does not stop the others`() {
+        manifest(mapOf("S43" to "20221207", "S44" to "20221221"))
+        val source =
+            folder { path, _ ->
+                if (path == "JP/20221221.db") throw IllegalStateException("lost the connection") else null
+            }
+        assertEquals(RankingImportRun.EXIT_FAILED, go(source = source))
+        assertNull(attempt("2022-12-21"))
+        assert(stored("43"))
+    }
+
+    @Test
+    fun `a 304 to a request with no condition fails that raid only`() {
+        manifest(mapOf("S43" to "20221207", "S44" to "20221221"))
+        val source = folder { path, _ -> if (path == "JP/20221221.db") Fetched.NotModified else null }
+        assertEquals(RankingImportRun.EXIT_FAILED, go(source = source))
+        assertNull(attempt("2022-12-21"))
+        assert(stored("43"))
+    }
+
+    @Test
+    fun `another run holding the lock ends this one with failure`() {
+        manifest(mapOf("S43" to "20221207"))
+        dsl.connection { connection ->
+            val other =
+                org.jooq.impl.DSL
+                    .using(connection)
+            other.fetchValue("select pg_advisory_lock(hashtext('mollu.ranking:' || current_schema()))")
+            try {
+                assertEquals(RankingImportRun.EXIT_FAILED, go())
+                assertEquals(emptyList(), asked)
+            } finally {
+                other.fetchValue("select pg_advisory_unlock(hashtext('mollu.ranking:' || current_schema()))")
+            }
+        }
+    }
+
+    @Test
+    fun `--season on a raid with no match names the reason`() {
+        manifest(mapOf("S77" to "20230101"), files = emptySet())
+        go()
+        assertEquals(RankingImportRun.EXIT_ATTENTION, go(RankingRunOptions(season = LocalDate.of(2023, 1, 1))))
+    }
+
+    @Test
+    fun `an escaped backslash before u0000 is not a NUL`() {
+        manifest(mapOf("S43" to "20221207"))
+        Files.writeString(
+            source.resolve("manifest.json"),
+            Files
+                .readString(
+                    source.resolve("manifest.json"),
+                ).replace("\"Indoor\",", "\"Indoor\", \"label\": \"a\\\\u0000b\","),
+        )
+        assertEquals(RankingImportRun.EXIT_OK, go())
+        assert(stored("43"))
+        asked.clear()
+        assertEquals(RankingImportRun.EXIT_OK, go())
         assertEquals(emptyList(), asked)
     }
 
@@ -376,7 +473,11 @@ class RankingImportRunTest {
             assertEquals(RankingImportRun.EXIT_FAILED, go(source = served(mapOf("manifest.json" to status))))
         }
         assertEquals(0, dsl.fetchCount(dsl.selectFrom("ranking_raid_attempts")))
-        assert(output.out.contains("ERROR") && output.out.contains("import-ranking-stats: ended with exit 1"))
+        // One ERROR line per run, the last of the run: the reason is a WARN line above it.
+        val errors = output.out.lines().filter { " ERROR " in it }
+        assertEquals(2, errors.size)
+        assert(errors.all { it.endsWith("import-ranking-stats: ended with exit 1") })
+        assert(output.out.contains("the manifest could not be fetched: manifest.json: HTTP 403"))
     }
 
     @Test
@@ -401,6 +502,31 @@ class RankingImportRunTest {
         asked.clear()
         go(at = "2027-01-10T00:00:00Z")
         assertEquals(emptyList(), asked)
+    }
+
+    @Test
+    fun `a re-ask with one file changed fetches the other whole and stores the raid again`() {
+        manifest(mapOf("S90" to "20261216"))
+        go(at = "2026-12-20T00:00:00Z")
+        asked.clear()
+        val source = folder { path, since -> if (since != null && path.endsWith(".db")) Fetched.NotModified else null }
+        assertEquals(RankingImportRun.EXIT_OK, go(at = "2026-12-27T00:00:00Z", source = source))
+        assertEquals(
+            listOf("JP/20261216.db" to true, "JP/20261216_unfiltered_runs.parquet" to true, "JP/20261216.db" to false),
+            asked.map { it.first to (it.second != null) },
+        )
+        assertNotNull(attempt("2026-12-16")!!.get("reasked_at"))
+        assert(stored("90"))
+    }
+
+    @Test
+    fun `a re-ask that is refused is not asked again`() {
+        manifest(mapOf("S90" to "20261216"))
+        go(at = "2026-12-20T00:00:00Z")
+        Files.writeString(source.resolve("JP/20261216.db"), "not a database")
+        assertEquals(RankingImportRun.EXIT_ATTENTION, go(at = "2026-12-27T00:00:00Z"))
+        assertNotNull(attempt("2026-12-16")!!.get("reasked_at"))
+        assert(stored("90"))
     }
 
     @Test

@@ -7,6 +7,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.net.InetSocketAddress
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.Duration
 import java.util.Base64
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -15,15 +16,22 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** The source's address, played by a fake server on this machine: nothing here leaves the PC. */
 class RankingSourceTest {
     @TempDir
     lateinit var dir: Path
 
-    private val server: HttpServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply { start() }
+    private val server: HttpServer =
+        HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+            executor =
+                java.util.concurrent.Executors
+                    .newCachedThreadPool()
+            start()
+        }
     private val base = "http://127.0.0.1:${server.address.port}/v2/"
-    private val asked = mutableListOf<Map<String, String?>>()
+    private val asked = java.util.Collections.synchronizedList(mutableListOf<Map<String, String?>>())
 
     @AfterEach
     fun stop() = server.stop(0)
@@ -102,7 +110,7 @@ class RankingSourceTest {
         val into = dir.resolve("x.db")
         val error = assertFailsWith<RankingRunException> { HttpRankingSource(base).file("JP/x.db", into) }
         assertEquals("an answer in 'gzip' cannot be read", error.message)
-        assertFalse(Files.exists(into))
+        assertEquals(emptyList(), Files.list(dir).use { it.toList() })
     }
 
     @Test
@@ -119,6 +127,78 @@ class RankingSourceTest {
             }
         assertEquals("big.db is larger than 12000 bytes", error.message)
         assertFalse(Files.exists(into))
+    }
+
+    /** Headers at once, then one byte every 100 ms, [bytes] in all (none: a stall). */
+    private fun drip(
+        path: String,
+        bytes: Int,
+    ) = serve(path) {
+        it.sendResponseHeaders(200, 0)
+        try {
+            repeat(bytes) { _ ->
+                it.responseBody.write(1)
+                it.responseBody.flush()
+                Thread.sleep(100)
+            }
+            if (bytes == 0) Thread.sleep(5_000)
+        } catch (_: java.io.IOException) {
+            // The client went away at its deadline.
+        }
+    }
+
+    @Test
+    fun `a body that drips or stalls past the deadline fails the run and leaves no file`() {
+        drip("JP/drip.db", 50)
+        drip("JP/stall.db", 0)
+        drip("manifest.json", 50)
+        val source = HttpRankingSource(base, timeout = Duration.ofSeconds(1))
+        for (name in listOf("drip", "stall")) {
+            val into = dir.resolve("$name.db")
+            val started = System.nanoTime()
+            val error = assertFailsWith<RankingRunException> { source.file("JP/$name.db", into) }
+            assertEquals("JP/$name.db took longer than 1 seconds", error.message)
+            assertTrue(Duration.ofNanos(System.nanoTime() - started) < Duration.ofSeconds(4))
+        }
+        assertFailsWith<RankingRunException> { source.manifest() }
+        assertEquals(emptyList(), Files.list(dir).use { it.toList() })
+    }
+
+    @Test
+    fun `a body cut short fails the run`() {
+        serve("JP/cut.db") {
+            it.sendResponseHeaders(200, 5000)
+            it.responseBody.write(bytes, 0, 100)
+            it.responseBody.flush()
+            it.close()
+        }
+        val error =
+            assertFailsWith<RankingRunException> { HttpRankingSource(base).file("JP/cut.db", dir.resolve("cut.db")) }
+        assertTrue(error.message!!.startsWith("JP/cut.db could not be fetched: "))
+        assertEquals(emptyList(), Files.list(dir).use { it.toList() })
+    }
+
+    @Test
+    fun `a broken Brotli stream refuses the raid`() {
+        serve("JP/broken.db") { answer(it, bytes, "Content-Encoding" to "br") }
+        val error =
+            assertFailsWith<RaidRefusedException> {
+                HttpRankingSource(
+                    base,
+                ).file("JP/broken.db", dir.resolve("broken.db"))
+            }
+        assertTrue(error.message!!.startsWith("JP/broken.db cannot be decoded: "))
+        assertEquals(emptyList(), Files.list(dir).use { it.toList() })
+    }
+
+    @Test
+    fun `no connection fails the run`() {
+        val closed = java.net.ServerSocket(0, 0, java.net.InetAddress.getByName("127.0.0.1")).use { it.localPort }
+        val error =
+            assertFailsWith<RankingRunException> {
+                HttpRankingSource("http://127.0.0.1:$closed/v2/").file("JP/x.db", dir.resolve("x.db"))
+            }
+        assertTrue(error.message!!.startsWith("JP/x.db could not be fetched: "))
     }
 
     @Test

@@ -105,46 +105,65 @@ class RankingImportRun(
                 log.error("import-ranking-stats: {}; ended with exit {}", e.message, EXIT_FAILED)
                 return EXIT_FAILED
             }
-        val source = options.folder?.let { FolderRankingSource(it) } ?: HttpRankingSource(baseUrl)
-        return run(options, source)
+        return run(
+            options,
+            { options.folder?.let { FolderRankingSource(it) } ?: HttpRankingSource(baseUrl) },
+            Clock.systemUTC(),
+            { Thread.sleep(it) },
+            Path.of(System.getProperty("java.io.tmpdir")),
+        )
     }
 
-    /**
-     * [pause] waits between two files; [clock] and [pause] are for tests. A run that does not end with
-     * 0 always ends with one ERROR line: the alarm a person turns the timer off on (plan 4).
-     */
     fun run(
         options: RankingRunOptions,
         source: RankingSource,
         clock: Clock = Clock.systemUTC(),
         pause: (Duration) -> Unit = { Thread.sleep(it) },
+        temp: Path = Path.of(System.getProperty("java.io.tmpdir")),
+    ): Int = run(options, { source }, clock, pause, temp)
+
+    /**
+     * [pause] waits between two files; [clock] and [pause] are for tests. A run that does not end with
+     * 0 always ends with one ERROR line: the alarm a person turns the timer off on (plan 4).
+     */
+    private fun run(
+        options: RankingRunOptions,
+        source: () -> RankingSource,
+        clock: Clock,
+        pause: (Duration) -> Unit,
+        temp: Path,
     ): Int {
         val code =
             try {
-                locked(options, source, clock, pause)
-            } catch (e: RuntimeException) {
-                log.error("import-ranking-stats: the run broke off", e)
+                locked(options, source, clock, pause, temp)
+            } catch (e: Throwable) {
+                // Errors too (a native library that does not load): the line must reach the log.
+                log.warn("import-ranking-stats: the run broke off", e)
                 EXIT_FAILED
             }
+        // The only ERROR line of the run, so that one failed run is one alarm; the reasons are the WARN
+        // lines above it. A run that never gets here (the context does not start, the JVM is killed)
+        // is covered by the unit's ExecStopPost line.
         if (code != EXIT_OK) log.error("import-ranking-stats: ended with exit {}", code)
         return code
     }
 
     private fun locked(
         options: RankingRunOptions,
-        source: RankingSource,
+        source: () -> RankingSource,
         clock: Clock,
         pause: (Duration) -> Unit,
+        temp: Path,
     ): Int =
         dsl.connectionResult { connection ->
             // A session lock on a connection of its own: the run's transactions use the pool's other one.
             val locked = DSL.using(connection).fetchValue(LOCK, Boolean::class.java) == true
             if (!locked) {
-                log.error("import-ranking-stats: another ranking import is running")
+                log.warn("import-ranking-stats: another ranking import is running")
                 return@connectionResult EXIT_FAILED
             }
             try {
-                if (options.clear) clear() else Run(options, source, clock, pause).all()
+                if (options.clear) clear() else Run(options, source(), clock, pause, temp).all()
             } finally {
                 DSL.using(connection).fetchValue(UNLOCK)
             }
@@ -166,6 +185,7 @@ class RankingImportRun(
         val source: RankingSource,
         val clock: Clock,
         val pause: (Duration) -> Unit,
+        val temp: Path,
     ) {
         val stored = mutableListOf<String>()
         val refused = mutableListOf<String>()
@@ -175,14 +195,15 @@ class RankingImportRun(
         var files = 0
 
         fun all(): Int {
+            removeLeftovers()
             val manifest =
                 try {
                     RankingManifest.read(source.manifest(), REGION)
                 } catch (e: RankingRunException) {
-                    log.error("import-ranking-stats: the manifest could not be fetched: {}", e.message)
+                    log.warn("import-ranking-stats: the manifest could not be fetched: {}", e.message)
                     return EXIT_FAILED
                 } catch (e: RaidRefusedException) {
-                    log.error("import-ranking-stats: the manifest was refused: {}", e.message)
+                    log.warn("import-ranking-stats: the manifest was refused: {}", e.message)
                     return EXIT_FAILED
                 }
             // Logged each run, not counted: an entry of a kind we never read would make every run "attention".
@@ -194,10 +215,10 @@ class RankingImportRun(
                     .filter { options.season == null || it.date == options.season }
                     .sortedByDescending { it.date }
             if (options.season != null && raids.isEmpty()) {
-                log.error("import-ranking-stats: the manifest has no raid starting {}", options.season)
+                log.warn("import-ranking-stats: the manifest has no raid starting {}", options.season)
                 return EXIT_FAILED
             }
-            val folder = Files.createTempDirectory("mollu-ranking-")
+            val folder = Files.createTempDirectory(temp, "mollu-ranking-")
             try {
                 for (raid in raids) {
                     if (options.limit != null && fetched >= options.limit) break
@@ -216,12 +237,31 @@ class RankingImportRun(
                 failed.size,
             )
             refused.forEach { log.warn("import-ranking-stats refused: {}", it) }
-            failed.forEach { log.error("import-ranking-stats failed: {}", it) }
+            failed.forEach { log.warn("import-ranking-stats failed: {}", it) }
             return when {
                 failed.isNotEmpty() -> EXIT_FAILED
                 refused.isNotEmpty() -> EXIT_ATTENTION
                 else -> EXIT_OK
             }
+        }
+
+        /** What a run that was killed left in the temp folder; only one run holds the lock. */
+        fun removeLeftovers() {
+            Files
+                .list(temp)
+                .use { entries ->
+                    entries.filter { it.fileName.toString().startsWith("mollu-ranking-") }.toList()
+                }.forEach { old ->
+                    if (Files.isDirectory(old)) {
+                        Files
+                            .list(old)
+                            .use { files ->
+                                files.toList()
+                            }.forEach { Files.deleteIfExists(it) }
+                    }
+                    Files.deleteIfExists(old)
+                    log.info("import-ranking-stats: removed {} that an earlier run left", old.fileName)
+                }
         }
 
         /** Handles one raid; true when the run must stop (the source refuses us). */
@@ -255,11 +295,13 @@ class RankingImportRun(
                 import.match(raid)
             } catch (e: RaidRefusedException) {
                 // No match is tried again every run with no fetch; it is not counted as a refusal each day.
-                if (last?.outcome != NO_MATCH || changed) refused += "$name: ${e.message}"
+                if (last?.outcome != NO_MATCH || changed || byHand) refused += "$name: ${e.message}"
                 record(raid, NO_MATCH, e.message, null, recent, last?.reaskedAt, now)
                 return false
             }
             fetched++
+            // A re-ask is spent whatever it comes to: a refused one is not asked again (one fetch, no loop).
+            val reaskedAt = if (reask != null) now else last?.reaskedAt
             val heap = heapPools()
             heap.forEach { it.resetPeakUsage() }
             try {
@@ -272,8 +314,8 @@ class RankingImportRun(
                     return false
                 }
                 // A re-ask with one file changed fetches the other one whole: the import needs both.
-                val dbFile = db ?: fetch(raid.dbPath, folder, null)!!
-                val runsFile = runs ?: fetch(raid.runsPath, folder, null)!!
+                val dbFile = db ?: whole(raid.dbPath, folder)
+                val runsFile = runs ?: whole(raid.runsPath, folder)
                 log.info(
                     "Ranking raid {}: {} is {} bytes, {} is {} bytes",
                     name,
@@ -285,13 +327,13 @@ class RankingImportRun(
                 try {
                     import.import(raid, dbFile.download, runsFile.download, now)
                     stored += name
-                    record(raid, STORED, null, null, recent, if (reask != null) now else last?.reaskedAt, now)
+                    record(raid, STORED, null, null, recent, reaskedAt, now)
                 } catch (e: UnknownStudentsException) {
                     refused += "$name: ${e.message}"
-                    record(raid, UNKNOWN_STUDENTS, e.message, e.ids, recent, last?.reaskedAt, now)
+                    record(raid, UNKNOWN_STUDENTS, e.message, e.ids, recent, reaskedAt, now)
                 } catch (e: RaidRefusedException) {
                     refused += "$name: ${e.message}"
-                    record(raid, REFUSED, e.message, null, recent, last?.reaskedAt, now)
+                    record(raid, REFUSED, e.message, null, recent, reaskedAt, now)
                 } finally {
                     Files.deleteIfExists(dbFile.download.path)
                     Files.deleteIfExists(runsFile.download.path)
@@ -299,10 +341,10 @@ class RankingImportRun(
             } catch (e: RaidRefusedException) {
                 // A file past its size limit, or a path outside the folder.
                 refused += "$name: ${e.message}"
-                record(raid, REFUSED, e.message, null, recent, last?.reaskedAt, now)
+                record(raid, REFUSED, e.message, null, recent, reaskedAt, now)
             } catch (e: SourceStopException) {
                 // A 403 is kept as refused, so that the next run passes it; a 429 keeps nothing.
-                if (e.status == 403) record(raid, REFUSED, "HTTP 403", null, recent, last?.reaskedAt, now)
+                if (e.status == 403) record(raid, REFUSED, "HTTP 403", null, recent, reaskedAt, now)
                 failed += "$name: ${e.message}; the run stops here"
                 return true
             } catch (e: RankingRunException) {
@@ -310,12 +352,23 @@ class RankingImportRun(
             } catch (e: OutOfMemoryError) {
                 // Production exits on it (ExitOnOutOfMemoryError); elsewhere the raid is left for the next run.
                 failed += "$name: out of memory"
+            } catch (e: Exception) {
+                // Anything else of this raid (the write losing its connection): the other raids go on.
+                log.warn("Ranking raid {} failed", name, e)
+                failed += "$name: ${RankingManifest.outside(e.message ?: e.javaClass.simpleName)}"
             } finally {
                 val peak = heap.sumOf { it.peakUsage.used } shr 20
                 log.info("Ranking raid {}: heap peak {} MB", name, peak)
             }
             return false
         }
+
+        /** One file asked for with no condition: a 304 to that is the source's fault. */
+        fun whole(
+            path: String,
+            folder: Path,
+        ): Fetched.File =
+            fetch(path, folder, null) ?: throw RankingRunException("$path: HTTP 304 to a request with no condition")
 
         /** One file, or null when the source says it did not change since [since]. */
         fun fetch(
@@ -342,7 +395,7 @@ class RankingImportRun(
         ) {
             val at = now.atOffset(ZoneOffset.UTC)
             val entry = JSON.valueOf(storedEntry(raid))
-            val cut = reason?.let { RankingManifest.outside(it).take(MAX_REASON) }
+            val cut = reason?.let { RankingManifest.outside(it, MAX_REASON - 1) }
             val ids: Array<Int?>? = unknown?.map<Int, Int?> { it }?.toTypedArray()
             val reasked = reaskedAt?.atOffset(ZoneOffset.UTC)
             dsl
@@ -382,7 +435,7 @@ class RankingImportRun(
     )
 
     /** jsonb takes no NUL: an entry with one is kept without it (the import refuses such a raid). */
-    private fun storedEntry(raid: ManifestRaid) = json.writeValueAsString(raid.entry).replace("\\u0000", "")
+    private fun storedEntry(raid: ManifestRaid) = json.writeValueAsString(raid.entry).replace(RankingManifest.NUL, "$1")
 
     private fun key(raid: ManifestRaid) = raid.content.code to raid.date
 

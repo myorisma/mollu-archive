@@ -609,8 +609,16 @@ if [ ! -f /etc/mollu/ranking-hand.env ]; then
   printf 'RANKING_ARGS=\n' | write_if_changed /etc/mollu/ranking-hand.env 640 root:mollu > /dev/null
 fi
 if [ -n "$ranking_changed" ]; then systemctl daemon-reload; fi
+# A changed schedule reaches a timer a person turned on. Not when it or its service is masked (masked
+# without --now, it can still be active): systemd refuses the restart and set -e would end the deploy
+# after the new JAR is live.
 if [ -n "$ranking_changed" ] && systemctl is-active --quiet mollu-import-ranking.timer; then
-  systemctl restart mollu-import-ranking.timer
+  if [ "$(systemctl is-enabled mollu-import-ranking.timer 2> /dev/null || true)" = "masked" ] ||
+    [ "$(systemctl is-enabled mollu-import-ranking.service 2> /dev/null || true)" = "masked" ]; then
+    log "mollu-import-ranking.timer or its service is masked; leaving it so"
+  else
+    systemctl restart mollu-import-ranking.timer
+  fi
 fi
 
 # A first copy right away rather than at the timer's next run. Not waited for: a failure prints an
