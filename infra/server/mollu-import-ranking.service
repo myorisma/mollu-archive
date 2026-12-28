@@ -1,0 +1,48 @@
+# Managed by infra/server/install.sh. The daily Japan ranking import (japan ranking stats plan 4):
+# reads the source's manifest and imports each raid that is new, changed or due (import-ranking-stats).
+# It opens an outside address, so it runs as mollu-fetch with no AWS rights, fenced like the official
+# picture fetch: no process of it reaches the instance metadata or a private range (below).
+#
+# Installed but OFF: install.sh writes it and never enables its timer. A person enables the timer once
+# the first fill is checked (the PR and the private operations guide give the command). To stop the
+# fetching (a stop request or a block), mask the timer and both services; `import-ranking-stats
+# --clear` deletes what was stored. Installed to /usr/local/lib/systemd/system/ so that a mask stays.
+#
+# Exit codes: 0 done, 2 a raid was refused (the log's last lines list each one, with its reason; it is
+# kept in ranking_raid_attempts), 1 the run failed on our side (the network, a time or memory limit, a
+# 403 or 429, which stops the run), and nothing of that raid was changed.
+[Unit]
+Description=mollu-archive Japan ranking import
+After=network-online.target postgresql.service
+Wants=network-online.target postgresql.service
+
+[Service]
+Type=oneshot
+User=mollu-fetch
+Group=mollu
+WorkingDirectory=/opt/mollu
+EnvironmentFile=/etc/mollu/mollu.env
+# 256 MB heap: the largest sample raid peaked at 246 MB in the measuring harness (the curve and the
+# tallies of 11,419 sets of parties). DuckDB's own memory (memory_limit 256 MB) is outside the heap.
+Environment="JAVA_OPTS=-Xms64m -Xmx256m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError -Djava.io.tmpdir=/var/cache/mollu-ranking"
+# The downloads and DuckDB's native library (53.6 MB unpacked, linux_arm64 1.5.6.0) go to disk here,
+# not to /tmp, which is memory (tmpfs) on Amazon Linux 2023. Each run deletes its downloads; the
+# library file is DuckDB's own and is written again by the next run.
+CacheDirectory=mollu-ranking
+CacheDirectoryMode=0700
+# Its own log folder; the CloudWatch agent ships the file (cloudwatch-agent.json), so that the
+# ERROR line of every run that does not end with 0 reaches the app-errors alarm.
+LogsDirectory=mollu-ranking
+LogsDirectoryMode=0750
+Environment=LOGGING_FILE_NAME=/var/log/mollu-ranking/import-ranking.log
+ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/mollu/current.jar import-ranking-stats
+# A day brings one or two raids; each is two files of a few MB, 5 seconds apart.
+TimeoutStartSec=30min
+OOMScoreAdjust=500
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+# As mollu-fetch-official-pictures.service: the resolver is the one allowed private address.
+IPAddressAllow=10.20.0.2/32
+IPAddressDeny=169.254.0.0/16 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 fc00::/7 fe80::/10

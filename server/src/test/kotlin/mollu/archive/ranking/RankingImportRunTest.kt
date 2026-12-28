@@ -1,0 +1,436 @@
+package mollu.archive.ranking
+
+import com.sun.net.httpserver.HttpServer
+import org.jooq.DSLContext
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.io.TempDir
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.DefaultApplicationArguments
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
+import java.net.InetSocketAddress
+import java.nio.file.Files
+import java.nio.file.Path
+import java.sql.DriverManager
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+
+/**
+ * The `import-ranking-stats` run over a folder of small made-up files (plan 4): what is fetched, what
+ * is tried again and what is kept of each try. A raid that would be fetched when it must not be fails
+ * the run, because its files are taken out of the folder first.
+ */
+@SpringBootTest
+@ExtendWith(OutputCaptureExtension::class)
+class RankingImportRunTest {
+    @Autowired
+    lateinit var dsl: DSLContext
+
+    @Autowired
+    lateinit var run: RankingImportRun
+
+    @TempDir
+    lateinit var dir: Path
+
+    private val pauses = mutableListOf<Duration>()
+    private val asked = mutableListOf<Pair<String, RankingDownload?>>()
+
+    @BeforeEach
+    fun rows() {
+        cleanUp()
+        dsl.execute(
+            "insert into bosses (key, external_id, origin, name, supports_total_assault, supports_grand_assault, " +
+                "armor_type, created_at, updated_at) values ('chesed', null, 'manual', '랭킹런보스', true, true, 'heavy', " +
+                "now(), now()) on conflict do nothing",
+        )
+        for ((display, day) in listOf("43" to "2022-12-07", "44" to "2022-12-21", "90" to "2026-12-16")) {
+            dsl.execute(
+                "insert into seasons (region, content, external_id, season_display, boss_key, terrain, starts_at, " +
+                    "ends_at, origin, source, created_at, updated_at) values ('jp', 'total_assault', null, ?, " +
+                    "'chesed', " +
+                    "'indoor', cast(? as timestamptz), cast(? as timestamptz) + interval '7 days', 'manual', $OURS, " +
+                    "now(), now())",
+                display,
+                "${day}T04:00:00Z",
+                "${day}T04:00:00Z",
+            )
+        }
+        for (id in listOf(201, 202)) student(id)
+    }
+
+    @AfterEach
+    fun cleanUp() {
+        dsl.execute("delete from ranking_raid_attempts")
+        dsl.execute("delete from ranking_raids where season_id in (select id from seasons where source = $OURS)")
+        dsl.execute("delete from seasons where source = $OURS")
+        dsl.execute("delete from bosses where key = 'chesed' and name = '랭킹런보스'")
+        dsl.execute("delete from students where name like '랭킹런%'")
+    }
+
+    private fun student(id: Int) =
+        dsl.execute(
+            "insert into students (id, origin, name, role, attack_type, defense_type, released_jp, released_global, " +
+                "created_at, updated_at) values (?, 'manual', ?, 'striker', 'mystic', 'light', true, true, " +
+                "now(), now()) on conflict do nothing",
+            id,
+            "랭킹런$id",
+        )
+
+    private val source get() = dir.resolve("source")
+
+    /** The manifest lists these raids (season number to date); [files] of them get their two files. */
+    private fun manifest(
+        raids: Map<String, String>,
+        files: Set<String> = raids.keys,
+        teamStudent: Int = 202,
+    ) {
+        Files.createDirectories(source.resolve("JP"))
+        val entries =
+            raids.entries.joinToString(",") { (season, date) ->
+                """{"internal": "Chesed_Indoor", "season": "$season", "date": "$date", "terrain": "Indoor",
+                 "type": "Total Assault", "source": "herdatasam", "db": "JP/$date.db",
+                 "unfiltered_runs": "JP/${date}_unfiltered_runs.parquet"}"""
+            }
+        Files.writeString(source.resolve("manifest.json"), """{"databases": {"JP": [$entries]}}""")
+        for ((season, date) in raids) {
+            val db = source.resolve("JP/$date.db")
+            val parquet = source.resolve("JP/${date}_unfiltered_runs.parquet")
+            Files.deleteIfExists(db)
+            Files.deleteIfExists(parquet)
+            if (season in files) write(db, parquet, teamStudent)
+        }
+    }
+
+    private fun write(
+        db: Path,
+        parquet: Path,
+        teamStudent: Int,
+    ) = DriverManager.getConnection("jdbc:duckdb:${sql(db)}").use { c ->
+        c.createStatement().use {
+            it.execute("create table complete_runs (crunid INTEGER, point INTEGER, rank INTEGER)")
+            it.execute("create table runs (runid UINTEGER, crunid UINTEGER)")
+            it.execute(
+                "create table students (sid INTEGER, build ENUM('one', 'two', 'three', 'four', 'five', 'UE30', " +
+                    "'UE40', 'UE50', 'UE60'), level UTINYINT, slot UTINYINT, assist BOOLEAN, runid UINTEGER, mulligan BOOLEAN)",
+            )
+            it.execute("insert into complete_runs values (7, 99999, 1)")
+            it.execute("insert into runs values (1, 7)")
+            it.execute(
+                "insert into students values (201, 'five', 90, 0, false, 1, false), " +
+                    "($teamStudent, 'four', 90, 1, false, 1, false)",
+            )
+            it.execute(
+                "copy (select (r * 7)::INTEGER crunid, (100000 - r)::INTEGER point, r::INTEGER rank " +
+                    "from range(1, 13) t(r)) " +
+                    "to '${sql(parquet)}' (format parquet)",
+            )
+        }
+    }
+
+    private fun sql(path: Path) = path.toAbsolutePath().toString().replace('\\', '/')
+
+    /** The folder, with the conditional requests of a re-ask answered as [notModified] says. */
+    private fun folder(notModified: Boolean = false) =
+        object : RankingSource {
+            val folder = FolderRankingSource(source)
+
+            override fun manifest() = folder.manifest()
+
+            override fun file(
+                path: String,
+                into: Path,
+                since: RankingDownload?,
+            ): Fetched {
+                asked += path to since
+                return if (since != null && notModified) Fetched.NotModified else folder.file(path, into, since)
+            }
+        }
+
+    private fun go(
+        options: RankingRunOptions = RankingRunOptions(),
+        at: String = "2026-12-28T00:00:00Z",
+        source: RankingSource = folder(),
+    ) = run.run(options, source, Clock.fixed(Instant.parse(at), ZoneOffset.UTC)) { pauses += it }
+
+    private fun attempt(date: String) =
+        dsl.fetchOne("select * from ranking_raid_attempts where start_date = cast(? as date)", date)
+
+    private fun stored(display: String) =
+        dsl.fetchValue(
+            "select count(*) from ranking_raids r join seasons s on s.id = r.season_id where s.source = $OURS " +
+                "and s.season_display = ?",
+            display,
+        ) == 1L
+
+    @Test
+    fun `a first run stores what matches, keeps the rest with a reason and pauses between files`() {
+        manifest(mapOf("S43" to "20221207", "S77" to "20230101"), files = setOf("S43"))
+        assertEquals(RankingImportRun.EXIT_ATTENTION, go())
+        assert(stored("43"))
+        assertEquals("stored", attempt("2022-12-07")!!.get("outcome"))
+        assertEquals(false, attempt("2022-12-07")!!.get("new_to_manifest"))
+        val noMatch = attempt("2023-01-01")!!
+        assertEquals("no_match", noMatch.get("outcome"))
+        assertEquals("0 seasons start on 2023-01-01", noMatch.get("reason"))
+        // No match is not fetched: only the two files of S43, five seconds apart.
+        assertEquals(listOf("JP/20221207.db", "JP/20221207_unfiltered_runs.parquet"), asked.map { it.first })
+        assertEquals(listOf(Duration.ofSeconds(5)), pauses)
+        assertEquals(
+            0L,
+            Files.list(dir).use {
+                it
+                    .filter { p ->
+                        p.fileName.toString().startsWith("mollu-ranking-")
+                    }.count()
+            },
+        )
+    }
+
+    @Test
+    fun `the next run fetches nothing unchanged and tries a raid with no match from the manifest only`() {
+        manifest(mapOf("S43" to "20221207", "S77" to "20230101"), files = setOf("S43"))
+        go()
+        manifest(mapOf("S43" to "20221207", "S77" to "20230101"), files = emptySet())
+        asked.clear()
+        assertEquals(RankingImportRun.EXIT_OK, go())
+        assertEquals(emptyList(), asked)
+        assertEquals("no_match", attempt("2023-01-01")!!.get("outcome"))
+    }
+
+    @Test
+    fun `a changed entry is fetched again, and --season takes one raid whatever its last outcome`() {
+        manifest(mapOf("S43" to "20221207"))
+        go()
+        asked.clear()
+        assertEquals(RankingImportRun.EXIT_OK, go(RankingRunOptions(season = LocalDate.of(2022, 12, 7))))
+        assertEquals(2, asked.size)
+        Files.writeString(
+            source.resolve("manifest.json"),
+            Files.readString(source.resolve("manifest.json")).replace("\"Indoor\",", "\"Indoor\", \"label\": \"new\","),
+        )
+        asked.clear()
+        go()
+        assertEquals(2, asked.size)
+        assertEquals(RankingImportRun.EXIT_FAILED, go(RankingRunOptions(season = LocalDate.of(2022, 1, 1))))
+    }
+
+    @Test
+    fun `--limit fetches at most that many raids, newest first`() {
+        manifest(mapOf("S43" to "20221207", "S44" to "20221221"))
+        assertEquals(RankingImportRun.EXIT_OK, go(RankingRunOptions(limit = 1)))
+        assert(stored("44"))
+        assert(!stored("43"))
+        go(RankingRunOptions(limit = 1))
+        assert(stored("43"))
+    }
+
+    @Test
+    fun `unknown students are fetched again only once our student table has them`() {
+        manifest(mapOf("S43" to "20221207"), teamStudent = 203)
+        assertEquals(RankingImportRun.EXIT_ATTENTION, go())
+        val first = attempt("2022-12-07")!!
+        assertEquals("unknown_students", first.get("outcome"))
+        assertEquals(listOf(203), (first.get("unknown_students") as Array<*>).toList())
+        asked.clear()
+        go()
+        assertEquals(emptyList(), asked)
+        student(203)
+        assertEquals(RankingImportRun.EXIT_OK, go())
+        assert(stored("43"))
+    }
+
+    @Test
+    fun `a refused raid stays refused until its entry changes or it is asked for by hand`() {
+        manifest(mapOf("S43" to "20221207"))
+        Files.writeString(source.resolve("JP/20221207.db"), "not a database")
+        assertEquals(RankingImportRun.EXIT_ATTENTION, go())
+        assertEquals("refused", attempt("2022-12-07")!!.get("outcome"))
+        asked.clear()
+        go()
+        assertEquals(emptyList(), asked)
+    }
+
+    @Test
+    fun `a NUL in an entry refuses that raid and the run goes on`() {
+        manifest(mapOf("S43" to "20221207", "S77" to "20230101"))
+        Files.writeString(
+            source.resolve("manifest.json"),
+            Files
+                .readString(
+                    source.resolve("manifest.json"),
+                ).replace("\"Indoor\",", "\"Indoor\", \"label\": \"a\\u0000b\","),
+        )
+        assertEquals(RankingImportRun.EXIT_ATTENTION, go())
+        assertEquals("refused", attempt("2022-12-07")!!.get("outcome"))
+        assertEquals("no_match", attempt("2023-01-01")!!.get("outcome"))
+        asked.clear()
+        go()
+        assertEquals(emptyList(), asked)
+    }
+
+    @Test
+    fun `a manifest entry left out is logged and does not change the exit code`() {
+        manifest(mapOf("S43" to "20221207"))
+        Files.writeString(
+            source.resolve("manifest.json"),
+            Files
+                .readString(
+                    source.resolve("manifest.json"),
+                ).replace("[{", "[{\"type\": \"Joint Firing Drill\", \"season\": \"S1\"}, {"),
+        )
+        assertEquals(RankingImportRun.EXIT_OK, go())
+    }
+
+    /**
+     * The folder served by a fake server on this machine; a path in [statuses] gets that status
+     * instead. Returns the source to pass to the run.
+     */
+    private fun served(statuses: Map<String, Int>): RankingSource {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/v2/") { exchange ->
+            exchange.use {
+                val path = it.requestURI.path.removePrefix("/v2/")
+                asked += path to null
+                val status = statuses[path]
+                if (status != null) {
+                    it.sendResponseHeaders(status, -1)
+                } else {
+                    val body = Files.readAllBytes(source.resolve(path))
+                    it.sendResponseHeaders(200, body.size.toLong())
+                    it.responseBody.write(body)
+                }
+            }
+        }
+        server.start()
+        servers += server
+        return HttpRankingSource("http://127.0.0.1:${server.address.port}/v2/")
+    }
+
+    private val servers = mutableListOf<HttpServer>()
+
+    @AfterEach
+    fun stopServers() = servers.forEach { it.stop(0) }
+
+    private val three = mapOf("S43" to "20221207", "S44" to "20221221", "S90" to "20261216")
+
+    @Test
+    fun `a 404 or 410 keeps the raid as refused and the run goes on`() {
+        manifest(three)
+        val code = go(source = served(mapOf("JP/20261216.db" to 404, "JP/20221221_unfiltered_runs.parquet" to 410)))
+        assertEquals(RankingImportRun.EXIT_ATTENTION, code)
+        assertEquals("HTTP 404", attempt("2026-12-16")!!.get("reason"))
+        assertEquals("HTTP 410", attempt("2022-12-21")!!.get("reason"))
+        assert(stored("43"))
+        asked.clear()
+        go(source = served(emptyMap()))
+        assertEquals(listOf("manifest.json"), asked.map { it.first })
+    }
+
+    @Test
+    fun `a 403 keeps the raid as refused and ends the run at once`() {
+        manifest(three)
+        assertEquals(RankingImportRun.EXIT_FAILED, go(source = served(mapOf("JP/20261216.db" to 403))))
+        assertEquals("HTTP 403", attempt("2026-12-16")!!.get("reason"))
+        assertNull(attempt("2022-12-21"))
+        go(source = served(emptyMap()))
+        assert(stored("44"))
+        assert(!stored("90"))
+    }
+
+    @Test
+    fun `a 429 ends the run at once and keeps nothing`() {
+        manifest(three)
+        assertEquals(
+            RankingImportRun.EXIT_FAILED,
+            go(source = served(mapOf("JP/20261216_unfiltered_runs.parquet" to 429))),
+        )
+        assertNull(attempt("2026-12-16"))
+        assertNull(attempt("2022-12-21"))
+    }
+
+    @Test
+    fun `a 5xx keeps nothing of that raid and the run goes on`() {
+        manifest(three)
+        assertEquals(RankingImportRun.EXIT_FAILED, go(source = served(mapOf("JP/20261216.db" to 503))))
+        assertNull(attempt("2026-12-16"))
+        assert(stored("44"))
+        go(source = served(emptyMap()))
+        assert(stored("90"))
+    }
+
+    @Test
+    fun `a manifest that cannot be fetched ends the run with failure`(output: CapturedOutput) {
+        manifest(three)
+        for (status in listOf(403, 404)) {
+            assertEquals(RankingImportRun.EXIT_FAILED, go(source = served(mapOf("manifest.json" to status))))
+        }
+        assertEquals(0, dsl.fetchCount(dsl.selectFrom("ranking_raid_attempts")))
+        assert(output.out.contains("ERROR") && output.out.contains("import-ranking-stats: ended with exit 1"))
+    }
+
+    @Test
+    fun `a file missing at the source fails the run and stores no attempt`() {
+        manifest(mapOf("S43" to "20221207"), files = emptySet())
+        assertEquals(RankingImportRun.EXIT_FAILED, go())
+        assertNull(attempt("2022-12-07"))
+    }
+
+    @Test
+    fun `a recent raid is asked for once more 7 days after it was first stored`() {
+        manifest(mapOf("S90" to "20261216"))
+        go(at = "2026-12-20T00:00:00Z")
+        assertEquals(true, attempt("2026-12-16")!!.get("new_to_manifest"))
+        asked.clear()
+        go(at = "2026-12-26T23:00:00Z")
+        assertEquals(emptyList(), asked)
+        assertEquals(RankingImportRun.EXIT_OK, go(at = "2026-12-27T00:00:00Z", source = folder(notModified = true)))
+        assertEquals(2, asked.size)
+        assert(asked.all { it.second != null })
+        assertNotNull(attempt("2026-12-16")!!.get("reasked_at"))
+        asked.clear()
+        go(at = "2027-01-10T00:00:00Z")
+        assertEquals(emptyList(), asked)
+    }
+
+    @Test
+    fun `--clear deletes every ranking row and every attempt`() {
+        manifest(mapOf("S43" to "20221207"))
+        go()
+        assertEquals(RankingImportRun.EXIT_OK, go(RankingRunOptions(clear = true)))
+        assert(!stored("43"))
+        assertNull(attempt("2022-12-07"))
+    }
+
+    @Test
+    fun `the options are read from the command line and wrong ones are refused`() {
+        fun of(vararg args: String) = RankingRunOptions.of(DefaultApplicationArguments(*args))
+        assertEquals(
+            RankingRunOptions(season = LocalDate.of(2026, 12, 16), limit = 10, folder = Path.of("copies")),
+            of("--season=20261216", "--limit=10", "--source=copies", "--spring.main.banner-mode=off"),
+        )
+        assertEquals(RankingRunOptions(clear = true), of("--clear"))
+        for (wrong in listOf(
+            arrayOf("--season=2026-12-16"),
+            arrayOf("--limit=0"),
+            arrayOf("--clear", "--limit=1"),
+            arrayOf("--seasons=1"),
+        )) {
+            assertFailsWith<IllegalArgumentException> { of(*wrong) }
+        }
+    }
+
+    private companion object {
+        const val OURS = "cast('{\"rankingRunTest\": true}' as jsonb)"
+    }
+}

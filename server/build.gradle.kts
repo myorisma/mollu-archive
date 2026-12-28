@@ -90,6 +90,9 @@ dependencies {
     testRuntimeOnly("org.duckdb:duckdb_jdbc:$duckdbVersion:linux_amd64")
     testRuntimeOnly("org.duckdb:duckdb_jdbc:$duckdbVersion:windows_amd64")
     developmentOnly("org.duckdb:duckdb_jdbc:$duckdbVersion:windows_amd64")
+    // The ranking source sends its .db files Brotli-encoded (Content-Encoding: br), which the JDK
+    // cannot read. Google's decoder, pinned exactly (MIT, plain Java, no native code).
+    implementation("org.brotli:dec:0.1.2")
 
     // jOOQ code generation reads the Flyway SQL files. No running database is needed.
     jooqCodegen("org.jooq:jooq-meta-extensions:$jooqVersion")

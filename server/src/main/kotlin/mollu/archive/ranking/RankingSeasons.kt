@@ -100,7 +100,25 @@ object RankingSeasons {
 }
 
 /** The raid is not stored; the message says why (plan 4: kept with its reason). */
-class RaidRefusedException(
+open class RaidRefusedException(
     message: String,
     cause: Throwable? = null,
 ) : RuntimeException(message, cause)
+
+/** Refused only because our student table lacks [ids]: fetched again once it has them all (plan 4). */
+class UnknownStudentsException(
+    message: String,
+    val ids: List<Int>,
+) : RaidRefusedException(message)
+
+/** A failure on our side (a time or memory limit, the network), not the raid's: tried again next run. */
+open class RankingRunException(
+    message: String,
+    cause: Throwable? = null,
+) : RuntimeException(message, cause)
+
+/** A 403 or 429 from the source: the run ends at once (a 403 also keeps the raid as refused). */
+class SourceStopException(
+    message: String,
+    val status: Int,
+) : RankingRunException(message)

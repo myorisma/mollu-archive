@@ -1,0 +1,38 @@
+# Managed by infra/server/install.sh. The Japan ranking import run by hand, with the options in
+# /etc/mollu/ranking-hand.env, for example RANKING_ARGS=--season=20261216 (one raid by its Japanese
+# start date), RANKING_ARGS=--limit=10 (at most ten raids, newest first) or RANKING_ARGS=--clear
+# (every ranking row deleted). Everything else as mollu-import-ranking.service; both take the same
+# lock, so they never run at once. Start it with `sudo systemctl start mollu-import-ranking-hand`.
+[Unit]
+Description=mollu-archive Japan ranking import by hand
+After=network-online.target postgresql.service
+Wants=network-online.target postgresql.service
+
+[Service]
+Type=oneshot
+User=mollu-fetch
+Group=mollu
+WorkingDirectory=/opt/mollu
+EnvironmentFile=/etc/mollu/mollu.env
+EnvironmentFile=/etc/mollu/ranking-hand.env
+Environment="JAVA_OPTS=-Xms64m -Xmx256m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError -Djava.io.tmpdir=/var/cache/mollu-ranking"
+# The downloads and DuckDB's native library (53.6 MB unpacked, linux_arm64 1.5.6.0) go to disk here,
+# not to /tmp, which is memory (tmpfs) on Amazon Linux 2023. Each run deletes its downloads; the
+# library file is DuckDB's own and is written again by the next run.
+CacheDirectory=mollu-ranking
+CacheDirectoryMode=0700
+# Its own log folder; the CloudWatch agent ships the file (cloudwatch-agent.json), so that the
+# ERROR line of every run that does not end with 0 reaches the app-errors alarm.
+LogsDirectory=mollu-ranking
+LogsDirectoryMode=0750
+Environment=LOGGING_FILE_NAME=/var/log/mollu-ranking/import-ranking.log
+ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/mollu/current.jar import-ranking-stats $RANKING_ARGS
+# The whole first fill of 95 raids is under an hour.
+TimeoutStartSec=2h
+OOMScoreAdjust=500
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+IPAddressAllow=10.20.0.2/32
+IPAddressDeny=169.254.0.0/16 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 fc00::/7 fe80::/10

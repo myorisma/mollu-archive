@@ -199,7 +199,7 @@ class RankingFiles(
         consume: (Clear) -> Unit,
     ) {
         cappedTable("complete_runs")
-        val students = cappedTable(studentsTable(armor))
+        val students = cappedTable(studentsTable(armor), MAX_STUDENT_ROWS)
         // A runid on two crunids would count its party in two clears.
         val (runs, distinct) =
             query("select count(*), count(distinct runid) from ${table(runsTable(armor))}") {
@@ -276,7 +276,7 @@ class RankingFiles(
 
     /** Every student id with teams for [armor]. */
     fun studentIds(armor: ArmorType?): Set<Int> {
-        cappedTable(studentsTable(armor))
+        cappedTable(studentsTable(armor), MAX_STUDENT_ROWS)
         return query("select distinct sid from f.${studentsTable(armor)}") { it.int(1, "sid") }.toSet()
     }
 
@@ -352,6 +352,9 @@ class RankingFiles(
          * and must fit a 256 MB heap.
          */
         const val MAX_ROWS = 600_000L
+
+        /** The most rows of a students table: read as a stream, never held whole (the largest sample has about 350,000). */
+        const val MAX_STUDENT_ROWS = 3_000_000L
 
         /** The most rows of a difficulty table: one per difficulty, or per combination of three (8^3). */
         const val MAX_STAT_ROWS = 5_000L
