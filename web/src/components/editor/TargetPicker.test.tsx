@@ -18,6 +18,8 @@ vi.mock('./EditorContext', () => ({
       }),
     },
     bossGimmicks: [],
+    // Two forms of one student (the TwoTargetPicker cases).
+    students: [{ id: 10002, linkedStudentId: 10003 }],
   }),
 }));
 vi.mock('../../tactic/editor/targets', () => ({
@@ -111,18 +113,19 @@ describe('TargetPicker for a 퇴각 block', () => {
 describe('TwoTargetPicker', () => {
   function open(first: { kind: 'student'; studentId: number } | null = null) {
     const onPick = vi.fn();
+    const onClose = vi.fn();
     render(
       <TwoTargetPicker
         party={0}
         first={first}
         onPick={onPick}
-        onClose={() => {}}
+        onClose={onClose}
         returnFocus={createRef()}
       />,
     );
     const chip = (id: number) => screen.getByRole('button', { name: `학생${id}` });
     const count = () => document.querySelector('.picker-count')?.textContent;
-    return { onPick, chip, count };
+    return { onPick, onClose, chip, count };
   }
   const student = (studentId: number) => ({ kind: 'student' as const, studentId });
 
@@ -176,5 +179,30 @@ describe('TwoTargetPicker', () => {
     expect(count()).toBe('1/2');
     fireEvent.click(chip(10003));
     expect(onPick).toHaveBeenCalledExactlyOnceWith([student(10001), student(10003)]);
+  });
+
+  it('keeps offering the target set when it has left the party', () => {
+    const { chip, count } = open(student(10009));
+    expect(chip(10009).getAttribute('aria-pressed')).toBe('true');
+    expect(count()).toBe('1/2');
+    expect(screen.getAllByRole('listitem')).toHaveLength(4);
+  });
+
+  // Spec 6.3: two forms of one student are one student.
+  it('turns off the other form of a pressed student, and says why', () => {
+    const { onPick, chip } = open(student(10002));
+    expect(chip(10003).getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByText('같은 학생의 다른 폼이 대상에 있습니다.')).toBeTruthy();
+    fireEvent.click(chip(10003));
+    expect(onPick).not.toHaveBeenCalled();
+    fireEvent.click(chip(10002));
+    expect(chip(10003).hasAttribute('aria-disabled')).toBe(false);
+  });
+
+  it('only closes on 1명으로 정하기 with the target already set', () => {
+    const { onPick, onClose } = open(student(10001));
+    fireEvent.click(screen.getByRole('button', { name: '1명으로 정하기' }));
+    expect(onPick).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledOnce();
   });
 });

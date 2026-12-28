@@ -37,7 +37,7 @@ enum class TacticReason(
      */
     SECOND_TARGET_NOT_ALLOWED("secondTargetNotAllowed"),
 
-    /** An `ex` block whose `target` and `secondTarget` name the same student. */
+    /** An `ex` block whose `target` and `secondTarget` name the same student, or its two forms. */
     SECOND_TARGET_SAME("secondTargetSame"),
 
     // 6.5-3

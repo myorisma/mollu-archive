@@ -222,10 +222,18 @@ class ExTagImportTest : BaseDataDbTest() {
             ).set(STUDENT_EX_TAGS.ENABLED, false)
             .where(STUDENT_EX_TAGS.SEED_ID.eq(seed3))
             .execute()
+        // Two targets set by an admin is a change too.
+        insert(student, "other", null, null, seedId = "fake_extra", name = "추가 3")
+        dsl
+            .update(STUDENT_EX_TAGS)
+            .set(STUDENT_EX_TAGS.TARGET_COUNT, 2.toShort())
+            .where(STUDENT_EX_TAGS.SEED_ID.eq("fake_extra"))
+            .execute()
 
         val result =
             runWith(
                 listOf(
+                    """{"key": "t-extra", "studentId": $student, "seedId": "fake_extra", "name": "지정", "mark": "designate", "order": 3}""",
                     """{"key": "t-hit-1", "studentId": $student, "seedId": "$seed2", "name": "1타", "mark": "strike", "order": 1}""",
                     // A switched-off tag is a changed one too: it is not switched on by the file.
                     """{"key": "t-hit-2", "studentId": $student, "seedId": "$seed3", "name": "2타", "mark": "strike", "order": 2}""",
@@ -236,10 +244,11 @@ class ExTagImportTest : BaseDataDbTest() {
             listOf(
                 blank(1, seed2).copy(name = "관리자 이름", fileKey = "t-hit-1"),
                 blank(2, seed3).copy(enabled = false, fileKey = "t-hit-2"),
+                Tag(student, "추가 3", "other", null, null, 9, true, "fake_extra", "t-extra"),
             ),
             tags(),
         )
-        assertEquals(ExTagCounts(keyOnly = 2), result.details!!.exTags)
+        assertEquals(ExTagCounts(keyOnly = 3), result.details!!.exTags)
     }
 
     @Test

@@ -290,6 +290,52 @@ class TacticValidatorTest {
     }
 
     @Test
+    fun `the two forms of one student are one target, and a form switch keeps a saved pair valid`() {
+        val pair =
+            ex(
+                "b1",
+                FORM_TANKER,
+                exTagId = EX_TAG_TWO_TARGETS,
+                target = Target.Student(FORM_DEALER),
+                secondTarget = Target.Student(FORM_TANKER),
+            )
+        // The tag is STRIKER_10001's in the made-up references, so the block is that student's.
+        assertEquals(
+            listOf(TacticError(TacticReason.SECOND_TARGET_SAME, "$party0/steps/0/blocks/0/secondTarget")),
+            errors(withBlocks(pair.copy(studentId = STRIKER_10001))),
+        )
+
+        // Saved with one form as a target; the party then switches that member to the other form.
+        fun saved(form: Int) =
+            content(
+                document =
+                    document(
+                        listOf(
+                            party(
+                                members = listOf(member(Slot.STRIKER1, STRIKER_10001), member(Slot.STRIKER2, form)),
+                                startSkills = emptyList(),
+                                steps =
+                                    listOf(
+                                        card(
+                                            "s1",
+                                            blocks =
+                                                listOf(
+                                                    pair.copy(
+                                                        studentId = STRIKER_10001,
+                                                        secondTarget = Target.Student(STRIKER_9001),
+                                                    ),
+                                                ),
+                                        ),
+                                    ),
+                            ),
+                        ),
+                    ),
+            )
+        assertValid(saved(FORM_DEALER))
+        assertValid(saved(FORM_TANKER))
+    }
+
+    @Test
     fun `a gimmick with the student target flag may name a member of its party`() {
         // party(): STRIKER_10001 and SPECIAL_20001; a special is a member too (spec 6.5-2).
         assertValid(

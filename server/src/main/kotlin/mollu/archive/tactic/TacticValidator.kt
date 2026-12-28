@@ -428,7 +428,9 @@ class TacticValidator(
                 if (exTags[id]?.studentId != studentId) errors.add(TacticReason.UNKNOWN_EX_TAG, path)
             }
             // A second target only beside a student target, on a tag that takes two (spec 6.3, from
-            // 2026-12-28). A tag that is not the block's own is named once, above.
+            // 2026-12-28), and two students: two forms of one are one ([sameStudent], spec 6.3). A
+            // tag that is not the block's own is named once, above.
+            val same = sameStudent()
             secondTargets.forEach { (block, path) ->
                 val tag = block.exTagId?.let { exTags[it] }
                 val first = block.target
@@ -440,7 +442,7 @@ class TacticValidator(
                         errors.add(TacticReason.SECOND_TARGET_NOT_ALLOWED, "$path/secondTarget")
                     }
 
-                    first.studentId == second.studentId -> {
+                    same(first.studentId) == same(second.studentId) -> {
                         errors.add(TacticReason.SECOND_TARGET_SAME, "$path/secondTarget")
                     }
                 }

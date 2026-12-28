@@ -122,8 +122,19 @@ export function useBlockTools({
     focusLater(next ? blockFocus(next.id) : cardFocus);
   }
 
-  /** Takes a target out; the first's place takes the second (edit.ts setTarget). */
-  function removeTarget(block: Block, second: boolean) {
+  /**
+   * Takes a target out; the first's place takes the second (edit.ts setTarget). The second's "−"
+   * hands the focus to the first's before it goes: once the pressed one is gone, nothing inside the
+   * block has the focus, and the first's "−" is hidden then (direction.md 29.6), so it could not
+   * take it after the render.
+   */
+  function removeTarget(block: Block, second: boolean, pressed: HTMLElement) {
+    if (second) {
+      pressed
+        .closest('.block')
+        ?.querySelector<HTMLElement>(`[data-focus="${removeFocus(block.id)}"]`)
+        ?.focus();
+    }
     const left = second || (block.type === 'ex' && block.secondTarget != null);
     edit((now) =>
       second
@@ -141,7 +152,7 @@ export function useBlockTools({
         className="block-tool target-remove"
         data-focus={second ? undefined : removeFocus(block.id)}
         aria-label={`${words} 대상 ${targetName(target, names)} 빼기`}
-        onClick={() => removeTarget(block, second)}
+        onClick={(event) => removeTarget(block, second, event.currentTarget)}
       >
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
           <path d="M2 5h6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />

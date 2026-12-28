@@ -1,5 +1,6 @@
 import { type FormEvent, type RefObject, useId, useRef, useState } from 'react';
 import type { Target } from '../../api';
+import { sameStudentOf } from '../../tactic/editor/rules';
 import { memberCandidates, strikerCandidates, targetCandidates } from '../../tactic/editor/targets';
 import { TACTIC_LIMITS, textLength } from '../../tactic/limits';
 import { Dialog } from '../Dialog';
@@ -157,7 +158,9 @@ const MOST = 2;
  * strikers only, the assist too, with no 보스, gimmick or written-in one. A chip press toggles it;
  * the second press applies both and closes, and 「1명으로 정하기」 applies one (on at 0/2 too, 51.4:
  * a press then says why and the picker stays). Opened with [first] (the second "+"), that one is
- * already pressed. [onPick] gets the students in the order they were pressed.
+ * already pressed, and stays offered when it has left the party. Two forms of one student are one
+ * student (spec 6.3): while one is pressed, the other's chip is off and says why. [onPick] gets the
+ * students in the order they were pressed; 「1명으로 정하기」 on the one already set only closes.
  */
 export function TwoTargetPicker({
   party,
@@ -172,11 +175,14 @@ export function TwoTargetPicker({
   onClose: () => void;
   returnFocus: RefObject<HTMLElement | null>;
 }) {
-  const { content, names } = useEditor();
-  const candidates = strikerCandidates(content.document, party);
-  const [chosen, setChosen] = useState<number[]>(
-    first?.kind === 'student' ? [first.studentId] : [],
+  const { content, names, students } = useEditor();
+  const set = first?.kind === 'student' ? first.studentId : null;
+  const strikers = strikerCandidates(content.document, party).flatMap((target) =>
+    target.kind === 'student' ? [target.studentId] : [],
   );
+  const offered = set === null || strikers.includes(set) ? strikers : [set, ...strikers];
+  const same = sameStudentOf(students);
+  const [chosen, setChosen] = useState<number[]>(set === null ? [] : [set]);
   const [missed, setMissed] = useState(false);
   const nameId = useId();
   const oneLook = useGameButton('sub', { small: true });
@@ -198,8 +204,15 @@ export function TwoTargetPicker({
       setMissed(true);
       return;
     }
-    pick(chosen);
+    if (chosen[0] === set) onClose();
+    else pick(chosen);
   }
+
+  /** Why a chip is off: the other form of a pressed student. */
+  const offWhy = (studentId: number) =>
+    chosen.some((id) => id !== studentId && same(id) === same(studentId))
+      ? '같은 학생의 다른 폼이 대상에 있습니다.'
+      : undefined;
 
   return (
     <Dialog
@@ -219,18 +232,16 @@ export function TwoTargetPicker({
       </p>
       {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it */}
       <ul className="picker-list" role="list" aria-label="대상 후보">
-        {candidates.map(
-          (target) =>
-            target.kind === 'student' && (
-              <li key={target.studentId}>
-                <PickChip
-                  student={names.student(target.studentId)}
-                  pressed={chosen.includes(target.studentId)}
-                  onPick={() => toggle(target.studentId)}
-                />
-              </li>
-            ),
-        )}
+        {offered.map((studentId) => (
+          <li key={studentId}>
+            <PickChip
+              student={names.student(studentId)}
+              pressed={chosen.includes(studentId)}
+              off={offWhy(studentId)}
+              onPick={() => toggle(studentId)}
+            />
+          </li>
+        ))}
       </ul>
       <p className="hint error" aria-live="polite">
         {missed && chosen.length === 0 ? '먼저 1명을 고르세요.' : ''}
