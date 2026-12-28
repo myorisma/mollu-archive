@@ -1,5 +1,6 @@
 package mollu.archive.officialpicture
 
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.file.Files
@@ -56,10 +57,12 @@ class OfficialPictureFolder(
         path: Path,
         maxBytes: Long,
     ): ByteArray? {
+        // Any error (missing, unreadable, swapped while read) is null: the request fails alone, and the
+        // queue behind it goes on.
         val attributes =
             try {
                 Files.readAttributes(path, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
-            } catch (_: NoSuchFileException) {
+            } catch (_: IOException) {
                 return null
             }
         if (!attributes.isRegularFile || attributes.size() > maxBytes) return null
@@ -68,7 +71,7 @@ class OfficialPictureFolder(
             FileChannel.open(path, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS).use { channel ->
                 while (buffer.hasRemaining() && channel.read(buffer) >= 0) Unit
             }
-        } catch (_: NoSuchFileException) {
+        } catch (_: IOException) {
             return null
         }
         return buffer.array().copyOf(buffer.position()).takeIf { it.size <= maxBytes }
@@ -90,6 +93,33 @@ class OfficialPictureFolder(
         }
     }
 
+    /** The request IDs of the files here (`<ID>.source`, `<ID>.webp`) older than [age]. */
+    fun ids(age: Duration): Set<Long> {
+        if (!Files.isDirectory(folder, LinkOption.NOFOLLOW_LINKS)) return emptySet()
+        val before = Instant.now().minus(age)
+        return Files.list(folder).use { files ->
+            files
+                .toList()
+                .mapNotNull { file ->
+                    val id =
+                        FILE
+                            .matchEntire(file.fileName.toString())
+                            ?.groupValues
+                            ?.get(1)
+                            ?.toLongOrNull()
+                    val modified =
+                        try {
+                            Files
+                                .readAttributes(file, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+                                .lastModifiedTime()
+                        } catch (_: NoSuchFileException) {
+                            return@mapNotNull null // removed while listed (the upload step)
+                        }
+                    id?.takeIf { modified.toInstant() < before }
+                }.toSet()
+        }
+    }
+
     fun remove(id: Long) {
         Files.deleteIfExists(source(id))
         Files.deleteIfExists(converted(id))
@@ -98,6 +128,8 @@ class OfficialPictureFolder(
     override fun toString(): String = "official picture folder $folder"
 
     private companion object {
+        val FILE = Regex("""([1-9][0-9]{0,18})\.(source|webp)""")
+
         val GROUP_READABLE =
             setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE, PosixFilePermission.GROUP_READ)
     }

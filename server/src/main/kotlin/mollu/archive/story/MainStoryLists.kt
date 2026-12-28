@@ -21,14 +21,29 @@ object MainStoryLists {
     /**
      * Every volume of a 부 in story order. A 부 goes in only when all its volumes so far are known, and
      * a banner slug only when an official notice or the user confirms the pair; a 부 not here is ordered
-     * by date.
+     * by date. The order is the game menu's (user, 2026-12-28); a prologue is the volume 「프롤로그」.
      */
-    val VOLUMES: List<MainStoryVolume> = emptyList()
+    val VOLUMES: List<MainStoryVolume> =
+        listOf(
+            "프롤로그",
+            "Vol.1 대책위원회 편",
+            "Vol.2 태엽감는 꽃의 파반느 편",
+            "Vol.3 에덴조약 편",
+            "Vol.4 카르바노그의 토끼 편",
+            "Vol.5 백화요란 편",
+            "Vol.6 흘러간 시간들의 오라토리오 편",
+            "최종편",
+            "Ex. 데카그라마톤 편",
+        ).map { MainStoryVolume(1, it, null) } +
+            listOf(
+                "프롤로그",
+                "Vol.0 총학생회 편",
+                "Vol.1 불꽃과 그림자 편",
+                "Vol.2 오디세이아 편",
+                "Ex. 로어추적 편",
+            ).map { MainStoryVolume(2, it, null) }
 
-    /**
-     * The labels must match the `main_story` entries exactly, or the link does not show. 「최종편」 is a
-     * placeholder until 1부's labels are read from their notices (the volume list's pass).
-     */
+    /** The labels must match the `main_story` entries exactly, or the link does not show; [VOLUMES] holds them. */
     val EVENT_LINKS: List<MainStoryEventLink> =
         listOf(
             MainStoryEventLink(821, 1, "최종편", 2),

@@ -156,7 +156,7 @@ class OfficialPictureFetchStepTest : AccountDbTest() {
     }
 
     @Test
-    fun `a run takes no new request once it is 8 minutes old, and the rest stay waiting`() {
+    fun `a run takes no new request once it is 7 minutes old, and the rest stay waiting`() {
         val ids = (1..3).map { n -> request("/made-up/$n.png").also { serve("/made-up/$n.png", picture()) } }
         // Each look at the clock is 5 minutes later: the start, then 5 (one request), then 10 (no more).
         var now = Instant.parse("2026-12-28T00:00:00Z")
@@ -173,7 +173,7 @@ class OfficialPictureFetchStepTest : AccountDbTest() {
 
         assertEquals(1, result.fetched)
         assertEquals(listOf("fetched", "waiting", "waiting"), ids.map { row(it).state })
-        assertEquals(Duration.ofMinutes(8), OfficialPictureFetchStep.RUN_BUDGET)
+        assertEquals(Duration.ofMinutes(7), OfficialPictureFetchStep.RUN_BUDGET)
     }
 
     @Test
@@ -244,6 +244,57 @@ class OfficialPictureFetchStepTest : AccountDbTest() {
         assertNull(row(id).fetchedSha256)
         assertFalse(Files.exists(folder.source(id)))
         assertFalse(Files.exists(folder.converted(id)))
+    }
+
+    @Test
+    fun `old files of an ended or missing row are removed, those of an open row stay`() {
+        val t = OFFICIAL_PICTURE_REQUESTS
+        val ended = request("/made-up/ended.png")
+        dsl
+            .update(t)
+            .set(t.STATE, "failed")
+            .set(t.REASON, "refused")
+            .where(t.ID.eq(ended))
+            .execute()
+        val open = request("/made-up/open.png")
+        dsl
+            .update(t)
+            .set(t.STATE, "fetched")
+            .set(t.FETCHED_SHA256, "a".repeat(64))
+            .set(t.CONVERTED_SHA256, "b".repeat(64))
+            .where(t.ID.eq(open))
+            .execute()
+        val fresh = request("/made-up/fresh.png")
+        dsl
+            .update(t)
+            .set(t.STATE, "failed")
+            .set(t.REASON, "refused")
+            .where(t.ID.eq(fresh))
+            .execute()
+        val missing = open + 1000
+        val old = FileTime.from(Instant.now().minus(Duration.ofMinutes(11)))
+        for (id in listOf(ended, open, missing, fresh)) {
+            folder.write(folder.source(id), byteArrayOf(1))
+            folder.write(folder.converted(id), byteArrayOf(2))
+            if (id != fresh) {
+                Files.setLastModifiedTime(folder.source(id), old)
+                Files.setLastModifiedTime(folder.converted(id), old)
+            }
+        }
+        // Not a request file: left alone whatever its age.
+        val other = Files.writeString(root.resolve("notes.txt"), "").also { Files.setLastModifiedTime(it, old) }
+
+        step.run(fetcher, folder)
+
+        for (id in listOf(ended, missing)) {
+            assertFalse(Files.exists(folder.source(id)), "$id")
+            assertFalse(Files.exists(folder.converted(id)), "$id")
+        }
+        for (id in listOf(open, fresh)) {
+            assertTrue(Files.exists(folder.source(id)), "$id")
+            assertTrue(Files.exists(folder.converted(id)), "$id")
+        }
+        assertTrue(Files.exists(other))
     }
 
     @Test
@@ -503,9 +554,13 @@ class OfficialPictureFetchStepTest : AccountDbTest() {
             }.apply { start() }
         locked.await()
 
-        val result = step.run(fetcher, folder)
-        done.countDown()
-        holder.join()
+        val result =
+            try {
+                step.run(fetcher, folder)
+            } finally {
+                done.countDown()
+                holder.join()
+            }
 
         assertEquals(1, result.fetched)
         assertEquals("waiting" to "fetched", row(held).state to row(next).state)

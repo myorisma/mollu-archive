@@ -21,13 +21,14 @@ import kotlin.test.assertEquals
 /**
  * The fetch step's pixel limit against its unit's heap (plan section 4; reviews of PR 615). Each case
  * runs the step's own path, the fetched bytes out of their buffer, the header check and the
- * conversion, in a JVM with the unit's flags (`-Xmx320m`, serial GC, as in
+ * conversion, in a JVM with the unit's own JAVA_OPTS (read from
  * infra/server/mollu-fetch-official-pictures.service), beside a ballast of [APPLICATION_HEAP_MB], the
  * application's own live heap rounded up. It must end there; the peak heap is printed.
  *
  * The cases: just over 1600 wide (the most rows to scale), at most 1600 wide (no scaling: a whole
  * copy of the pixels), each in 8 and in 16 bits a channel with transparency (8 bytes a pixel when
- * decoded), and a file near the 16 MB limit.
+ * decoded), a file near the 16 MB limit, and all at once: at most 1600 wide, 16 bits with
+ * transparency and a file near 16 MB.
  */
 class OfficialPictureHeapTest {
     /** A picture that compresses well; 16 bits a channel with a transparency of its own when [deep]. */
@@ -67,6 +68,30 @@ class OfficialPictureHeapTest {
         return BufferedImage(model, raster, false, null)
     }
 
+    /**
+     * [picture] in 16 bits with transparency, with fixed noise in the top bits of red and green, so
+     * that the file comes near the 16 MB limit.
+     */
+    private fun deepNoise(
+        width: Int,
+        height: Int,
+    ): BufferedImage {
+        val image = picture(width, height, deep = true)
+        val raster = image.raster
+        val row = IntArray(width * 4)
+        var seed = 0x2545F491L
+        for (y in 0 until height) {
+            raster.getPixels(0, y, width, 1, row)
+            for (x in 0 until width) {
+                seed = seed * 6364136223846793005L + 1442695040888963407L
+                row[x * 4] = ((seed ushr 56).toInt() shl 8) or 0x80
+                row[x * 4 + 1] = ((seed ushr 32).toInt() and 0xc000) or 0x2000
+            }
+            raster.setPixels(0, y, width, 1, row)
+        }
+        return image
+    }
+
     /** A picture of fixed noise, which hardly compresses: the file comes near its pixels' size. */
     private fun noise(
         width: Int,
@@ -89,6 +114,14 @@ class OfficialPictureHeapTest {
         return Files.writeString(to, "-cp \"$path\"")
     }
 
+    /** The unit's JAVA_OPTS, so that the probe runs with whatever heap the unit has. */
+    private fun unitOptions(): List<String> {
+        // Gradle runs the tests in server/.
+        val unit = Path.of("..", "infra", "server", "mollu-fetch-official-pictures.service")
+        val line = Files.readAllLines(unit).single { it.startsWith("Environment=\"JAVA_OPTS=") }
+        return line.removePrefix("Environment=\"JAVA_OPTS=").removeSuffix("\"").split(' ')
+    }
+
     /** Runs [HeapProbe] on [file] beside [ballast] MB in a JVM like the unit's; its exit code and output. */
     private fun probe(
         file: Path,
@@ -97,18 +130,15 @@ class OfficialPictureHeapTest {
         val java = File(System.getProperty("java.home"), "bin/java").path
         val process =
             ProcessBuilder(
-                java,
-                "-Xms64m",
-                "-Xmx320m",
-                "-Xss512k",
-                "-XX:+UseSerialGC",
-                "-XX:+ExitOnOutOfMemoryError",
-                "--enable-native-access=ALL-UNNAMED",
-                // The class path is too long for a Windows command line: an argument file.
-                "@" + classPathFile(file.resolveSibling("classpath.args")),
-                HeapProbe::class.java.name,
-                file.toString(),
-                ballast.toString(),
+                listOf(java) + unitOptions() +
+                    listOf(
+                        "--enable-native-access=ALL-UNNAMED",
+                        // The class path is too long for a Windows command line: an argument file.
+                        "@" + classPathFile(file.resolveSibling("classpath.args")),
+                        HeapProbe::class.java.name,
+                        file.toString(),
+                        ballast.toString(),
+                    ),
             ).redirectErrorStream(true).start()
         val output = process.inputStream.readAllBytes().toString(Charsets.UTF_8)
         check(process.waitFor(5, TimeUnit.MINUTES))
@@ -116,10 +146,11 @@ class OfficialPictureHeapTest {
     }
 
     @Test
-    fun `a picture at the 6 million pixel limit converts inside the unit's 320 MB heap beside the application`(
+    fun `a picture at the 6 million pixel limit converts inside the unit's heap beside the application`(
         @TempDir dir: Path,
     ) {
         val ballast = APPLICATION_HEAP_MB
+        println("official picture heap: unit options ${unitOptions()}")
         val cases =
             listOf(
                 "1601x3747 8-bit" to { picture(1601, 3747, deep = false) },
@@ -127,6 +158,7 @@ class OfficialPictureHeapTest {
                 "1600x3750 8-bit" to { picture(1600, 3750, deep = false) },
                 "1600x3750 16-bit transparent" to { picture(1600, 3750, deep = true) },
                 "2300x2300 noise near 16 MB" to { noise(2300, 2300) },
+                "1600x3750 16-bit transparent noise near 16 MB" to { deepNoise(1600, 3750) },
             )
         val failures = mutableListOf<String>()
         for ((name, draw) in cases) {

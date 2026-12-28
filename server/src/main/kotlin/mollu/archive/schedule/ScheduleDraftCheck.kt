@@ -46,7 +46,8 @@ data class CheckedNotice(
  * so the admin fixes the draft once.
  *
  * - The notice: the address prefix of its region (`kr` the Korean forum, `jp` the Japanese news
- *   page), its date, one to [MAX_ENTRIES] entries.
+ *   page; a `jp` draft of main story chapters only may name a [UNOFFICIAL_SOURCE_PREFIX] page), its
+ *   date, one to [MAX_ENTRIES] entries.
  * - A `jp` entry only of the kinds SchaleDB has no Japan date for: main story, time attack, multi
  *   floor raid, pickup, 리콜렉트·앙코르 (plan 4.8); and 전술 대회, which alone may carry an `anchor`.
  * - Times in Korean time (`+09:00`), the end after the start; only a main story chapter, an event
@@ -71,7 +72,14 @@ class ScheduleDraftCheck(
         }
 
         val region = draft.region ?: ScheduleRegion.KR
-        if (!isSourceUrl(draft.sourceUrl, region)) refuse(ScheduleReason.INVALID_SOURCE_URL, "/sourceUrl")
+        // A Japanese main story date no official notice gives may name its wiki page (plan 3 "Unofficial dates").
+        val wiki =
+            region == ScheduleRegion.JP &&
+                draft.entries.all { it is ScheduleEntryInput.MainStory } &&
+                isUnofficial(draft.sourceUrl) &&
+                draft.sourceUrl.length <= MAX_SOURCE_URL &&
+                draft.sourceUrl.none { it.isWhitespace() || it.isISOControl() }
+        if (!wiki && !isSourceUrl(draft.sourceUrl, region)) refuse(ScheduleReason.INVALID_SOURCE_URL, "/sourceUrl")
         val noticeDate = parseDate(draft.noticeDate)
         if (noticeDate == null) refuse(ScheduleReason.INVALID_DATE, "/noticeDate")
         if (draft.entries.isEmpty()) refuse(ScheduleReason.NO_ENTRIES, "/entries")
@@ -118,7 +126,10 @@ class ScheduleDraftCheck(
             is ScheduleEntryInput.MainStory -> {
                 if (entry.part !in 1..MAX_CHAPTER_NUMBER) refuse(ScheduleReason.NUMBER_OUT_OF_RANGE, "$at/part")
                 if (!MainStoryDetails.isVolume(entry.volume)) refuse(ScheduleReason.INVALID_TEXT, "$at/volume")
-                if (entry.chapter !in 1..MAX_CHAPTER_NUMBER) {
+                // 0 is a prologue and only a prologue (main story plan 3), so a typo cannot drop the number.
+                if (entry.chapter !in 0..MAX_CHAPTER_NUMBER ||
+                    (entry.chapter == 0) != (entry.volume == MainStoryDetails.PROLOGUE)
+                ) {
                     refuse(ScheduleReason.NUMBER_OUT_OF_RANGE, "$at/chapter")
                 }
                 val title = MainStoryDetails.MAX_CHAPTER_TITLE
@@ -565,6 +576,11 @@ class ScheduleDraftCheck(
                 ScheduleKind.RECOLLECT,
                 ScheduleKind.TACTICAL_CHALLENGE,
             )
+
+        /** Main story plan 3: a Japanese main story date from here is not official; nothing else marks it. */
+        const val UNOFFICIAL_SOURCE_PREFIX = "https://namu.wiki/w/"
+
+        fun isUnofficial(url: String): Boolean = url.startsWith(UNOFFICIAL_SOURCE_PREFIX)
 
         fun isSourceUrl(
             url: String,

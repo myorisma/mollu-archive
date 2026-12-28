@@ -154,7 +154,8 @@ data class MainStoryDetails(
     init {
         require(part > 0) { "part must be positive" }
         require(isVolume(volume)) { "volume is not 1 to $MAX_VOLUME characters on one line, trimmed" }
-        require(chapter > 0) { "chapter must be positive" }
+        // 0 is a prologue, which has no number (main story plan 3).
+        require(chapter >= 0) { "chapter must not be negative" }
         require(chapterTitle == null || isText(chapterTitle, MAX_CHAPTER_TITLE)) { "chapterTitle is not a title" }
         require(volumeOriginal == null || isVolume(volumeOriginal)) { "volumeOriginal is not a volume" }
         require(chapterTitleOriginal == null || isText(chapterTitleOriginal, MAX_CHAPTER_TITLE)) {
@@ -169,6 +170,9 @@ data class MainStoryDetails(
 
     companion object {
         const val MAX_VOLUME = 40
+
+        /** The volume of a prologue, whose one chapter is 0 (main story plan 3). */
+        const val PROLOGUE = "프롤로그"
         const val MAX_CHAPTER_TITLE = 60
 
         /** Whether [volume] is a volume label; UTF-16 units, as the other labels count them. */

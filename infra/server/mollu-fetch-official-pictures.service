@@ -5,16 +5,25 @@
 # holds no AWS rights: its own user, and no process of it reaches the instance metadata or a private
 # range (below). The upload step (mollu-copy, the role) never opens an outside address.
 #
-# Nothing starts it yet: the path unit that starts it when the admin saves a request comes with the
-# admin screen PR. Until then it runs only when started by hand. Installed to
-# /usr/local/lib/systemd/system/ like the copy units, so that it can be masked.
+# Started by mollu-fetch-official-pictures.timer (seven minutes after boot, then an hour after each
+# run ends: the requests a run left at minute 7, and the rows of a killed run, which it ends as
+# interrupted). The path unit that starts it at once when the admin saves a request comes with the
+# admin screen PR. When it ends, whatever its exit code, it starts the upload step (OnSuccess and
+# OnFailure below); the upload timer catches a start that is missed. Installed to
+# /usr/local/lib/systemd/system/ like the copy units, so that it can be masked: mask this service and
+# mollu-fetch-official-pictures.timer together.
 #
-# Exit codes: 0 done, 2 a request failed (its row says why; no retry), 1 the run failed (the picture
+# Exit codes: 0 done (also when it stopped at minute 7 with requests left for the next run), 2 a
+# request failed (its row says why; no retry), 1 the run failed (the picture
 # folder cannot be written).
 [Unit]
 Description=mollu-archive official picture fetch
 After=network-online.target postgresql.service
 Wants=network-online.target postgresql.service
+# Exit 2 (a request failed) is a failure to systemd: OnFailure too, so the other requests of the run
+# are uploaded at once.
+OnSuccess=mollu-upload-official-pictures.service
+OnFailure=mollu-upload-official-pictures.service
 
 [Service]
 Type=oneshot
@@ -27,23 +36,26 @@ SupplementaryGroups=mollu-pictures
 WorkingDirectory=/opt/mollu
 # MOLLU_OFFICIALPICTURES_FOLDER and the database settings come from mollu.env (install.sh).
 EnvironmentFile=/etc/mollu/mollu.env
-# 320 MB holds the 6-million-pixel limit of the fetch step (OfficialPictureHeapTest). Peak heap measured
-# beside an 80 MB ballast for the application's own live heap (67 to 69 MB measured), as the sum of
-# the heap pools' peaks (an upper bound):
+# 384 MB holds the 6-million-pixel limit of the fetch step (OfficialPictureHeapTest, which runs with
+# this line's JAVA_OPTS). Peak heap measured beside an 80 MB ballast for the application's own live
+# heap (67 to 69 MB measured), as the sum of the heap pools' peaks (an upper bound):
 #   1601x3747  8-bit 203 MB, 16-bit with transparency 222 MB
-#   1600x3750  8-bit 226 MB, 16-bit with transparency 230 MB, the worst, about 90 MB under the limit
-#              (no scaling: a whole copy of the pixels)
-#   2300x2300 noise, a file near 16 MB: 216 MB
-# Under 256 MB the worst was 241 MB, too close.
+#   1600x3750  8-bit 226 MB, 16-bit with transparency 245 MB (no scaling: a whole copy of the pixels)
+#   2300x2300 noise, a file near 16 MB: 224 MB
+#   1600x3750, 16-bit with transparency and a file near 16 MB at once: 282 MB, the worst, about
+#   100 MB under the limit
+# Under 320 MB that last one was 301 MB, under 256 MB the others reached 241 MB: too close.
 # A run that still ends out of memory leaves its row fetching, and the next run ends it as
 # interrupted, without fetching it again.
-Environment="JAVA_OPTS=-Xms64m -Xmx320m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
+Environment="JAVA_OPTS=-Xms64m -Xmx384m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
 LogsDirectory=mollu-fetch
 LogsDirectoryMode=0750
 Environment=LOGGING_FILE_NAME=/var/log/mollu-fetch/fetch-official-pictures.log
 ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/mollu/current.jar fetch-official-pictures
 # A request is bounded at 60 seconds; a run takes one or a few.
 TimeoutStartSec=10min
+# The first to go when memory runs out: the web app and PostgreSQL stay.
+OOMScoreAdjust=500
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict

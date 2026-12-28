@@ -1133,6 +1133,47 @@ class ForecastCalculatorTest {
         )
     }
 
+    /** Main story plan 3 "Unofficial dates": a Namu Wiki date neither sets the lag nor makes a forecast. */
+    @Test
+    fun `a main story date from Namu Wiki is left out of the 미래시`() {
+        val official =
+            listOf(
+                entry(
+                    MainStoryDetails(2, "Vol.9", 1),
+                    "2026-08-01T11:00",
+                    null,
+                    region = EntryRegion.JP,
+                    url = JP_NOTICE,
+                ),
+                entry(
+                    MainStoryDetails(2, "Vol.9", 2),
+                    "2026-08-20T11:00",
+                    null,
+                    region = EntryRegion.JP,
+                    url = JP_NOTICE,
+                ),
+                entry(MainStoryDetails(2, "Vol.9", 1), "2026-11-12T11:00", null),
+                entry(MainStoryDetails(2, "Vol.9", 3), "2026-11-20T11:00", null),
+            )
+        val wiki = "https://namu.wiki/w/test"
+        val unofficial =
+            listOf(
+                // Paired, it would be the latest pair and set an 80-day lag; alone, a forecast of its own.
+                entry(MainStoryDetails(2, "Vol.9", 3), "2026-09-01T11:00", null, region = EntryRegion.JP, url = wiki),
+                entry(MainStoryDetails(2, "Vol.9", 4), "2026-09-10T11:00", null, region = EntryRegion.JP, url = wiki),
+            )
+
+        fun items(entries: List<StoredEntry>) = calculate(now = kst("2026-11-25T12:00"), entries = entries).items
+
+        val without = items(official)
+        // 08-01 → 11-12 is 103 days: Vol.9 2 on 08-20 + 103 = 12-01.
+        assertEquals(
+            kst("2026-12-01T11:00"),
+            without.single { it.state == ForecastState.FORECAST }.span!!.start,
+        )
+        assertEquals(without, items(official + unofficial))
+    }
+
     /**
      * Home plan 3a, spec 4.1: a maintenance window is a confirmed item from before its start until
      * its end, then gone, like an `other` entry. The 미래시 does not draw it; the home does.

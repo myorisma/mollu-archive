@@ -1,0 +1,44 @@
+# Managed by infra/server/install.sh. The upload step of the official pictures (official picture fetch
+# plan, section 3): checks again each picture the fetch step left in the picture folder
+# (/var/spool/mollu-official-pictures), uploads its WebP to the asset bucket under coupons/picture/,
+# events/key-art/ or stories/main-chapter/, and marks the request done with the key. It holds the
+# instance role and so never opens an outside address: it reads only the folder and the rows.
+#
+# Started when a fetch run ends (OnSuccess and OnFailure of mollu-fetch-official-pictures.service),
+# and by mollu-upload-official-pictures.timer for a start that was missed. Installed to
+# /usr/local/lib/systemd/system/ like the copy units, so that a takedown can mask it: mask this
+# service and mollu-upload-official-pictures.timer together.
+#
+# Exit codes: 0 done, 2 a request failed (its row says why: taken down, a file changed, a bad
+# target), 1 the run failed (the store cannot be opened or failed a call; the request it was on stays
+# fetched with its files, and the next run uploads it).
+[Unit]
+Description=mollu-archive official picture upload
+# After a fetch that is running: the upload then takes everything that run left, and the two JVMs
+# never run side by side.
+After=network-online.target postgresql.service mollu-fetch-official-pictures.service
+Wants=network-online.target postgresql.service
+
+[Service]
+Type=oneshot
+# The copy units' user, the only one with the role's asset rights; mollu-pictures is the picture
+# folder's group, shared with the fetch step only.
+User=mollu-copy
+Group=mollu
+SupplementaryGroups=mollu-pictures
+WorkingDirectory=/opt/mollu
+# MOLLU_ASSETS_STORE and MOLLU_OFFICIALPICTURES_FOLDER come from mollu.env (install.sh).
+EnvironmentFile=/etc/mollu/mollu.env
+Environment="JAVA_OPTS=-Xms64m -Xmx256m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
+LogsDirectory=mollu-copy
+LogsDirectoryMode=0750
+Environment=LOGGING_FILE_NAME=/var/log/mollu-copy/upload-official-pictures.log
+ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/mollu/current.jar upload-official-pictures
+TimeoutStartSec=5min
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/spool/mollu-official-pictures
+# No IPAddressDeny for the instance metadata address: like the copy units, it writes the asset bucket
+# with the instance role.

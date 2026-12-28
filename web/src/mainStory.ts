@@ -8,12 +8,8 @@ import { dateRangeText, dateText } from './tactic/format';
 
 export const MAIN_STORY_PATH = '/stories/main';
 
-/**
- * A chapter as the page reads it. shortcut: `jpDateUnofficial` (a Japanese date no official notice
- * gives; absent = official) is not in the generated types yet; the server field comes in the next
- * server PR, and this widening goes then.
- */
-export type StoryChapter = MainStoryChapter & { jpDateUnofficial?: boolean };
+/** A chapter as the page reads it; `jpDateUnofficial` is true for a Japanese date no official notice gives. */
+export type StoryChapter = MainStoryChapter;
 
 /** A date line of a row; [unofficial] for a Japanese date no official notice gives (비공식). */
 export type DateLine = { text: string; unofficial?: true };
@@ -93,9 +89,7 @@ export function chapterDates(chapter: StoryChapter): { soon: boolean; lines: Dat
  * has none, [unofficial] when either end is a Japanese date no official notice gives (91.2); no
  * forecast.
  */
-export function volumeSpan(
-  volume: Omit<MainStoryVolume, 'chapters'> & { chapters: StoryChapter[] },
-): DateLine | null {
+export function volumeSpan(volume: MainStoryVolume): DateLine | null {
   for (const [server, name] of [
     ['kr', '한국'],
     ['jp', '일본'],

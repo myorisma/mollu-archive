@@ -222,6 +222,8 @@ tasks.withType<Test> {
 // `test` fails when openapi/openapi.json is not what the code produces now.
 tasks.test {
     inputs.file(openApiFile).optional()
+    // OfficialPictureHeapTest runs with the fetch unit's JAVA_OPTS.
+    inputs.file("../infra/server/mollu-fetch-official-pictures.service")
     systemProperty("mollu.openApiMode", "check")
 }
 
