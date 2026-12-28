@@ -174,7 +174,7 @@ export function useBlockTools({
       addSecondTarget: secondPlace && (
         <button
           type="button"
-          className="block-tool target-add"
+          className="block-tool target-add is-second"
           aria-label={`${words} 두 번째 대상 고르기`}
           aria-haspopup="dialog"
           onClick={(event) => onAddTarget(block.id, event.currentTarget, true)}

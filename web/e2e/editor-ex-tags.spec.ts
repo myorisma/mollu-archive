@@ -259,4 +259,15 @@ test('takes the second target out by keyboard and keeps the focus on the first "
 
   await expect(minus).toHaveCount(1);
   await expect(page.getByRole('button', { name: first, exact: true })).toBeFocused();
+
+  // The second "+" (direction.md 56.3) lies past the plate, open while the focus is in the block
+  // and unseen at rest.
+  const plus = page.locator('#card-s1 .target-add.is-second');
+  const opacity = () => plus.evaluate((element) => getComputedStyle(element).opacity);
+  const plate = await page.locator('#card-s1 .block-list > li.block').boundingBox();
+  const slot = await plus.boundingBox();
+  expect(slot && plate && slot.x + slot.width - (plate.x + plate.width)).toBeGreaterThan(20);
+  await expect.poll(opacity).toBe('1');
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await expect.poll(opacity).toBe('0');
 });
