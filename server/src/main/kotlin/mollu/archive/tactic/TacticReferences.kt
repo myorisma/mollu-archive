@@ -63,10 +63,14 @@ data class StudentReference(
     val linkedStudentId: Int?,
 )
 
-/** An EX step tag's owner (spec 6.5-2): an `ex` block may name only its own student's tags. */
+/**
+ * An EX step tag's owner (spec 6.5-2): an `ex` block may name only its own student's tags. Only a
+ * tag with [targetCount] 2 allows a `secondTarget` (spec 6.3).
+ */
 data class ExTagReference(
     val id: Long,
     val studentId: Int,
+    val targetCount: Int,
 )
 
 /**
@@ -118,10 +122,10 @@ class JooqTacticReferences(
     override fun exTags(ids: Set<Long>): Map<Long, ExTagReference> {
         if (ids.isEmpty()) return emptyMap()
         return dsl
-            .select(STUDENT_EX_TAGS.ID, STUDENT_EX_TAGS.STUDENT_ID)
+            .select(STUDENT_EX_TAGS.ID, STUDENT_EX_TAGS.STUDENT_ID, STUDENT_EX_TAGS.TARGET_COUNT)
             .from(STUDENT_EX_TAGS)
             .where(STUDENT_EX_TAGS.ID.`in`(ids))
-            .fetch { ExTagReference(it.value1()!!, it.value2()!!) }
+            .fetch { ExTagReference(it.value1()!!, it.value2()!!, it.value3()!!.toInt()) }
             .associateBy { it.id }
     }
 

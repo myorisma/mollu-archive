@@ -1,15 +1,30 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { TargetPicker } from './TargetPicker';
+import { TargetPicker, TwoTargetPicker } from './TargetPicker';
 
 // The picker reads its candidates from the editor; the backdrop rule does not depend on them.
 vi.mock('./EditorContext', () => ({
-  useEditor: () => ({ content: { document: { parties: [] } }, names: {}, bossGimmicks: [] }),
+  useEditor: () => ({
+    content: { document: { parties: [] } },
+    names: {
+      student: (id: number) => ({
+        id,
+        name: `학생${id}`,
+        role: null,
+        formNo: null,
+        label: `학생${id}`,
+        imageUrl: null,
+      }),
+    },
+    bossGimmicks: [],
+  }),
 }));
 vi.mock('../../tactic/editor/targets', () => ({
   targetCandidates: () => [{ kind: 'boss' }],
   memberCandidates: () => [],
+  strikerCandidates: () =>
+    [10001, 10002, 10003].map((studentId) => ({ kind: 'student', studentId })),
 }));
 
 afterEach(cleanup);
@@ -89,5 +104,77 @@ describe('TargetPicker for a 퇴각 block', () => {
     );
     expect(screen.getByRole('button', { name: '보스' })).toBeTruthy();
     expect(screen.getByRole('textbox', { name: '직접 입력' })).toBeTruthy();
+  });
+});
+
+// direction.md 56.3: an EX whose tag takes two (spec 6.3 "Second target of an EX block").
+describe('TwoTargetPicker', () => {
+  function open(first: { kind: 'student'; studentId: number } | null = null) {
+    const onPick = vi.fn();
+    render(
+      <TwoTargetPicker
+        party={0}
+        first={first}
+        onPick={onPick}
+        onClose={() => {}}
+        returnFocus={createRef()}
+      />,
+    );
+    const chip = (id: number) => screen.getByRole('button', { name: `학생${id}` });
+    const count = () => document.querySelector('.picker-count')?.textContent;
+    return { onPick, chip, count };
+  }
+  const student = (studentId: number) => ({ kind: 'student' as const, studentId });
+
+  it('offers the strikers only, with no 보스 and no 직접 입력', () => {
+    open();
+    expect(screen.getByRole('dialog', { name: '대상 선택' })).toBeTruthy();
+    expect(
+      screen.getByText(
+        '이 파티의 스트라이커 중 2명까지 고릅니다. 두 번째를 고르면 바로 정해집니다.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    expect(screen.queryByRole('button', { name: '보스' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: '직접 입력' })).toBeNull();
+  });
+
+  it('toggles a chip, counts, and applies both on the second press', () => {
+    const { onPick, chip, count } = open();
+    expect(count()).toBe('0/2');
+    fireEvent.click(chip(10002));
+    expect(chip(10002).getAttribute('aria-pressed')).toBe('true');
+    expect(count()).toBe('1/2');
+    fireEvent.click(chip(10002));
+    expect(chip(10002).getAttribute('aria-pressed')).toBe('false');
+    expect(count()).toBe('0/2');
+    fireEvent.click(chip(10003));
+    expect(onPick).not.toHaveBeenCalled();
+    fireEvent.click(chip(10001));
+    // In the order pressed.
+    expect(onPick).toHaveBeenCalledExactlyOnceWith([student(10003), student(10001)]);
+  });
+
+  it('applies one with 1명으로 정하기, and at 0/2 says why and stays', () => {
+    const { onPick, chip } = open();
+    const one = screen.getByRole('button', { name: '1명으로 정하기' });
+    expect(one.className).toBe('ig-sub is-small');
+    expect(one.hasAttribute('aria-disabled')).toBe(false);
+    fireEvent.click(one);
+    expect(onPick).not.toHaveBeenCalled();
+    const why = screen.getByText('먼저 1명을 고르세요.');
+    expect(why.getAttribute('aria-live')).toBe('polite');
+    fireEvent.click(chip(10001));
+    expect(screen.queryByText('먼저 1명을 고르세요.')).toBeNull();
+    fireEvent.click(one);
+    expect(onPick).toHaveBeenCalledExactlyOnceWith([student(10001)]);
+  });
+
+  it('opened from the second "+", has the target set pressed and applies on the next press', () => {
+    const { onPick, chip, count } = open(student(10001));
+    expect(chip(10001).getAttribute('aria-pressed')).toBe('true');
+    expect(count()).toBe('1/2');
+    fireEvent.click(chip(10003));
+    expect(onPick).toHaveBeenCalledExactlyOnceWith([student(10001), student(10003)]);
   });
 });

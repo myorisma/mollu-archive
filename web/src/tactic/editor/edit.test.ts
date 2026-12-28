@@ -31,6 +31,7 @@ import {
   setMemberSpec,
   setMemo,
   setPerfect,
+  setSecondTarget,
   setSpec,
   setSpecValues,
   setStartHp,
@@ -550,6 +551,69 @@ describe('blocks', () => {
     });
     edited = setBlockStudent(edited, 0, 's2', 't1', 20001);
     expect(card(edited, 's2').blocks.at(-1)).toEqual({ type: 'ex', id: 't1', studentId: 20001 });
+  });
+
+  // Spec 6.3 "Second target of an EX block" (from 2026-12-28).
+  describe('with a second target', () => {
+    const aris = { kind: 'student', studentId: 10001 } as const;
+    const shiroko = { kind: 'student', studentId: 10002 } as const;
+    function two(): TacticContent {
+      let edited = addBlock(
+        content(),
+        0,
+        's2',
+        { type: 'ex', studentId: 20060, exTagId: 26 },
+        't1',
+      );
+      edited = setTarget(edited, 0, 's2', 't1', aris);
+      return setSecondTarget(edited, 0, 's2', 't1', shiroko);
+    }
+    const base = { type: 'ex', id: 't1', studentId: 20060, exTagId: 26 };
+
+    it('keep both, and the second beside the first', () => {
+      expect(card(two(), 's2').blocks.at(-1)).toEqual({
+        ...base,
+        target: aris,
+        secondTarget: shiroko,
+      });
+      const second = setSecondTarget(two(), 0, 's2', 't1', null);
+      expect(card(second, 's2').blocks.at(-1)).toEqual({ ...base, target: aris });
+    });
+
+    it('move the second into the first place when the first is taken out', () => {
+      const edited = setTarget(two(), 0, 's2', 't1', null);
+      expect(card(edited, 's2').blocks.at(-1)).toEqual({ ...base, target: shiroko });
+    });
+
+    it('drop the second with the tag when the student changes', () => {
+      const edited = setBlockStudent(two(), 0, 's2', 't1', 10003);
+      expect(card(edited, 's2').blocks.at(-1)).toEqual({
+        type: 'ex',
+        id: 't1',
+        studentId: 10003,
+        target: aris,
+      });
+      // The same student keeps it all.
+      expect(setBlockStudent(two(), 0, 's2', 't1', 20060)).toEqual(two());
+    });
+
+    it('keep both when a member leaves or switches form', () => {
+      const blocks = (edited: TacticContent) => card(edited, 's2').blocks;
+      expect(blocks(clearMember(two(), 0, 'striker1'))).toEqual(blocks(two()));
+      expect(blocks(switchForm(two(), 0, 'striker1', 10099))).toEqual(blocks(two()));
+    });
+
+    it('never put a second beside a target that is no student, or on another block', () => {
+      let boss = addBlock(content(), 0, 's2', { type: 'ex', studentId: 20060, exTagId: 26 }, 't1');
+      boss = setTarget(boss, 0, 's2', 't1', { kind: 'boss' });
+      expect(setSecondTarget(boss, 0, 's2', 't1', shiroko)).toEqual(boss);
+      const basic = addBlock(content(), 0, 's2', { type: 'basic', studentId: 10001 }, 'k1');
+      const withTarget = setTarget(basic, 0, 's2', 'k1', aris);
+      expect(setSecondTarget(withTarget, 0, 's2', 'k1', shiroko)).toEqual(withTarget);
+      // A first target that is no student drops the second.
+      const replaced = setTarget(two(), 0, 's2', 't1', { kind: 'boss' });
+      expect(card(replaced, 's2').blocks.at(-1)).toEqual({ ...base, target: { kind: 'boss' } });
+    });
   });
 
   it('go one by one', () => {

@@ -698,7 +698,8 @@ export function blockNeighbour(
 
 /**
  * The student of an EX, basic skill or copy block. An EX's step tag is the student's own (spec 6.5
- * 2), so it goes when the student changes and stays when the student is the same.
+ * 2), so it goes when the student changes and stays when the student is the same; a second target
+ * goes with the tag (spec 6.3).
  */
 export function setBlockStudent(
   content: TacticContent,
@@ -709,7 +710,7 @@ export function setBlockStudent(
 ): TacticContent {
   return updateBlock(content, index, stepId, blockId, (block) => {
     if (block.type === 'ex' && block.exTagId != null && block.studentId !== studentId) {
-      const { exTagId: _gone, ...rest } = block;
+      const { exTagId: _gone, secondTarget: _second, ...rest } = block;
       return { ...rest, studentId };
     }
     return block.type === 'ex' || block.type === 'basic' || block.type === 'copy'
@@ -718,7 +719,11 @@ export function setBlockStudent(
   });
 }
 
-/** Whom a skill block is used on, or a 퇴각 block's student (spec 6.3), or no one. */
+/**
+ * Whom a skill block is used on, or a 퇴각 block's student (spec 6.3), or no one. An EX's second
+ * target moves into the first place when the first is taken out, and goes when the first becomes
+ * one that is no student (spec 6.3 "Second target of an EX block").
+ */
 export function setTarget(
   content: TacticContent,
   index: number,
@@ -728,7 +733,29 @@ export function setTarget(
 ): TacticContent {
   return updateBlock(content, index, stepId, blockId, (block) => {
     if (block.type === 'custom') return block;
+    if (block.type === 'ex' && block.secondTarget != null) {
+      const rest = without(block, 'secondTarget');
+      if (target === null) return { ...rest, target: block.secondTarget };
+      return target.kind === 'student' ? { ...block, target } : { ...rest, target };
+    }
     return target === null ? without(block, 'target') : { ...block, target };
+  });
+}
+
+/**
+ * An EX's second target, beside a student target (spec 6.3), or none. Whether the tag takes two is
+ * the caller's: the editor offers the place only then.
+ */
+export function setSecondTarget(
+  content: TacticContent,
+  index: number,
+  stepId: string,
+  blockId: string,
+  target: Target | null,
+): TacticContent {
+  return updateBlock(content, index, stepId, blockId, (block) => {
+    if (block.type !== 'ex' || block.target?.kind !== 'student') return block;
+    return target === null ? without(block, 'secondTarget') : { ...block, secondTarget: target };
   });
 }
 

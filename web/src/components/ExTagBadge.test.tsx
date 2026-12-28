@@ -10,6 +10,7 @@ function tag(changes: Partial<StudentExTag>): StudentExTag {
     id: 1,
     name: '태그',
     mark: 'other',
+    targetCount: 1,
     number: null,
     modeState: null,
     order: 1,

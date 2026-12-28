@@ -31,6 +31,15 @@ enum class TacticReason(
     /** An `ex` block's `exTagId` that is no tag of the block's student (no such tag at all, too). */
     UNKNOWN_EX_TAG("unknownExTag"),
 
+    /**
+     * An `ex` block's `secondTarget` without a tag of `target_count` 2, or with a `target` or
+     * `secondTarget` that is not a student (spec 6.3 "Second target of an EX block").
+     */
+    SECOND_TARGET_NOT_ALLOWED("secondTargetNotAllowed"),
+
+    /** An `ex` block whose `target` and `secondTarget` name the same student. */
+    SECOND_TARGET_SAME("secondTargetSame"),
+
     // 6.5-3
     START_SKILL_NOT_MEMBER("startSkillNotMember"),
 

@@ -174,6 +174,9 @@ class TacticValidator(
         /** An `ex` block's tag, its student and the path of `exTagId`. */
         private val exTagRefs = mutableListOf<Triple<Long, Int, String>>()
 
+        /** An `ex` block with a `secondTarget`, and the block's path. */
+        private val secondTargets = mutableListOf<Pair<Block.Ex, String>>()
+
         /** A gimmick block's target, with its gimmick, its party's members and the block's path. */
         private val gimmickTargets = mutableListOf<GimmickTargetRef>()
 
@@ -289,6 +292,10 @@ class TacticValidator(
                 is Block.Ex -> {
                     skill(block.studentId, block.variant, block.target, path)
                     block.exTagId?.let { exTagRefs += Triple(it, block.studentId, "$path/exTagId") }
+                    block.secondTarget?.let { second ->
+                        if (second is Target.Student) studentRefs += second.studentId to "$path/secondTarget/studentId"
+                        secondTargets += block to path
+                    }
                 }
 
                 is Block.Basic -> {
@@ -419,6 +426,24 @@ class TacticValidator(
             val exTags = references.exTags(exTagRefs.map { it.first }.toSet())
             exTagRefs.forEach { (id, studentId, path) ->
                 if (exTags[id]?.studentId != studentId) errors.add(TacticReason.UNKNOWN_EX_TAG, path)
+            }
+            // A second target only beside a student target, on a tag that takes two (spec 6.3, from
+            // 2026-12-28). A tag that is not the block's own is named once, above.
+            secondTargets.forEach { (block, path) ->
+                val tag = block.exTagId?.let { exTags[it] }
+                val first = block.target
+                val second = block.secondTarget
+                when {
+                    block.exTagId != null && tag?.studentId != block.studentId -> {}
+
+                    tag?.targetCount != 2 || first !is Target.Student || second !is Target.Student -> {
+                        errors.add(TacticReason.SECOND_TARGET_NOT_ALLOWED, "$path/secondTarget")
+                    }
+
+                    first.studentId == second.studentId -> {
+                        errors.add(TacticReason.SECOND_TARGET_SAME, "$path/secondTarget")
+                    }
+                }
             }
         }
 

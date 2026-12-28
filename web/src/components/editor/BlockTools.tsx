@@ -5,8 +5,10 @@ import {
   blockNeighbour,
   moveBlock,
   removeBlock,
+  setSecondTarget,
   setTarget,
 } from '../../tactic/editor/edit';
+import { takesTwoTargets } from '../../tactic/editor/targets';
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import type { TacticNames } from '../../tactic/names';
 import type { BlockPress } from '../tactic/BlockPress';
@@ -19,6 +21,7 @@ import { useStepsStatus } from './stepsStatus';
 export const blockFocus = (id: string) => `block-${id}`;
 const deleteFocus = (id: string) => `block-delete-${id}`;
 const addFocus = (id: string) => `target-add-${id}`;
+const removeFocus = (id: string) => `target-remove-${id}`;
 const moveFocus = (id: string, by: -1 | 1) => `block-${by < 0 ? 'earlier' : 'later'}-${id}`;
 /** The id of the words that say why ‹ or › of a block is off over a full card (fullMoveNotes). */
 const fullNoteId = (id: string, by: -1 | 1) => `${moveFocus(id, by)}-full`;
@@ -76,8 +79,11 @@ export type BlockMove = ReturnType<typeof blockNeighbour>;
  *
  * Focus: a ‹ › press keeps the focus on the pressed arrow, which moves with the block (to the block
  * button when that arrow is then off); a delete sends it to the next block, the one before after
- * the card's last, else to the card; a target removal sends it to the "+". The deletes and
- * removals report through [useStepsStatus].
+ * the card's last, else to the card; a target removal sends it to the "−" of the target left, else
+ * to the "+". The deletes and removals report through [useStepsStatus].
+ *
+ * An EX whose tag takes two students (spec 6.3 "Second target of an EX block") has a "−" on each
+ * target, and with one student target a second "+" after it ([BlockPress.addSecondTarget]).
  */
 export function useBlockTools({
   party,
@@ -95,7 +101,8 @@ export function useBlockTools({
   chosenBlock: string | null;
   onChooseBlock: (blockId: string | null) => void;
   onCrossed: (stepId: string) => void;
-  onAddTarget: (blockId: string, opener: HTMLElement) => void;
+  /** [second]: the EX's second "+". */
+  onAddTarget: (blockId: string, opener: HTMLElement, second: boolean) => void;
   /** The card's own focus target, for a delete that leaves it empty. */
   cardFocus: string;
 }) {
@@ -115,10 +122,32 @@ export function useBlockTools({
     focusLater(next ? blockFocus(next.id) : cardFocus);
   }
 
-  function removeTarget(block: Block) {
-    edit((now) => setTarget(now, party, step.id, block.id, null));
+  /** Takes a target out; the first's place takes the second (edit.ts setTarget). */
+  function removeTarget(block: Block, second: boolean) {
+    const left = second || (block.type === 'ex' && block.secondTarget != null);
+    edit((now) =>
+      second
+        ? setSecondTarget(now, party, step.id, block.id, null)
+        : setTarget(now, party, step.id, block.id, null),
+    );
     status('대상을 뺐습니다.');
-    focusLater(addFocus(block.id));
+    focusLater(left ? removeFocus(block.id) : addFocus(block.id));
+  }
+
+  function minus(block: Block, words: string, target: Target, second: boolean) {
+    return (
+      <button
+        type="button"
+        className="block-tool target-remove"
+        data-focus={second ? undefined : removeFocus(block.id)}
+        aria-label={`${words} 대상 ${targetName(target, names)} 빼기`}
+        onClick={() => removeTarget(block, second)}
+      >
+        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+          <path d="M2 5h6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      </button>
+    );
   }
 
   function move(block: Block, by: -1 | 1) {
@@ -182,22 +211,16 @@ export function useBlockTools({
     const targetable =
       skill || (block.type === 'gimmick' && names.gimmick(block.gimmickId).studentTarget);
     const target = block.type === 'custom' ? null : (block.target ?? null);
+    const second = block.type === 'ex' ? (block.secondTarget ?? null) : null;
+    // A boss or written-in first target saved before gets no second place (spec 6.3).
+    const secondPlace =
+      second === null && target?.kind === 'student' && takesTwoTargets(block, names);
     return {
       pressed: chosen,
       onPress: () => onChooseBlock(chosen ? null : block.id),
       focusKey: blockFocus(block.id),
-      removeTarget: target && (
-        <button
-          type="button"
-          className="block-tool target-remove"
-          aria-label={`${words} 대상 ${targetName(target, names)} 빼기`}
-          onClick={() => removeTarget(block)}
-        >
-          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-            <path d="M2 5h6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          </svg>
-        </button>
-      ),
+      removeTarget: target && minus(block, words, target, false),
+      removeSecondTarget: second && minus(block, words, second, true),
       addTarget: targetable && target === null && (
         <button
           type="button"
@@ -205,7 +228,18 @@ export function useBlockTools({
           data-focus={addFocus(block.id)}
           aria-label={`${words} 대상 고르기`}
           aria-haspopup="dialog"
-          onClick={(event) => onAddTarget(block.id, event.currentTarget)}
+          onClick={(event) => onAddTarget(block.id, event.currentTarget, false)}
+        >
+          <PlusMark />
+        </button>
+      ),
+      addSecondTarget: secondPlace && (
+        <button
+          type="button"
+          className="block-tool target-add"
+          aria-label={`${words} 두 번째 대상 고르기`}
+          aria-haspopup="dialog"
+          onClick={(event) => onAddTarget(block.id, event.currentTarget, true)}
         >
           <PlusMark />
         </button>

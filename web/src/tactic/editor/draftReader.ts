@@ -96,12 +96,21 @@ const skill: Shape = {
   target: optional(target),
 };
 
-/** Only an EX points at an EX step tag (spec 6.3 "EX 단계 태그"). */
-const ex: Shape = { ...skill, exTagId: optional(num) };
-const basic: Shape = { ...skill, exTagId: absent };
+/**
+ * Only an EX points at an EX step tag (spec 6.3 "EX 단계 태그"), and only an EX has a second target
+ * (spec 6.3 "Second target of an EX block").
+ */
+const ex: Shape = { ...skill, exTagId: optional(num), secondTarget: optional(target) };
+const basic: Shape = { ...skill, exTagId: absent, secondTarget: absent };
 
 /** A copy has no variant (spec 6.3 "사본 블록"), nor a tag. */
-const copy: Shape = { id: text, studentId: num, target: optional(target), exTagId: absent };
+const copy: Shape = {
+  id: text,
+  studentId: num,
+  target: optional(target),
+  exTagId: absent,
+  secondTarget: absent,
+};
 
 const block = kinds('type', {
   ex,

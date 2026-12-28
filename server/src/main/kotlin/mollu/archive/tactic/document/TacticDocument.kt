@@ -188,7 +188,9 @@ sealed interface Block {
     /**
      * No target (null or missing) means "none". [exTagId] names one of the student's EX step tags
      * (`student_ex_tags`, spec 6.3 "EX 단계 태그"); without one the block is a plain EX. Only `ex`
-     * has it: the strict mapper refuses it on `basic` and `copy`.
+     * has it: the strict mapper refuses it on `basic` and `copy`. [secondTarget] is a second
+     * student beside a student [target], only when the tag has `target_count` 2 (spec 6.3 "Second
+     * target of an EX block"); the validator checks it.
      */
     @JsonTypeName("ex")
     @Schema(name = "ExBlock")
@@ -198,6 +200,7 @@ sealed interface Block {
         val variant: String?,
         val target: Target?,
         val exTagId: Long?,
+        val secondTarget: Target? = null,
     ) : Block
 
     @JsonTypeName("basic")

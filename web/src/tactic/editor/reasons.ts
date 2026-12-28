@@ -20,6 +20,8 @@ const REASONS: Record<TacticReason, string> = {
   unknownStudent: '없는 학생입니다. 다른 학생을 골라 주세요.',
   unknownGimmick: '없는 기믹입니다. 블록을 삭제하거나 다른 기믹을 골라 주세요.',
   unknownExTag: '이 학생의 EX 단계 태그가 아닙니다. 블록을 삭제하거나 다른 태그를 골라 주세요.',
+  secondTargetNotAllowed: '대상을 두 명 정할 수 없는 블록입니다. 두 번째 대상을 빼 주세요.',
+  secondTargetSame: '두 대상이 같은 학생입니다. 두 번째 대상을 빼고 다시 골라 주세요.',
   gimmickOfOtherBoss: '다른 보스의 기믹입니다. 블록을 삭제하거나 이 보스의 기믹을 골라 주세요.',
   gimmickTargetNotAllowed: '대상을 정할 수 없는 기믹입니다. 대상을 빼 주세요.',
   gimmickTargetNotMember: '기믹의 대상이 이 파티에 없는 학생입니다. 대상을 빼고 다시 골라 주세요.',
@@ -117,7 +119,15 @@ export type EditorField =
       party: number;
       stepId: string;
       blockId: string;
-      field: 'id' | 'studentId' | 'exTagId' | 'gimmickId' | 'label' | 'variant' | 'target';
+      field:
+        | 'id'
+        | 'studentId'
+        | 'exTagId'
+        | 'gimmickId'
+        | 'label'
+        | 'variant'
+        | 'target'
+        | 'secondTarget';
     };
 
 const COVER_FIELDS = new Set([
@@ -140,6 +150,7 @@ const BLOCK_FIELDS = new Set([
   'label',
   'variant',
   'target',
+  'secondTarget',
 ]);
 
 /** A JSON Pointer's tokens (RFC 6901), or null when it does not start with "/". */
@@ -235,7 +246,7 @@ export function pathToField(path: string, sent: TacticContent): EditorField | nu
     const b = index(blockToken);
     const block = b === null ? undefined : step.blocks[b];
     if (block === undefined || blockKey === undefined || !BLOCK_FIELDS.has(blockKey)) return null;
-    if (blockKey !== 'target' && inBlock.length > 0) return null;
+    if (blockKey !== 'target' && blockKey !== 'secondTarget' && inBlock.length > 0) return null;
     return {
       area: 'block',
       party: p,

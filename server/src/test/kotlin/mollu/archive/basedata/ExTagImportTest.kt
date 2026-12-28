@@ -69,6 +69,13 @@ class ExTagImportTest : BaseDataDbTest() {
         refused("student_ex_tags_number_check") { insert(student, "charge", 10, null) }
         refused("student_ex_tags_mode_state_check") { insert(student, "mode", null, "ON") }
         refused("student_ex_tags_mark_check") { insert(student, "hit", null, null) }
+        refused("student_ex_tags_target_count_check") {
+            dsl
+                .update(STUDENT_EX_TAGS)
+                .set(STUDENT_EX_TAGS.TARGET_COUNT, 3.toShort())
+                .where(STUDENT_EX_TAGS.SEED_ID.eq(seed2))
+                .execute()
+        }
         insert(student, "mode", null, "off")
         insert(student, "charge", 9, null)
         insert(student, "charge", 1, null)
@@ -170,6 +177,34 @@ class ExTagImportTest : BaseDataDbTest() {
             tags().toSet(),
         )
         assertEquals(ExTagCounts(alreadyApplied = 3), second.details!!.exTags)
+    }
+
+    @Test
+    fun `an entry's targets are written when it is first applied, and never again`() {
+        val entries =
+            listOf(
+                """{"key": "t-aim", "studentId": $student, "seedId": null, "name": "지정", "mark": "designate",
+                   "order": 1, "targets": 2}""",
+                """{"key": "t-hit-1", "studentId": $student, "seedId": "$seed2", "name": "1타", "mark": "strike",
+                   "order": 2, "targets": 2}""",
+                """{"key": "t-start", "studentId": $student, "seedId": null, "name": "시동", "mark": "start", "order": 3}""",
+            )
+
+        runWith(entries)
+
+        // Added, filled, and added without `targets`; the blank seed of seed3 keeps the default.
+        assertEquals(mapOf("t-aim" to 2, "t-hit-1" to 2, "t-start" to 1, null to 1), targetCounts())
+
+        // An admin sets the aim tag back to one, and a later file drops `targets`: nothing changes.
+        dsl
+            .update(STUDENT_EX_TAGS)
+            .set(STUDENT_EX_TAGS.TARGET_COUNT, 1.toShort())
+            .where(STUDENT_EX_TAGS.FILE_KEY.eq("t-aim"))
+            .execute()
+        runWith(entries)
+        runWith(entries.map { it.replace(""", "targets": 2""", "") })
+
+        assertEquals(mapOf("t-aim" to 1, "t-hit-1" to 2, "t-start" to 1, null to 1), targetCounts())
     }
 
     @Test
@@ -290,7 +325,11 @@ class ExTagImportTest : BaseDataDbTest() {
         val tags = students.getValue(student)["exTags"]
         val first = tags[1]
         assertEquals(listOf("2충전", "추가 1"), tags.values().map { it["name"].stringValue() })
-        assertEquals(setOf("id", "name", "mark", "number", "modeState", "order"), first.propertyNames().toSet())
+        assertEquals(
+            setOf("id", "name", "mark", "number", "modeState", "order", "targetCount"),
+            first.propertyNames().toSet(),
+        )
+        assertEquals(1, first["targetCount"].intValue())
         assertEquals("other", first["mark"].stringValue())
         assertTrue(first["number"].isNull && first["modeState"].isNull)
         assertEquals(1, first["order"].intValue())
@@ -321,6 +360,14 @@ class ExTagImportTest : BaseDataDbTest() {
         file.writeText(entries.joinToString(prefix = "[", postfix = "]"))
         return importerWithExTags(file.toUri().toString()).run(ImportTrigger.COMMAND)
     }
+
+    /** Each tag's `target_count` by its file key. */
+    private fun targetCounts(): Map<String?, Int> =
+        dsl
+            .select(STUDENT_EX_TAGS.FILE_KEY, STUDENT_EX_TAGS.TARGET_COUNT)
+            .from(STUDENT_EX_TAGS)
+            .fetch()
+            .associate { it.value1() to it.value2()!!.toInt() }
 
     private fun tags(): List<Tag> =
         dsl.selectFrom(STUDENT_EX_TAGS).orderBy(STUDENT_EX_TAGS.ID).fetch().map { r ->
