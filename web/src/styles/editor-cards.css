@@ -61,12 +61,12 @@
  * the whole action, and a target's "−" on the target's top left, which takes the target out (R1).
  * The block does not move: a hover only darkens its plate's line (rules §2, colour only); the lift
  * and the float shadow belong to the dragged block. The chosen block also has ‹ › at its sides to
- * move it. The "+" of a block without a target always shows (Fd). The block list has room round it
- * (20px above, as the × sits 16.5px over the frame; 16px at the sides) so the × or the ‹ of a
- * line's first block is not cut by the steps box.
+ * move it. The block list has room round it (20px above, as the × sits 16.5px over the frame; 16px
+ * at the left; 44px at the right, for a line's last open "+" plate, 53px past its face, and its ›,
+ * 23px past that, direction.md 56.1) so no tool is cut by the steps box.
  */
 .tactic-card.is-editing .block-list {
-  padding: 20px 16px 0;
+  padding: 20px 44px 0 16px;
 }
 
 .block.has-tools:is(:focus-within, .is-chosen):not([data-drag-source]) {
@@ -160,27 +160,83 @@
 }
 
 /*
- * The "+" and the pale frame show only on a hovered block, one with focus inside, or the chosen one
- * (direction.md 56.1), as the × does. At rest they keep their room, so nothing moves, and the "+"
- * keeps its place in the Tab order: it appears when it takes the focus.
+ * A block without a target in the card being edited (direction.md 56.1, from 2026-12-28): at rest
+ * only its bare face, or a 퇴각 box only its word, takes room in the line. Its chevron and "+" lie
+ * out of the flow, unseen and not pressable; the "+" keeps its place in the Tab order. Hovered,
+ * with the focus inside or chosen (a tap on touch), it opens at once: the part comes back in, and
+ * an end margin of the same width keeps the block's place, so the plate lies over the gap and the
+ * next block, above them and their tools, and nothing in the line moves. Never while a block is
+ * carried.
  */
-.block.is-pale.has-tools:not(:focus-within, .is-chosen) {
+.block.has-tools > .block-target.is-empty {
+  position: absolute;
+  top: 0;
+  left: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Stronger than the hover line above, which a block also takes while another one is carried. */
+.block-list > .block.is-pale.has-tools {
   --plate-line: transparent;
+  padding-right: 0;
   background: transparent;
 }
 
-.block.has-tools:not(:focus-within, .is-chosen) > .block-target.is-empty {
-  opacity: 0;
+.block-list:not(:has(> [data-drag-source]))
+  > .block.has-tools:is(:focus-within, .is-chosen)
+  > .block-target.is-empty {
+  position: static;
+  height: auto;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* The plate: 4px, the 7px chevron, 4px, the 32px "+" and its 6px end, past the face. */
+.block-list:not(:has(> [data-drag-source])) > .block.is-pale.has-tools:is(:focus-within, .is-chosen) {
+  --plate-line: var(--ink);
+  z-index: 5;
+  margin-inline-end: -53px;
+  padding-right: 6px;
+  background: var(--fog);
+  box-shadow:
+    inset 0 0 0 1.5px var(--plate-line),
+    var(--shadow-float);
+}
+
+/* 퇴각: its 4px, the chevron, 4px and the "+", inside its box. */
+.block-list:not(:has(> [data-drag-source]))
+  > .block-gimmick.has-tools:is(:focus-within, .is-chosen):has(> .block-target.is-empty) {
+  z-index: 5;
+  margin-inline-end: -47px;
+  box-shadow: var(--shadow-float);
 }
 
 @media (hover: hover) {
-  .block.is-pale.has-tools:hover {
-    --plate-line: var(--line);
-    background: var(--fog);
+  .block-list:not(:has(> [data-drag-source])) > .block.has-tools:hover > .block-target.is-empty {
+    position: static;
+    height: auto;
+    opacity: 1;
+    pointer-events: auto;
   }
 
-  .block.has-tools:hover > .block-target.is-empty {
-    opacity: 1;
+  .block-list:not(:has(> [data-drag-source])) > .block.is-pale.has-tools:hover {
+    --plate-line: var(--ink);
+    z-index: 5;
+    margin-inline-end: -53px;
+    padding-right: 6px;
+    background: var(--fog);
+    box-shadow:
+      inset 0 0 0 1.5px var(--plate-line),
+      var(--shadow-float);
+  }
+
+  .block-list:not(:has(> [data-drag-source]))
+    > .block-gimmick.has-tools:hover:has(> .block-target.is-empty) {
+    z-index: 5;
+    margin-inline-end: -47px;
+    box-shadow: var(--shadow-float);
   }
 }
 
