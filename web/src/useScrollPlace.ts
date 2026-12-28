@@ -59,3 +59,6 @@ export function useEntryState<T>(name: string, initial: T): [T, (value: T) => vo
   }, [name, location.key, value]);
   return [value, setValue];
 }
+
+/** Tests only: every test starts on a router entry of the same key. */
+export const forgetEntryState = () => kept.clear();
