@@ -335,6 +335,16 @@ class MainStoryApiTest {
         assertEquals(kst("2021-02-04T11:00"), chapters[0].jp?.startsAt)
     }
 
+    @Test
+    fun `an official Japanese date wins over an earlier wiki date of the same chapter`() {
+        entry("jp", "1", 1, "Vol.1 시험 편", 1, "2021-02-04T11:00", url = "https://namu.wiki/w/test")
+        entry("jp", "2", 1, "Vol.1 시험 편", 1, "2021-03-04T11:00")
+
+        val chapter = firstVolume(emptyList()).chapters.single()
+        assertEquals(kst("2021-03-04T11:00"), chapter.jp?.startsAt)
+        assertEquals(false, chapter.jpDateUnofficial)
+    }
+
     /** Spec 8 v1.410: a prologue is the volume 「프롤로그」 with chapter 0, first in its 부 by the list. */
     @Test
     fun `a prologue is chapter 0 and comes first in its part, with its key art`() {

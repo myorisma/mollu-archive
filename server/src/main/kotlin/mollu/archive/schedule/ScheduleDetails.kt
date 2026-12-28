@@ -170,6 +170,9 @@ data class MainStoryDetails(
 
     companion object {
         const val MAX_VOLUME = 40
+
+        /** The volume of a prologue, whose one chapter is 0 (main story plan 3). */
+        const val PROLOGUE = "프롤로그"
         const val MAX_CHAPTER_TITLE = 60
 
         /** Whether [volume] is a volume label; UTF-16 units, as the other labels count them. */

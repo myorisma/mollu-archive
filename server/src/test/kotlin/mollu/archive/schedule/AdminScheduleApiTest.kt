@@ -789,7 +789,17 @@ class AdminScheduleApiTest : TacticDbTest() {
             refusals(save(draft(WIKI_URL, region = "\"jp\"", entries = listOf(chapter, PICKUP_ALONE)))),
         )
         assertEquals(listOf("invalidSourceUrl /sourceUrl"), refusals(save(draft(WIKI_URL, entries = listOf(chapter)))))
-        for (url in listOf("https://namu.wiki/jump/x", "https://en.namu.wiki/w/x", "http://namu.wiki/w/x")) {
+        // Also as long or with spaces as the official addresses may not be: over 500, a space, a tab.
+        val wikiRefused =
+            listOf(
+                "https://namu.wiki/jump/x",
+                "https://en.namu.wiki/w/x",
+                "http://namu.wiki/w/x",
+                WIKI_URL + "a".repeat(501 - WIKI_URL.length),
+                "$WIKI_URL a",
+                "$WIKI_URL\\ta",
+            )
+        for (url in wikiRefused) {
             assertEquals(
                 listOf("invalidSourceUrl /sourceUrl"),
                 refusals(save(draft(url, region = "\"jp\"", entries = listOf(chapter)))),
@@ -803,12 +813,18 @@ class AdminScheduleApiTest : TacticDbTest() {
 
     /** Main story plan 3: a prologue is the volume 「프롤로그」 with chapter 0. */
     @Test
-    fun `a prologue is saved as chapter 0, and a chapter below 0 is refused`() {
-        fun chapter(n: Int) = """{"kind":"main_story","startsAt":"$START","part":2,"volume":"프롤로그","chapter":$n}"""
-        assertEquals(
-            listOf("numberOutOfRange /entries/0/chapter"),
-            refusals(save(draft(KR_URL, entries = listOf(chapter(-1))))),
-        )
+    fun `a prologue is saved as chapter 0, and chapter 0 goes with 프롤로그 only`() {
+        fun chapter(
+            n: Int,
+            volume: String = "프롤로그",
+        ) = """{"kind":"main_story","startsAt":"$START","part":2,"volume":"$volume","chapter":$n}"""
+        // Below 0, a prologue with a number, or chapter 0 of another volume (a typo would lose the number).
+        for (entry in listOf(chapter(-1), chapter(1), chapter(0, "Vol.9"))) {
+            assertEquals(
+                listOf("numberOutOfRange /entries/0/chapter"),
+                refusals(save(draft(KR_URL, entries = listOf(entry)))),
+            )
+        }
         save(draft(KR_URL, entries = listOf(chapter(0)))).andExpect { status { isOk() } }
         val saved =
             dsl

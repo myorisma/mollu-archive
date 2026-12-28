@@ -126,8 +126,10 @@ class ScheduleDraftCheck(
             is ScheduleEntryInput.MainStory -> {
                 if (entry.part !in 1..MAX_CHAPTER_NUMBER) refuse(ScheduleReason.NUMBER_OUT_OF_RANGE, "$at/part")
                 if (!MainStoryDetails.isVolume(entry.volume)) refuse(ScheduleReason.INVALID_TEXT, "$at/volume")
-                // 0 is a prologue (main story plan 3).
-                if (entry.chapter !in 0..MAX_CHAPTER_NUMBER) {
+                // 0 is a prologue and only a prologue (main story plan 3), so a typo cannot drop the number.
+                if (entry.chapter !in 0..MAX_CHAPTER_NUMBER ||
+                    (entry.chapter == 0) != (entry.volume == MainStoryDetails.PROLOGUE)
+                ) {
                     refuse(ScheduleReason.NUMBER_OUT_OF_RANGE, "$at/chapter")
                 }
                 val title = MainStoryDetails.MAX_CHAPTER_TITLE

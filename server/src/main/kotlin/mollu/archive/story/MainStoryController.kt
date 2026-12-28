@@ -158,7 +158,11 @@ class MainStoryService(
             rows: List<Stored>,
         ): MainStoryChapterResponse {
             val kr = rows.filter { it.region == ScheduleRegion.KR }.minByOrNull { it.startsAt }
-            val jp = rows.filter { it.region == ScheduleRegion.JP }.minByOrNull { it.startsAt }
+            // An official date wins over a wiki one, however much earlier (spec 11.2).
+            val jp =
+                rows
+                    .filter { it.region == ScheduleRegion.JP }
+                    .minWithOrNull(compareBy({ ScheduleDraftCheck.isUnofficial(it.sourceUrl) }, { it.startsAt }))
             val both = listOfNotNull(kr, jp)
             return MainStoryChapterResponse(
                 chapter = key.chapter,
