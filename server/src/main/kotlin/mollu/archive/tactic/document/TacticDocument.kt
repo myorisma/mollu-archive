@@ -36,6 +36,8 @@ data class Party(
     val startSkills: List<Int>,
     val startHp: StartHp?,
     val steps: List<Step>,
+    /** The time this party spent, free text (spec 6.3 "Clear time per party"); read only for now. */
+    val clearTime: String? = null,
 )
 
 @JsonInclude(JsonInclude.Include.NON_NULL)

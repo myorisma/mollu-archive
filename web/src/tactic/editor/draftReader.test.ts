@@ -195,6 +195,17 @@ describe('readDraft', () => {
     expect(party?.startHp).toEqual({ bars: 111, man: 1000 });
   });
 
+  // Spec 6.3 "Clear time per party": read now, written from a later release.
+  it('keeps a party’s clear time', () => {
+    const draft = changed(stored(draftOf(content())), [...first, 'clearTime'], '1:39.966');
+    expect(readDraft(draft)?.document.parties[0]).toMatchObject({ clearTime: '1:39.966' });
+  });
+
+  it('does not read a party clear time that is not text', () => {
+    const draft = changed(stored(draftOf(content())), [...first, 'clearTime'], 99_966);
+    expect(readDraft(draft)).toBeNull();
+  });
+
   it('reads the tactic info of before 2026-12-03 as text, without 원작자', () => {
     const old = { ...content(), originalAuthor: '원작선생', score: 4006, clearTimeMs: 185_250 };
     Reflect.deleteProperty(old, 'clearTime');

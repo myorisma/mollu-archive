@@ -187,6 +187,7 @@ class TacticJsonTest {
     fun `a party's clear time reads and writes back the same`() {
         val json = doc(party(extra = ""","clearTime":"1:39.966""""))
         val read = mapper.readValue(json, TacticDocument::class.java)
+        assertEquals("1:39.966", read.parties[0].clearTime)
         assertEquals(mapper.readTree(json), mapper.readTree(mapper.writeValueAsString(read)))
         assertFalse("clearTime" in mapper.writeValueAsString(mapper.readValue(doc(), TacticDocument::class.java)))
     }
@@ -298,6 +299,12 @@ class TacticJsonTest {
             Case("123 as a label", doc(steps = divider("123")), INVALID, "$STEP_PATH/label"),
             Case("1.5 as a label", doc(steps = divider("1.5")), INVALID, "$STEP_PATH/label"),
             Case("true as a label", doc(steps = divider("true")), INVALID, "$STEP_PATH/label"),
+            Case(
+                "a number as a party's clear time",
+                doc(party(extra = ""","clearTime":99.966""")),
+                INVALID,
+                "/parties/0/clearTime",
+            ),
             Case(
                 "123 as an ID",
                 doc(steps = """{"kind":"divider","id":123,"label":"x"}"""),

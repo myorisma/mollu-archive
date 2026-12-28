@@ -207,6 +207,7 @@ class TacticValidator(
             val party = document.parties[index]
             val path = "$root/parties/$index"
             party.name?.let { text(it, "$path/name", TacticLimits.PARTY_NAME, multiline = false, errors) }
+            party.clearTime?.let { text(it, "$path/clearTime", TacticLimits.CLEAR_TIME, multiline = false, errors) }
 
             val slots = HashSet<Slot>()
             party.members.forEachIndexed { m, member ->
