@@ -34,18 +34,19 @@ class NoIndexConfig {
     fun noIndexFilter(
         properties: SearchEngineProperties,
         pages: ScreenPages,
-    ): OncePerRequestFilter = NoIndexFilter(properties.indexing, pages::answer)
+    ): OncePerRequestFilter = NoIndexFilter(properties.indexing, pages::page)
 }
 
 /**
  * Every answer asks search engines not to index it, except an open screen while the switch is
- * open. A screen address ([SpaFallbackResolver.isScreenPath]) that [answerOf] does not know is
+ * open. A screen address ([SpaFallbackResolver.isScreenPath]) that [pageOf] does not know is
  * 404, with the same page: the screen still says what it says now ("없는 주소라 홈으로 왔어요").
- * The status is set before the resource handler writes `index.html`, which keeps it.
+ * The status is set before the resource handler writes `index.html`, which keeps it. An open
+ * page's head goes to [ScreenHeadTransformer] as a request attribute.
  */
 class NoIndexFilter(
     private val indexing: Indexing,
-    private val answerOf: (String) -> ScreenAnswer,
+    private val pageOf: (String) -> ScreenPage,
 ) : OncePerRequestFilter() {
     override fun doFilterInternal(
         request: HttpServletRequest,
@@ -53,9 +54,14 @@ class NoIndexFilter(
         filterChain: FilterChain,
     ) {
         val path = UrlPathHelper.defaultInstance.getPathWithinApplication(request)
-        val answer =
-            if (request.method in PAGE_METHODS && SpaFallbackResolver.isScreenPath(path)) answerOf(path) else null
+        val page =
+            if (request.method in PAGE_METHODS && SpaFallbackResolver.isScreenPath(path)) pageOf(path) else null
+        val answer = page?.answer
         if (answer == ScreenAnswer.UNKNOWN) response.status = HttpServletResponse.SC_NOT_FOUND
+        if (page?.title != null && page.description != null) {
+            val canonical = ScreenHead.SITE_URL + ScreenPages.tidy(path)
+            request.setAttribute(ScreenHead.ATTRIBUTE, ScreenHead(page.title, page.description, canonical))
+        }
         if (answer != ScreenAnswer.OPEN || indexing != Indexing.OPEN) {
             response.setHeader("X-Robots-Tag", "noindex, nofollow")
         }

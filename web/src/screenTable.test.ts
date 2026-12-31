@@ -26,4 +26,11 @@ describe("the server's table of screen addresses", () => {
     expect(new Set(table).size).toBe(table.length);
     expect([...table].sort()).toEqual([...new Set(routerPaths(routes))].sort());
   });
+
+  it('finds the tags the server fills in index.html, written as ScreenHeadTransformer reads them', () => {
+    const html = readFileSync(join(import.meta.dirname, '../index.html'), 'utf8');
+    expect(html.match(/<title>[^<]*<\/title>/g)).toHaveLength(1);
+    expect(html.match(/<meta name="description" content="[^"]*"/g)).toHaveLength(1);
+    expect(html.match(/<\/head>/g)).toHaveLength(1);
+  });
 });

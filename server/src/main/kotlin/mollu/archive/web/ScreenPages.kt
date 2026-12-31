@@ -1,5 +1,6 @@
 package mollu.archive.web
 
+import mollu.archive.basedata.Difficulty
 import mollu.archive.event.EventService
 import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.STUDENTS
@@ -24,6 +25,16 @@ enum class ScreenAnswer {
 }
 
 /**
+ * A screen address's answer and, for an open page, the head the server fills into `index.html`
+ * (sections 3 and 4): the title the screen sets once its data is loaded, and the description.
+ */
+data class ScreenPage(
+    val answer: ScreenAnswer,
+    val title: String? = null,
+    val description: String? = null,
+)
+
+/**
  * The screen's addresses: every route of the screen's router (`web/src/App.tsx`), and what each
  * answers. Nothing is open unless it is listed here as open, so a new screen is 404 until it is
  * added (screenTable.test.ts holds this table to the routes).
@@ -39,7 +50,7 @@ class ScreenPages(
 ) {
     private class Row(
         pattern: String,
-        val answer: (List<String>) -> ScreenAnswer,
+        val page: (List<String>) -> ScreenPage,
     ) {
         private val segments = pattern.split('/').drop(1)
 
@@ -59,14 +70,20 @@ class ScreenPages(
         }
     }
 
-    private val open = { _: List<String> -> ScreenAnswer.OPEN }
-    private val closed = { _: List<String> -> ScreenAnswer.CLOSED }
+    private val closed = { _: List<String> -> CLOSED }
 
-    // The first row that matches answers: a fixed address before the id beside it.
+    /** An open page whose title and description are the same for every visit. */
+    private fun fixed(
+        title: String,
+        description: String = GENERAL,
+    ) = { _: List<String> -> open(title, description) }
+
+    // The first row that matches answers: a fixed address before the id beside it. The titles are
+    // the screens' own; the descriptions keep 「비공식」 on every page (section 3).
     private val table =
         listOf(
-            Row("/", open),
-            Row("/future", open),
+            Row("/") { ScreenPage(ScreenAnswer.OPEN, SITE, GENERAL) },
+            Row("/future", fixed("미래시", "블루 아카이브 한국 서버의 픽업과 이벤트 예상 일정. $UNOFFICIAL")),
             Row("/me", closed),
             Row("/me/tactics", closed),
             Row("/me/students", closed),
@@ -74,36 +91,27 @@ class ScreenPages(
             Row("/me/recruitment/new", closed),
             Row("/me/recruitment/{bannerId}", closed),
             Row("/me/raids", closed),
-            Row("/guides/recruitment", open),
-            Row("/terms", open),
-            Row("/privacy", open),
+            Row("/guides/recruitment", fixed("모집 규칙 정리")),
+            Row("/terms", fixed("서비스 이용 약관")),
+            Row("/privacy", fixed("개인정보 처리방침")),
             Row("/inquiry", closed),
-            Row("/references", open),
-            Row("/news", open),
-            Row("/raids", open),
-            Row("/bosses", open),
-            Row("/raids/{bossKey}") { (key) -> found(dsl.fetchExists(BOSSES, BOSSES.KEY.eq(key))) },
-            Row("/stories/events", open),
+            Row("/references", fixed("참고 자료")),
+            Row("/news", fixed("몰루 아카이브 소식")),
+            Row("/raids", fixed("시즌 정보", "블루 아카이브 총력전·대결전 시즌 일정과 보스. $UNOFFICIAL")),
+            Row("/bosses", fixed("보스 정보", "블루 아카이브 보스 목록과 보스별 정보. $UNOFFICIAL")),
+            Row("/raids/{bossKey}") { (key) -> boss(key) },
+            Row("/stories/events", fixed("이벤트 스토리", "블루 아카이브 이벤트 목록과 이벤트별 정보. $UNOFFICIAL")),
             // On to the newest event's simulator.
             Row("/stories/events/treasure", closed),
-            Row("/coupons", open),
+            Row("/coupons", fixed("쿠폰", "지금 쓸 수 있는 블루 아카이브 쿠폰. $UNOFFICIAL")),
             Row("/stories/events/{eventId}") { (id) -> event(id) },
             // A tool, whose presets only the screen knows: closed for every event that exists.
             Row("/stories/events/{eventId}/treasure") { (id) ->
-                if (event(id) == ScreenAnswer.UNKNOWN) ScreenAnswer.UNKNOWN else ScreenAnswer.CLOSED
+                if (event(id).answer == ScreenAnswer.UNKNOWN) UNKNOWN else CLOSED
             },
-            Row("/students", open),
-            Row("/students/{studentId}") { (id) ->
-                if (!ID.matches(
-                        id,
-                    )
-                ) {
-                    ScreenAnswer.UNKNOWN
-                } else {
-                    found(dsl.fetchExists(STUDENTS, STUDENTS.ID.eq(id.toInt())))
-                }
-            },
-            Row("/tactics", open),
+            Row("/students", fixed("학생부", "블루 아카이브 학생 목록과 학생별 정보. $UNOFFICIAL")),
+            Row("/students/{studentId}") { (id) -> student(id) },
+            Row("/tactics", fixed("택틱 목록", "블루 아카이브 총력전·대결전 공략 편성. $UNOFFICIAL")),
             Row("/tactics/new", closed),
             Row("/tactics/{publicId}") { (id) -> tactic(id) },
             Row("/tactics/{publicId}/edit", closed),
@@ -117,57 +125,112 @@ class ScreenPages(
             Row("/admin/inquiries", closed),
             Row("/admin/reports", closed),
             Row("/admin/settings", closed),
-            Row("/stories/main", open),
+            Row("/stories/main", fixed("메인 스토리", "블루 아카이브 메인 스토리 목록과 공개일. $UNOFFICIAL")),
         )
 
     /** The answer for [path], the decoded path without the query. */
-    fun answer(path: String): ScreenAnswer {
-        val parts = (path.trimEnd('/').ifEmpty { "/" }).split('/').drop(1)
+    fun answer(path: String): ScreenAnswer = page(path).answer
+
+    /** The answer and head for [path], the decoded path without the query. */
+    fun page(path: String): ScreenPage {
+        val parts = tidy(path).split('/').drop(1)
         for (row in table) {
             val values = row.match(parts) ?: continue
             // Without the database the page still goes out: as a closed one, with the general head.
             return try {
-                row.answer(values)
+                row.page(values)
             } catch (error: RuntimeException) {
                 // No stack trace: with the database down every guest page would print one.
                 log.warn("Could not look up the screen address {}: {}", path, error.toString())
-                ScreenAnswer.CLOSED
+                CLOSED
             }
         }
-        return ScreenAnswer.UNKNOWN
+        return UNKNOWN
     }
 
-    private fun found(exists: Boolean) = if (exists) ScreenAnswer.OPEN else ScreenAnswer.UNKNOWN
+    private fun boss(key: String): ScreenPage {
+        val name =
+            dsl
+                .select(BOSSES.NAME)
+                .from(BOSSES)
+                .where(BOSSES.KEY.eq(key))
+                .fetchOne(BOSSES.NAME)
+        return if (name == null) UNKNOWN else open(name, "블루 아카이브 보스 ${name}의 정보. $UNOFFICIAL")
+    }
+
+    private fun student(id: String): ScreenPage {
+        if (!ID.matches(id)) return UNKNOWN
+        val name =
+            dsl
+                .select(STUDENTS.NAME)
+                .from(STUDENTS)
+                .where(STUDENTS.ID.eq(id.toInt()))
+                .fetchOne(STUDENTS.NAME)
+        return if (name == null) UNKNOWN else open("$name · 학생부", "블루 아카이브 학생 ${name}의 정보. $UNOFFICIAL")
+    }
 
     /** Open with a name, the one the API gives; without one the screen titles it 「이벤트 7」, so closed. */
-    private fun event(id: String): ScreenAnswer {
-        if (!ID.matches(id)) return ScreenAnswer.UNKNOWN
-        val runs = events.openedRuns(id.toInt(), Instant.now()) ?: return ScreenAnswer.UNKNOWN
+    private fun event(id: String): ScreenPage {
+        if (!ID.matches(id)) return UNKNOWN
+        val runs = events.openedRuns(id.toInt(), Instant.now()) ?: return UNKNOWN
         val name = runs.firstNotNullOfOrNull { it.name }
-        return if (name.isNullOrBlank()) ScreenAnswer.CLOSED else ScreenAnswer.OPEN
+        return if (name.isNullOrBlank()) CLOSED else open(name, "블루 아카이브 이벤트 스토리 ${name}의 정보. $UNOFFICIAL")
     }
 
     /**
      * By the API's rule for a guest ([TacticRules.readableBy]): public is open, shared by link is
-     * closed, and private, hidden or deleted is unknown, so the status does not tell it exists.
+     * closed, and private, hidden or deleted is unknown, so the status does not tell it exists. The
+     * author's name is not in the head (section 3).
      */
-    private fun tactic(publicId: String): ScreenAnswer =
-        when (
+    private fun tactic(publicId: String): ScreenPage {
+        val row =
             dsl
-                .select(TACTICS.VISIBILITY)
+                .select(TACTICS.VISIBILITY, TACTICS.TITLE, TACTICS.DIFFICULTY, BOSSES.NAME)
                 .from(TACTICS)
+                .join(BOSSES)
+                .on(BOSSES.KEY.eq(TACTICS.BOSS_KEY))
                 .where(TACTICS.PUBLIC_ID.eq(publicId), TacticRules.readableBy(null))
-                .fetchOne(TACTICS.VISIBILITY)
-        ) {
-            null -> ScreenAnswer.UNKNOWN
-            Visibility.PUBLIC.code -> ScreenAnswer.OPEN
-            else -> ScreenAnswer.CLOSED
-        }
+                .fetchOne() ?: return UNKNOWN
+        if (row.value1() != Visibility.PUBLIC.code) return CLOSED
+        // A public tactic always has a title (TacticValidator).
+        val difficulty = DIFFICULTY_WORDS.getValue(Difficulty.entries.first { it.code == row.value3() })
+        return open(row.value2()!!, "${row.value4()} $difficulty 공략 편성. $UNOFFICIAL")
+    }
 
-    private companion object {
-        val log = LoggerFactory.getLogger(ScreenPages::class.java)
+    companion object {
+        private val log = LoggerFactory.getLogger(ScreenPages::class.java)
 
         /** A student or event id as the API writes it: no sign, no zeros in front. */
-        val ID = Regex("[1-9][0-9]{0,8}")
+        private val ID = Regex("[1-9][0-9]{0,8}")
+
+        const val SITE = "몰루 아카이브"
+
+        /** Today's description in `index.html`. */
+        private const val GENERAL = "블루 아카이브 게임 정보를 모아 두는 비공식 팬 아카이브"
+        private const val UNOFFICIAL = "비공식 팬 아카이브"
+
+        private val CLOSED = ScreenPage(ScreenAnswer.CLOSED)
+        private val UNKNOWN = ScreenPage(ScreenAnswer.UNKNOWN)
+
+        /** The screen's difficulty words (web/src/labels.ts DIFFICULTY_LABELS). */
+        private val DIFFICULTY_WORDS =
+            mapOf(
+                Difficulty.NORMAL to "노멀",
+                Difficulty.HARD to "하드",
+                Difficulty.VERY_HARD to "베리하드",
+                Difficulty.HARDCORE to "하드코어",
+                Difficulty.EXTREME to "익스트림",
+                Difficulty.INSANE to "인세인",
+                Difficulty.TORMENT to "토먼트",
+                Difficulty.LUNATIC to "루나틱",
+            )
+
+        private fun open(
+            title: String,
+            description: String,
+        ) = ScreenPage(ScreenAnswer.OPEN, "$title · $SITE", description)
+
+        /** [path] as the screen's router compares it: without closing slashes, "/" for the home. */
+        fun tidy(path: String): String = path.trimEnd('/').ifEmpty { "/" }
     }
 }

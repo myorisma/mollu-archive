@@ -13,9 +13,11 @@ import { App, routes } from './App';
 // LICENSE.txt, and minifying drops the license comment at the CSS's top.
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './styles.css';
+import { forgetServedHeadOnLeave } from './servedHead';
 
 // The one router of the page, made outside React as react-router asks.
 const router = createBrowserRouter(routes);
+forgetServedHeadOnLeave(router);
 
 const root = document.getElementById('root');
 if (!root) {
