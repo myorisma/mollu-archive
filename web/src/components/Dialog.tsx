@@ -217,9 +217,6 @@ export function ConfirmDialog({
     >
       <div className="dialog-body">{children}</div>
       <p className="dialog-actions">
-        <button type="button" className={yes.className} style={yes.style} onClick={onConfirm}>
-          {confirm}
-        </button>
         <button
           type="button"
           className={`${no.className} dialog-cancel`}
@@ -227,6 +224,9 @@ export function ConfirmDialog({
           onClick={onCancel}
         >
           취소
+        </button>
+        <button type="button" className={yes.className} style={yes.style} onClick={onConfirm}>
+          {confirm}
         </button>
       </p>
     </Dialog>

@@ -103,20 +103,20 @@ export function ReasonDialog({
       <p className="dialog-actions">
         <button
           type="button"
+          className={`${no.className} dialog-cancel`}
+          style={no.style}
+          onClick={leave}
+        >
+          취소
+        </button>
+        <button
+          type="button"
           className={yes.className}
           style={yes.style}
           aria-disabled={sending || undefined}
           onClick={() => void send()}
         >
           {sending ? confirming : confirm}
-        </button>
-        <button
-          type="button"
-          className={`${no.className} dialog-cancel`}
-          style={no.style}
-          onClick={leave}
-        >
-          취소
         </button>
       </p>
     </Dialog>

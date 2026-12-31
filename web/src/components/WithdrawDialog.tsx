@@ -120,6 +120,14 @@ export function WithdrawDialog({
       <p className="dialog-actions">
         <button
           type="button"
+          className={`${no.className} dialog-cancel`}
+          style={no.style}
+          onClick={close}
+        >
+          취소
+        </button>
+        <button
+          type="button"
           className={yes.className}
           style={yes.style}
           aria-disabled={busy || undefined}
@@ -127,14 +135,6 @@ export function WithdrawDialog({
           onClick={onConfirm}
         >
           {busy ? '탈퇴하는 중' : '탈퇴하기'}
-        </button>
-        <button
-          type="button"
-          className={`${no.className} dialog-cancel`}
-          style={no.style}
-          onClick={close}
-        >
-          취소
         </button>
       </p>
     </Dialog>

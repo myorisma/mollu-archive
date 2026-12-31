@@ -405,6 +405,14 @@ function UnlinkDialog({
       <p className="dialog-actions">
         <button
           type="button"
+          className={`${no.className} dialog-cancel`}
+          style={no.style}
+          onClick={onCancel}
+        >
+          취소
+        </button>
+        <button
+          type="button"
           className={yes.className}
           style={yes.style}
           aria-disabled={busy || undefined}
@@ -413,14 +421,6 @@ function UnlinkDialog({
           }}
         >
           {busy ? '끊는 중' : '연결 끊기'}
-        </button>
-        <button
-          type="button"
-          className={`${no.className} dialog-cancel`}
-          style={no.style}
-          onClick={onCancel}
-        >
-          취소
         </button>
       </p>
     </Dialog>

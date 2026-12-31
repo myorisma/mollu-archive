@@ -82,11 +82,11 @@ export function TextDialog({
           </p>
         </div>
         <p className="dialog-actions">
-          <button type="submit" className={yes.className} style={yes.style}>
-            바꾸기
-          </button>
           <button type="button" className={no.className} style={no.style} onClick={onClose}>
             취소
+          </button>
+          <button type="submit" className={yes.className} style={yes.style}>
+            바꾸기
           </button>
         </p>
       </form>

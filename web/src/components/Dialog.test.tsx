@@ -193,11 +193,12 @@ describe('ConfirmDialog (direction.md 5.2 "Four colours by role")', () => {
     (danger, yes) => {
       render(<Confirm danger={danger} />);
       const buttons = screen.getAllByRole('button');
+      // 취소 first, the yes on the right (5.2a).
       expect(buttons.map((each) => [each.textContent, each.className])).toEqual([
-        ['삭제', yes],
         ['취소', 'ig-sub is-small dialog-cancel'],
+        ['삭제', yes],
       ]);
-      expect(document.activeElement).toBe(buttons[1]);
+      expect(document.activeElement).toBe(buttons[0]);
     },
   );
 });
