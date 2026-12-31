@@ -4,6 +4,7 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.exists
+import kotlin.io.path.isDirectory
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.name
@@ -17,9 +18,9 @@ import kotlin.system.exitProcess
  * [AssetPrefixes.ITEM_CURRENCY]) with no row and no pin, and are uploaded by hand before the release that reads `.webp`
  * (operations docs). Each `<item ID>.png` at the top of the folder must be a PNG with a whole chunk
  * list and becomes `<item ID>.webp` in the out folder at the small icons' setting
- * ([EventMainPicture.icon], as design picked). A bad file, a folder without such a file or a WebP
- * already in the out folder stops before anything is written: an uploaded key is never replaced
- * quietly. Other files are not read. No store, no network and no database.
+ * ([EventMainPicture.icon], as design picked). A bad file, another `.png` name in any case (`80002.PNG`,
+ * `080002.png`), a folder without such a file or a WebP already in the out folder stops before anything is
+ * written: an uploaded key is never replaced quietly. Other files are not read. No store, no network and no database.
  */
 object EventCurrencyConvert {
     private val NAME = Regex("[1-9][0-9]{0,9}\\.png")
@@ -32,8 +33,12 @@ object EventCurrencyConvert {
         val files =
             source
                 .listDirectoryEntries()
-                .filter { it.isRegularFile() && NAME.matches(it.name) }
+                .filter { it.isRegularFile() && it.name.endsWith(".png", ignoreCase = true) }
                 .sortedBy { it.name }
+        files.firstOrNull { !NAME.matches(it.name) }?.let {
+            print("Event currency convert failed: $it is not named <item ID>.png")
+            return PictureUpload.EXIT_FAILED
+        }
         if (files.isEmpty()) {
             print("Event currency convert failed: no <item ID>.png in $source")
             return PictureUpload.EXIT_FAILED
@@ -77,5 +82,10 @@ fun main(args: Array<String>) {
         System.err.println("Usage: --source=<local folder with <item ID>.png files> --out=<local folder for the WebPs>")
         exitProcess(PictureUpload.EXIT_FAILED)
     }
-    exitProcess(EventCurrencyConvert.run(Path.of(source), Path.of(out)))
+    val folder = PictureUpload.folderOf(source)
+    if (!folder.isDirectory()) {
+        System.err.println("Event currency convert failed: no folder $folder")
+        exitProcess(PictureUpload.EXIT_FAILED)
+    }
+    exitProcess(EventCurrencyConvert.run(folder, PictureUpload.folderOf(out)))
 }

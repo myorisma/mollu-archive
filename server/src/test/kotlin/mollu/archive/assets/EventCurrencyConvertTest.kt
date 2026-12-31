@@ -50,4 +50,16 @@ class EventCurrencyConvertTest {
         assertEquals(1, EventCurrencyConvert.run(source, out) { lines += it })
         assertTrue(!out.resolve("80001.webp").exists(), lines.toString())
     }
+
+    @Test
+    fun `a PNG not named as a plain item ID stops the run before anything is written`() {
+        source.resolve("80001.png").writeBytes(TestPng.bytes(1))
+        for (name in listOf("80002.PNG", "080002.png", "80002 (1).png")) {
+            val odd = source.resolve(name)
+            odd.writeBytes(TestPng.bytes(2))
+            assertEquals(1, EventCurrencyConvert.run(source, out) { lines += it }, name)
+            assertTrue(out.listDirectoryEntries().isEmpty(), name)
+            odd.toFile().delete()
+        }
+    }
 }

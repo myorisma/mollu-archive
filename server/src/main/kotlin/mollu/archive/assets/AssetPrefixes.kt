@@ -200,8 +200,8 @@ object AssetPrefixes {
 
     /**
      * The reward item pictures (spec 11.1 "Exception: reward item pictures"), one folder per SchaleDB
-     * reward kind (`items/reward/<kind>/`), and the rank grade pictures of the 순위 보상 block. PNG, but
-     * WebP for the item, equipment and currency rewards ([DetailPictureKind.webp]; older keys PNG).
+     * reward kind (`items/reward/<kind>/`), and the rank grade pictures of the 순위 보상 block. WebP for
+     * every reward kind ([DetailPictureKind.webp]; older keys PNG), PNG for the grade pictures.
      * Uploaded and filled as the detail pictures ([DetailPictureUpload]); the server role may only read
      * and list them.
      */

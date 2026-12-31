@@ -116,12 +116,14 @@ enum class DetailPictureKind(
      * is (the emblems, skill and grade icons are a few KB).
      */
     val webp: ((ByteArray) -> ByteArray)?
-        get() =
-            when (this) {
+        get() {
+            val icon = EventMainPicture::icon
+            return when (this) {
                 WEAPON, ENEMY, PICKUP -> EventMainPicture::banner
+                EQUIPMENT, GEAR, GIFT, REWARD_ITEM, REWARD_EQUIPMENT, REWARD_CURRENCY, REWARD_FURNITURE -> icon
                 SCHOOL, SKILL, RAID_GRADE, BOSS_SKILL -> null
-                else -> EventMainPicture::icon // EQUIPMENT, GEAR, GIFT and the reward kinds
             }
+        }
 
     /** The largest file: the notices' pickup pictures are posted at up to about 1.8 MB, the rest 1 MB (spec 11.1). */
     val maxBytes: DataSize get() = if (this == PICKUP) DataSize.ofMegabytes(2) else MAX_BYTES
