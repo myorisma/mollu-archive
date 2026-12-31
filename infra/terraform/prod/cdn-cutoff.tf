@@ -103,6 +103,7 @@ resource "aws_lambda_function" "assets_cutoff" {
   filename         = data.archive_file.assets_cutoff.output_path
   source_code_hash = data.archive_file.assets_cutoff.output_base64sha256
   timeout          = 30
+  memory_size      = 256 # The drill used 109 of the default 128 MB.
 
   environment {
     variables = { DISTRIBUTION_ID = aws_cloudfront_distribution.assets[0].id }
