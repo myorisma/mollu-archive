@@ -1,12 +1,18 @@
 package mollu.archive.assets
 
+import com.luciad.imageio.webp.CompressionType
+import com.luciad.imageio.webp.WebPImageWriterSpi
+import com.luciad.imageio.webp.WebPWriteParam
 import com.twelvemonkeys.imageio.plugins.webp.WebPImageReaderSpi
 import org.junit.jupiter.api.Test
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import javax.imageio.IIOImage
 import javax.imageio.ImageIO
+import javax.imageio.ImageWriteParam
 import javax.imageio.stream.MemoryCacheImageInputStream
+import javax.imageio.stream.MemoryCacheImageOutputStream
 import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -47,8 +53,33 @@ class EventMainPictureBannerTest {
     @Test
     fun `an icon keeps its size and its transparency at its own setting, and the same file gives the same bytes`() {
         val png = ByteArrayOutputStream().also { ImageIO.write(source(), "png", it) }.toByteArray()
-        assertTrue(!EventMainPicture.icon(png).contentEquals(EventMainPicture.banner(png)), "not the banner setting")
+        val icon = EventMainPicture.icon(png)
+        assertTrue(icon.contentEquals(lossy(0.95f, sharpYuv = true)), "quality 95 with sharp YUV")
+        assertTrue(!icon.contentEquals(lossy(0.95f, sharpYuv = false)), "sharp YUV is on")
         check(EventMainPicture::icon)
+    }
+
+    /** The made-up picture encoded here as lossy WebP, to tell the settings apart. */
+    private fun lossy(
+        quality: Float,
+        sharpYuv: Boolean,
+    ): ByteArray {
+        val writer = WebPImageWriterSpi().createWriterInstance(null)
+        val param = writer.defaultWriteParam as WebPWriteParam
+        param.compressionMode = ImageWriteParam.MODE_EXPLICIT
+        param.compressionType = CompressionType.Lossy
+        param.compressionQuality = quality
+        param.useSharpYUV = sharpYuv
+        val bytes = ByteArrayOutputStream()
+        MemoryCacheImageOutputStream(bytes).use { stream ->
+            writer.output = stream
+            try {
+                writer.write(null, IIOImage(source(), null, null), param)
+            } finally {
+                writer.dispose()
+            }
+        }
+        return bytes.toByteArray()
     }
 
     private fun check(convert: (ByteArray) -> ByteArray) {

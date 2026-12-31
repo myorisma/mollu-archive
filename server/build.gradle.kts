@@ -488,7 +488,8 @@ tasks.register<BootRun>("fillBossArt") {
 // `mollu event-pictures <banner|enter|main|logo|key_art> <folder> [store]`: uploads the event pictures of one
 // kind from a local folder (spec 11.1) into the asset store, storage/assets/ by default or
 // s3://<bucket>/. No Spring context and no database. -PeventPictureKind and -PeventPictureSource are
-// required. A banner, main picture or key art is encoded as WebP through JNI libwebp, which needs native access.
+// required. A banner, round picture, main picture or key art is encoded as WebP through JNI libwebp,
+// which needs native access.
 tasks.register<JavaExec>("uploadEventPictures") {
     description =
         "Uploads the event banners, round pictures, main pictures, title logos or key art from a local folder " +
@@ -589,7 +590,8 @@ tasks.register<JavaExec>("uploadRaidPictures") {
     mainClass = "mollu.archive.assets.RaidPictureUploadKt"
     classpath = sourceSets.main.get().runtimeClasspath
     workingDir = repoRoot.asFile
-    // The main story volume banners and the 제약해제결전 boss pictures are encoded as WebP through JNI libwebp.
+    // The main story volume banners, the 제약해제결전 boss pictures and the arena maps are encoded as WebP
+    // through JNI libwebp.
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     providers.gradleProperty("raidPictureKind").orNull?.let { args("--kind=$it") }
     providers.gradleProperty("raidPictureSource").orNull?.let { args("--source=$it") }

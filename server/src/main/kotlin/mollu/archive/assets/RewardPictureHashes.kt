@@ -2,7 +2,8 @@ package mollu.archive.assets
 
 /**
  * The reward pictures the code knows (spec 11.1 "Exception: reward item pictures", "Upload list
- * approved"): the full SHA-256 of each file, by kind and code, as [DetailPictureHashes]. The reward
+ * approved"): the full SHA-256 of what is stored (the file, or the WebP the upload makes from it), by
+ * kind and code, as [DetailPictureHashes]. The reward
  * kinds are keyed by SchaleDB id, [RAID_GRADE] by grade. 485 files: currency 2, equipment 49, item 342,
  * trophies 88 and the four grade pictures; 249 item and 45 equipment of them are the official item icons
  * of event stage rewards, where ids may share one file. The upload and the fill refuse any other bytes,
