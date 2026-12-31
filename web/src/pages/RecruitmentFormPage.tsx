@@ -5,7 +5,6 @@ import { useAccount } from '../account';
 import {
   type AddNewStudents,
   ApiError,
-  type BannerType,
   addMyStudents,
   deleteRecruitmentRecord,
   fetchMyStudents,
@@ -29,9 +28,7 @@ import { IgField, IgTextArea } from '../components/IgField';
 import { InlineHelp } from '../components/InlineHelp';
 import { BannerPicker } from '../components/recruitment/BannerPicker';
 import { type ExchangeCopy, ExchangePart } from '../components/recruitment/ExchangePart';
-import { FirstMark } from '../components/recruitment/FirstMark';
 import { GuideLink } from '../components/recruitment/GuideLink';
-import { KIND_TONES } from '../components/recruitment/RecordCard';
 import {
   ChipFace,
   Dotted,
@@ -42,14 +39,14 @@ import {
   scopeClass,
 } from '../components/recruitment/RecordParts';
 import { StackGauge } from '../components/recruitment/StackGauge';
-import { NewSticker, StarPicks } from '../components/recruitment/StarPicks';
-import { StudentPortrait } from '../components/StudentPortrait';
+import { StarPicks } from '../components/recruitment/StarPicks';
 import { Tag } from '../components/Tag';
 import { useToast } from '../components/Toast';
 import { TogglePlate } from '../components/TogglePlate';
 import { errorMessage } from '../errorMessages';
 import {
   addCopy,
+  type BannerType,
   backOnSaved,
   bannerLabel,
   bannerStack,

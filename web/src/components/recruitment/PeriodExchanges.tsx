@@ -213,26 +213,26 @@ export function PeriodExchanges({
                         )}
                         {tile.isFirst && <FirstMark />}
                         {!shown && (
-                        <button
-                          type="button"
-                          className="rr-exchange-remove"
-                          aria-label={`${name} 교환 지우기`}
-                          onClick={(event) =>
-                            save(
-                              entries.filter((_, at) => at !== index),
-                              { at: index, period: event.currentTarget.closest('.rr-period') },
-                            )
-                          }
-                        >
-                          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-                            <path
-                              d="M2.5 2.5l7 7M9.5 2.5l-7 7"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                            />
-                          </svg>
-                        </button>
+                          <button
+                            type="button"
+                            className="rr-exchange-remove"
+                            aria-label={`${name} 교환 지우기`}
+                            onClick={(event) =>
+                              save(
+                                entries.filter((_, at) => at !== index),
+                                { at: index, period: event.currentTarget.closest('.rr-period') },
+                              )
+                            }
+                          >
+                            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+                              <path
+                                d="M2.5 2.5l7 7M9.5 2.5l-7 7"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                              />
+                            </svg>
+                          </button>
                         )}
                       </>
                     }

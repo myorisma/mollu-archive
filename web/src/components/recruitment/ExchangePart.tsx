@@ -1,5 +1,6 @@
 import { type KeyboardEvent, useId, useMemo, useRef, useState } from 'react';
-import type { BannerType, RecruitmentPickup, Student } from '../../api';
+import type { RecruitmentBanner, Student } from '../../api';
+import type { BannerType } from '../../recruitment';
 import { TacticNames } from '../../tactic/names';
 import { objectOf } from '../../tactic/particles';
 import { StudentSearch } from '../editor/StudentPicker';
@@ -48,7 +49,7 @@ export function ExchangePart({
   /** floor(P / 200), P the period's pulls with this form's typed. */
   cap: number;
   dates: string;
-  pickups: readonly RecruitmentPickup[];
+  pickups: readonly RecruitmentBanner['pickups'][number][];
   students: Map<number, Student>;
   /** The kind whose rim a student's tile takes (78.1). */
   typeOf: (studentId: number) => BannerType;
