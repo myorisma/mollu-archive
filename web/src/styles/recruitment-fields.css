@@ -1,0 +1,9 @@
+/* 내 모집 기록's form: the old-rule 청휘석, 티켓 and 무료 under 30rem (72.1). Thirds would cut five
+   digits and 회, so each field keeps 7rem and the row wraps into columns (one column at 320, two
+   and one at 390). */
+@container rr (inline-size < 30rem) {
+  .rr-fields.is-three {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  }
+}
