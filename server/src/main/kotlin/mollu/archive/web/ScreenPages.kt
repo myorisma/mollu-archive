@@ -49,7 +49,7 @@ class ScreenPages(
     private val events: EventService,
 ) {
     private class Row(
-        pattern: String,
+        val pattern: String,
         val page: (List<String>) -> ScreenPage,
     ) {
         private val segments = pattern.split('/').drop(1)
@@ -147,6 +147,10 @@ class ScreenPages(
         }
         return UNKNOWN
     }
+
+    /** The open addresses without an id, in the table's order: the sitemap's fixed part. */
+    fun openFixedPaths(): List<String> =
+        table.filter { '{' !in it.pattern && it.page(emptyList()).answer == ScreenAnswer.OPEN }.map { it.pattern }
 
     private fun boss(key: String): ScreenPage {
         val name =
