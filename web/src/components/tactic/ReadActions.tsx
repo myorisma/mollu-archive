@@ -340,7 +340,11 @@ export function useReadActions({
               className={yes.className}
               style={yes.style}
               aria-disabled={forking || undefined}
-              onClick={forkConfirmed}
+              onClick={(event) => {
+                // WebKit does not focus a pressed button; the focus stays on the yes while busy.
+                event.currentTarget.focus();
+                forkConfirmed();
+              }}
             >
               {forking ? '복제하는 중' : '복제'}
             </button>
