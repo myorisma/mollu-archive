@@ -184,7 +184,7 @@ function onBackdrop(event: MouseEvent<HTMLDialogElement>): boolean {
   );
 }
 
-/** A yes-or-no window: a sentence, the action's button and "취소". */
+/** A yes-or-no window: a sentence, "취소" and the action's button on its right (direction.md 5.2a). */
 export function ConfirmDialog({
   title,
   children,

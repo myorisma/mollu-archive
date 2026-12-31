@@ -232,7 +232,7 @@ describe('step 2: 가입', () => {
     const submit = within(dialog).getByRole('button', { name: '가입하기' });
     expect(submit.hasAttribute('aria-disabled')).toBe(false);
     expect(submit.className).toContain('ig-final');
-    // rules §11: the action first, then 취소, as in every 내 정보 dialog.
+    // rules §11: 취소 first, the yes on the right (5.2a), as in every 내 정보 dialog.
     expect(footer(dialog)).toEqual(['취소', '가입하기']);
 
     // direction.md 51.4: a press with a field missing focuses the first one, its hint its

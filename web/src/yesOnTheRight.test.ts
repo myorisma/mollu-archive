@@ -3,7 +3,8 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // direction.md 5.2a (user, 2027-01-01, "노랑으로하고 노랑 버튼을 오른쪽으로 통일해"): in every
-// button row the partner (취소, 닫기, 건너뛰기) comes before the yes, in the DOM as on screen.
+// button row the partner (취소, 닫기, 건너뛰기, 내 편집 내용 남기기) comes before the yes, in the DOM
+// as on screen.
 // Read as text: a row is a <p> with one of the row classes, and a partner that is the last of two or
 // more controls stands on the yes's side. A guard, not a parser: a row built from variables
 // ({stay}{leave}) holds no tags and is not checked here.
@@ -11,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 const SRC = import.meta.dirname;
 const ROW = /<p\s+className=[^>]*\b(?:dialog-actions|admin-actions|panel-actions)\b[^>]*>/g;
 const CONTROL = /<(button|SubmitButton|Link)\b[\s\S]*?(?:<\/\1>|\/>)/g;
-const PARTNER = />\s*(?:수정 )?(?:취소|닫기|건너뛰기)\s*</;
+const PARTNER = />\s*(?:(?:수정 )?취소|닫기|건너뛰기|내 편집 내용 남기기)\s*</;
 
 /** Each row in [code] whose last control is a partner, as "line N". */
 function partnerLast(code: string): string[] {
