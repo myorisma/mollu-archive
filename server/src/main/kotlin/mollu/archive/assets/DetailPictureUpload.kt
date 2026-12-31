@@ -113,14 +113,14 @@ enum class DetailPictureKind(
     /**
      * What a PNG of this kind is stored as (banner WebP plan, 6; design per kind, 2027-01-01): the
      * larger pictures at the banners' setting, the small flat icons at the icons'. Null: the PNG as it
-     * is (the emblems, skill and grade icons are a few KB; the furniture stays PNG for now).
+     * is (the emblems, skill and grade icons are a few KB).
      */
     val webp: ((ByteArray) -> ByteArray)?
         get() =
             when (this) {
                 WEAPON, ENEMY, PICKUP -> EventMainPicture::banner
-                EQUIPMENT, GEAR, GIFT, REWARD_ITEM, REWARD_EQUIPMENT, REWARD_CURRENCY -> EventMainPicture::icon
-                SCHOOL, SKILL, REWARD_FURNITURE, RAID_GRADE, BOSS_SKILL -> null
+                SCHOOL, SKILL, RAID_GRADE, BOSS_SKILL -> null
+                else -> EventMainPicture::icon // EQUIPMENT, GEAR, GIFT and the reward kinds
             }
 
     /** The largest file: the notices' pickup pictures are posted at up to about 1.8 MB, the rest 1 MB (spec 11.1). */
