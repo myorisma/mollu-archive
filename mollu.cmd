@@ -39,6 +39,7 @@ if /i "%~1"=="story-pictures" goto gradle_storyPictures
 if /i "%~1"=="coupon-picture" goto gradle_couponPicture
 if /i "%~1"=="enemy-pictures" goto gradle_enemyPictures
 if /i "%~1"=="pickup-pictures" goto gradle_pickupPictures
+if /i "%~1"=="currency-webp" goto gradle_currencyWebp
 if /i "%~1"=="detail-pictures" goto gradle_detailPictures
 if /i "%~1"=="detail-pictures-fill" goto gradle_fillDetailPictures
 if /i "%~1"=="portrait-boxes" goto gradle_fillPortraitBoxes
@@ -293,6 +294,13 @@ exit /b %ERRORLEVEL%
 call "%GRADLE%" -p "%ROOT%server" --console=plain uploadEnemyPictures "-PenemyPictureSource=%~2"
 exit /b %ERRORLEVEL%
 
+:gradle_currencyWebp
+rem The folder (<item ID>.png each) and the out folder are required. Writes <item ID>.webp files only.
+if "%~2"=="" goto usage
+if "%~3"=="" goto usage
+call "%GRADLE%" -p "%ROOT%server" --console=plain convertEventCurrencies "-PcurrencySource=%~2" "-PcurrencyOut=%~3"
+exit /b %ERRORLEVEL%
+
 :gradle_pickupPictures
 if "%~2"=="" goto usage
 if "%~3"=="" goto gradle_pickupPictures_default
@@ -428,6 +436,7 @@ echo   raid-pictures-fill  Record the uploaded card pictures in the dev database
 echo   story-pictures main_chapter ^<folder^> [store]  Upload the home's main story chapter key art from a local folder (^<name^>.png or ^<name^>.jpg each, scaled to a 1600px WebP; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
 echo   coupon-picture ^<file^> [store]  Upload one coupon picture (.png or .jpg, scaled to a WebP at most 1600px wide) and print its key for the coupon draft (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
 echo   enemy-pictures ^<folder^> [store]  Upload the event page's enemy pictures from a local folder (^<icon code^>.png each, stored as WebP; store: s3://^<bucket^>/ or file:^<folder^>, default storage\assets)
+echo   currency-webp ^<folder^> ^<out folder^>  Convert the event currency pictures (^<item ID^>.png each) to ^<item ID^>.webp in a local folder, for the upload by hand
 echo   pickup-pictures ^<folder^> [store]  Upload the official pickup pictures of the recruitment record from a local folder (^<notice^>-^<student^>.png or .jpg each, PNG stored as WebP; store: s3://^<bucket^>/ or file:^<folder^>, default storage\assets)
 echo   detail-pictures ^<school^|weapon^|skill^|equipment^|gear^|gift^|reward_item^|reward_equipment^|reward_currency^|reward_furniture^|raid_grade^|boss_skill^> ^<folder^> [store]  Upload the student detail, boss reward or boss skill pictures of one kind from a local folder (^<code^>.png each; weapon, item and reward pictures but furniture stored as WebP; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
 echo   detail-pictures-fill  Record the uploaded student detail pictures in the dev database

@@ -623,6 +623,20 @@ tasks.register<JavaExec>("uploadEnemyPictures") {
     providers.gradleProperty("enemyPictureStore").orNull?.let { args("--store=$it") }
 }
 
+// `mollu currency-webp <folder> <out folder>`: converts the event currency pictures (<item ID>.png each)
+// to <item ID>.webp in a local folder, for the upload by hand (banner WebP plan 6.2). No store, no Spring
+// context and no database. The JNI WebP encoder needs native access.
+tasks.register<JavaExec>("convertEventCurrencies") {
+    description = "Converts the event currency pictures to WebP (-PcurrencySource, -PcurrencyOut)."
+    group = "application"
+    mainClass = "mollu.archive.assets.EventCurrencyConvertKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
+    providers.gradleProperty("currencySource").orNull?.let { args("--source=$it") }
+    providers.gradleProperty("currencyOut").orNull?.let { args("--out=$it") }
+}
+
 // `mollu pickup-pictures <folder> [store]`: uploads the official pickup pictures of 내 모집 기록 (spec
 // 11.1) from a local folder into the asset store, storage/assets/ by default or s3://<bucket>/. No
 // Spring context and no database. Each PNG is encoded as WebP through JNI libwebp, which needs native access.
