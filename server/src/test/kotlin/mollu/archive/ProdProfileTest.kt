@@ -54,6 +54,12 @@ class ProdProfileTest {
     }
 
     @Test
+    fun `production keeps search engines out until the opening`() {
+        // Plan 2026-12-31-search-opening, S4: written out, so the opening is one visible change here.
+        assertEquals("closed", prod.getProperty("mollu.search-engines.indexing"))
+    }
+
+    @Test
     fun `production's passkeys belong to the production domain`() {
         assertEquals("mollu-archive.app", prod.getProperty("mollu.auth.passkey.rp-id"))
         assertEquals("https://mollu-archive.app", prod.getProperty("mollu.auth.passkey.allowed-origins"))
