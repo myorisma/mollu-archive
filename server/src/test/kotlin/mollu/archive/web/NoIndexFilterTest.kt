@@ -18,7 +18,7 @@ class NoIndexFilterTest {
         method: String = "GET",
     ): Pair<Int, String?> {
         val response = MockHttpServletResponse()
-        NoIndexFilter(indexing) { answers.getValue(it) }
+        NoIndexFilter(indexing) { ScreenPage(answers.getValue(it)) }
             .doFilter(MockHttpServletRequest(method, path), response, MockFilterChain())
         return response.status to response.getHeader("X-Robots-Tag")
     }

@@ -61,6 +61,7 @@ class SpaWebConfig(
             .setCacheControl(CacheControl.noCache())
             .resourceChain(false)
             .addResolver(SpaFallbackResolver())
+            .addTransformer(ScreenHeadTransformer())
     }
 
     /**

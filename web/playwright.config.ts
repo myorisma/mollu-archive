@@ -206,6 +206,8 @@ const MAIN_STORY = /[\\/]main-story\.spec\.ts$/;
 
 /** The picture host blocked (the CDN cut-off): every fallback in place, in WebKit too. */
 const ASSET_HOST_DOWN = /[\\/]asset-host-down\.spec\.ts$/;
+/** The served title against the screen's own (plan 2026-12-31-search-opening, S2). */
+const SEARCH_HEAD = /[\\/]search-head\.spec\.ts$/;
 
 export default defineConfig({
   testDir: './e2e',
@@ -276,6 +278,7 @@ export default defineConfig({
         MAIN_STORY,
         TACTIC_BACK_AND_ROW,
         ASSET_HOST_DOWN,
+        SEARCH_HEAD,
       ],
     },
     {
