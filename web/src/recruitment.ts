@@ -654,14 +654,6 @@ export function moveCopy(
   return next;
 }
 
-export function setNew(
-  students: readonly FormStudent[],
-  studentId: number,
-  isNew: boolean,
-): FormStudent[] {
-  return students.map((each) => (each.studentId === studentId ? { ...each, isNew } : each));
-}
-
 /** "★3 n명": the picked copies, or the typed count with the students unnamed (plan 6.1). */
 export function star3Of(form: RecordForm): number {
   return form.studentsUnnamed ? numberOf(form.star3Count) : form.students.length;

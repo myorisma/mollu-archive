@@ -1826,11 +1826,13 @@
 
 /* The last change under the tiles (94.1); empty, it takes no room. */
 .rr-picks-status,
+.rr-banner-said,
 .rr-picks-drag {
   margin: var(--space-2) 0 0;
 }
 
-.rr-picks-status:empty {
+.rr-picks-status:empty,
+.rr-banner-said:empty {
   margin: 0;
 }
 
@@ -2039,18 +2041,27 @@
   padding-bottom: 0.875rem;
 }
 
-/* 설정 (72.6). */
-.rr-settings {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.rr-setting-row {
+/* The settings as each part's last line (72.6, 94.1; from 2026-12-28 no 설정 part): a dashed
+   rule, the control 8px after its "?". */
+.rr-foot-line {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  border-top: 1px dashed var(--line);
+  padding-top: var(--space-3);
+}
+
+/* The segments keep their own width and go under the label when the line has no room (94.1). */
+.rr-foot-line > .segments {
+  flex: none;
+}
+
+/* Its words' width with 14px sides, not the phone's 4px of plate-controls.css (94.1). */
+.rr-foot-line > .segments.toggle-segments.is-plate > .segment {
+  padding-inline: 14px;
+  white-space: nowrap;
 }
 
 .rr-setting-label {
@@ -2058,17 +2069,6 @@
   align-items: center;
   gap: var(--space-1);
   font-size: var(--size-sm);
-}
-
-.rr-old-rule {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.rr-old-rule .rr-quiet {
-  font-size: var(--size-2xs);
 }
 
 /* The save area (72.7). */
@@ -2114,7 +2114,7 @@
   white-space: nowrap;
 }
 
-/* 추가 then 건너뛰기 on one row; the box and its note on their own rows below (design, 2026-12-26). */
+/* 건너뛰기 then 추가 on one row (yes on the right, user 2027-01-01); the box and note below. */
 .rr-ask-actions {
   display: flex;
   flex-wrap: wrap;

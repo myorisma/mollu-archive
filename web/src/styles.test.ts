@@ -301,7 +301,6 @@ describe('the type', () => {
       // The marks of the 스택 bubble's drawn gauge (94.2), inside a picture named as a whole.
       '.rr-stack-picture-lens, .rr-stack-picture-slot: var(--size-2xs)',
       '.rr-stack-picture-mark: var(--size-2xs)',
-      '.rr-old-rule .rr-quiet: var(--size-2xs)',
       '.rr-ask-note: var(--size-2xs)',
       // The guide page's meta line, and its track labels in a guide under 24rem (direction.md 72.8).
       '.guide-meta: var(--size-2xs)',

@@ -100,8 +100,3 @@
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-
-/* The form's row (72.6) shows them only, after "11월 10일 이전 규칙" and its "?". */
-.rr-old-rule .rr-exchange-list {
-  flex-basis: 100%;
-}

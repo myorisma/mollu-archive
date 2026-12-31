@@ -1915,7 +1915,8 @@ test('the New 학생을 내 학생에 help opens on screen at 390 and Esc closes
   await serve(page);
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto('/me/recruitment/1');
-  const settings = page.getByRole('main').getByRole('region', { name: '설정' });
+  // The last line of 모집 학생 목록 from 2026-12-28 (72.6).
+  const settings = page.getByRole('main').getByRole('region', { name: '모집 학생 목록' });
   const help = settings.getByRole('button', { name: 'New 학생을 내 학생에 도움말' });
   const bubble = settings.getByRole('note');
   // Hover opens nothing, as the page help (user 2026-12-23).
@@ -2250,7 +2251,11 @@ async function serveOldPeriod(page: Page, start: { points: number; students: num
     offNew: new Set<number>(),
     answer: (_added: number[]): NewStudents => ({ offered: [], added: [] }),
   };
-  const pickups = [LONG.pickups[0], { id: MISAKI.id, name: MISAKI.name, collectionUrl: ART }];
+  // Each with its banner's kind, as the server gives it (78.1, 94.1).
+  const pickups = [
+    { ...LONG.pickups[0], bannerType: 'pickup' },
+    { id: MISAKI.id, name: MISAKI.name, collectionUrl: ART, bannerType: 'special_pickup' },
+  ];
   const block = () => {
     const allowed = Math.floor(state.points / 200);
     const n = state.students.length;
@@ -2287,7 +2292,10 @@ async function serveOldPeriod(page: Page, start: { points: number; students: num
     ).students;
     const before = new Set(state.students);
     state.students = sent.map((each) => each.studentId);
-    for (const each of sent) if (each.isNew === false) state.offNew.add(each.studentId);
+    for (const each of sent) {
+      if (each.isNew === false) state.offNew.add(each.studentId);
+      if (each.isNew === true) state.offNew.delete(each.studentId);
+    }
     const added = [...new Set(state.students)].filter((id) => !before.has(id));
     return route.fulfill({ json: { ...block(), newStudents: state.answer(added) } });
   });
@@ -2358,40 +2366,29 @@ async function expectExchangeRowFits(page: Page, what: string) {
 }
 
 for (const scheme of ['light', 'dark'] as const) {
-  test(`the old-rule period block shows portraits in their kind rims, and the button goes at the cap, 320 to 1920 (${scheme})`, async ({
+  test(`the old-rule period block of a period with no record left shows portraits in their kind rims, with New and ×, 320 to 1920 (${scheme})`, async ({
     page,
   }) => {
     test.setTimeout(180_000);
     if (scheme === 'dark') await applyDarkTheme(page);
     await signUp(page, MEMBER_SUBJECT, '모집회원');
     await serve(page, { more: [MISAKI], gacha: true });
-    const state = await serveOldPeriod(page, { points: 650, students: [LONG.pickups[0].id] });
+    // A period with no record left keeps its × and New (78.1, 2026-12-28); with a record the row
+    // only shows them, and the exchanges are set in the form (94.1).
+    const state = await serveOldPeriod(page, {
+      points: 650,
+      students: [LONG.pickups[0].id, MISAKI.id, LONG.pickups[0].id],
+    });
     await page.goto('/me/recruitment');
-    // The list is the real (empty) one with this period added.
     const block = page.locator('.rr-period:has(.is-points)');
     // Points do not carry over: the heading gives only the recorded pulls (user, 2026-12-27).
     await expect(block.locator('.rr-period-head')).toContainText('기록한 모집 650회');
     await expect(block.locator('.rr-period-head')).not.toContainText('모집 포인트');
     const row = block.getByRole('group', { name: /천장 교환/ });
-    await expect(row.locator('.rr-exchange-label')).toHaveText('천장 교환 1명');
     const add = block.getByRole('button', { name: '천장 교환' });
-
-    // Two more up to floor(650 / 200) = 3, then the button goes, with no reason (2026-12-28).
-    for (const [query, name] of [
-      ['쇼쿠호', MISAKI.name],
-      ['세리나', LONG_STUDENT],
-    ]) {
-      await add.click();
-      const dialog = page.getByRole('dialog', { name: /천장 교환$/ });
-      await expect(dialog.getByText('이 기간 픽업 학생 중 한 명을 고릅니다.')).toBeVisible();
-      await dialog.getByRole('combobox').fill(query);
-      await dialog.getByRole('option', { name: new RegExp(name.replace(/[()]/g, '\\$&')) }).click();
-      await expect(dialog).toHaveCount(0);
-    }
     const portraits = row.locator('.rr-exchange-list > .portrait');
     await expect(portraits).toHaveCount(3);
     await expect(row.locator('.rr-exchange-label')).toHaveText('천장 교환 3명');
-    expect(state.students).toEqual([LONG.pickups[0].id, MISAKI.id, LONG.pickups[0].id]);
     // 초회 and New once per student: on the first two portraits, not the repeat.
     expect(
       await portraits.evaluateAll((items) =>
@@ -2407,10 +2404,6 @@ for (const scheme of ['light', 'dark'] as const) {
     ]);
     await expect(add).toHaveCount(0);
     await expect(block.getByText('모집 200회마다 1명')).toHaveCount(0);
-    // After the last allowed exchange the focus is on its ×, though the button went.
-    await expect(
-      row.getByRole('button', { name: `${LONG_STUDENT} 교환 지우기` }).last(),
-    ).toBeFocused();
     // The kind rim: 미사키's 한정 banner, the others 통상.
     expect(
       await portraits.evaluateAll((items) =>
@@ -2442,10 +2435,10 @@ for (const scheme of ['light', 'dark'] as const) {
       'false',
     );
 
-    // × takes one out at once; the button comes back.
+    // × takes one out at once; with no record there is no button.
     await remove.click();
     await expect(portraits).toHaveCount(2);
-    await expect(add).toBeVisible();
+    await expect(add).toHaveCount(0);
     expect(state.students).toEqual([LONG.pickups[0].id, LONG.pickups[0].id]);
 
     // Records corrected under 200 after two exchanges: both stay removable, no button, no warning.
@@ -2459,26 +2452,22 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
-test('a New exchange asks to add it to 내 학생 for the period, and with 바로 추가 says it was added (72.7)', async ({
+test('New turned on for an exchange asks to add it to 내 학생 for the period, and with 바로 추가 says it was added (72.7)', async ({
   page,
 }) => {
   await signUp(page, MEMBER_SUBJECT, '모집회원');
   await serve(page, { more: [MISAKI], gacha: true });
-  // One exchange already: a period with no record and no exchange draws no row.
-  const state = await serveOldPeriod(page, { points: 600, students: [LONG.pickups[0].id] });
-  state.answer = (added) => ({ offered: added, added: [] });
+  // A period with no record left: its row keeps New (78.1); 미사키 starts with New off.
+  const state = await serveOldPeriod(page, {
+    points: 600,
+    students: [LONG.pickups[0].id, MISAKI.id],
+  });
+  state.offNew.add(MISAKI.id);
+  state.answer = () => ({ offered: [MISAKI.id], added: [] });
   await page.goto('/me/recruitment');
   const block = page.locator('.rr-period:has(.is-points)');
-  const add = block.getByRole('button', { name: '천장 교환' });
-  const pick = async (query: string, name: string) => {
-    await add.click();
-    const dialog = page.getByRole('dialog', { name: /천장 교환$/ });
-    await dialog.getByRole('combobox').fill(query);
-    await dialog.getByRole('option', { name: new RegExp(name.replace(/[()]/g, '\\$&')) }).click();
-    await expect(dialog).toHaveCount(0);
-  };
-
-  await pick('쇼쿠호', MISAKI.name);
+  const corner = block.getByRole('button', { name: `${MISAKI.name} New 표시` });
+  await corner.click();
   const ask = block.getByRole('group', { name: /New 학생 1명을 내 학생에도 추가할까요/ });
   await expect(ask).toContainText(MISAKI.name);
   await expect(ask).toContainText('건너뛰면 이 기간에서는 다시 묻지 않아요.');
@@ -2500,18 +2489,18 @@ test('a New exchange asks to add it to 내 학생 for the period, and with 바�
   expect(fit).toEqual({ width: true, inside: true });
   await ask.getByRole('button', { name: '건너뛰기' }).click();
   await expect(ask).toHaveCount(0);
-  await expect(add).toBeFocused();
+  // No button in a period with no record: the focus goes to the period heading.
+  await expect(block.locator('.rr-period-head')).toBeFocused();
 
-  // Taken out and exchanged again, now with 바로 추가.
+  // Off and on again, now with 바로 추가: offered, and added at once.
   state.answer = () => ({ offered: [], added: [] });
-  await block.getByRole('button', { name: `${MISAKI.name} 교환 지우기` }).click();
-  await expect(block.locator('.rr-exchange-list > .portrait')).toHaveCount(1);
-  // As the server answers with 바로 추가: offered, and added at once.
-  state.answer = (added) => ({
-    offered: added,
-    added: added.map((studentId) => ({ studentId, updatedAt: '2026-12-26T00:00:00Z' })),
+  await corner.click();
+  await expect(corner).toHaveAttribute('aria-pressed', 'false');
+  state.answer = () => ({
+    offered: [MISAKI.id],
+    added: [{ studentId: MISAKI.id, updatedAt: '2026-12-26T00:00:00Z' }],
   });
-  await pick('쇼쿠호', MISAKI.name);
+  await corner.click();
   const notice = block.locator('.rr-added');
   await expect(notice).toContainText('내 학생에 추가했어요.');
   await expect(ask).toHaveCount(0);
@@ -2519,7 +2508,7 @@ test('a New exchange asks to add it to 내 학생 for the period, and with 바�
   await expect(notice).toHaveCount(0);
 });
 
-test('the form of an old banner shows the period’s exchanged students and no control for them (72.6)', async ({
+test('the form of an old banner shows the period’s exchanges in 천장 교환, at the cap with no search (94.1)', async ({
   page,
 }) => {
   await signUp(page, MEMBER_SUBJECT, '모집회원');
@@ -2543,30 +2532,27 @@ test('the form of an old banner shows the period’s exchanged students and no c
     }),
   );
   await page.goto('/me/recruitment/4');
-  const settings = page.getByRole('region', { name: '설정' });
-  const list = settings.getByRole('list', { name: '천장 교환 3명' });
+  await expect(page.getByRole('region', { name: '설정' })).toHaveCount(0);
+  const part = page.getByRole('region', { name: '천장 교환' });
+  const list = part.getByRole('list', { name: '교환한 학생' });
   await expect(list.getByRole('listitem')).toHaveCount(3);
-  await expect(list.getByRole('button')).toHaveCount(0);
-  await expect(settings.getByRole('button', { name: '천장 교환' })).toHaveCount(0);
+  await expect(part.locator('.rr-tally')).toHaveText('3 / 3명');
+  await expect(part.getByRole('combobox')).toHaveCount(0);
   expect(
     await list
       .getByRole('listitem')
       .evaluateAll((items) =>
         items.map((item) => [
           item.querySelector('.first-mark') !== null,
-          item.querySelector('.pickup-new') !== null,
+          item.querySelector('.rr-new-corner')?.getAttribute('aria-pressed') ?? null,
+          (item.querySelector('.rr-tile')?.className.match(/is-rim-(\w+)/) ?? [])[1] ?? null,
         ]),
       ),
   ).toEqual([
-    [true, true],
-    [true, true],
-    [false, false],
+    [true, 'true', 'regular'],
+    [true, 'true', 'limited'],
+    [false, null, 'regular'],
   ]);
-  // The row comes after 11월 10일 이전 규칙 and its "?".
-  const order = await settings
-    .locator('.rr-old-rule')
-    .evaluate((rule) => [...rule.children].map((each) => each.className.split(' ')[0]));
-  expect(order.indexOf('rr-exchange-list')).toBeGreaterThan(order.indexOf('rr-quiet'));
   for (const width of [390, 1280]) await expectFits(page, width, `form exchanges ${width}`);
 });
 

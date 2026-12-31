@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import {
   type RecruitmentPeriodExchanges,
   type RecruitmentPeriodRecords,
@@ -7,9 +8,7 @@ import {
 } from '../../api';
 import { AddConfirm, recruitedOnOf } from '../../pages/RecruitmentFormPage';
 import { AddedNotice, type AddedStudent } from '../../pages/RecruitmentPage';
-import { exchangeTiles, periodText } from '../../recruitment';
-import { TacticNames } from '../../tactic/names';
-import { StudentPicker } from '../editor/StudentPicker';
+import { exchangeTiles } from '../../recruitment';
 import { useGameButton } from '../GameButton';
 import { StudentPortrait } from '../StudentPortrait';
 import { useToast } from '../Toast';
@@ -25,6 +24,10 @@ import { NewSticker } from './StarPicks';
  * (65.4); a failed save keeps the row and says so under it. A save that offers New students asks or
  * adds them as a record's save does (plan 7.3). [period] is the whole period, its records unfiltered
  * by the search, for 초회.
+ *
+ * From 2026-12-28 (78.1 "display only") a period with a record only shows the exchanges: New as the
+ * plain sticker, no ×, and 「천장 교환」 is a link to the 천장 교환 part of the form of the period's
+ * record saved last (ties: the lowest banner ID). A period with no record left keeps its × and New.
  */
 export function PeriodExchanges({
   period,
@@ -42,12 +45,10 @@ export function PeriodExchanges({
   const toast = useToast();
   const add = useGameButton('sub', { small: true });
   const labelId = useId();
-  const opener = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLAnchorElement>(null);
   const row = useRef<HTMLDivElement>(null);
   // Set by a pick or a ×; read once the saved block is drawn.
-  const added = useRef(false);
   const removed = useRef<{ at: number; period: Element | null } | null>(null);
-  const [picking, setPicking] = useState(false);
   const [saving, setSaving] = useState(false);
   // One save at a time; the add button opens nothing meanwhile, so no pick is dropped.
   const inFlight = useRef(false);
@@ -63,7 +64,6 @@ export function PeriodExchanges({
       }),
     [block.pickups, students],
   );
-  const names = useMemo(() => new TacticNames([...students.values()], []), [students]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once the saved block is drawn
   useEffect(() => {
     const removes = () => [
@@ -76,27 +76,29 @@ export function PeriodExchanges({
       const next = removes()[gone.at] ?? removes()[gone.at - 1] ?? opener.current;
       if (next?.isConnected) next.focus();
       else gone.period?.querySelector<HTMLElement>('.rr-period-head')?.focus();
-      return;
     }
-    if (!added.current) return;
-    added.current = false;
-    removes().at(-1)?.focus();
   }, [block]);
 
   if (period.records.length === 0 && block.students.length === 0 && !block.checkNeeded) return null;
   // The button only while 200 or more points are left (78.1, 2026-12-28): no off button, no reason.
   const canAdd = block.canExchange && choices.length > 0;
   const tiles = exchangeTiles({ records: period.records, exchanges: block });
+  // With a record the exchanges are set in its form (94.1); the row only shows them.
+  const shown = period.records.length > 0;
+  const formBanner = shown
+    ? [...period.records].sort(
+        (a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.banner.id - b.banner.id,
+      )[0].banner.id
+    : null;
 
   /** Saves [list]; [focus] says where the focus goes once the saved block is drawn. */
   async function save(
     list: { studentId: number; isNew?: boolean }[],
-    focus: 'added' | { at: number; period: Element | null } | null = null,
+    focus: { at: number; period: Element | null } | null = null,
   ) {
     if (inFlight.current) return;
     inFlight.current = true;
-    added.current = focus === 'added';
-    removed.current = focus !== 'added' ? focus : null;
+    removed.current = focus;
     setSaving(true);
     setFailed(false);
     try {
@@ -125,7 +127,6 @@ export function PeriodExchanges({
         );
       }
     } catch {
-      added.current = false;
       removed.current = null;
       setFailed(true);
     } finally {
@@ -174,7 +175,13 @@ export function PeriodExchanges({
                     sticker={
                       <>
                         {/* New on the student's first exchange (12.1): its own toggle, as the form's corner. */}
-                        {firstOf(index) && (
+                        {shown && tile.isNew && (
+                          <>
+                            <NewSticker />
+                            <span className="visually-hidden">New</span>
+                          </>
+                        )}
+                        {!shown && firstOf(index) && (
                           <button
                             type="button"
                             className={`rr-new-corner${tile.isNew ? ' is-on' : ''}`}
@@ -198,26 +205,28 @@ export function PeriodExchanges({
                           </button>
                         )}
                         {tile.isFirst && <FirstMark />}
-                        <button
-                          type="button"
-                          className="rr-exchange-remove"
-                          aria-label={`${name} 교환 지우기`}
-                          onClick={(event) =>
-                            save(
-                              entries.filter((_, at) => at !== index),
-                              { at: index, period: event.currentTarget.closest('.rr-period') },
-                            )
-                          }
-                        >
-                          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-                            <path
-                              d="M2.5 2.5l7 7M9.5 2.5l-7 7"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                            />
-                          </svg>
-                        </button>
+                        {!shown && (
+                          <button
+                            type="button"
+                            className="rr-exchange-remove"
+                            aria-label={`${name} 교환 지우기`}
+                            onClick={(event) =>
+                              save(
+                                entries.filter((_, at) => at !== index),
+                                { at: index, period: event.currentTarget.closest('.rr-period') },
+                              )
+                            }
+                          >
+                            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+                              <path
+                                d="M2.5 2.5l7 7M9.5 2.5l-7 7"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                              />
+                            </svg>
+                          </button>
+                        )}
                       </>
                     }
                   />
@@ -225,18 +234,15 @@ export function PeriodExchanges({
               })}
             </ul>
           )}
-          {canAdd && (
-            <button
+          {canAdd && formBanner !== null && (
+            <Link
               ref={opener}
-              type="button"
               className={add.className}
               style={add.style}
-              onClick={() => {
-                if (!inFlight.current) setPicking(true);
-              }}
+              to={`/me/recruitment/${formBanner}#exchange`}
             >
               천장 교환
-            </button>
+            </Link>
           )}
         </div>
       )}
@@ -285,20 +291,6 @@ export function PeriodExchanges({
         <AddedNotice
           key={autoAdded.map((each) => `${each.studentId}@${each.updatedAt}`).join()}
           added={autoAdded}
-        />
-      )}
-      {picking && (
-        <StudentPicker
-          title={`${periodText(period.startsAt, period.endsAt)} 천장 교환`}
-          lead="이 기간 픽업 학생 중 한 명을 고릅니다."
-          choices={choices}
-          toNamed={(student) => names.student(student.id)}
-          onPick={(student) => {
-            setPicking(false);
-            save([...entries, { studentId: student.id }], 'added');
-          }}
-          onClose={() => setPicking(false)}
-          returnFocus={opener}
         />
       )}
     </div>
