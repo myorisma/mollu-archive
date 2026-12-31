@@ -6,13 +6,11 @@ import { describe, expect, it } from 'vitest';
 // button row the partner (취소, 닫기, 건너뛰기) comes before the yes, in the DOM as on screen.
 // Read as text: a row is a <p> with one of the row classes, and a partner that is the last of two or
 // more controls stands on the yes's side. A guard, not a parser: a row built from variables
-// ({stay}{leave}) holds no tags and is not checked here. Left out: the two-target picker, whose two
-// white buttons are 「1명으로 정하기」 before 「닫기」 by 56.3.
+// ({stay}{leave}) holds no tags and is not checked here.
 
 const SRC = import.meta.dirname;
 const ROW = /<p\s+className=[^>]*\b(?:dialog-actions|admin-actions|panel-actions)\b[^>]*>/g;
 const CONTROL = /<(button|SubmitButton|Link)\b[\s\S]*?(?:<\/\1>|\/>)/g;
-const KEPT = '1명으로 정하기';
 const PARTNER = />\s*(?:수정 )?(?:취소|닫기|건너뛰기)\s*</;
 
 /** Each row in [code] whose last control is a partner, as "line N". */
@@ -22,7 +20,6 @@ function partnerLast(code: string): string[] {
   for (const row of code.matchAll(ROW)) {
     const end = code.indexOf('</p>', row.index);
     const controls = [...code.slice(row.index, end).matchAll(CONTROL)].map((match) => match[0]);
-    if (controls.some((control) => control.includes(KEPT))) continue;
     if (controls.length >= 2 && PARTNER.test(controls[controls.length - 1])) {
       found.push(`line ${lineOf(row.index)}`);
     }
