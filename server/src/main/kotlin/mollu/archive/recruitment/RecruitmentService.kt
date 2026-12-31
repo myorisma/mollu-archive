@@ -809,6 +809,8 @@ class RecruitmentService(
         val pickupIds = periodBanners.flatMap { it.facts.pickupIds }.toSet()
         val shown = students.filter { it in pickupIds }
         val result = RecruitmentPity.exchanges(pulls, shown.size)
+        // The rim's kind (design standard 78.1): the period's lowest-ID banner with this pickup.
+        val typeOf = { id: Int -> periodBanners.sortedBy { it.facts.id }.first { id in it.facts.pickupIds }.facts.type }
         return RecruitmentPeriodExchanges(
             points = pulls,
             students =
@@ -816,13 +818,7 @@ class RecruitmentService(
                     val pickup = view.pickup(id)
                     // New on the student's first exchange only.
                     val first = shown.indexOf(id) == i
-                    // The rim's kind (design standard 78.1): the period's lowest-ID banner with this pickup.
-                    val type =
-                        periodBanners
-                            .sortedBy { it.facts.id }
-                            .first { id in it.facts.pickupIds }
-                            .facts.type
-                    RecruitmentExchange(pickup.id, pickup.name, pickup.collectionUrl, first && id in news, type)
+                    RecruitmentExchange(pickup.id, pickup.name, pickup.collectionUrl, first && id in news, typeOf(id))
                 },
             pointsLeft = result.pointsLeft,
             canExchange = result.canExchange,
@@ -833,7 +829,10 @@ class RecruitmentService(
                     .sortedBy { it.facts.id }
                     .flatMap { it.shownPickupIds }
                     .distinct()
-                    .map(view::pickup),
+                    .map { id ->
+                        val pickup = view.pickup(id)
+                        RecruitmentExchangePickup(pickup.id, pickup.name, pickup.collectionUrl, typeOf(id))
+                    },
         )
     }
 

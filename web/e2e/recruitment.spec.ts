@@ -2251,7 +2251,11 @@ async function serveOldPeriod(page: Page, start: { points: number; students: num
     offNew: new Set<number>(),
     answer: (_added: number[]): NewStudents => ({ offered: [], added: [] }),
   };
-  const pickups = [LONG.pickups[0], { id: MISAKI.id, name: MISAKI.name, collectionUrl: ART }];
+  // Each with its banner's kind, as the server gives it (78.1, 94.1).
+  const pickups = [
+    { ...LONG.pickups[0], bannerType: 'pickup' },
+    { id: MISAKI.id, name: MISAKI.name, collectionUrl: ART, bannerType: 'special_pickup' },
+  ];
   const block = () => {
     const allowed = Math.floor(state.points / 200);
     const n = state.students.length;

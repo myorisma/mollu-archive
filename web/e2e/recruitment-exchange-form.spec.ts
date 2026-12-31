@@ -112,7 +112,9 @@ async function serve(page: Page, otherPulls: number, ownPulls: number | null) {
               canExchange: points >= 200,
               warnings: [],
               checkNeeded: false,
-              pickups: [{ id: PICKUP, name: NAMES[PICKUP], collectionUrl: ART }],
+              pickups: [
+                { id: PICKUP, name: NAMES[PICKUP], collectionUrl: ART, bannerType: 'pickup' },
+              ],
             },
           },
         ],

@@ -48,7 +48,6 @@ export function PeriodExchanges({
   const opener = useRef<HTMLAnchorElement>(null);
   const row = useRef<HTMLDivElement>(null);
   // Set by a pick or a ×; read once the saved block is drawn.
-  const added = useRef(false);
   const removed = useRef<{ at: number; period: Element | null } | null>(null);
   const [saving, setSaving] = useState(false);
   // One save at a time; the add button opens nothing meanwhile, so no pick is dropped.
@@ -77,11 +76,7 @@ export function PeriodExchanges({
       const next = removes()[gone.at] ?? removes()[gone.at - 1] ?? opener.current;
       if (next?.isConnected) next.focus();
       else gone.period?.querySelector<HTMLElement>('.rr-period-head')?.focus();
-      return;
     }
-    if (!added.current) return;
-    added.current = false;
-    removes().at(-1)?.focus();
   }, [block]);
 
   if (period.records.length === 0 && block.students.length === 0 && !block.checkNeeded) return null;
@@ -99,12 +94,11 @@ export function PeriodExchanges({
   /** Saves [list]; [focus] says where the focus goes once the saved block is drawn. */
   async function save(
     list: { studentId: number; isNew?: boolean }[],
-    focus: 'added' | { at: number; period: Element | null } | null = null,
+    focus: { at: number; period: Element | null } | null = null,
   ) {
     if (inFlight.current) return;
     inFlight.current = true;
-    added.current = focus === 'added';
-    removed.current = focus !== 'added' ? focus : null;
+    removed.current = focus;
     setSaving(true);
     setFailed(false);
     try {
@@ -133,7 +127,6 @@ export function PeriodExchanges({
         );
       }
     } catch {
-      added.current = false;
       removed.current = null;
       setFailed(true);
     } finally {

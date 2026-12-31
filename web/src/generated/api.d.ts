@@ -2752,6 +2752,14 @@ export interface components {
             isNew: boolean;
             name: string;
         };
+        RecruitmentExchangePickup: {
+            /** @enum {string} */
+            bannerType: "pickup" | "special_pickup" | "fes" | "recollect" | "encore";
+            collectionUrl?: string | null;
+            /** Format: int32 */
+            id: number;
+            name: string;
+        };
         RecruitmentExchangeRequest: {
             isNew?: boolean | null;
             /** Format: int32 */
@@ -2768,7 +2776,7 @@ export interface components {
             canExchange: boolean;
             checkNeeded: boolean;
             newStudents?: components["schemas"]["RecruitmentNewStudents"] | null;
-            pickups: components["schemas"]["RecruitmentPickup"][];
+            pickups: components["schemas"]["RecruitmentExchangePickup"][];
             /** Format: int32 */
             points: number;
             /** Format: int32 */

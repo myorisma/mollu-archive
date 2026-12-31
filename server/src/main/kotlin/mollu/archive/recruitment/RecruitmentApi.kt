@@ -168,9 +168,18 @@ data class RecruitmentPeriodExchanges(
     /** "이 기간의 교환 학생을 확인해 주세요": the rule change cleared a 천장 here; saving the exchanges clears it. */
     val checkNeeded: Boolean,
     /** The period's pickup students, as its banners name them: the students an exchange may take. */
-    val pickups: List<RecruitmentPickup>,
+    val pickups: List<RecruitmentExchangePickup>,
     /** Only in the answer of a save: the New students offered for 내 학생, as a record's save; null in the list. */
     val newStudents: RecruitmentNewStudents? = null,
+)
+
+/** A student an exchange may take, with the rim its exchange gets (design standard 78.1, 94.1). */
+data class RecruitmentExchangePickup(
+    val id: Int,
+    val name: String,
+    val collectionUrl: String?,
+    /** The kind of the period's lowest-ID banner with this pickup, as [RecruitmentExchange.bannerType]. */
+    val bannerType: BannerType,
 )
 
 /** An exchanged student (plan 12.1); 초회 is the screen's, worked out from the records. */

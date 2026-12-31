@@ -2051,6 +2051,15 @@
   padding-top: var(--space-3);
 }
 
+/* The segments keep their own width and go under the label when the line has no room (94.1). */
+.rr-foot-line > .segments {
+  flex: none;
+}
+
+.rr-foot-line .segment {
+  white-space: nowrap;
+}
+
 .rr-setting-label {
   display: inline-flex;
   align-items: center;

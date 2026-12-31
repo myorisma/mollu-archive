@@ -577,6 +577,9 @@ class RecruitmentExchangeApiTest : TacticDbTest() {
             jsonPath("$.periods[0].exchanges.pickups.length()") { value(2) }
             jsonPath("$.periods[0].exchanges.pickups[0].id") { value(STRIKER_9001) }
             jsonPath("$.periods[0].exchanges.pickups[1].id") { value(SPECIAL_20002) }
+            // Each with the rim its exchange gets: the kind of its banner (78.1, 94.1).
+            jsonPath("$.periods[0].exchanges.pickups[0].bannerType") { value("pickup") }
+            jsonPath("$.periods[0].exchanges.pickups[1].bannerType") { value("fes") }
         }
         // The member saves the list they see plus one; the hidden one is not sent and goes (plan 5.7).
         exchange(oldPeriod, STRIKER_9001, SPECIAL_20002).andExpect {

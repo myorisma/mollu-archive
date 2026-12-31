@@ -13,6 +13,7 @@ import {
   fetchRecruitmentRecord,
   fetchStudents,
   type RecruitmentBanner,
+  type RecruitmentList,
   type RecruitmentPeriodRecords,
   type RecruitmentRecord,
   type RecruitmentRecordPage,
@@ -212,6 +213,9 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
   // The period's exchanges as changed in this form (94.1); null: as saved, and not sent.
   const [swaps, setSwaps] = useState<{ periodId: number; copies: ExchangeCopy[] } | null>(null);
   const [swapSaid, setSwapSaid] = useState('');
+  // For a pick: the edits as they are when its banner lands, not as they were when it was pressed.
+  const swapsNow = useRef(swaps);
+  swapsNow.current = swaps;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: 다시 불러오기 (attempt) asks again
   useEffect(() => {
@@ -229,21 +233,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
           star3: oneFormPerStudent(all.students).filter((student) => student.starGrade === 3),
           owned: new Set(mine.students.map((each) => each.studentId)),
           keptId: keptIdOf(all.students),
-          banners: new Map(
-            list.periods.flatMap((period) =>
-              period.records.map((record) => [record.banner.id, record.banner] as const),
-            ),
-          ),
-          exchanges: new Map(
-            list.periods.flatMap((period) =>
-              period.exchanges
-                ? [[period.id, exchangeTiles({ ...period, exchanges: period.exchanges })] as const]
-                : [],
-            ),
-          ),
-          pityAuto: list.pityAuto,
-          addNewStudents: list.addNewStudents,
-          periods: list.periods,
+          ...listParts(list),
         });
         if (opened) {
           setPage(opened);
@@ -266,17 +256,20 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
   const keep = (ids: number[]) => ids.map(context?.keptId ?? ((id: number) => id));
   // 픽업 외 (63.4): the pickups of the period's other banners, so a chip says it as it is added.
   const [otherPickupIds, setOtherPickupIds] = useState<number[]>([]);
+  const [otherBanners, setOtherBanners] = useState<RecruitmentBanner[]>([]);
   const chosen = page?.banner ?? null;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the banner's ID names the period
   useEffect(() => {
     if (chosen === null) return;
     const controller = new AbortController();
     setOtherPickupIds([]);
-    periodPickups(chosen)
-      .then((named) => {
+    setOtherBanners([]);
+    periodBanners(chosen)
+      .then((others) => {
         if (controller.signal.aborted) return;
-        const ids = keep(named);
+        const ids = keep(others.flatMap((each) => each.pickups.map((pickup) => pickup.id)));
         setOtherPickupIds(ids);
+        setOtherBanners(others);
         const pickupIds = keep(chosen.pickups.map((pickup) => pickup.id));
         setForm((before) => ({
           ...before,
@@ -366,7 +359,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
 
   const exchange =
     page && context && bannerStack(page.banner) === 'before'
-      ? exchangeState(page, saved, context, form, swaps)
+      ? exchangeState(page, saved, context, form, swaps, otherPickupIds, otherBanners)
       : null;
   // The list's 「천장 교환」 lands here (78.1): once the part is drawn its heading takes the focus.
   const landed = useRef(false);
@@ -425,9 +418,12 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
       loading.current = null;
       setWaiting(false);
       setPage(opened);
-      if (swaps !== null && swaps.periodId !== opened.banner.periodId) {
+      // A toast, as the new banner may show no 「천장 교환」 to say it in (review minor 4).
+      const edits = swapsNow.current;
+      if (edits !== null && edits.periodId !== opened.banner.periodId) {
         setSwaps(null);
-        setSwapSaid('기간이 바뀌어 고른 교환을 비웠어요.');
+        setSwapSaid('');
+        toast('done', '기간이 바뀌어 고른 교환을 비웠어요.');
       }
       // The old fields show the rest as 청휘석, never below 0 (more 다른 티켓 than pulls).
       const oldFields = context !== null && !computedGems(opened.banner, context.periods);
@@ -519,6 +515,14 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
         setBusy(false);
         setPage(answer);
         setSaved(answer);
+        // The period as saved (review fix 1): its points and exchanges, the form's edits with them.
+        fetchRecruitment()
+          .then((list) => {
+            setContext((before) => before && { ...before, ...listParts(list) });
+            setSwaps(null);
+          })
+          // shortcut: the edits stay as sent; the next open reads the saved list.
+          .catch(() => {});
         navigate(`${LIST}/${page.banner.id}`, {
           replace: true,
           state: {
@@ -636,6 +640,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
                 context={context}
                 setContext={setContext}
                 errorOf={errorOf}
+                exchangeCopies={exchange?.copies ?? []}
                 exchangePart={
                   exchange?.shown ? (
                     <ExchangePart
@@ -648,7 +653,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
                       newDefault={exchange.newDefault}
                       cap={exchange.cap}
                       dates={periodText(page.banner.startsAt, page.banner.endsAt)}
-                      pickups={exchange.pickups}
+                      pickupIds={exchange.pickupIds}
                       students={context.students}
                       typeOf={exchange.typeOf}
                       firstAt={exchange.firstAt}
@@ -716,8 +721,8 @@ async function findPeriod(periodId: number): Promise<RecruitmentBanner[]> {
   }
 }
 
-/** The pickups of [banner]'s period's other banners. Shared, so no one form cancels the ask. */
-async function periodPickups(banner: RecruitmentBanner): Promise<number[]> {
+/** [banner]'s period's other banners. Shared, so no one form cancels the ask. */
+async function periodBanners(banner: RecruitmentBanner): Promise<RecruitmentBanner[]> {
   let banners = periods.get(banner.periodId);
   if (!banners) {
     banners = findPeriod(banner.periodId);
@@ -725,9 +730,28 @@ async function periodPickups(banner: RecruitmentBanner): Promise<number[]> {
     // A failed ask is not kept: the next open asks again.
     banners.catch(() => periods.delete(banner.periodId));
   }
-  return (await banners)
-    .filter((each) => each.id !== banner.id)
-    .flatMap((each) => each.pickups.map((pickup) => pickup.id));
+  return (await banners).filter((each) => each.id !== banner.id);
+}
+
+/** The form's context as the list gives it: at the open, and again after a save that stays here. */
+function listParts(list: RecruitmentList) {
+  return {
+    banners: new Map(
+      list.periods.flatMap((period) =>
+        period.records.map((record) => [record.banner.id, record.banner] as const),
+      ),
+    ),
+    exchanges: new Map(
+      list.periods.flatMap((period) =>
+        period.exchanges
+          ? [[period.id, exchangeTiles({ ...period, exchanges: period.exchanges })] as const]
+          : [],
+      ),
+    ),
+    pityAuto: list.pityAuto,
+    addNewStudents: list.addNewStudents,
+    periods: list.periods,
+  };
 }
 
 /** A move refused on 저장 (plan 4.4): what to do, by the problem's code; others keep the general line. */
@@ -1044,6 +1068,8 @@ function exchangeState(
   context: Context,
   form: RecordForm,
   swaps: { periodId: number; copies: ExchangeCopy[] } | null,
+  otherPickupIds: number[],
+  otherBanners: RecruitmentBanner[],
 ) {
   const periodId = page.banner.periodId;
   const period = context.periods.find((each) => each.id === periodId);
@@ -1053,7 +1079,13 @@ function exchangeState(
   const copies = changed
     ? swaps.copies
     : tiles.map((tile) => ({ studentId: tile.id, isNew: tile.isNew }));
-  const own = saved?.record && saved.banner.periodId === periodId ? saved.record.pulls : 0;
+  // This record's pulls as the period's points count them: the list's copy, which the points came
+  // from too, so a save that stays here (매번 묻기) counts right until the list comes again.
+  const own = period?.records.find((record) => record.banner.id === saved?.banner.id)?.pulls ?? 0;
+  // The period's other records: neither this banner's nor the saved one's (moved within the period).
+  const others = (period?.records ?? []).filter(
+    (record) => record.banner.id !== page.banner.id && record.banner.id !== saved?.banner.id,
+  );
   const typed = numberOf(form.gemPulls) + numberOf(form.ticketPulls) + numberOf(form.freePulls);
   const points = Math.max(0, (block?.points ?? 0) - own + typed);
   const cap = Math.floor(points / 200);
@@ -1061,11 +1093,9 @@ function exchangeState(
   const picked = new Set(form.studentsUnnamed ? [] : form.students.map((each) => each.studentId));
   // 초회 (103): no pulled copy of the pickup in the period, this form's picks as typed now.
   const pulled = new Set([
-    ...(period?.records ?? [])
-      .filter((record) => record.banner.id !== page.banner.id)
-      .flatMap((record) =>
-        record.students.filter((each) => each.kind === 'pickup').map((each) => each.studentId),
-      ),
+    ...others.flatMap((record) =>
+      record.students.filter((each) => each.kind === 'pickup').map((each) => each.studentId),
+    ),
     ...(form.studentsUnnamed ? [] : form.students)
       .filter((each) => each.kind === 'pickup')
       .map((each) => each.studentId),
@@ -1074,29 +1104,51 @@ function exchangeState(
     copies.findIndex((each) => each.studentId === copies[index].studentId) === index;
   // New on one copy only (94.1): the front copy in 나온 학생, else the first exchange.
   const newAt = (index: number) => frontAt(index) && !picked.has(copies[index].studentId);
+  const request = copies.map((each, index) => ({
+    studentId: each.studentId,
+    isNew: newAt(index) && each.isNew,
+  }));
+  // New in the period's other records: an exchange added here does not start New (plan 12.1).
+  const newElsewhere = new Set(
+    others.flatMap((record) =>
+      record.students.filter((each) => each.isNew).map((each) => each.studentId),
+    ),
+  );
+  // With no record in the period yet the list has no block: this banner's pickups and the others'.
+  const thisPickups = page.banner.pickups.map((pickup) => pickup.id);
+  const banners = [page.banner, ...otherBanners].sort((a, b) => a.id - b.id);
   const types = new Map(tiles.map((tile) => [tile.id, tile.bannerType]));
   return {
     copies,
     cap,
     checkNeeded,
-    pickups: block?.pickups ?? page.banner.pickups,
+    pickupIds: block
+      ? block.pickups.map((pickup) => pickup.id)
+      : [...new Set([...thisPickups, ...otherPickupIds])],
     shown: points >= 200 || tiles.length > 0 || checkNeeded || copies.length > 0,
     // The server allows max(cap, the exchanges already saved).
     blocked: copies.length > Math.max(cap, tiles.length),
-    send: changed || checkNeeded,
-    request: copies.map((each, index) => ({
-      studentId: each.studentId,
-      isNew: newAt(index) && each.isNew,
-    })),
+    // Sent when it differs from the saved list, a New moved to a pulled copy too (review fix 4).
+    send:
+      checkNeeded ||
+      request.length !== tiles.length ||
+      request.some(
+        (each, index) => each.studentId !== tiles[index].id || each.isNew !== tiles[index].isNew,
+      ),
+    request,
     firstAt: (index: number) => frontAt(index) && !pulled.has(copies[index].studentId),
     newAt,
     newDefault: (studentId: number) =>
       !context.owned.has(studentId) &&
       !picked.has(studentId) &&
+      !newElsewhere.has(studentId) &&
       !copies.some((each) => each.studentId === studentId),
+    // The list row's rim (78.1): the kind of the period's lowest-ID banner with the pickup.
     typeOf: (studentId: number): BannerType =>
       types.get(studentId) ??
-      (page.banner.pickups.some((pickup) => pickup.id === studentId) ? page.banner.type : 'pickup'),
+      block?.pickups.find((pickup) => pickup.id === studentId)?.bannerType ??
+      banners.find((each) => each.pickups.some((pickup) => pickup.id === studentId))?.type ??
+      page.banner.type,
   };
 }
 
@@ -1113,6 +1165,7 @@ function RecordFields({
   context,
   setContext,
   errorOf,
+  exchangeCopies,
   exchangePart,
 }: {
   page: RecruitmentRecordPage;
@@ -1129,6 +1182,8 @@ function RecordFields({
   context: Context;
   setContext: (change: (before: Context | null) => Context | null) => void;
   errorOf: (field: FieldName) => string | null;
+  /** The period's exchanges as the form holds them now: a pulled copy takes over their New. */
+  exchangeCopies: readonly ExchangeCopy[];
   /** 「천장 교환」 of an old-rule banner, under 모집 학생 목록 (94.1); null when it does not show. */
   exchangePart: ReactNode;
 }) {
@@ -1187,6 +1242,7 @@ function RecordFields({
         setContext={setContext}
         newLine={!form.studentsUnnamed || exchangePart !== null}
         errorOf={errorOf}
+        exchangeCopies={exchangeCopies}
       />
       {exchangePart}
       {/* No stack part for a banner before 2026-11-10 (72.1). */}
@@ -1252,6 +1308,7 @@ function StarPart({
   setContext,
   newLine,
   errorOf,
+  exchangeCopies,
 }: {
   page: RecruitmentRecordPage;
   saved: RecruitmentRecord | null;
@@ -1263,6 +1320,7 @@ function StarPart({
   /** Hidden while 학생은 적지 않기 is on, except while 「천장 교환」 shows (94.1). */
   newLine: boolean;
   errorOf: (field: FieldName) => string | null;
+  exchangeCopies: readonly ExchangeCopy[];
 }) {
   const id = useId();
   const pickupIds = page.banner.pickups.map((pickup) => context.keptId(pickup.id));
@@ -1363,12 +1421,10 @@ function StarPart({
                 before.students,
                 studentId,
                 kindOf(studentId, pickupIds, otherPickupIds),
-                // New by default when the student is not in 내 학생 (old-rule plan 7.3), and not when
-                // an exchange of the period already marks it (plan 12.1 "the other way round").
-                !context.owned.has(studentId) &&
-                  !(context.exchanges.get(page.banner.periodId) ?? []).some(
-                    (tile) => tile.id === studentId && tile.isNew,
-                  ),
+                // New by default when the student is not in 내 학생 (old-rule plan 7.3). An exchange of
+                // the period, as the form holds it now, hands its New to the pulled copy (94.1).
+                exchangeCopies.find((copy) => copy.studentId === studentId)?.isNew ??
+                  !context.owned.has(studentId),
               ),
             }))
           }
@@ -2170,7 +2226,12 @@ export function AddConfirm({
           />
           <span>앞으로 모든 모집 기록에서 묻지 않고 바로 추가</span>
         </label>
-        <span className="rr-ask-note">모집 학생 목록 아래에서 다시 바꿀 수 있어요</span>
+        {/* The form's line under 모집 학생 목록; the list keeps its own words (review minor 2). */}
+        <span className="rr-ask-note">
+          {skipScope === '이 기록'
+            ? '모집 학생 목록 아래에서 다시 바꿀 수 있어요'
+            : '설정에서 다시 바꿀 수 있어요'}
+        </span>
       </div>
       <p className="hint">건너뛰면 {skipScope}에서는 다시 묻지 않아요.</p>
     </div>

@@ -1,5 +1,5 @@
 import { type KeyboardEvent, useId, useMemo, useRef, useState } from 'react';
-import type { RecruitmentBanner, Student } from '../../api';
+import type { Student } from '../../api';
 import type { BannerType } from '../../recruitment';
 import { TacticNames } from '../../tactic/names';
 import { objectOf } from '../../tactic/particles';
@@ -32,7 +32,7 @@ export function ExchangePart({
   newDefault,
   cap,
   dates,
-  pickups,
+  pickupIds,
   students,
   typeOf,
   firstAt,
@@ -49,7 +49,8 @@ export function ExchangePart({
   /** floor(P / 200), P the period's pulls with this form's typed. */
   cap: number;
   dates: string;
-  pickups: readonly RecruitmentBanner['pickups'][number][];
+  /** The period's pickups, the students an exchange may take. */
+  pickupIds: readonly number[];
   students: Map<number, Student>;
   /** The kind whose rim a student's tile takes (78.1). */
   typeOf: (studentId: number) => BannerType;
@@ -65,22 +66,24 @@ export function ExchangePart({
   const [query, setQuery] = useState('');
   const [current, setCurrent] = useState(0);
   const list = useRef<HTMLUListElement>(null);
+  const head = useRef<HTMLHeadingElement>(null);
   const nameOf = (studentId: number) => students.get(studentId)?.name ?? '알 수 없는 학생';
   const names = useMemo(() => new TacticNames([...students.values()], []), [students]);
   const choices = useMemo(
     () =>
-      pickups.flatMap((pickup) => {
-        const student = students.get(pickup.id);
+      pickupIds.flatMap((pickupId) => {
+        const student = students.get(pickupId);
         return student ? [{ student }] : [];
       }),
-    [pickups, students],
+    [pickupIds, students],
   );
   const at = Math.min(current, Math.max(copies.length - 1, 0));
   const change = (next: ExchangeCopy[], line: string) => onChange(next, line);
 
   function remove(index: number) {
     const tiles = list.current?.querySelectorAll<HTMLButtonElement>('.rr-tile') ?? [];
-    (tiles[index + 1] ?? tiles[index - 1])?.focus();
+    // The last tile gone: the part's heading, as nothing else of it may stay (review fix 5).
+    (tiles[index + 1] ?? tiles[index - 1] ?? head.current)?.focus();
     setCurrent(Math.max(0, Math.min(index, copies.length - 2)));
     change(
       copies.filter((_, each) => each !== index),
@@ -118,7 +121,7 @@ export function ExchangePart({
     <section className="surface rr-part rr-exchange-part" id="exchange" aria-labelledby={id}>
       <div className="rr-star3-head">
         <div className="rr-star3-title has-help">
-          <h2 id={id} tabIndex={-1}>
+          <h2 id={id} ref={head} tabIndex={-1}>
             천장 교환
           </h2>
           <InlineHelp label="천장 교환" lines={exchangeHelp(dates)} />
@@ -191,11 +194,18 @@ export function ExchangePart({
         {said}
       </p>
       {copies.length > cap && (
-        <p id={warningId} className="hint error" tabIndex={-1}>
-          {cap === 0
-            ? '기록한 모집이 200회가 안 돼서 아직 교환할 수 없어요.'
-            : `모집 포인트로는 ${cap}번까지 교환할 수 있어요.`}
-        </p>
+        <ul className="rr-warnings">
+          <li id={warningId} className="rr-warning" tabIndex={-1}>
+            <span className="rr-warning-mark" aria-hidden="true">
+              !
+            </span>
+            <span>
+              {cap === 0
+                ? '기록한 모집이 200회가 안 돼서 아직 교환할 수 없어요.'
+                : `모집 포인트로는 ${cap}번까지 교환할 수 있어요.`}
+            </span>
+          </li>
+        </ul>
       )}
       {copies.length < cap && (
         <div className="rr-picker-box">
@@ -210,8 +220,11 @@ export function ExchangePart({
                 [...copies, { studentId, isNew: newDefault(studentId) }],
                 `${objectOf(nameOf(studentId))} 넣었어요 · ${copies.length + 1}명`,
               );
-              const box = document.activeElement;
-              if (box instanceof HTMLInputElement) box.select();
+              // At the cap the search goes with the focus in it: the heading takes it (review fix 5).
+              if (copies.length + 1 >= cap) head.current?.focus();
+              else if (document.activeElement instanceof HTMLInputElement) {
+                document.activeElement.select();
+              }
             }}
             onKeys={(event) => {
               if (event.key !== 'Escape' || query === '') return false;
@@ -220,6 +233,7 @@ export function ExchangePart({
               return true;
             }}
             idle={{ choices, status: '' }}
+            label="천장 교환 학생 이름으로 찾기"
           />
           <p className="add-keys rr-keys">
             <span>

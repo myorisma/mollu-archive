@@ -8821,6 +8821,26 @@
         },
         "required" : [ "bannerType", "id", "isNew", "name" ]
       },
+      "RecruitmentExchangePickup" : {
+        "type" : "object",
+        "properties" : {
+          "bannerType" : {
+            "type" : "string",
+            "enum" : [ "pickup", "special_pickup", "fes", "recollect", "encore" ]
+          },
+          "collectionUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "bannerType", "id", "name" ]
+      },
       "RecruitmentExchangeRequest" : {
         "type" : "object",
         "properties" : {
@@ -8884,7 +8904,7 @@
           "pickups" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/RecruitmentPickup"
+              "$ref" : "#/components/schemas/RecruitmentExchangePickup"
             }
           },
           "points" : {

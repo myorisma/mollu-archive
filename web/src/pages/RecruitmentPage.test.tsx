@@ -2473,6 +2473,8 @@ describe('the old-rule period block (direction.md 78.1, plan 12.1)', () => {
     await open('/me/recruitment');
     await click(within(row()).getByRole('button', { name: '학생가(수영복) New 표시' }));
     const ask = within(oldPeriod()).getByRole('group', { name: /New 학생 1명을 내 학생에도/ });
+    // The list keeps its own words; the form's line points under 모집 학생 목록 (review minor 2).
+    expect(within(ask).getByText('설정에서 다시 바꿀 수 있어요')).toBeTruthy();
     await click(within(ask).getByRole('button', { name: '추가' }));
     expect(sent.find((each) => each.url.endsWith('/api/v1/me/students/add'))?.body).toEqual({
       studentIds: [101],
