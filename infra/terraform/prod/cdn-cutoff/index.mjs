@@ -1,5 +1,6 @@
-// Switches the asset CDN off when one of its cut-off alarms fires (monitoring.tf). A person switches
-// it on again. The result goes to the asset alarm topic through the function's destinations.
+// Switches the asset CDN off when one of its cut-off alarms fires (cdn-cutoff.tf). A person
+// switches it on again. The result goes to the asset alarm topic through the function's
+// destinations.
 //
 // - An alarm in the state ALARM: the distribution is disabled; already off, nothing is written.
 // - {"test": true}: the config is written back unchanged, which tries the rights and the code.

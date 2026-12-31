@@ -17,38 +17,50 @@ async function assetHostDown(page: Page): Promise<() => number> {
   return () => blocked;
 }
 
-/** Waits until no broken picture is left on screen, then fails on any script error. */
+/**
+ * Waits until no picture in view is still loading or broken (a lazy one out of view never loads, so
+ * it is left out), then fails on any script error.
+ */
 async function noBrokenPictures(page: Page, errors: Error[]): Promise<void> {
   await expect
     .poll(() =>
       page.evaluate(
         () =>
-          [...document.images].filter(
-            (img) => img.complete && img.naturalWidth === 0 && img.getClientRects().length > 0,
-          ).length,
+          [...document.images].filter((img) => {
+            const box = img.getBoundingClientRect();
+            const inView =
+              box.width > 0 &&
+              box.height > 0 &&
+              box.bottom > 0 &&
+              box.right > 0 &&
+              box.top < innerHeight &&
+              box.left < innerWidth;
+            return inView && !(img.complete && img.naturalWidth > 0);
+          }).length,
       ),
     )
     .toBe(0);
   expect(errors).toEqual([]);
 }
 
-// The read screen and 학생 show 학생10001's face, so pictures were asked for there.
-for (const { path, text, pictures } of [
-  { path: '/', text: '지금 진행 중', pictures: false },
-  { path: '/tactics', text: null, pictures: false },
-  { path: readPath(READ_EXAMPLE_ID), text: '학생10001', pictures: true },
-  { path: '/students', text: '학생10001', pictures: true },
-  { path: '/future', text: null, pictures: false },
+// Home and 미래시 have no schedule in the test data, so no pictures; the others show faces and
+// terrain and type icons.
+for (const { path, heading, text, pictures } of [
+  { path: '/', heading: '몰루 아카이브', text: '지금 진행 중', pictures: false },
+  { path: '/tactics', heading: '택틱 목록', text: '택틱 조건', pictures: true },
+  { path: readPath(READ_EXAMPLE_ID), heading: '시험 택틱', text: '학생10001', pictures: true },
+  { path: '/students', heading: '학생부', text: '학생10001', pictures: true },
+  { path: '/future', heading: '미래시', text: '아직 보여 줄 일정이 없습니다.', pictures: false },
 ]) {
   test(`${path} works with the asset host down`, async ({ page }) => {
     const blocked = await assetHostDown(page);
     const errors: Error[] = [];
     page.on('pageerror', (error) => errors.push(error));
     await page.goto(path);
-    await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
-    if (text) await expect(page.getByRole('main').getByText(text).first()).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading);
+    await expect(page.getByRole('main').getByText(text).first()).toBeVisible();
+    if (pictures) await expect.poll(blocked).toBeGreaterThan(0);
     await noBrokenPictures(page, errors);
-    if (pictures) expect(blocked()).toBeGreaterThan(0);
   });
 }
 
@@ -60,10 +72,12 @@ test('the editor works with the asset host down', async ({ page, context }) => {
   } finally {
     await setSignupOpen(false);
   }
-  await assetHostDown(page);
+  const blocked = await assetHostDown(page);
   const errors: Error[] = [];
   page.on('pageerror', (error) => errors.push(error));
   await openEditor(page, await createTactic(context, page));
+  await expect(page.getByRole('main').getByText('학생10001').first()).toBeVisible();
+  await expect.poll(blocked).toBeGreaterThan(0);
   await noBrokenPictures(page, errors);
   await resetAccounts();
 });
