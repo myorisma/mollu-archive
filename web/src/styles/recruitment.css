@@ -1825,7 +1825,6 @@
 }
 
 /* The last change under the tiles (94.1); empty, it takes no room. */
-/* rr-banner-said: the line under the chosen banner, styled as the parts' own (PR 640 r2). */
 .rr-picks-status,
 .rr-banner-said,
 .rr-picks-drag {
@@ -2059,8 +2058,7 @@
   flex: none;
 }
 
-/* Under 40rem a toggle group fills its row with 4px sides (plate-controls.css); this one keeps
-   its words' width with the 14px, so the leaned fill never crosses a word. */
+/* Its words' width with 14px sides, not the phone's 4px of plate-controls.css (94.1). */
 .rr-foot-line > .segments.toggle-segments.is-plate > .segment {
   padding-inline: 14px;
   white-space: nowrap;
