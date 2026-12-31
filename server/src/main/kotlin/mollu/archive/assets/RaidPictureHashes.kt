@@ -2,8 +2,9 @@ package mollu.archive.assets
 
 /**
  * The 미래시 card pictures the code knows (spec 11.1 v1.185, design standard 52.3), `raid_pictures`:
- * the full SHA-256 of each file, by kind and name. The upload and the fill refuse any other bytes, so
- * adding or changing a picture is a code change. A name without an entry draws the card's fallback.
+ * the full SHA-256 of what is stored (the file, or the WebP the upload makes from it), by kind and
+ * name. The upload and the fill refuse any other bytes, so adding or changing a picture is a code
+ * change. A name without an entry draws the card's fallback.
  * The pictures themselves are never in the repository.
  *
  * - [MULTI_FLOOR_RAID]: the 제약해제결전 bosses by `PathName` stem, and the shared background.

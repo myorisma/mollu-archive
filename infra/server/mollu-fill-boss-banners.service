@@ -1,6 +1,6 @@
 # Managed by infra/server/install.sh. Records the boss banners (bosses/banner/, step 11e, spec 11.1)
-# in bosses. It downloads nothing: a person uploads the PNG files from a local folder first
-# (mollu boss-banners <folder> s3://<bucket>/, the private operations guide), and this unit lists
+# in bosses. It downloads nothing: a person uploads the PNG files, stored as WebP, from a local folder
+# first (mollu boss-banners <folder> s3://<bucket>/, the private operations guide), and this unit lists
 # bosses/banner/ in the asset bucket, checks each object and writes the boss's banner key. A boss
 # needs its row, so it runs after mollu-import. Not enabled and no timer: a person starts it after
 # the upload.
@@ -8,7 +8,7 @@
 # Installed to /usr/local/lib/systemd/system/ like the copy units, so that a takedown can mask it.
 #
 # Exit codes: 0 done (a boss without a picture is left as it is), 2 some picture was wrong (two
-# objects for one boss, not a PNG, the key or the SHA-256 does not match the content), 1 the
+# objects for one boss, not a WebP, the key or the SHA-256 does not match the content), 1 the
 # run failed (taken down, the store cannot be read).
 [Unit]
 Description=mollu-archive boss banner fill

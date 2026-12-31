@@ -2,8 +2,8 @@ package mollu.archive.assets
 
 /**
  * The 미래시 event pictures the code knows (spec 11.1 "미래시 event pictures"): the full SHA-256 of
- * each file, by SchaleDB event ID. The upload and the fill refuse any other bytes, so adding or
- * changing a picture is a code change. An event without an entry (a new event, or one whose picture
+ * what is stored (the file, or the WebP the upload makes from it), by SchaleDB event ID. The upload
+ * and the fill refuse any other bytes, so adding or changing a picture is a code change. An event without an entry (a new event, or one whose picture
  * of that kind was never collected) draws the screen's fallback. The pictures themselves are never
  * in the repository.
  */
