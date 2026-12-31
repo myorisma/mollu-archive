@@ -140,6 +140,20 @@ class RecruitmentExchangeApiTest : TacticDbTest() {
             }.andExpect { problem(403, SecurityProblems.CSRF) }
     }
 
+    /** An old-rule banner naming the 폼 that is not kept (another started banner names the kept one). */
+    @Test
+    fun `the list gives an old-rule period whose banner names the unkept 폼, with its pickup's rim`() {
+        TacticTestData.insertForms(dsl)
+        banner(newPeriod, "pickup", "regular", FORM_TANKER)
+        val dealer = banner(oldPeriod, "special_pickup", "special", FORM_DEALER)
+        save(dealer, pulls(10)).andExpect { status { isOk() } }
+        mockMvc.get("/api/v1/me/recruitment") { cookie(member) }.andExpect {
+            status { isOk() }
+            jsonPath("$.periods[?(@.id == $oldPeriod)].exchanges.pickups[2].id") { value(FORM_DEALER) }
+            jsonPath("$.periods[?(@.id == $oldPeriod)].exchanges.pickups[2].bannerType") { value("special_pickup") }
+        }
+    }
+
     /** Design standard 94.1, spec 8 (2026-12-28): the form saves the period's exchanges with its record. */
     @Test
     fun `a record save carries the period's exchanges with its own pulls, and a save without them keeps them`() {

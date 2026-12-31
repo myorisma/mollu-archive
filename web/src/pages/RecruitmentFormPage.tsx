@@ -231,17 +231,20 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
       bannerId === null ? null : fetchRecruitmentRecord(bannerId, controller.signal),
     ])
       .then(([all, list, mine, opened]) => {
+        const parts = listParts(list);
         setContext({
           students: new Map(all.students.map((student) => [student.id, student])),
           star3: oneFormPerStudent(all.students).filter((student) => student.starGrade === 3),
           owned: new Set(mine.students.map((each) => each.studentId)),
           keptId: keptIdOf(all.students),
-          ...listParts(list),
+          ...parts,
         });
         if (opened) {
           setPage(opened);
           if (opened.record) setSaved(opened);
-          setForm(formOf(opened.record, opened.prefill));
+          const opening = formOf(opened.record, opened.prefill);
+          const tiles = parts.exchanges.get(opened.banner.periodId) ?? [];
+          setForm({ ...opening, students: handOver(opening.students, tiles) });
           setTotal(opened.record ? String(opened.record.pulls) : '');
         }
       })
@@ -443,8 +446,18 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
           students: rekind(before.students, keep(opened.banner.pickups.map((pickup) => pickup.id))),
           startStack: opened.prefill.value == null ? '' : String(opened.prefill.value),
         };
-        if (saved === null) return next;
-        return back ? backOnSaved(next, formOf(saved.record, saved.prefill)) : movedForm(next);
+        const moved =
+          saved === null
+            ? next
+            : back
+              ? backOnSaved(next, formOf(saved.record, saved.prefill))
+              : movedForm(next);
+        // The period's exchanges as they stand: the form's, else the saved ones (94.1).
+        const held =
+          edits !== null && !emptied
+            ? edits.copies.map((copy) => ({ id: copy.studentId, isNew: copy.isNew }))
+            : (context?.exchanges.get(opened.banner.periodId) ?? []);
+        return { ...moved, students: handOver(moved.students, held) };
       });
       setPicking(false);
       setErrors([]);
@@ -520,11 +533,13 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
         setPage(answer);
         setSaved(answer);
         setEmptiedOn(null);
-        // The period as saved (review fix 1): its points and exchanges, the form's edits with them.
+        // The period as saved (review fix 1): its points and exchanges, the form's edits with them,
+        // unless more edits came while the list was on its way (review r2 fix 5).
+        const sent = swaps;
         fetchRecruitment()
           .then((list) => {
             setContext((before) => before && { ...before, ...listParts(list) });
-            setSwaps(null);
+            setSwaps((now) => (now === sent ? null : now));
           })
           // shortcut: the edits stay as sent; the next open reads the saved list.
           .catch(() => {});
@@ -624,17 +639,18 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
                   error={errorOf('banner')}
                 />
               ) : (
-                <>
-                  <ChosenBanner
-                    banner={page.banner}
-                    faceUrl={context.students.get(page.banner.pickups[0]?.id ?? -1)?.imageUrl}
-                    onChange={() => setPicking(true)}
-                  />
-                  <p className="hint rr-banner-said" role="status">
-                    {emptiedOn === page.banner.id ? '기간이 바뀌어 고른 교환을 비웠어요.' : ''}
-                  </p>
-                </>
+                <ChosenBanner
+                  banner={page.banner}
+                  faceUrl={context.students.get(page.banner.pickups[0]?.id ?? -1)?.imageUrl}
+                  onChange={() => setPicking(true)}
+                />
               )}
+              {/* Mounted through the pick, so only its words change and a reader says them. */}
+              <p className="hint rr-banner-said" role="status">
+                {!picking && emptiedOn === page?.banner.id
+                  ? '기간이 바뀌어 고른 교환을 비웠어요.'
+                  : ''}
+              </p>
             </Part>
             {page !== null && live !== null && (
               <RecordFields
@@ -651,6 +667,13 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
                 setContext={setContext}
                 errorOf={errorOf}
                 exchangeCopies={exchange?.copies ?? []}
+                onHandBack={(back) => {
+                  if (!exchange) return;
+                  const copies = handBack(exchange.copies, back);
+                  if (copies !== exchange.copies) {
+                    setSwaps({ periodId: page.banner.periodId, copies });
+                  }
+                }}
                 exchangePart={
                   exchange?.shown ? (
                     <ExchangePart
@@ -729,6 +752,41 @@ async function findPeriod(periodId: number): Promise<RecruitmentBanner[]> {
     if (period) return period.banners;
     if (!found.hasMore) return [];
   }
+}
+
+/** Pulled copies whose New goes back to the period's exchanges. */
+type HandBack = (back: readonly Pick<FormStudent, 'studentId' | 'isNew'>[]) => void;
+
+/** A pulled copy holds the student's New (94.1): an exchange's New moves to it (review r2 blocking 2). */
+function handOver(
+  students: FormStudent[],
+  exchanges: readonly { id: number; isNew: boolean }[],
+): FormStudent[] {
+  return exchanges.reduce(
+    (next, tile) =>
+      tile.isNew &&
+      next.some((each) => each.studentId === tile.id) &&
+      !next.some((each) => each.studentId === tile.id && each.isNew)
+        ? setNew(next, tile.id, true)
+        : next,
+    students,
+  );
+}
+
+/** The exchanges with each [back] student's front copy taking that New; the same array if none moved. */
+function handBack(
+  copies: ExchangeCopy[],
+  back: readonly Pick<FormStudent, 'studentId' | 'isNew'>[],
+): ExchangeCopy[] {
+  let changed = false;
+  const next = copies.map((copy, index) => {
+    const pulled = back.find((each) => each.studentId === copy.studentId);
+    const front = copies.findIndex((each) => each.studentId === copy.studentId) === index;
+    if (!pulled || !front || copy.isNew === pulled.isNew) return copy;
+    changed = true;
+    return { ...copy, isNew: pulled.isNew };
+  });
+  return changed ? next : copies;
 }
 
 /** [banner]'s period's other banners. Shared, so no one form cancels the ask. */
@@ -1132,10 +1190,17 @@ function exchangeState(
     copies,
     cap,
     checkNeeded,
-    pickupIds: block
-      ? block.pickups.map((pickup) => pickup.id)
-      : [...new Set([...thisPickups, ...otherPickupIds])],
-    shown: points >= 200 || tiles.length > 0 || checkNeeded || copies.length > 0,
+    // As the kept 폼, as pulled copies and saved exchanges hold them (review r2 minor 1).
+    pickupIds: [
+      ...new Set(
+        (block
+          ? block.pickups.map((pickup) => pickup.id)
+          : [...thisPickups, ...otherPickupIds]
+        ).map(context.keptId),
+      ),
+    ],
+    // Kept while edited here, so taking out the last tile never drops the focus (review r2 minor 3).
+    shown: points >= 200 || tiles.length > 0 || checkNeeded || copies.length > 0 || changed,
     // The server allows max(cap, the exchanges already saved).
     blocked: copies.length > Math.max(cap, tiles.length),
     // Sent when it differs from the saved list, a New moved to a pulled copy too (review fix 4).
@@ -1156,8 +1221,9 @@ function exchangeState(
     // The list row's rim (78.1): the kind of the period's lowest-ID banner with the pickup.
     typeOf: (studentId: number): BannerType =>
       types.get(studentId) ??
-      block?.pickups.find((pickup) => pickup.id === studentId)?.bannerType ??
-      banners.find((each) => each.pickups.some((pickup) => pickup.id === studentId))?.type ??
+      block?.pickups.find((pickup) => context.keptId(pickup.id) === studentId)?.bannerType ??
+      banners.find((each) => each.pickups.some((pickup) => context.keptId(pickup.id) === studentId))
+        ?.type ??
       page.banner.type,
   };
 }
@@ -1176,6 +1242,7 @@ function RecordFields({
   setContext,
   errorOf,
   exchangeCopies,
+  onHandBack,
   exchangePart,
 }: {
   page: RecruitmentRecordPage;
@@ -1194,6 +1261,7 @@ function RecordFields({
   errorOf: (field: FieldName) => string | null;
   /** The period's exchanges as the form holds them now: a pulled copy takes over their New. */
   exchangeCopies: readonly ExchangeCopy[];
+  onHandBack: HandBack;
   /** 「천장 교환」 of an old-rule banner, under 모집 학생 목록 (94.1); null when it does not show. */
   exchangePart: ReactNode;
 }) {
@@ -1253,6 +1321,7 @@ function RecordFields({
         newLine={!form.studentsUnnamed || exchangePart !== null}
         errorOf={errorOf}
         exchangeCopies={exchangeCopies}
+        onHandBack={onHandBack}
       />
       {exchangePart}
       {/* No stack part for a banner before 2026-11-10 (72.1). */}
@@ -1319,6 +1388,7 @@ function StarPart({
   newLine,
   errorOf,
   exchangeCopies,
+  onHandBack,
 }: {
   page: RecruitmentRecordPage;
   saved: RecruitmentRecord | null;
@@ -1331,6 +1401,7 @@ function StarPart({
   newLine: boolean;
   errorOf: (field: FieldName) => string | null;
   exchangeCopies: readonly ExchangeCopy[];
+  onHandBack: HandBack;
 }) {
   const id = useId();
   const pickupIds = page.banner.pickups.map((pickup) => context.keptId(pickup.id));
@@ -1371,7 +1442,11 @@ function StarPart({
             role="switch"
             aria-checked={form.studentsUnnamed}
             checked={form.studentsUnnamed}
-            onChange={(event) => setForm((before) => switchUnnamed(before, event.target.checked))}
+            onChange={(event) => {
+              // Unnamed, the pulled copies count for nothing: their New goes back to the exchanges.
+              if (event.target.checked) onHandBack(form.students);
+              setForm((before) => switchUnnamed(before, event.target.checked));
+            }}
           />
           <span>학생은 적지 않기</span>
         </label>
@@ -1438,12 +1513,17 @@ function StarPart({
               ),
             }))
           }
-          onRemove={(index) =>
+          onRemove={(index) => {
+            // The last pulled copy gone: its New goes back to the exchange (94.1, review r2 fix 3).
+            const copy = form.students[index];
+            if (form.students.filter((each) => each.studentId === copy.studentId).length === 1) {
+              onHandBack([copy]);
+            }
             setForm((before) => ({
               ...before,
               students: before.students.filter((_, at) => at !== index),
-            }))
-          }
+            }));
+          }}
           onNew={(studentId, isNew) =>
             setForm((before) => ({
               ...before,

@@ -67,6 +67,10 @@ export function ExchangePart({
   const [current, setCurrent] = useState(0);
   const list = useRef<HTMLUListElement>(null);
   const head = useRef<HTMLHeadingElement>(null);
+  // One key per copy, kept through a removal, so React drops the pressed tile (as StarPicks).
+  const keys = useRef({ next: 0, ids: [] as number[] }).current;
+  while (keys.ids.length < copies.length) keys.ids.push(keys.next++);
+  keys.ids.length = copies.length;
   const nameOf = (studentId: number) => students.get(studentId)?.name ?? '알 수 없는 학생';
   const names = useMemo(() => new TacticNames([...students.values()], []), [students]);
   const choices = useMemo(
@@ -85,6 +89,7 @@ export function ExchangePart({
     // The last tile gone: the part's heading, as nothing else of it may stay (review fix 5).
     (tiles[index + 1] ?? tiles[index - 1] ?? head.current)?.focus();
     setCurrent(Math.max(0, Math.min(index, copies.length - 2)));
+    keys.ids.splice(index, 1);
     change(
       copies.filter((_, each) => each !== index),
       `${objectOf(nameOf(copies[index].studentId))} 뺐어요 · ${copies.length - 1}명`,
@@ -149,8 +154,7 @@ export function ExchangePart({
             const corner = newAt(index);
             const first = firstAt(index);
             return (
-              // biome-ignore lint/suspicious/noArrayIndexKey: the same student may be exchanged twice
-              <li key={index} className="rr-pick">
+              <li key={keys.ids[index]} className="rr-pick">
                 {first && <FirstMark silent />}
                 <button
                   type="button"

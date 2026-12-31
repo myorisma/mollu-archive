@@ -928,6 +928,204 @@ describe('the settings lines and the old rule (72.6, 94.1)', () => {
     expect(putOf(server)?.exchanges).toEqual([]);
   });
 
+  /** Period 20 with [points], [students] exchanged and [records]. */
+  const exchangedList = (
+    points: number,
+    students: { id: number; isNew: boolean }[],
+    records: RecruitmentRecord[] = [],
+    pickups = [{ id: 101, name: '학생가(수영복)', bannerType: 'pickup' as const }],
+  ) =>
+    list({
+      periods: [
+        {
+          id: 20,
+          startsAt: OLD.startsAt,
+          endsAt: OLD.endsAt,
+          pulls: points,
+          mileageTickets: null,
+          exchanges: {
+            points,
+            students: students.map((each) => ({
+              ...each,
+              name: '학생가(수영복)',
+              bannerType: 'pickup' as const,
+            })),
+            pointsLeft: 0,
+            canExchange: false,
+            warnings: [],
+            checkNeeded: false,
+            pickups,
+          },
+          records,
+        },
+      ],
+    });
+  const PULLED_101 = (isNew: boolean) => ({
+    studentId: 101,
+    kind: 'pickup' as const,
+    pityTag: null,
+    tagSource: 'auto' as const,
+    isNew,
+  });
+  const savedPage = (saved: RecruitmentRecord) => () =>
+    Response.json(page({ banner: { ...OLD, recorded: true }, record: saved }));
+
+  it('keeps a stored New through an untouched save: the exchange’s New moves to the pulled copy (review r2 blocking 2)', async () => {
+    const saved = periodRecord(5, 200, [PULLED_101(false)]);
+    const server = serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(exchangedList(200, [{ id: 101, isNew: true }], [saved])),
+      'GET /api/v1/me/recruitment/records/5': savedPage(saved),
+      'PUT /api/v1/me/recruitment/records/5': savedPage(saved),
+    });
+    await open('/me/recruitment/5');
+    expect(
+      screen.getByRole('button', { name: '학생가(수영복) New 표시' }).getAttribute('aria-pressed'),
+    ).toBe('true');
+    fireEvent.change(screen.getByRole('textbox', { name: '메모' }), { target: { value: '메모' } });
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(putOf(server)?.students).toEqual([{ studentId: 101, pityTag: null, isNew: true }]);
+    expect(putOf(server)?.exchanges).toEqual([{ studentId: 101, isNew: false }]);
+  });
+
+  it('hands New back to the exchange when the last pulled copy goes, or the students go unnamed (review r2 fix 3)', async () => {
+    const server = serve({
+      'GET /api/v1/me/recruitment': () => Response.json(pointsList(200)),
+      'GET /api/v1/me/recruitment/records/5': oldPage,
+      'PUT /api/v1/me/recruitment/records/5': savedPage(record()),
+    });
+    await open('/me/recruitment/5');
+    type('청휘석', '10');
+    await add('학생가');
+    await exchange('학생가');
+    const part = screen.getByRole('region', { name: '천장 교환' });
+    expect(within(part).queryByRole('button', { name: /New 표시$/ })).toBeNull();
+    // The pulled copy out: the exchange takes its New.
+    await click(within(chosen()).getByRole('button', { name: /한 명 빼기$/ }));
+    expect(
+      within(part)
+        .getByRole('button', { name: /New 표시$/ })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    // Pulled again it hands New over; 학생은 적지 않기 hands it back.
+    await add('학생가');
+    expect(within(part).queryByRole('button', { name: /New 표시$/ })).toBeNull();
+    await click(screen.getByRole('switch', { name: '학생은 적지 않기' }));
+    expect(
+      within(part)
+        .getByRole('button', { name: /New 표시$/ })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(putOf(server)?.exchanges).toEqual([{ studentId: 101, isNew: true }]);
+  });
+
+  it('takes out the pressed tile of two, and the focus goes to the one left (review r2 fix 4)', async () => {
+    serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(
+          exchangedList(
+            400,
+            [],
+            [],
+            [
+              { id: 101, name: '학생가(수영복)', bannerType: 'pickup' },
+              { id: 7, name: '코토네', bannerType: 'pickup' },
+            ],
+          ),
+        ),
+      'GET /api/v1/me/recruitment/records/5': oldPage,
+    });
+    await open('/me/recruitment/5');
+    type('청휘석', '10');
+    await exchange('학생가');
+    await exchange('코토네');
+    const part = screen.getByRole('region', { name: '천장 교환' });
+    const first = within(part).getByRole('button', { name: /^학생가\(수영복\).*교환 빼기$/ });
+    first.focus();
+    await key(first, 'Delete');
+    const left = within(part).getAllByRole('button', { name: /교환 빼기$/ });
+    expect(left).toHaveLength(1);
+    expect(left[0].textContent).toContain('코토네');
+    expect(document.activeElement).toBe(left[0]);
+  });
+
+  it('keeps an exchange edit made while the list comes again after the save (review r2 fix 5)', async () => {
+    let saves = 0;
+    let release: () => void = () => {};
+    const saved = periodRecord(5, 210);
+    serve({
+      'GET /api/v1/me/recruitment': async () => {
+        if (saves > 0)
+          await new Promise<void>((done) => {
+            release = done;
+          });
+        return Response.json(
+          exchangedList(saves > 0 ? 210 : 60, saves > 0 ? [{ id: 101, isNew: true }] : [], [
+            saves > 0 ? saved : periodRecord(5, 60),
+          ]),
+        );
+      },
+      'GET /api/v1/me/recruitment/records/5': savedPage(periodRecord(5, 60)),
+      'PUT /api/v1/me/recruitment/records/5': () => {
+        saves++;
+        return Response.json({
+          ...page({ banner: { ...OLD, recorded: true }, record: saved }),
+          newStudents: { offered: [101], added: [] },
+        });
+      },
+    });
+    await open('/me/recruitment/5');
+    type('청휘석', '210');
+    await exchange('학생가');
+    await click(screen.getByRole('button', { name: '저장' }));
+    const part = screen.getByRole('region', { name: '천장 교환' });
+    await click(within(part).getByRole('button', { name: /교환 빼기$/ }));
+    await act(async () => release());
+    await act(() => settle());
+    expect(exchangeTally()).toBe('0 / 1명');
+  });
+
+  it('keeps 천장 교환 while edited here, so the last tile taken out under 200 keeps the focus (review r2 minor 3)', async () => {
+    serve({
+      'GET /api/v1/me/recruitment': () => Response.json(pointsList(150)),
+      'GET /api/v1/me/recruitment/records/5': oldPage,
+    });
+    await open('/me/recruitment/5');
+    type('청휘석', '60');
+    await exchange('학생가');
+    type('청휘석', '10');
+    const part = screen.getByRole('region', { name: '천장 교환' });
+    const tile = within(part).getByRole('button', { name: /교환 빼기$/ });
+    tile.focus();
+    await key(tile, 'Delete');
+    expect(screen.getByRole('region', { name: '천장 교환' })).toBe(part);
+    expect(document.activeElement).toBe(within(part).getByRole('heading', { name: '천장 교환' }));
+  });
+
+  it('takes a searched exchange as the kept 폼, so a pulled copy of the other 폼 is the same student (review r2 minor 1)', async () => {
+    const forms = [
+      { ...student(301, '폼학생(방패)', '2026-01-01'), linkedStudentId: 302 },
+      { ...student(302, '폼학생(총)', '2026-01-01'), linkedStudentId: 301 },
+    ];
+    serve({
+      'GET /api/v1/students': () =>
+        Response.json({ students: [...STUDENTS, ...forms], anyReleasedOn: true }),
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(
+          exchangedList(200, [], [], [{ id: 302, name: '폼학생(총)', bannerType: 'pickup' }]),
+        ),
+      'GET /api/v1/me/recruitment/records/5': oldPage,
+    });
+    await open('/me/recruitment/5');
+    type('청휘석', '10');
+    await add('폼학생');
+    await exchange('폼학생');
+    const part = screen.getByRole('region', { name: '천장 교환' });
+    // One student: New stays on the pulled copy, and the exchange shows none.
+    expect(within(part).queryByRole('button', { name: /New 표시$/ })).toBeNull();
+  });
+
   it('moves the focus to the heading when the pick at the cap or the last tile takes the focus away (review fix 5)', async () => {
     serve({
       'GET /api/v1/me/recruitment': () => Response.json(pointsList(150)),
@@ -1013,7 +1211,10 @@ describe('the settings lines and the old rule (72.6, 94.1)', () => {
     await click(screen.getAllByRole('radio')[2]);
     type('청휘석', '60');
     await exchange('학생가');
+    // The status line stands before the change, so only its words change (review r2 minor 2).
+    const line = within(screen.getByRole('region', { name: '배너' })).getByRole('status');
     await repick(0);
+    expect(within(screen.getByRole('region', { name: '배너' })).getByRole('status')).toBe(line);
     expect(bannerStatus()).toBe(PERIOD_LINE);
     expect(screen.queryByRole('region', { name: '천장 교환' })).toBeNull();
     await click(screen.getByRole('button', { name: '저장' }));
