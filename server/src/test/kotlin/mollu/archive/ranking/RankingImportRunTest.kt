@@ -814,11 +814,8 @@ class RankingImportRunTest {
         assertNull(attempt("2022-12-21"))
         assertNull(attempt("2022-12-07"))
         assertEquals(emptyList(), errors(output))
-        assert(
-            output.out.lines().any {
-                " WARN " in it && it.endsWith("import-ranking-stats: stopped early, available memory 150 MB is under 200 MB")
-            },
-        )
+        val line = "import-ranking-stats: stopped early, available memory 150 MB is under 200 MB"
+        assert(output.out.lines().any { " WARN " in it && it.endsWith(line) })
         assertEquals(RankingImportRun.EXIT_OK, go(available = { 300 * mb }))
         assert(stored("43") && stored("44"))
     }

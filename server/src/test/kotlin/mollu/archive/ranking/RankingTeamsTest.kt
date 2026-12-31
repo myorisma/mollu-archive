@@ -102,7 +102,8 @@ class RankingTeamsTest {
             val digits = intArrayOf(s % 200, s / 200 % 200, s / 40_000, 0)
             val parties =
                 (0 until 4).map { p ->
-                    Party((0 until 6).map { k -> m(10_000 + p * 1_000 + (digits[p] + 31 * k) % 200, k, assist = k == 5) })
+                    val ids = (0 until 6).map { k -> 10_000 + p * 1_000 + (digits[p] + 31 * k) % 200 }
+                    Party(ids.mapIndexed { k, id -> m(id, k, assist = k == 5) })
                 }
             tally.add(Clear(s + 1, 100, parties))
         }

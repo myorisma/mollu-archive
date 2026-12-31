@@ -161,7 +161,9 @@ class CompositionTally(
         ordered.forEachIndexed { index, party ->
             val places = places(index)
             // The party holds the set's students of this party, so each is found.
-            party.members.filter { it.assist }.forEach { member -> assisted[places.first { ids[it] == member.studentId }]++ }
+            for (member in party.members) {
+                if (member.assist) assisted[places.first { ids[it] == member.studentId }]++
+            }
             val order = IntArray(places.count())
             for ((i, at) in places.withIndex()) {
                 order[i] = party.members.lastOrNull { it.studentId == ids[at] }?.opening ?: return@forEachIndexed
