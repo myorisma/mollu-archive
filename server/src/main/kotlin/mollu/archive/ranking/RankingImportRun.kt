@@ -90,6 +90,8 @@ data class RankingRunOptions(
  * and the third in a row refuses it (plan 4). A 404 or 410 keeps the raid as refused; a 403 keeps it as
  * refused and ends the run at once, a 429 ends it at once and keeps nothing. The run never turns its
  * timer off: a person does, on the ERROR line every run that does not end with 0 writes (plan 4).
+ * Under [MEMORY_FLOOR] of available memory the run stops by itself, as planned, with a WARN line and
+ * no ERROR; the raids left wait for the next run (a raid it stopped in is counted as a failure).
  */
 @Service
 class RankingImportRun(
@@ -116,6 +118,7 @@ class RankingImportRun(
             Clock.systemUTC(),
             { Thread.sleep(it) },
             Path.of(System.getProperty("java.io.tmpdir")),
+            ::availableMemory,
         )
     }
 
@@ -125,10 +128,12 @@ class RankingImportRun(
         clock: Clock = Clock.systemUTC(),
         pause: (Duration) -> Unit = { Thread.sleep(it) },
         temp: Path = Path.of(System.getProperty("java.io.tmpdir")),
-    ): Int = run(options, { source }, clock, pause, temp)
+        available: () -> Long? = ::availableMemory,
+    ): Int = run(options, { source }, clock, pause, temp, available)
 
     /**
-     * [pause] waits between two files; [clock] and [pause] are for tests. A run that does not end with
+     * [pause] waits between two files; [available] is the instance's available memory in bytes (null:
+     * not known, no floor); [clock], [pause] and [available] are for tests. A run that does not end with
      * 0 ends with one ERROR line of the app: the alarm a person turns the timer off on (plan 4).
      */
     private fun run(
@@ -137,10 +142,11 @@ class RankingImportRun(
         clock: Clock,
         pause: (Duration) -> Unit,
         temp: Path,
+        available: () -> Long?,
     ): Int {
         val code =
             try {
-                locked(options, source, clock, pause, temp)
+                locked(options, source, clock, pause, temp, available)
             } catch (e: Throwable) {
                 // Errors too (a native library that does not load): the line must reach the log.
                 log.warn("import-ranking-stats: the run broke off", e)
@@ -160,6 +166,7 @@ class RankingImportRun(
         clock: Clock,
         pause: (Duration) -> Unit,
         temp: Path,
+        available: () -> Long?,
     ): Int =
         dsl.connectionResult { connection ->
             // A session lock on a connection of its own: the run's transactions use the pool's other one.
@@ -169,7 +176,7 @@ class RankingImportRun(
                 return@connectionResult EXIT_FAILED
             }
             try {
-                if (options.clear) clear() else Run(options, source(), clock, pause, temp).all()
+                if (options.clear) clear() else Run(options, source(), clock, pause, temp, available).all()
             } finally {
                 DSL.using(connection).fetchValue(UNLOCK)
             }
@@ -192,6 +199,7 @@ class RankingImportRun(
         val clock: Clock,
         val pause: (Duration) -> Unit,
         val temp: Path,
+        val available: () -> Long?,
     ) {
         val stored = mutableListOf<String>()
         val refused = mutableListOf<String>()
@@ -200,6 +208,9 @@ class RankingImportRun(
         var unchanged = 0
         var fetched = 0
         var files = 0
+
+        /** Why the run stopped before its end as planned (the memory floor); null when it did not. */
+        var stopped: String? = null
 
         fun all(): Int {
             removeLeftovers()
@@ -260,6 +271,8 @@ class RankingImportRun(
             )
             refused.forEach { log.warn("import-ranking-stats refused: {}", it) }
             failed.forEach { log.warn("import-ranking-stats failed: {}", it) }
+            // A planned stop: WARN, not ERROR. The raids left are due at the next run.
+            stopped?.let { log.warn("import-ranking-stats: stopped early, {}", it) }
             if (thrice.isNotEmpty()) note = "; failed 3 times, now refused: ${thrice.joinToString()}"
             return when {
                 failed.isNotEmpty() -> EXIT_FAILED
@@ -356,6 +369,11 @@ class RankingImportRun(
                 record(raid, NO_MATCH, e.message, null, recent, last?.reaskedAt, now, Count.NONE)
                 return false
             }
+            // Too little memory before a fetch: the run stops here as planned, keeping nothing of this raid.
+            low()?.let {
+                stopped = it
+                return true
+            }
             fetched++
             // A re-ask is spent whatever it comes to: a refused one is not asked again (one fetch, no loop).
             val reaskedAt = if (reask != null) now else last?.reaskedAt
@@ -385,7 +403,9 @@ class RankingImportRun(
                     runsFile.bytes,
                 )
                 try {
-                    import.import(raid, dbFile.download, runsFile.download, now)
+                    import.import(raid, dbFile.download, runsFile.download, now) {
+                        low()?.let { throw RankingStopException(it) }
+                    }
                     record(raid, STORED, null, null, recent, reaskedAt, now, Count.NONE)
                     stored += name
                 } catch (e: UnknownStudentsException) {
@@ -426,6 +446,12 @@ class RankingImportRun(
                 } else {
                     restore(raid, last, before)
                 }
+            } catch (e: RankingStopException) {
+                // The floor reached while this raid was read: counted for it, as the raid may be the cause
+                // (the third refuses it, which ends with ERROR); the run itself stops as planned.
+                counted(raid, name, e.message, failing, recent, reaskedAt, now)
+                stopped = e.message
+                return true
             } catch (e: OutOfMemoryError) {
                 // Production exits on it (ExitOnOutOfMemoryError), with the count already written.
                 failed += "$name: out of memory"
@@ -441,6 +467,12 @@ class RankingImportRun(
             }
             return false
         }
+
+        /** Why the run must stop now: the instance's available memory under [MEMORY_FLOOR]; null when not. */
+        fun low(): String? =
+            available()?.takeIf { it < MEMORY_FLOOR }?.let {
+                "available memory ${it shr 20} MB is under ${MEMORY_FLOOR shr 20} MB"
+            }
 
         /** A failure on our side that counts: kept with its reason; the third one refuses the raid. */
         fun counted(
@@ -691,6 +723,22 @@ class RankingImportRun(
         val REASK_AFTER: Duration = Duration.ofDays(7)
         val BETWEEN_FILES: Duration = Duration.ofSeconds(5)
         const val MAX_REASON = 300
+
+        /**
+         * The run stops before the instance's available memory goes under this (plan 4: the import fits
+         * when it stays at 200 MB or more), so that no one has to stop it from outside.
+         */
+        const val MEMORY_FLOOR = 200L shl 20
+
+        /** MemAvailable of /proc/meminfo in bytes; null where there is none (not Linux), which turns the floor off. */
+        fun availableMemory(): Long? =
+            runCatching {
+                Files
+                    .readAllLines(Path.of("/proc/meminfo"))
+                    .first { it.startsWith("MemAvailable:") }
+                    .split(Regex("\\s+"))[1]
+                    .toLong() * 1024
+            }.getOrNull()
 
         /** Failures on our side in a row after which a raid is refused (plan 4). */
         const val MAX_FAILURES = 3

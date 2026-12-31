@@ -5,7 +5,8 @@
 # lock, so they never run at once. Start it with `sudo systemctl start mollu-import-ranking-hand`.
 # The file keeps its last value: write it before every start. A --clear left there empties every
 # ranking row at the next start, and an empty RANKING_ARGS fetches every raid that is due (all 95
-# the first time).
+# the first time). Under 200 MB of available memory it stops by itself, with a WARN line and no
+# ERROR; start it again later for the raids left.
 [Unit]
 Description=mollu-archive Japan ranking import by hand
 After=network-online.target postgresql.service

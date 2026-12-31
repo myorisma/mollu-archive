@@ -90,4 +90,37 @@ class RankingTeamsTest {
         assertEquals(1, fewest.weapons)
         assertEquals(5, fewest.clear.rank)
     }
+
+    @Test
+    fun `the tallies of the most sets of parties stay small on the heap`() {
+        // Made-up: each set one clear of four parties of six from a pool of 200 students per party,
+        // with an opening order and one 조력자, as the largest raids have.
+        val sets = SETS
+        val before = usedAfterGc()
+        val tally = BucketTally()
+        for (s in 0 until sets) {
+            val digits = intArrayOf(s % 200, s / 200 % 200, s / 40_000, 0)
+            val parties =
+                (0 until 4).map { p ->
+                    Party((0 until 6).map { k -> m(10_000 + p * 1_000 + (digits[p] + 31 * k) % 200, k, assist = k == 5) })
+                }
+            tally.add(Clear(s + 1, 100, parties))
+        }
+        val used = usedAfterGc() - before
+        assertEquals(sets, tally.compositions.size)
+        assert(used < MAX_TALLY_BYTES) { "the tallies of $sets sets take ${used shr 20} MB" }
+    }
+
+    private fun usedAfterGc(): Long {
+        repeat(3) { System.gc() }
+        val runtime = Runtime.getRuntime()
+        return runtime.totalMemory() - runtime.freeMemory()
+    }
+
+    private companion object {
+        const val SETS = 30_000
+
+        /** What the tallies of [SETS] such sets may hold on the heap: 34 MB measured, 103 MB as lists and maps. */
+        const val MAX_TALLY_BYTES = 50L shl 20
+    }
 }

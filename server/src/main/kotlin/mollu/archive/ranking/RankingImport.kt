@@ -78,6 +78,8 @@ class RankingImport(
         db: RankingDownload,
         runs: RankingDownload,
         now: Instant = Instant.now(),
+        /** Called now and then while the files are read; throws [RankingStopException] to stop the run. */
+        check: () -> Unit = {},
     ): Long {
         val name = "${raid.content.code} ${RankingManifest.outside(raid.season)} ${raid.date}"
         val seasons = japanSeasons(raid.content)
@@ -87,7 +89,9 @@ class RankingImport(
         try {
             storable(raid, db, runs)
             season = RankingSeasons.match(raid, seasons)
-            data = RankingFiles(db.path, runs.path).use { read(name, raid, season, it, known) }
+            data = RankingFiles(db.path, runs.path).use { read(name, raid, season, it, known, check = check) }
+        } catch (e: RankingStopException) {
+            throw e
         } catch (e: RaidRefusedException) {
             log.warn("Ranking raid {} refused: {}", name, e.message)
             throw e
@@ -176,7 +180,9 @@ class RankingImport(
         files: RankingFiles,
         knownStudents: Set<Int>,
         leftOut: List<LeftOutRun> = RankingTeams.LEFT_OUT,
+        check: () -> Unit = {},
     ): RaidData {
+        check()
         val scores = files.scores()
         val platinum = RankingSeasons.platinumRank(raid.content, season.startDay)
         val teamRanks = files.teamRanks()
@@ -272,6 +278,7 @@ class RankingImport(
         var matchedRules = 0
         var teamBreak: String? = null
         var sets = 0
+        var seen = 0
         // A team table that breaks leaves the teams out, not the raid: the cut and the curve come from the
         // parquet (plan 8). Unknown students still refuse the raid, to be fetched again (plan 4).
         try {
@@ -279,6 +286,7 @@ class RankingImport(
                 var clears = 0
                 files.clears(armor) { read ->
                     clears++
+                    if (++seen % CHECK_EVERY == 0) check()
                     val clear = RankingTeams.fold(read)
                     val twice = RankingTeams.twice(clear)
                     if (twice != null) {
@@ -583,16 +591,18 @@ class RankingImport(
         }
     }
 
-    private fun compositionParties(set: CompositionTally): List<Map<String, Any?>> =
-        set.parties.mapIndexed { index, students ->
+    private fun compositionParties(set: CompositionTally): List<Map<String, Any?>> {
+        val assists = set.assists
+        return set.parties.mapIndexed { index, students ->
             val opening = set.opening(index)
             mapOf(
                 "students" to students,
-                "assists" to set.assists[index].toSortedMap().mapKeys { it.key.toString() },
+                "assists" to assists[index].toSortedMap().mapKeys { it.key.toString() },
                 "opening" to opening?.first,
                 "openingClears" to (opening?.second ?: 0),
             )
         }
+    }
 
     private fun japanSeasons(content: Content): List<JapanSeason> =
         dsl
@@ -635,6 +645,9 @@ class RankingImport(
         val JAPAN: ZoneId = ZoneId.of("Asia/Tokyo")
         const val BATCH = 1000
 
+        /** Clears read between two calls of the import's check (the memory floor of the run). */
+        const val CHECK_EVERY = 1000
+
         /**
          * The most sets of parties of one raid, so that the tallies fit the unit's 256 MB heap. The
          * largest sample has 11,419 (대결전 S40). Measured under the unit's JAVA_OPTS (SerialGC,
@@ -642,9 +655,11 @@ class RankingImport(
          * 11,419 sets 148 MB; made-up files with 30,000 sets of four parties 201 MB in a test and 244 MB
          * in a whole run. That sum counts garbage not yet collected: the same 30,000 sets pass with
          * -Xmx150m and run out of memory with -Xmx128m. Above it the raid is stored without its teams
-         * (plan 4).
+         * (plan 4). Those figures were for 30,000 sets with the tallies of before; the tallies in arrays
+         * hold such 30,000 sets in 34 MB after a collection, against 103 MB before (RankingTeamsTest),
+         * so twice as many still hold less than the 30,000 did.
          */
-        const val MAX_SETS = 30_000
+        const val MAX_SETS = 60_000
 
         /** The ETag and Last-Modified columns of V91. */
         const val MAX_ETAG = 200

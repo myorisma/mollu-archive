@@ -167,7 +167,8 @@ class RankingImportRunTest {
         options: RankingRunOptions = RankingRunOptions(),
         at: String = "2026-12-28T00:00:00Z",
         source: RankingSource = folder(),
-    ) = run.run(options, source, Clock.fixed(Instant.parse(at), ZoneOffset.UTC), { pauses += it }, temp)
+        available: () -> Long? = { null },
+    ) = run.run(options, source, Clock.fixed(Instant.parse(at), ZoneOffset.UTC), { pauses += it }, temp, available)
 
     private val temp get() = Files.createDirectories(dir.resolve("temp"))
 
@@ -800,6 +801,42 @@ class RankingImportRunTest {
                 it.endsWith("import-ranking-stats: 1 stored, 0 unchanged, 0 refused, 1 failed on our side")
             },
         )
+    }
+
+    private val mb = 1L shl 20
+
+    @Test
+    fun `memory under the floor before a fetch stops the run with a WARN line and no ERROR`(output: CapturedOutput) {
+        manifest(mapOf("S43" to "20221207", "S44" to "20221221"))
+        assertEquals(RankingImportRun.EXIT_OK, go(available = { 150 * mb }))
+        // Nothing fetched and nothing kept: both raids are due again at the next run.
+        assertEquals(emptyList(), asked)
+        assertNull(attempt("2022-12-21"))
+        assertNull(attempt("2022-12-07"))
+        assertEquals(emptyList(), errors(output))
+        assert(
+            output.out.lines().any {
+                " WARN " in it && it.endsWith("import-ranking-stats: stopped early, available memory 150 MB is under 200 MB")
+            },
+        )
+        assertEquals(RankingImportRun.EXIT_OK, go(available = { 300 * mb }))
+        assert(stored("43") && stored("44"))
+    }
+
+    @Test
+    fun `memory under the floor during an import stops the run, counted for that raid, with no ERROR`(
+        output: CapturedOutput,
+    ) {
+        manifest(mapOf("S43" to "20221207", "S44" to "20221221"))
+        // Enough before the fetch, too little once the files are read.
+        val readings = ArrayDeque(listOf(300 * mb, 100 * mb))
+        assertEquals(RankingImportRun.EXIT_OK, go(available = { readings.removeFirstOrNull() ?: (300 * mb) }))
+        assert(!stored("44"))
+        assertEquals(1, failures("2022-12-21"))
+        assertEquals("available memory 100 MB is under 200 MB", attempt("2022-12-21")!!.get("failure_reason"))
+        // The run stopped there: the older raid was not asked for.
+        assertNull(attempt("2022-12-07"))
+        assertEquals(emptyList(), errors(output))
     }
 
     private companion object {
