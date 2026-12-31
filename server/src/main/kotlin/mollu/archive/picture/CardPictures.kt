@@ -17,6 +17,7 @@ import mollu.archive.tactic.TacticReason
 import mollu.archive.tactic.document.CardPictureRef
 import mollu.archive.tactic.document.Step
 import mollu.archive.tactic.document.TacticDocument
+import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
 import org.jooq.impl.SQLDataType
@@ -325,18 +326,39 @@ class CardPictures(
     }
 
     /**
-     * Before an upload to tactic [tacticId] by [memberId] (spec 6.5 limits): at most
-     * [TacticLimits.PENDING_PICTURES_PER_TACTIC] pending pictures in the tactic (`pictureQuota`),
-     * and at most [TacticLimits.PICTURE_UPLOADS_PER_HOUR] uploads of the member in the last hour,
-     * whatever became of them (`pictureHourly`). A fork's copies are no uploads.
+     * Before an upload to tactic [tacticId] by [memberId] (spec 6.5 limits), each over it a
+     * `pictureQuota`: at most [TacticLimits.PENDING_PICTURES_PER_TACTIC] pending pictures the
+     * tactic's document or stored draft names (an upload the draft does not name yet is not
+     * counted), and at most [TacticLimits.PICTURES_PER_MEMBER] pending pictures and
+     * [TacticLimits.PICTURE_BYTES_PER_MEMBER] pending bytes of the member over all tactics, named or
+     * not. Attached pictures are the save's to count. Nothing is deleted here: the daily cleanup
+     * removes the unnamed ones. Then at most [TacticLimits.PICTURE_UPLOADS_PER_HOUR] uploads of the
+     * member in the last hour, whatever became of them (`pictureHourly`). A fork's copies are no
+     * uploads.
      */
     fun checkUpload(
         tacticId: Long,
         memberId: Long,
     ) {
-        val pending =
-            dsl.fetchCount(CARD_PICTURES, CARD_PICTURES.TACTIC_ID.eq(tacticId).and(CARD_PICTURES.STATE.eq(PENDING)))
-        if (pending >= TacticLimits.PENDING_PICTURES_PER_TACTIC) throw TacticException(TacticProblemCode.PICTURE_QUOTA)
+        val pending = CARD_PICTURES.STATE.eq(PENDING)
+        val inTactic = pending.and(CARD_PICTURES.TACTIC_ID.eq(tacticId))
+        val mine = pending.and(CARD_PICTURES.OWNER_ID.eq(memberId))
+        // One statement: the tactic's and the member's counts come from the same snapshot.
+        val (named, count, bytes) =
+            dsl
+                .select(
+                    DSL.count().filterWhere(inTactic.and(namedByItsTactic())),
+                    DSL.count().filterWhere(mine),
+                    DSL.coalesce(DSL.sum(CARD_PICTURES.BYTES).filterWhere(mine), DSL.inline(java.math.BigDecimal.ZERO)),
+                ).from(CARD_PICTURES)
+                .where(inTactic.or(mine))
+                .fetchSingle()
+        if (named >= TacticLimits.PENDING_PICTURES_PER_TACTIC ||
+            count >= TacticLimits.PICTURES_PER_MEMBER ||
+            bytes.toLong() >= TacticLimits.PICTURE_BYTES_PER_MEMBER
+        ) {
+            throw TacticException(TacticProblemCode.PICTURE_QUOTA)
+        }
         val since = now().minus(HOUR)
         val uploads =
             dsl.fetchCount(
@@ -735,6 +757,27 @@ class CardPictures(
         private const val PICTURE_ID_BYTES = 8
         private const val KEY_BYTES = 16
         private val HOUR: Duration = Duration.ofHours(1)
+
+        /**
+         * Whether the picture's own tactic names its ID in the document or the stored draft, as text
+         * (the cleanup's rule: a picture named so is never an orphan).
+         */
+        fun namedByItsTactic(): Condition {
+            val draftText = DSL.coalesce(TACTICS.DRAFT.cast(SQLDataType.VARCHAR), DSL.inline(""))
+            return DSL.exists(
+                DSL
+                    .selectOne()
+                    .from(TACTICS)
+                    .where(
+                        TACTICS.ID.eq(CARD_PICTURES.TACTIC_ID).and(
+                            DSL
+                                .position(TACTICS.DOCUMENT.cast(SQLDataType.VARCHAR), CARD_PICTURES.ID)
+                                .gt(0)
+                                .or(DSL.position(draftText, CARD_PICTURES.ID).gt(0)),
+                        ),
+                    ),
+            )
+        }
 
         /** The picture IDs the document's cards name, in card order, each as often as it is named. */
         fun idsOf(document: TacticDocument): List<String> = refsOf(document).map { it.id }
