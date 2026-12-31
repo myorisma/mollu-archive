@@ -24,8 +24,8 @@ enum class EventPictureKind(
     /** The in-game event banner: the wide card at the start of an event row, as WebP. */
     BANNER("banner", AssetPrefixes.EVENT_BANNER, "fill-event-banners", "Event banner", ImageFormat.WEBP),
 
-    /** The round event picture next to the banner. */
-    ENTER("enter", AssetPrefixes.EVENT_ENTER, "fill-event-enter", "Event round picture"),
+    /** The round event picture next to the banner, as WebP at its own size like [BANNER]. */
+    ENTER("enter", AssetPrefixes.EVENT_ENTER, "fill-event-enter", "Event round picture", ImageFormat.WEBP),
 
     /** The home's event main picture: the event's main screen scenery, as a 1600px wide WebP. */
     MAIN("main", AssetPrefixes.EVENT_MAIN, "fill-event-main", "Event main picture", ImageFormat.WEBP),
@@ -48,7 +48,7 @@ enum class EventPictureKind(
         get() =
             when {
                 scaled -> EventMainPicture::webp
-                this == BANNER -> EventMainPicture::banner
+                this == BANNER || this == ENTER -> EventMainPicture::banner
                 else -> null
             }
 

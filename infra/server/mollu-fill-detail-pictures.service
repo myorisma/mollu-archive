@@ -15,7 +15,7 @@
 # Installed to /usr/local/lib/systemd/system/ like the copy units, so that a takedown can mask it.
 #
 # Exit codes: 0 done (a code without a picture is left as it is), 2 some picture was wrong (two
-# objects for one code, a code not in the code, not a PNG, the key or the SHA-256 does not match the
+# objects for one code, a code not in the code, not of its stored format, the key or the SHA-256 does not match the
 # content), 1 a kind failed (taken down, the store cannot be read); the other kinds still run.
 [Unit]
 Description=mollu-archive student detail picture fill

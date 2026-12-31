@@ -84,6 +84,7 @@ class BossArtFiller(
                             place.takenDown,
                             { key -> record(kind, place, key) },
                             { reason, message -> BossArtFailure(place.bossKey, place.terrain, reason, message) },
+                            ImageFormat.WEBP,
                         )
                     }
                 },

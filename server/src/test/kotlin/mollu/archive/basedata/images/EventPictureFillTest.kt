@@ -136,6 +136,8 @@ class EventPictureFillTest : BaseDataDbTest() {
             listOf("events/enter/701"),
             store.list(AssetPrefixes.EVENT_ENTER).map { it.substringBeforeLast('-') },
         )
+        // A round picture is stored as WebP (banner WebP plan, 6).
+        assertTrue(store.list(AssetPrefixes.EVENT_ENTER).single().endsWith(".webp"))
 
         val result = filler.run(EventPictureKind.ENTER, store, pictures)
 
@@ -431,7 +433,7 @@ class EventPictureFillTest : BaseDataDbTest() {
         assertEquals(BaseDataCommand.FILL_EVENT_BANNERS, BaseDataCli.parse(arrayOf("fill-event-banners")))
         assertEquals(BaseDataCommand.FILL_EVENT_ENTER, BaseDataCli.parse(arrayOf("fill-event-enter")))
         assertEquals(setOf("image/png", "image/webp"), AssetPrefixes.contentTypes[AssetPrefixes.EVENT_BANNER])
-        assertEquals(setOf("image/png"), AssetPrefixes.contentTypes[AssetPrefixes.EVENT_ENTER])
+        assertEquals(setOf("image/png", "image/webp"), AssetPrefixes.contentTypes[AssetPrefixes.EVENT_ENTER])
         assertEquals(AssetPrefixes.EVENT_ENTER, AssetPrefixes.prefixOf("events/enter/861-0123456789ab.png"))
         assertEquals(AssetPrefixes.EVENT_LOGO, AssetPrefixes.prefixOf("events/logo/861-0123456789ab.png"))
         assertEquals(AssetPrefixes.EVENT_MAIN, AssetPrefixes.prefixOf("events/main/861-0123456789ab.webp"))

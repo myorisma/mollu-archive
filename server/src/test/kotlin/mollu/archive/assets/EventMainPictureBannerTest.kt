@@ -13,7 +13,8 @@ import kotlin.test.assertTrue
 
 /**
  * The banners' WebP ([EventMainPicture.banner], banner WebP plan): lossy at quality 90, the size in
- * pixels unchanged and the transparency kept. The picture is made up: a gradient with a transparent
+ * pixels unchanged and the transparency kept; the small icons' ([EventMainPicture.icon]) the same at
+ * quality 95 with sharp YUV. The picture is made up: a gradient with a transparent
  * strip and a soft edge, no game image.
  */
 class EventMainPictureBannerTest {
@@ -40,12 +41,23 @@ class EventMainPictureBannerTest {
 
     @Test
     fun `a banner keeps its size and its transparency, and the same file gives the same bytes`() {
+        check(EventMainPicture::banner)
+    }
+
+    @Test
+    fun `an icon keeps its size and its transparency at its own setting, and the same file gives the same bytes`() {
+        val png = ByteArrayOutputStream().also { ImageIO.write(source(), "png", it) }.toByteArray()
+        assertTrue(!EventMainPicture.icon(png).contentEquals(EventMainPicture.banner(png)), "not the banner setting")
+        check(EventMainPicture::icon)
+    }
+
+    private fun check(convert: (ByteArray) -> ByteArray) {
         val image = source()
         val png = ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray()
 
-        val webp = EventMainPicture.banner(png)
+        val webp = convert(png)
 
-        assertTrue(webp.contentEquals(EventMainPicture.banner(png)), "the same bytes every run")
+        assertTrue(webp.contentEquals(convert(png)), "the same bytes every run")
         val reader = WebPImageReaderSpi().createReaderInstance(null)
         reader.input = MemoryCacheImageInputStream(ByteArrayInputStream(webp))
         val decoded = reader.read(0)

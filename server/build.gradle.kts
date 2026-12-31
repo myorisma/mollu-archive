@@ -453,6 +453,7 @@ tasks.register<BootRun>("fillBossBanners") {
 // `mollu boss-art <insane|lobby-bg> <source> [store]`: uploads the My tactics card's boss pictures of one
 // kind from a local folder (spec 11.1) into the asset store, storage/assets/ by default or
 // s3://<bucket>/. No Spring context and no database. -PbossArtKind and -PbossArtSource are required.
+// Each picture is encoded as WebP through JNI libwebp, which needs native access.
 tasks.register<JavaExec>("uploadBossArt") {
     description =
         "Uploads the boss Insane art or lobby backgrounds from a local folder (-PbossArtKind, -PbossArtSource)."
@@ -460,6 +461,7 @@ tasks.register<JavaExec>("uploadBossArt") {
     mainClass = "mollu.archive.assets.BossArtUploadKt"
     classpath = sourceSets.main.get().runtimeClasspath
     workingDir = repoRoot.asFile
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
     providers.gradleProperty("bossArtKind").orNull?.let { args("--kind=$it") }
     providers.gradleProperty("bossArtSource").orNull?.let { args("--source=$it") }
     providers.gradleProperty("bossArtStore").orNull?.let { args("--store=$it") }
@@ -609,13 +611,14 @@ tasks.register<BootRun>("fillRaidPictures") {
 
 // `mollu enemy-pictures <folder> [store]`: uploads the enemy pictures of the event page (spec 11.1) from
 // a local folder into the asset store, storage/assets/ by default or s3://<bucket>/. No Spring context
-// and no database.
+// and no database. Each picture is encoded as WebP through JNI libwebp, which needs native access.
 tasks.register<JavaExec>("uploadEnemyPictures") {
     description = "Uploads the enemy pictures from a local folder (-PenemyPictureSource)."
     group = "application"
     mainClass = "mollu.archive.assets.EnemyPictureUploadKt"
     classpath = sourceSets.main.get().runtimeClasspath
     workingDir = repoRoot.asFile
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
     providers.gradleProperty("enemyPictureSource").orNull?.let { args("--source=$it") }
     providers.gradleProperty("enemyPictureStore").orNull?.let { args("--store=$it") }
 }
@@ -637,7 +640,8 @@ tasks.register<JavaExec>("uploadPickupPictures") {
 // `mollu detail-pictures <kind> <folder> [store]`: uploads the student detail pictures of one kind
 // (school, weapon, skill, equipment, gear, gift; and the boss reward kinds, spec 11.1) from a local
 // folder (Step 12 plan A8) into the asset
-// store, storage/assets/ by default or s3://<bucket>/. No Spring context and no database.
+// store, storage/assets/ by default or s3://<bucket>/. No Spring context and no database. The kinds
+// stored as WebP are encoded through JNI libwebp, which needs native access.
 tasks.register<JavaExec>("uploadDetailPictures") {
     description =
         "Uploads the student detail pictures of one kind from a local folder (-PdetailPictureKind, -PdetailPictureSource)."
@@ -645,6 +649,7 @@ tasks.register<JavaExec>("uploadDetailPictures") {
     mainClass = "mollu.archive.assets.DetailPictureUploadKt"
     classpath = sourceSets.main.get().runtimeClasspath
     workingDir = repoRoot.asFile
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
     providers.gradleProperty("detailPictureKind").orNull?.let { args("--kind=$it") }
     providers.gradleProperty("detailPictureSource").orNull?.let { args("--source=$it") }
     providers.gradleProperty("detailPictureStore").orNull?.let { args("--store=$it") }
