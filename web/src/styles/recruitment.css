@@ -1077,6 +1077,13 @@
   .rr-hint-game {
     display: none;
   }
+
+  /* The old-rule 청휘석, 티켓 and 무료: thirds would cut five digits and 회, so each field keeps
+     7rem and the row wraps into columns (one column at 320, two and one at 390). */
+  .rr-fields.is-three {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  }
 }
 
 .rr-number .ig-field {

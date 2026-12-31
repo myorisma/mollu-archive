@@ -1128,7 +1128,12 @@ function PullsPart({
   );
 }
 
-const NO_MARKS: NewMarks = { pulled: new Map(), local: new Map(), exchanges: new Map() };
+const NO_MARKS: NewMarks = {
+  pulled: new Map(),
+  local: new Map(),
+  exchanges: new Map(),
+  pressed: new Map(),
+};
 
 /** The edit 천장 교환 made, from its copies before and after: one add, removal or New press. */
 function exchangeAction(before: readonly ExchangeCopy[], after: readonly ExchangeCopy[]) {
@@ -1308,7 +1313,7 @@ function RecordFields({
         <PullsPart form={form} total={total} setPulls={setPulls} line={line} errorOf={errorOf} />
       ) : (
         <Part title="모집 횟수" meta="이 배너에서 한 모든 모집">
-          <div className="rr-fields">
+          <div className="rr-fields is-three">
             <NumberField
               field="gemPulls"
               label="청휘석"

@@ -13,6 +13,8 @@ export type NewMarks = {
   /** By period: a pulled copy's New that an exchange removal there gave it, dropped with the edits. */
   local: ReadonlyMap<number, ReadonlyMap<number, boolean>>;
   exchanges: ReadonlyMap<number, ReadonlyMap<number, boolean>>;
+  /** By period: the students whose New was pressed there, the exchange marks a change of period keeps. */
+  pressed: ReadonlyMap<number, ReadonlySet<number>>;
 };
 
 type Tiles = readonly { id: number; isNew: boolean }[];
@@ -46,7 +48,7 @@ export function seedNew(
   for (const each of pulled)
     marks.set(each.studentId, (marks.get(each.studentId) ?? false) || each.isNew);
   const periods = new Map([...exchanges].map(([periodId, tiles]) => [periodId, byStudent(tiles)]));
-  return { pulled: marks, local: new Map(), exchanges: periods };
+  return { pulled: marks, local: new Map(), exchanges: periods, pressed: new Map() };
 }
 
 /** A period's tiles by student: New when any copy has it (the list puts it on the first). */
@@ -76,6 +78,7 @@ export function markNew(marks: NewMarks, view: NewView, action: NewAction): NewM
   const pulled = new Map(marks.pulled);
   const local = new Map(marks.local.get(view.periodId) ?? []);
   const period = new Map(marks.exchanges.get(view.periodId) ?? []);
+  let pressed = marks.pressed;
   const held = view.held.includes(studentId);
   const exchanged = view.exchanged.includes(studentId);
   const now = newOf(marks, view, studentId);
@@ -109,19 +112,25 @@ export function markNew(marks: NewMarks, view: NewView, action: NewAction): NewM
         local.delete(studentId);
       }
       period.set(studentId, action.isNew && !(held && view.named));
+      pressed = new Map(pressed).set(
+        view.periodId,
+        new Set(pressed.get(view.periodId)).add(studentId),
+      );
       break;
   }
   return {
     pulled,
     local: new Map(marks.local).set(view.periodId, local),
     exchanges: new Map(marks.exchanges).set(view.periodId, period),
+    pressed,
   };
 }
 
 /**
  * The banner moved into another period: the exchange edits of [periodIds] (the one left and the
  * one entered) are dropped (94.1 "Changing the banner"), so their exchanges have the New of
- * [stored] again, except a student still pulled, whose New the pulled copies hold (review r6 fix 1).
+ * [stored] again, except a student still pulled whose New was pressed there (review r6 fix 1): an
+ * exchange edit's own mark (addExchange's off) goes with the edit (review r7 minor).
  */
 export function changePeriod(
   marks: NewMarks,
@@ -135,7 +144,8 @@ export function changePeriod(
     local.delete(periodId);
     const period = byStudent(stored.get(periodId) ?? []);
     for (const [studentId, isNew] of marks.exchanges.get(periodId) ?? [])
-      if (held.includes(studentId)) period.set(studentId, isNew);
+      if (held.includes(studentId) && marks.pressed.get(periodId)?.has(studentId))
+        period.set(studentId, isNew);
     exchanges.set(periodId, period);
   }
   return { ...marks, local, exchanges };
