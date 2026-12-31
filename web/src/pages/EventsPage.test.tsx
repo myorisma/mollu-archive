@@ -292,7 +292,7 @@ describe('the event page (90.2, 90.3)', () => {
     expect(picture().getAttribute('src')).toBe(RUNNING.bannerUrl);
   });
 
-  it('links no main story chapter while 메인 스토리 is 준비 중, and each one once it opens (90.2)', async () => {
+  it('links each main story chapter now 메인 스토리 is open, and none while it is 준비 중 (90.2)', async () => {
     openAt('/stories/events/801');
     const chapters = [{ part: 1, volume: 'Ex. 시험 편', chapter: 3 }];
     stubFetch({
@@ -301,19 +301,19 @@ describe('the event page (90.2, 90.3)', () => {
     });
     render(<App />);
     await screen.findByRole('heading', { level: 1, name: '가짜 축제' });
-    expect(screen.queryByRole('link', { name: /^메인 스토리 ·/ })).toBeNull();
-    cleanup();
-
-    render(
-      <MemoryRouter>
-        <EventMainStoryLinks chapters={chapters} linked />
-      </MemoryRouter>,
-    );
     const link = screen.getByRole('link', { name: '메인 스토리 · Ex. 시험 편 3장' });
     expect(link.getAttribute('href')).toBe(
       `/stories/main#${encodeURIComponent('p1-Ex.-시험-편-c3')}`,
     );
     expect(link.getAttribute('title')).toBe('메인 스토리 · Ex. 시험 편 3장');
+    cleanup();
+
+    render(
+      <MemoryRouter>
+        <EventMainStoryLinks chapters={chapters} linked={false} />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('link', { name: /^메인 스토리 ·/ })).toBeNull();
   });
 
   it('shows the head, then each currency with a bonus list and no source line', async () => {

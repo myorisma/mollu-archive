@@ -15,9 +15,8 @@ export type StoryChapter = MainStoryChapter;
 export type DateLine = { text: string; unofficial?: true };
 
 /**
- * Whether the page is open to everyone: its menu item is no longer 준비 중. Until the past chapters
- * are entered it is held (plan 2026-12-28 6.1), and the home and event pages link to it only once
- * it opens.
+ * Whether the page is open to everyone: its menu item is not 준비 중. It was held until the past
+ * chapters were entered (plan 2026-12-28 6.1); the home and event pages link to it only while open.
  */
 export function mainStoryOpen(groups: readonly SiteNavGroup[] = SITE_NAV): boolean {
   const item = groups.flatMap((group) => group.items).find((each) => each.href === MAIN_STORY_PATH);

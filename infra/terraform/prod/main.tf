@@ -11,6 +11,11 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 6.0"
     }
+    # Packs the asset CDN cut-off function (cdn-cutoff.tf).
+    archive = {
+      source  = "hashicorp/archive"
+      version = "= 2.8.1"
+    }
   }
   # Settings come from backend.hcl (made by infra/terraform/bootstrap).
   backend "s3" {}
