@@ -294,6 +294,8 @@ describe('the read screen’s button row', () => {
     dialog.removeAttribute('open');
     fireEvent(dialog, new Event('close'));
     expect([dialog.isConnected, dialog.hasAttribute('open')]).toEqual([true, true]);
+    // A press leaves the focus on the busy yes, also where a click focuses nothing (WebKit, here).
+    expect(document.activeElement).toBe(yes);
 
     await act(async () => {
       held.release(Response.json({ publicId: 'NEW1', revision: 0 }, { status: 201 }));

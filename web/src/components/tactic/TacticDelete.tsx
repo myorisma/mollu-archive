@@ -115,20 +115,20 @@ export function TacticDelete({ publicId, title }: { publicId: string; title: str
           <p className="dialog-actions">
             <button
               type="button"
+              className={`${no.className} dialog-cancel`}
+              style={no.style}
+              onClick={close}
+            >
+              취소
+            </button>
+            <button
+              type="button"
               className={yes.className}
               style={yes.style}
               aria-disabled={busy || undefined}
               onClick={onConfirm}
             >
               {busy ? '삭제하는 중' : '삭제'}
-            </button>
-            <button
-              type="button"
-              className={`${no.className} dialog-cancel`}
-              style={no.style}
-              onClick={close}
-            >
-              취소
             </button>
           </p>
         </Dialog>

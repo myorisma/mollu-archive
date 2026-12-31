@@ -106,10 +106,8 @@ export function LeaveGuard({
     else blocker.reset?.();
   };
   const kept = keptAt !== null;
-  // Keys, so that the button with the focus stays the same element when the two change places.
   const stay = (
     <button
-      key="stay"
       type="button"
       className={`${subLook.className} dialog-cancel`}
       style={subLook.style}
@@ -120,7 +118,6 @@ export function LeaveGuard({
   );
   const leave = (
     <button
-      key="leave"
       type="button"
       className={(kept ? finalLook : dangerLook).className}
       style={(kept ? finalLook : dangerLook).style}
@@ -144,7 +141,10 @@ export function LeaveGuard({
           택틱 페이지에는 저장해야 보입니다.
         </p>
       </div>
-      <p className="dialog-actions">{kept ? [stay, leave] : [leave, stay]}</p>
+      <p className="dialog-actions">
+        {stay}
+        {leave}
+      </p>
     </Dialog>
   );
 }

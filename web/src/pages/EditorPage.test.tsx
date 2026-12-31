@@ -1119,6 +1119,10 @@ describe('EditorPage', () => {
     fireEvent.click(saveButton());
     const reload = await screen.findByRole('button', { name: '다시 불러오기' });
     await waitFor(() => expect(document.activeElement).toBe(reload));
+    // The partner first, the yes on the right (direction.md 5.2a).
+    expect(
+      [...(reload.parentElement?.querySelectorAll('button') ?? [])].map((each) => each.textContent),
+    ).toEqual(['내 편집 내용 남기기', '다시 불러오기']);
 
     fireEvent.click(screen.getByRole('button', { name: '내 편집 내용 남기기' }));
     expect(screen.queryByRole('button', { name: '다시 불러오기' })).toBeNull();
@@ -1745,9 +1749,9 @@ describe('EditorPage with the automatic draft', () => {
     const router = await openEditor();
     expect(titleBox().value).toBe('시험 택틱');
     expect(noticeText()).toMatch(OFFER);
-    expect(noticeButtons()).toEqual(['이어서 편집', '버리기']);
+    expect(noticeButtons()).toEqual(['버리기', '이어서 편집']);
     // direction.md 29.1, 5.2 "Four colours by role": the blue step and the red danger, both compact.
-    const [go, drop] = notice()?.querySelectorAll('.draft-actions button') ?? [];
+    const [drop, go] = notice()?.querySelectorAll('.draft-actions button') ?? [];
     expect([...go.classList]).toEqual(expect.arrayContaining(['ig-ok', 'is-compact']));
     expect([...drop.classList]).toEqual(expect.arrayContaining(['ig-danger', 'is-compact']));
     expect(notice()?.tagName).toBe('SECTION');
@@ -2019,7 +2023,7 @@ describe('EditorPage with the automatic draft', () => {
 
     await press('다시 불러오기');
     await flush();
-    expect(noticeButtons()).toEqual(['이어서 편집', '버리기']);
+    expect(noticeButtons()).toEqual(['버리기', '이어서 편집']);
   });
 
   it('says an unreadable draft, locks, keeps it, and lets 버리기 unlock', async () => {
@@ -2289,10 +2293,10 @@ describe('EditorPage with the automatic draft', () => {
     expect(within(dialog).getByText(/임시저장하지 못한 편집 내용은 사라집니다/)).toBeTruthy();
     const buttons = within(dialog).getAllByRole('button');
     expect(buttons.map((each) => [each.textContent, each.className])).toEqual([
-      ['나가기', 'ig-danger is-small'],
       ['계속 편집', 'ig-sub is-small dialog-cancel'],
+      ['나가기', 'ig-danger is-small'],
     ]);
-    expect(document.activeElement).toBe(buttons[1]);
+    expect(document.activeElement).toBe(buttons[0]);
   });
 });
 

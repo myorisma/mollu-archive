@@ -247,11 +247,11 @@ export function TwoTargetPicker({
         {missed && chosen.length === 0 ? '먼저 1명을 고르세요.' : ''}
       </p>
       <p className="dialog-actions">
-        <button type="button" {...oneLook} onClick={pickOne}>
-          1명으로 정하기
-        </button>
         <button type="button" {...closeLook} onClick={onClose}>
           닫기
+        </button>
+        <button type="button" {...oneLook} onClick={pickOne}>
+          1명으로 정하기
         </button>
       </p>
     </Dialog>

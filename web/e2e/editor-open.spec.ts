@@ -110,7 +110,7 @@ test('the offer shows the saved tactic, locked, and sends nothing until a choice
 
   await expect(titleBox(page)).toHaveValue(SAVED);
   await expect(notice(page).locator('.draft-text')).toHaveText(OFFER);
-  expect(await rowOf(page)).toEqual(['이어서 편집', '버리기']);
+  expect(await rowOf(page)).toEqual(['버리기', '이어서 편집']);
   await expect(notice(page)).toBeFocused();
   await expect(page.locator('.editor-state .dirty')).toHaveCount(0);
   await expect(saveButton(page)).toHaveAttribute('aria-disabled', 'true');
@@ -331,9 +331,9 @@ test('the keyboard goes from the notice to its buttons, and Enter twice publishe
   const publicId = await openOnOffer(page, context);
   await expect(notice(page)).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(noticeButton(page, '이어서 편집')).toBeFocused();
-  await page.keyboard.press('Tab');
   await expect(noticeButton(page, '버리기')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(noticeButton(page, '이어서 편집')).toBeFocused();
   // On from the notice, the keyboard skips the locked content: never into an inert part.
   for (let step = 0; step < 4; step += 1) {
     await page.keyboard.press('Tab');

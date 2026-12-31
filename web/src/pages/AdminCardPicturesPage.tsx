@@ -196,15 +196,6 @@ function CardPicturesBody() {
           <p className="dialog-actions">
             <button
               type="button"
-              className={yes.className}
-              style={yes.style}
-              aria-disabled={removing || undefined}
-              onClick={() => void onRemove()}
-            >
-              {removing ? '지우는 중' : '지우기'}
-            </button>
-            <button
-              type="button"
               className={`${no.className} dialog-cancel`}
               style={no.style}
               onClick={() => {
@@ -212,6 +203,15 @@ function CardPicturesBody() {
               }}
             >
               취소
+            </button>
+            <button
+              type="button"
+              className={yes.className}
+              style={yes.style}
+              aria-disabled={removing || undefined}
+              onClick={() => void onRemove()}
+            >
+              {removing ? '지우는 중' : '지우기'}
             </button>
           </p>
         </Dialog>

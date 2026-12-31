@@ -392,3 +392,29 @@ for (const width of [390, 1440]) {
     expect(boxes[0].top).toBe(boxes[1].top);
   });
 }
+
+// A form's quiet first action starts its words on the labels' edge (its side padding is taken back).
+for (const width of [390, 1280]) {
+  test(`the 업데이트 소식 수정 취소 starts on the form's edge at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await signUp(page, E2E_ADMIN_SUBJECT, '시험운영');
+    await page.goto('/admin/schedule');
+    await page.getByRole('textbox', { name: '제목' }).fill('e2e 소식');
+    await page.getByRole('textbox', { name: '공지 날짜' }).fill('2026-01-01');
+    await page.getByRole('textbox', { name: '공지 주소' }).fill(SOURCE_URL);
+    await page.getByRole('button', { name: '추가' }).click();
+    await expect(shown(page, '추가했습니다.')).toBeVisible();
+    await page.getByRole('button', { name: '수정', exact: true }).click();
+    const cancel = page.getByRole('button', { name: '수정 취소' });
+    const form = page.locator('form').filter({ has: cancel });
+    const words = await cancel.evaluate((button) => {
+      const range = document.createRange();
+      range.selectNodeContents(button);
+      return range.getBoundingClientRect().left;
+    });
+    const label = await form
+      .getByText('제목', { exact: true })
+      .evaluate((node) => node.getBoundingClientRect().left);
+    expect(Math.abs(words - label)).toBeLessThanOrEqual(1);
+  });
+}
