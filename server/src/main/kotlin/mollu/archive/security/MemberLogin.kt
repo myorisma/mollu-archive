@@ -18,8 +18,8 @@ import org.springframework.stereotype.Component
  * time and nothing else (spec 11.3): Spring Security's own types, a `String` and a `Long`, so a
  * new release still reads old sessions.
  *
- * The caller has changed the session id already (the framework's login does; sign-up calls
- * `changeSessionId()`). The login is saved through the same [SecurityContextRepository] bean the
+ * The caller has given the login a new session already (the framework's login does; sign-up calls
+ * [renewSession]). The login is saved through the same [SecurityContextRepository] bean the
  * filter chain uses: since Spring Security 6 a login made in code is not saved by itself.
  */
 @Component
@@ -70,6 +70,24 @@ class MemberLogin(
     companion object {
         /** Session attribute: when the member logged in, epoch milliseconds (`Long`). */
         const val LOGIN_AT = "mollu.auth.loginAt"
+
+        /**
+         * A login's new session in place of [request]'s: its attributes and idle limit move over,
+         * and the old session is deleted at once. Not `changeSessionId()`: Spring Session keeps the
+         * row and renames it when the request ends, and another request of the same browser that
+         * loaded the row before (the screen sends several) renames it back when it ends, so the new
+         * cookie finds nothing. A deleted row stays deleted. The framework's login does the same
+         * (`migrateSession()`, SecurityConfig). Nothing happens when there is no session.
+         */
+        fun renewSession(request: HttpServletRequest) {
+            val old = request.getSession(false) ?: return
+            val attributes = old.attributeNames.toList().associateWith(old::getAttribute)
+            val idleLimit = old.maxInactiveInterval
+            old.invalidate()
+            val session = request.getSession(true)
+            attributes.forEach(session::setAttribute)
+            session.maxInactiveInterval = idleLimit
+        }
 
         /** `ROLE_MEMBER`, and for an admin `ROLE_ADMIN` as well. */
         fun authorities(role: Role): List<GrantedAuthority> =

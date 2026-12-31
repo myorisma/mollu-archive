@@ -25,10 +25,13 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 import org.springframework.context.annotation.Primary
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY
+import org.springframework.session.Session
+import org.springframework.session.SessionRepository
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import org.springframework.transaction.PlatformTransactionManager
 import tools.jackson.databind.JsonNode
+import java.time.Instant
 import kotlin.test.assertEquals
 
 /** Every fake subject of the login tests starts with this, so the log check finds them all. */
@@ -180,6 +183,28 @@ abstract class GoogleLoginTest : AccountDbTest() {
             .filterNotNull()
             .toSet()
     }
+
+    /** The session ids the table holds. */
+    fun sessionIds(): Set<String?> =
+        dsl
+            .select(SPRING_SESSION.SESSION_ID)
+            .from(SPRING_SESSION)
+            .fetchSet(SPRING_SESSION.SESSION_ID)
+
+    /**
+     * The copy of session [id] that another request of the same browser loaded now, as every request
+     * through the filters does. [saveLate] then ends that request.
+     */
+    fun loadedByAnotherRequest(id: String): Session = sessions().findById(id) ?: error("no session $id")
+
+    /** The other request ends: Spring Session saves its copy, with the access time it set. */
+    fun saveLate(copy: Session) {
+        copy.lastAccessedTime = Instant.now()
+        sessions().save(copy)
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun sessions(): SessionRepository<Session> = sessionRepository as SessionRepository<Session>
 
     /** How many sessions hold a login of any kind. A provider's own login must never be one. */
     fun storedLogins(): Int =

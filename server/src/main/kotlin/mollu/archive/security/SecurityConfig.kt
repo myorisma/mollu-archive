@@ -194,6 +194,10 @@ class SecurityConfig {
             // By default a 401 first stores the request in a new session, for every visitor.
             requestCache { requestCache = NullRequestCache() }
             securityContext { securityContextRepository = logins }
+            // A provider's login gets a new session, with the old one's attributes, and the old one
+            // is deleted at once. The default changes the id instead, which a late save of the
+            // same session by another request undoes (MemberLogin.renewSession).
+            sessionManagement { sessionFixation { migrateSession() } }
             // POST only, with the CSRF token. It deletes the session and the token cookie.
             logout { logoutSuccessHandler = HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT) }
             if (registrations.isNotEmpty()) {

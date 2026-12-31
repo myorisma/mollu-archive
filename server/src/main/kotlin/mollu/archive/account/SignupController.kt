@@ -202,7 +202,7 @@ class SignupController(
 
         // What the framework does after a login, in the same order (plan step 5, section 5).
         pendings.clear(request)
-        request.changeSessionId()
+        MemberLogin.renewSession(request)
         memberLogin.logIn(request, response, member.id!!, member.role)
         // A new token for the new login. The screen's next GET gets one.
         csrfTokens.saveToken(null, request, response)
