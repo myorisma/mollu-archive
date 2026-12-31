@@ -810,7 +810,12 @@ class RecruitmentService(
         val shown = students.filter { it in pickupIds }
         val result = RecruitmentPity.exchanges(pulls, shown.size)
         // The rim's kind (design standard 78.1): the period's lowest-ID banner with this pickup.
-        val typeOf = { id: Int -> periodBanners.sortedBy { it.facts.id }.first { id in it.facts.pickupIds }.facts.type }
+        val typeOf = { id: Int ->
+            periodBanners
+                .sortedBy { it.facts.id }
+                .first { id in it.facts.pickupIds }
+                .facts.type
+        }
         return RecruitmentPeriodExchanges(
             points = pulls,
             students =

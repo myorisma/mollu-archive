@@ -2059,7 +2059,10 @@
   flex: none;
 }
 
-.rr-foot-line .segment {
+/* Under 40rem a toggle group fills its row with 4px sides (plate-controls.css); this one keeps
+   its words' width with the 14px, so the leaned fill never crosses a word. */
+.rr-foot-line > .segments.toggle-segments.is-plate > .segment {
+  padding-inline: 14px;
   white-space: nowrap;
 }
 
