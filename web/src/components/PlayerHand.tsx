@@ -8,7 +8,7 @@ import { usePicture } from './StudentFace';
  * pointing hand stands in, a mask in --tag. Decoration: the hidden "플레이어 조작," before it says it.
  */
 export function PlayerHand() {
-  const url = usePicture(useIcons()?.block?.manualControl);
+  const url = usePicture(useIcons()?.block?.manualControl, 'background');
   if (!url) return <span className="player-hand" aria-hidden="true" />;
   return (
     <span

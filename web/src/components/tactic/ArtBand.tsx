@@ -35,7 +35,7 @@ export type BandBoss = {
  * words say the boss and the terrain.
  */
 export function BandArt({ boss, terrain }: { boss: BandBoss; terrain: Terrain }) {
-  const background = usePicture(boss.lobbyBgUrl);
+  const background = usePicture(boss.lobbyBgUrl, 'background');
   const portrait = useFace(boss.portraitUrl);
   const face = boss.portraitFace;
   // The face point places the picture in the art box; the scale sets its height (direction.md 5.8).

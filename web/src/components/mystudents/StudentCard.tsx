@@ -56,7 +56,10 @@ function StarBand({ spec }: { spec: MyStudent['spec'] }) {
   const star = readSpec(spec, 'star');
   const kind = weapon !== undefined ? 'weapon' : 'star';
   const count = weapon ?? star;
-  const sprite = usePicture(kind === 'weapon' ? icons?.spec.weaponStar : icons?.spec.star);
+  const sprite = usePicture(
+    kind === 'weapon' ? icons?.spec.weaponStar : icons?.spec.star,
+    'background',
+  );
   if (count === undefined) return null;
   const style = sprite
     ? ({ '--mys-star': `url(${JSON.stringify(sprite)})` } as CSSProperties)

@@ -247,7 +247,7 @@ export function UndoIcon({ redo = false, drawn = false }: { redo?: boolean; draw
  * forced colors (the popup's mark).
  */
 export function LikeHeart({ drawnToo = false }: { drawnToo?: boolean }) {
-  const url = usePicture(useIcons()?.common?.heart);
+  const url = usePicture(useIcons()?.common?.heart, 'background');
   if (!url) return <HeartIcon on />;
   const picture = (
     <span

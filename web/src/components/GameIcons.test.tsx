@@ -93,6 +93,21 @@ describe('the check before the mask', () => {
     const image = loaded.find((each) => each.src === '/images/ui/class/striker.png');
     expect(image?.crossOrigin).toBe('anonymous');
   });
+
+  // The asset host answers per Origin (Vary: Origin): a picture asked for in both modes is two
+  // cache entries the browser checks again (304) on every visit. A background never sends one.
+  it('asks without CORS for a background, as the background does', () => {
+    const heart = '/images/ui/sprite/heart.png';
+    render(
+      <IconsGiven icons={{ ...ICONS, common: { undo: null, heart } }}>
+        <LikeHeart />
+      </IconsGiven>,
+    );
+
+    const image = loaded.find((each) => each.src === heart);
+    expect(image).toBeDefined();
+    expect(image?.crossOrigin).toBeNull();
+  });
 });
 
 describe('TerrainName', () => {
