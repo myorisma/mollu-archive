@@ -106,28 +106,18 @@ function openPage(path = '/stories/main') {
 
 const rows = () => [...document.querySelectorAll<HTMLElement>('.ms-row')];
 
-describe('메인 스토리 /stories/main while held (plan 2026-12-28 6.1)', () => {
-  it.each(['guest', 'member'] as const)('is the 준비 중 page for a %s', async (viewer) => {
-    const fetchMock = stubFetch(viewer, () => Response.json(STORY));
-    openPage();
-    const main = screen.getByRole('main');
-    // 준비 중 shows while the account loads too: wait until the account is applied.
-    await screen.findByRole('button', { name: viewer === 'guest' ? '로그인' : '로그아웃' });
-    await act(() => settle());
-    expect(within(main).getByText('이 화면은 준비 중입니다.')).toBeTruthy();
-    expect(within(main).getByRole('heading', { level: 1 }).textContent).toBe('메인 스토리');
-    expect(fetchMock.mock.calls.map(([url]) => String(url))).not.toContain('/api/v1/stories/main');
-  });
-
-  it('shows the built page to the admin, the menu still saying 준비 중', async () => {
-    stubFetch('admin', () => Response.json(STORY));
-    openPage();
-    await screen.findByRole('heading', { level: 2, name: '1부' });
-    expect(screen.queryByText('이 화면은 준비 중입니다.')).toBeNull();
-    // The menu item has no beta tag yet.
-    expect(screen.getAllByRole('link', { name: '메인 스토리' }).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('link', { name: '메인 스토리, beta' })).toBeNull();
-  });
+describe('메인 스토리 /stories/main open in beta (plan 2026-12-28 6.1)', () => {
+  it.each(['guest', 'member', 'admin'] as const)(
+    'shows the page to a %s, the menu item with its beta tag',
+    async (viewer) => {
+      stubFetch(viewer, () => Response.json(STORY));
+      openPage();
+      await screen.findByRole('heading', { level: 2, name: '1부' });
+      expect(screen.queryByText('이 화면은 준비 중입니다.')).toBeNull();
+      // "{이름}, beta" (direction.md 86.3).
+      expect(screen.getAllByRole('link', { name: '메인 스토리, beta' }).length).toBeGreaterThan(0);
+    },
+  );
 });
 
 describe('메인 스토리 (direction.md 91, 91.1)', () => {

@@ -4,6 +4,7 @@ import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
 import mollu.archive.basedata.Terrain
+import mollu.archive.jooq.tables.references.STUDENT_EX_TAGS
 import mollu.archive.tactic.TacticSamples.card
 import mollu.archive.tactic.TacticSamples.content
 import mollu.archive.tactic.TacticSamples.document
@@ -110,6 +111,26 @@ class TacticReferencesDbTest : TacticDbTest() {
                 ),
             ),
         )
+
+        // A second target needs a tag of target_count 2, read from the table.
+        val two =
+            ex(
+                "b1",
+                STRIKER_10001,
+                exTagId = EX_TAG_10001,
+                target = Target.Student(STRIKER_10001),
+                secondTarget = Target.Student(TacticTestData.SAME_NAME_TANKER),
+            )
+        assertEquals(
+            listOf(TacticError(TacticReason.SECOND_TARGET_NOT_ALLOWED, "$blocks/0/secondTarget")),
+            errors(withBlocks(two)),
+        )
+        dsl
+            .update(STUDENT_EX_TAGS)
+            .set(STUDENT_EX_TAGS.TARGET_COUNT, 2.toShort())
+            .where(STUDENT_EX_TAGS.ID.eq(EX_TAG_10001))
+            .execute()
+        assertEquals(emptyList(), errors(withBlocks(two)))
     }
 
     @Test

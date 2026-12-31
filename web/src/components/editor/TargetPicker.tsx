@@ -1,6 +1,7 @@
 import { type FormEvent, type RefObject, useId, useRef, useState } from 'react';
 import type { Target } from '../../api';
-import { memberCandidates, targetCandidates } from '../../tactic/editor/targets';
+import { sameStudentOf } from '../../tactic/editor/rules';
+import { memberCandidates, strikerCandidates, targetCandidates } from '../../tactic/editor/targets';
 import { TACTIC_LIMITS, textLength } from '../../tactic/limits';
 import { Dialog } from '../Dialog';
 import { useGameButton } from '../GameButton';
@@ -141,6 +142,114 @@ export function TargetPicker({
         </form>
       )}
       <p className="dialog-actions">
+        <button type="button" {...closeLook} onClick={onClose}>
+          닫기
+        </button>
+      </p>
+    </Dialog>
+  );
+}
+
+/** The most students a tag of `targetCount` 2 takes (spec 6.3 "Second target of an EX block"). */
+const MOST = 2;
+
+/**
+ * The target picker of an EX whose tag takes two students (direction.md 56.3): the party's
+ * strikers only, the assist too, with no 보스, gimmick or written-in one. A chip press toggles it;
+ * the second press applies both and closes, and 「1명으로 정하기」 applies one (on at 0/2 too, 51.4:
+ * a press then says why and the picker stays). Opened with [first] (the second "+"), that one is
+ * already pressed, and stays offered when it has left the party. Two forms of one student are one
+ * student (spec 6.3): while one is pressed, the other's chip is off and says why. [onPick] gets the
+ * students in the order they were pressed; 「1명으로 정하기」 on the one already set only closes.
+ */
+export function TwoTargetPicker({
+  party,
+  first,
+  onPick,
+  onClose,
+  returnFocus,
+}: {
+  party: number;
+  first: Target | null;
+  onPick: (targets: Target[]) => void;
+  onClose: () => void;
+  returnFocus: RefObject<HTMLElement | null>;
+}) {
+  const { content, names, students } = useEditor();
+  const set = first?.kind === 'student' ? first.studentId : null;
+  const strikers = strikerCandidates(content.document, party).flatMap((target) =>
+    target.kind === 'student' ? [target.studentId] : [],
+  );
+  const offered = set === null || strikers.includes(set) ? strikers : [set, ...strikers];
+  const same = sameStudentOf(students);
+  const [chosen, setChosen] = useState<number[]>(set === null ? [] : [set]);
+  const [missed, setMissed] = useState(false);
+  const nameId = useId();
+  const oneLook = useGameButton('sub', { small: true });
+  const closeLook = useGameButton('sub', { small: true });
+  const pick = (ids: number[]) =>
+    onPick(ids.map((studentId): Target => ({ kind: 'student', studentId })));
+
+  function toggle(studentId: number) {
+    const next = chosen.includes(studentId)
+      ? chosen.filter((id) => id !== studentId)
+      : [...chosen, studentId];
+    setMissed(false);
+    if (next.length === MOST) pick(next);
+    else setChosen(next);
+  }
+
+  function pickOne() {
+    if (chosen.length === 0) {
+      setMissed(true);
+      return;
+    }
+    if (chosen[0] === set) onClose();
+    else pick(chosen);
+  }
+
+  /** Why a chip is off: the other form of a pressed student. */
+  const offWhy = (studentId: number) =>
+    chosen.some((id) => id !== studentId && same(id) === same(studentId))
+      ? '같은 학생의 다른 폼이 대상에 있습니다.'
+      : undefined;
+
+  return (
+    <Dialog
+      title={
+        <>
+          <span id={nameId}>대상 선택</span>{' '}
+          <span className="picker-count">{`${chosen.length}/${MOST}`}</span>
+        </>
+      }
+      nameId={nameId}
+      onClose={onClose}
+      className="picker"
+      returnFocus={returnFocus}
+    >
+      <p className="hint">
+        이 파티의 스트라이커 중 2명까지 고릅니다. 두 번째를 고르면 바로 정해집니다.
+      </p>
+      {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it */}
+      <ul className="picker-list" role="list" aria-label="대상 후보">
+        {offered.map((studentId) => (
+          <li key={studentId}>
+            <PickChip
+              student={names.student(studentId)}
+              pressed={chosen.includes(studentId)}
+              off={offWhy(studentId)}
+              onPick={() => toggle(studentId)}
+            />
+          </li>
+        ))}
+      </ul>
+      <p className="hint error" aria-live="polite">
+        {missed && chosen.length === 0 ? '먼저 1명을 고르세요.' : ''}
+      </p>
+      <p className="dialog-actions">
+        <button type="button" {...oneLook} onClick={pickOne}>
+          1명으로 정하기
+        </button>
         <button type="button" {...closeLook} onClick={onClose}>
           닫기
         </button>

@@ -91,10 +91,26 @@ export const GIMMICKS: TacticGimmick[] = [
  * start without one, 703 and 704 a mode's ON and OFF.
  */
 export const EX_TAGS: StudentExTag[] = [
-  { id: 701, name: '1충전', mark: 'charge', number: 1, modeState: null, order: 1 },
-  { id: 702, name: '시동', mark: 'start', number: null, modeState: null, order: 1 },
-  { id: 703, name: '연사모드 진입', mark: 'mode', number: null, modeState: 'on', order: 1 },
-  { id: 704, name: '연사모드 해제', mark: 'mode', number: null, modeState: 'off', order: 2 },
+  { id: 701, name: '1충전', mark: 'charge', number: 1, modeState: null, order: 1, targetCount: 1 },
+  { id: 702, name: '시동', mark: 'start', number: null, modeState: null, order: 1, targetCount: 1 },
+  {
+    id: 703,
+    name: '연사모드 진입',
+    mark: 'mode',
+    number: null,
+    modeState: 'on',
+    order: 1,
+    targetCount: 1,
+  },
+  {
+    id: 704,
+    name: '연사모드 해제',
+    mark: 'mode',
+    number: null,
+    modeState: 'off',
+    order: 2,
+    targetCount: 1,
+  },
 ];
 
 export const NAMES = new TacticNames(STUDENTS, GIMMICKS, EX_TAGS);

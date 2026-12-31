@@ -208,3 +208,75 @@ test('keeps every tab inside its face at 390px', async ({ context, page }) => {
     expect(tab.bottom - tab.top, `${where} is 16px high`).toBeCloseTo(16, 1);
   }
 });
+
+// Spec 6.3 "Second target of an EX block": a keyboard "−" on the second target, with the block not
+// chosen and no pointer on it, leaves the focus in the block, on the first target's "−".
+test('takes the second target out by keyboard and keeps the focus on the first "−"', async ({
+  context,
+  page,
+}) => {
+  const aim = await withDatabase(async (db) => {
+    const made = await db.query<{ id: string }>(
+      `insert into ${table('student_ex_tags')}
+         (student_id, name, mark, display_order, enabled, target_count, created_at, updated_at)
+       values ($1, '지정', 'designate', 5, true, 2, now(), now())
+       returning id`,
+      [TAGGED.id],
+    );
+    return Number(made.rows[0].id);
+  });
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, {
+    document: taggedDocument([
+      {
+        kind: 'card',
+        id: 's1',
+        timing: { type: 'auto' },
+        blocks: [
+          {
+            type: 'ex',
+            id: 't1',
+            studentId: TAGGED.id,
+            exTagId: aim,
+            target: { kind: 'student', studentId: 10001 },
+            secondTarget: { kind: 'student', studentId: 10004 },
+          },
+        ],
+      },
+    ]),
+  });
+  await openEditor(page, publicId);
+  await page.locator('#card-s1 .card-toggle').click();
+  await page.mouse.move(0, 0);
+
+  const minus = page.locator('#card-s1 .target-remove');
+  await page.locator('[data-focus="block-t1"]').focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(minus.nth(1)).toBeFocused();
+  const first = (await minus.nth(0).getAttribute('aria-label')) ?? '';
+  await page.keyboard.press('Enter');
+
+  await expect(minus).toHaveCount(1);
+  await expect(page.getByRole('button', { name: first, exact: true })).toBeFocused();
+
+  // The second "+" (direction.md 56.3): open while the focus is in the block, the plate grown
+  // 36px to hold it at its end; at rest unseen, the plate the one-target plate.
+  const plus = page.locator('#card-s1 .target-add.is-second');
+  const plate = page.locator('#card-s1 .block-list > li.block');
+  const opacity = () => plus.evaluate((element) => getComputedStyle(element).opacity);
+  const box = async (target: typeof plus) => {
+    const found = await target.boundingBox();
+    if (found === null) throw new Error('not drawn');
+    return found;
+  };
+  await expect.poll(opacity).toBe('1');
+  const open = await box(plate);
+  const slot = await box(plus);
+  expect(open.x + open.width - (slot.x + slot.width)).toBeCloseTo(6, 0);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await expect.poll(opacity).toBe('0');
+  const rest = await box(plate);
+  expect(rest.x).toBeCloseTo(open.x, 0);
+  expect(open.width - rest.width).toBeCloseTo(36, 0);
+});

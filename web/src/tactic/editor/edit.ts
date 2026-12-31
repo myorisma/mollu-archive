@@ -667,38 +667,9 @@ export function moveBlock(
 }
 
 /**
- * Where "앞으로" ([by] -1) or "뒤로" (1) takes the block at [from] (direction.md 5.8 "카드를 넘는
- * 앞으로·뒤로"): one place along its card, or past its card's end into the card before (at that
- * card's end) or after (at its start). Dividers hold no block and are passed. [full] says that card
- * takes no more. Null at the party's first and last block.
- */
-export function blockNeighbour(
-  steps: readonly Step[],
-  from: BlockPlace,
-  by: -1 | 1,
-): { to: BlockPlace; crossed: boolean; full: boolean } | null {
-  const at = steps.findIndex((step) => step.id === from.stepId);
-  const card = steps[at];
-  if (card?.kind !== 'card' || card.blocks[from.index] === undefined) return null;
-  const index = from.index + by;
-  if (index >= 0 && index < card.blocks.length) {
-    return { to: { stepId: card.id, index }, crossed: false, full: false };
-  }
-  for (let next = at + by; next >= 0 && next < steps.length; next += by) {
-    const step = steps[next];
-    if (step.kind !== 'card') continue;
-    return {
-      to: { stepId: step.id, index: by < 0 ? step.blocks.length : 0 },
-      crossed: true,
-      full: step.blocks.length >= TACTIC_LIMITS.BLOCKS_PER_CARD,
-    };
-  }
-  return null;
-}
-
-/**
  * The student of an EX, basic skill or copy block. An EX's step tag is the student's own (spec 6.5
- * 2), so it goes when the student changes and stays when the student is the same.
+ * 2), so it goes when the student changes and stays when the student is the same; a second target
+ * goes with the tag (spec 6.3).
  */
 export function setBlockStudent(
   content: TacticContent,
@@ -709,7 +680,7 @@ export function setBlockStudent(
 ): TacticContent {
   return updateBlock(content, index, stepId, blockId, (block) => {
     if (block.type === 'ex' && block.exTagId != null && block.studentId !== studentId) {
-      const { exTagId: _gone, ...rest } = block;
+      const { exTagId: _gone, secondTarget: _second, ...rest } = block;
       return { ...rest, studentId };
     }
     return block.type === 'ex' || block.type === 'basic' || block.type === 'copy'
@@ -718,7 +689,11 @@ export function setBlockStudent(
   });
 }
 
-/** Whom a skill block is used on, or a 퇴각 block's student (spec 6.3), or no one. */
+/**
+ * Whom a skill block is used on, or a 퇴각 block's student (spec 6.3), or no one. An EX's second
+ * target moves into the first place when the first is taken out, and goes when the first becomes
+ * one that is no student (spec 6.3 "Second target of an EX block").
+ */
 export function setTarget(
   content: TacticContent,
   index: number,
@@ -728,7 +703,29 @@ export function setTarget(
 ): TacticContent {
   return updateBlock(content, index, stepId, blockId, (block) => {
     if (block.type === 'custom') return block;
+    if (block.type === 'ex' && block.secondTarget != null) {
+      const rest = without(block, 'secondTarget');
+      if (target === null) return { ...rest, target: block.secondTarget };
+      return target.kind === 'student' ? { ...block, target } : { ...rest, target };
+    }
     return target === null ? without(block, 'target') : { ...block, target };
+  });
+}
+
+/**
+ * An EX's second target, beside a student target (spec 6.3), or none. Whether the tag takes two is
+ * the caller's: the editor offers the place only then.
+ */
+export function setSecondTarget(
+  content: TacticContent,
+  index: number,
+  stepId: string,
+  blockId: string,
+  target: Target | null,
+): TacticContent {
+  return updateBlock(content, index, stepId, blockId, (block) => {
+    if (block.type !== 'ex' || block.target?.kind !== 'student') return block;
+    return target === null ? without(block, 'secondTarget') : { ...block, secondTarget: target };
   });
 }
 

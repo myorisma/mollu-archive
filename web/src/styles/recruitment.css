@@ -691,11 +691,6 @@
   margin-left: -5px;
 }
 
-/* On the form's tile the 픽업 tag holds the top right: the lettering sits under it (design, 2026-12-28). */
-.rr-pick > .first-mark {
-  top: 11px;
-}
-
 /* Without the picture: 「초회!」 as New's text fallback, in the same box, at the smallest step (12px fits 34px). */
 .first-mark-text {
   display: block;
@@ -1694,8 +1689,15 @@
   }
 }
 
+/* --portrait-width reaches Pick Up!, which the li holds (72.3, 2026-12-28). */
 .rr-pick {
+  --portrait-width: 4.5rem;
   position: relative;
+}
+
+/* Room for the tilted 「초회!」 before the next tile's New (103). */
+.rr-pick:has(> .first-mark) {
+  margin-inline-end: 10px;
 }
 
 .rr-picks-empty {
@@ -1823,7 +1825,8 @@
 }
 
 /* The last change under the tiles (94.1); empty, it takes no room. */
-.rr-picks-status {
+.rr-picks-status,
+.rr-picks-drag {
   margin: var(--space-2) 0 0;
 }
 
@@ -1858,31 +1861,11 @@
   }
 }
 
-/* This banner's pickup: a 2px outline in the scope colour and a small 픽업 tag on its top edge. */
+/* This banner's pickup: a 2px outline in the scope colour (Pick Up! marks each copy, 72.3). */
 .rr-spick-pickup {
   border-radius: 6px;
   outline: 2px solid var(--scope);
   outline-offset: 2px;
-}
-
-.rr-spick-tag {
-  position: absolute;
-  top: -9px;
-  left: 4px;
-  z-index: 3;
-  padding: 0 4px;
-  border-radius: 3px;
-  background: var(--scope);
-  color: var(--paper);
-  font-size: var(--size-2xs);
-  font-weight: 700;
-  line-height: 1.4;
-}
-
-/* On a chosen tile the New corner holds the top left, so the 픽업 tag sits at the right. */
-.rr-pick > .rr-spick-tag {
-  right: 4px;
-  left: auto;
 }
 
 /* 반천장 실패 counted from the tags (94.3): the tag and "{n}번", then the muted parts line. */

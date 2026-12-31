@@ -98,6 +98,21 @@ describe('the site frame', () => {
     expect(within(side).getByRole('link', { name: '몰루 아카이브' })).toBeTruthy();
   });
 
+  // User 2026-12-28: "택틱 편집 작성 창에서는 푸터 없애자 불편하네".
+  it('draws no footer on the editor screens, and the footer everywhere else', () => {
+    for (const [path, footers] of [
+      ['/tactics/new', 0],
+      ['/tactics/abc/edit', 0],
+      ['/tactics/abc', 1],
+      ['/tactics', 1],
+    ] as const) {
+      fakeServer({ 'GET /api/v1/me': notLoggedIn });
+      renderAt(path);
+      expect(screen.queryAllByRole('contentinfo'), path).toHaveLength(footers);
+      cleanup();
+    }
+  });
+
   it("gives a guest the regrouped menu and the foot's 로그인, no hint and no 나의 집무실", async () => {
     fakeServer({ 'GET /api/v1/me': notLoggedIn });
     const side = renderAt('/terms');
@@ -460,7 +475,7 @@ describe('the rail (direction.md 31.2)', () => {
     expect(document.activeElement).toBe(field);
 
     // In the flyout, an Esc a handler already took is not the flyout's either.
-    const item = within(side).getByRole('link', { name: '메인 스토리' });
+    const item = within(side).getByRole('link', { name: '메인 스토리, beta' });
     item.focus();
     item.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
     fireEvent.keyDown(item, { key: 'Escape' });

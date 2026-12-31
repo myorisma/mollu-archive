@@ -1145,16 +1145,17 @@ for (const [width, inDrawer] of [
   });
 }
 
-// The beta tag on a real item (direction.md 86.3): the menu rows built in beta, and 메인 스토리,
-// still 준비 중, without one. The narrow menu at 390 and the sidebar at 1440, light and dark. 쿠폰
-// is a top tile, not a row: the tile check above ("a beta tag on a tile …") covers its shape.
-const BETA_ROWS = ['시즌 정보', '보스 정보', '이벤트 스토리'];
+// The beta tag on a real item (direction.md 86.3): the menu rows built in beta, 메인 스토리 too
+// since it opened (plan 2026-12-28 6.1). The narrow menu at 390 and the sidebar at 1440, light and
+// dark. 쿠폰 is a top tile, not a row: the tile check above ("a beta tag on a tile …") covers its
+// shape.
+const BETA_ROWS = ['시즌 정보', '보스 정보', '메인 스토리', '이벤트 스토리'];
 for (const theme of ['light', 'dark'] as const) {
   for (const [width, inDrawer] of [
     [390, true],
     [1440, false],
   ] as const) {
-    test(`at ${width} in ${theme} each beta row carries the beta tag on its name's line, 메인 스토리 none`, async ({
+    test(`at ${width} in ${theme} each beta row carries the beta tag on its name's line`, async ({
       page,
     }) => {
       if (theme === 'dark') await applyDarkTheme(page);
@@ -1193,10 +1194,6 @@ for (const theme of ['light', 'dark'] as const) {
         });
         expect(place, name).toEqual({ lines: 1, whole: true, sameLine: true, after: true });
       }
-
-      const soon = scope.getByRole('link', { name: '메인 스토리', exact: true });
-      await expect(soon).toBeVisible();
-      await expect(soon.locator('.frame-beta')).toHaveCount(0);
     });
   }
 }

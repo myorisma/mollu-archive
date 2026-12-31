@@ -94,6 +94,7 @@ class RankingImportRunTest {
         raids: Map<String, String>,
         files: Set<String> = raids.keys,
         teamStudent: Int = 202,
+        clears: Int = 1,
     ) {
         Files.createDirectories(source.resolve("JP"))
         val entries =
@@ -108,7 +109,7 @@ class RankingImportRunTest {
             val parquet = source.resolve("JP/${date}_unfiltered_runs.parquet")
             Files.deleteIfExists(db)
             Files.deleteIfExists(parquet)
-            if (season in files) write(db, parquet, teamStudent)
+            if (season in files) write(db, parquet, teamStudent, clears)
         }
     }
 
@@ -116,6 +117,7 @@ class RankingImportRunTest {
         db: Path,
         parquet: Path,
         teamStudent: Int,
+        clears: Int,
     ) = DriverManager.getConnection("jdbc:duckdb:${sql(db)}").use { c ->
         c.createStatement().use {
             it.execute("create table complete_runs (crunid INTEGER, point INTEGER, rank INTEGER)")
@@ -124,15 +126,16 @@ class RankingImportRunTest {
                 "create table students (sid INTEGER, build ENUM('one', 'two', 'three', 'four', 'five', 'UE30', " +
                     "'UE40', 'UE50', 'UE60'), level UTINYINT, slot UTINYINT, assist BOOLEAN, runid UINTEGER, mulligan BOOLEAN)",
             )
-            it.execute("insert into complete_runs values (7, 99999, 1)")
-            it.execute("insert into runs values (1, 7)")
+            // Ranks 1 to [clears] with teams: run r of clear r, students 201 and [teamStudent].
+            it.execute("insert into complete_runs select r * 7, 100000 - r, r from range(1, ${clears + 1}) t(r)")
+            it.execute("insert into runs select r, r * 7 from range(1, ${clears + 1}) t(r)")
             it.execute(
-                "insert into students values (201, 'five', 90, 0, false, 1, false), " +
-                    "($teamStudent, 'four', 90, 1, false, 1, false)",
+                "insert into students select 201, 'five', 90, 0, false, r, false from range(1, ${clears + 1}) t(r) " +
+                    "union all select $teamStudent, 'four', 90, 1, false, r, false from range(1, ${clears + 1}) t(r)",
             )
             it.execute(
                 "copy (select (r * 7)::INTEGER crunid, (100000 - r)::INTEGER point, r::INTEGER rank " +
-                    "from range(1, 13) t(r)) " +
+                    "from range(1, ${maxOf(clears, 12) + 1}) t(r)) " +
                     "to '${sql(parquet)}' (format parquet)",
             )
         }
@@ -167,7 +170,8 @@ class RankingImportRunTest {
         options: RankingRunOptions = RankingRunOptions(),
         at: String = "2026-12-28T00:00:00Z",
         source: RankingSource = folder(),
-    ) = run.run(options, source, Clock.fixed(Instant.parse(at), ZoneOffset.UTC), { pauses += it }, temp)
+        available: () -> Long? = { null },
+    ) = run.run(options, source, Clock.fixed(Instant.parse(at), ZoneOffset.UTC), { pauses += it }, temp, available)
 
     private val temp get() = Files.createDirectories(dir.resolve("temp"))
 
@@ -826,6 +830,75 @@ class RankingImportRunTest {
                 it.endsWith("import-ranking-stats: 1 stored, 0 unchanged, 0 refused, 1 failed on our side")
             },
         )
+    }
+
+    private val mb = 1L shl 20
+
+    @Test
+    fun `memory under the floor before any raid is stored ends the run with ERROR, keeping nothing`(
+        output: CapturedOutput,
+    ) {
+        manifest(mapOf("S43" to "20221207", "S44" to "20221221"))
+        // Every night like this would leave the import standing still: that is no planned stop.
+        assertEquals(RankingImportRun.EXIT_FAILED, go(available = { 150 * mb }))
+        assertEquals(emptyList(), asked)
+        assertNull(attempt("2022-12-21"))
+        assertNull(attempt("2022-12-07"))
+        val stop = "stopped early before total_assault S44 2022-12-21, available memory 150 MB is under 200 MB"
+        assert(output.out.lines().any { " WARN " in it && it.endsWith("import-ranking-stats: $stop") })
+        assert(errors(output).single().endsWith("ended with exit 1; no raid stored, $stop"))
+    }
+
+    @Test
+    fun `memory under the floor after a raid is stored stops the run with a WARN line and no ERROR`(
+        output: CapturedOutput,
+    ) {
+        manifest(mapOf("S43" to "20221207", "S44" to "20221221"))
+        // S44: before its fetch, after its downloads; then S43 before its fetch.
+        val readings = ArrayDeque(listOf(300 * mb, 300 * mb, 150 * mb))
+        assertEquals(RankingImportRun.EXIT_OK, go(available = { readings.removeFirstOrNull() ?: (300 * mb) }))
+        assert(stored("44") && !stored("43"))
+        assertNull(attempt("2022-12-07"))
+        assertEquals(emptyList(), errors(output))
+        val stop = "stopped early before total_assault S43 2022-12-07, available memory 150 MB is under 200 MB"
+        assert(output.out.lines().any { " WARN " in it && it.endsWith(stop) })
+    }
+
+    @Test
+    fun `memory under the floor after the downloads keeps nothing and does not count`() {
+        manifest(mapOf("S44" to "20221221"))
+        val readings = ArrayDeque(listOf(300 * mb, 150 * mb))
+        assertEquals(RankingImportRun.EXIT_FAILED, go(available = { readings.removeFirstOrNull() ?: (300 * mb) }))
+        assert(!stored("44"))
+        // The row made for this try goes again: the raid used no memory yet, so nothing counts.
+        assertNull(attempt("2022-12-21"))
+    }
+
+    @Test
+    fun `memory under the floor while the clears are read counts for that raid, and the third refuses it`(
+        output: CapturedOutput,
+    ) {
+        manifest(mapOf("S44" to "20221221"), clears = 1_000)
+
+        // Before the fetch, after the downloads, then at the 1,000th clear.
+        fun night(): () -> Long {
+            val readings = ArrayDeque(listOf(300 * mb, 300 * mb, 100 * mb))
+            return { readings.removeFirstOrNull() ?: (300 * mb) }
+        }
+        assertEquals(RankingImportRun.EXIT_OK, go(available = night()))
+        assert(!stored("44"))
+        assertEquals(1, failures("2022-12-21"))
+        assertEquals("available memory 100 MB is under 200 MB", attempt("2022-12-21")!!.get("failure_reason"))
+        val stop = "stopped early while total_assault S44 2022-12-21 was read, available memory 100 MB is under 200 MB"
+        assert(output.out.lines().any { it.endsWith(stop) })
+        assertEquals(emptyList(), errors(output))
+        assertEquals(RankingImportRun.EXIT_OK, go(available = night()))
+        assertEquals(2, failures("2022-12-21"))
+        assertEquals(RankingImportRun.EXIT_ATTENTION, go(available = night()))
+        val row = attempt("2022-12-21")!!
+        assertEquals("refused", row.get("outcome"))
+        assertEquals("failed 3 times: available memory 100 MB is under 200 MB", row.get("reason"))
+        assert(errors(output).single().contains("ended with exit 2"))
     }
 
     private companion object {

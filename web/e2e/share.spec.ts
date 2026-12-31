@@ -228,6 +228,10 @@ test('a member likes, finds it in the liked filter, opens the popup and forks a 
   await popup.close();
 
   await page.getByRole('button', { name: '복제해서 쓰기' }).click();
+  // It asks first (direction.md 5.10 "Confirm before duplicating").
+  const ask = page.getByRole('dialog', { name: '택틱을 복제할까요?' });
+  await expect(ask.getByRole('button', { name: '취소' })).toBeFocused();
+  await ask.getByRole('button', { name: '복제', exact: true }).click();
   await expect(page).toHaveURL(/\/tactics\/[A-Za-z0-9_-]+\/edit$/);
   await expect(titleBox(page)).toHaveValue('원본 택틱');
   const fork = new URL(page.url()).pathname.split('/')[2];
@@ -249,9 +253,9 @@ test('a member likes, finds it in the liked filter, opens the popup and forks a 
     '복제해서 쓰기',
     /^팝업 창으로 보기/,
   ]);
-  // The author's 편집: the row's first quiet utility, 44px high, to the editor (strip "s1").
+  // The author's 편집: the row's first plate, 44px high, to the editor (5.10c "One tone for the row").
   const edit = page.locator('.read-actions-row').getByRole('link', { name: '편집', exact: true });
-  await expect(edit).toHaveClass('tool-button');
+  await expect(edit).toHaveClass(/(^| )ig-sub( |$)/);
   await expect(edit).toHaveAttribute('href', `/tactics/${fork}/edit`);
   expect((await edit.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   const popupButton = page.getByRole('button', { name: /^팝업 창으로 보기/ });
@@ -319,6 +323,7 @@ test('a hidden tactic cannot be forked, and says why', async ({ page, context })
   await expect(fork).toHaveAccessibleDescription('숨긴 택틱은 복제할 수 없습니다.');
   // Playwright waits for an aria-disabled button to turn on; the press is forced to see it do nothing.
   await fork.click({ force: true });
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page).toHaveURL(readPath(publicId));
 });
 
@@ -452,8 +457,8 @@ test('the head and the row for the author, a member and a visitor (5.10c)', asyn
   await expect(page.getByRole('dialog', { name: '로그인' })).toBeVisible();
 });
 
-// direction.md 29.7: the delete left the editor for a "택틱 삭제" section at the very end of the
-// read screen, author only, not in the popup; its dialog is 32rem with "취소" first.
+// direction.md 29.7: the delete left the editor for the word 「삭제」 at the very end of the read
+// screen, author only, not in the popup; its dialog is 32rem with "취소" first.
 test('the author deletes the tactic from the end of the read screen', async ({ page, context }) => {
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const publicId = await createTactic(context, page, { title: '지울 택틱' });
@@ -461,12 +466,14 @@ test('the author deletes the tactic from the end of the read screen', async ({ p
   // Not in the popup, and the popup's head has no 편집.
   await page.goto(`${readPath(publicId)}/popup`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('지울 택틱');
-  await expect(page.getByRole('button', { name: '이 택틱 삭제' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '택틱 삭제' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: '편집', exact: true })).toHaveCount(0);
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await openTactic(page, publicId);
-  const section = page.getByRole('region', { name: '택틱 삭제' });
+  const remove = page.getByRole('button', { name: '택틱 삭제' });
+  await expect(remove).toHaveText('삭제');
+  const section = page.locator('.read-delete');
   // The page's last part, after a 1px rule, like 내 정보's 탈퇴.
   expect(
     await section.evaluate((element) => ({
@@ -478,7 +485,6 @@ test('the author deletes the tactic from the end of the read screen', async ({ p
       ),
     })),
   ).toEqual({ last: true, rule: '1px', afterView: true });
-  const remove = section.getByRole('button', { name: '이 택틱 삭제' });
   // Firefox gives 43.9999.
   expect((await remove.boundingBox())?.height).toBeGreaterThanOrEqual(43.99);
 

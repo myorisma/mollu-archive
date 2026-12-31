@@ -11,6 +11,8 @@ import java.math.BigDecimal
 //
 // - No Kotlin default values anywhere: a missing non-null item (an ID, a list, a boolean) is
 //   rejected and a missing nullable one reads as null, so OpenAPI's `required` matches the server.
+//   Exceptions: Block.Ex.secondTarget and Party.clearTime default to null, so the code that builds
+//   those types did not change when the fields were added.
 // - Every type carries @JsonInclude(NON_NULL): null items are left out inside the document (spec
 //   6.3 "비운 항목"), while the request and response envelopes still write their nulls. On a
 //   sealed interface the annotation reaches its subtypes.
@@ -36,6 +38,8 @@ data class Party(
     val startSkills: List<Int>,
     val startHp: StartHp?,
     val steps: List<Step>,
+    /** The time this party spent, free text (spec 6.3 "Clear time per party"); read only for now. */
+    val clearTime: String? = null,
 )
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -188,7 +192,9 @@ sealed interface Block {
     /**
      * No target (null or missing) means "none". [exTagId] names one of the student's EX step tags
      * (`student_ex_tags`, spec 6.3 "EX 단계 태그"); without one the block is a plain EX. Only `ex`
-     * has it: the strict mapper refuses it on `basic` and `copy`.
+     * has it: the strict mapper refuses it on `basic` and `copy`. [secondTarget] is a second
+     * student beside a student [target], only when the tag has `target_count` 2 (spec 6.3 "Second
+     * target of an EX block"); the validator checks it.
      */
     @JsonTypeName("ex")
     @Schema(name = "ExBlock")
@@ -198,6 +204,7 @@ sealed interface Block {
         val variant: String?,
         val target: Target?,
         val exTagId: Long?,
+        val secondTarget: Target? = null,
     ) : Block
 
     @JsonTypeName("basic")

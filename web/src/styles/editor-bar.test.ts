@@ -23,7 +23,6 @@ describe('the editor drift fixes of 2026-12-24 (rules.md §2-§5, §9)', () => {
     for (const [selector, drawn, inset] of [
       ['.lock-chip-go', '1.5rem', '-11px 0'],
       ['.editor-state .problems', '1.5rem', '-10px 0'],
-      ['.tactic-card > .card-picture', '1.75rem', '-9px 0'],
     ] as const) {
       const button = onlyRule(selector);
       expect(button.get('min-height') ?? button.get('height')).toBe(drawn);
@@ -31,5 +30,14 @@ describe('the editor drift fixes of 2026-12-24 (rules.md §2-§5, §9)', () => {
       expect(area.get('position')).toBe('absolute');
       expect(area.get('inset')).toBe(inset);
     }
+  });
+
+  // The card's 그림 is the in-game plate since 2026-12-28 (32.10): the 44px box is the button itself,
+  // its 28px plate drawn inside by the family's inset.
+  it("gives the read card's 그림 a 44px box around its 28px plate", () => {
+    const button = onlyRule('.tactic-card > .card-picture.ig-sub');
+    expect(button.get('height')).toBe('2.75rem');
+    expect(button.get('--plate-inset')).toBe('8px');
+    expect(button.get('top')).toBe('-6px');
   });
 });

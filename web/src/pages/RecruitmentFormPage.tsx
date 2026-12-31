@@ -67,6 +67,7 @@ import {
   liveTags,
   MEMO_MAX,
   manualReasonText,
+  moveCopy,
   movedForm,
   numberOf,
   oneFormPerStudent,
@@ -1254,6 +1255,9 @@ function StarPart({
               ...before,
               students: setNew(before.students, studentId, isNew),
             }))
+          }
+          onMove={(from, to) =>
+            setForm((before) => ({ ...before, students: moveCopy(before.students, from, to) }))
           }
           savedNew={(saved?.students ?? [])
             .filter((each) => each.isNew)

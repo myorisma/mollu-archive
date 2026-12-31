@@ -47,15 +47,6 @@ export function cardCalled(steps: readonly Step[], stepId: string): string {
   return `${stepWord(step)}${place}`;
 }
 
-/** The same card inside brackets, after "앞 카드": "6.5", "6.5, 3번째", "시점 없음, 5번째". */
-export function cardInBrackets(steps: readonly Step[], stepId: string): string {
-  const at = steps.findIndex((step) => step.id === stepId);
-  const step = steps[at];
-  if (step?.kind !== 'card') return '';
-  const shown = timingText(step.timing) ?? '시점 없음';
-  return needsPlace(steps, step) ? `${shown}, ${at + 1}번째` : shown;
-}
-
 /** The drag handle's name: "6.5 카드 끌기, 1번째". The place keeps two names apart. */
 export function handleName(step: Step, at: number): string {
   return `${stepWord(step)} 드래그, ${at + 1}번째`;

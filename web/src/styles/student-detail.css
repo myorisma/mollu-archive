@@ -69,12 +69,6 @@
   margin-top: 0;
 }
 
-/* "‹ 학생부" (68.17): the quiet text action at the top of part 1, its words on the column's edge. */
-.sd-back {
-  align-self: flex-start;
-  margin: 0 0 4px -12px;
-}
-
 /* While loading, the header's place keeps the frame's height. */
 .sd-loading {
   min-height: 24rem;

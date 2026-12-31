@@ -123,6 +123,11 @@ open class RankingRunException(
     val counts: Boolean = false,
 ) : RuntimeException(message, cause)
 
+/** A planned stop of the run (its memory floor): not a failure of the run, so no ERROR line. */
+class RankingStopException(
+    message: String,
+) : RuntimeException(message)
+
 /** A 403 or 429 from the source: the run ends at once (a 403 also keeps the raid as refused). */
 class SourceStopException(
     message: String,

@@ -19,6 +19,7 @@ import {
   type MemberSpec,
   type StudentDetail,
 } from '../api';
+import { BackLink } from '../components/BackLink';
 import { Dialog } from '../components/Dialog';
 import { maskStyle, RoleName, TerrainIcon, useIcons } from '../components/GameIcons';
 import { GoHome } from '../components/Guards';
@@ -128,7 +129,7 @@ function StudentDetailView({ id }: { id: number }) {
   return (
     <div className={wide ? 'sd is-wide' : 'sd'} ref={page}>
       <title>{name ? `${name} · 학생부 · 몰루 아카이브` : '학생부 · 몰루 아카이브'}</title>
-      {(profile.failed || !profile.data || !student) && <BackLink />}
+      {(profile.failed || !profile.data || !student) && <BookLink />}
       {profile.failed ? (
         <div role="alert" className="error">
           <p>{errorMessage(profile.failed, '학생 정보를 불러오지 못했습니다.')}</p>
@@ -146,7 +147,7 @@ function StudentDetailView({ id }: { id: number }) {
         <div className="sd-parts">
           {/* Part 1, the student, with the back link: fixed on a wide screen while it fits. */}
           <div ref={setPart1} className={wide && fits ? 'sd-part1 is-sticky' : 'sd-part1'}>
-            <BackLink />
+            <BookLink />
             <Header profile={profile.data} currentId={id} tab={asked} heading={heading} />
           </div>
           {wide && <div className="sd-part2">{statTab}</div>}
@@ -314,16 +315,11 @@ function useArrivalFocusOnData(heading: RefObject<HTMLElement | null>, drawn: bo
  * "‹ 학생부" (68.17): the quiet text action at the top of part 1. Always a link to 학생부, never a
  * step back in history; opened from its grid, with that entry's filters and scroll place.
  */
-function BackLink() {
-  const entry = bookEntry(useLocation().state);
+function BookLink() {
   return (
-    <Link
-      className="text-action sd-back"
-      to={`${BOOK_PATH}${entry?.search ?? ''}`}
-      state={entry && { scrollOf: entry.key }}
-    >
-      <span aria-hidden="true">‹ </span>학생부
-    </Link>
+    <BackLink path={BOOK_PATH} entry={bookEntry(useLocation().state)}>
+      학생부
+    </BackLink>
   );
 }
 

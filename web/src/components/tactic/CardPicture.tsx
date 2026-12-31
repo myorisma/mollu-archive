@@ -27,9 +27,9 @@ const REMOVED = '관리자가 지운 그림';
 
 /**
  * A read card's picture (direction.md 32.10 "Read card"): the small "그림" button at the card's top
- * right, in the 시점 row, with the external-link icon where it opens a new window. Nothing for a
- * card without a picture or with one the server no longer has (plan 3.1); a muted line while it is
- * not stored.
+ * right, the white in-game button (ig-sub, 5.2) drawn small with no pattern, in the 시점 row, with
+ * the external-link icon where it opens a new window. Nothing for a card without a picture or
+ * with one the server no longer has (plan 3.1); a muted line while it is not stored.
  */
 export function CardPicture({ step }: { step: CardStep }) {
   const read = use(ReadPicturesContext);
@@ -47,7 +47,7 @@ export function CardPicture({ step }: { step: CardStep }) {
     );
   return read.opens === 'window' ? (
     <a
-      className="card-picture"
+      className="ig-sub card-picture"
       href={picture.url}
       target="_blank"
       rel="noopener noreferrer"
@@ -94,7 +94,7 @@ function PictureDialogButton({
       <button
         ref={button}
         type="button"
-        className="card-picture"
+        className="ig-sub card-picture"
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >

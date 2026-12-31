@@ -31,6 +31,15 @@ enum class TacticReason(
     /** An `ex` block's `exTagId` that is no tag of the block's student (no such tag at all, too). */
     UNKNOWN_EX_TAG("unknownExTag"),
 
+    /**
+     * An `ex` block's `secondTarget` without a tag of `target_count` 2, or with a `target` or
+     * `secondTarget` that is not a student (spec 6.3 "Second target of an EX block").
+     */
+    SECOND_TARGET_NOT_ALLOWED("secondTargetNotAllowed"),
+
+    /** An `ex` block whose `target` and `secondTarget` name the same student, or its two forms. */
+    SECOND_TARGET_SAME("secondTargetSame"),
+
     // 6.5-3
     START_SKILL_NOT_MEMBER("startSkillNotMember"),
 
@@ -139,10 +148,12 @@ enum class TacticProblemCode(
     PICTURE_FORMAT(HttpStatus.BAD_REQUEST, "pictureFormat", "The picture is not a readable JPEG, PNG or WebP."),
 
     /**
-     * The tactic has its most pending pictures (spec 6.5 limits). A save attaches only those its
-     * document names; the daily cleanup removes the rest a day or more after their upload.
+     * Too many pending pictures (spec 6.5 limits): the tactic has 5 that its document or stored draft
+     * names, or the member has 200 pending pictures or 50 MiB of them over all tactics. A save attaches
+     * only the pictures its document names; the daily cleanup removes the rest a day or more after
+     * their upload.
      */
-    PICTURE_QUOTA(HttpStatus.TOO_MANY_REQUESTS, "pictureQuota", "The tactic has too many unsaved pictures."),
+    PICTURE_QUOTA(HttpStatus.TOO_MANY_REQUESTS, "pictureQuota", "Too many unsaved pictures."),
 
     /** The member has tried the most uploads of one hour, refused ones included (spec 6.5 limits). */
     PICTURE_HOURLY(HttpStatus.TOO_MANY_REQUESTS, "pictureHourly", "Too many pictures uploaded in the last hour."),

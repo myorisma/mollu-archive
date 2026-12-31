@@ -189,7 +189,6 @@ function ResultRow({
   students: ReadonlyMap<number, Student>;
 }) {
   const gacha = useIcons()?.gacha;
-  const tab = useFace(gacha?.pickup);
   const sticker = useFace(gacha?.new);
   if (record.studentsUnnamed || record.students.length === 0) {
     return (
@@ -231,17 +230,33 @@ function ResultRow({
                   ))}
                 {tile.isNew && <span className="visually-hidden">New</span>}
                 {tile.isFirst && <FirstMark />}
-                {tile.kind === 'pickup' &&
-                  (tab.src ? (
-                    <img className="rr-pu" src={tab.src} alt="Pick Up!" onError={tab.fail} />
-                  ) : (
-                    <span className="rr-pu is-text pickup-word slant">Pick Up!</span>
-                  ))}
+                {tile.kind === 'pickup' && <PickUpMark />}
               </>
             }
           />
         );
       })}
     </ul>
+  );
+}
+
+/**
+ * Pick Up! (54.x sprite) at the picture's lower left, or its words when the picture is missing. On the
+ * form's tiles it is [silent]: the tile's button reads the name (72.3).
+ */
+export function PickUpMark({ silent = false }: { silent?: boolean }) {
+  const tab = useFace(useIcons()?.gacha?.pickup);
+  return tab.src ? (
+    <img
+      className="rr-pu"
+      src={tab.src}
+      alt={silent ? '' : 'Pick Up!'}
+      aria-hidden={silent || undefined}
+      onError={tab.fail}
+    />
+  ) : (
+    <span className="rr-pu is-text pickup-word slant" aria-hidden={silent || undefined}>
+      Pick Up!
+    </span>
   );
 }

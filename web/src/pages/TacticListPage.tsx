@@ -3,7 +3,13 @@ import { useAccount } from '../account';
 import { fetchPublicTactics } from '../api';
 import { useGameButton } from '../components/GameButton';
 import { FilteredTactics } from '../components/list/FilteredTactics';
-import { hasConditions, LIST_SCREEN, type ListFilter, onlyLiked } from '../tactic/listFilter';
+import {
+  fromList,
+  hasConditions,
+  LIST_SCREEN,
+  type ListFilter,
+  onlyLiked,
+} from '../tactic/listFilter';
 
 /** The list's empty answers other than "조건에 맞는 택틱이 없습니다.". */
 function plainEmpty(filter: ListFilter) {
@@ -54,6 +60,7 @@ export function TacticListPage() {
       fetchList={fetchPublicTactics}
       failedWords="택틱 목록을 불러오지 못했습니다."
       plainEmpty={plainEmpty}
+      cardState={fromList(location)}
     />
   );
 }

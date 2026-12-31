@@ -107,19 +107,19 @@ object TacticLimits {
     // picture a few times does not fill the attached quota.
 
     /** Attached pictures of one tactic: the pictures its saved document names. */
-    const val PICTURES_PER_TACTIC = 50
+    const val PICTURES_PER_TACTIC = 5
 
-    /** Pending pictures of one tactic at a time: uploaded, not saved yet. */
-    const val PENDING_PICTURES_PER_TACTIC = 20
+    /** Pending pictures of one tactic its document or stored draft names: uploaded, not saved yet. */
+    const val PENDING_PICTURES_PER_TACTIC = 5
 
-    /** Attached pictures of one member over all tactics. */
-    const val PICTURES_PER_MEMBER = 500
+    /** Attached pictures of one member over all tactics; the pending ones are held to it apart. */
+    const val PICTURES_PER_MEMBER = 200
 
-    /** The large pictures' bytes of one member's attached pictures: 200 MiB. */
-    const val PICTURE_BYTES_PER_MEMBER = 200 * 1024 * 1024
+    /** The large pictures' bytes of one member's attached pictures, and apart of the pending ones: 50 MiB. */
+    const val PICTURE_BYTES_PER_MEMBER = 50 * 1024 * 1024
 
     /** Uploads of one member in any hour (copies of a fork are not uploads). */
-    const val PICTURE_UPLOADS_PER_HOUR = 30
+    const val PICTURE_UPLOADS_PER_HOUR = 20
 
     /** One upload request, as `CardPictureCodec.MAX_BYTES`. */
     const val PICTURE_REQUEST_BYTES = 8 * 1024 * 1024

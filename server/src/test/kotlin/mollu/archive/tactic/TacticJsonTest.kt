@@ -182,6 +182,38 @@ class TacticJsonTest {
         assertFalse("exTagId" in written.substringAfter("\"b2\""), "no tag, no property")
     }
 
+    /** Spec 6.3 "Clear time per party": read and written back as it is; the validator checks it. */
+    @Test
+    fun `a party's clear time reads and writes back the same`() {
+        val json = doc(party(extra = ""","clearTime":"1:39.966""""))
+        val read = mapper.readValue(json, TacticDocument::class.java)
+        assertEquals("1:39.966", read.parties[0].clearTime)
+        assertEquals(mapper.readTree(json), mapper.readTree(mapper.writeValueAsString(read)))
+        assertFalse("clearTime" in mapper.writeValueAsString(mapper.readValue(doc(), TacticDocument::class.java)))
+    }
+
+    /** Spec 6.3 "Second target of an EX block": read and written back as it is; the validator checks it. */
+    @Test
+    fun `an EX block's second target reads and writes back the same`() {
+        val json =
+            doc(
+                steps =
+                    card(
+                        """{"type":"ex","id":"b1","studentId":20060,"target":{"kind":"student","studentId":10001},""" +
+                            """"exTagId":26,"secondTarget":{"kind":"student","studentId":10002}}""",
+                    ),
+            )
+        val card = assertIs<Step.Card>(mapper.readValue(json, TacticDocument::class.java).parties[0].steps[0])
+        assertEquals(
+            listOf(Block.Ex("b1", 20060, null, Target.Student(10001), 26, Target.Student(10002))),
+            card.blocks,
+        )
+        assertEquals(
+            mapper.readTree(json),
+            mapper.readTree(mapper.writeValueAsString(mapper.readValue(json, TacticDocument::class.java))),
+        )
+    }
+
     @TestFactory
     fun `only an EX block takes a tag, and only as a whole number`(): List<DynamicTest> =
         cases(
@@ -190,6 +222,12 @@ class TacticJsonTest {
                 doc(steps = card("""{"type":"basic","id":"b1","studentId":10001,"exTagId":12}""")),
                 UNKNOWN_PROPERTY,
                 "$BLOCK_PATH/exTagId",
+            ),
+            Case(
+                "a second target on a basic skill",
+                doc(steps = card("""{"type":"basic","id":"b1","studentId":10001,"secondTarget":{"kind":"boss"}}""")),
+                UNKNOWN_PROPERTY,
+                "$BLOCK_PATH/secondTarget",
             ),
             Case(
                 "a tag on a copy",
@@ -261,6 +299,12 @@ class TacticJsonTest {
             Case("123 as a label", doc(steps = divider("123")), INVALID, "$STEP_PATH/label"),
             Case("1.5 as a label", doc(steps = divider("1.5")), INVALID, "$STEP_PATH/label"),
             Case("true as a label", doc(steps = divider("true")), INVALID, "$STEP_PATH/label"),
+            Case(
+                "a number as a party's clear time",
+                doc(party(extra = ""","clearTime":99.966""")),
+                INVALID,
+                "/parties/0/clearTime",
+            ),
             Case(
                 "123 as an ID",
                 doc(steps = """{"kind":"divider","id":123,"label":"x"}"""),

@@ -1,8 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
 
 // 메인 스토리 /stories/main in the browser (direction.md 91, 91.1), with made-up chapters served in
-// place of GET /stories/main. Until the past chapters are entered the page is held (plan 2026-12-28
-// 6.1): a guest gets the 준비 중 page, and only the admin (here a stubbed GET /me) sees it.
+// place of GET /stories/main. Open to everyone in beta since the past chapters are in (plan
+// 2026-12-28 6.1).
 
 const day = (offset: number) => new Date(Date.UTC(2024, 0, 10 + offset * 9, 2)).toISOString();
 
@@ -87,21 +87,20 @@ async function serve(page: Page, viewer: 'guest' | 'member' | 'admin') {
 }
 
 for (const viewer of ['guest', 'member'] as const)
-  test(`a ${viewer} still gets the 준비 중 page and asks for no chapter`, async ({ page }) => {
+  test(`a ${viewer} gets the page, its menu item tagged beta`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
     await serve(page, viewer);
-    const asked: string[] = [];
-    page.on('request', (request) => asked.push(new URL(request.url()).pathname));
-    // 준비 중 shows while the account loads too: wait for GET /me's answer first.
-    const me = page.waitForResponse((response) => response.url().endsWith('/api/v1/me'));
     await page.goto('/stories/main');
-    await me;
     await expect(
       page.getByRole('button', { name: viewer === 'guest' ? '로그인' : '로그아웃' }).first(),
     ).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: '메인 스토리' })).toBeVisible();
-    await expect(page.getByText('이 화면은 준비 중입니다.')).toBeVisible();
-    await expect(page.locator('.ms')).toHaveCount(0);
-    expect(asked).not.toContain('/api/v1/stories/main');
+    await expect(page.locator('.ms-row')).toHaveCount(51);
+    await expect(page.getByText('이 화면은 준비 중입니다.')).toHaveCount(0);
+    // "{이름}, beta" (direction.md 86.3); Chromium reads a space before the hidden comma.
+    const item = page.locator('.frame-side').getByRole('link', { name: /^메인 스토리 ?, beta$/ });
+    await expect(item).toHaveAttribute('aria-current', 'page');
+    await expect(item.locator('.frame-beta')).toBeVisible();
   });
 
 for (const width of [390, 1440])

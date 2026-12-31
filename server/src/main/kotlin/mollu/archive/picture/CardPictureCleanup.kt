@@ -6,11 +6,9 @@ import mollu.archive.assets.AssetStores
 import mollu.archive.assets.AssetsProperties
 import mollu.archive.basedata.ImportResult
 import mollu.archive.jooq.tables.references.CARD_PICTURES
-import mollu.archive.jooq.tables.references.TACTICS
 import mollu.archive.security.AuthClock
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
-import org.jooq.impl.SQLDataType
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.PlatformTransactionManager
@@ -140,21 +138,6 @@ class CardPictureCleanup(
     /** Step 1. The orphans' IDs, each with whether its objects were stored. */
     private fun markOrphans(now: Instant): Map<String, Boolean> =
         transactions.execute {
-            val draftText = DSL.coalesce(TACTICS.DRAFT.cast(SQLDataType.VARCHAR), DSL.inline(""))
-            val named =
-                DSL.exists(
-                    DSL
-                        .selectOne()
-                        .from(TACTICS)
-                        .where(
-                            TACTICS.ID.eq(CARD_PICTURES.TACTIC_ID).and(
-                                DSL
-                                    .position(TACTICS.DOCUMENT.cast(SQLDataType.VARCHAR), CARD_PICTURES.ID)
-                                    .gt(0)
-                                    .or(DSL.position(draftText, CARD_PICTURES.ID).gt(0)),
-                            ),
-                        ),
-                )
             val ids =
                 dsl
                     .select(CARD_PICTURES.ID)
@@ -163,7 +146,7 @@ class CardPictureCleanup(
                         CARD_PICTURES.STATE
                             .eq(CardPictures.PENDING)
                             .and(CARD_PICTURES.CREATED_AT.lt(now.minus(GRACE).atOffset(ZoneOffset.UTC)))
-                            .andNot(named),
+                            .andNot(CardPictures.namedByItsTactic()),
                     ).orderBy(CARD_PICTURES.ID)
                     .forUpdate()
                     .fetch(CARD_PICTURES.ID)

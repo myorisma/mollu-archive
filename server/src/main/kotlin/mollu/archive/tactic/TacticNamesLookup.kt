@@ -18,13 +18,15 @@ import org.jooq.DSLContext
 fun studentIdsOf(blocks: List<Block>): List<Int> =
     blocks.flatMap { block ->
         when (block) {
-            is Block.Ex -> listOfNotNull(block.studentId, (block.target as? Target.Student)?.studentId)
+            is Block.Ex -> listOfNotNull(block.studentId, block.target.studentId(), block.secondTarget.studentId())
             is Block.Basic -> listOfNotNull(block.studentId, (block.target as? Target.Student)?.studentId)
             is Block.Copy -> listOfNotNull(block.studentId, (block.target as? Target.Student)?.studentId)
             is Block.Gimmick -> listOfNotNull((block.target as? Target.Student)?.studentId)
             is Block.Custom -> emptyList()
         }
     }
+
+private fun Target?.studentId(): Int? = (this as? Target.Student)?.studentId
 
 /** The gimmick blocks' gimmicks and the gimmick targets. */
 fun gimmickIdsOf(blocks: List<Block>): List<Long> =

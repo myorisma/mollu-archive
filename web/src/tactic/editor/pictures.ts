@@ -117,7 +117,7 @@ const PICTURE_MESSAGES: Record<PictureCode, string> = {
   picturePixels: '그림의 화소가 너무 많습니다. 더 작은 그림을 골라 주세요.',
   pictureFormat: '읽을 수 없는 그림입니다. JPEG, PNG, WebP 그림을 골라 주세요.',
   pictureQuota:
-    '저장하지 않은 그림이 너무 많습니다. 카드에 넣은 그림을 저장하면 더 올릴 수 있습니다.',
+    '저장하지 않은 그림이 너무 많습니다. 카드에 넣은 그림을 저장하면 더 올릴 수 있습니다. 그래도 안 되면 하루쯤 뒤에 다시 올려 주세요.',
   pictureHourly: '한 시간에 올릴 수 있는 그림 수를 넘었습니다. 잠시 뒤 다시 올려 주세요.',
   pictureBusy: '다른 그림을 처리하는 중입니다. 잠시 뒤 다시 올려 주세요.',
 };

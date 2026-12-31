@@ -30,6 +30,7 @@ import {
 } from '../../tactic/listFilter';
 import type { TacticNames } from '../../tactic/names';
 import { VISIBILITIES } from '../../tactic/visibility';
+import { useEntryState } from '../../useScrollPlace';
 import { BossPicker } from '../BossPicker';
 import { Dropdown } from '../Dropdown';
 import { StarGroup } from '../editor/StarPicker';
@@ -662,7 +663,7 @@ export function FoldedPanel({
   loading?: boolean;
   failed?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useEntryState('list-fold', false);
   const summaryRef = useRef<HTMLElement>(null);
   const headingId = useId();
   const count = conditionCount(filter);

@@ -30,6 +30,7 @@
 @import "./styles/editor-bar.css";
 @import "./styles/editor-palette.css";
 @import "./styles/editor-cards.css";
+@import "./styles/editor-second-target.css";
 @import "./styles/editor-steps.css";
 @import "./styles/editor-layout.css";
 @import "./styles/list.css";
@@ -40,6 +41,7 @@
 @import "./styles/game-icons.css";
 @import "./styles/plate-controls.css";
 @import "./styles/my-tactics.css";
+@import "./styles/mine-range.css";
 @import "./styles/student-portrait.css";
 @import "./styles/future.css";
 @import "./styles/future-timeline.css";
@@ -59,6 +61,7 @@
 @import "./styles/recruitment.css";
 @import "./styles/guide.css";
 @import "./styles/recruitment-exchanges.css";
+@import "./styles/recruitment-picks.css";
 @import "./styles/read-head.css";
 @import "./styles/raids.css";
 @import "./styles/boss-info.css";

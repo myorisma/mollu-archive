@@ -126,7 +126,8 @@ object TacticSamples {
         variant: String? = null,
         target: Target? = null,
         exTagId: Long? = null,
-    ): Block.Ex = Block.Ex(id, studentId, variant, target, exTagId)
+        secondTarget: Target? = null,
+    ): Block.Ex = Block.Ex(id, studentId, variant, target, exTagId, secondTarget)
 
     fun gimmick(
         id: String,
