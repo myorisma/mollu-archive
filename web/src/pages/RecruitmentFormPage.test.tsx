@@ -760,7 +760,7 @@ describe('the settings lines and the old rule (72.6, 94.1)', () => {
   }
   const exchangeTally = () =>
     screen.getByRole('region', { name: '천장 교환' }).querySelector('.rr-tally')?.textContent;
-  const OLD_PAGE = () => Response.json(page({ banner: OLD, prefill: { value: null } }));
+  const oldPage = () => Response.json(page({ banner: OLD, prefill: { value: null } }));
   /** Period 20's record on banner [bannerId] with [pulls] and [students], in the list. */
   const periodRecord = (
     bannerId: number,
@@ -838,7 +838,7 @@ describe('the settings lines and the old rule (72.6, 94.1)', () => {
       pickups: [{ id: 7, name: '코토네' }],
     });
     const server = serve({
-      'GET /api/v1/me/recruitment/records/5': OLD_PAGE,
+      'GET /api/v1/me/recruitment/records/5': oldPage,
       'GET /api/v1/me/recruitment/banners?*': () =>
         Response.json({
           hasMore: false,
@@ -880,7 +880,7 @@ describe('the settings lines and the old rule (72.6, 94.1)', () => {
             ],
           }),
         ),
-      'GET /api/v1/me/recruitment/records/5': OLD_PAGE,
+      'GET /api/v1/me/recruitment/records/5': oldPage,
       'PUT /api/v1/me/recruitment/records/5': () =>
         Response.json(page({ banner: { ...OLD, recorded: true }, record: record() })),
     });
@@ -911,7 +911,7 @@ describe('the settings lines and the old rule (72.6, 94.1)', () => {
             ],
           }),
         ),
-      'GET /api/v1/me/recruitment/records/5': OLD_PAGE,
+      'GET /api/v1/me/recruitment/records/5': oldPage,
       'PUT /api/v1/me/recruitment/records/5': () =>
         Response.json(page({ banner: { ...OLD, recorded: true }, record: record() })),
     });
@@ -931,7 +931,7 @@ describe('the settings lines and the old rule (72.6, 94.1)', () => {
   it('moves the focus to the heading when the pick at the cap or the last tile takes the focus away (review fix 5)', async () => {
     serve({
       'GET /api/v1/me/recruitment': () => Response.json(pointsList(150)),
-      'GET /api/v1/me/recruitment/records/5': OLD_PAGE,
+      'GET /api/v1/me/recruitment/records/5': oldPage,
     });
     await open('/me/recruitment/5');
     type('청휘석', '60');
@@ -967,7 +967,7 @@ describe('the settings lines and the old rule (72.6, 94.1)', () => {
             ],
           }),
         ),
-      'GET /api/v1/me/recruitment/records/5': OLD_PAGE,
+      'GET /api/v1/me/recruitment/records/5': oldPage,
       'PUT /api/v1/me/recruitment/records/5': () =>
         Response.json(page({ banner: { ...OLD, recorded: true }, record: record() })),
     });
@@ -988,7 +988,7 @@ describe('the settings lines and the old rule (72.6, 94.1)', () => {
             { id: 20, startsAt: OLD.startsAt, endsAt: OLD.endsAt, banners: [OLD] },
           ],
         }),
-      'GET /api/v1/me/recruitment/records/5': OLD_PAGE,
+      'GET /api/v1/me/recruitment/records/5': oldPage,
       'PUT /api/v1/me/recruitment/records/3': () => Response.json(page()),
     });
     await open('/me/recruitment/new');
