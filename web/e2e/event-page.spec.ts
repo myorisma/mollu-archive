@@ -44,6 +44,7 @@ const LONG_STAGE = '가짜 특별반 학생 전용 아주 길고 긴 산책로�
 const DETAIL = {
   eventId: 801,
   name: '가짜 오컬트 연구회 ~학원의 불가사의~',
+  mainStoryChapters: [],
   runs: [
     { runType: 'first', global: span('2024-03-05T02:00:00Z', '2024-03-19T02:00:00Z') },
     { runType: 'rerun', global: null, jp: span('2026-10-01T02:00:00Z') },

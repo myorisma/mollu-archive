@@ -84,6 +84,7 @@ const DETAIL = {
   })),
   pickups: [],
   stages: [],
+  mainStoryChapters: [],
 };
 
 const STUDENTS = [
