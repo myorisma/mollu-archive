@@ -148,10 +148,12 @@ enum class TacticProblemCode(
     PICTURE_FORMAT(HttpStatus.BAD_REQUEST, "pictureFormat", "The picture is not a readable JPEG, PNG or WebP."),
 
     /**
-     * The tactic has its most pending pictures (spec 6.5 limits). A save attaches only those its
-     * document names; the daily cleanup removes the rest a day or more after their upload.
+     * Too many pending pictures (spec 6.5 limits): the tactic has 5 that its document or stored draft
+     * names, or the member has 200 pending pictures or 50 MiB of them over all tactics. A save attaches
+     * only the pictures its document names; the daily cleanup removes the rest a day or more after
+     * their upload.
      */
-    PICTURE_QUOTA(HttpStatus.TOO_MANY_REQUESTS, "pictureQuota", "The tactic has too many unsaved pictures."),
+    PICTURE_QUOTA(HttpStatus.TOO_MANY_REQUESTS, "pictureQuota", "Too many unsaved pictures."),
 
     /** The member has tried the most uploads of one hour, refused ones included (spec 6.5 limits). */
     PICTURE_HOURLY(HttpStatus.TOO_MANY_REQUESTS, "pictureHourly", "Too many pictures uploaded in the last hour."),

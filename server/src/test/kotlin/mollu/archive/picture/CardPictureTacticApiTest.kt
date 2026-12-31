@@ -12,6 +12,7 @@ import mollu.archive.tactic.document.Step
 import mollu.archive.tactic.document.TacticDocument
 import mollu.archive.tactic.document.TacticJson
 import org.hamcrest.Matchers.contains
+import org.jooq.JSON
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -20,6 +21,7 @@ import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.http.MediaType
 import org.springframework.mock.web.MockMultipartFile
+import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.multipart
@@ -31,7 +33,10 @@ import tools.jackson.databind.JsonNode
 import java.awt.Color
 import java.io.InputStream
 import java.nio.file.Files
+import java.nio.file.Path
 import java.time.Duration
+import java.util.concurrent.Callable
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
@@ -55,6 +60,9 @@ class CardPictureTacticApiTest : CardPictureDbTest() {
 
     @Autowired
     lateinit var transactionManager: PlatformTransactionManager
+
+    @Autowired
+    lateinit var pictures: CardPictures
 
     private var author = 0L
     private var other = 0L
@@ -436,9 +444,11 @@ class CardPictureTacticApiTest : CardPictureDbTest() {
 
     @Test
     fun `an upload over the tactic's pending quota or the hourly limit is 429 and writes nothing`() {
-        repeat(TacticLimits.PENDING_PICTURES_PER_TACTIC) {
-            insertPicture(tacticId, author, createdAgo = Duration.ofHours(2))
-        }
+        storeDraft(
+            *Array(TacticLimits.PENDING_PICTURES_PER_TACTIC) {
+                insertPicture(tacticId, author, createdAgo = Duration.ofHours(2))
+            },
+        )
         upload().andExpect { problem(429, "pictureQuota") }
         assertEquals(TacticLimits.PENDING_PICTURES_PER_TACTIC, dsl.fetchCount(CARD_PICTURES))
 
@@ -455,12 +465,152 @@ class CardPictureTacticApiTest : CardPictureDbTest() {
     }
 
     @Test
+    fun `a picture swapped for the next one leaves the tactic's pending count once the draft drops it`() {
+        repeat(TacticLimits.PENDING_PICTURES_PER_TACTIC) {
+            storeDraft(uploaded())
+        }
+        upload().andExpect { status { isCreated() } }
+    }
+
+    @Test
+    fun `after a save the next upload fits`() {
+        val ids = List(TacticLimits.PENDING_PICTURES_PER_TACTIC) { uploaded() }
+        storeDraft(*ids.toTypedArray())
+        upload().andExpect { problem(429, "pictureQuota") }
+        // The save keeps one card and clears the draft: the other four are named nowhere.
+        save(publicId, withPictures(ids.last()), author).andExpect { status { isOk() } }
+        upload().andExpect { status { isCreated() } }
+    }
+
+    @Test
+    fun `pending pictures the document names count toward the tactic's quota`() {
+        val ids = List(TacticLimits.PENDING_PICTURES_PER_TACTIC) { insertPicture(tacticId, author) }
+        // A document that names pending pictures: the tactic was saved before they were attached.
+        val document = TacticJson.mapper.writeValueAsString(withPictures(*ids.toTypedArray()))
+        dsl
+            .update(TACTICS)
+            .set(TACTICS.DOCUMENT, JSON.valueOf(document))
+            .where(TACTICS.ID.eq(tacticId))
+            .execute()
+        upload().andExpect { problem(429, "pictureQuota") }
+    }
+
+    @Test
+    fun `pending pictures no draft names still count toward the member's quota`() {
+        repeat(TacticLimits.PICTURES_PER_MEMBER) {
+            insertPicture(tacticId, author, createdAgo = Duration.ofHours(2), files = false)
+        }
+        upload().andExpect { problem(429, "pictureQuota") }
+    }
+
+    @Test
+    fun `the member's pending pictures over all tactics are held to the count and the bytes`() {
+        val elsewhere = tacticId(createTactic(author))
+        repeat(TacticLimits.PICTURES_PER_MEMBER - 1) {
+            val tactic = if (it % 2 == 0) tacticId else elsewhere
+            insertPicture(tactic, author, createdAgo = Duration.ofHours(2), files = false)
+        }
+        // Attached and removed pictures are not pending.
+        insertPicture(elsewhere, author, state = "attached")
+        insertPicture(elsewhere, author, state = "removed")
+        upload().andExpect { status { isCreated() } }
+        upload().andExpect { problem(429, "pictureQuota") }
+
+        dsl.deleteFrom(CARD_PICTURES).execute()
+        val nearlyAll = TacticLimits.PICTURE_BYTES_PER_MEMBER - 1
+        insertPicture(elsewhere, author, bytes = nearlyAll, createdAgo = Duration.ofHours(2))
+        upload().andExpect { status { isCreated() } }
+        upload().andExpect { problem(429, "pictureQuota") }
+    }
+
+    @Test
+    fun `a member at the attached quota can still upload`() {
+        val elsewhere = tacticId(createTactic(author))
+        repeat(TacticLimits.PICTURES_PER_MEMBER) {
+            insertPicture(elsewhere, author, state = "attached", createdAgo = Duration.ofHours(2), files = false)
+        }
+        upload().andExpect { status { isCreated() } }
+    }
+
+    @Test
+    fun `an upload counts again under the member's lock, so a place taken meanwhile refuses it`() {
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            var running: Future<ResultActionsDsl>? = null
+            TransactionTemplate(transactionManager).executeWithoutResult {
+                pictures.lockUploads(author)
+                // The check before the decode passes; the one under the lock must see these rows.
+                running = executor.submit(Callable { upload() })
+                awaitLockWait("the upload never waited for the member's lock")
+                repeat(TacticLimits.PICTURES_PER_MEMBER) {
+                    insertPicture(tacticId, author, createdAgo = Duration.ofHours(2), files = false)
+                }
+            }
+            running!!.get(30, TimeUnit.SECONDS).andExpect { problem(429, "pictureQuota") }
+        } finally {
+            executor.shutdownNow()
+        }
+        assertEquals(TacticLimits.PICTURES_PER_MEMBER, dsl.fetchCount(CARD_PICTURES))
+    }
+
+    @Test
+    fun `two uploads at once for the member's last place write one and leave nothing of the other`() {
+        repeat(TacticLimits.PICTURES_PER_MEMBER - 1) {
+            insertPicture(tacticId, author, createdAgo = Duration.ofHours(2), files = false)
+        }
+        val start = CountDownLatch(1)
+        val executor = Executors.newFixedThreadPool(2)
+        val responses =
+            try {
+                val runs =
+                    List(2) {
+                        executor.submit(
+                            Callable {
+                                start.await()
+                                upload().andReturn().response
+                            },
+                        )
+                    }
+                start.countDown()
+                runs.map { it.get(30, TimeUnit.SECONDS) }
+            } finally {
+                executor.shutdownNow()
+            }
+        assertEquals(listOf(201, 429), responses.map { it.status }.sorted())
+        val written = body(responses.single { it.status == 201 })["id"].asString()
+        assertEquals(TacticLimits.PICTURES_PER_MEMBER, dsl.fetchCount(CARD_PICTURES))
+        // Only the written picture's files: the refused one left none in the spool or the store.
+        val spooled = filesIn(spool).map { it.fileName.toString() }
+        assertTrue(spooled.all { it.startsWith(written) }, spooled.toString())
+        val keys = listOf(row(written).storageKey!!, row(written).thumbKey!!)
+        assertEquals(keys.size, filesIn(objects.resolve("user/card-pictures")).size)
+        assertTrue(keys.all(::stored))
+    }
+
+    @Test
+    fun `no upload or save deletes a picture`() {
+        val attached = insertPicture(tacticId, author)
+        save(publicId, withPictures(attached), author).andExpect { status { isOk() } }
+        val ids = List(TacticLimits.PENDING_PICTURES_PER_TACTIC) { uploaded() }
+        storeDraft(ids.first())
+        save(publicId, withPictures(attached, ids.last()), author).andExpect { status { isOk() } }
+        uploaded()
+
+        assertEquals(TacticLimits.PENDING_PICTURES_PER_TACTIC + 2, dsl.fetchCount(CARD_PICTURES))
+        assertEquals(0, dsl.fetchCount(CARD_PICTURES, CARD_PICTURES.STATE.eq("removed")))
+        assertTrue(jobs().none { it.endsWith(".delete.job") }, jobs().toString())
+        for (id in ids) assertTrue(stored(row(id).storageKey!!), id)
+    }
+
+    @Test
     fun `a refused upload never reads the file`() {
         val file = UnreadFile()
         upload(file, tactic = "AAAAAAAAAAAAAAAAAAAAAA").andExpect { problem(404, "tacticNotFound") }
-        repeat(TacticLimits.PENDING_PICTURES_PER_TACTIC) {
-            insertPicture(tacticId, author, createdAgo = Duration.ofHours(2))
-        }
+        storeDraft(
+            *Array(TacticLimits.PENDING_PICTURES_PER_TACTIC) {
+                insertPicture(tacticId, author, createdAgo = Duration.ofHours(2))
+            },
+        )
         upload(file).andExpect { problem(429, "pictureQuota") }
         dsl.deleteFrom(CARD_PICTURES).execute()
         repeat(TacticLimits.PICTURE_UPLOADS_PER_HOUR) {
@@ -656,6 +806,25 @@ class CardPictureTacticApiTest : CardPictureDbTest() {
         } finally {
             executor.shutdownNow()
         }
+    }
+
+    private fun filesIn(folder: Path): List<Path> =
+        Files.walk(folder).use { paths -> paths.filter(Files::isRegularFile).toList() }
+
+    /** An upload that is accepted; its picture ID. */
+    private fun uploaded(): String =
+        body(upload().andExpect { status { isCreated() } }.andReturn().response)["id"].asString()
+
+    /** Stores a draft whose cards name [ids], as the editor's autosave does. */
+    private fun storeDraft(vararg ids: String) {
+        val draft = """{"tactic":{"document":${TacticJson.mapper.writeValueAsString(withPictures(*ids))}}}"""
+        mockMvc
+            .put("/api/v1/tactics/$publicId/draft") {
+                with(member(author))
+                with(mockMvc.withCsrf())
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"revision":${revision(publicId)},"draft":$draft}"""
+            }.andExpect { status { isOk() } }
     }
 
     private fun upload(bytes: ByteArray = TestPictures.png(TestPictures.solid(20, 20, Color.GREEN))) =
