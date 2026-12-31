@@ -1062,9 +1062,10 @@ function RecordFields({
         form={form}
         setForm={setForm}
         context={context}
+        setContext={setContext}
         errorOf={errorOf}
       />
-      {/* No stack part for a banner before 2026-11-10 (72.1); its rule shows in 설정. */}
+      {/* No stack part for a banner before 2026-11-10 (72.1). */}
       {bannerStack(page.banner) !== 'before' && (
         <StackPart
           page={page}
@@ -1072,17 +1073,10 @@ function RecordFields({
           form={form}
           setForm={setForm}
           context={context}
+          setContext={setContext}
           errorOf={errorOf}
         />
       )}
-      <SettingsPart
-        page={page}
-        live={live}
-        form={form}
-        setForm={setForm}
-        context={context}
-        setContext={setContext}
-      />
       <Part title="메모" meta="나만 봐요">
         <IgTextArea
           aria-label="메모"
@@ -1117,10 +1111,8 @@ const NEW_HELP = [
   '매번 묻기는 저장한 뒤 물어보고, 바로 추가는 저장할 때 내 학생에 넣어요.',
 ];
 
-/** Help text 2 (72.5): the rule before 2026-11-10. */
-const OLD_RULE_HELP = [
-  '2026년 11월 10일 전 배너는 스택 대신 모집 1회에 1점씩 쌓이는 모집 포인트 200점으로 픽업 학생을 바꿨어요.',
-];
+/** 모집 학생 목록's first help line on a banner before 2026-11-10 (94.1 "No stacks"). */
+const NO_STACKS_LINE = '11월 10일 전 배너는 스택이 없었어요.';
 
 /**
  * 모집 학생 목록 (direction.md 94.0, 94.1; 72.2): the head with the derived "★3 n명" and the 학생은
@@ -1133,6 +1125,7 @@ function StarPart({
   form,
   setForm,
   context,
+  setContext,
   errorOf,
 }: {
   page: RecruitmentRecordPage;
@@ -1141,6 +1134,7 @@ function StarPart({
   form: RecordForm;
   setForm: SetForm;
   context: Context;
+  setContext: SetContext;
   errorOf: (field: FieldName) => string | null;
 }) {
   const id = useId();
@@ -1157,7 +1151,14 @@ function StarPart({
       <div className="rr-star3-head">
         <div className="rr-star3-title has-help">
           <h2 id={id}>모집 학생 목록</h2>
-          {!form.studentsUnnamed && <InlineHelp label="모집 학생 목록" lines={STAR3_HELP} />}
+          {!form.studentsUnnamed && (
+            <InlineHelp
+              label="모집 학생 목록"
+              lines={
+                bannerStack(page.banner) === 'before' ? [NO_STACKS_LINE, ...STAR3_HELP] : STAR3_HELP
+              }
+            />
+          )}
           {!form.studentsUnnamed && (
             <output className="rr-tally" aria-live="polite">
               ★3 <strong>{stored ?? star3Of(form)}명</strong>
@@ -1270,37 +1271,18 @@ function StarPart({
           {errorOf('students')}
         </p>
       )}
+      {!form.studentsUnnamed && <NewLine context={context} setContext={setContext} />}
     </section>
   );
 }
 
-/**
- * 설정 (direction.md 72.6): 천장 계산 (or, with the students unnamed, the 반천장 실패 count), New 학생을
- * 내 학생에, and for a banner before 2026-11-10 the old rule's row with the period's exchange.
- * The two settings are the member's: saved on change, as on the list.
- */
-function SettingsPart({
-  page,
-  live,
-  form,
-  setForm,
-  context,
-  setContext,
-}: {
-  page: RecruitmentRecordPage;
-  live: Live;
-  form: RecordForm;
-  setForm: SetForm;
-  context: Context;
-  setContext: (change: (before: Context | null) => Context | null) => void;
-}) {
+type SetContext = (change: (before: Context | null) => Context | null) => void;
+
+/** The member's two settings, saved on change as on the list (72.6). */
+function useSettingSave(setContext: SetContext) {
   const toast = useToast();
-  const pityId = useId();
-  const addId = useId();
   const [pending, setPending] = useState(false);
-  const old = bannerStack(page.banner) === 'before';
-  const exchanged = context.exchanges.get(page.banner.periodId) ?? [];
-  async function save(change: { pityAuto?: boolean; addNewStudents?: AddNewStudents }) {
+  return async (change: { pityAuto?: boolean; addNewStudents?: AddNewStudents }) => {
     if (pending) return;
     setPending(true);
     try {
@@ -1311,88 +1293,74 @@ function SettingsPart({
     } finally {
       setPending(false);
     }
-  }
+  };
+}
+
+/** New 학생을 내 학생에, the last line of 모집 학생 목록 (72.6, 94.1; no 설정 part from 2026-12-28). */
+function NewLine({ context, setContext }: { context: Context; setContext: SetContext }) {
+  const id = useId();
+  const save = useSettingSave(setContext);
   return (
-    <Part title="설정">
-      <div className="rr-settings">
-        {!old && (
-          <div className="rr-setting-row has-help">
-            <span className="rr-setting-label">
-              <span id={pityId}>{form.studentsUnnamed ? '반천장 실패' : '천장 계산'}</span>
-              {!form.studentsUnnamed && <InlineHelp label="천장 계산" lines={PITY_HELP} />}
-            </span>
-            {form.studentsUnnamed ? (
-              <HalfFailures live={live} form={form} setForm={setForm} labelId={pityId} />
-            ) : (
-              <TogglePlate<'auto' | 'own'>
-                role="group"
-                aria-labelledby={pityId}
-                parts={[
-                  { value: 'auto', label: '자동' },
-                  { value: 'own', label: '직접 고름' },
-                ]}
-                isOn={(value) => (value === 'auto') === context.pityAuto}
-                onPress={(value) => {
-                  if ((value === 'auto') !== context.pityAuto) save({ pityAuto: value === 'auto' });
-                }}
-              />
-            )}
-          </div>
-        )}
-        {!form.studentsUnnamed && (
-          <div className="rr-setting-row has-help">
-            <span className="rr-setting-label">
-              <span id={addId}>New 학생을 내 학생에</span>
-              <InlineHelp label="New 학생을 내 학생에" lines={NEW_HELP} />
-            </span>
-            <TogglePlate<AddNewStudents>
-              role="group"
-              aria-labelledby={addId}
-              parts={[
-                { value: 'ask', label: '매번 묻기' },
-                { value: 'auto', label: '바로 추가' },
-              ]}
-              isOn={(value) => value === context.addNewStudents}
-              onPress={(value) => {
-                if (value !== context.addNewStudents) save({ addNewStudents: value });
-              }}
-            />
-          </div>
-        )}
-        {old && (
-          <div className="rr-old-rule has-help">
-            <span className="rr-quiet">11월 10일 이전 규칙</span>
-            <InlineHelp label="11월 10일 이전 규칙" lines={OLD_RULE_HELP} />
-            {/* Shown only: exchanges are set in the list, where the cap counts saved pulls (72.6). */}
-            {exchanged.length > 0 && (
-              <ul className="rr-exchange-list" aria-label={`천장 교환 ${exchanged.length}명`}>
-                {exchanged.map((tile, index) => {
-                  const student = context.students.get(tile.id);
-                  return (
-                    <StudentPortrait
-                      // biome-ignore lint/suspicious/noArrayIndexKey: the same student may be exchanged twice
-                      key={index}
-                      name={student?.name ?? '알 수 없는 학생'}
-                      collectionUrl={student?.collectionUrl}
-                      imageUrl={student?.imageUrl}
-                      size="list"
-                      rim={KIND_TONES[tile.bannerType]}
-                      sticker={
-                        <>
-                          {tile.isNew && <NewSticker />}
-                          {tile.isNew && <span className="visually-hidden">New</span>}
-                          {tile.isFirst && <FirstMark />}
-                        </>
-                      }
-                    />
-                  );
-                })}
-              </ul>
-            )}
-          </div>
-        )}
-      </div>
-    </Part>
+    <div className="rr-foot-line has-help">
+      <span className="rr-setting-label">
+        <span id={id}>New 학생을 내 학생에</span>
+        <InlineHelp label="New 학생을 내 학생에" lines={NEW_HELP} />
+      </span>
+      <TogglePlate<AddNewStudents>
+        role="group"
+        aria-labelledby={id}
+        parts={[
+          { value: 'ask', label: '매번 묻기' },
+          { value: 'auto', label: '바로 추가' },
+        ]}
+        isOn={(value) => value === context.addNewStudents}
+        onPress={(value) => {
+          if (value !== context.addNewStudents) save({ addNewStudents: value });
+        }}
+      />
+    </div>
+  );
+}
+
+/** 천장 계산, or with the students unnamed the 반천장 실패 count: the last line of 스택 (72.6). */
+function PityLine({
+  live,
+  form,
+  setForm,
+  context,
+  setContext,
+}: {
+  live: Live;
+  form: RecordForm;
+  setForm: SetForm;
+  context: Context;
+  setContext: SetContext;
+}) {
+  const id = useId();
+  const save = useSettingSave(setContext);
+  return (
+    <div className="rr-foot-line has-help">
+      <span className="rr-setting-label">
+        <span id={id}>{form.studentsUnnamed ? '반천장 실패' : '천장 계산'}</span>
+        {!form.studentsUnnamed && <InlineHelp label="천장 계산" lines={PITY_HELP} />}
+      </span>
+      {form.studentsUnnamed ? (
+        <HalfFailures live={live} form={form} setForm={setForm} labelId={id} />
+      ) : (
+        <TogglePlate<'auto' | 'own'>
+          role="group"
+          aria-labelledby={id}
+          parts={[
+            { value: 'auto', label: '자동' },
+            { value: 'own', label: '직접 고름' },
+          ]}
+          isOn={(value) => (value === 'auto') === context.pityAuto}
+          onPress={(value) => {
+            if ((value === 'auto') !== context.pityAuto) save({ pityAuto: value === 'auto' });
+          }}
+        />
+      )}
+    </div>
   );
 }
 
@@ -1524,6 +1492,7 @@ function StackPart({
   form,
   setForm,
   context,
+  setContext,
   errorOf,
 }: {
   page: RecruitmentRecordPage;
@@ -1531,6 +1500,7 @@ function StackPart({
   form: RecordForm;
   setForm: SetForm;
   context: Context;
+  setContext: SetContext;
   errorOf: (field: FieldName) => string | null;
 }) {
   const { banner, record, prefill } = page;
@@ -1666,6 +1636,13 @@ function StackPart({
           })}
         </ul>
       )}
+      <PityLine
+        live={live}
+        form={form}
+        setForm={setForm}
+        context={context}
+        setContext={setContext}
+      />
     </Part>
   );
 }
@@ -2066,7 +2043,7 @@ export function AddConfirm({
           />
           <span>앞으로 모든 모집 기록에서 묻지 않고 바로 추가</span>
         </label>
-        <span className="rr-ask-note">설정에서 다시 바꿀 수 있어요</span>
+        <span className="rr-ask-note">모집 학생 목록 아래에서 다시 바꿀 수 있어요</span>
       </div>
       <p className="hint">건너뛰면 {skipScope}에서는 다시 묻지 않아요.</p>
     </div>

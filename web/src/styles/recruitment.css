@@ -2039,18 +2039,16 @@
   padding-bottom: 0.875rem;
 }
 
-/* 설정 (72.6). */
-.rr-settings {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.rr-setting-row {
+/* The settings as each part's last line (72.6, 94.1; from 2026-12-28 no 설정 part): a dashed
+   rule, the control 8px after its "?". */
+.rr-foot-line {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  border-top: 1px dashed var(--line);
+  padding-top: var(--space-3);
 }
 
 .rr-setting-label {
@@ -2058,17 +2056,6 @@
   align-items: center;
   gap: var(--space-1);
   font-size: var(--size-sm);
-}
-
-.rr-old-rule {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.rr-old-rule .rr-quiet {
-  font-size: var(--size-2xs);
 }
 
 /* The save area (72.7). */
