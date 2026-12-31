@@ -90,8 +90,10 @@ data class RankingRunOptions(
  * and the third in a row refuses it (plan 4). A 404 or 410 keeps the raid as refused; a 403 keeps it as
  * refused and ends the run at once, a 429 ends it at once and keeps nothing. The run never turns its
  * timer off: a person does, on the ERROR line every run that does not end with 0 writes (plan 4).
- * Under [MEMORY_FLOOR] of available memory the run stops by itself, as planned, with a WARN line and
- * no ERROR; the raids left wait for the next run (a raid it stopped in is counted as a failure).
+ * Under [MEMORY_FLOOR] of available memory the run stops by itself, as planned, with a WARN line; the
+ * raids left wait for the next run. A raid it stopped in while its clears were read is counted as a
+ * failure. A stop before any raid was stored, with none counted, ends with exit 1 (ERROR): memory that
+ * is low every night would otherwise leave the import standing still with no alarm.
  */
 @Service
 class RankingImportRun(
@@ -212,6 +214,9 @@ class RankingImportRun(
         /** Why the run stopped before its end as planned (the memory floor); null when it did not. */
         var stopped: String? = null
 
+        /** The stop was counted for the raid it came in (its clears were being read). */
+        var stopCounted = false
+
         fun all(): Int {
             removeLeftovers()
             val manifest =
@@ -271,11 +276,14 @@ class RankingImportRun(
             )
             refused.forEach { log.warn("import-ranking-stats refused: {}", it) }
             failed.forEach { log.warn("import-ranking-stats failed: {}", it) }
-            // A planned stop: WARN, not ERROR. The raids left are due at the next run.
-            stopped?.let { log.warn("import-ranking-stats: stopped early, {}", it) }
-            if (thrice.isNotEmpty()) note = "; failed 3 times, now refused: ${thrice.joinToString()}"
+            // A planned stop is a WARN line; the raids left are due at the next run.
+            stopped?.let { log.warn("import-ranking-stats: stopped early {}", it) }
+            // A stop that got nothing done and counted nothing: every night alike would never be heard of.
+            val standing = stopped != null && stored.isEmpty() && !stopCounted
+            if (standing) note += "; no raid stored, stopped early $stopped"
+            if (thrice.isNotEmpty()) note += "; failed 3 times, now refused: ${thrice.joinToString()}"
             return when {
-                failed.isNotEmpty() -> EXIT_FAILED
+                failed.isNotEmpty() || standing -> EXIT_FAILED
                 refused.isNotEmpty() -> EXIT_ATTENTION
                 else -> EXIT_OK
             }
@@ -371,7 +379,7 @@ class RankingImportRun(
             }
             // Too little memory before a fetch: the run stops here as planned, keeping nothing of this raid.
             low()?.let {
-                stopped = it
+                stopped = "before $name, $it"
                 return true
             }
             fetched++
@@ -403,6 +411,12 @@ class RankingImportRun(
                     runsFile.bytes,
                 )
                 try {
+                    // Downloads use little memory: a stop here is no fault of the raid and keeps nothing.
+                    low()?.let {
+                        restore(raid, last, before)
+                        stopped = "after the downloads of $name, $it"
+                        return true
+                    }
                     import.import(raid, dbFile.download, runsFile.download, now) {
                         low()?.let { throw RankingStopException(it) }
                     }
@@ -450,7 +464,8 @@ class RankingImportRun(
                 // The floor reached while this raid was read: counted for it, as the raid may be the cause
                 // (the third refuses it, which ends with ERROR); the run itself stops as planned.
                 counted(raid, name, e.message, failing, recent, reaskedAt, now)
-                stopped = e.message
+                stopped = "while $name was read, ${e.message}"
+                stopCounted = true
                 return true
             } catch (e: OutOfMemoryError) {
                 // Production exits on it (ExitOnOutOfMemoryError), with the count already written.
@@ -726,7 +741,8 @@ class RankingImportRun(
 
         /**
          * The run stops before the instance's available memory goes under this (plan 4: the import fits
-         * when it stays at 200 MB or more), so that no one has to stop it from outside.
+         * when it stays at 200 MB or more). Checked before each fetch, after the downloads and while the
+         * clears are read, not while a raid is written: the tallies are already whole then.
          */
         const val MEMORY_FLOOR = 200L shl 20
 

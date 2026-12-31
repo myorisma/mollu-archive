@@ -78,7 +78,7 @@ class RankingImport(
         db: RankingDownload,
         runs: RankingDownload,
         now: Instant = Instant.now(),
-        /** Called now and then while the files are read; throws [RankingStopException] to stop the run. */
+        /** Called every [CHECK_EVERY] clears; throws [RankingStopException] to stop the run. */
         check: () -> Unit = {},
     ): Long {
         val name = "${raid.content.code} ${RankingManifest.outside(raid.season)} ${raid.date}"
@@ -182,7 +182,6 @@ class RankingImport(
         leftOut: List<LeftOutRun> = RankingTeams.LEFT_OUT,
         check: () -> Unit = {},
     ): RaidData {
-        check()
         val scores = files.scores()
         val platinum = RankingSeasons.platinumRank(raid.content, season.startDay)
         val teamRanks = files.teamRanks()
@@ -641,7 +640,7 @@ class RankingImport(
         return HexFormat.of().formatHex(digest.digest())
     }
 
-    private companion object {
+    internal companion object {
         val JAPAN: ZoneId = ZoneId.of("Asia/Tokyo")
         const val BATCH = 1000
 
