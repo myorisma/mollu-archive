@@ -555,6 +555,7 @@ class RecruitmentService(
                 formOf,
                 newFor = memberId,
                 markedElsewhere = exchangeNews(memberId, formOf)[banner.facts.periodId].orEmpty(),
+                offeredElsewhere = exchangeOffers(memberId, banner.facts.periodId, formOf),
                 ownNew =
                     students
                         .filter { it.isNew != null }
@@ -684,7 +685,11 @@ class RecruitmentService(
             ids.associateWith { id ->
                 ownNew[id] ?: carried[id]?.first ?: (id !in owned && id !in markedInRecords)
             }
-        val offered = ids.filter { isNew.getValue(it) && it !in owned && carried[it]?.second != true }
+        // Offered once per student and period, whichever list holds its New (review r2 minor 4).
+        val offeredInRecords =
+            if (records.isEmpty()) emptySet() else recordOffers(memberId, records.map { it.facts.bannerId }, formOf)
+        val wasOffered = { id: Int -> carried[id]?.second == true || id in offeredInRecords }
+        val offered = ids.filter { isNew.getValue(it) && it !in owned && !wasOffered(it) }
 
         dsl.deleteFrom(t).where(t.USER_ID.eq(memberId), t.PERIOD_ID.eq(periodId)).execute()
         if (students.isNotEmpty()) {
@@ -711,7 +716,7 @@ class RecruitmentService(
                         id,
                         at,
                         first && isNew.getValue(id),
-                        first && (carried[id]?.second == true || id in offered),
+                        first && (wasOffered(id) || id in offered),
                     )
                 }.execute()
         }
@@ -809,11 +814,12 @@ class RecruitmentService(
         val pickupIds = periodBanners.flatMap { it.facts.pickupIds }.toSet()
         val shown = students.filter { it in pickupIds }
         val result = RecruitmentPity.exchanges(pulls, shown.size)
-        // The rim's kind (design standard 78.1): the period's lowest-ID banner with this pickup.
+        // The rim's kind (design standard 78.1): the period's lowest-ID banner with this pickup, as
+        // the kept 폼 (an exchange) or as the banner names it (a pickup to take).
         val typeOf = { id: Int ->
             periodBanners
                 .sortedBy { it.facts.id }
-                .first { id in it.facts.pickupIds }
+                .first { id in it.facts.pickupIds || id in it.shownPickupIds }
                 .facts.type
         }
         return RecruitmentPeriodExchanges(
@@ -882,6 +888,38 @@ class RecruitmentService(
                 RECRUITMENT_RECORDS.USER_ID.eq(memberId),
                 RECRUITMENT_RECORDS.BANNER_ID.`in`(bannerIds),
                 RECRUITMENT_RECORD_STUDENTS.IS_NEW.isTrue,
+            ).fetchSet { formOf(it.value1()!!) }
+
+    /** The students already offered for 내 학생 on the period's exchanges (once per student and period). */
+    private fun exchangeOffers(
+        memberId: Long,
+        periodId: Long,
+        formOf: (Int) -> Int,
+    ): Set<Int> =
+        dsl
+            .selectDistinct(RECRUITMENT_EXCHANGES.STUDENT_ID)
+            .from(RECRUITMENT_EXCHANGES)
+            .where(
+                RECRUITMENT_EXCHANGES.USER_ID.eq(memberId),
+                RECRUITMENT_EXCHANGES.PERIOD_ID.eq(periodId),
+                RECRUITMENT_EXCHANGES.ADD_OFFERED.isTrue,
+            ).fetchSet { formOf(it.value1()!!) }
+
+    /** The students already offered for 내 학생 on the member's records of [bannerIds]. */
+    private fun recordOffers(
+        memberId: Long,
+        bannerIds: List<Long>,
+        formOf: (Int) -> Int,
+    ): Set<Int> =
+        dsl
+            .selectDistinct(RECRUITMENT_RECORD_STUDENTS.STUDENT_ID)
+            .from(RECRUITMENT_RECORD_STUDENTS)
+            .join(RECRUITMENT_RECORDS)
+            .on(RECRUITMENT_RECORDS.ID.eq(RECRUITMENT_RECORD_STUDENTS.RECORD_ID))
+            .where(
+                RECRUITMENT_RECORDS.USER_ID.eq(memberId),
+                RECRUITMENT_RECORDS.BANNER_ID.`in`(bannerIds),
+                RECRUITMENT_RECORD_STUDENTS.ADD_OFFERED.isTrue,
             ).fetchSet { formOf(it.value1()!!) }
 
     /** Which of [ids] are in the member's 내 학생. */
@@ -1086,6 +1124,7 @@ class RecruitmentService(
         newFor: Long? = null,
         markedElsewhere: Set<Int> = emptySet(),
         ownNew: Map<Int, Boolean> = emptyMap(),
+        offeredElsewhere: Set<Int> = emptySet(),
     ): List<Int> {
         val t = RECRUITMENT_RECORD_STUDENTS
         val carried =
@@ -1103,11 +1142,12 @@ class RecruitmentService(
             ids.associateWith { id ->
                 ownNew[id] ?: carried[id]?.first ?: (newFor != null && id !in owned && id !in markedElsewhere)
             }
+        val wasOffered = { id: Int -> carried[id]?.second == true || id in offeredElsewhere }
         val offered =
             if (newFor == null) {
                 emptyList()
             } else {
-                ids.filter { isNew.getValue(it) && it !in owned && carried[it]?.second != true }
+                ids.filter { isNew.getValue(it) && it !in owned && !wasOffered(it) }
             }
         dsl.deleteFrom(t).where(t.RECORD_ID.eq(recordId)).execute()
         if (entries.isEmpty()) return offered
@@ -1135,7 +1175,7 @@ class RecruitmentService(
                     entry.tag?.code,
                     entry.source.code,
                     first && isNew.getValue(entry.studentId),
-                    first && (carried[entry.studentId]?.second == true || entry.studentId in offered),
+                    first && (wasOffered(entry.studentId) || entry.studentId in offered),
                 )
             }.execute()
         return offered

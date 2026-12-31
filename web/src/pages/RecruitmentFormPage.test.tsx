@@ -960,7 +960,7 @@ describe('the settings lines and the old rule (72.6, 94.1)', () => {
         },
       ],
     });
-  const PULLED_101 = (isNew: boolean) => ({
+  const pulled101 = (isNew: boolean) => ({
     studentId: 101,
     kind: 'pickup' as const,
     pityTag: null,
@@ -971,7 +971,7 @@ describe('the settings lines and the old rule (72.6, 94.1)', () => {
     Response.json(page({ banner: { ...OLD, recorded: true }, record: saved }));
 
   it('keeps a stored New through an untouched save: the exchange’s New moves to the pulled copy (review r2 blocking 2)', async () => {
-    const saved = periodRecord(5, 200, [PULLED_101(false)]);
+    const saved = periodRecord(5, 200, [pulled101(false)]);
     const server = serve({
       'GET /api/v1/me/recruitment': () =>
         Response.json(exchangedList(200, [{ id: 101, isNew: true }], [saved])),

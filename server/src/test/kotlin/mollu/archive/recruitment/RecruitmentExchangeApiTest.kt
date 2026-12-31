@@ -140,6 +140,25 @@ class RecruitmentExchangeApiTest : TacticDbTest() {
             }.andExpect { problem(403, SecurityProblems.CSRF) }
     }
 
+    /** Offered once per student and period: a New moved from the exchange to a pulled copy is not asked again. */
+    @Test
+    fun `a New offered on the exchange is not offered again when it moves to the record's pulled copy`() {
+        save(oldPickup, pulls(200)).andExpect { status { isOk() } }
+        exchange(oldPeriod, STRIKER_9001).andExpect {
+            status { isOk() }
+            jsonPath("$.newStudents.offered[0]") { value(STRIKER_9001) }
+        }
+        save(
+            oldPickup,
+            """{"gemPulls": 200, "students": [{"studentId": $STRIKER_9001, "isNew": true}],
+                "exchanges": [{"studentId": $STRIKER_9001, "isNew": false}]}""",
+        ).andExpect {
+            status { isOk() }
+            jsonPath("$.record.students[0].isNew") { value(true) }
+            jsonPath("$.newStudents.offered.length()") { value(0) }
+        }
+    }
+
     /** An old-rule banner naming the 폼 that is not kept (another started banner names the kept one). */
     @Test
     fun `the list gives an old-rule period whose banner names the unkept 폼, with its pickup's rim`() {
