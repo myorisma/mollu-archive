@@ -101,6 +101,9 @@ const localOnly = { proxy: { server: 'http://127.0.0.1:9', bypass: 'localhost,12
  */
 const EDITOR_AND_READ = /[\\/](editor|editor-[a-z-]+|read|share|list|inquiry)\.spec\.ts$/;
 
+/** The read screen's back link and its row in one tone (direction.md 5.10c). */
+const TACTIC_BACK_AND_ROW = /[\\/](tactic-back|read-row-fork)\.spec\.ts$/;
+
 /**
  * The 미래시, which leans on container queries, :has, light-dark, mask-image, round() and a sticky
  * grid column; Safari is the main phone engine.
@@ -126,7 +129,7 @@ const STUDENT_DETAIL = /[\\/]student-detail\.spec\.ts$/;
  * 내 모집 기록: the form's fields, radios and the delete dialog in WebKit too (direction.md 63.11),
  * and the 초회 mark's place (103).
  */
-const RECRUITMENT = /[\\/]recruitment(-first-copy)?\.spec\.ts$/;
+const RECRUITMENT = /[\\/]recruitment(-first-copy|-picks)?\.spec\.ts$/;
 
 /** Signing up, 내 정보 and logging out. */
 const ACCOUNT = /[\\/]account\.spec\.ts$/;
@@ -201,6 +204,9 @@ const YEAR_DATES = /[\\/]year-dates\.spec\.ts$/;
  */
 const MAIN_STORY = /[\\/]main-story\.spec\.ts$/;
 
+/** The picture host blocked (the CDN cut-off): every fallback in place, in WebKit too. */
+const ASSET_HOST_DOWN = /[\\/]asset-host-down\.spec\.ts$/;
+
 export default defineConfig({
   testDir: './e2e',
   // Browser tests only: e2e/*.test.ts are Vitest's unit tests of the helpers here.
@@ -268,6 +274,8 @@ export default defineConfig({
         BOSS_REWARDS,
         YEAR_DATES,
         MAIN_STORY,
+        TACTIC_BACK_AND_ROW,
+        ASSET_HOST_DOWN,
       ],
     },
     {

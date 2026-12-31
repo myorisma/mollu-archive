@@ -87,6 +87,11 @@
   white-space: nowrap;
 }
 
+/* No banner (91.3): the h3 starts the head, where a banner would, level with the rows from 60rem. */
+.page .ms-volume-head h3:first-child {
+  margin-top: 0;
+}
+
 .page .ms-volume-head h3.is-long {
   font-size: var(--size-sm);
 }
@@ -95,7 +100,8 @@
   margin: 0;
 }
 
-/* The banner whole on --fog, or the plate with no word: the banner's own 983:345 box, 240px at 390. */
+/* The banner whole on --fog, or the plate with no word while it loads or once it fails: the
+   banner's own 983:345 box, 240px at 390. */
 .ms-banner {
   display: block;
   width: min(100%, 240px);

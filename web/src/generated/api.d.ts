@@ -1846,6 +1846,7 @@ export interface components {
             /** Format: int64 */
             exTagId?: number | null;
             id: string;
+            secondTarget?: components["schemas"]["Target"] | null;
             /** Format: int32 */
             studentId: number;
             target?: components["schemas"]["Target"] | null;
@@ -2560,6 +2561,7 @@ export interface components {
             startsAt: string;
         };
         Party: {
+            clearTime?: string | null;
             members: components["schemas"]["Member"][];
             name?: string | null;
             startHp?: components["schemas"]["StartHp"] | null;
@@ -3355,6 +3357,8 @@ export interface components {
             number?: number | null;
             /** Format: int32 */
             order: number;
+            /** Format: int32 */
+            targetCount: number;
         };
         StudentGearResponse: {
             bondRanks: number[];
@@ -3618,7 +3622,7 @@ export interface components {
         TacticError: {
             path: string;
             /** @enum {string} */
-            reason: "unknownKind" | "unsupportedSchemaVersion" | "unknownStudent" | "unknownGimmick" | "gimmickOfOtherBoss" | "gimmickTargetNotAllowed" | "gimmickTargetNotMember" | "unknownExTag" | "startSkillNotMember" | "multipleAssists" | "studentTwiceInParty" | "studentInTwoParties" | "tooManyStartSkills" | "duplicateStartSkill" | "unknownBoss" | "contentNotForBoss" | "terrainNotForBoss" | "armorTypeNotBossArmor" | "difficultyTooHigh" | "bossNotReleased" | "unknownSeason" | "seasonMismatch" | "seasonNotRepresentative" | "tooLarge" | "tooLong" | "tooMany" | "invalidVideoUrl" | "invalidText" | "numberOutOfRange" | "noUniqueItem" | "startHpRequired" | "invalidId" | "duplicateId" | "unknownPicture" | "duplicatePicture" | "pictureQuota" | "unknownProperty" | "invalidValue" | "duplicateProperty" | "duplicateSlot" | "invalidTimeRemaining" | "publishConditionUnmet" | "malformedJson";
+            reason: "unknownKind" | "unsupportedSchemaVersion" | "unknownStudent" | "unknownGimmick" | "gimmickOfOtherBoss" | "gimmickTargetNotAllowed" | "gimmickTargetNotMember" | "unknownExTag" | "secondTargetNotAllowed" | "secondTargetSame" | "startSkillNotMember" | "multipleAssists" | "studentTwiceInParty" | "studentInTwoParties" | "tooManyStartSkills" | "duplicateStartSkill" | "unknownBoss" | "contentNotForBoss" | "terrainNotForBoss" | "armorTypeNotBossArmor" | "difficultyTooHigh" | "bossNotReleased" | "unknownSeason" | "seasonMismatch" | "seasonNotRepresentative" | "tooLarge" | "tooLong" | "tooMany" | "invalidVideoUrl" | "invalidText" | "numberOutOfRange" | "noUniqueItem" | "startHpRequired" | "invalidId" | "duplicateId" | "unknownPicture" | "duplicatePicture" | "pictureQuota" | "unknownProperty" | "invalidValue" | "duplicateProperty" | "duplicateSlot" | "invalidTimeRemaining" | "publishConditionUnmet" | "malformedJson";
         };
         TacticForkedFrom: {
             available: boolean;
@@ -7906,7 +7910,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["TacticProblem"];
                 };
             };
-            /** @description `code`: `pictureQuota` (the tactic has 20 pending pictures, uploaded but on no saved card; the daily cleanup removes those no document or draft names a day or more after their upload) or `pictureHourly` (the member tried 30 uploads in the last hour, refused ones included). */
+            /** @description `code`: `pictureQuota` (the tactic's saved document or stored draft names 5 pending pictures, uploaded and not saved yet; or the member has 200 pending pictures or 50 MiB of them over all tactics, named or not; the daily cleanup removes those no document or draft names a day or more after their upload) or `pictureHourly` (the member tried 20 uploads in the last hour, refused ones included). */
             429: {
                 headers: {
                     [name: string]: unknown;

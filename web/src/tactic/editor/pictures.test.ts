@@ -272,7 +272,7 @@ describe('pictureErrorText for pictureQuota', () => {
   it('says how to free the quota for pictureQuota', () => {
     const error = new ApiError(429, 'pictureQuota');
     expect(pictureErrorText(error)).toBe(
-      '저장하지 않은 그림이 너무 많습니다. 카드에 넣은 그림을 저장하면 더 올릴 수 있습니다.',
+      '저장하지 않은 그림이 너무 많습니다. 카드에 넣은 그림을 저장하면 더 올릴 수 있습니다. 그래도 안 되면 하루쯤 뒤에 다시 올려 주세요.',
     );
   });
 });

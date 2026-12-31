@@ -1,11 +1,14 @@
 package mollu.archive.tactic
 
+import mollu.archive.jooq.tables.references.STUDENT_EX_TAGS
 import mollu.archive.security.SecurityConfig
 import mollu.archive.tactic.TacticTestData.EX_TAG_10001
 import mollu.archive.tactic.TacticTestData.EX_TAG_10001_OFF
 import mollu.archive.tactic.TacticTestData.EX_TAG_20001
+import mollu.archive.tactic.TacticTestData.SAME_NAME_TANKER
 import mollu.archive.tactic.TacticTestData.SPECIAL_20001
 import mollu.archive.tactic.TacticTestData.STRIKER_10001
+import mollu.archive.tactic.TacticTestData.STRIKER_9001
 import mollu.archive.tactic.document.Slot
 import mollu.archive.tactic.document.TacticDocument
 import mollu.archive.tactic.document.Target
@@ -94,9 +97,9 @@ class ExTagTacticApiTest : TacticDbTest() {
         assertEquals(
             json.readTree(
                 """
-                [{"id":41,"name":"1충전","mark":"charge","number":1,"modeState":null,"order":41},
-                 {"id":42,"name":"꺼진 태그","mark":"other","number":null,"modeState":null,"order":42},
-                 {"id":43,"name":"모드 진입","mark":"mode","number":null,"modeState":"on","order":43}]
+                [{"id":41,"name":"1충전","mark":"charge","number":1,"modeState":null,"order":41,"targetCount":1},
+                 {"id":42,"name":"꺼진 태그","mark":"other","number":null,"modeState":null,"order":42,"targetCount":1},
+                 {"id":43,"name":"모드 진입","mark":"mode","number":null,"modeState":"on","order":43,"targetCount":1}]
                 """,
             ),
             read["exTags"],
@@ -104,6 +107,41 @@ class ExTagTacticApiTest : TacticDbTest() {
         // The document keeps the IDs as it was saved.
         val blocks = read["tactic"]["document"]["parties"][0]["steps"][0]["blocks"]
         assertEquals(listOf(42L, 41L), blocks.values().filter { it.has("exTagId") }.map { it["exTagId"].longValue() })
+    }
+
+    @Test
+    fun `a second target's student comes with the read, and the tag says it takes two`() {
+        dsl
+            .update(STUDENT_EX_TAGS)
+            .set(STUDENT_EX_TAGS.TARGET_COUNT, 2.toShort())
+            .where(STUDENT_EX_TAGS.ID.eq(EX_TAG_10001))
+            .execute()
+        val two =
+            TacticSamples.ex(
+                "b1",
+                STRIKER_10001,
+                target = Target.Student(STRIKER_9001),
+                exTagId = EX_TAG_10001,
+                secondTarget = Target.Student(SAME_NAME_TANKER),
+            )
+        val document =
+            TacticSamples.document(
+                listOf(
+                    TacticSamples.party(
+                        members = listOf(TacticSamples.member(Slot.STRIKER1, STRIKER_10001)),
+                        startSkills = emptyList(),
+                        steps = listOf(TacticSamples.card("s1", blocks = listOf(two))),
+                    ),
+                ),
+            )
+
+        val read = get("/api/v1/tactics/${save(document)}")
+
+        assertEquals(listOf(2), read["exTags"].values().map { it["targetCount"].intValue() })
+        assertEquals(
+            listOf(STRIKER_9001, STRIKER_10001, SAME_NAME_TANKER),
+            read["students"].values().map { it["id"].intValue() },
+        )
     }
 
     @Test

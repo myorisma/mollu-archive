@@ -121,6 +121,41 @@ describe('readDraft', () => {
     expect(readDraft(draft)).toBeNull();
   });
 
+  // Spec 6.3 "Second target of an EX block": an old EX without one reads as before (above).
+  it('reads an EX block with a second target', () => {
+    const blocks = [
+      {
+        type: 'ex',
+        id: 't1',
+        studentId: 20060,
+        exTagId: 26,
+        target: { kind: 'student', studentId: 10001 },
+        secondTarget: { kind: 'student', studentId: 10002 },
+      },
+    ];
+    const draft = changed(stored(draftOf(content())), [...first, 'steps', 0, 'blocks'], blocks);
+    const step = readDraft(draft)?.document.parties[0].steps[0];
+    expect(step?.kind === 'card' ? step.blocks : null).toEqual(blocks);
+  });
+
+  it.each<[string, unknown]>([
+    [
+      'an EX with a wrong second target',
+      { type: 'ex', id: 't1', studentId: 1, secondTarget: { kind: 'x' } },
+    ],
+    [
+      'a basic skill with a second target',
+      { type: 'basic', id: 't1', studentId: 1, secondTarget: { kind: 'boss' } },
+    ],
+    [
+      'a copy with a second target',
+      { type: 'copy', id: 't1', studentId: 1, secondTarget: { kind: 'boss' } },
+    ],
+  ])('does not read %s', (_, block) => {
+    const draft = changed(stored(draftOf(content())), [...first, 'steps', 0, 'blocks'], [block]);
+    expect(readDraft(draft)).toBeNull();
+  });
+
   it('takes out a member’s old stats', () => {
     const draft = changed(stored(draftOf(content())), [...first, 'members', 0, 'spec'], {
       star: 5,
@@ -158,6 +193,17 @@ describe('readDraft', () => {
     const party = readDraft(draft)?.document.parties[0];
     expect(party?.members[0].perfect).toBe(true);
     expect(party?.startHp).toEqual({ bars: 111, man: 1000 });
+  });
+
+  // Spec 6.3 "Clear time per party": read now, written from a later release.
+  it('keeps a party’s clear time', () => {
+    const draft = changed(stored(draftOf(content())), [...first, 'clearTime'], '1:39.966');
+    expect(readDraft(draft)?.document.parties[0]).toMatchObject({ clearTime: '1:39.966' });
+  });
+
+  it('does not read a party clear time that is not text', () => {
+    const draft = changed(stored(draftOf(content())), [...first, 'clearTime'], 99_966);
+    expect(readDraft(draft)).toBeNull();
   });
 
   it('reads the tactic info of before 2026-12-03 as text, without 원작자', () => {

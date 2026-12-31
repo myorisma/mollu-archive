@@ -1370,7 +1370,7 @@ describe('the form', () => {
     expect(optionNames()).toEqual(['두폼가이 배너 픽업']);
     await click(screen.getByRole('option'));
     await add('두폼가');
-    const chosen = screen.getAllByRole('button', { name: /^두폼가 New( 초회)?, 한 명 빼기$/ });
+    const chosen = screen.getAllByRole('button', { name: /^두폼가( New 초회)?, 한 명 빼기$/ });
     expect(chosen.map((tile) => tile.closest('li')?.className)).toEqual([
       'rr-pick rr-spick-pickup',
       'rr-pick rr-spick-pickup',
@@ -2276,14 +2276,14 @@ describe('the form, live (63.6)', () => {
     await add('코토네');
     const result = document.querySelector('.rr-result-box');
     expect(result?.textContent).toContain('픽업 못 얻음');
-    // The chosen pickup tile keeps the picker's mark; another student's tile has none (72.3).
+    // The chosen pickup tile keeps the outline and carries Pick Up!; another student's tile has none (72.3).
     await add('학생가(수영복)');
     const chosen = screen.getByRole('list', { name: '나온 학생' });
     const [koto, pickup] = within(chosen).getAllByRole('listitem');
     expect(pickup.className).toContain('rr-spick-pickup');
-    expect(pickup.textContent).toContain('픽업');
+    expect(pickup.querySelector('.rr-pu')).not.toBeNull();
     expect(koto.className).not.toContain('rr-spick-pickup');
-    expect(koto.textContent).not.toContain('픽업');
+    expect(koto.querySelector('.rr-pu')).toBeNull();
   });
 });
 

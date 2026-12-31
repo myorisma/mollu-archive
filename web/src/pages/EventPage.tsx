@@ -41,7 +41,7 @@ const LONG_EVENT_NAME = 13;
 
 /** The currency picture before its heading words (90.3), or the --fog square without one or once it fails. */
 function CurrencyPicture({ url }: { url: string | null | undefined }) {
-  const src = usePicture(url);
+  const src = usePicture(url, 'background');
   const picture = src
     ? ({ '--currency-pic': `url(${JSON.stringify(src)})` } as CSSProperties)
     : undefined;

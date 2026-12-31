@@ -369,7 +369,7 @@ describe('the home 이번 달 생일 and 업데이트 소식 (direction.md 62.4,
 });
 
 describe('the home 메인 스토리 and 공식 링크 (direction.md 71.4, 62.9)', () => {
-  it('shows one row per server with its chapter plate, never the old volume banner, and no 전체 보기', async () => {
+  it('shows one row per server with its chapter plate, never the old volume banner, and 전체 보기', async () => {
     stubFetch({
       mainStory: {
         kr: {
@@ -431,9 +431,24 @@ describe('the home 메인 스토리 and 공식 링크 (direction.md 71.4, 62.9)'
     expect(rows[0].querySelector('.home-story-text b')?.getAttribute('title')).toBe(
       '2부 Vol.4 시험 편 3장 전반',
     );
-    // No 「전체 보기」 and no row links while /stories/main is the 준비 중 page.
-    expect(within(block).queryByRole('link', { name: '전체 보기 ›' })).toBeNull();
-    expect(within(block).queryByRole('link', { name: '메인 스토리 ›' })).toBeNull();
+    // /stories/main is open (beta): 「전체 보기」 and the rows link to it.
+    expect(within(block).getByRole('link', { name: '전체 보기 ›' }).getAttribute('href')).toBe(
+      '/stories/main',
+    );
+  });
+
+  it('links nothing while the page is 준비 중', () => {
+    const kr = { part: 2, volume: 'Vol.4 시험 편', chapter: 3, startsAt: '2026-12-09T02:00:00Z' };
+    render(
+      <MemoryRouter>
+        <HomeMainStory
+          story={{ kr, jp: null }}
+          now={new Date('2026-12-28T00:00:00Z')}
+          linked={false}
+        />
+      </MemoryRouter>,
+    );
+    const block = screen.getByRole('region', { name: '메인 스토리' });
     expect(within(block).queryAllByRole('link')).toHaveLength(0);
   });
 

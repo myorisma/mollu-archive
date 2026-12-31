@@ -61,6 +61,19 @@ class ExTagFileTest {
         assertEquals(FileExTag("neru-uniform-extra-as-ex", 10111, "CH0280Ex02", null, enabled = false), switchOff)
         // A main EX's own tag has no seed.
         assertNull(tags.single { it.key == "hina-dress-start" }.seedId)
+        // Only the aim of 이부키(수영복) takes two targets (spec 6.2 "Number of targets").
+        assertEquals(listOf("ibuki-swimsuit-aim"), tags.filter { it.values?.targets == 2 }.map { it.key })
+    }
+
+    @Test
+    fun `targets is 1 unless set, and only 1 or 2`() {
+        assertEquals(1, parse(file(entry())).single().values!!.targets)
+        assertEquals(2, parse(file(entry("targets" to "2"))).single().values!!.targets)
+        assertEquals(1, parse(file(entry("targets" to "null"))).single().values!!.targets)
+        fails(file(entry("targets" to "3")), "targets is not 1 or 2")
+        fails(file(entry("targets" to "0")), "targets is not 1 or 2")
+        fails(file(entry("targets" to "\"2\"")), "targets is not 1 or 2")
+        fails(file(entry("targets" to "2.0")), "targets is not 1 or 2")
     }
 
     @Test

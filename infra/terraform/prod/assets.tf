@@ -362,6 +362,9 @@ resource "aws_cloudfront_response_headers_policy" "assets" {
 # PriceClass_200 takes in the Korean and Japanese edges; 100 is only North America and Europe.
 # Only while var.assets_origin is cloudfront or both. Refer to it as
 # one(aws_cloudfront_distribution.assets[*].<attribute>).
+# On when made. Afterwards Terraform keeps what it finds (ignore_changes): the cut-off
+# (cdn-cutoff.tf) switches it off, and only a person switches it on again. The check below warns
+# while it is off.
 resource "aws_cloudfront_distribution" "assets" {
   count           = local.cdn ? 1 : 0
   enabled         = true
@@ -408,6 +411,17 @@ resource "aws_cloudfront_distribution" "assets" {
     acm_certificate_arn            = var.domain_name != "" ? aws_acm_certificate_validation.assets[0].certificate_arn : null
     ssl_support_method             = var.domain_name != "" ? "sni-only" : null
     minimum_protocol_version       = var.domain_name != "" ? "TLSv1.2_2021" : null
+  }
+
+  lifecycle {
+    ignore_changes = [enabled]
+  }
+}
+
+check "assets_cdn_on" {
+  assert {
+    condition     = alltrue(aws_cloudfront_distribution.assets[*].enabled)
+    error_message = "The asset CDN is switched off (the cut-off in cdn-cutoff.tf, or by hand): pictures fall back to text. Terraform does not switch it on; a person does, by the private operations guide."
   }
 }
 

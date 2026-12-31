@@ -761,6 +761,163 @@ describe('EditorPage', () => {
     ).toBeTruthy();
   });
 
+  // Spec 6.3 "Second target of an EX block", direction.md 56.3: a tag of targetCount 2.
+  it('takes two targets on an EX whose tag takes two, with a "−" each', async () => {
+    const two = structuredClone(EXAMPLE);
+    two.parties[0].members.push(
+      { slot: 'striker2', studentId: 10004, assist: false },
+      { slot: 'striker3', studentId: 10005, assist: false },
+      { slot: 'striker4', studentId: 10006, assist: false },
+    );
+    const first = two.parties[0].steps[0];
+    if (first.kind !== 'card') throw new Error('s1 is a card');
+    first.blocks.push(
+      {
+        type: 'ex',
+        id: 't1',
+        studentId: 10004,
+        exTagId: 803,
+        target: { kind: 'student', studentId: 10001 },
+        secondTarget: { kind: 'student', studentId: 10005 },
+      },
+      { type: 'ex', id: 't2', studentId: 10004, exTagId: 803, target: { kind: 'boss' } },
+    );
+    editServer(
+      {},
+      editResponse(two, {
+        exTags: [
+          {
+            id: 803,
+            name: '지정',
+            mark: 'designate',
+            number: null,
+            modeState: null,
+            order: 3,
+            targetCount: 2,
+          },
+        ],
+      }),
+    );
+    await openEditor();
+
+    fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
+    const card = document.getElementById('card-s1') as HTMLElement;
+    const block = card.querySelector('[data-focus="block-t1"]') as HTMLElement;
+    const tool = (name: string) => within(card).queryByRole('button', { name });
+    expect(block.textContent).toContain('EX 지정 시험학생사, 대상 시험학생일, 시험학생오');
+    // A boss saved before gets no second place.
+    expect(tool('EX 지정 시험학생사 대상 보스 빼기')).toBeTruthy();
+    expect(within(card).queryAllByRole('button', { name: /두 번째 대상 고르기/ })).toHaveLength(0);
+
+    // The first out: the second takes its place, and the focus goes to the "−" left.
+    await act(async () => {
+      fireEvent.click(tool('EX 지정 시험학생사 대상 시험학생일 빼기') as HTMLElement);
+    });
+    expect(block.textContent).toContain('EX 지정 시험학생사, 대상 시험학생오');
+    expect(document.activeElement).toBe(tool('EX 지정 시험학생사 대상 시험학생오 빼기'));
+
+    // The second "+" opens the picker with the one set pressed; the next press applies both.
+    const add = tool('EX 지정 시험학생사 두 번째 대상 고르기') as HTMLElement;
+    expect(add.getAttribute('aria-haspopup')).toBe('dialog');
+    fireEvent.click(add);
+    const list = screen.getByRole('list', { name: '대상 후보' });
+    expect(
+      within(list)
+        .getAllByRole('button')
+        .map((each) => each.textContent),
+    ).toEqual(['시험학생일', '시험학생사', '시험학생오', '시험학생육']);
+    expect(
+      within(list).getByRole('button', { name: '시험학생오' }).getAttribute('aria-pressed'),
+    ).toBe('true');
+    await act(async () => {
+      fireEvent.click(within(list).getByRole('button', { name: '시험학생육' }));
+    });
+    expect(screen.queryByRole('list', { name: '대상 후보' })).toBeNull();
+    expect(block.textContent).toContain('EX 지정 시험학생사, 대상 시험학생오, 시험학생육');
+
+    // The second out: the focus goes to the first's "−".
+    await act(async () => {
+      fireEvent.click(tool('EX 지정 시험학생사 대상 시험학생육 빼기') as HTMLElement);
+    });
+    expect(document.activeElement).toBe(tool('EX 지정 시험학생사 대상 시험학생오 빼기'));
+    // The last out: the focus goes to the "+".
+    await act(async () => {
+      fireEvent.click(tool('EX 지정 시험학생사 대상 시험학생오 빼기') as HTMLElement);
+    });
+    expect(document.activeElement).toBe(tool('EX 지정 시험학생사 대상 고르기'));
+  });
+
+  // Spec 6.3, direction.md 56.3: the first "+" of a two-target tag picks both in one opening, and
+  // one undo takes both out; 「1명으로 정하기」 sets one.
+  it('picks two targets from the first "+", undone in one step, or one with 1명으로 정하기', async () => {
+    const two = structuredClone(EXAMPLE);
+    two.parties[0].members.push(
+      { slot: 'striker2', studentId: 10004, assist: false },
+      { slot: 'striker3', studentId: 10005, assist: false },
+    );
+    const first = two.parties[0].steps[0];
+    if (first.kind !== 'card') throw new Error('s1 is a card');
+    first.blocks.push(
+      { type: 'ex', id: 't1', studentId: 10004, exTagId: 803 },
+      { type: 'ex', id: 't2', studentId: 10004, exTagId: 803 },
+    );
+    editServer(
+      {},
+      editResponse(two, {
+        exTags: [
+          {
+            id: 803,
+            name: '지정',
+            mark: 'designate',
+            number: null,
+            modeState: null,
+            order: 3,
+            targetCount: 2,
+          },
+        ],
+      }),
+    );
+    await openEditor();
+
+    fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
+    const card = document.getElementById('card-s1') as HTMLElement;
+    const spoken = (id: string) =>
+      (card.querySelector(`[data-focus="block-${id}"]`) as HTMLElement).textContent;
+    const [add1, add2] = within(card).getAllByRole('button', {
+      name: 'EX 지정 시험학생사 대상 고르기',
+    });
+    const pick = async (name: string) => {
+      const list = screen.getByRole('list', { name: '대상 후보' });
+      await act(async () => {
+        fireEvent.click(within(list).getByRole('button', { name }));
+      });
+    };
+
+    fireEvent.click(add1);
+    expect(document.querySelector('.picker-count')?.textContent).toBe('0/2');
+    await pick('시험학생오');
+    await pick('시험학생일');
+    expect(spoken('t1')).toContain('EX 지정 시험학생사, 대상 시험학생오, 시험학생일');
+    // One undo step for both.
+    await act(async () => {
+      fireEvent.click(
+        within(card.closest('.steps-box') as HTMLElement).getByRole('button', {
+          name: '실행 취소',
+        }),
+      );
+    });
+    expect(spoken('t1')).not.toContain('대상');
+
+    fireEvent.click(add2);
+    await pick('시험학생일');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '1명으로 정하기' }));
+    });
+    expect(screen.queryByRole('list', { name: '대상 후보' })).toBeNull();
+    expect(spoken('t2')).toContain('EX 지정 시험학생사, 대상 시험학생일');
+    expect(spoken('t2')).not.toContain('시험학생일,');
+  });
+
   it('saves, and says so', async () => {
     const server = serveExample({
       [PUT]: savedAnswer(4),

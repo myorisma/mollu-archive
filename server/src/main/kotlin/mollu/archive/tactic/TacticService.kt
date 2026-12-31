@@ -298,7 +298,8 @@ class TacticService(
      *
      * Copied: the title, the description, the document, the five boss conditions, the season tag,
      * and the video. Nothing is added to the copy (spec 11.1). Not copied: the score, the clear time, the
-     * draft, and so not the likes, which belong to the source's row.
+     * draft, and so not the likes, which belong to the source's row. The parties' clear times are taken
+     * out of the copied document too (spec 6.3 "Clear time per party").
      *
      * The stored document is copied as stored, not checked again: an old one that the validator of
      * today would refuse forks too, and the fork's next save checks it (plan section 6.1). One that
@@ -360,12 +361,20 @@ class TacticService(
                 .returningResult(TACTICS.ID)
                 .fetchSingle()
                 .value1()!!
+        // Party clear times are not copied, as the cover's is not (spec 6.3 "Clear time per party").
+        val timeless =
+            if (document.parties.none { it.clearTime != null }) {
+                document
+            } else {
+                document.copy(parties = document.parties.map { it.copy(clearTime = null) })
+            }
         // Card pictures are copied into rows of the member, and the copy names the new IDs (plan 7).
-        val (copied, droppedPictures) = pictures.copyForFork(source.id!!, id, viewer.memberId, document)
-        if (copied != null) {
+        val (copied, droppedPictures) = pictures.copyForFork(source.id!!, id, viewer.memberId, timeless)
+        val rewritten = copied ?: timeless.takeIf { it !== document }
+        if (rewritten != null) {
             dsl
                 .update(TACTICS)
-                .set(TACTICS.DOCUMENT, JSON.valueOf(TacticJson.mapper.writeValueAsString(copied)))
+                .set(TACTICS.DOCUMENT, JSON.valueOf(TacticJson.mapper.writeValueAsString(rewritten)))
                 .where(TACTICS.ID.eq(id))
                 .execute()
         }

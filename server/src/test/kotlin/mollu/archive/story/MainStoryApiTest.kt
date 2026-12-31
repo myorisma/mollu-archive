@@ -390,7 +390,7 @@ class MainStoryApiTest {
         }
     }
 
-    /** The order the user confirmed on 2026-12-28 (spec 8 v1.410), labels letter for letter, no banners yet. */
+    /** The order the user confirmed on 2026-12-28 (spec 8 v1.410), labels letter for letter. */
     @Test
     fun `the volume list is the game menu's order`() {
         assertEquals(
@@ -412,7 +412,25 @@ class MainStoryApiTest {
             ),
             MainStoryLists.VOLUMES.map { it.part to it.volume },
         )
-        assertTrue(MainStoryLists.VOLUMES.all { it.bannerSlug == null })
+    }
+
+    /** The seven linked banners (plan 2026-12-28 section 2); in 2부 the slug runs one number ahead. */
+    @Test
+    fun `the linked banners go with their volumes by name, the rest have none`() {
+        assertEquals(
+            mapOf(
+                (1 to "Vol.4 카르바노그의 토끼 편") to "vol-4",
+                (1 to "Vol.5 백화요란 편") to "vol-5",
+                (1 to "Vol.6 흘러간 시간들의 오라토리오 편") to "vol-6",
+                (2 to "프롤로그") to "part2-prologue",
+                (2 to "Vol.0 총학생회 편") to "part2-vol-1",
+                (2 to "Vol.1 불꽃과 그림자 편") to "part2-vol-2",
+                (2 to "Vol.2 오디세이아 편") to "part2-vol-3",
+            ),
+            MainStoryLists.VOLUMES
+                .filter { it.bannerSlug != null }
+                .associate { (it.part to it.volume) to it.bannerSlug },
+        )
     }
 
     private fun entry(

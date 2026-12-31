@@ -475,7 +475,7 @@ describe('the rail (direction.md 31.2)', () => {
     expect(document.activeElement).toBe(field);
 
     // In the flyout, an Esc a handler already took is not the flyout's either.
-    const item = within(side).getByRole('link', { name: '메인 스토리' });
+    const item = within(side).getByRole('link', { name: '메인 스토리, beta' });
     item.focus();
     item.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
     fireEvent.keyDown(item, { key: 'Escape' });

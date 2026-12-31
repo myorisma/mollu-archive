@@ -1,5 +1,6 @@
 import type { Block, CardStep, Target } from '../../api';
-import { removeBlock, setTarget } from '../../tactic/editor/edit';
+import { removeBlock, setSecondTarget, setTarget } from '../../tactic/editor/edit';
+import { takesTwoTargets } from '../../tactic/editor/targets';
 import type { TacticNames } from '../../tactic/names';
 import type { BlockPress } from '../tactic/BlockPress';
 import { PlusMark } from '../tactic/BlockTarget';
@@ -10,6 +11,7 @@ import { useStepsStatus } from './stepsStatus';
 export const blockFocus = (id: string) => `block-${id}`;
 const deleteFocus = (id: string) => `block-delete-${id}`;
 const addFocus = (id: string) => `target-add-${id}`;
+const removeFocus = (id: string) => `target-remove-${id}`;
 
 /** The editor hint under the chosen card's blocks (direction.md 29.6, AI wording). */
 export const BLOCK_TOOLS_HINT = '끌어서 옮깁니다.';
@@ -59,8 +61,11 @@ function targetName(target: Target, names: TacticNames): string {
  * keeps only 1–6, the undo keys and Esc). Tab goes block button → "−" or "+" → ×.
  *
  * Focus: a delete sends it to the next block, the one before after the card's last, else to the
- * card; a target removal sends it to the "+". The deletes and removals report through
- * [useStepsStatus].
+ * card; a target removal sends it to the "−" of the target left, else to the "+". The deletes and
+ * removals report through [useStepsStatus].
+ *
+ * An EX whose tag takes two students (spec 6.3 "Second target of an EX block") has a "−" on each
+ * target, and with one student target a second "+" after it ([BlockPress.addSecondTarget]).
  */
 export function useBlockTools({
   party,
@@ -74,7 +79,8 @@ export function useBlockTools({
   step: CardStep;
   chosenBlock: string | null;
   onChooseBlock: (blockId: string | null) => void;
-  onAddTarget: (blockId: string, opener: HTMLElement) => void;
+  /** [second]: the EX's second "+". */
+  onAddTarget: (blockId: string, opener: HTMLElement, second: boolean) => void;
   /** The card's own focus target, for a delete that leaves it empty. */
   cardFocus: string;
 }) {
@@ -90,10 +96,43 @@ export function useBlockTools({
     focusLater(next ? blockFocus(next.id) : cardFocus);
   }
 
-  function removeTarget(block: Block) {
-    edit((now) => setTarget(now, party, step.id, block.id, null));
+  /**
+   * Takes a target out; the first's place takes the second (edit.ts setTarget). The second's "−"
+   * hands the focus to the first's before it goes: once the pressed one is gone, nothing inside the
+   * block has the focus, and the first's "−" is hidden then (direction.md 29.6), so it could not
+   * take it after the render.
+   */
+  function removeTarget(block: Block, second: boolean, pressed: HTMLElement) {
+    if (second) {
+      pressed
+        .closest('.block')
+        ?.querySelector<HTMLElement>(`[data-focus="${removeFocus(block.id)}"]`)
+        ?.focus();
+    }
+    const left = second || (block.type === 'ex' && block.secondTarget != null);
+    edit((now) =>
+      second
+        ? setSecondTarget(now, party, step.id, block.id, null)
+        : setTarget(now, party, step.id, block.id, null),
+    );
     status('대상을 뺐습니다.');
-    focusLater(addFocus(block.id));
+    focusLater(left ? removeFocus(block.id) : addFocus(block.id));
+  }
+
+  function minus(block: Block, words: string, target: Target, second: boolean) {
+    return (
+      <button
+        type="button"
+        className="block-tool target-remove"
+        data-focus={second ? undefined : removeFocus(block.id)}
+        aria-label={`${words} 대상 ${targetName(target, names)} 빼기`}
+        onClick={(event) => removeTarget(block, second, event.currentTarget)}
+      >
+        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+          <path d="M2 5h6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      </button>
+    );
   }
 
   /** The [BlockPress] of a block of this card, with its tools. */
@@ -105,6 +144,10 @@ export function useBlockTools({
     const targetable =
       skill || (block.type === 'gimmick' && names.gimmick(block.gimmickId).studentTarget);
     const target = block.type === 'custom' ? null : (block.target ?? null);
+    const second = block.type === 'ex' ? (block.secondTarget ?? null) : null;
+    // A boss or written-in first target saved before gets no second place (spec 6.3).
+    const secondPlace =
+      second === null && target?.kind === 'student' && takesTwoTargets(block, names);
     return {
       pressed: chosen,
       onPress: (event) => {
@@ -114,18 +157,8 @@ export function useBlockTools({
         if (chosen && event.detail > 0) event.currentTarget.blur();
       },
       focusKey: blockFocus(block.id),
-      removeTarget: target && (
-        <button
-          type="button"
-          className="block-tool target-remove"
-          aria-label={`${words} 대상 ${targetName(target, names)} 빼기`}
-          onClick={() => removeTarget(block)}
-        >
-          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-            <path d="M2 5h6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          </svg>
-        </button>
-      ),
+      removeTarget: target && minus(block, words, target, false),
+      removeSecondTarget: second && minus(block, words, second, true),
       addTarget: targetable && target === null && (
         <button
           type="button"
@@ -133,7 +166,18 @@ export function useBlockTools({
           data-focus={addFocus(block.id)}
           aria-label={`${words} 대상 고르기`}
           aria-haspopup="dialog"
-          onClick={(event) => onAddTarget(block.id, event.currentTarget)}
+          onClick={(event) => onAddTarget(block.id, event.currentTarget, false)}
+        >
+          <PlusMark />
+        </button>
+      ),
+      addSecondTarget: secondPlace && (
+        <button
+          type="button"
+          className="block-tool target-add is-second"
+          aria-label={`${words} 두 번째 대상 고르기`}
+          aria-haspopup="dialog"
+          onClick={(event) => onAddTarget(block.id, event.currentTarget, true)}
         >
           <PlusMark />
         </button>

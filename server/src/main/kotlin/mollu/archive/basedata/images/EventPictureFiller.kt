@@ -25,11 +25,13 @@ import org.springframework.stereotype.Service
  * writes to the store. The same rules as [BossArtFiller], per event:
  *
  * - the events looked at are those the code knows, those that already have a row of the kind, and
- *   those an object under the kind's prefix names (`<event ID>-<hash>.png`); other keys are ignored;
+ *   those an object under the kind's prefix names (`<event ID>-<hash>.<the kind's ending>`); other keys,
+ *   the old `.png` of a banner among them, are ignored;
  * - no object is `noSource` (the row stays as it is, or is not made); more than one is
  *   `ambiguousFile`; one for an event the code does not know is `sourceNotAllowed`; one is read
- *   back, and only a PNG (the main picture and key art: a WebP) of at most 1 MB whose bytes match the hash in its key and the full SHA-256
- *   in the code is recorded, with one statement that applies only when the row is not taken down
+ *   back, and only a picture of the kind's stored format (PNG; a banner, main picture and key art:
+ *   WebP) of at most 1 MB whose bytes match the hash in its key and the full SHA-256 in the code is
+ *   recorded, with one statement that applies only when the row is not taken down
  *   and no takedown flag covers the kind's prefix.
  *
  * A takedown flag on the prefix (`events/banner/`, `events/enter/`, `events/` or all assets) fails

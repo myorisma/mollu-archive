@@ -16,6 +16,8 @@ data class FileExTagValues(
     val number: Int?,
     val modeState: ExTagModeState?,
     val order: Int,
+    /** How many students the player picks with the tag (`target_count`): 1 or 2. */
+    val targets: Int = 1,
 )
 
 /**
@@ -44,6 +46,8 @@ data class FileExTag(
  * [
  *   {"key": "aris-armed-charge-2", "studentId": 10134, "seedId": "CH0334Ex04", "name": "2충전",
  *    "mark": "charge", "number": 2, "order": 2},
+ *   {"key": "ibuki-swimsuit-aim", "studentId": 20060, "seedId": null, "name": "지정",
+ *    "mark": "designate", "order": 1, "targets": 2},
  *   {"key": "aris-armed-extra-as-ex", "studentId": 10134, "seedId": "CH0334Ex01", "enabled": false}
  * ]
  * ```
@@ -167,6 +171,13 @@ object ExTagFile {
                 number = number,
                 modeState = modeState,
                 order = node.requireInt("order", at),
+                targets =
+                    node.present("targets")?.let {
+                        if (!it.isIntegralNumber || !it.canConvertToInt() || it.intValue() !in 1..2) {
+                            throw ExTagFileException("$at: targets is not 1 or 2")
+                        }
+                        it.intValue()
+                    } ?: 1,
             )
         return FileExTag(key, studentId, seedId, values, enabled)
     }
@@ -206,7 +217,7 @@ object ExTagFile {
     }
 
     /** What only a tag (not a switch-off entry) has. */
-    private val VALUE_PROPERTIES = listOf("name", "mark", "number", "modeState", "order")
+    private val VALUE_PROPERTIES = listOf("name", "mark", "number", "modeState", "order", "targets")
     private val PROPERTIES = setOf("key", "studentId", "seedId", "enabled") + VALUE_PROPERTIES
 
     /** Reads trees only. Duplicate properties are an error, so that no value is silently lost. */

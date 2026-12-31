@@ -20,7 +20,7 @@
   { "key": "kokoro-buff-1", "studentId": 10149, "seedId": null, "name": "버프1", "mark": "buff", "number": 1, "order": 1 },
   { "key": "kokoro-buff-2", "studentId": 10149, "seedId": "CH0368Ex02", "name": "버프2", "mark": "buff", "number": 2, "order": 2 },
   { "key": "ibuki-extra-as-ex", "studentId": 16014, "seedId": "CH0077RidingEx01", "enabled": false },
-  { "key": "ibuki-swimsuit-aim", "studentId": 20060, "seedId": null, "name": "지정", "mark": "designate", "order": 1 },
+  { "key": "ibuki-swimsuit-aim", "studentId": 20060, "seedId": null, "name": "지정", "mark": "designate", "order": 1, "targets": 2 },
   { "key": "ibuki-swimsuit-extra-as-ex", "studentId": 20060, "seedId": "CH0347Ex02", "enabled": false },
   { "key": "rabu-summon", "studentId": 16018, "seedId": "CH0166Ex02", "name": "소환", "mark": "summon", "order": 1 },
   { "key": "rabu-attack", "studentId": 16018, "seedId": "CH0166Ex01", "name": "공격", "mark": "strike", "order": 2 }

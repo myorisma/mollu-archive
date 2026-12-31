@@ -61,6 +61,9 @@ jobs:
           cache: npm
           cache-dependency-path: |
             web/package-lock.json
+      # The asset CDN cut-off function (infra/terraform/prod/cdn-cutoff.tf) against a fake CloudFront.
+      - name: Cut-off function test
+        run: node --test infra/terraform/prod/cdn-cutoff/index.test.mjs
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: Check
         run: ./server/gradlew -p server --console=plain checkAll
@@ -161,7 +164,7 @@ jobs:
       - name: Browser tests
         timeout-minutes: 35
         working-directory: web
-        run: npx playwright test --project=webkit --shard=${{ matrix.shard }}/2 'e2e/(editor|editor-[a-z-]+|read|share|tactic-back|tag-colours)\.spec\.ts$'
+        run: npx playwright test --project=webkit --shard=${{ matrix.shard }}/2 'e2e/(editor|editor-[a-z-]+|read|share|tactic-back|read-row-fork|tag-colours)\.spec\.ts$'
       # Made-up test data only (web/e2e/global-setup.ts).
       - name: Keep the traces of failed tests
         if: failure()

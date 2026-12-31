@@ -48,6 +48,7 @@ const DETAIL = {
     stage('challenge', 1, 'ex'),
   ],
   rerunDiffers: false,
+  mainStoryChapters: [],
 } as unknown as EventDetail;
 
 function openEvent(detail: EventDetail = DETAIL) {

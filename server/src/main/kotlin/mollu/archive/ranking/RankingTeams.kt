@@ -108,25 +108,52 @@ data class Bucket(
     val difficulty: Difficulty?,
 )
 
-/** One set of parties as stored. */
+/**
+ * One set of parties as stored. Kept in arrays, not lists of boxed numbers: the largest raids have
+ * tens of thousands of sets, all on the heap until the raid is written.
+ */
 class CompositionTally(
     first: Clear,
     /** The clear's parties in the set's order (by [Party.key]). */
     ordered: List<Party>,
 ) {
-    /** Students in slot order of the first (best) clear, per party. */
-    val parties: List<List<Int>> = ordered.map { party -> party.members.map { it.studentId } }
-    val students: List<Int> = parties.flatten().distinct().sorted()
+    /** Students in slot order of the first (best) clear, party after party; party i ends before [ends] i. */
+    private val ids = IntArray(ordered.sumOf { it.members.size })
+    private val ends = IntArray(ordered.size)
+
+    /** How often the student at each place of [ids] was the 조력자. */
+    private val assisted = IntArray(ids.size)
+
+    /**
+     * Per party: its opening orders (aligned with [parties]) in the order first seen, so a full tie keeps
+     * the first; made at the first one, old files have none.
+     */
+    private val openings = arrayOfNulls<LinkedHashMap<Opening, Opening>>(ordered.size)
+
     var clears = 0
         private set
     var bestRank = first.rank
         private set
 
-    /** Per party: how often each student was the 조력자. */
-    val assists: List<MutableMap<Int, Int>> = parties.map { mutableMapOf() }
+    init {
+        var at = 0
+        ordered.forEachIndexed { index, party ->
+            party.members.forEach { ids[at++] = it.studentId }
+            ends[index] = at
+        }
+    }
 
-    /** Per party: clears per opening order (aligned with [parties]), and the best rank that used it. */
-    val openings: List<MutableMap<List<Int>, IntArray>> = parties.map { mutableMapOf() }
+    /** Students in slot order of the first (best) clear, per party. */
+    val parties: List<List<Int>> get() = ends.indices.map { ids.slice(places(it)) }
+
+    val students: List<Int> get() = ids.distinct().sorted()
+
+    /** Per party: how often each student was the 조력자. */
+    val assists: List<Map<Int, Int>>
+        get() =
+            ends.indices.map { index ->
+                buildMap { for (at in places(index)) if (assisted[at] > 0) merge(ids[at], assisted[at], Int::plus) }
+            }
 
     fun add(
         clear: Clear,
@@ -135,23 +162,62 @@ class CompositionTally(
         clears++
         bestRank = minOf(bestRank, clear.rank)
         ordered.forEachIndexed { index, party ->
-            party.members.filter { it.assist }.forEach { assists[index].merge(it.studentId, 1, Int::plus) }
-            val byStudent = party.members.associateBy { it.studentId }
-            val opening = parties[index].map { byStudent[it]?.opening }
-            if (opening.all { it != null }) {
-                val count = openings[index].getOrPut(opening.map { it!! }) { intArrayOf(0, clear.rank) }
-                count[0]++
-                count[1] = minOf(count[1], clear.rank)
+            val places = places(index)
+            // The party holds the set's students of this party, so each is found.
+            for (member in party.members) {
+                if (member.assist) assisted[places.first { ids[it] == member.studentId }]++
             }
+            val order = IntArray(places.count())
+            for ((i, at) in places.withIndex()) {
+                order[i] = party.members.lastOrNull { it.studentId == ids[at] }?.opening ?: return@forEachIndexed
+            }
+            val map = openings[index] ?: LinkedHashMap<Opening, Opening>(2).also { openings[index] = it }
+            val key = Opening(order)
+            val opening = map.getOrPut(key) { key }
+            opening.clears++
+            opening.best = minOf(opening.best, clear.rank)
         }
     }
 
     /** The most common opening order of one party and its clears; a tie goes to the better rank. */
     fun opening(index: Int): Pair<List<Int>, Int>? =
         openings[index]
-            .entries
-            .minWithOrNull(compareByDescending<Map.Entry<List<Int>, IntArray>> { it.value[0] }.thenBy { it.value[1] })
-            ?.let { it.key to it.value[0] }
+            ?.keys
+            ?.minWithOrNull(compareByDescending<Opening> { it.clears }.thenBy { it.best })
+            ?.let { it.order.toList() to it.clears }
+
+    private fun places(index: Int) = (if (index == 0) 0 else ends[index - 1]) until ends[index]
+
+    /** One opening order of one party, with its clears and the best rank that used it. */
+    private class Opening(
+        val order: IntArray,
+    ) {
+        var clears = 0
+        var best = Int.MAX_VALUE
+
+        override fun equals(other: Any?) = other is Opening && order.contentEquals(other.order)
+
+        override fun hashCode() = order.contentHashCode()
+    }
+}
+
+/** A set of parties as a key: each party's students sorted, led by their number, the parties in the set's order. */
+class SetKey(
+    ordered: List<Party>,
+) {
+    private val ids =
+        IntArray(ordered.sumOf { it.key.size + 1 }).also { ids ->
+            var at = 0
+            ordered.forEach { party ->
+                ids[at++] = party.key.size
+                party.key.forEach { ids[at++] = it }
+            }
+        }
+    private val hash = ids.contentHashCode()
+
+    override fun equals(other: Any?) = other is SetKey && ids.contentEquals(other.ids)
+
+    override fun hashCode() = hash
 }
 
 /** One student in one bucket. */
@@ -171,7 +237,7 @@ data class FewestWeapons(
 
 /** Everything the team tables get from one bucket. */
 class BucketTally {
-    val compositions = linkedMapOf<List<List<Int>>, CompositionTally>()
+    val compositions = linkedMapOf<SetKey, CompositionTally>()
     val usage = sortedMapOf<Int, UsageTally>()
     var clears = 0
         private set
@@ -181,8 +247,7 @@ class BucketTally {
     fun add(clear: Clear) {
         clears++
         val ordered = clear.parties.sortedWith { a, b -> compareKeys(a.key, b.key) }
-        val key = ordered.map { it.key }
-        compositions.getOrPut(key) { CompositionTally(clear, ordered) }.add(clear, ordered)
+        compositions.getOrPut(SetKey(ordered)) { CompositionTally(clear, ordered) }.add(clear, ordered)
 
         val members = clear.parties.flatMap { it.members }
         for (studentId in members.map { it.studentId }.distinct()) {

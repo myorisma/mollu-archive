@@ -18,6 +18,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Configuration
 import org.springframework.stereotype.Service
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
 import java.nio.file.Path
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -71,7 +73,10 @@ class CardPictureService(
     private val clock: AuthClock,
     private val pictures: CardPictures,
     properties: CardPicturesProperties,
+    transactionManager: PlatformTransactionManager,
 ) : DisposableBean {
+    private val transactions = TransactionTemplate(transactionManager)
+
     // Lazy: the encoder loads its native library on the first upload, not when a command starts.
     private val codec by lazy { CardPictureCodec() }
     private val gate = CardPictureGate()
@@ -112,25 +117,34 @@ class CardPictureService(
                 store.put(thumbKey, picture.thumb.bytes, picture.format.contentType)
             }
             val now = clock.now().atOffset(ZoneOffset.UTC)
-            insertRow(
-                id,
-                tacticId,
-                viewer.memberId,
-                storageKey,
-                thumbKey,
-                picture,
-                if (store !=
-                    null
-                ) {
-                    now
-                } else {
-                    null
-                },
-                now,
-            )
+            // Counted again under the member's lock, with the row written before it is let go: two
+            // uploads at once cannot both pass on the same count.
+            transactions.executeWithoutResult {
+                pictures.lockUploads(viewer.memberId)
+                pictures.checkUpload(tacticId, viewer.memberId)
+                insertRow(
+                    id,
+                    tacticId,
+                    viewer.memberId,
+                    storageKey,
+                    thumbKey,
+                    picture,
+                    if (store !=
+                        null
+                    ) {
+                        now
+                    } else {
+                        null
+                    },
+                    now,
+                )
+            }
         } catch (e: Exception) {
-            // The tactic went during the decode, or the database failed: no job will ever name the files.
+            // The tactic went during the decode, an upload beside it took the last place, or the
+            // database failed: no job will ever name the files, nor any row the local ones.
             spool.discardPictures(id)
+            store?.delete(storageKey)
+            store?.delete(thumbKey)
             throw e
         }
         spool.writeJob(id, SpoolAction.UPLOAD)

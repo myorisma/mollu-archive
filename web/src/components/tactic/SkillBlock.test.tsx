@@ -73,6 +73,25 @@ describe('SkillBlock', () => {
     expect(tab?.previousElementSibling?.classList.contains('student-name')).toBe(true);
   });
 
+  // Spec 6.3 "Second target of an EX block": one plate, one chevron, two faces (direction.md 56.3).
+  it('draws and says two targets after one chevron', () => {
+    const { container } = draw({
+      type: 'ex',
+      id: 'b8',
+      studentId: 20001,
+      target: { kind: 'student', studentId: 10001 },
+      secondTarget: { kind: 'student', studentId: 9001 },
+    });
+
+    expect(container.querySelector('li')?.className).toBe('block block-ex is-framed');
+    const plate = container.querySelector('.block-target');
+    expect(plate?.querySelectorAll('.target-chevron')).toHaveLength(1);
+    expect(plate?.querySelectorAll('.target-who')).toHaveLength(2);
+    expect(container.querySelector('.target-spoken')?.textContent).toBe(
+      ', 대상 시험학생일, 시험학생구',
+    );
+  });
+
   it('names the editor button by the kind, the student and the target', () => {
     draw({ type: 'ex', id: 'b4', studentId: 10001, target: { kind: 'boss' } }, () => {});
 

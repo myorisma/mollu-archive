@@ -85,11 +85,13 @@ class IconCommandsTest {
         val bytes = TestPng.bytes(7)
         val key = AssetKeys.bossBanner("drumbarka", bytes)
 
-        assertTrue(Regex("^bosses/banner/drumbarka-[0-9a-f]{12}\\.png$").matches(key), key)
+        assertTrue(Regex("^bosses/banner/drumbarka-[0-9a-f]{12}\\.webp$").matches(key), key)
         assertTrue(AssetKeys.isValidKey(key))
         assertTrue(AssetKeys.isBossBannerFile("drumbarka", key))
         assertFalse(AssetKeys.isBossBannerFile("drum", key))
-        assertFalse(AssetKeys.isBossBannerFile("drumbarka", "bosses/banner/drumbarkas-0123456789ab.png"))
+        assertFalse(AssetKeys.isBossBannerFile("drumbarka", "bosses/banner/drumbarkas-0123456789ab.webp"))
+        // The old PNG of the same boss is not this kind's file any more (banner WebP plan).
+        assertFalse(AssetKeys.isBossBannerFile("drumbarka", key.replace(".webp", ".png")))
         assertFalse(AssetKeys.isUiIconFile(AssetPrefixes.UI_CLASS, "drumbarka", key))
         assertTrue(AssetKeys.matchesContent(key, bytes))
         // A key with a dash or digits still reads back whole.
@@ -97,7 +99,7 @@ class IconCommandsTest {
         assertTrue(AssetKeys.isBossBannerFile("boss-2", dashed))
         assertFalse(AssetKeys.isBossBannerFile("boss", dashed))
         assertTrue(AssetKeys.matchesContent(dashed, bytes))
-        assertEquals(setOf("image/png"), AssetPrefixes.contentTypes[AssetPrefixes.BOSS_BANNER])
+        assertEquals(setOf("image/png", "image/webp"), AssetPrefixes.contentTypes[AssetPrefixes.BOSS_BANNER])
     }
 
     @Test

@@ -82,6 +82,7 @@ describe('SITE_NAV', () => {
     expect(items.filter((item) => item.beta).map((item) => item.href)).toEqual([
       '/raids',
       '/bosses',
+      '/stories/main',
       '/stories/events',
       '/coupons',
     ]);
@@ -119,13 +120,15 @@ describe('comingSoonScreens', () => {
     expect(screens.some((line) => line.startsWith('/students '))).toBe(false);
     // 이벤트 스토리 has its screen (beta, direction.md 90).
     expect(screens.some((line) => line.startsWith('/stories/events '))).toBe(false);
+    // 메인 스토리 is open in beta (direction.md 91, plan 2026-12-28 6.1).
+    expect(screens.some((line) => line.startsWith('/stories/main '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/me/recruitment '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/admin/settings '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/tactics '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/me '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/admin/schedule '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/admin/reports '))).toBe(false);
-    expect(screens).toHaveLength(5);
+    expect(screens).toHaveLength(4);
   });
 });
 

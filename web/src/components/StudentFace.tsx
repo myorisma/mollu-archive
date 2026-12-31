@@ -25,19 +25,26 @@ export function useFace(url: string | null | undefined): Face {
  * CORS mode too (crossOrigin), and fails exactly when the mask would. Being the same kind of
  * request, it also shares the browser's cached answer with the mask, which then does not load the
  * file again.
+ *
+ * A picture drawn as a CSS background or an <img> ([use] 'background') is fetched without CORS, so
+ * its check asks that way too. The asset host answers per Origin (Vary: Origin), and a file asked
+ * for both ways is checked again (304) on every visit.
  */
-export function usePicture(url: string | null | undefined): string | null {
+export function usePicture(
+  url: string | null | undefined,
+  use: 'mask' | 'background' = 'mask',
+): string | null {
   const { src, fail } = useFace(url);
   useEffect(() => {
     if (src === null) return;
     const image = new Image();
-    image.crossOrigin = 'anonymous';
+    if (use === 'mask') image.crossOrigin = 'anonymous';
     image.onerror = fail;
     image.src = src;
     return () => {
       image.onerror = null;
     };
-  }, [src, fail]);
+  }, [src, fail, use]);
   return src;
 }
 

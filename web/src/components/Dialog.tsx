@@ -77,6 +77,11 @@ export function Dialog({
       (initialFocus ? dialog.querySelector<HTMLElement>(initialFocus) : null) ??
       dialog.querySelector<HTMLElement>('input, select, textarea, button');
     first?.focus();
+    // Where the focus was inside, for the window that opens again below.
+    let inside = first ?? null;
+    const onFocusIn = (event: FocusEvent) => {
+      if (event.target instanceof HTMLElement) inside = event.target;
+    };
     const onCancel = (event: Event) => {
       event.preventDefault();
       close.current();
@@ -84,15 +89,20 @@ export function Dialog({
     // A second Esc with no press between closes it whatever cancel says (Chromium and WebKit).
     // An open dialog was not closed by this event: it is the late close event of an earlier
     // cleanup's close() (StrictMode mounts twice), which the browser sends in a task of its own.
+    // Refused (a busy yes), it opens again with the focus where it was.
     const onNativeClose = () => {
-      if (dialog.open) return;
-      if (close.current() === false) dialog.showModal();
+      if (dialog.open || close.current() !== false) return;
+      if (typeof dialog.showModal === 'function') dialog.showModal();
+      else dialog.setAttribute('open', '');
+      inside?.focus();
     };
+    dialog.addEventListener('focusin', onFocusIn);
     dialog.addEventListener('cancel', onCancel);
     dialog.addEventListener('close', onNativeClose);
     return () => {
       dialog.removeEventListener('cancel', onCancel);
       dialog.removeEventListener('close', onNativeClose);
+      dialog.removeEventListener('focusin', onFocusIn);
       if (typeof dialog.close === 'function' && dialog.open) dialog.close();
       // The opener may be gone (a slot that got its student): the caller moves the focus then.
       const named = back.current?.current;

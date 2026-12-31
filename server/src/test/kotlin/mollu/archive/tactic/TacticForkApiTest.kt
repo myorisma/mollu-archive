@@ -207,6 +207,25 @@ class TacticForkApiTest : TacticDbTest() {
         assertFalse(document(row(forkId)).toString().contains("startHp"))
     }
 
+    /** Spec 6.3 "Clear time per party", "Duplicate": like the cover's clear time, not copied. */
+    @Test
+    fun `a fork leaves out every party's clear time`() {
+        val withTime = TacticSamples.party().copy(clearTime = "1:39.966")
+        val stored = TacticSamples.document(listOf(withTime, TacticSamples.emptyParty().copy(clearTime = "02:41.500")))
+        val source = savedTactic()
+        dsl
+            .update(TACTICS)
+            .set(TACTICS.DOCUMENT, JSON.valueOf(TacticJson.mapper.writeValueAsString(stored)))
+            .where(TACTICS.PUBLIC_ID.eq(source))
+            .execute()
+        setVisibility(source, Visibility.LINK)
+
+        val forkId = forked(source, member(other))
+        val expected = stored.copy(parties = stored.parties.map { it.copy(clearTime = null) })
+        assertEquals(json.readTree(TacticJson.mapper.writeValueAsString(expected)), document(row(forkId)))
+        assertTrue(document(row(source)).toString().contains("1:39.966"), "the source keeps its times")
+    }
+
     @Test
     fun `the fork of a fork has the fork as its original`() {
         val source = savedTactic()

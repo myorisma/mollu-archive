@@ -77,7 +77,7 @@ function CardFace({
   over?: ReactNode;
 }) {
   const face = useFace(student.imageUrl);
-  const ground = usePicture(useIcons()?.card?.ground);
+  const ground = usePicture(useIcons()?.card?.ground, 'background');
   return (
     <>
       <span className="fcard-card">
@@ -123,6 +123,7 @@ export function CardStar({ spec }: { spec: MemberSpec | null | undefined }) {
   const shown = shownStar(spec);
   const star = usePicture(
     shown && (shown.kind === 'weapon' ? icons?.spec.weaponStar : icons?.spec.star),
+    'background',
   );
   const digits = usePicture(shown && icons?.card?.digits);
   if (shown === null) return null;
@@ -184,7 +185,7 @@ function RoleTab({ role }: { role: NonNullable<NamedStudent['tacticRole']> }) {
  * screen); in the editor the card's description says it.
  */
 function AssistBadge({ named }: { named: boolean }) {
-  const sprite = usePicture(useIcons()?.card?.assist);
+  const sprite = usePicture(useIcons()?.card?.assist, 'background');
   const className = sprite ? 'fcard-assist is-sprite' : 'fcard-assist';
   const style = sprite ? maskStyle(sprite) : undefined;
   const letter = sprite ? null : 'A';

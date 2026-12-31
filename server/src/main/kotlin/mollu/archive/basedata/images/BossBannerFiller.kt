@@ -22,11 +22,11 @@ import org.springframework.stereotype.Service
  * as its source. It sends no request to any site and never writes to the store.
  *
  * For every boss row, under `bosses/banner/`:
- * - no `{key}-<hash>.png`: `noSource`, the row stays (not uploaded yet, or no banner such as a new
- *   boss);
+ * - no `{key}-<hash>.webp` (the old `.png` is not looked at): `noSource`, the row stays (not
+ *   uploaded yet, or no banner such as a new boss);
  * - more than one: `ambiguousFile`, the row stays (remove the wrong one);
  * - one, but the boss is not one of [banners]: `sourceNotAllowed`, the row stays;
- * - one: read back, and only a PNG of at most 1 MB whose bytes match the hash in its key and the
+ * - one: read back, and only a WebP of at most 1 MB whose bytes match the hash in its key and the
  *   banner's full SHA-256 ([BossBanner.sha256]) is recorded, with one update that applies only when
  *   the row is not taken down and no takedown flag covers `bosses/banner/`.
  *
@@ -69,10 +69,11 @@ class BossBannerFiller(
                             row.bannerTakenDown!!,
                             { key -> record(bossKey, key) },
                             { reason, message -> BossBannerFailure(bossKey, reason, message) },
+                            ImageFormat.WEBP,
                         )
                     }
                 },
-                { log.info("{}: no {}{}-<hash>.png in the store", LABEL, PREFIX, it.name) },
+                { log.info("{}: no {}{}-<hash>.webp in the store", LABEL, PREFIX, it.name) },
             )
         run.log(LABEL, log)
         return BossBannerFillResult(run.filled, run.unchanged, run.noSource, run.takenDown, run.failures, run.error)

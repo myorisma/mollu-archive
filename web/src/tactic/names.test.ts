@@ -98,6 +98,7 @@ describe('TacticNames', () => {
       number: 1,
       modeState: null,
       order: 1,
+      targetCount: 1,
     } as const;
     const names = new TacticNames([], [], [tag]);
 

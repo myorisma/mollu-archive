@@ -104,6 +104,9 @@ for (const width of [1440, 390]) {
     page,
     context,
   }) => {
+    // Up to four picks, each with an axe run (about 1.5 s in WebKit): about 11 s at 1440 on a PC,
+    // past 30 s as the first test of a cold CI shard.
+    test.setTimeout(60_000);
     await open(page, context, width);
     for (const id of IDS) expect(await isOpen(item(page, id)), id).toBe(false);
     // In the line each takes its 44px face and the 20px gap; the target part lies past it.

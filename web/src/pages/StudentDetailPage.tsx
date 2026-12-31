@@ -694,7 +694,7 @@ function TerrainTile({
   grade: NonNullable<StudentDetail['terrain']>['street'];
   faceUrl: string | null | undefined;
 }) {
-  const face = usePicture(faceUrl);
+  const face = usePicture(faceUrl, 'background');
   const picture = face
     ? ({ '--terrain-face': `url(${JSON.stringify(face)})` } as CSSProperties)
     : undefined;

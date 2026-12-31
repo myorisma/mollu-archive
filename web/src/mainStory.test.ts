@@ -181,14 +181,14 @@ describe('「최신 장으로」 (direction.md 91.1)', () => {
 });
 
 describe('the hold (plan 2026-12-28 6.1)', () => {
-  it('is open only once the menu item is no longer 준비 중', () => {
-    expect(mainStoryOpen()).toBe(false);
-    const opened: SiteNavGroup[] = SITE_NAV.map((group) => ({
+  it('is open now, in beta, and closed whenever the menu item is 준비 중', () => {
+    expect(mainStoryOpen()).toBe(true);
+    const held: SiteNavGroup[] = SITE_NAV.map((group) => ({
       ...group,
       items: group.items.map((item) =>
-        item.href === '/stories/main' ? { ...item, comingSoon: undefined, beta: true } : item,
+        item.href === '/stories/main' ? { ...item, comingSoon: true, beta: undefined } : item,
       ),
     }));
-    expect(mainStoryOpen(opened)).toBe(true);
+    expect(mainStoryOpen(held)).toBe(false);
   });
 });

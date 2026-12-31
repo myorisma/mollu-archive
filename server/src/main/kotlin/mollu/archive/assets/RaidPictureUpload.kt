@@ -21,8 +21,9 @@ data class RaidPicture(
 
     /**
      * What is stored: PNG, but WebP for the pre-cropped 제약해제결전 background and JPEG for the drill
-     * background, stored as the file it is (design standard 52.3), and lossless WebP for a main story
-     * volume banner, converted from its PNG by the upload ([converted]).
+     * background, stored as the file it is (design standard 52.3), lossless WebP for a main story
+     * volume banner, and lossy WebP for a 제약해제결전 boss picture (banner WebP plan), both converted
+     * from their PNG by the upload ([converted]).
      */
     val format: ImageFormat
         get() =
@@ -33,8 +34,19 @@ data class RaidPicture(
                 else -> ImageFormat.PNG
             }
 
-    /** Whether the upload converts the PNG file to lossless WebP ([EventMainPicture.lossless]). */
-    val converted: Boolean get() = kind == RaidPictureKind.MAIN_VOLUME
+    /** Whether the upload converts the PNG file to WebP ([convert]). */
+    val converted: Boolean get() = convert != null
+
+    /** What the upload stores in place of the file; null: the file as it is. */
+    val convert: ((ByteArray) -> ByteArray)?
+        get() =
+            when {
+                kind == RaidPictureKind.MAIN_VOLUME -> EventMainPicture::lossless
+                kind == RaidPictureKind.MULTI_FLOOR_RAID && !isLobbyBg -> EventMainPicture::banner
+                else -> null
+            }
+
+    private val isLobbyBg: Boolean get() = name == RaidPictureKind.LOBBY_BG
 
     /** The format of the file at the top of the upload folder. */
     val sourceFormat: ImageFormat get() = if (converted) ImageFormat.PNG else format
@@ -74,8 +86,9 @@ data class RaidPicture(
  * As [EventPictureUpload]: each picture is [RaidPicture.fileName] at the top of the folder, must have
  * the SHA-256 in the code and be at most 1 MB; a PNG holds no chunk but the picture and its colour
  * information, the WebP background starts with `RIFF…WEBP`. A main story volume banner is checked as
- * such a PNG, then stored as lossless WebP ([EventMainPicture.lossless]); the SHA-256 in the code is
- * the WebP's, which must be at most 1 MB too. A bad or missing file stops before anything is written.
+ * such a PNG, then stored as lossless WebP ([EventMainPicture.lossless]), a 제약해제결전 boss picture as
+ * lossy WebP ([EventMainPicture.banner]); the SHA-256 in the code is the WebP's, which must be at most
+ * 1 MB too. A bad or missing file stops before anything is written.
  * Nothing is ever removed here.
  */
 object RaidPictureUpload {
@@ -98,7 +111,7 @@ object RaidPictureUpload {
                     it::key,
                     it::isFile,
                     it.sourceFormat,
-                    convert = if (it.converted) EventMainPicture::lossless else null,
+                    convert = it.convert,
                     stored = it.format,
                 )
             },

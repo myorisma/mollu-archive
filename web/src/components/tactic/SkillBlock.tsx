@@ -56,6 +56,7 @@ export function SkillBlock({
   const student = names.student(block.studentId);
   const tag = names.exTag(block);
   const target = block.target ?? null;
+  const second = block.type === 'ex' ? (block.secondTarget ?? null) : null;
   const slot = target !== null ? undefined : press?.addTarget;
   let kind = `block block-${block.type}`;
   if (target !== null) kind += ' is-framed';
@@ -84,10 +85,17 @@ export function SkillBlock({
             ? `${SPOKEN[block.type]} ${tag.name} ${student.label}`
             : `${SPOKEN[block.type]} ${student.label}`}
         </span>
-        {target !== null && <TargetSpoken target={target} names={names} />}
+        {target !== null && <TargetSpoken target={target} second={second} names={names} />}
       </BlockContent>
       {target !== null && (
-        <BlockTarget target={target} names={names} control={press?.removeTarget} />
+        <BlockTarget
+          target={target}
+          names={names}
+          control={press?.removeTarget}
+          second={second}
+          secondControl={press?.removeSecondTarget}
+          after={press?.addSecondTarget}
+        />
       )}
       {slot && <BlockTargetSlot control={slot} />}
       {press?.tools}

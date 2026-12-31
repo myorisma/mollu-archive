@@ -80,7 +80,9 @@ class RaidPictureFiller(
                         val row = rows[name]
                         FillPlace(
                             "${kind.value} $name",
-                            byName[name].orEmpty(),
+                            // A known name looks only at its own ending, so the old `.png` beside a
+                            // converted picture's `.webp` is not a second object (banner WebP plan).
+                            byName[name].orEmpty().filter { known[name]?.isFile(it) ?: true },
                             known[name]?.sha256,
                             row?.storageKey,
                             row?.sourceUrl,
