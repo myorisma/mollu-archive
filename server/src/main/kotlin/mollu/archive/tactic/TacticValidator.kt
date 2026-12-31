@@ -86,7 +86,6 @@ class TacticValidator(
         tactic.videoUrl?.let { videoUrl(it, "$root/videoUrl", errors) }
         // Free text ("4006+", spec 6.5): shown as written, with no range.
         tactic.score?.let { text(it, "$root/score", TacticLimits.SCORE, multiline = false, errors) }
-        tactic.clearTime?.let { text(it, "$root/clearTime", TacticLimits.CLEAR_TIME, multiline = false, errors) }
 
         checkBoss(conditions, root, errors)
         tactic.seasonId?.let { checkSeason(it, conditions, root, errors) }

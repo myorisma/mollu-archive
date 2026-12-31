@@ -11,9 +11,9 @@ type CoverName = Extract<EditorField, { area: 'cover' }>['field'];
 
 /**
  * "택틱 정보" (plan decision 1; direction.md 5.8 "택틱 정보(겉면)"): one fold under the boss line,
- * closed at first, with the description, the reference video, the score, the clear time and the
- * season tag. The score and the clear time are free text such as "4006+" (spec 6.5, direction.md
- * 27). The season picker (direction.md 27) holds the merged seasons that fit the boss conditions
+ * closed at first, with the description, the reference video, the score and the season tag. The
+ * score is free text such as "4006+" (spec 6.5, direction.md 27); the clear times are each party's,
+ * in its closing line (38.5). The season picker (direction.md 27) holds the merged seasons that fit the boss conditions
  * (spec 4.1), each with its number, boss and days. A season tag taken off by a change opens the
  * fold and says so under the season.
  */
@@ -33,7 +33,6 @@ export function CoverPanel({
     description: useId(),
     video: useId(),
     score: useId(),
-    clear: useId(),
     season: useId(),
   };
   const [open, setOpen] = useState(false);
@@ -58,7 +57,7 @@ export function CoverPanel({
       >
         <summary className="fold-summary">
           택틱 정보{' '}
-          <span className="summary-hint">점수, 클리어 타임, 시즌 태그, 참고 영상, 설명</span>
+          <span className="summary-hint">점수, 시즌 태그, 참고 영상, 설명</span>
         </summary>
         {/* Locked: the summary still opens and closes; only the fields are inert. The order is the
             user's (direction.md 38.5): the result first, the description last. */}
@@ -73,21 +72,10 @@ export function CoverPanel({
                 edit((now) => setCover(now, 'score', freeText(event.target.value)))
               }
             />
-            <p className="hint">자유롭게 입력합니다. 예: 4006+, 약 3800만</p>
+            <p className="hint">
+              자유롭게 입력합니다. 예: 4006+, 약 3800만. 마지막 파티의 맨 아래 줄에 보여요.
+            </p>
             <FieldErrors texts={at('score')} />
-          </div>
-          <div className="field">
-            <label htmlFor={ids.clear}>클리어 타임</label>
-            <IgField
-              id={ids.clear}
-              value={content.clearTime ?? ''}
-              aria-invalid={at('clearTime').length > 0 || undefined}
-              onChange={(event) =>
-                edit((now) => setCover(now, 'clearTime', freeText(event.target.value)))
-              }
-            />
-            <p className="hint">자유롭게 입력합니다. 예: 02:41.500, 약 3분</p>
-            <FieldErrors texts={at('clearTime')} />
           </div>
           <div className="field season-field">
             <SeasonPicker

@@ -216,10 +216,10 @@ async function seedReadData(client: pg.Client): Promise<void> {
     await client.query(
       `insert into ${table('tactics')}
          (public_id, author_id, title, description, boss_key, content, terrain, armor_type,
-          difficulty, visibility, is_fork, video_url, score, clear_time,
+          difficulty, visibility, is_fork, video_url, score,
           document, document_schema_version, revision, created_at, updated_at, published_at)
        values ($1, $2, $3, $4, $5, 'total_assault', $6, $7, 'insane', 'link', false, $8,
-         $9, $10, $11::jsonb, 2, 0, $12, $12, $12)`,
+         $9, $10::jsonb, 2, 0, $11, $11, $11)`,
       [
         tactic.publicId,
         author.rows[0].id,
@@ -230,12 +230,19 @@ async function seedReadData(client: pg.Client): Promise<void> {
         READ_BOSS.armorType,
         tactic.videoUrl,
         tactic.score,
-        tactic.clearTime,
-        tactic.document,
+        withLastPartyTime(tactic.document, tactic.clearTime),
         SEEDED_AT,
       ],
     );
   }
+}
+
+/** [document] with [clearTime] in its last party, where a clear time lives (spec 6.3). */
+function withLastPartyTime(document: string, clearTime: string | null): string {
+  const parsed = JSON.parse(document) as { parties: Record<string, unknown>[] };
+  const last = parsed.parties.at(-1);
+  if (clearTime !== null && last) last.clearTime = clearTime;
+  return JSON.stringify(parsed);
 }
 
 /** This run's asset folder, and old ones that a killed run left behind (same rule as schemas). */

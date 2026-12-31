@@ -44,7 +44,6 @@ export const BUSY_TACTIC = {
   description: LONG_DESCRIPTION,
   videoUrl: 'https://www.youtube.com/watch?v=e2e-editor',
   score: '4006+',
-  clearTime: '03:05.250',
   document: {
     schemaVersion: 2,
     parties: [
@@ -86,6 +85,7 @@ export const BUSY_TACTIC = {
           { kind: 'divider', id: 'busy-s2', label: '2페이즈' },
           { kind: 'card', id: 'busy-s3', timing: { type: 'none' }, blocks: [] },
         ],
+        clearTime: '03:05.250',
       },
     ],
   },
@@ -93,11 +93,10 @@ export const BUSY_TACTIC = {
 
 /** The fields of a saved tactic that [createTactic] takes. */
 export type TacticFields = Partial<
-  Omit<typeof BUSY_TACTIC, 'document' | 'videoUrl' | 'score' | 'clearTime'>
+  Omit<typeof BUSY_TACTIC, 'document' | 'videoUrl' | 'score'>
 > & {
   videoUrl?: string | null;
   score?: string | null;
-  clearTime?: string | null;
   document?: unknown;
 };
 
@@ -125,7 +124,6 @@ export async function createTactic(
         seasonId: null,
         videoUrl: null,
         score: null,
-        clearTime: null,
         document: SMALL_DOCUMENT,
         ...fields,
       },

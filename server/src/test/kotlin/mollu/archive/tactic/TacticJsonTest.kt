@@ -813,7 +813,7 @@ class TacticJsonTest {
         assertTrue(tree["draftSavedAt"].isNull)
         assertEquals("private", tree["visibility"].stringValue())
         val tactic = tree["tactic"]
-        for (name in listOf("seasonId", "videoUrl", "score", "clearTime")) {
+        for (name in listOf("seasonId", "videoUrl", "score")) {
             assertTrue(tactic.has(name) && tactic[name].isNull, name)
         }
         assertEquals("total_assault", tactic["content"].stringValue())
@@ -1031,7 +1031,6 @@ class TacticJsonTest {
             seasonId = null,
             videoUrl = null,
             score = null,
-            clearTime = null,
             document = TacticDocument(2, emptyList()),
         )
 

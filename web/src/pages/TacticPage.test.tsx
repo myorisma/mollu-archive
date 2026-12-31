@@ -141,7 +141,6 @@ describe('TacticPage', () => {
         tactic: {
           ...tacticResponse().tactic,
           score: '39528000',
-          clearTime: '03:29.500',
           videoUrl: 'https://www.youtube.com/watch?v=abcdefghijk',
         },
       }),
@@ -159,8 +158,6 @@ describe('TacticPage', () => {
     expect(play.getAttribute('aria-expanded')).toBe('false');
     // Nothing of YouTube before the press.
     expect(document.querySelector('iframe')).toBeNull();
-    // The clear time is not in the head.
-    expect(document.querySelector('.read-head')?.textContent).not.toContain('03:29.500');
   });
 
   it('shows the score as written when it is not a plain number, and the like at the left', async () => {
@@ -199,13 +196,18 @@ describe('TacticPage', () => {
     ).toEqual(['H1 시험 택틱', 'H2 파티', 'H3 학생 상세 스펙']);
   });
 
-  it('closes the tactic body with the clear time, the same on every party tab', async () => {
+  it('closes each party tab with its own clear time, the score on the last party only', async () => {
+    const two = readFixture('read-two-parties');
+    const times = ['0:52.300', '0:47.666'];
     serve(
       loaded({
         tactic: {
           ...tacticResponse().tactic,
-          clearTime: '03:12.345',
-          document: readFixture('read-two-parties'),
+          score: '4010+',
+          document: {
+            ...two,
+            parties: two.parties.map((party, index) => ({ ...party, clearTime: times[index] })),
+          },
         },
       }),
     );
@@ -215,17 +217,41 @@ describe('TacticPage', () => {
     // The shown panel's line, right after its cards (user decision 2026-12-11).
     const line = () =>
       document.querySelector('[role="tabpanel"]:not([hidden]) .read-clear-time') as HTMLElement;
-    expect(line().textContent).toBe('클리어 타임 03:12.345');
-    expect(line().querySelector('.num')?.textContent).toBe('03:12.345');
+    expect(line().textContent).toBe('클리어 타임 0:52.300');
+    expect(line().querySelector('.num')?.textContent).toBe('0:52.300');
     expect(line().previousElementSibling?.classList.contains('step-list')).toBe(true);
     fireEvent.click(screen.getByRole('tab', { name: '파티2' }));
-    expect(line().textContent).toBe('클리어 타임 03:12.345');
+    expect(line().textContent).toBe('점수 4010+ 클리어 타임 0:47.666');
+  });
+
+  it('draws no line on a party with neither a time nor the score (38.5)', async () => {
+    serve(
+      loaded({
+        tactic: {
+          ...tacticResponse().tactic,
+          score: '4010+',
+          document: readFixture('read-two-parties'),
+        },
+      }),
+    );
+    openAt();
+
+    await screen.findByRole('heading', { level: 1 });
+    expect(document.querySelector('[role="tabpanel"]:not([hidden]) .read-clear-time')).toBeNull();
   });
 
   it('puts the score and the clear time in the closing line, centred (38.5)', async () => {
+    const one = tacticResponse().tactic.document;
     serve(
       loaded({
-        tactic: { ...tacticResponse().tactic, score: '39528000', clearTime: '03:12.345' },
+        tactic: {
+          ...tacticResponse().tactic,
+          score: '39528000',
+          document: {
+            ...one,
+            parties: one.parties.map((party) => ({ ...party, clearTime: '03:12.345' })),
+          },
+        },
       }),
     );
     openAt();

@@ -105,7 +105,7 @@ describe('pathToField', () => {
     ['invalidText', '/tactic/description', { area: 'cover', field: 'description' }],
     ['invalidVideoUrl', '/tactic/videoUrl', { area: 'cover', field: 'videoUrl' }],
     ['tooLong', '/tactic/score', { area: 'cover', field: 'score' }],
-    ['tooLong', '/tactic/clearTime', { area: 'cover', field: 'clearTime' }],
+    ['tooLong', '/tactic/document/parties/0/clearTime', { area: 'party', party: 0, field: 'clearTime' }],
     ['seasonMismatch', '/tactic/seasonId', { area: 'cover', field: 'seasonId' }],
     ['seasonNotRepresentative', '/tactic/seasonId', { area: 'cover', field: 'seasonId' }],
     ['unknownBoss', '/tactic/bossKey', { area: 'boss', field: 'bossKey' }],
@@ -265,6 +265,8 @@ describe('pathToField', () => {
     ['an unknown block field', '/tactic/document/parties/0/steps/0/blocks/0/extra'],
     ['an unknown party field', '/tactic/document/parties/0/extra'],
     ['inside a name', '/tactic/document/parties/0/name/0'],
+    ['inside a clear time', '/tactic/document/parties/0/clearTime/0'],
+    ['the cover clear time, now the parties\'', '/tactic/clearTime'],
   ])('has no field for %s', (_, path) => {
     expect(pathToField(path, SENT)).toBeNull();
   });

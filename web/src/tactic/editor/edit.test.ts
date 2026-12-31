@@ -55,7 +55,6 @@ function content(changes: Partial<TacticContent> = {}): TacticContent {
     seasonId: null,
     videoUrl: null,
     score: null,
-    clearTime: null,
     document: structuredClone(EXAMPLE),
     ...changes,
   };

@@ -90,7 +90,7 @@ import {
   type StatusTone,
   type StepsStatus,
 } from './EditorContext';
-import { startHpFocus } from './FixedDivider';
+import { clearTimeFocus, startHpFocus } from './FixedDivider';
 import { specFocus } from './GrowthTable';
 import { LeaveGuard } from './LeaveGuard';
 import { Palette } from './Palette';
@@ -1255,6 +1255,8 @@ export function Editor({
       // The first empty 시작 체력 input, as a spec value goes to its cell.
       const hp = edited.document.parties[field.party]?.startHp;
       focusLater(startHpFocus(field.party, hp?.bars != null && hp?.man == null ? 'man' : 'bars'));
+    } else if (field?.area === 'party' && field.field === 'clearTime') {
+      focusLater(clearTimeFocus(field.party));
     } else if (field?.area === 'step' && field.field === 'timing') {
       // The open card says it at the timing field, not in a .field-error: open it and go there.
       choose(field.party, field.stepId);

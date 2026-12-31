@@ -229,7 +229,6 @@ class TacticService(
                 seasonId = row.get(TACTICS.SEASON_ID),
                 videoUrl = row.get(TACTICS.VIDEO_URL),
                 score = row.get(TACTICS.SCORE),
-                clearTime = row.get(TACTICS.CLEAR_TIME),
                 document = document,
             )
         // The card's pictures, by the card's rules (spec 8, 2026-12-06, direction.md 5.10c).
@@ -431,7 +430,12 @@ class TacticService(
         // an emptied one filled, the old boss's temporary name renamed after a boss change. With
         // an unknown boss an empty title stays empty and the boss is refused.
         val content =
-            request.tactic.let { it.copy(title = savedTitle(it.title, tactic.bossKey, it.bossKey) ?: it.title) }
+            request.tactic.let {
+                it.copy(
+                    title = savedTitle(it.title, tactic.bossKey, it.bossKey) ?: it.title,
+                    document = withoutBlankClearTimes(it.document),
+                )
+            }
         // The card pictures after the rest (spec 6.5-14): it locks the pictures the document names.
         val pictureCheck = pictures.checkSave(tactic.id!!, viewer.memberId, content.document, "/tactic/document")
         val errors = validator.validateSave(content, tactic.visibility) + pictureCheck.errors
@@ -449,7 +453,6 @@ class TacticService(
         tactic.seasonId = content.seasonId
         tactic.videoUrl = content.videoUrl
         tactic.score = content.score
-        tactic.clearTime = content.clearTime
         // Without the removed pictures (plan 3.1).
         tactic.document = pictureCheck.document
         tactic.documentSchemaVersion = CURRENT_SCHEMA_VERSION
@@ -680,6 +683,12 @@ class TacticService(
             throw error.ofTactic(publicId)
         }
 
+    /** An emptied party clear time has no key, never "" (spec 6.3 "Clear time per party"). */
+    private fun withoutBlankClearTimes(document: TacticDocument): TacticDocument =
+        document.copy(
+            parties = document.parties.map { if (it.clearTime?.isBlank() == true) it.copy(clearTime = null) else it },
+        )
+
     private fun contentOf(tactic: Tactic): TacticContent =
         TacticContent(
             title = tactic.title,
@@ -692,7 +701,6 @@ class TacticService(
             seasonId = tactic.seasonId,
             videoUrl = tactic.videoUrl,
             score = tactic.score,
-            clearTime = tactic.clearTime,
             document = tactic.document,
         )
 

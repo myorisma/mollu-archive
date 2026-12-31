@@ -90,14 +90,14 @@ export function reasonText(reason: string): string {
 export type EditorField =
   | {
       area: 'cover';
-      field: 'title' | 'description' | 'videoUrl' | 'score' | 'clearTime' | 'seasonId';
+      field: 'title' | 'description' | 'videoUrl' | 'score' | 'seasonId';
     }
   | { area: 'boss'; field: 'bossKey' | 'content' | 'terrain' | 'armorType' | 'difficulty' }
   /** The document as a whole: its size or version. */
   | { area: 'document' }
   /** The party list: its count, or the publish condition's "a party with a student". */
   | { area: 'parties' }
-  | { area: 'party'; party: number; field: 'name' | 'members' | 'startHp' | 'steps' }
+  | { area: 'party'; party: number; field: 'name' | 'members' | 'startHp' | 'steps' | 'clearTime' }
   | {
       area: 'member';
       party: number;
@@ -135,11 +135,10 @@ const COVER_FIELDS = new Set([
   'description',
   'videoUrl',
   'score',
-  'clearTime',
   'seasonId',
 ]);
 const BOSS_FIELDS = new Set(['bossKey', 'content', 'terrain', 'armorType', 'difficulty']);
-const PARTY_FIELDS = new Set(['name', 'members', 'startHp', 'steps']);
+const PARTY_FIELDS = new Set(['name', 'members', 'startHp', 'steps', 'clearTime']);
 const MEMBER_FIELDS = new Set(['studentId', 'assist', 'slot', 'spec']);
 const STEP_FIELDS = new Set(['id', 'label', 'timing', 'memo', 'blocks']);
 const BLOCK_FIELDS = new Set([
@@ -213,8 +212,8 @@ export function pathToField(path: string, sent: TacticContent): EditorField | nu
   }
   if (!PARTY_FIELDS.has(partyKey)) return null;
   const [itemToken, itemKey, ...inItem] = inParty;
-  if (itemToken === undefined || partyKey === 'name' || partyKey === 'startHp') {
-    if (partyKey === 'name' && inParty.length > 0) return null;
+  if (itemToken === undefined || partyKey === 'name' || partyKey === 'clearTime' || partyKey === 'startHp') {
+    if ((partyKey === 'name' || partyKey === 'clearTime') && inParty.length > 0) return null;
     return {
       area: 'party',
       party: p,

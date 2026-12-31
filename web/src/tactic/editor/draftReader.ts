@@ -192,7 +192,6 @@ const content = object({
   seasonId: optional(num),
   videoUrl: optional(text),
   score: optional(text),
-  clearTime: optional(text),
   document: object({ schemaVersion: num, parties: list(party) }),
 });
 
@@ -258,6 +257,22 @@ function withTextInfo(tactic: Record<string, unknown>): void {
 }
 
 /**
+ * The cover's clear time of a draft written before it moved into the parties (spec 6.3 "Clear time
+ * per party"): it goes to the last party, the only one when there is one, unless that party has a
+ * time already, and with no party it is dropped. The cover key always goes: the server refuses it.
+ */
+function clearTimeIntoParty(tactic: Record<string, unknown>): void {
+  if (!Object.hasOwn(tactic, 'clearTime')) return;
+  const time = tactic.clearTime;
+  Reflect.deleteProperty(tactic, 'clearTime');
+  const parties = isObject(tactic.document) ? tactic.document.parties : undefined;
+  const last: unknown = Array.isArray(parties) ? parties.at(-1) : undefined;
+  if (typeof time === 'string' && time.trim() !== '' && isObject(last) && last.clearTime == null) {
+    last.clearTime = time;
+  }
+}
+
+/**
  * Takes out a member spec's old `stats` (health, attack and crit numbers), which the potential
  * levels replaced (plan step 9, section 3.2): the server refuses a save that holds it.
  */
@@ -285,6 +300,7 @@ export function readDraft(stored: unknown): TacticContent | null {
   if (!isObject(draft) || draft.v !== DRAFT_VERSION || !isObject(draft.tactic)) return null;
   const tactic = structuredClone(draft.tactic);
   withTextInfo(tactic);
+  clearTimeIntoParty(tactic);
   if (!content(tactic)) return null;
   const read = withoutServerTag(withoutOldStats(tactic as TacticContent));
   // The server reads only the current version; a draft of this envelope has no other.

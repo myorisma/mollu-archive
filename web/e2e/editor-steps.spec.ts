@@ -200,24 +200,26 @@ test('adds at the dotted slot after the last step, and the header has its own ad
   await expect(head(page).getByRole('heading', { level: 3 })).toContainText('21/300');
 });
 
-test('closes the steps with the score and the clear time, locked and centred (38.5)', async ({
+test('closes the steps with the party clear time field and the score, locked and centred (38.5)', async ({
   page,
   context,
 }) => {
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const publicId = await createTactic(context, page, {
-    document: LONG_DOCUMENT,
+    document: {
+      ...LONG_DOCUMENT,
+      parties: LONG_DOCUMENT.parties.map((party) => ({ ...party, clearTime: '03:12.345' })),
+    },
     score: '39528000',
-    clearTime: '03:12.345',
   });
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 800 });
     if (width === 1280) await openEditor(page, publicId);
     const closing = scroller(page).locator('.steps-closing');
-    await expect(closing.locator('.closing-piece')).toHaveText([
-      '점수 39,528,000',
-      '클리어 타임 03:12.345',
-    ]);
+    // The last party: the score read only, then the party's own time in its field.
+    await expect(closing.locator('.clear-time-score')).toHaveText('점수 39,528,000');
+    const field = closing.getByRole('textbox', { name: /클리어 타임$/ });
+    await expect(field).toHaveValue('03:12.345');
     // Last: after the slot. Its lock in the handles' column; nothing to press.
     const slot = await scroller(page).locator('.steps-add-slot').boundingBox();
     const own = await closing.boundingBox();
@@ -228,16 +230,14 @@ test('closes the steps with the score and the clear time, locked and centred (38
     expect(Math.abs((lock?.x ?? 0) - (handle?.x ?? -9))).toBeLessThanOrEqual(1);
     await expect(closing.getByRole('button')).toHaveCount(0);
     // Centred between the rules.
-    const label = await closing.locator('.step-divider-label').boundingBox();
-    const line = await closing.locator('.read-clear-time').boundingBox();
+    const body = await closing.locator('.fixed-divider-body').boundingBox();
+    const line = await closing.locator('.fixed-divider').boundingBox();
     expect(
-      Math.abs(
-        (label?.x ?? 0) + (label?.width ?? 0) / 2 - ((line?.x ?? 0) + (line?.width ?? 0) / 2),
-      ),
+      Math.abs((body?.x ?? 0) + (body?.width ?? 0) / 2 - ((line?.x ?? 0) + (line?.width ?? 0) / 2)),
     ).toBeLessThanOrEqual(1);
-    // On a phone the two pieces stack.
-    const [score, time] = await closing.locator('.closing-piece').all();
-    const stacked = ((await time.boundingBox())?.y ?? 0) > ((await score.boundingBox())?.y ?? 0);
+    // On a phone the score takes its own line above the title and the field.
+    const score = await closing.locator('.clear-time-score').boundingBox();
+    const stacked = ((await field.boundingBox())?.y ?? 0) > (score?.y ?? 0) + (score?.height ?? 0) - 1;
     expect(stacked).toBe(width === 390);
   }
 });

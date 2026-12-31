@@ -500,6 +500,21 @@ details[open] > .fold-summary::after {
   background: color-mix(in srgb, var(--error) 8%, transparent);
 }
 
+/* The party's clear time (38.5 "From 2026-12-28"): a wider centred cell, the score read only before
+   the title. */
+.clear-time-input {
+  width: 8.5rem;
+  text-align: center;
+}
+
+.clear-time-score {
+  font-weight: 700;
+}
+
+.clear-time-hint {
+  font-size: var(--size-2xs);
+}
+
 /* A phone: the title over the fields, as on the sheet. */
 @media (width < 48rem) {
   .steps-scroll > .fixed-divider {
@@ -513,5 +528,28 @@ details[open] > .fold-summary::after {
   .fixed-divider-body {
     flex-direction: column;
     gap: 2px;
+  }
+
+  /* The clear time line: the score on a line of its own, then the title and the field, with no
+     room for the rules (38.5). */
+  .clear-time-divider::before,
+  .clear-time-divider::after {
+    display: none;
+  }
+
+  .clear-time-divider > .fixed-divider-body {
+    flex-flow: row wrap;
+    grid-column: 1 / -1;
+    justify-content: center;
+    column-gap: var(--space-2);
+  }
+
+  .clear-time-score {
+    flex-basis: 100%;
+    text-align: center;
+  }
+
+  .clear-time-input {
+    width: 7rem;
   }
 }

@@ -161,7 +161,6 @@ const COVER_NAMES: Record<Extract<EditorField, { area: 'cover' }>['field'], stri
   description: '설명',
   videoUrl: '참고 영상',
   score: '점수',
-  clearTime: '클리어 타임',
   seasonId: '시즌',
 };
 
@@ -181,7 +180,9 @@ export function fieldPlace(field: EditorField | null, content: TacticContent): s
     case 'parties':
       return '택틱';
     case 'party':
-      return field.field === 'startHp' ? `${party(field.party)} · 시작 체력` : party(field.party);
+      if (field.field === 'startHp') return `${party(field.party)} · 시작 체력`;
+      if (field.field === 'clearTime') return `${party(field.party)} · 클리어 타임`;
+      return party(field.party);
     case 'member':
       return `${party(field.party)} · 학생${field.field === 'spec' ? ' 스펙' : ''}`;
     case 'startSkills':

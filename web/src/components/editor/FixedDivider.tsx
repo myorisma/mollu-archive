@@ -1,9 +1,10 @@
 import { useId, useState } from 'react';
 import type { Party, StartHp } from '../../api';
-import { readStartHp } from '../../tactic/editor/cover';
-import { setStartHp } from '../../tactic/editor/edit';
+import { freeText, readStartHp } from '../../tactic/editor/cover';
+import { setClearTime, setStartHp } from '../../tactic/editor/edit';
+import { partyName } from '../../tactic/format';
 import { shownScore } from '../../tactic/score';
-import { ClosingLine } from '../tactic/TacticView';
+import { NumText } from '../NumText';
 import { errorsAt, FieldErrors, useEditor } from './EditorContext';
 
 /**
@@ -13,10 +14,16 @@ import { errorsAt, FieldErrors, useEditor } from './EditorContext';
  */
 function FixedDivider({
   title,
+  lead,
   children,
   below,
+  className,
 }: {
   title: string;
+  /** Read-only words before the title: the last party's score (38.5). */
+  lead?: React.ReactNode;
+  /** One more class on the divider. */
+  className?: string;
   /** The fields, in the divider's middle. */
   children: React.ReactNode;
   /** Lines under the divider: a hint, the errors. */
@@ -25,9 +32,14 @@ function FixedDivider({
   const titleId = useId();
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset's legend cannot be a grid item in the divider's middle
-    <div className="fixed-divider" role="group" aria-labelledby={titleId}>
+    <div
+      className={className ? `fixed-divider ${className}` : 'fixed-divider'}
+      role="group"
+      aria-labelledby={titleId}
+    >
       <LockMark />
       <span className="fixed-divider-body">
+        {lead}
         <span id={titleId} className="fixed-divider-title">
           {title}
         </span>
@@ -57,22 +69,69 @@ function LockMark() {
   );
 }
 
+/** The data-focus key of a party's clear time field: where "고칠 곳" goes for it (38.5). */
+export const clearTimeFocus = (party: number) => `clear-time-${party}`;
+
 /**
- * The closing line under a party's steps (38.5): the tactic's score and clear time, changed only
- * in 택틱 정보, with the lock of the fixed lines. None when neither value is set.
+ * The closing line under a party's steps (38.5 "From 2026-12-28"): a fixed input line for this
+ * party's clear time, free text, and on the last party the tactic's score before it, read only (it
+ * is typed in 택틱 정보). It shows on every party, also with an empty list, as 시작 체력 does.
  */
-export function ClosingDivider({
-  score,
-  clearTime,
+export function ClearTimeDivider({
+  index,
+  party,
+  last,
 }: {
-  score?: string | null;
-  clearTime?: string | null;
+  index: number;
+  party: Party;
+  last: boolean;
 }) {
-  if (shownScore(score) === null && (clearTime?.trim() ?? '') === '') return null;
+  const { content, edit, errors } = useEditor();
+  const hintId = useId();
+  const errorsId = useId();
+  const score = last ? shownScore(content.score) : null;
+  const timeErrors = errorsAt(
+    errors,
+    (field) => field.area === 'party' && field.party === index && field.field === 'clearTime',
+  );
   return (
     <div className="steps-closing">
-      <LockMark />
-      <ClosingLine score={score} clearTime={clearTime} />
+      <FixedDivider
+        title="클리어 타임"
+        className="clear-time-divider"
+        lead={
+          score !== null && (
+            <span className="clear-time-score">
+              점수 <NumText text={score} />
+            </span>
+          )
+        }
+        below={
+          <>
+            <FieldErrors texts={timeErrors} id={errorsId} />
+            <p id={hintId} className="hint clear-time-hint">
+              {last
+                ? '이 파티의 클리어 타임을 자유롭게 입력합니다. 점수는 택틱 정보에서 고치고, 마지막 파티에만 보여요.'
+                : '이 파티의 클리어 타임을 자유롭게 입력합니다. 예: 0:52.300, 약 1분'}
+            </p>
+          </>
+        }
+      >
+        <input
+          className={
+            timeErrors.length > 0
+              ? 'start-hp-input clear-time-input num is-wanted'
+              : 'start-hp-input clear-time-input num'
+          }
+          data-focus={clearTimeFocus(index)}
+          aria-label={`${partyName(party, index)} 클리어 타임`}
+          placeholder="0:00.000"
+          value={party.clearTime ?? ''}
+          aria-invalid={timeErrors.length > 0 || undefined}
+          aria-describedby={timeErrors.length > 0 ? `${errorsId} ${hintId}` : hintId}
+          onChange={(event) => edit((now) => setClearTime(now, index, freeText(event.target.value)))}
+        />
+      </FixedDivider>
     </div>
   );
 }
