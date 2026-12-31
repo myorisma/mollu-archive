@@ -70,7 +70,7 @@ enum class DetailPictureKind(
 
     /**
      * A banner's official pickup picture by `<notice number>-<first pickup student ID>` (V86; spec 11.1
-     * "Pickup pictures on 내 모집 기록"), PNG or JPEG as posted. Uploaded by [PickupPictureUpload]; filled here.
+     * "Pickup pictures on 내 모집 기록"): JPEG as posted, PNG stored as WebP. Uploaded by [PickupPictureUpload]; filled here.
      */
     PICKUP("pickup", AssetPrefixes.RECRUITMENT_PICKUP, "Pickup picture", Regex("[1-9][0-9]{0,9}-[1-9][0-9]{0,8}")),
     ;
@@ -126,7 +126,7 @@ enum class DetailPictureKind(
  * file must have. The file is `<code>.png` at the top of the upload folder, the key
  * `<prefix><code in lower case>-<first 12 hex digits of SHA-256>.png`: keys are lower case only, so
  * two codes of one kind that differ only in case cannot both be pinned. A pickup picture may be a
- * JPEG, `.jpg` in both ([format]).
+ * JPEG, `.jpg` in both ([format]); a pickup PNG is stored as WebP, `.webp` in the key ([stored]).
  */
 data class DetailPicture(
     val kind: DetailPictureKind,
@@ -141,15 +141,22 @@ data class DetailPicture(
     /** The file at the top of the upload folder. */
     val fileName: String get() = "$code.${format.extension}"
 
-    fun key(bytes: ByteArray): String = AssetKeys.uiIcon(kind.prefix, code.lowercase(), bytes, format.extension)
+    /** What the store keeps: a pickup PNG as WebP (banner WebP plan, 6), anything else as its file. */
+    val stored: ImageFormat
+        get() = if (kind == DetailPictureKind.PICKUP && format == ImageFormat.PNG) ImageFormat.WEBP else format
 
-    /** Whether [key] is a picture of exactly this kind and code, with any hash. */
-    fun isFile(key: String): Boolean = AssetKeys.isUiIconFile(kind.prefix, code.lowercase(), key, format.extension)
+    /** What the upload stores in place of the file; null: the file as it is. */
+    val convert: ((ByteArray) -> ByteArray)? get() = if (stored != format) EventMainPicture::banner else null
+
+    fun key(bytes: ByteArray): String = AssetKeys.uiIcon(kind.prefix, code.lowercase(), bytes, stored.extension)
+
+    /** Whether [key] is a picture of exactly this kind and code, with any hash, in the stored format. */
+    fun isFile(key: String): Boolean = AssetKeys.isUiIconFile(kind.prefix, code.lowercase(), key, stored.extension)
 
     override fun toString(): String = "${kind.value} $code"
 
     companion object {
-        private val KEY_NAME = Regex("^([a-z0-9_-]{1,100})-[0-9a-f]{12}\\.(png|jpg)$")
+        private val KEY_NAME = Regex("^([a-z0-9_-]{1,100})-[0-9a-f]{12}\\.(png|jpg|webp)$")
 
         /** A picture pinned by its file name, `<code>.png` or `<code>.jpg`. */
         fun ofFile(

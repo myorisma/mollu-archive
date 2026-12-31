@@ -622,13 +622,14 @@ tasks.register<JavaExec>("uploadEnemyPictures") {
 
 // `mollu pickup-pictures <folder> [store]`: uploads the official pickup pictures of 내 모집 기록 (spec
 // 11.1) from a local folder into the asset store, storage/assets/ by default or s3://<bucket>/. No
-// Spring context and no database.
+// Spring context and no database. Each PNG is encoded as WebP through JNI libwebp, which needs native access.
 tasks.register<JavaExec>("uploadPickupPictures") {
     description = "Uploads the official pickup pictures from a local folder (-PpickupPictureSource)."
     group = "application"
     mainClass = "mollu.archive.assets.PickupPictureUploadKt"
     classpath = sourceSets.main.get().runtimeClasspath
     workingDir = repoRoot.asFile
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
     providers.gradleProperty("pickupPictureSource").orNull?.let { args("--source=$it") }
     providers.gradleProperty("pickupPictureStore").orNull?.let { args("--store=$it") }
 }
