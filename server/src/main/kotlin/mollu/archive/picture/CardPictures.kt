@@ -372,6 +372,19 @@ class CardPictures(
     }
 
     /**
+     * Holds the member's upload lock until the transaction ends, so [checkUpload] and the new row
+     * of one upload come before or after another's. An advisory lock: no table row is locked, so
+     * it adds no lock order to the saves, deletes and withdrawals.
+     */
+    fun lockUploads(memberId: Long) {
+        dsl.execute(
+            "select pg_advisory_xact_lock(hashtext(" +
+                "'mollu.card_picture_uploads:' || current_schema() || ':' || cast(? as text)))",
+            memberId,
+        )
+    }
+
+    /**
      * One admin removal the author is told about (spec 11.4 "The author is told"; design standard 60):
      * the pictures of one removal that the saved document still points at.
      */

@@ -21,6 +21,7 @@ import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.http.MediaType
 import org.springframework.mock.web.MockMultipartFile
+import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.multipart
@@ -33,6 +34,7 @@ import java.awt.Color
 import java.io.InputStream
 import java.nio.file.Files
 import java.time.Duration
+import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
@@ -56,6 +58,9 @@ class CardPictureTacticApiTest : CardPictureDbTest() {
 
     @Autowired
     lateinit var transactionManager: PlatformTransactionManager
+
+    @Autowired
+    lateinit var pictures: CardPictures
 
     private var author = 0L
     private var other = 0L
@@ -523,6 +528,27 @@ class CardPictureTacticApiTest : CardPictureDbTest() {
             insertPicture(elsewhere, author, state = "attached", createdAgo = Duration.ofHours(2), files = false)
         }
         upload().andExpect { status { isCreated() } }
+    }
+
+    @Test
+    fun `an upload counts again under the member's lock, so a place taken meanwhile refuses it`() {
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            var running: Future<ResultActionsDsl>? = null
+            TransactionTemplate(transactionManager).executeWithoutResult {
+                pictures.lockUploads(author)
+                // The check before the decode passes; the one under the lock must see these rows.
+                running = executor.submit(Callable { upload() })
+                awaitLockWait("the upload never waited for the member's lock")
+                repeat(TacticLimits.PICTURES_PER_MEMBER) {
+                    insertPicture(tacticId, author, createdAgo = Duration.ofHours(2), files = false)
+                }
+            }
+            running!!.get(30, TimeUnit.SECONDS).andExpect { problem(429, "pictureQuota") }
+        } finally {
+            executor.shutdownNow()
+        }
+        assertEquals(TacticLimits.PICTURES_PER_MEMBER, dsl.fetchCount(CARD_PICTURES))
     }
 
     @Test
