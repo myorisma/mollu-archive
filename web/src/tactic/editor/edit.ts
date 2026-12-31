@@ -457,6 +457,8 @@ export function setClearTime(
   index: number,
   clearTime: string | null,
 ): TacticContent {
+  // Emptying a field that holds no time is no edit, so no undo step that undoes nothing.
+  if (clearTime === null && content.document.parties[index]?.clearTime == null) return content;
   return updateParty(content, index, (party) =>
     clearTime === null ? without(party, 'clearTime') : { ...party, clearTime },
   );

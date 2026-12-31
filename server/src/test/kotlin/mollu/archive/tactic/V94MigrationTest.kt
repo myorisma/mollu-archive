@@ -40,9 +40,12 @@ class V94MigrationTest {
         migrate(schema, "93")
 
         val party = """{"members":[],"startSkills":[],"steps":[]}"""
+        val withNull = """{"members":[],"startSkills":[],"steps":[],"clearTime":null}"""
         val timed = """{"members":[],"startSkills":[],"steps":[],"clearTime":"0:10.000"}"""
 
         fun document(vararg parties: String) = """{"schemaVersion":2,"parties":[${parties.joinToString(",")}]}"""
+
+        fun odd(parties: String) = """{"schemaVersion":2,"parties":$parties}"""
 
         fun withTime(time: String) = """{"members":[],"startSkills":[],"steps":[],"clearTime":"$time"}"""
         val draft = """{"v":2,"tactic":{"clearTime":"9:99.999"}}"""
@@ -55,6 +58,10 @@ class V94MigrationTest {
                 listOf("no-time", null, document(party), document(party)),
                 listOf("blank", "  ", document(party), document(party)),
                 listOf("has-one", "1:00.000", document(timed), document(timed)),
+                listOf("null-time", "0:20.000", document(withNull), document(withTime("0:20.000"))),
+                // Shapes the app cannot write, which must not stop the start.
+                listOf("parties-null", "0:30.000", odd("null"), odd("null")),
+                listOf("parties-object", "0:30.000", odd("{}"), odd("{}")),
             )
 
         val before =
@@ -71,7 +78,7 @@ class V94MigrationTest {
             val row = after.getValue(id!!)
             assertEquals(mapper.readTree(expected), mapper.readTree(row.document), id)
             // What V94 leaves reads with the strict mapper.
-            mapper.readValue(row.document, TacticDocument::class.java)
+            if (!id.startsWith("parties-")) mapper.readValue(row.document, TacticDocument::class.java)
             assertEquals(time, row.clearTime, id)
             assertEquals(before.getValue(id).copy(document = row.document), row, id)
         }

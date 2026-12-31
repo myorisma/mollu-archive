@@ -243,6 +243,44 @@ test('closes the steps with the party clear time field and the score, locked and
   }
 });
 
+// Review 653: a score at its limit (30 letters, no space) on the last party breaks inside the line
+// instead of running out of it, at a phone and at a narrow steps column.
+test('a 30-letter score keeps the closing line inside the steps box (38.5)', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, {
+    document: SMALL_DOCUMENT,
+    score: 'W'.repeat(30),
+  });
+  for (const width of [390, 1024]) {
+    await page.setViewportSize({ width, height: 800 });
+    if (width === 390) await openEditor(page, publicId);
+    const closing = scroller(page).locator('.steps-closing');
+    await expect(closing.locator('.clear-time-score')).toHaveText(`점수 ${'W'.repeat(30)}`);
+    // Sideways scroll, measured by scrolling: the page and the steps box itself.
+    const sideways = await page.evaluate(() => {
+      window.scrollTo(9999, window.scrollY);
+      const page = window.scrollX;
+      window.scrollTo(0, window.scrollY);
+      const box = document.querySelector(
+        '.party-panel:not([hidden]) .steps-box .steps-scroll',
+      ) as HTMLElement;
+      box.scrollTo(9999, box.scrollTop);
+      const own = box.scrollLeft;
+      box.scrollTo(0, box.scrollTop);
+      return { page, own };
+    });
+    expect(sideways, `at ${width}`).toEqual({ page: 0, own: 0 });
+    const line = await closing.locator('.fixed-divider').boundingBox();
+    const score = await closing.locator('.clear-time-score').boundingBox();
+    expect((score?.x ?? 0) + (score?.width ?? 0), `at ${width}`).toBeLessThanOrEqual(
+      (line?.x ?? 0) + (line?.width ?? 0) + 1,
+    );
+  }
+});
+
 test('an empty party shows faded examples, gone with the first card (T10)', async ({
   page,
   context,

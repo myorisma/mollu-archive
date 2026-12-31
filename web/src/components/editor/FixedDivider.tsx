@@ -120,8 +120,8 @@ export function ClearTimeDivider({
         <input
           className={
             timeErrors.length > 0
-              ? 'start-hp-input clear-time-input num is-wanted'
-              : 'start-hp-input clear-time-input num'
+              ? 'start-hp-input clear-time-input is-wanted'
+              : 'start-hp-input clear-time-input'
           }
           data-focus={clearTimeFocus(index)}
           aria-label={`${partyName(party, index)} 클리어 타임`}

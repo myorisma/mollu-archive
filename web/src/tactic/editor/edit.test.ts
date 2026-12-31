@@ -23,6 +23,7 @@ import {
   setAssist,
   setBlockStudent,
   setBossConditions,
+  setClearTime,
   setCover,
   setCustomLabel,
   setDividerLabel,
@@ -346,6 +347,15 @@ describe('members', () => {
       bars: 12.5,
       man: 1000,
     });
+  });
+
+  it('give the party a clear time, and emptying one it does not have changes nothing', () => {
+    const timed = setClearTime(content(), 0, '0:52.300');
+    expect(firstParty(timed).clearTime).toBe('0:52.300');
+    expect('clearTime' in firstParty(setClearTime(timed, 0, null))).toBe(false);
+    // No new content, so no undo step that undoes nothing (a space typed in the empty field).
+    const none = content();
+    expect(setClearTime(none, 0, null)).toBe(none);
   });
 });
 

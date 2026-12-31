@@ -11,6 +11,12 @@ set document = jsonb_set(
   to_jsonb(clear_time)
 )
 where btrim(clear_time) <> ''
-  and jsonb_array_length(document -> 'parties') > 0
-  and document -> 'parties' -> -1 ->> 'clearTime' is null;
+  -- A shape the app cannot write (parties not a list, a last party that is no object) stays as it
+  -- is rather than stop the start, as V9 and V17 guard; an empty list has no last party.
+  and case
+    when jsonb_typeof(document -> 'parties') = 'array'
+      then jsonb_typeof(document -> 'parties' -> -1) = 'object'
+        and document -> 'parties' -> -1 ->> 'clearTime' is null
+    else false
+  end;
 /* [jooq ignore stop] */

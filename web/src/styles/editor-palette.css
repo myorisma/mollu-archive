@@ -501,14 +501,31 @@ details[open] > .fold-summary::after {
 }
 
 /* The party's clear time (38.5 "From 2026-12-28"): a wider centred cell, the score read only before
-   the title. */
+   the title. The middle track may shrink and the row wraps, centred, whenever it does not fit beside
+   the rules; a score at its limit (30 letters, no space) breaks inside itself. */
+.clear-time-divider {
+  grid-template-columns: 1fr minmax(0, auto) 1fr;
+}
+
+.clear-time-divider > .fixed-divider-body {
+  flex-wrap: wrap;
+  justify-content: center;
+  min-width: 0;
+}
+
+.clear-time-divider .fixed-divider-title {
+  white-space: nowrap;
+}
+
 .clear-time-input {
   width: 8.5rem;
   text-align: center;
 }
 
 .clear-time-score {
+  min-width: 0;
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .clear-time-hint {

@@ -94,7 +94,9 @@ test('퍼펙트 적용 fills and shuts a row, is saved, and is shown in the prev
   if (process.env.MOLLU_SCREENSHOTS) {
     // The shut row and the 시작 체력 fields, for the review by eye.
     const growth = page.locator('.party-panel:not([hidden]) .growth');
-    const hpField = page.locator('.party-panel:not([hidden]) .fixed-divider');
+    const hpField = page.locator(
+      '.party-panel:not([hidden]) .fixed-divider:not(.clear-time-divider)',
+    );
     await page.getByLabel('줄', { exact: true }).fill('111');
     await page.getByLabel('만', { exact: true }).fill('1000');
     await shutStar.focus();
