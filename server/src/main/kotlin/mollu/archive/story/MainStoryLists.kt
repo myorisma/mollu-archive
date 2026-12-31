@@ -25,23 +25,24 @@ object MainStoryLists {
      */
     val VOLUMES: List<MainStoryVolume> =
         listOf(
-            "프롤로그",
-            "Vol.1 대책위원회 편",
-            "Vol.2 태엽감는 꽃의 파반느 편",
-            "Vol.3 에덴조약 편",
-            "Vol.4 카르바노그의 토끼 편",
-            "Vol.5 백화요란 편",
-            "Vol.6 흘러간 시간들의 오라토리오 편",
-            "최종편",
-            "Ex. 데카그라마톤 편",
-        ).map { MainStoryVolume(1, it, null) } +
+            "프롤로그" to null,
+            "Vol.1 대책위원회 편" to null,
+            "Vol.2 태엽감는 꽃의 파반느 편" to null,
+            "Vol.3 에덴조약 편" to null,
+            "Vol.4 카르바노그의 토끼 편" to "vol-4",
+            "Vol.5 백화요란 편" to "vol-5",
+            "Vol.6 흘러간 시간들의 오라토리오 편" to "vol-6",
+            "최종편" to null,
+            "Ex. 데카그라마톤 편" to null,
+        ).map { (volume, banner) -> MainStoryVolume(1, volume, banner) } +
+            // The 2부 slugs run one number ahead of the volume: matched by name, not number.
             listOf(
-                "프롤로그",
-                "Vol.0 총학생회 편",
-                "Vol.1 불꽃과 그림자 편",
-                "Vol.2 오디세이아 편",
-                "Ex. 로어추적 편",
-            ).map { MainStoryVolume(2, it, null) }
+                "프롤로그" to "part2-prologue",
+                "Vol.0 총학생회 편" to "part2-vol-1",
+                "Vol.1 불꽃과 그림자 편" to "part2-vol-2",
+                "Vol.2 오디세이아 편" to "part2-vol-3",
+                "Ex. 로어추적 편" to null,
+            ).map { (volume, banner) -> MainStoryVolume(2, volume, banner) }
 
     /** The labels must match the `main_story` entries exactly, or the link does not show; [VOLUMES] holds them. */
     val EVENT_LINKS: List<MainStoryEventLink> =

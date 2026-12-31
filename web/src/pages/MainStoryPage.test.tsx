@@ -176,13 +176,12 @@ describe('메인 스토리 (direction.md 91, 91.1)', () => {
       '한국 예상 2027.06.01',
     ]);
 
-    // The volume heads: the banner whole, or the empty plate; the span; the volume's original.
+    // The volume heads: the banner whole, or nothing without one; the span; the volume's original.
     const heads = [...main.querySelectorAll<HTMLElement>('.ms-volume-head')];
     expect(heads[0].querySelector('.ms-banner img')?.getAttribute('src')).toBe(
       '/images/stories/main-volume/test-vol-1.webp',
     );
-    expect(heads[1].querySelector('.ms-banner img')).toBeNull();
-    expect(heads[1].querySelector('.ms-banner')?.textContent).toBe('');
+    expect(heads[1].querySelector('.ms-banner')).toBeNull();
     expect(heads.map((head) => head.querySelector('.ms-span')?.textContent)).toEqual([
       '한국 2025.02.01 ~ 03.01',
       '한국 2026.11.01 ~ 11.15',
@@ -277,7 +276,7 @@ describe('메인 스토리 (direction.md 91, 91.1)', () => {
     expect(document.querySelectorAll('.ms-unofficial-note')).toHaveLength(1);
   });
 
-  it('writes a prologue once: its volume head, no number line, no title line that repeats it (91.2)', async () => {
+  it('writes a prologue as its volume head and 「프롤로그」 where a number goes, no title that repeats it (91.2, 91.3)', async () => {
     const prologue = (title?: string): MainStory => ({
       parts: [
         {
@@ -292,18 +291,74 @@ describe('메인 스토리 (direction.md 91, 91.1)', () => {
     openPage();
     await screen.findByRole('heading', { level: 3, name: '프롤로그' });
     let [row] = rows();
-    expect(row.querySelector('.ms-name-line')).toBeNull();
+    expect(row.querySelector('.ms-name')?.textContent).toBe('프롤로그');
     expect(row.querySelector('.ms-title')).toBeNull();
     expect(row.id).toBe('p2-프롤로그-c0');
-    expect(screen.getAllByText(/프롤로그/)).toHaveLength(1);
+    expect(screen.getAllByText(/프롤로그/)).toHaveLength(2);
     cleanup();
 
     stubFetch('admin', () => Response.json(prologue('다른 제목')));
     openPage();
     await screen.findByRole('heading', { level: 3, name: '프롤로그' });
     [row] = rows();
-    expect(row.querySelector('.ms-name-line')).toBeNull();
+    expect(row.querySelector('.ms-name')?.textContent).toBe('프롤로그');
     expect(row.querySelector('.ms-title')?.textContent).toBe('“다른 제목”');
+    cleanup();
+
+    // No title at all: the number line still reads 「프롤로그」, nothing under it.
+    stubFetch('admin', () => Response.json(prologue()));
+    openPage();
+    await screen.findByRole('heading', { level: 3, name: '프롤로그' });
+    [row] = rows();
+    expect(row.querySelector('.ms-name')?.textContent).toBe('프롤로그');
+    expect(row.querySelector('.ms-title')).toBeNull();
+  });
+
+  it('draws no plate for a volume with no banner, its rows still there to land on', async () => {
+    stubFetch('admin', () => Response.json(STORY));
+    openPage(`/stories/main#${encodeURIComponent('p2-Vol.1-가짜-편-c1-second')}`);
+    const head = await screen.findByRole('heading', { level: 3, name: 'Vol.1 가짜 편' });
+    expect(head.closest('.ms-volume-head')?.querySelector('.ms-banner')).toBeNull();
+    // The one banner box is the linked volume's.
+    expect(document.querySelectorAll('.ms-banner')).toHaveLength(1);
+    await waitFor(() =>
+      expect(document.getElementById('p2-Vol.1-가짜-편-c1-second')?.dataset.landed).toBeDefined(),
+    );
+  });
+
+  it('shows the plate for a linked banner while it loads and when it fails (91.3)', async () => {
+    stubFetch('admin', () => Response.json(STORY));
+    openPage();
+    const head = await screen.findByRole('heading', { level: 3, name: 'Vol.1 시험 편' });
+    const box = head.closest('.ms-volume-head') as HTMLElement;
+    const img = box.querySelector('.ms-banner img') as HTMLImageElement;
+    expect(box.querySelector('.ms-banner')?.className).toBe('ms-banner is-plate');
+    fireEvent.load(img);
+    expect(box.querySelector('.ms-banner')?.className).toBe('ms-banner');
+    fireEvent.error(img);
+    expect(box.querySelector('.ms-banner')?.className).toBe('ms-banner is-plate');
+    expect(box.querySelector('.ms-banner img')).toBeNull();
+  });
+
+  it('reads 「프롤로그」 on each prologue row, lands on it from a home link (91.3)', async () => {
+    const prologue = (part: number) => ({
+      part,
+      volumes: [
+        { volume: '프롤로그', chapters: [chapter({ chapter: 0, chapterTitle: '프롤로그' })] },
+      ],
+    });
+    stubFetch('admin', () => Response.json({ parts: [prologue(1), prologue(2)] }));
+    // The home's link to a chapter (mainStoryHref).
+    openPage(`/stories/main#${encodeURIComponent('p2-프롤로그-c0')}`);
+    await screen.findByRole('heading', { level: 2, name: '2부' });
+    expect(rows().map((row) => row.querySelector('.ms-name')?.textContent)).toEqual([
+      '프롤로그',
+      '프롤로그',
+    ]);
+    expect(rows().map((row) => row.querySelector('.ms-title'))).toEqual([null, null]);
+    await waitFor(() =>
+      expect(document.getElementById('p2-프롤로그-c0')?.dataset.landed).toBeDefined(),
+    );
   });
 
   it('goes back to the top and the h1 when its menu item is pressed further down', async () => {

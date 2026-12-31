@@ -239,3 +239,78 @@ test('at 320 a volume name too long for its line is smaller, then ends in … on
     }),
   ).toBe(0);
 });
+
+// 91.3: a volume with no linked banner draws no plate; the rows stand level with its h3 from 60rem.
+for (const width of [320, 390, 1280, 1920])
+  test(`at ${width} a volume with no banner has no plate, its h3 first`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await serve(page, 'admin');
+    await page.goto('/stories/main');
+    await expect(page.locator('.ms-row')).toHaveCount(51);
+    // Only 1부's first volume has a banner.
+    await expect(page.locator('.ms-banner')).toHaveCount(1);
+    const bare = page.locator('.ms-volume').nth(1);
+    await expect(bare.locator('.ms-volume-head > :first-child')).toHaveJSProperty('tagName', 'H3');
+    if (width >= 960) {
+      const h3 = await bare.locator('h3').boundingBox();
+      const rows = await bare.locator('.ms-rows').boundingBox();
+      expect(Math.abs((h3?.y ?? 0) - (rows?.y ?? -9))).toBeLessThanOrEqual(1);
+    }
+  });
+
+test('a linked banner shows the plate while it loads and when it fails', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await serve(page, 'admin');
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/favicon-32.png', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('/stories/main');
+  const banner = page.locator('.ms-banner');
+  await expect(banner).toHaveClass('ms-banner is-plate');
+  await expect(banner.locator('img')).toHaveCount(1);
+  release();
+  await expect(banner).toHaveClass('ms-banner');
+
+  await page.unroute('**/favicon-32.png');
+  await page.route('**/favicon-32.png', (route) => route.abort());
+  await page.reload();
+  await expect(page.locator('.ms-banner')).toHaveClass('ms-banner is-plate');
+  await expect(page.locator('.ms-banner img')).toHaveCount(0);
+});
+
+test('both prologue rows read 「프롤로그」, and a home link lands on one with the mark', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await serve(page, 'admin');
+  const prologue = (part: number) => ({
+    part,
+    volumes: [
+      {
+        volume: '프롤로그',
+        chapters: [
+          {
+            chapter: 0,
+            chapterTitle: '프롤로그',
+            kr: { startsAt: day(part) },
+            jp: null,
+            events: [],
+          },
+        ],
+      },
+    ],
+  });
+  await page.route('**/api/v1/stories/main', (route) =>
+    route.fulfill({ json: { parts: [prologue(1), prologue(2)] } }),
+  );
+  // The address a home row links to (mainStoryHref).
+  await page.goto(`/stories/main#${encodeURIComponent('p2-프롤로그-c0')}`);
+  await expect(page.locator('.ms-row .ms-name')).toHaveText(['프롤로그', '프롤로그']);
+  await expect(page.locator('.ms-row .ms-title')).toHaveCount(0);
+  await expect(page.locator('[id="p2-프롤로그-c0"]')).toHaveAttribute('data-landed', '');
+});
