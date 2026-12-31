@@ -977,30 +977,69 @@ describe('the settings lines and the old rule (72.6, 94.1)', () => {
     expect(putOf(server)?.exchanges).toEqual([{ studentId: 101, isNew: true }]);
   });
 
-  it('clears the picks with a toast when another period’s banner is picked (review minor 4)', async () => {
+  const OLD2 = banner({
+    id: 6,
+    periodId: 21,
+    startsAt: '2026-10-15T02:00:00Z',
+    endsAt: '2026-10-29T02:00:00Z',
+  });
+  /** Banners FRESH, OLD and OLD2 to pick from, each its own period. */
+  const threePeriods = () =>
+    Response.json({
+      hasMore: false,
+      periods: [
+        { id: 10, startsAt: FRESH.startsAt, endsAt: FRESH.endsAt, banners: [FRESH] },
+        { id: 21, startsAt: OLD2.startsAt, endsAt: OLD2.endsAt, banners: [OLD2] },
+        { id: 20, startsAt: OLD.startsAt, endsAt: OLD.endsAt, banners: [OLD] },
+      ],
+    });
+  const PERIOD_LINE = '기간이 바뀌어 고른 교환을 비웠어요.';
+  const bannerStatus = () =>
+    within(screen.getByRole('region', { name: '배너' })).getByRole('status').textContent;
+  /** Picks the banner at [index] of the picker (FRESH, OLD2, OLD) after 바꾸기. */
+  async function repick(index: number) {
+    await click(screen.getByRole('button', { name: '바꾸기' }));
+    await click(screen.getAllByRole('radio')[index]);
+  }
+
+  it('says the emptied picks under the chosen banner when the new period has no 천장 교환 (design, PR 640 r2)', async () => {
     const server = serve({
       'GET /api/v1/me/recruitment': () => Response.json(pointsList(150)),
-      'GET /api/v1/me/recruitment/banners?*': () =>
-        Response.json({
-          hasMore: false,
-          periods: [
-            { id: 10, startsAt: FRESH.startsAt, endsAt: FRESH.endsAt, banners: [FRESH] },
-            { id: 20, startsAt: OLD.startsAt, endsAt: OLD.endsAt, banners: [OLD] },
-          ],
-        }),
+      'GET /api/v1/me/recruitment/banners?*': threePeriods,
       'GET /api/v1/me/recruitment/records/5': oldPage,
       'PUT /api/v1/me/recruitment/records/3': () => Response.json(page()),
     });
     await open('/me/recruitment/new');
-    await click(screen.getAllByRole('radio')[1]);
+    await click(screen.getAllByRole('radio')[2]);
     type('청휘석', '60');
     await exchange('학생가');
-    await click(screen.getByRole('button', { name: '바꾸기' }));
-    await click(screen.getAllByRole('radio')[0]);
-    expect(screen.getAllByText('기간이 바뀌어 고른 교환을 비웠어요.').length).toBeGreaterThan(0);
+    await repick(0);
+    expect(bannerStatus()).toBe(PERIOD_LINE);
     expect(screen.queryByRole('region', { name: '천장 교환' })).toBeNull();
     await click(screen.getByRole('button', { name: '저장' }));
     expect(putOf(server)).not.toHaveProperty('exchanges');
+  });
+
+  it('says it there too when the new period shows 천장 교환, never in the part, and clears it on the next pick', async () => {
+    serve({
+      'GET /api/v1/me/recruitment': () => Response.json(pointsList(150)),
+      'GET /api/v1/me/recruitment/banners?*': threePeriods,
+      'GET /api/v1/me/recruitment/records/5': oldPage,
+      'GET /api/v1/me/recruitment/records/6': () =>
+        Response.json(page({ banner: OLD2, prefill: { value: null } })),
+    });
+    await open('/me/recruitment/new');
+    await click(screen.getAllByRole('radio')[2]);
+    type('청휘석', '200');
+    await exchange('학생가');
+    await repick(1);
+    expect(bannerStatus()).toBe(PERIOD_LINE);
+    const part = screen.getByRole('region', { name: '천장 교환' });
+    expect(within(part).queryByText(PERIOD_LINE)).toBeNull();
+    expect(within(part).queryAllByRole('listitem')).toHaveLength(0);
+    // The next banner change takes it away; it never shows later.
+    await repick(0);
+    expect(bannerStatus()).toBe('');
   });
 
   it('saves New 학생을 내 학생에 and 천장 계산 from the form', async () => {

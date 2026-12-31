@@ -216,6 +216,9 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
   // For a pick: the edits as they are when its banner lands, not as they were when it was pressed.
   const swapsNow = useRef(swaps);
   swapsNow.current = swaps;
+  // The banner a pick into another period emptied the edits for: said once, under the chosen
+  // banner, never in 천장 교환 (design, PR 640 r2); the next pick or a save takes it away.
+  const [emptiedOn, setEmptiedOn] = useState<number | null>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: 다시 불러오기 (attempt) asks again
   useEffect(() => {
@@ -418,13 +421,14 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
       loading.current = null;
       setWaiting(false);
       setPage(opened);
-      // A toast, as the new banner may show no 「천장 교환」 to say it in (review minor 4).
+      // Read as the edits are now, not as when the banner was pressed (review minor 4).
       const edits = swapsNow.current;
-      if (edits !== null && edits.periodId !== opened.banner.periodId) {
+      const emptied = edits !== null && edits.periodId !== opened.banner.periodId;
+      if (emptied) {
         setSwaps(null);
         setSwapSaid('');
-        toast('done', '기간이 바뀌어 고른 교환을 비웠어요.');
       }
+      setEmptiedOn(emptied ? opened.banner.id : null);
       // The old fields show the rest as 청휘석, never below 0 (more 다른 티켓 than pulls).
       const oldFields = context !== null && !computedGems(opened.banner, context.periods);
       // The pulls typed so far stay, read as they are now (an edit may land during the fetch):
@@ -515,6 +519,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
         setBusy(false);
         setPage(answer);
         setSaved(answer);
+        setEmptiedOn(null);
         // The period as saved (review fix 1): its points and exchanges, the form's edits with them.
         fetchRecruitment()
           .then((list) => {
@@ -619,11 +624,16 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
                   error={errorOf('banner')}
                 />
               ) : (
-                <ChosenBanner
-                  banner={page.banner}
-                  faceUrl={context.students.get(page.banner.pickups[0]?.id ?? -1)?.imageUrl}
-                  onChange={() => setPicking(true)}
-                />
+                <>
+                  <ChosenBanner
+                    banner={page.banner}
+                    faceUrl={context.students.get(page.banner.pickups[0]?.id ?? -1)?.imageUrl}
+                    onChange={() => setPicking(true)}
+                  />
+                  <p className="hint rr-banner-said" role="status">
+                    {emptiedOn === page.banner.id ? '기간이 바뀌어 고른 교환을 비웠어요.' : ''}
+                  </p>
+                </>
               )}
             </Part>
             {page !== null && live !== null && (

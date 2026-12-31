@@ -1825,12 +1825,15 @@
 }
 
 /* The last change under the tiles (94.1); empty, it takes no room. */
+/* rr-banner-said: the line under the chosen banner, styled as the parts' own (PR 640 r2). */
 .rr-picks-status,
+.rr-banner-said,
 .rr-picks-drag {
   margin: var(--space-2) 0 0;
 }
 
-.rr-picks-status:empty {
+.rr-picks-status:empty,
+.rr-banner-said:empty {
   margin: 0;
 }
 
