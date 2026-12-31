@@ -54,7 +54,7 @@ export function GrowthName({
 
 /** The editor card's "A" badge, small: the game's picture, or its CSS stand-in. */
 function AssistMark() {
-  const sprite = usePicture(useIcons()?.card?.assist);
+  const sprite = usePicture(useIcons()?.card?.assist, 'background');
   return (
     <>
       <span className="visually-hidden">, 조력자</span>

@@ -208,11 +208,14 @@ test('a picture whose file is gone gives way to the name', async ({ page }) => {
 test.describe('pictures from another origin', () => {
   let server: Server;
   let origin = '';
+  /** Each picture request the server saw, with whether it carried an Origin header. */
+  let seen: { path: string; withOrigin: boolean }[] = [];
 
   test.beforeAll(async ({ baseURL }) => {
     server = createServer((request, response) => {
       const path = new URL(request.url ?? '/', 'http://x').pathname;
-      const match = /^\/(cors|plain)\/(ui\/[a-z]+\/[a-z0-9-]+\.png)$/.exec(path);
+      seen.push({ path, withOrigin: request.headers.origin !== undefined });
+      const match = /^\/(cors|plain)\/(?:pattern\/)?(ui\/[a-z]+\/[a-z0-9-]+\.png)$/.exec(path);
       if (!match) {
         response.writeHead(404).end();
         return;
@@ -271,5 +274,36 @@ test.describe('pictures from another origin', () => {
     const panel = page.getByRole('tabpanel');
     await expect(panel.getByRole('img', { name: '스트라이커' })).toBeVisible();
     await expect(page.locator('.read-band .ig-meta .terrain-icon')).toHaveCount(1);
+  });
+
+  // The CDN answers per Origin (Vary: Origin), so a file asked for with and without one is two
+  // cache entries, checked again (304) on every visit. A background is never asked for in CORS
+  // mode, so its check must not be either; a mask always is.
+  test('a background is asked for without an Origin, a mask with one', async ({ page }) => {
+    // The button pattern gets its own path, so no mask on the screen asks for the same file.
+    const patternPath = `/cors/pattern/${uiIconKey('type', 'attack')}`;
+    const pattern = origin + patternPath;
+    await page.route('**/api/v1/icons', async (route) => {
+      const response = await route.fetch();
+      const text = (await response.text()).replaceAll('"/images/', `"${origin}/cors/`);
+      const icons = JSON.parse(text);
+      icons.button = {
+        subPattern: pattern,
+        okPattern: pattern,
+        finalPattern: pattern,
+        dangerPattern: pattern,
+      };
+      await route.fulfill({ response, json: icons });
+    });
+    seen = [];
+    await page.goto(readPath(READ_EXAMPLE_ID));
+
+    await expect(page.locator('.ig-sub.has-art').first()).toBeVisible();
+    await expect(page.getByRole('tabpanel').getByRole('img', { name: '스트라이커' })).toBeVisible();
+    const origins = (path: string) =>
+      new Set(seen.filter((each) => each.path === path).map((each) => each.withOrigin));
+    await expect.poll(() => origins(patternPath).size).toBeGreaterThan(0);
+    expect(origins(patternPath)).toEqual(new Set([false]));
+    expect(origins(`/cors/${uiIconKey('class', 'striker')}`)).toEqual(new Set([true]));
   });
 });

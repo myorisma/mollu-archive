@@ -22,7 +22,7 @@ export function useGameButton(
   kind: GameButtonKind,
   { small = false, className }: { small?: boolean; className?: string } = {},
 ): { className: string; style?: CSSProperties } {
-  const pattern = usePicture(useIcons()?.button?.[SLOTS[kind]]);
+  const pattern = usePicture(useIcons()?.button?.[SLOTS[kind]], 'background');
   const classes = [`ig-${kind}`];
   if (small) classes.push('is-small');
   if (pattern) classes.push('has-art');

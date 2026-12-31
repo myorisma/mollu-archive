@@ -358,7 +358,14 @@ describe('the card pictures', () => {
 
     fail('/images/s/assist.png');
     expect(screen.getByRole('img', { name: '조력자' }).textContent).toBe('A');
-    // Each picture is checked in CORS mode, as the mask asks for it.
-    expect(loaded.every((image) => image.crossOrigin === 'anonymous')).toBe(true);
+    // Each picture is checked the way it is drawn: a mask in CORS mode, a background without.
+    const backgrounds = ['ground', 'star', 'weapon-star', 'assist'].map(
+      (n) => `/images/s/${n}.png`,
+    );
+    for (const image of loaded)
+      expect([image.src, image.crossOrigin]).toEqual([
+        image.src,
+        backgrounds.includes(image.src) ? null : 'anonymous',
+      ]);
   });
 });

@@ -520,7 +520,7 @@ function EnemyTile({
   name: string | null | undefined;
   place: number;
 }) {
-  return <Tile src={usePicture(url)} text={name ? Array.from(name)[0] : place} />;
+  return <Tile src={usePicture(url, 'background')} text={name ? Array.from(name)[0] : place} />;
 }
 
 /** A reward's name, else its kind word (90.9). */
@@ -543,7 +543,7 @@ function RewardFace({
   url: string | null | undefined;
   nameShown?: boolean;
 }) {
-  const src = usePicture(url);
+  const src = usePicture(url, 'background');
   const word = REWARD_KIND_LABELS[kind];
   if (!src && !name) return <span className="ev-tile">{word}</span>;
   return (

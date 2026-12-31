@@ -289,7 +289,7 @@ function Reward({
   url: string | null | undefined;
   expires?: boolean;
 }) {
-  const src = usePicture(url);
+  const src = usePicture(url, 'background');
   // The picture as a CSS variable (rules §13); a missing one is the 24px square, same box.
   const picture = src
     ? ({ '--reward-picture': `url(${JSON.stringify(src)})` } as CSSProperties)
@@ -314,7 +314,7 @@ function Reward({
 
 /** The grade picture before its word; none at all without one (88.10 "Grade pictures"). */
 function GradePicture({ url }: { url: string | null | undefined }) {
-  const src = usePicture(url);
+  const src = usePicture(url, 'background');
   if (!src) return null;
   const picture = { '--grade-picture': `url(${JSON.stringify(src)})` } as CSSProperties;
   return <span className="raid-grade-picture has-picture" style={picture} aria-hidden="true" />;
