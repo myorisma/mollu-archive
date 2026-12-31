@@ -72,6 +72,20 @@ describe('videoListProblems', () => {
     ]);
   });
 
+  it('names two videos of one event and region that would read the same', () => {
+    const bad = [
+      official({ title: '짧은 PV' }),
+      official({ videoId: 'bbbbbbbbbbb', title: '짧은 PV' }),
+      official({ videoId: 'ccccccccccc', region: 'jp', title: '짧은 PV' }),
+      official({ videoId: 'ddddddddddd', eventIds: [802], title: 'PV' }),
+      official({ videoId: 'eeeeeeeeeee', eventIds: [802] }),
+    ];
+    expect(videoListProblems(bad, [])).toEqual([
+      'event 801 kr: label 짧은 PV twice',
+      'event 802 kr: label PV twice',
+    ]);
+  });
+
   it('names each wrong guide entry', () => {
     const bad = [
       guide({ eventId: 10801 }),
