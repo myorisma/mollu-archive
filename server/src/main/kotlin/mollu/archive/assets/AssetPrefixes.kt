@@ -82,9 +82,9 @@ object AssetPrefixes {
     const val BRAND = "brand/"
 
     /**
-     * The boss banners (step 11e, spec 11.1). PNG. Written only by the upload a person runs
-     * ([BossBannerUpload]); the server role may only read and list it (Terraform's
-     * `local.asset_read_only_prefixes`).
+     * The boss banners (step 11e, spec 11.1). WebP, the older PNG files beside them (banner WebP
+     * plan). Written only by the upload a person runs ([BossBannerUpload]); the server role may only
+     * read and list it (Terraform's `local.asset_read_only_prefixes`).
      */
     const val BOSS_BANNER = "bosses/banner/"
 
@@ -102,7 +102,8 @@ object AssetPrefixes {
     const val BOSS_LOBBY_BG = "bosses/lobby-bg/"
 
     /**
-     * The 미래시 event banners (spec 6.2 `event_pictures`, 11.1), one per SchaleDB event ID. PNG.
+     * The 미래시 event banners (spec 6.2 `event_pictures`, 11.1), one per SchaleDB event ID. WebP,
+     * the older PNG files beside them (banner WebP plan).
      * Written only by the upload a person runs ([EventPictureUpload]); the server role may only read
      * and list it.
      */
@@ -159,8 +160,8 @@ object AssetPrefixes {
      * The 미래시 card pictures (spec 11.1 v1.185, design standard 52.3), `raid_pictures`: the
      * 제약해제결전 boss pictures by `PathName` stem and their one background (pre-cropped WebP), the
      * drill enemy pictures by type, the drill rule icons by icon key, and the 전술 대회 maps. PNG
-     * (the background WebP). Written only by the upload a person runs; the server role may only read
-     * and list them.
+     * (the boss pictures and the background WebP, the bosses' older PNG files beside them). Written
+     * only by the upload a person runs; the server role may only read and list them.
      */
     const val MULTI_FLOOR_RAID = "multi-floor-raids/"
     const val DRILL_ENEMY = "enemies/drill/"
@@ -255,10 +256,10 @@ object AssetPrefixes {
             // The X logo for the dark theme is the owner's SVG (spec 11.1); served only through <img>,
             // with the CDN's CSP that runs nothing, and checked by the upload (SvgCheck).
             BRAND to setOf("image/png", "image/svg+xml"),
-            BOSS_BANNER to setOf("image/png"),
+            BOSS_BANNER to setOf("image/png", "image/webp"),
             BOSS_INSANE to setOf("image/png"),
             BOSS_LOBBY_BG to setOf("image/png"),
-            EVENT_BANNER to setOf("image/png"),
+            EVENT_BANNER to setOf("image/png", "image/webp"),
             EVENT_ENTER to setOf("image/png"),
             EVENT_MAIN to setOf("image/webp"),
             EVENT_LOGO to setOf("image/png"),
