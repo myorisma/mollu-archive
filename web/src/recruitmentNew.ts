@@ -4,13 +4,18 @@
 // The server stores New in two tables: on the record's pulled copies and on the period's exchanges,
 // once per student and period. The form keeps both as they were stored and shows the student's New
 // as one value. An edit of the student puts New on the copy 94.1 names (the front pulled copy, else
-// the first exchange); a student nobody touched is sent as stored, wherever its New is.
+// the first exchange); a student nobody touched is sent as stored, wherever its New is. A change
+// of period drops the exchange edits (94.1 "Changing the banner") and their New with them.
 
 /** The New of the record's pulled copies by student, and of each period's exchanges by student. */
 export type NewMarks = {
   pulled: ReadonlyMap<number, boolean>;
+  /** By period: a pulled copy's New that an exchange removal there gave it, dropped with the edits. */
+  local: ReadonlyMap<number, ReadonlyMap<number, boolean>>;
   exchanges: ReadonlyMap<number, ReadonlyMap<number, boolean>>;
 };
+
+type Tiles = readonly { id: number; isNew: boolean }[];
 
 /** The form as it stands: the banner's period, the pulled copies, and that period's exchanges. */
 export type NewView = {
@@ -35,24 +40,27 @@ export type NewAction =
 /** The marks as stored: the opened record's pulled copies, and each period's exchanges (front New). */
 export function seedNew(
   pulled: readonly { studentId: number; isNew: boolean }[],
-  exchanges: ReadonlyMap<number, readonly { id: number; isNew: boolean }[]>,
+  exchanges: ReadonlyMap<number, Tiles>,
 ): NewMarks {
   const marks = new Map<number, boolean>();
   for (const each of pulled)
     marks.set(each.studentId, (marks.get(each.studentId) ?? false) || each.isNew);
-  const periods = new Map<number, ReadonlyMap<number, boolean>>();
-  for (const [periodId, tiles] of exchanges) {
-    const period = new Map<number, boolean>();
-    for (const tile of tiles) period.set(tile.id, (period.get(tile.id) ?? false) || tile.isNew);
-    periods.set(periodId, period);
-  }
-  return { pulled: marks, exchanges: periods };
+  const periods = new Map([...exchanges].map(([periodId, tiles]) => [periodId, byStudent(tiles)]));
+  return { pulled: marks, local: new Map(), exchanges: periods };
+}
+
+/** A period's tiles by student: New when any copy has it (the list puts it on the first). */
+function byStudent(tiles: Tiles): Map<number, boolean> {
+  const period = new Map<number, boolean>();
+  for (const tile of tiles) period.set(tile.id, (period.get(tile.id) ?? false) || tile.isNew);
+  return period;
 }
 
 const count = (ids: readonly number[], studentId: number) =>
   ids.filter((id) => id === studentId).length;
 const pulledOf = (marks: NewMarks, view: NewView, studentId: number) =>
-  view.held.includes(studentId) && (marks.pulled.get(studentId) ?? false);
+  view.held.includes(studentId) &&
+  (marks.local.get(view.periodId)?.get(studentId) ?? marks.pulled.get(studentId) ?? false);
 const exchangeOf = (marks: NewMarks, view: NewView, studentId: number) =>
   view.exchanged.includes(studentId) &&
   (marks.exchanges.get(view.periodId)?.get(studentId) ?? false);
@@ -66,6 +74,7 @@ export function newOf(marks: NewMarks, view: NewView, studentId: number): boolea
 export function markNew(marks: NewMarks, view: NewView, action: NewAction): NewMarks {
   const { studentId } = action;
   const pulled = new Map(marks.pulled);
+  const local = new Map(marks.local.get(view.periodId) ?? []);
   const period = new Map(marks.exchanges.get(view.periodId) ?? []);
   const held = view.held.includes(studentId);
   const exchanged = view.exchanged.includes(studentId);
@@ -75,6 +84,7 @@ export function markNew(marks: NewMarks, view: NewView, action: NewAction): NewM
       // The student's first pulled copy takes the exchange's New, or the default.
       if (held) return marks;
       pulled.set(studentId, exchanged ? now : action.fallback);
+      local.delete(studentId);
       break;
     case 'removePulled':
       // The last pulled copy gone: the exchange keeps the student's New.
@@ -87,18 +97,62 @@ export function markNew(marks: NewMarks, view: NewView, action: NewAction): NewM
       period.set(studentId, held ? false : action.fallback);
       break;
     case 'removeExchange':
-      // The last exchange gone: a pulled copy keeps the student's New.
+      // The last exchange gone: a pulled copy keeps the student's New, in this period only, as
+      // the removal is one of its exchange edits (review r6 minor 1).
       if (count(view.exchanged, studentId) !== 1) return marks;
-      if (held) pulled.set(studentId, now);
+      if (held) local.set(studentId, now);
       break;
     case 'toggle':
       // On: the front pulled copy takes it (94.1), else the exchange. Off: off on both.
-      if (held) pulled.set(studentId, action.isNew);
-      // The period keeps it too: its stored exchanges come back when a period change drops the edits.
+      if (held) {
+        pulled.set(studentId, action.isNew);
+        local.delete(studentId);
+      }
       period.set(studentId, action.isNew && !(held && view.named));
       break;
   }
-  return { pulled, exchanges: new Map(marks.exchanges).set(view.periodId, period) };
+  return {
+    pulled,
+    local: new Map(marks.local).set(view.periodId, local),
+    exchanges: new Map(marks.exchanges).set(view.periodId, period),
+  };
+}
+
+/**
+ * The banner moved into another period: the exchange edits of [periodIds] (the one left and the
+ * one entered) are dropped (94.1 "Changing the banner"), so their exchanges have the New of
+ * [stored] again, except a student still pulled, whose New the pulled copies hold (review r6 fix 1).
+ */
+export function changePeriod(
+  marks: NewMarks,
+  held: readonly number[],
+  periodIds: readonly number[],
+  stored: ReadonlyMap<number, Tiles>,
+): NewMarks {
+  const local = new Map(marks.local);
+  const exchanges = new Map(marks.exchanges);
+  for (const periodId of periodIds) {
+    local.delete(periodId);
+    const period = byStudent(stored.get(periodId) ?? []);
+    for (const [studentId, isNew] of marks.exchanges.get(periodId) ?? [])
+      if (held.includes(studentId)) period.set(studentId, isNew);
+    exchanges.set(periodId, period);
+  }
+  return { ...marks, local, exchanges };
+}
+
+/** Saved in [periodId] and staying: the New an exchange removal gave a pulled copy is stored now. */
+export function keepSaved(marks: NewMarks, periodId: number): NewMarks {
+  const local = marks.local.get(periodId);
+  if (!local?.size) return marks;
+  const others = new Map(marks.local);
+  others.delete(periodId);
+  return { ...marks, pulled: new Map([...marks.pulled, ...local]), local: others };
+}
+
+/** The list again after a save in [periodId]: that period's exchanges have the New it lists. */
+export function relisted(marks: NewMarks, periodId: number, tiles: Tiles): NewMarks {
+  return { ...marks, exchanges: new Map(marks.exchanges).set(periodId, byStudent(tiles)) };
 }
 
 /** What the save sends: the pulled copies' New by student, and each exchange copy's New. */

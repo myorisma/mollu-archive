@@ -1542,6 +1542,80 @@ describe('the settings lines and the old rule (72.6, 94.1)', () => {
     expect(putOf(server)).not.toHaveProperty('exchanges');
   });
 
+  /** Period 20 with a stored exchange 학생가 New, and period 21 to pick in between. */
+  const backAndForth = (owned: boolean) =>
+    serve({
+      'GET /api/v1/me/recruitment': () => Response.json(twoPeriods([{ id: 101, isNew: true }], [])),
+      'GET /api/v1/me/recruitment/banners?*': threePeriods,
+      'GET /api/v1/me/recruitment/records/5': oldPage,
+      'GET /api/v1/me/recruitment/records/6': () =>
+        Response.json(page({ banner: OLD2, prefill: { value: null } })),
+      'PUT /api/v1/me/recruitment/records/5': savedPage(record()),
+      ...(owned
+        ? { 'GET /api/v1/me/students': () => Response.json({ students: [mine(101)] }) }
+        : {}),
+    });
+
+  it('drops the New of exchange edits a pick into another period emptied (review r6 fix 1)', async () => {
+    const server = backAndForth(true);
+    await open('/me/recruitment/5');
+    type('청휘석', '10');
+    const part = () => screen.getByRole('region', { name: '천장 교환' });
+    await click(within(part()).getByRole('button', { name: /교환 빼기$/ }));
+    await exchange('학생가');
+    expect(newCorner(part())).toBe('false');
+    await repick(1);
+    await repick(2);
+    expect(newCorner(part())).toBe('true');
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(putOf(server)).toBeDefined();
+    expect(putOf(server)).not.toHaveProperty('exchanges');
+  });
+
+  it('gives the stored exchange its New back when the pulled copy that held it goes in another period (review r6 fix 1)', async () => {
+    const server = backAndForth(false);
+    await open('/me/recruitment/5');
+    type('청휘석', '10');
+    await add('학생가');
+    await click(within(chosen()).getByRole('button', { name: /New 표시$/ }));
+    await click(within(chosen()).getByRole('button', { name: /New 표시$/ }));
+    await repick(1);
+    await click(within(chosen()).getByRole('button', { name: /한 명 빼기$/ }));
+    await repick(2);
+    expect(newCorner(screen.getByRole('region', { name: '천장 교환' }))).toBe('true');
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(putOf(server)).not.toHaveProperty('exchanges');
+  });
+
+  it('takes an exchange New saved elsewhere when the list comes again after a save that stays (review r6 minor 2)', async () => {
+    let tiles = [{ id: 101, isNew: false }];
+    let saves = 0;
+    const saved = periodRecord(5, 200, [pulled101(false)]);
+    const server = serve({
+      'GET /api/v1/me/recruitment': () => Response.json(exchangedList(200, tiles, [saved])),
+      'GET /api/v1/me/recruitment/records/5': savedPage(saved),
+      'PUT /api/v1/me/recruitment/records/5': () => {
+        saves++;
+        // Another tab turns the exchange's New on while this save is on its way.
+        tiles = [{ id: 101, isNew: true }];
+        return Response.json({
+          ...page({ banner: { ...OLD, recorded: true }, record: saved }),
+          newStudents: { offered: [7], added: [] },
+        });
+      },
+    });
+    await open('/me/recruitment/5');
+    await click(screen.getByRole('button', { name: '저장' }));
+    await act(() => settle());
+    // Pulled here, the student shows the one New on its pulled copy (94.1).
+    expect(newCorner(chosen())).toBe('true');
+    await click(screen.getByRole('button', { name: '저장' }));
+    await act(() => settle());
+    expect(saves).toBe(2);
+    const last = server.sent.filter((each) => each.method === 'PUT').at(-1);
+    expect(last?.body).not.toHaveProperty('exchanges');
+  });
+
   it('saves New 학생을 내 학생에 and 천장 계산 from the form', async () => {
     const server = serve({
       'PUT /api/v1/me/recruitment/settings': (request) =>

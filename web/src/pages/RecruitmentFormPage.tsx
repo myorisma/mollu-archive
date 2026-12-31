@@ -91,11 +91,14 @@ import {
 } from '../recruitment';
 import { type GemBanner, periodSplits } from '../recruitmentGems';
 import {
+  changePeriod,
+  keepSaved,
   markNew,
   type NewAction,
   type NewMarks,
   type NewView,
   newOf as newIn,
+  relisted,
   seedNew,
   sentNew,
 } from '../recruitmentNew';
@@ -229,6 +232,11 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
   const [emptiedOn, setEmptiedOn] = useState<number | null>(null);
   // New by student and period for both lists, seeded once from what is stored (94.1, review r4).
   const [marks, setMarks] = useState<NewMarks>(NO_MARKS);
+  const marksNow = useRef(marks);
+  marksNow.current = marks;
+  // For a pick: the period on show when its banner lands, which an earlier pick may have changed.
+  const pageNow = useRef<RecruitmentRecordPage | null>(null);
+  pageNow.current = page;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: 다시 불러오기 (attempt) asks again
   useEffect(() => {
@@ -442,6 +450,13 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
       if (sequence !== picks.current) return;
       loading.current = null;
       setWaiting(false);
+      // Another period: the exchange edits go, their New with them (94.1, review r6 fix 1).
+      const left = pageNow.current?.banner.periodId;
+      if (context && left !== undefined && left !== opened.banner.periodId) {
+        const held = formRef.current.students.map((each) => each.studentId);
+        const periods = [left, opened.banner.periodId];
+        setMarks((before) => changePeriod(before, held, periods, context.exchanges));
+      }
       setPage(opened);
       // Read as the edits are now, not as when the banner was pressed (review minor 4).
       const edits = swapsNow.current;
@@ -556,12 +571,19 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
         setPage(answer);
         setSaved(answer);
         setEmptiedOn(null);
-        // The period as saved (review fix 1): its points and exchanges, the form's edits with them,
-        // unless more edits came while the list was on its way (review r2 fix 5).
+        // The period as saved (review fix 1): its points and exchanges, the form's edits and New
+        // with them, unless more edits came while the list was on its way (review r2 fix 5, r6
+        // minor 2): the pulled copies' New as this save stored it, the exchanges' as listed.
         const sent = swaps;
+        const periodId = page.banner.periodId;
+        const kept = keepSaved(marks, periodId);
+        setMarks((now) => (now === marks ? kept : now));
         fetchRecruitment()
           .then((list) => {
-            setContext((before) => before && { ...before, ...listParts(list) });
+            const parts = listParts(list);
+            setContext((before) => before && { ...before, ...parts });
+            if (swapsNow.current === sent && marksNow.current === kept)
+              setMarks(relisted(kept, periodId, parts.exchanges.get(periodId) ?? []));
             setSwaps((now) => (now === sent ? null : now));
           })
           // shortcut: the edits stay as sent; the next open reads the saved list.
@@ -1106,7 +1128,7 @@ function PullsPart({
   );
 }
 
-const NO_MARKS: NewMarks = { pulled: new Map(), exchanges: new Map() };
+const NO_MARKS: NewMarks = { pulled: new Map(), local: new Map(), exchanges: new Map() };
 
 /** The edit 천장 교환 made, from its copies before and after: one add, removal or New press. */
 function exchangeAction(before: readonly ExchangeCopy[], after: readonly ExchangeCopy[]) {
@@ -1994,7 +2016,7 @@ function ManualTags({
             </div>
           );
         })}
-      {/* With the students unnamed the count is typed in 설정 (72.6); named, it is counted (94.3). */}
+      {/* With the students unnamed the count is typed in 스택 (72.6); named, it is counted (94.3). */}
       {!form.studentsUnnamed && <CountedFailures live={live} form={form} />}
     </div>
   );
