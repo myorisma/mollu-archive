@@ -2881,6 +2881,7 @@ export interface components {
         RecruitmentRecordRequest: {
             /** Format: int32 */
             endStack?: number | null;
+            exchanges?: components["schemas"]["RecruitmentExchangeRequest"][] | null;
             /**
              * Format: int32
              * @description Free pulls.

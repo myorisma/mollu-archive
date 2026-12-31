@@ -9166,6 +9166,12 @@
             "type" : [ "integer", "null" ],
             "format" : "int32"
           },
+          "exchanges" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "$ref" : "#/components/schemas/RecruitmentExchangeRequest"
+            }
+          },
           "freePulls" : {
             "type" : "integer",
             "format" : "int32",
