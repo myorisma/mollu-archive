@@ -948,6 +948,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ranking-stats/seasons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["rankingSeasons"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ranking-stats/seasons/{seasonId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["rankingSeason"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ranking-stats/seasons/{seasonId}/compositions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["rankingCompositions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ranking-stats/seasons/{seasonId}/students": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["rankingStudents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ranking-stats/students/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["rankingStudent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/seasons": {
         parameters: {
             query?: never;
@@ -2670,6 +2750,141 @@ export interface components {
             grades: components["schemas"]["RankRewardGradeResponse"][];
             /** @enum {string} */
             server: "kr" | "jp";
+        };
+        RankingAssist: {
+            /** Format: int32 */
+            clears: number;
+            /** Format: int32 */
+            studentId: number;
+        };
+        RankingComposition: {
+            /** Format: int32 */
+            bestRank: number;
+            /** Format: int32 */
+            clears: number;
+            parties: components["schemas"]["RankingParty"][];
+        };
+        RankingCompositionsResponse: {
+            items: components["schemas"]["RankingComposition"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        RankingDifficulty: {
+            /** @enum {string|null} */
+            armorType?: "light" | "heavy" | "special" | "elastic" | "composite" | null;
+            /** @enum {string|null} */
+            difficulty?: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic" | null;
+            /** Format: int32 */
+            rankFrom?: number | null;
+            /** Format: int32 */
+            rankTo?: number | null;
+            /** Format: int32 */
+            runs: number;
+            /** Format: int32 */
+            scoreFrom?: number | null;
+            /** Format: int32 */
+            scoreTo?: number | null;
+            /** Format: int32 */
+            teamClears: number;
+        };
+        RankingFewestWeapons: {
+            parties: components["schemas"]["RankingMember"][][];
+            /** Format: int32 */
+            rank: number;
+            /** Format: int32 */
+            score: number;
+            /** Format: int32 */
+            weapons: number;
+        };
+        RankingMember: {
+            assist: boolean;
+            build: string;
+            /** Format: int32 */
+            studentId: number;
+        };
+        RankingParty: {
+            assists: components["schemas"]["RankingAssist"][];
+            opening?: number[] | null;
+            /** Format: int32 */
+            openingClears: number;
+            students: number[];
+        };
+        RankingSeason: {
+            /** @enum {string} */
+            content: "total_assault" | "grand_assault";
+            /** Format: int32 */
+            cut?: number | null;
+            difficulties: components["schemas"]["RankingDifficulty"][];
+            hasOpeningOrder: boolean;
+            /** Format: date-time */
+            importedAt: string;
+            /** Format: int32 */
+            platinumRank: number;
+            /** Format: int32 */
+            runs: number;
+            /** Format: int64 */
+            seasonId: number;
+            source: string;
+            /** Format: int32 */
+            teamRuns: number;
+            /** Format: int32 */
+            teamsCompleteToRank: number;
+        };
+        RankingSeasonDetailResponse: {
+            curve: number[][];
+            season: components["schemas"]["RankingSeason"];
+        };
+        RankingSeasonListResponse: {
+            seasons: components["schemas"]["RankingSeason"][];
+        };
+        RankingStudentSeason: {
+            /** @enum {string|null} */
+            armorType?: "light" | "heavy" | "special" | "elastic" | "composite" | null;
+            /** Format: int32 */
+            assistClears: number;
+            /** Format: int32 */
+            clears: number;
+            /** @enum {string} */
+            content: "total_assault" | "grand_assault";
+            /** @enum {string|null} */
+            difficulty?: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic" | null;
+            /** Format: int32 */
+            ownClears: number;
+            /** Format: int64 */
+            seasonId: number;
+            /** Format: int32 */
+            teamClears: number;
+        };
+        RankingStudentSeasonsResponse: {
+            seasons: components["schemas"]["RankingStudentSeason"][];
+            /** Format: int32 */
+            studentId: number;
+        };
+        RankingStudentUsage: {
+            assistBuilds?: {
+                [key: string]: number;
+            } | null;
+            /** Format: int32 */
+            assistClears: number;
+            /** Format: int32 */
+            clears: number;
+            ownBuilds?: {
+                [key: string]: number;
+            } | null;
+            /** Format: int32 */
+            ownClears: number;
+            /** Format: int32 */
+            studentId: number;
+        };
+        RankingStudentsResponse: {
+            /** Format: int32 */
+            clears: number;
+            fewestWeapons?: components["schemas"]["RankingFewestWeapons"] | null;
+            students: components["schemas"]["RankingStudentUsage"][];
         };
         RecollectEntry: {
             afterMaintenance?: boolean | null;
@@ -6929,6 +7144,188 @@ export interface operations {
             };
             /** @description `code`: `unauthenticated`. Not logged in as a member. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    rankingSeasons: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every season with Japan ranking data; the season cards read their cut from it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RankingSeasonListResponse"];
+                };
+            };
+        };
+    };
+    rankingSeason: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seasonId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The season with its whole curve, for the graph. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RankingSeasonDetailResponse"];
+                };
+            };
+            /** @description `code`: `rankingSeasonNotFound`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    rankingCompositions: {
+        parameters: {
+            query?: {
+                /** @description 대결전 only; none is the 총력전 bucket. */
+                armorType?: "light" | "heavy" | "special" | "elastic" | "composite";
+                /** @description None is the bucket whose difficulty is not known. */
+                difficulty?: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
+                /** @description Student ids, repeated: every one is in the set, as the player's own or as the 조력자. */
+                include?: number[];
+                /** @description Student ids, repeated: none of them is in the set. */
+                exclude?: number[];
+                /** @description From 1. */
+                page?: number;
+            };
+            header?: never;
+            path: {
+                seasonId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of 20 sets of parties that cleared. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RankingCompositionsResponse"];
+                };
+            };
+            /** @description `code`: `invalidFilter`: a parameter is not valid, given twice, names a student that does not exist, or a student is in both lists. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `rankingSeasonNotFound`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    rankingStudents: {
+        parameters: {
+            query?: {
+                /** @description 대결전 only; none is the 총력전 bucket. */
+                armorType?: "light" | "heavy" | "special" | "elastic" | "composite";
+                /** @description None is the bucket whose difficulty is not known. */
+                difficulty?: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
+                /** @description Student ids, repeated: every one is in the set, as the player's own or as the 조력자. */
+                include?: number[];
+                /** @description Student ids, repeated: none of them is in the set. */
+                exclude?: number[];
+            };
+            header?: never;
+            path: {
+                seasonId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Student usage in the clears that match, and the clear with the fewest 전용무기 without a filter. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RankingStudentsResponse"];
+                };
+            };
+            /** @description `code`: `invalidFilter`: a parameter is not valid, given twice, names a student that does not exist, or a student is in both lists. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `rankingSeasonNotFound`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    rankingStudent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The seasons where the student was used; none when there is none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RankingStudentSeasonsResponse"];
+                };
+            };
+            /** @description `code`: `studentNotFound`. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

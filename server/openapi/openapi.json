@@ -3438,6 +3438,277 @@
         "tags" : [ "my-tactic-controller" ]
       }
     },
+    "/api/v1/ranking-stats/seasons" : {
+      "get" : {
+        "operationId" : "rankingSeasons",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RankingSeasonListResponse"
+                }
+              }
+            },
+            "description" : "Every season with Japan ranking data; the season cards read their cut from it."
+          }
+        },
+        "tags" : [ "ranking-stats-controller" ]
+      }
+    },
+    "/api/v1/ranking-stats/seasons/{seasonId}" : {
+      "get" : {
+        "operationId" : "rankingSeason",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "seasonId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RankingSeasonDetailResponse"
+                }
+              }
+            },
+            "description" : "The season with its whole curve, for the graph."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `rankingSeasonNotFound`."
+          }
+        },
+        "tags" : [ "ranking-stats-controller" ]
+      }
+    },
+    "/api/v1/ranking-stats/seasons/{seasonId}/compositions" : {
+      "get" : {
+        "operationId" : "rankingCompositions",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "seasonId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "description" : "대결전 only; none is the 총력전 bucket.",
+          "in" : "query",
+          "name" : "armorType",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+          }
+        }, {
+          "description" : "None is the bucket whose difficulty is not known.",
+          "in" : "query",
+          "name" : "difficulty",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "normal", "hard", "very_hard", "hardcore", "extreme", "insane", "torment", "lunatic" ]
+          }
+        }, {
+          "description" : "Student ids, repeated: every one is in the set, as the player's own or as the 조력자.",
+          "in" : "query",
+          "name" : "include",
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer"
+            },
+            "maxItems" : 10
+          }
+        }, {
+          "description" : "Student ids, repeated: none of them is in the set.",
+          "in" : "query",
+          "name" : "exclude",
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer"
+            },
+            "maxItems" : 10
+          }
+        }, {
+          "description" : "From 1.",
+          "in" : "query",
+          "name" : "page",
+          "schema" : {
+            "type" : "integer",
+            "default" : 1,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RankingCompositionsResponse"
+                }
+              }
+            },
+            "description" : "One page of 20 sets of parties that cleared."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `invalidFilter`: a parameter is not valid, given twice, names a student that does not exist, or a student is in both lists."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `rankingSeasonNotFound`."
+          }
+        },
+        "tags" : [ "ranking-stats-controller" ]
+      }
+    },
+    "/api/v1/ranking-stats/seasons/{seasonId}/students" : {
+      "get" : {
+        "operationId" : "rankingStudents",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "seasonId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "description" : "대결전 only; none is the 총력전 bucket.",
+          "in" : "query",
+          "name" : "armorType",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+          }
+        }, {
+          "description" : "None is the bucket whose difficulty is not known.",
+          "in" : "query",
+          "name" : "difficulty",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "normal", "hard", "very_hard", "hardcore", "extreme", "insane", "torment", "lunatic" ]
+          }
+        }, {
+          "description" : "Student ids, repeated: every one is in the set, as the player's own or as the 조력자.",
+          "in" : "query",
+          "name" : "include",
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer"
+            },
+            "maxItems" : 10
+          }
+        }, {
+          "description" : "Student ids, repeated: none of them is in the set.",
+          "in" : "query",
+          "name" : "exclude",
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer"
+            },
+            "maxItems" : 10
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RankingStudentsResponse"
+                }
+              }
+            },
+            "description" : "Student usage in the clears that match, and the clear with the fewest 전용무기 without a filter."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `invalidFilter`: a parameter is not valid, given twice, names a student that does not exist, or a student is in both lists."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `rankingSeasonNotFound`."
+          }
+        },
+        "tags" : [ "ranking-stats-controller" ]
+      }
+    },
+    "/api/v1/ranking-stats/students/{id}" : {
+      "get" : {
+        "operationId" : "rankingStudent",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RankingStudentSeasonsResponse"
+                }
+              }
+            },
+            "description" : "The seasons where the student was used; none when there is none."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `studentNotFound`."
+          }
+        },
+        "tags" : [ "ranking-stats-controller" ]
+      }
+    },
     "/api/v1/seasons" : {
       "get" : {
         "operationId" : "seasons",
@@ -8615,6 +8886,369 @@
           }
         },
         "required" : [ "content", "grades", "server" ]
+      },
+      "RankingAssist" : {
+        "type" : "object",
+        "properties" : {
+          "clears" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "studentId" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "clears", "studentId" ]
+      },
+      "RankingComposition" : {
+        "type" : "object",
+        "properties" : {
+          "bestRank" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "clears" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "parties" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RankingParty"
+            }
+          }
+        },
+        "required" : [ "bestRank", "clears", "parties" ]
+      },
+      "RankingCompositionsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RankingComposition"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "items", "page", "totalCount", "totalPages" ]
+      },
+      "RankingDifficulty" : {
+        "type" : "object",
+        "properties" : {
+          "armorType" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "light", "heavy", "special", "elastic", "composite", null ]
+          },
+          "difficulty" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "normal", "hard", "very_hard", "hardcore", "extreme", "insane", "torment", "lunatic", null ]
+          },
+          "rankFrom" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "rankTo" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "runs" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "scoreFrom" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "scoreTo" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "teamClears" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "runs", "teamClears" ]
+      },
+      "RankingFewestWeapons" : {
+        "type" : "object",
+        "properties" : {
+          "parties" : {
+            "type" : "array",
+            "items" : {
+              "type" : "array",
+              "items" : {
+                "$ref" : "#/components/schemas/RankingMember"
+              }
+            }
+          },
+          "rank" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "score" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "weapons" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "parties", "rank", "score", "weapons" ]
+      },
+      "RankingMember" : {
+        "type" : "object",
+        "properties" : {
+          "assist" : {
+            "type" : "boolean"
+          },
+          "build" : {
+            "type" : "string"
+          },
+          "studentId" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "assist", "build", "studentId" ]
+      },
+      "RankingParty" : {
+        "type" : "object",
+        "properties" : {
+          "assists" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RankingAssist"
+            }
+          },
+          "opening" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "openingClears" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "students" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          }
+        },
+        "required" : [ "assists", "openingClears", "students" ]
+      },
+      "RankingSeason" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "string",
+            "enum" : [ "total_assault", "grand_assault" ]
+          },
+          "cut" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "difficulties" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RankingDifficulty"
+            }
+          },
+          "hasOpeningOrder" : {
+            "type" : "boolean"
+          },
+          "importedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "platinumRank" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "runs" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seasonId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "teamRuns" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "teamsCompleteToRank" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "content", "difficulties", "hasOpeningOrder", "importedAt", "platinumRank", "runs", "seasonId", "source", "teamRuns", "teamsCompleteToRank" ]
+      },
+      "RankingSeasonDetailResponse" : {
+        "type" : "object",
+        "properties" : {
+          "curve" : {
+            "type" : "array",
+            "items" : {
+              "type" : "array",
+              "items" : {
+                "type" : "integer",
+                "format" : "int32"
+              }
+            }
+          },
+          "season" : {
+            "$ref" : "#/components/schemas/RankingSeason"
+          }
+        },
+        "required" : [ "curve", "season" ]
+      },
+      "RankingSeasonListResponse" : {
+        "type" : "object",
+        "properties" : {
+          "seasons" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RankingSeason"
+            }
+          }
+        },
+        "required" : [ "seasons" ]
+      },
+      "RankingStudentSeason" : {
+        "type" : "object",
+        "properties" : {
+          "armorType" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "light", "heavy", "special", "elastic", "composite", null ]
+          },
+          "assistClears" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "clears" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "content" : {
+            "type" : "string",
+            "enum" : [ "total_assault", "grand_assault" ]
+          },
+          "difficulty" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "normal", "hard", "very_hard", "hardcore", "extreme", "insane", "torment", "lunatic", null ]
+          },
+          "ownClears" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seasonId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "teamClears" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "assistClears", "clears", "content", "ownClears", "seasonId", "teamClears" ]
+      },
+      "RankingStudentSeasonsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "seasons" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RankingStudentSeason"
+            }
+          },
+          "studentId" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "seasons", "studentId" ]
+      },
+      "RankingStudentUsage" : {
+        "type" : "object",
+        "properties" : {
+          "assistBuilds" : {
+            "type" : [ "object", "null" ],
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "assistClears" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "clears" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ownBuilds" : {
+            "type" : [ "object", "null" ],
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "ownClears" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "studentId" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "assistClears", "clears", "ownClears", "studentId" ]
+      },
+      "RankingStudentsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "clears" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "fewestWeapons" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/RankingFewestWeapons"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "students" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RankingStudentUsage"
+            }
+          }
+        },
+        "required" : [ "clears", "students" ]
       },
       "RecollectEntry" : {
         "type" : "object",

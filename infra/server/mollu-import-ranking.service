@@ -14,9 +14,10 @@
 # row makes it refused (plan 4). Under 200 MB of available memory the run stops by itself with a
 # WARN line, checked before each fetch, after the downloads and while the clears are read; the raids
 # left wait for the next run. It ends with 0 (no ERROR) once a raid was stored in that run, unless an
-# earlier raid was refused or failed. With no raid stored it ends with 1 (ERROR), as memory low every
-# night would leave the import standing still. A stop while the clears are read counts as a failure
-# on our side for that raid: the third refuses it and the run ends with 2 (ERROR).
+# earlier raid was refused or failed. A stop while the clears are read counts as a failure on our
+# side for that raid: the first or second ends with 0 even with no raid stored, the third refuses it
+# and the run ends with 2 (ERROR). A stop with no raid stored and none counted ends with 1 (ERROR), as
+# memory low every night would leave the import standing still.
 [Unit]
 Description=mollu-archive Japan ranking import
 After=network-online.target postgresql.service
@@ -30,10 +31,11 @@ WorkingDirectory=/opt/mollu
 EnvironmentFile=/etc/mollu/mollu.env
 # 256 MB heap. Measured with these JAVA_OPTS as the sum of the heap pools' peaks, the application's
 # own 73 MB included: the largest sample raid (11,419 sets of parties) 148-154 MB, made-up files with
-# 30,000 sets of four parties (RankingImport.MAX_SETS, past which the teams are left out) 201 MB in a
-# test and 244 MB in a whole run. That sum counts garbage not yet collected: the same 30,000 sets
-# pass with -Xmx150m and run out of memory with -Xmx128m. DuckDB's own memory (memory_limit 256 MB)
-# is outside the heap.
+# 30,000 sets of four parties 201 MB in a test and 244 MB in a whole run. That sum counts garbage not
+# yet collected. What a whole run needs: the same 30,000 sets run out of memory with -Xmx150m and pass
+# with -Xmx180m and -Xmx200m. Those were the tallies of before; the tallies in arrays hold 30,000 sets
+# in a third of that, so RankingImport.MAX_SETS (60,000, past which the teams are left out) still
+# needs less. DuckDB's own memory (memory_limit 256 MB) is outside the heap.
 Environment="JAVA_OPTS=-Xms64m -Xmx256m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError -Djava.io.tmpdir=/var/cache/mollu-ranking"
 # The downloads and DuckDB's native library (53.6 MB unpacked, linux_arm64 1.5.6.0) go to disk here,
 # not to /tmp, which is memory (tmpfs) on Amazon Linux 2023. Each run deletes its downloads; the

@@ -106,6 +106,12 @@ class SecurityConfig {
                 authorize(HttpMethod.GET, "/api/v1/stats/students/*", permitAll)
                 // 함께 쓰는 학생 (Step 12 plan A6.3): the same tactics, for everyone.
                 authorize(HttpMethod.GET, "/api/v1/stats/students/*/partners", permitAll)
+                // Japan ranking statistics (japan ranking stats plan 8): public and read only.
+                authorize(HttpMethod.GET, "/api/v1/ranking-stats/seasons", permitAll)
+                authorize(HttpMethod.GET, "/api/v1/ranking-stats/seasons/*", permitAll)
+                authorize(HttpMethod.GET, "/api/v1/ranking-stats/seasons/*/compositions", permitAll)
+                authorize(HttpMethod.GET, "/api/v1/ranking-stats/seasons/*/students", permitAll)
+                authorize(HttpMethod.GET, "/api/v1/ranking-stats/students/*", permitAll)
                 // One event of the 이벤트 스토리 (spec 8, S-events): public, like the list.
                 authorize(HttpMethod.GET, "/api/v1/events/*", permitAll)
                 // One stage's details (spec 7 "Stage details"): public, like the event.
