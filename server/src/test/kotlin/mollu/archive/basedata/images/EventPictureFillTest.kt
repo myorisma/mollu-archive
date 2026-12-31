@@ -11,6 +11,7 @@ import mollu.archive.assets.EventPictureKind
 import mollu.archive.assets.EventPictureUpload
 import mollu.archive.assets.LocalFolderAssetStore
 import mollu.archive.assets.TestPng
+import mollu.archive.assets.TestWebp
 import mollu.archive.basedata.BaseDataCli
 import mollu.archive.basedata.BaseDataCommand
 import mollu.archive.basedata.BaseDataDbTest
@@ -65,7 +66,10 @@ class EventPictureFillTest : BaseDataDbTest() {
         dsl.execute("truncate table event_pictures")
     }
 
-    /** The made-up folder: each picture as `<event ID>.png` (with one unrelated file), and the pictures. */
+    /**
+     * The made-up folder: each picture as `<event ID>.png` (with one unrelated file), and the pictures,
+     * pinned by what the upload stores (a banner's WebP).
+     */
     private fun folder(
         kind: EventPictureKind,
         vararg eventIds: Int,
@@ -73,7 +77,7 @@ class EventPictureFillTest : BaseDataDbTest() {
         folder.resolve("other.png").writeBytes(TestPng.bytes(9))
         return eventIds.mapIndexed { index, eventId ->
             val bytes = TestPng.bytes(index + 20)
-            val picture = EventPicture(kind, eventId, sha256(bytes))
+            val picture = EventPicture(kind, eventId, sha256(kind.convert?.invoke(bytes) ?: bytes))
             folder.resolve(picture.fileName).writeBytes(bytes)
             picture
         }
@@ -109,7 +113,7 @@ class EventPictureFillTest : BaseDataDbTest() {
         assertEquals(listOf(0, 2, 0), listOf(result.exitCode, result.filled, result.noSource), result.toString())
         for (eventId in listOf(801, 844)) {
             val row = assertNotNull(row(eventId, EventPictureKind.BANNER))
-            assertTrue(row.storageKey!!.startsWith("events/banner/$eventId-"), row.storageKey)
+            assertTrue(Regex("^events/banner/$eventId-[0-9a-f]{12}\\.webp$").matches(row.storageKey!!), row.storageKey)
             assertEquals(ClassImageUpload.RECORDED_SOURCE, row.sourceUrl)
             assertEquals(ClassImageUpload.RECORDED_SOURCE, row.copiedFrom)
             assertFalse(row.takenDown!!)
@@ -336,9 +340,9 @@ class EventPictureFillTest : BaseDataDbTest() {
     fun `a wrong object, two objects or an event the code does not know are not recorded`() {
         val pictures = folder(EventPictureKind.BANNER, 801, 802)
         upload(EventPictureKind.BANNER, pictures.take(1))
-        store.put("events/banner/802-000000000000.png", TestPng.bytes(3), "image/png")
-        store.put(AssetKeys.uiIcon(AssetPrefixes.EVENT_BANNER, "803", TestPng.bytes(4)), TestPng.bytes(4), "image/png")
-        store.put(AssetKeys.uiIcon(AssetPrefixes.EVENT_BANNER, "801", TestPng.bytes(5)), TestPng.bytes(5), "image/png")
+        store.put("events/banner/802-000000000000.webp", TestWebp.bytes(3), "image/webp")
+        store.put(webpKey("803", 4), TestWebp.bytes(4), "image/webp")
+        store.put(webpKey("801", 5), TestWebp.bytes(5), "image/webp")
         // Not an event picture's name: ignored.
         store.put(
             AssetKeys.uiIcon(AssetPrefixes.EVENT_BANNER, "event", TestPng.bytes(6)),
@@ -363,6 +367,31 @@ class EventPictureFillTest : BaseDataDbTest() {
             result.failures.associate { it.eventId to it.reason },
         )
         assertEquals(0, dsl.fetchCount(EVENT_PICTURES))
+    }
+
+    private fun webpKey(
+        name: String,
+        variant: Int,
+    ) = AssetKeys.uiIcon(AssetPrefixes.EVENT_BANNER, name, TestWebp.bytes(variant), "webp")
+
+    @Test
+    fun `the old png beside the webp does not stop the fill, which moves the row to the webp`() {
+        val pictures = folder(EventPictureKind.BANNER, 801)
+        val old = AssetKeys.uiIcon(AssetPrefixes.EVENT_BANNER, "801", TestPng.bytes(20))
+        store.put(old, TestPng.bytes(20), "image/png")
+        dsl.execute(
+            "insert into event_pictures (event_id, kind, storage_key, created_at, updated_at) " +
+                "values (801, 'banner', '$old', now(), now())",
+        )
+        assertEquals(0, upload(EventPictureKind.BANNER, pictures), lines.toString())
+        val webp = pictures.single().key(EventMainPicture.banner(TestPng.bytes(20)))
+        assertEquals(listOf(old, webp).sorted(), store.list(AssetPrefixes.EVENT_BANNER).sorted())
+
+        val result = filler.run(EventPictureKind.BANNER, store, pictures)
+
+        assertEquals(listOf(0, 1), listOf(result.exitCode, result.filled), result.toString())
+        assertEquals(webp, row(801, EventPictureKind.BANNER)!!.storageKey)
+        assertTrue(old.endsWith(".png") && webp.endsWith(".webp"))
     }
 
     @Test
@@ -401,7 +430,7 @@ class EventPictureFillTest : BaseDataDbTest() {
     fun `the two fills are commands, and the keys keep the kinds and events apart`() {
         assertEquals(BaseDataCommand.FILL_EVENT_BANNERS, BaseDataCli.parse(arrayOf("fill-event-banners")))
         assertEquals(BaseDataCommand.FILL_EVENT_ENTER, BaseDataCli.parse(arrayOf("fill-event-enter")))
-        assertEquals(setOf("image/png"), AssetPrefixes.contentTypes[AssetPrefixes.EVENT_BANNER])
+        assertEquals(setOf("image/png", "image/webp"), AssetPrefixes.contentTypes[AssetPrefixes.EVENT_BANNER])
         assertEquals(setOf("image/png"), AssetPrefixes.contentTypes[AssetPrefixes.EVENT_ENTER])
         assertEquals(AssetPrefixes.EVENT_ENTER, AssetPrefixes.prefixOf("events/enter/861-0123456789ab.png"))
         assertEquals(AssetPrefixes.EVENT_LOGO, AssetPrefixes.prefixOf("events/logo/861-0123456789ab.png"))
@@ -425,8 +454,10 @@ class EventPictureFillTest : BaseDataDbTest() {
 
         val banner = EventPicture(EventPictureKind.BANNER, 861, "0".repeat(64))
         val key = banner.key(TestPng.bytes(1))
-        assertTrue(Regex("^events/banner/861-[0-9a-f]{12}\\.png$").matches(key), key)
+        assertTrue(Regex("^events/banner/861-[0-9a-f]{12}\\.webp$").matches(key), key)
         assertTrue(banner.isFile(key))
+        assertFalse(banner.isFile(key.replace(".webp", ".png")))
+        assertNull(EventPicture.eventIdOf(EventPictureKind.BANNER, key.replace(".webp", ".png")))
         assertFalse(banner.isFile(key.replace("/861-", "/8610-")))
         assertFalse(banner.isFile(key.replace("events/banner/", "events/enter/")))
         assertEquals(861, EventPicture.eventIdOf(EventPictureKind.BANNER, key))

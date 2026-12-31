@@ -1,6 +1,6 @@
 # Managed by infra/server/install.sh. Records the event banners of the future schedule (events/banner/,
 # spec 6.2 event_pictures, 11.1) in event_pictures. It downloads nothing: a person uploads the PNG
-# files from a local folder first (mollu event-pictures banner <folder> s3://<bucket>/, the private
+# files (stored as WebP) from a local folder first (mollu event-pictures banner <folder> s3://<bucket>/, the private
 # operations guide), and this unit lists events/banner/ in the asset bucket, checks each object and
 # writes the event's banner row. It needs no other row, so it may run before or after mollu-import.
 # Not enabled and no timer: a person starts it after the upload.
@@ -8,7 +8,7 @@
 # Installed to /usr/local/lib/systemd/system/ like the copy units, so that a takedown can mask it.
 #
 # Exit codes: 0 done (an event without a picture is left as it is), 2 some picture was wrong (two
-# objects for one event, an event not in the code, not a PNG, the key or the SHA-256 does not match
+# objects for one event, an event not in the code, not a WebP, the key or the SHA-256 does not match
 # the content), 1 the run failed (taken down, the store cannot be read).
 [Unit]
 Description=mollu-archive event banner fill

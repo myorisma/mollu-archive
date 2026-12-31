@@ -64,7 +64,7 @@ class RaidPictureFillTest : BaseDataDbTest() {
 
     private fun sha256(bytes: ByteArray) = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
 
-    /** Writes each picture's file into the folder and returns the pictures. */
+    /** Writes each picture's file into the folder and returns the pictures, pinned by what the upload stores. */
     private fun folder(
         kind: RaidPictureKind,
         vararg names: String,
@@ -96,7 +96,8 @@ class RaidPictureFillTest : BaseDataDbTest() {
                         TestPng.bytes(index + 20 + kind.ordinal * 10)
                     }
                 }
-            val picture = RaidPicture(kind, name, sha256(bytes))
+            val convert = RaidPicture(kind, name, "0".repeat(64)).convert
+            val picture = RaidPicture(kind, name, sha256(convert?.invoke(bytes) ?: bytes))
             folder.resolve(picture.fileName).writeBytes(bytes)
             picture
         }
@@ -123,7 +124,7 @@ class RaidPictureFillTest : BaseDataDbTest() {
         assertEquals(0, upload(RaidPictureKind.ARENA_MAP, maps), lines.toString())
         val keys = store.list(AssetPrefixes.MULTI_FLOOR_RAID).sorted()
         assertEquals(
-            listOf("multi-floor-raids/lobby-bg webp", "multi-floor-raids/set png"),
+            listOf("multi-floor-raids/lobby-bg webp", "multi-floor-raids/set webp"),
             keys.map { it.substringBeforeLast('-') + " " + it.substringAfterLast('.') },
         )
         assertTrue(keys.all { AssetKeys.matchesContent(it, store.read(it)!!) }, keys.toString())
@@ -146,6 +147,27 @@ class RaidPictureFillTest : BaseDataDbTest() {
         lines.clear()
         assertEquals(0, upload(RaidPictureKind.MULTI_FLOOR_RAID, raid))
         assertEquals(2, lines.count { "already in" in it }, lines.toString())
+    }
+
+    @Test
+    fun `the old png beside the webp does not stop the fill, which moves the row to the webp`() {
+        val raid = folder(RaidPictureKind.MULTI_FLOOR_RAID, "set")
+        val old = AssetKeys.uiIcon(AssetPrefixes.MULTI_FLOOR_RAID, "set", TestPng.bytes(20))
+        store.put(old, TestPng.bytes(20), "image/png")
+        dsl.execute(
+            "insert into raid_pictures (kind, name, storage_key, created_at, updated_at) " +
+                "values ('multi-floor-raid', 'set', '$old', now(), now())",
+        )
+        assertEquals(0, upload(RaidPictureKind.MULTI_FLOOR_RAID, raid), lines.toString())
+        val webp = raid.single().key(EventMainPicture.banner(TestPng.bytes(20)))
+        assertEquals(listOf(old, webp).sorted(), store.list(AssetPrefixes.MULTI_FLOOR_RAID).sorted())
+
+        val result = filler.run(store) { if (it == RaidPictureKind.MULTI_FLOOR_RAID) raid else emptyList() }
+
+        assertEquals(0, result.exitCode, result.toString())
+        assertEquals(1, result.filled(RaidPictureKind.MULTI_FLOOR_RAID))
+        assertEquals(webp, row(RaidPictureKind.MULTI_FLOOR_RAID, "set")!!.storageKey)
+        assertTrue(old.endsWith(".png") && webp.endsWith(".webp"))
     }
 
     @Test

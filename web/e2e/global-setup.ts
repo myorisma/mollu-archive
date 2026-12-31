@@ -60,8 +60,9 @@ export function uiIconKey(kind: string, code: string): string {
 }
 
 /**
- * The fill command's key rule for a boss banner (step 11e): `bosses/banner/{key}-{first 12 hex
- * digits}.png`. The test PNG stands in for the banner.
+ * A boss banner key as the fill recorded it before the banners became WebP (step 11e):
+ * `bosses/banner/{key}-{first 12 hex digits}.png`. Such rows are still served; the test PNG stands
+ * in for the banner. New uploads are `.webp` (server tests cover those).
  */
 export function bossBannerKey(bossKey: string): string {
   const hash = createHash('sha256').update(TEST_UI_ICON).digest('hex').slice(0, 12);
@@ -174,7 +175,7 @@ async function seedReadData(client: pg.Client): Promise<void> {
       READ_BOSS.attackTypeInsane,
     ],
   );
-  // The boss banner as the upload and fill commands would leave it (step 11e).
+  // A boss banner row as the upload and fill commands left it before the WebP change (step 11e).
   const banner = bossBannerKey(READ_BOSS.key);
   const bannerFile = join(e2eAssetsFolder(), 'objects', ...banner.split('/'));
   mkdirSync(dirname(bannerFile), { recursive: true });

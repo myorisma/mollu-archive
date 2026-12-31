@@ -2,8 +2,9 @@ package mollu.archive.assets
 
 /**
  * The 미래시 card pictures the code knows (spec 11.1 v1.185, design standard 52.3), `raid_pictures`:
- * the full SHA-256 of each file, by kind and name. The upload and the fill refuse any other bytes, so
- * adding or changing a picture is a code change. A name without an entry draws the card's fallback.
+ * the full SHA-256 of what is stored (the file, or the WebP the upload makes from it), by kind and
+ * name. The upload and the fill refuse any other bytes, so adding or changing a picture is a code
+ * change. A name without an entry draws the card's fallback.
  * The pictures themselves are never in the repository.
  *
  * - [MULTI_FLOOR_RAID]: the 제약해제결전 bosses by `PathName` stem, and the shared background.
@@ -19,10 +20,10 @@ package mollu.archive.assets
 object RaidPictureHashes {
     val MULTI_FLOOR_RAID: Map<String, String> =
         mapOf(
-            "chokmah" to "b33072fcf4421c70501895d313192840784fdb93133011b4dde6f73f7845d9c0",
+            "chokmah" to "b26edfba2180d7431c39dfed216d75b469531d3b1e73d0dc927898488687944a",
             // EnemyInfo_EN0008_Original_01 (454x452) from 2026-12-15; before Portrait_Raidboss_EN0008_01.
-            "set" to "96e5dfe49f8a61b46e02c902d8fdb3bff369e3bdf4a339dd6eea4a817c4d544c",
-            "tiphareth" to "505acc9057c308b8a8b663eb5abb0d0f9434843b87c511536f8ca5f7dd3cf5ef",
+            "set" to "d24d21f40e930722848b3d95ea287fb5b2c96b5235a3adee57af5bd2b5d5c2fe",
+            "tiphareth" to "9fa519fa84ba22c6e09358fd6e8d0657bc60e2b3a940bf0251abb43fc4ce8de2",
             // Pre-cropped from MultiFloorRaid_Lobby_BG (2048x630 at y 600, 1846x568, WebP q80; 52.3).
             RaidPictureKind.LOBBY_BG to "322036dbba924e2c5e2dca35f9822d585b0f67b0ac06530f6ab111ccb0404383",
         )

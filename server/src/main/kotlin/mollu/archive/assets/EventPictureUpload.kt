@@ -11,7 +11,8 @@ import kotlin.system.exitProcess
  * the command's argument (`mollu event-pictures banner|enter|main|logo|key_art`) and the `kind`
  * column of `event_pictures`, [prefix] the kind's part of the asset store, [fillCommand] the server
  * half, [stored] what the store holds: the file as it is, but for [MAIN] and [KEY_ART], which the
- * upload scales and encodes as WebP ([EventMainPicture]).
+ * upload scales and encodes as WebP ([EventMainPicture]), and [BANNER], which it encodes as WebP at
+ * its own size ([EventMainPicture.banner]; banner WebP plan).
  */
 enum class EventPictureKind(
     val value: String,
@@ -20,8 +21,8 @@ enum class EventPictureKind(
     val label: String,
     val stored: ImageFormat = ImageFormat.PNG,
 ) {
-    /** The in-game event banner: the wide card at the start of an event row. */
-    BANNER("banner", AssetPrefixes.EVENT_BANNER, "fill-event-banners", "Event banner"),
+    /** The in-game event banner: the wide card at the start of an event row, as WebP. */
+    BANNER("banner", AssetPrefixes.EVENT_BANNER, "fill-event-banners", "Event banner", ImageFormat.WEBP),
 
     /** The round event picture next to the banner. */
     ENTER("enter", AssetPrefixes.EVENT_ENTER, "fill-event-enter", "Event round picture"),
@@ -39,8 +40,17 @@ enum class EventPictureKind(
     KEY_ART("key_art", AssetPrefixes.EVENT_KEY_ART, "fill-event-key-art", "Event key art", ImageFormat.WEBP),
     ;
 
-    /** Whether the upload scales and encodes the file ([EventMainPicture]) instead of storing it as it is. */
-    val converted: Boolean get() = stored == ImageFormat.WEBP
+    /** Whether the upload scales the file to at most 1600px wide ([EventMainPicture.webp]). */
+    val scaled: Boolean get() = this == MAIN || this == KEY_ART
+
+    /** What the upload stores in place of the file; null: the file as it is. */
+    val convert: ((ByteArray) -> ByteArray)?
+        get() =
+            when {
+                scaled -> EventMainPicture::webp
+                this == BANNER -> EventMainPicture::banner
+                else -> null
+            }
 
     /** Every picture of this kind the code knows, by event ID. */
     val pictures: List<EventPicture>
@@ -72,7 +82,7 @@ enum class EventPictureKind(
 
 /**
  * One event picture: the SchaleDB event ID (never a rerun's own ID, which is 10000 + the event ID),
- * the kind and the SHA-256 of what is stored (for [EventPictureKind.MAIN] the WebP the upload makes,
+ * the kind and the SHA-256 of what is stored (for a converted kind the WebP the upload makes,
  * so the fill checks the stored bytes as for every kind). The file is `<event ID>.png` at the top of
  * the upload folder, the key `<the kind's prefix><event ID>-<first 12 hex digits of SHA-256>.<png|webp>`.
  * [sourceUrl] is the official notice's address, for [EventPictureKind.KEY_ART] only (spec 11.1); the
@@ -133,12 +143,13 @@ data class EventPicture(
  * banner|enter|main|logo|key_art`). The folder is outside the repository and outside the server; the server
  * half (`fill-event-banners`, `fill-event-enter`, `fill-event-main`, `fill-event-logo`,
  * `fill-event-key-art`) then records the keys. No Spring context and no database. A main picture or
- * key art is checked as a PNG of at most 16 MB, then scaled and encoded ([EventMainPicture]); the WebP
+ * key art is checked as a PNG of at most 16 MB, then scaled and encoded ([EventMainPicture]); a banner
+ * is checked as a PNG of at most 1 MB and encoded at its own size ([EventMainPicture.banner]). The WebP
  * must be at most 1 MB and have the SHA-256 in the code.
  *
- * As [BossArtUpload]: each picture is [EventPicture.fileName] at the top of the folder, must have
- * the SHA-256 in the code, be a PNG of at most 1 MB and hold no chunk but the picture and its color
- * information ([PngChunks]). A bad or missing file stops before anything is written. Its key carries
+ * As [BossArtUpload]: each picture is [EventPicture.fileName] at the top of the folder, be a PNG of at
+ * most 1 MB (main picture and key art: 16 MB) and hold no chunk but the picture and its color
+ * information ([PngChunks]); what is stored must have the SHA-256 in the code. A bad or missing file stops before anything is written. Its key carries
  * its content hash and no object metadata is sent, so uploading again writes nothing new. Nothing
  * is ever removed here.
  */
@@ -157,7 +168,7 @@ object EventPictureUpload {
         PictureUpload.run(
             "${kind.label} upload",
             kind.prefix,
-            if (kind.converted) EventPictureKind.MAX_SOURCE_BYTES else EventPictureKind.MAX_BYTES,
+            if (kind.scaled) EventPictureKind.MAX_SOURCE_BYTES else EventPictureKind.MAX_BYTES,
             pictures.map {
                 UploadPicture(
                     it.toString(),
@@ -165,7 +176,7 @@ object EventPictureUpload {
                     it.sha256,
                     it::key,
                     it::isFile,
-                    convert = if (kind.converted) EventMainPicture::webp else null,
+                    convert = kind.convert,
                     stored = kind.stored,
                 )
             },

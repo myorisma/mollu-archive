@@ -28,13 +28,17 @@ import kotlin.math.roundToInt
  * same file gives the same bytes on the same encoder, so the pinned SHA-256 is the WebP's.
  *
  * [lossless] is the main story volume banners' conversion (spec 11.1 v1.209): the same decoding,
- * no scaling, lossless WebP with the alpha kept.
+ * no scaling, lossless WebP with the alpha kept. [banner] is the banners' (banner WebP plan): the same
+ * decoding, no scaling, lossy WebP at quality [BANNER_QUALITY] with the alpha kept.
  *
  * The JNI encoder needs `--enable-native-access=ALL-UNNAMED` on the JVM (the upload tasks have it).
  */
 object EventMainPicture {
     const val WIDTH = 1600
     const val QUALITY = 0.80f
+
+    /** The banners' quality, the one the user approved on a side-by-side sheet (banner WebP plan). */
+    const val BANNER_QUALITY = 0.90f
 
     /**
      * The most pixels a source may state, read from its header before it is decoded: a main picture
@@ -56,12 +60,16 @@ object EventMainPicture {
             } else {
                 scale(source, WIDTH, max(1, (source.height.toLong() * WIDTH / source.width.toDouble()).roundToInt()))
             }
-        return encode(scaled, CompressionType.Lossy)
+        return encode(scaled, CompressionType.Lossy, QUALITY)
     }
 
     /** The picture at its own size as lossless WebP, transparency kept. */
-    fun lossless(png: ByteArray): ByteArray {
-        val source = decodeOrThrow(png)
+    fun lossless(png: ByteArray): ByteArray = encode(argb(decodeOrThrow(png)), CompressionType.Lossless)
+
+    /** A banner at its own size as lossy WebP at [BANNER_QUALITY], transparency kept. */
+    fun banner(png: ByteArray): ByteArray = encode(argb(decodeOrThrow(png)), CompressionType.Lossy, BANNER_QUALITY)
+
+    private fun argb(source: BufferedImage): BufferedImage {
         val argb = BufferedImage(source.width, source.height, BufferedImage.TYPE_INT_ARGB)
         argb.setRGB(
             0,
@@ -72,7 +80,7 @@ object EventMainPicture {
             0,
             source.width,
         )
-        return encode(argb, CompressionType.Lossless)
+        return argb
     }
 
     private fun decodeOrThrow(png: ByteArray): BufferedImage =
@@ -85,12 +93,13 @@ object EventMainPicture {
     private fun encode(
         image: BufferedImage,
         type: CompressionType,
+        quality: Float? = null,
     ): ByteArray {
         val writer = WebPImageWriterSpi().createWriterInstance(null)
         val param = writer.defaultWriteParam as WebPWriteParam
         param.compressionMode = ImageWriteParam.MODE_EXPLICIT
         param.compressionType = type
-        if (type == CompressionType.Lossy) param.compressionQuality = QUALITY
+        quality?.let { param.compressionQuality = it }
         val bytes = ByteArrayOutputStream()
         MemoryCacheImageOutputStream(bytes).use { stream ->
             writer.output = stream

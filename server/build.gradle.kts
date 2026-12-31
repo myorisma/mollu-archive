@@ -426,14 +426,15 @@ tasks.register<BootRun>("fillUiSprites") {
 
 // `mollu boss-banners <folder> [store]`: uploads the boss banners from a local folder
 // (a <boss key>.png per banner at its top) into the asset store (step 11e, spec 11.1), storage/assets/ by
-// default or s3://<bucket>/. No Spring context and no database.
-// -PbossBannersFolder=<folder> is required.
+// default or s3://<bucket>/. No Spring context and no database. Each banner is encoded as WebP through JNI
+// libwebp, which needs native access. -PbossBannersFolder=<folder> is required.
 tasks.register<JavaExec>("uploadBossBanners") {
     description = "Uploads the boss banners from a local folder (-PbossBannersFolder=<folder>)."
     group = "application"
     mainClass = "mollu.archive.assets.BossBannerUploadKt"
     classpath = sourceSets.main.get().runtimeClasspath
     workingDir = repoRoot.asFile
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
     providers.gradleProperty("bossBannersFolder").orNull?.let { args("--folder=$it") }
     providers.gradleProperty("bossBannersStore").orNull?.let { args("--store=$it") }
 }
@@ -485,7 +486,7 @@ tasks.register<BootRun>("fillBossArt") {
 // `mollu event-pictures <banner|enter|main|logo|key_art> <folder> [store]`: uploads the event pictures of one
 // kind from a local folder (spec 11.1) into the asset store, storage/assets/ by default or
 // s3://<bucket>/. No Spring context and no database. -PeventPictureKind and -PeventPictureSource are
-// required. A main picture or key art is encoded as WebP through JNI libwebp, which needs native access.
+// required. A banner, main picture or key art is encoded as WebP through JNI libwebp, which needs native access.
 tasks.register<JavaExec>("uploadEventPictures") {
     description =
         "Uploads the event banners, round pictures, main pictures, title logos or key art from a local folder " +
@@ -586,7 +587,7 @@ tasks.register<JavaExec>("uploadRaidPictures") {
     mainClass = "mollu.archive.assets.RaidPictureUploadKt"
     classpath = sourceSets.main.get().runtimeClasspath
     workingDir = repoRoot.asFile
-    // The main story volume banners are encoded as lossless WebP through JNI libwebp.
+    // The main story volume banners and the 제약해제결전 boss pictures are encoded as WebP through JNI libwebp.
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     providers.gradleProperty("raidPictureKind").orNull?.let { args("--kind=$it") }
     providers.gradleProperty("raidPictureSource").orNull?.let { args("--source=$it") }

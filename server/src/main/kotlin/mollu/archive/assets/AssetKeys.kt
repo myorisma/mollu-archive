@@ -116,19 +116,22 @@ object AssetKeys {
     }
 
     /**
-     * The key of a boss banner (step 11e): `bosses/banner/{boss key}-{first 12 hex digits of
-     * SHA-256}.png`, made like [uiIcon]. [isUiIconFile] and [matchesContent] read it as well.
+     * The key of a boss banner (step 11e, banner WebP plan): `bosses/banner/{boss key}-{first 12 hex
+     * digits of SHA-256}.webp`, made like [uiIcon]. [isUiIconFile] and [matchesContent] read it as well.
      */
     fun bossBanner(
         bossKey: String,
         bytes: ByteArray,
-    ): String = uiIcon(AssetPrefixes.BOSS_BANNER, bossKey, bytes)
+    ): String = uiIcon(AssetPrefixes.BOSS_BANNER, bossKey, bytes, "webp")
 
-    /** Whether [key] is a banner of exactly [bossKey]: `goz` does not match `gozz-…`. */
+    /**
+     * Whether [key] is a banner of exactly [bossKey]: `goz` does not match `gozz-…`. Only the WebP: the
+     * old `.png` beside it is not looked at.
+     */
     fun isBossBannerFile(
         bossKey: String,
         key: String,
-    ): Boolean = isUiIconFile(AssetPrefixes.BOSS_BANNER, bossKey, key)
+    ): Boolean = isUiIconFile(AssetPrefixes.BOSS_BANNER, bossKey, key, "webp")
 
     // The code is a UI code (`street`) or a boss key (`drumbarka`): lowercase letters, digits, `_`
     // and `-`. The hash is always the last `-` part, so a code with `-` still reads back whole.
