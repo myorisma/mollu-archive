@@ -525,7 +525,7 @@ describe('the rail in a short window (direction.md 31.2)', () => {
     // The event of the scroll before the press comes late: nothing moved since.
     act(() => void fireEvent.scroll(side));
     expect(icon('스토리').getAttribute('aria-expanded')).toBe('true');
-    within(side).getByRole('link', { name: '메인 스토리' }).focus();
+    within(side).getByRole('link', { name: '메인 스토리, beta' }).focus();
     // 스토리, at 250px, is cut off by 20px now: the person's scroll stays.
     scrollTo(270);
     expect(side.scrollTop).toBe(270);

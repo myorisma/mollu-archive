@@ -11,7 +11,12 @@
 # Exit codes: 0 done, 2 a raid was refused (the log's last lines list each one, with its reason; it is
 # kept in ranking_raid_attempts), 1 the run failed on our side (the network, a time or memory limit, a
 # 403 or 429, which stops the run). A failure on our side is counted for its raid; the third in a
-# row makes it refused (plan 4).
+# row makes it refused (plan 4). Under 200 MB of available memory the run stops by itself with a
+# WARN line, checked before each fetch, after the downloads and while the clears are read; the raids
+# left wait for the next run. It ends with 0 (no ERROR) once a raid was stored in that run, unless an
+# earlier raid was refused or failed. With no raid stored it ends with 1 (ERROR), as memory low every
+# night would leave the import standing still. A stop while the clears are read counts as a failure
+# on our side for that raid: the third refuses it and the run ends with 2 (ERROR).
 [Unit]
 Description=mollu-archive Japan ranking import
 After=network-online.target postgresql.service

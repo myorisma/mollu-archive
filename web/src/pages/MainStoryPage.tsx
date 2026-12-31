@@ -216,15 +216,32 @@ function JumpRow({ story }: { story: MainStory }) {
   );
 }
 
-/** The banner whole, or the empty plate (the h3 names the volume), the h3, its original, its span. */
+/**
+ * The banner whole, the h3, its original, its span (91.3). A linked banner shows the plate while it
+ * loads and once it fails; a volume with no banner has no plate at all and starts with its h3.
+ */
 function VolumeHead({ volume }: { volume: MainStory['parts'][number]['volumes'][number] }) {
   const banner = useFace(volume.bannerUrl);
+  const [loaded, setLoaded] = useState(false);
   const span = volumeSpan(volume);
   return (
     <div className="ms-volume-head">
-      <span className={banner.src ? 'ms-banner' : 'ms-banner is-plate'} aria-hidden="true">
-        {banner.src && <img src={banner.src} alt="" loading="lazy" onError={banner.fail} />}
-      </span>
+      {volume.bannerUrl && (
+        <span
+          className={banner.src && loaded ? 'ms-banner' : 'ms-banner is-plate'}
+          aria-hidden="true"
+        >
+          {banner.src && (
+            <img
+              src={banner.src}
+              alt=""
+              loading="lazy"
+              onLoad={() => setLoaded(true)}
+              onError={banner.fail}
+            />
+          )}
+        </span>
+      )}
       <h3
         className={[...volume.volume].length >= LONG_VOLUME ? 'is-long' : ''}
         title={volume.volume}
@@ -247,7 +264,7 @@ function VolumeHead({ volume }: { volume: MainStory['parts'][number]['volumes'][
 }
 
 /**
- * One chapter and half (91.1): the name (none for a prologue, 91.2), the title in quotes (none when
+ * One chapter and half (91.1): the name (「프롤로그」 for a prologue, 91.3), the title in quotes (none when
  * a prologue's title would repeat its volume's 「프롤로그」), the Japanese original (sent only
  * while Korea has none), one line per linked event; the dates in a column of their own; the key
  * art, if any, in the row's last column.
@@ -263,7 +280,9 @@ function ChapterRow({
 }) {
   const art = useFace(chapter.pictureUrl);
   const dates = chapterDates(chapter);
-  const label = chapterLabel(chapter);
+  // A prologue reads 「프롤로그」 where a number goes (91.3), on this page only: the shared label
+  // stays empty, as the event page writes it after the volume's own 「프롤로그」.
+  const label = chapter.chapter === 0 ? '프롤로그' : chapterLabel(chapter);
   const title =
     chapter.chapter === 0 && chapter.chapterTitle === '프롤로그' ? null : chapter.chapterTitle;
   return (

@@ -298,7 +298,7 @@ function BossView({
  * or empty without one or once it fails to load.
  */
 function SkillIcon({ url }: { url: string | null | undefined }) {
-  const src = usePicture(url);
+  const src = usePicture(url, 'background');
   const picture = src
     ? ({ '--skill-icon': `url(${JSON.stringify(src)})` } as CSSProperties)
     : undefined;

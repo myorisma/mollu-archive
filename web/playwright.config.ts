@@ -204,6 +204,9 @@ const YEAR_DATES = /[\\/]year-dates\.spec\.ts$/;
  */
 const MAIN_STORY = /[\\/]main-story\.spec\.ts$/;
 
+/** The picture host blocked (the CDN cut-off): every fallback in place, in WebKit too. */
+const ASSET_HOST_DOWN = /[\\/]asset-host-down\.spec\.ts$/;
+
 export default defineConfig({
   testDir: './e2e',
   // Browser tests only: e2e/*.test.ts are Vitest's unit tests of the helpers here.
@@ -272,6 +275,7 @@ export default defineConfig({
         YEAR_DATES,
         MAIN_STORY,
         TACTIC_BACK_AND_ROW,
+        ASSET_HOST_DOWN,
       ],
     },
     {

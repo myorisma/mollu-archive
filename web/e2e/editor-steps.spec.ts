@@ -546,7 +546,8 @@ test('edits the divider name in place, clear of the tools at every width', async
         const field = await rect(input);
         const tool = await rect(divider.locator('.card-move button').first());
         expect(tool.x - (field.x + field.width), where).toBeGreaterThanOrEqual(8);
-        expect(field.height, where).toBeGreaterThanOrEqual(44);
+        // 43.99: Firefox reports a 44px field as 43.99998 (sub-pixel).
+        expect(field.height, where).toBeGreaterThanOrEqual(43.99);
         expect(field.height, where).toBeLessThan(48);
         if (at === 1) await expect(input).toHaveAttribute('placeholder', '구분선 이름');
         // Esc closes and gives the focus back to the chip.

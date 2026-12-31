@@ -23,11 +23,6 @@ export type SiteNavItem = {
    */
   comingSoon?: string | true;
   /**
-   * While [comingSoon], the built screen already shows to the admin; anyone else gets the 준비 중
-   * page (App.tsx). For a screen held until its data is in (메인 스토리, plan 2026-12-28 6.1).
-   */
-  adminPreview?: true;
-  /**
    * The screen is built but in beta: the menu shows a Beta tag after the name (direction.md 86.3).
    * The PR that builds an item's screen sets it; read as "{name}, beta".
    */
@@ -104,10 +99,9 @@ export const SITE_NAV: readonly SiteNavGroup[] = [
         label: '메인 스토리',
         // An open book.
         icon: 'M10 5.5C8 4 5.5 3.8 3 4.3v11c2.5-.5 5-.3 7 1.2 2-1.5 4.5-1.7 7-1.2v-11c-2.5-.5-5-.3-7 1.2z M10 5.5v11',
-        // Held until every past chapter is entered (plan 2026-12-28 6.1): the opening PR turns this
-        // into `beta: true`, which also shows the home's and the event pages' links to it.
-        comingSoon: true,
-        adminPreview: true,
+        // Open in beta once every past chapter is entered (plan 2026-12-28 6.1); this also shows
+        // the home's and the event pages' links to it (mainStory.ts).
+        beta: true,
       },
       {
         href: '/stories/events',

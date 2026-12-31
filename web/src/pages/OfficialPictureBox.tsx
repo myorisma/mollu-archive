@@ -321,7 +321,7 @@ function OfficialPictureRow({
   const [word, tone] = STATES[request.state] ?? STATES.waiting;
   // Gone once it fails to load, so a missing picture leaves no empty space; the address goes to the
   // style file as a CSS variable.
-  const thumb = usePicture(request.imageUrl);
+  const thumb = usePicture(request.imageUrl, 'background');
   const thumbLook = { '--official-picture': `url("${thumb}")` } as CSSProperties;
   return (
     <li className="official-picture-row">

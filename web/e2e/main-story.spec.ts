@@ -1,8 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
 
 // 메인 스토리 /stories/main in the browser (direction.md 91, 91.1), with made-up chapters served in
-// place of GET /stories/main. Until the past chapters are entered the page is held (plan 2026-12-28
-// 6.1): a guest gets the 준비 중 page, and only the admin (here a stubbed GET /me) sees it.
+// place of GET /stories/main. Open to everyone in beta since the past chapters are in (plan
+// 2026-12-28 6.1).
 
 const day = (offset: number) => new Date(Date.UTC(2024, 0, 10 + offset * 9, 2)).toISOString();
 
@@ -87,21 +87,20 @@ async function serve(page: Page, viewer: 'guest' | 'member' | 'admin') {
 }
 
 for (const viewer of ['guest', 'member'] as const)
-  test(`a ${viewer} still gets the 준비 중 page and asks for no chapter`, async ({ page }) => {
+  test(`a ${viewer} gets the page, its menu item tagged beta`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
     await serve(page, viewer);
-    const asked: string[] = [];
-    page.on('request', (request) => asked.push(new URL(request.url()).pathname));
-    // 준비 중 shows while the account loads too: wait for GET /me's answer first.
-    const me = page.waitForResponse((response) => response.url().endsWith('/api/v1/me'));
     await page.goto('/stories/main');
-    await me;
     await expect(
       page.getByRole('button', { name: viewer === 'guest' ? '로그인' : '로그아웃' }).first(),
     ).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: '메인 스토리' })).toBeVisible();
-    await expect(page.getByText('이 화면은 준비 중입니다.')).toBeVisible();
-    await expect(page.locator('.ms')).toHaveCount(0);
-    expect(asked).not.toContain('/api/v1/stories/main');
+    await expect(page.locator('.ms-row')).toHaveCount(51);
+    await expect(page.getByText('이 화면은 준비 중입니다.')).toHaveCount(0);
+    // "{이름}, beta" (direction.md 86.3); Chromium reads a space before the hidden comma.
+    const item = page.locator('.frame-side').getByRole('link', { name: /^메인 스토리 ?, beta$/ });
+    await expect(item).toHaveAttribute('aria-current', 'page');
+    await expect(item.locator('.frame-beta')).toBeVisible();
   });
 
 for (const width of [390, 1440])
@@ -239,4 +238,79 @@ test('at 320 a volume name too long for its line is smaller, then ends in … on
       return window.scrollX;
     }),
   ).toBe(0);
+});
+
+// 91.3: a volume with no linked banner draws no plate; the rows stand level with its h3 from 60rem.
+for (const width of [320, 390, 1280, 1920])
+  test(`at ${width} a volume with no banner has no plate, its h3 first`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await serve(page, 'admin');
+    await page.goto('/stories/main');
+    await expect(page.locator('.ms-row')).toHaveCount(51);
+    // Only 1부's first volume has a banner.
+    await expect(page.locator('.ms-banner')).toHaveCount(1);
+    const bare = page.locator('.ms-volume').nth(1);
+    await expect(bare.locator('.ms-volume-head > :first-child')).toHaveJSProperty('tagName', 'H3');
+    if (width >= 960) {
+      const h3 = await bare.locator('h3').boundingBox();
+      const rows = await bare.locator('.ms-rows').boundingBox();
+      expect(Math.abs((h3?.y ?? 0) - (rows?.y ?? -9))).toBeLessThanOrEqual(1);
+    }
+  });
+
+test('a linked banner shows the plate while it loads and when it fails', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await serve(page, 'admin');
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/favicon-32.png', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('/stories/main');
+  const banner = page.locator('.ms-banner');
+  await expect(banner).toHaveClass('ms-banner is-plate');
+  await expect(banner.locator('img')).toHaveCount(1);
+  release();
+  await expect(banner).toHaveClass('ms-banner');
+
+  await page.unroute('**/favicon-32.png');
+  await page.route('**/favicon-32.png', (route) => route.abort());
+  await page.reload();
+  await expect(page.locator('.ms-banner')).toHaveClass('ms-banner is-plate');
+  await expect(page.locator('.ms-banner img')).toHaveCount(0);
+});
+
+test('both prologue rows read 「프롤로그」, and a home link lands on one with the mark', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await serve(page, 'admin');
+  const prologue = (part: number) => ({
+    part,
+    volumes: [
+      {
+        volume: '프롤로그',
+        chapters: [
+          {
+            chapter: 0,
+            chapterTitle: '프롤로그',
+            kr: { startsAt: day(part) },
+            jp: null,
+            events: [],
+          },
+        ],
+      },
+    ],
+  });
+  await page.route('**/api/v1/stories/main', (route) =>
+    route.fulfill({ json: { parts: [prologue(1), prologue(2)] } }),
+  );
+  // The address a home row links to (mainStoryHref).
+  await page.goto(`/stories/main#${encodeURIComponent('p2-프롤로그-c0')}`);
+  await expect(page.locator('.ms-row .ms-name')).toHaveText(['프롤로그', '프롤로그']);
+  await expect(page.locator('.ms-row .ms-title')).toHaveCount(0);
+  await expect(page.locator('[id="p2-프롤로그-c0"]')).toHaveAttribute('data-landed', '');
 });
