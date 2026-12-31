@@ -455,7 +455,6 @@ class BaseDataController(
                                     hpBars =
                                         bossHpBars(
                                             typedBars[Triple(key, index, part)].takeIf { typedHere },
-                                            key,
                                             difficulty,
                                             hp,
                                         ),
@@ -530,27 +529,17 @@ class BaseDataController(
 /** One HP bar on TORMENT and LUNATIC (boss info plan 5, user 2026-12-26). */
 private const val HP_PER_BAR = 200_000L
 
-/** Bosses that count per phase or part, not shown worked out until checked (boss info plan 5). */
-private val HP_BARS_UNCHECKED =
-    setOf(
-        "yesod" to Difficulty.TORMENT,
-        "shirokuro" to Difficulty.TORMENT,
-        "kaiten" to Difficulty.TORMENT,
-        "kaiten" to Difficulty.LUNATIC,
-    )
-
 /**
  * 체력 줄 수 (boss info plan 5): a typed count wins; else TORMENT and LUNATIC are worked out as
- * HP ÷ 200,000 when it divides with nothing left, but not for the rows [HP_BARS_UNCHECKED] holds.
+ * HP ÷ 200,000 when it divides with nothing left.
  */
 internal fun bossHpBars(
     typed: Int?,
-    key: String,
     difficulty: Difficulty,
     hp: Long,
 ): BossHpBars? {
     if (typed != null) return BossHpBars(typed.toLong(), HpBarSource.TYPED)
     if (difficulty != Difficulty.TORMENT && difficulty != Difficulty.LUNATIC) return null
-    if (key to difficulty in HP_BARS_UNCHECKED || hp % HP_PER_BAR != 0L) return null
+    if (hp % HP_PER_BAR != 0L) return null
     return BossHpBars(hp / HP_PER_BAR, HpBarSource.COMPUTED)
 }
