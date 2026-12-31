@@ -331,34 +331,30 @@ class CardPictures(
      * tactic's document or stored draft names (an upload the draft does not name yet is not
      * counted), and at most [TacticLimits.PICTURES_PER_MEMBER] pending pictures and
      * [TacticLimits.PICTURE_BYTES_PER_MEMBER] pending bytes of the member over all tactics, named or
-     * not. Attached pictures are the save's to count. Nothing is deleted here: the daily cleanup
-     * removes the unnamed ones. Then at most [TacticLimits.PICTURE_UPLOADS_PER_HOUR] uploads of the
-     * member in the last hour, whatever became of them (`pictureHourly`). A fork's copies are no
-     * uploads.
+     * not. The bytes are those already stored, so the new picture can take the total past the
+     * limit by itself. Attached pictures are the save's to count. Nothing is deleted here: the daily
+     * cleanup removes the unnamed ones. Then at most [TacticLimits.PICTURE_UPLOADS_PER_HOUR] uploads
+     * of the member in the last hour, whatever became of them (`pictureHourly`). A fork's copies are
+     * no uploads. The member's totals come first: the named count reads the tactic's document and
+     * draft for each of its pending rows, so it runs only when they pass.
      */
     fun checkUpload(
         tacticId: Long,
         memberId: Long,
     ) {
         val pending = CARD_PICTURES.STATE.eq(PENDING)
-        val inTactic = pending.and(CARD_PICTURES.TACTIC_ID.eq(tacticId))
-        val mine = pending.and(CARD_PICTURES.OWNER_ID.eq(memberId))
-        // One statement: the tactic's and the member's counts come from the same snapshot.
-        val (named, count, bytes) =
+        val (count, bytes) =
             dsl
-                .select(
-                    DSL.count().filterWhere(inTactic.and(namedByItsTactic())),
-                    DSL.count().filterWhere(mine),
-                    DSL.coalesce(DSL.sum(CARD_PICTURES.BYTES).filterWhere(mine), DSL.inline(java.math.BigDecimal.ZERO)),
-                ).from(CARD_PICTURES)
-                .where(inTactic.or(mine))
+                .select(DSL.count(), DSL.coalesce(DSL.sum(CARD_PICTURES.BYTES), DSL.inline(java.math.BigDecimal.ZERO)))
+                .from(CARD_PICTURES)
+                .where(pending.and(CARD_PICTURES.OWNER_ID.eq(memberId)))
                 .fetchSingle()
-        if (named >= TacticLimits.PENDING_PICTURES_PER_TACTIC ||
-            count >= TacticLimits.PICTURES_PER_MEMBER ||
-            bytes.toLong() >= TacticLimits.PICTURE_BYTES_PER_MEMBER
-        ) {
+        if (count >= TacticLimits.PICTURES_PER_MEMBER || bytes.toLong() >= TacticLimits.PICTURE_BYTES_PER_MEMBER) {
             throw TacticException(TacticProblemCode.PICTURE_QUOTA)
         }
+        val named =
+            dsl.fetchCount(CARD_PICTURES, pending.and(CARD_PICTURES.TACTIC_ID.eq(tacticId)).and(namedByItsTactic()))
+        if (named >= TacticLimits.PENDING_PICTURES_PER_TACTIC) throw TacticException(TacticProblemCode.PICTURE_QUOTA)
         val since = now().minus(HOUR)
         val uploads =
             dsl.fetchCount(

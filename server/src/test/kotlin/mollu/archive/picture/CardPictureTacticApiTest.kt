@@ -33,8 +33,10 @@ import tools.jackson.databind.JsonNode
 import java.awt.Color
 import java.io.InputStream
 import java.nio.file.Files
+import java.nio.file.Path
 import java.time.Duration
 import java.util.concurrent.Callable
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
@@ -552,6 +554,40 @@ class CardPictureTacticApiTest : CardPictureDbTest() {
     }
 
     @Test
+    fun `two uploads at once for the member's last place write one and leave nothing of the other`() {
+        repeat(TacticLimits.PICTURES_PER_MEMBER - 1) {
+            insertPicture(tacticId, author, createdAgo = Duration.ofHours(2), files = false)
+        }
+        val start = CountDownLatch(1)
+        val executor = Executors.newFixedThreadPool(2)
+        val responses =
+            try {
+                val runs =
+                    List(2) {
+                        executor.submit(
+                            Callable {
+                                start.await()
+                                upload().andReturn().response
+                            },
+                        )
+                    }
+                start.countDown()
+                runs.map { it.get(30, TimeUnit.SECONDS) }
+            } finally {
+                executor.shutdownNow()
+            }
+        assertEquals(listOf(201, 429), responses.map { it.status }.sorted())
+        val written = body(responses.single { it.status == 201 })["id"].asString()
+        assertEquals(TacticLimits.PICTURES_PER_MEMBER, dsl.fetchCount(CARD_PICTURES))
+        // Only the written picture's files: the refused one left none in the spool or the store.
+        val spooled = filesIn(spool).map { it.fileName.toString() }
+        assertTrue(spooled.all { it.startsWith(written) }, spooled.toString())
+        val keys = listOf(row(written).storageKey!!, row(written).thumbKey!!)
+        assertEquals(keys.size, filesIn(objects.resolve("user/card-pictures")).size)
+        assertTrue(keys.all(::stored))
+    }
+
+    @Test
     fun `no upload or save deletes a picture`() {
         val attached = insertPicture(tacticId, author)
         save(publicId, withPictures(attached), author).andExpect { status { isOk() } }
@@ -771,6 +807,9 @@ class CardPictureTacticApiTest : CardPictureDbTest() {
             executor.shutdownNow()
         }
     }
+
+    private fun filesIn(folder: Path): List<Path> =
+        Files.walk(folder).use { paths -> paths.filter(Files::isRegularFile).toList() }
 
     /** An upload that is accepted; its picture ID. */
     private fun uploaded(): String =

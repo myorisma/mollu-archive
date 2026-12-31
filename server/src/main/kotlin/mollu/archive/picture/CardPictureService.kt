@@ -141,8 +141,10 @@ class CardPictureService(
             }
         } catch (e: Exception) {
             // The tactic went during the decode, an upload beside it took the last place, or the
-            // database failed: no job will ever name the files.
+            // database failed: no job will ever name the files, nor any row the local ones.
             spool.discardPictures(id)
+            store?.delete(storageKey)
+            store?.delete(thumbKey)
             throw e
         }
         spool.writeJob(id, SpoolAction.UPLOAD)
