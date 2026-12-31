@@ -165,6 +165,34 @@ describe('Dialog while its caller refuses to close', () => {
     expect(dialog.hasAttribute('open')).toBe(true);
     expect(document.activeElement).toBe(busy);
   });
+
+  // A browser's showModal focuses the first control: with 취소 before the yes (5.2a) that must not
+  // take the focus from the busy yes.
+  it('keeps the focus on a busy yes that stands after 취소', () => {
+    Object.assign(HTMLDialogElement.prototype, {
+      showModal(this: HTMLDialogElement) {
+        this.setAttribute('open', '');
+        this.querySelector('button')?.focus();
+      },
+    });
+    try {
+      render(
+        <Dialog title="창" onClose={() => false}>
+          <button type="button">취소</button>
+          <button type="button">복제하는 중</button>
+        </Dialog>,
+      );
+      const dialog = document.querySelector('dialog') as HTMLDialogElement;
+      const busy = screen.getByRole('button', { name: '복제하는 중' });
+      busy.focus();
+      dialog.removeAttribute('open');
+      fireEvent(dialog, new Event('close'));
+      expect(dialog.hasAttribute('open')).toBe(true);
+      expect(document.activeElement).toBe(busy);
+    } finally {
+      Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+    }
+  });
 });
 
 /** A confirm whose yes removes something ([danger]) or commits. */

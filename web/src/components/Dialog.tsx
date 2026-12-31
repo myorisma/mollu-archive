@@ -92,9 +92,11 @@ export function Dialog({
     // Refused (a busy yes), it opens again with the focus where it was.
     const onNativeClose = () => {
       if (dialog.open || close.current() !== false) return;
+      // showModal focuses the first control, 취소 before the yes (5.2a): keep the one from before.
+      const kept = inside;
       if (typeof dialog.showModal === 'function') dialog.showModal();
       else dialog.setAttribute('open', '');
-      inside?.focus();
+      kept?.focus();
     };
     dialog.addEventListener('focusin', onFocusIn);
     dialog.addEventListener('cancel', onCancel);
