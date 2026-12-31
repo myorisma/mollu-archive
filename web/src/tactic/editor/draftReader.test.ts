@@ -222,7 +222,10 @@ describe('readDraft', () => {
     const draft = (clearTime: unknown, parties: object[]) =>
       stored({
         v: 2,
-        tactic: { ...content({ document: { schemaVersion: 2, parties: parties as never } }), clearTime },
+        tactic: {
+          ...content({ document: { schemaVersion: 2, parties: parties as never } }),
+          clearTime,
+        },
       });
     const times = (read: TacticContent | null) =>
       read?.document.parties.map((each) => each.clearTime ?? null);

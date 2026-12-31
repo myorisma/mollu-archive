@@ -2721,14 +2721,19 @@ describe('EditorPage: the growth table', () => {
     expect(required()).toEqual([null, null]);
   });
 
-  it('closes each party\'s steps with its clear time field, the score on the last party (38.5)', async () => {
+  it("closes each party's steps with its clear time field, the score on the last party (38.5)", async () => {
     const two = structuredClone(EXAMPLE);
     two.parties.push({ ...structuredClone(EXAMPLE.parties[0]), name: '2파티', steps: [] });
     const { sent } = serveExample({ [PUT]: savedAnswer(4) }, two);
     await openEditor();
     const steps = screen.getByRole('region', { name: /택틱 수정/ });
-    const line = () => steps.querySelector('.steps-closing') as HTMLElement;
-    const field = (name: string) => within(line()).getByRole('textbox', { name: `${name} 클리어 타임` });
+    // The shown party's steps box: each party has its own.
+    const line = () =>
+      screen
+        .getByRole('region', { name: /택틱 수정/ })
+        .querySelector('.steps-closing') as HTMLElement;
+    const field = (name: string) =>
+      within(line()).getByRole('textbox', { name: `${name} 클리어 타임` });
     // Always there, also with no time: a field and a lock, nothing to press; the first party has no
     // score, so its hint gives the example.
     expect(field('1파티').getAttribute('placeholder')).toBe('0:00.000');
@@ -2762,10 +2767,12 @@ describe('EditorPage: the growth table', () => {
   });
 
   it('takes the party clear time away when its field is emptied (spec 6.3)', async () => {
-    const { sent } = serveExample({ [PUT]: savedAnswer(4) });
+    const timed = structuredClone(EXAMPLE);
+    timed.parties[0].clearTime = '약 1분';
+    const { sent } = serveExample({ [PUT]: savedAnswer(4) }, timed);
     await openEditor();
-    const field = screen.getByRole('textbox', { name: '1파티 클리어 타임' });
-    fireEvent.change(field, { target: { value: '약 1분' } });
+    const field = screen.getByRole('textbox', { name: '1파티 클리어 타임' }) as HTMLInputElement;
+    expect(field.value).toBe('약 1분');
     fireEvent.change(field, { target: { value: '   ' } });
     fireEvent.click(saveButton());
     expect(await screen.findByText('저장했습니다.')).toBeTruthy();

@@ -237,7 +237,8 @@ test('closes the steps with the party clear time field and the score, locked and
     ).toBeLessThanOrEqual(1);
     // On a phone the score takes its own line above the title and the field.
     const score = await closing.locator('.clear-time-score').boundingBox();
-    const stacked = ((await field.boundingBox())?.y ?? 0) > (score?.y ?? 0) + (score?.height ?? 0) - 1;
+    const stacked =
+      ((await field.boundingBox())?.y ?? 0) > (score?.y ?? 0) + (score?.height ?? 0) - 1;
     expect(stacked).toBe(width === 390);
   }
 });

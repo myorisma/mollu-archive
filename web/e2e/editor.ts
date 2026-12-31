@@ -92,9 +92,7 @@ export const BUSY_TACTIC = {
 };
 
 /** The fields of a saved tactic that [createTactic] takes. */
-export type TacticFields = Partial<
-  Omit<typeof BUSY_TACTIC, 'document' | 'videoUrl' | 'score'>
-> & {
+export type TacticFields = Partial<Omit<typeof BUSY_TACTIC, 'document' | 'videoUrl' | 'score'>> & {
   videoUrl?: string | null;
   score?: string | null;
   document?: unknown;

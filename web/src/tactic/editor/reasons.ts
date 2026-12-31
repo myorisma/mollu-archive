@@ -130,13 +130,7 @@ export type EditorField =
         | 'secondTarget';
     };
 
-const COVER_FIELDS = new Set([
-  'title',
-  'description',
-  'videoUrl',
-  'score',
-  'seasonId',
-]);
+const COVER_FIELDS = new Set(['title', 'description', 'videoUrl', 'score', 'seasonId']);
 const BOSS_FIELDS = new Set(['bossKey', 'content', 'terrain', 'armorType', 'difficulty']);
 const PARTY_FIELDS = new Set(['name', 'members', 'startHp', 'steps', 'clearTime']);
 const MEMBER_FIELDS = new Set(['studentId', 'assist', 'slot', 'spec']);
@@ -212,7 +206,12 @@ export function pathToField(path: string, sent: TacticContent): EditorField | nu
   }
   if (!PARTY_FIELDS.has(partyKey)) return null;
   const [itemToken, itemKey, ...inItem] = inParty;
-  if (itemToken === undefined || partyKey === 'name' || partyKey === 'clearTime' || partyKey === 'startHp') {
+  if (
+    itemToken === undefined ||
+    partyKey === 'name' ||
+    partyKey === 'clearTime' ||
+    partyKey === 'startHp'
+  ) {
     if ((partyKey === 'name' || partyKey === 'clearTime') && inParty.length > 0) return null;
     return {
       area: 'party',

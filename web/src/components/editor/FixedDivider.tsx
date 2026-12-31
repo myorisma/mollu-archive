@@ -129,7 +129,9 @@ export function ClearTimeDivider({
           value={party.clearTime ?? ''}
           aria-invalid={timeErrors.length > 0 || undefined}
           aria-describedby={timeErrors.length > 0 ? `${errorsId} ${hintId}` : hintId}
-          onChange={(event) => edit((now) => setClearTime(now, index, freeText(event.target.value)))}
+          onChange={(event) =>
+            edit((now) => setClearTime(now, index, freeText(event.target.value)))
+          }
         />
       </FixedDivider>
     </div>

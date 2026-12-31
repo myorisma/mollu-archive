@@ -56,8 +56,7 @@ export function CoverPanel({
         onToggle={(event) => setOpen(event.currentTarget.open)}
       >
         <summary className="fold-summary">
-          택틱 정보{' '}
-          <span className="summary-hint">점수, 시즌 태그, 참고 영상, 설명</span>
+          택틱 정보 <span className="summary-hint">점수, 시즌 태그, 참고 영상, 설명</span>
         </summary>
         {/* Locked: the summary still opens and closes; only the fields are inert. The order is the
             user's (direction.md 38.5): the result first, the description last. */}

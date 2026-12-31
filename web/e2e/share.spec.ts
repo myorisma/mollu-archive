@@ -398,7 +398,10 @@ test('the head and the row for the author, a member and a visitor (5.10c)', asyn
   const full = await createTactic(context, page, {
     title: '점수와 영상',
     score: '39528000',
-    document: { schemaVersion: 2, parties: [{ ...SMALL_DOCUMENT.parties[0], clearTime: '03:12.345' }] },
+    document: {
+      schemaVersion: 2,
+      parties: [{ ...SMALL_DOCUMENT.parties[0], clearTime: '03:12.345' }],
+    },
     videoUrl: VIDEO,
   });
   const bare = await createTactic(context, page, { title: '점수도 영상도 없음' });
