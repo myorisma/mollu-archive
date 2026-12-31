@@ -747,14 +747,14 @@ class BaseDataApiTest : BaseDataDbTest() {
     }
 
     @Test
-    fun `the four bosses that count per part are not worked out until checked, but a typed count shows`() {
-        assertNull(bossHpBars(null, "kaiten", Difficulty.LUNATIC, 400_000))
-        assertNull(bossHpBars(null, "shirokuro", Difficulty.TORMENT, 400_000))
-        assertNull(bossHpBars(null, "yesod", Difficulty.TORMENT, 400_000))
-        assertNull(bossHpBars(null, "kaiten", Difficulty.TORMENT, 400_000))
-        assertEquals(BossHpBars(2, HpBarSource.COMPUTED), bossHpBars(null, "shirokuro", Difficulty.LUNATIC, 400_000))
-        assertEquals(BossHpBars(7, HpBarSource.TYPED), bossHpBars(7, "yesod", Difficulty.TORMENT, 400_000))
-        assertNull(bossHpBars(null, "alpha", Difficulty.INSANE, 400_000), "below TORMENT")
+    fun `HP bars are HP over 200,000 on TORMENT and LUNATIC, and a typed count wins`() {
+        // 예소드 TORMENT, 시로&쿠로 TORMENT, KAITEN TORMENT and LUNATIC (boss info plan 5).
+        listOf(180L, 45L, 175L, 225L, 150L).forEach {
+            assertEquals(BossHpBars(it, HpBarSource.COMPUTED), bossHpBars(null, Difficulty.TORMENT, it * 200_000))
+        }
+        assertEquals(BossHpBars(600, HpBarSource.COMPUTED), bossHpBars(null, Difficulty.LUNATIC, 120_000_000))
+        assertEquals(BossHpBars(7, HpBarSource.TYPED), bossHpBars(7, Difficulty.TORMENT, 400_000))
+        assertNull(bossHpBars(null, Difficulty.INSANE, 400_000), "below TORMENT")
     }
 
     @Test
