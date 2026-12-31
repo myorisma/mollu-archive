@@ -389,9 +389,11 @@ class GoogleLoginFlowTest : GoogleLoginTest() {
     @Test
     fun `with Google sign-in on, the screen's addresses are still the screen and a visit makes no session`() {
         val browser = browser()
-        for (path in listOf("/login", "/login?error", "/logout", "/signup", "/me")) {
+        // Not in the screen's table, so 404 with the same page (ScreenPages); /me is a screen.
+        val statuses = listOf("/login", "/login?error", "/logout", "/signup").map { it to 404 } + ("/me" to 200)
+        for ((path, expected) in statuses) {
             val page = browser.get(path)
-            assertEquals(200, page.status, "$path: $page")
+            assertEquals(expected, page.status, "$path: $page")
             assertTrue(page.body.contains("test index"), "$path: ${page.body}")
         }
         assertEquals(200, browser.get("/api/v1/health").status)

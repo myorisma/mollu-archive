@@ -281,10 +281,14 @@ class SecurityRulesTest {
     @Test
     fun `the screen's addresses are the screen, not pages of the framework`() {
         // The screen sends the addresses it no longer has (/login, /signup, /bookmarks) and unknown
-        // ones home; the server serves the screen for all of them, with no page of its own.
-        for (path in listOf("/login", "/login?error", "/signup", "/bookmarks", "/me", "/logout", "/no/such/page")) {
+        // ones home; the server serves the screen for all of them, with no page of its own. Those
+        // not in the screen's table are 404 with the same page (ScreenPages).
+        val statuses =
+            listOf("/login", "/login?error", "/signup", "/bookmarks", "/logout", "/no/such/page").map { it to 404 } +
+                ("/me" to 200)
+        for ((path, expected) in statuses) {
             mockMvc.get(path).andExpect {
-                status { isOk() }
+                status { isEqualTo(expected) }
                 content { contentTypeCompatibleWith(MediaType.TEXT_HTML) }
                 content { string(containsString("test index")) }
             }

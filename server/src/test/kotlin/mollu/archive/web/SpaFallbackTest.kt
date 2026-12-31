@@ -24,9 +24,11 @@ class SpaFallbackTest {
 
     @Test
     fun `a screen address that is not a file is the screen`() {
-        for (path in listOf("/tactics/abc", "/me", "/tactics/abc.def")) {
+        // An unknown tactic is 404 with the same page (ScreenPagesTest has every row).
+        val statuses = listOf("/tactics" to 200, "/me" to 200, "/tactics/abc" to 404, "/tactics/abc.def" to 404)
+        for ((path, expected) in statuses) {
             mockMvc.get(path).andExpect {
-                status { isOk() }
+                status { isEqualTo(expected) }
                 content { contentTypeCompatibleWith(MediaType.TEXT_HTML) }
                 content { string(containsString("test index")) }
                 header { string(HttpHeaders.CACHE_CONTROL, "no-cache") }

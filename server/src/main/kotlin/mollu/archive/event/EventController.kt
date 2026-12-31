@@ -282,13 +282,20 @@ class EventService(
         )
     }
 
+    /** One event's runs if one has started on some server by [now], else null (also the screen's address). */
+    fun openedRuns(
+        eventId: Int,
+        now: Instant,
+    ): List<GameEventsRecord>? =
+        opened(dsl.selectFrom(GAME_EVENTS).where(GAME_EVENTS.EVENT_ID.eq(eventId)).fetch(), now).singleOrNull()
+
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun detail(
         eventId: Int,
         now: Instant,
     ): EventDetailResponse {
         val runs =
-            opened(dsl.selectFrom(GAME_EVENTS).where(GAME_EVENTS.EVENT_ID.eq(eventId)).fetch(), now).singleOrNull()
+            openedRuns(eventId, now)
                 ?: throw ErrorResponseException(
                     HttpStatus.NOT_FOUND,
                     ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, NOT_FOUND_DETAIL).apply {
