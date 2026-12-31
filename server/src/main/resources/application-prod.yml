@@ -22,6 +22,11 @@ mollu:
     passkey:
       rp-id: mollu-archive.app
       allowed-origins: https://mollu-archive.app
+  # Search engines (plan 2026-12-31-search-opening): closed until the user says yes to the
+  # opening; open lets them index the open pages; leaving is for closing again. Changing this
+  # line needs a release; the steps are in the operations guide.
+  search-engines:
+    indexing: closed
 
 # The API document is a development tool. The generated types are in the repository.
 springdoc:
