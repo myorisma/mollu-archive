@@ -1720,6 +1720,7 @@ export interface components {
             keyArtUrl?: string | null;
             mainStoryChapters: components["schemas"]["EventMainStoryChapter"][];
             name?: string | null;
+            olderRuns: components["schemas"]["EventOlderRunResponse"][];
             pickups: components["schemas"]["EventPickupResponse"][];
             rerunDiffers: boolean;
             runs: components["schemas"]["EventRunResponse"][];
@@ -1764,6 +1765,13 @@ export interface components {
             /** Format: int32 */
             part: number;
             volume: string;
+        };
+        EventOlderRunResponse: {
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: date-time */
+            startsAt: string;
+            students: components["schemas"]["EventPickupStudentResponse"][];
         };
         EventPeriodResponse: {
             /** Format: date-time */

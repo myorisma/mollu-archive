@@ -261,6 +261,7 @@ const DETAIL: EventDetail = {
     },
   ],
   pickups: [],
+  olderRuns: [],
   stages: [],
   rerunDiffers: false,
   mainStoryChapters: [],
