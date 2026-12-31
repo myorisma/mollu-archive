@@ -15,6 +15,7 @@ import {
   editPath,
   expectDrawn,
   expectFits,
+  expectPairOnOneLineOrStacked,
   findStudent,
   openEditor,
   openPreview,
@@ -671,6 +672,28 @@ test('the later of two tabs meets the conflict and reads again', async ({ page, 
   await titleBox(page).fill('다시 불러온 뒤 저장');
   await save(page);
   expect((await storedTactic(publicId)).title).toBe('다시 불러온 뒤 저장');
+});
+
+// direction.md 5.2a "Narrow": at 390 the conflict panel's pair keeps one line, or stacks the full
+// width with 내 편집 내용 남기기 above.
+test('keeps the conflict panel’s pair on one line or stacked at 390', async ({ page, context }) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page);
+  const other = await context.newPage();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openEditor(page, publicId);
+  await openEditor(other, publicId);
+  await titleBox(other).fill('먼저 저장한 탭');
+  await save(other);
+  await titleBox(page).fill('늦게 저장하는 탭');
+  await saveButton(page).click();
+  const panel = page.locator('.conflict-panel');
+  await expect(panel.getByText('다른 곳에서 먼저 저장했습니다.')).toBeVisible();
+  await expectPairOnOneLineOrStacked(
+    panel.getByRole('button', { name: '내 편집 내용 남기기' }),
+    panel.getByRole('button', { name: '다시 불러오기' }),
+    'conflict panel at 390',
+  );
 });
 
 // QA of PR 89, case e: the other tab only kept a draft. The panel says so, not that it saved, and
