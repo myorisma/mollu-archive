@@ -853,6 +853,7 @@ class RankingImportRunTest {
         output: CapturedOutput,
     ) {
         manifest(mapOf("S44" to "20221221"), clears = 1_000)
+
         // Before the fetch, after the downloads, then at the 1,000th clear.
         fun night(): () -> Long {
             val readings = ArrayDeque(listOf(300 * mb, 300 * mb, 100 * mb))
