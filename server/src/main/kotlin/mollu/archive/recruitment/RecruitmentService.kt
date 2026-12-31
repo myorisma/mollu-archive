@@ -545,6 +545,12 @@ class RecruitmentService(
                 .returningResult(RECRUITMENT_RECORDS.ID)
                 .fetchSingle()
                 .value1()!!
+        // Read before writeStudents rewrites this record's rows: an offer the save moves to an exchange stays made.
+        val periodBannerIds =
+            banners.values
+                .filter { it.facts.periodId == banner.facts.periodId }
+                .map { it.facts.bannerId }
+        val offeredBefore = if (body.exchanges == null) emptySet() else recordOffers(memberId, periodBannerIds, formOf)
         val offered =
             writeStudents(
                 recordId,
@@ -565,7 +571,9 @@ class RecruitmentService(
         // The period's exchanges, sent from the form, after the record: the cap counts its pulls. One
         // transaction, so a refused list leaves the record unsaved too (design standard 94.1).
         val exchangeOffered =
-            body.exchanges?.let { writeExchanges(memberId, banners, banner.facts.periodId, it, now).offered }.orEmpty()
+            body.exchanges
+                ?.let { writeExchanges(memberId, banners, banner.facts.periodId, it, now, offeredBefore).offered }
+                .orEmpty()
         // As a delete does: the old period's split goes with its last record (plan 5.7 P4).
         moved?.let { dropSplitsWithoutRecords(banners.getValue(it.facts.bannerId).facts.periodId) }
         recalculate(memberId, banners, pityAuto)
@@ -639,6 +647,7 @@ class RecruitmentService(
         periodId: Long,
         requested: List<RecruitmentExchangeRequest>,
         now: Instant,
+        offeredBefore: Set<Int> = emptySet(),
     ): WrittenExchanges {
         val periodBanners = banners.values.filter { it.facts.periodId == periodId && !it.periodStartsAt.isAfter(now) }
         val period = periodBanners.firstOrNull() ?: throw RecruitmentException(RecruitmentError.PERIOD_NOT_FOUND)
@@ -688,7 +697,7 @@ class RecruitmentService(
         // Offered once per student and period, whichever list holds its New (review r2 minor 4).
         val offeredInRecords =
             if (records.isEmpty()) emptySet() else recordOffers(memberId, records.map { it.facts.bannerId }, formOf)
-        val wasOffered = { id: Int -> carried[id]?.second == true || id in offeredInRecords }
+        val wasOffered = { id: Int -> carried[id]?.second == true || id in offeredInRecords || id in offeredBefore }
         val offered = ids.filter { isNew.getValue(it) && it !in owned && !wasOffered(it) }
 
         dsl.deleteFrom(t).where(t.USER_ID.eq(memberId), t.PERIOD_ID.eq(periodId)).execute()

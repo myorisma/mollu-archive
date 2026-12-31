@@ -159,6 +159,24 @@ class RecruitmentExchangeApiTest : TacticDbTest() {
         }
     }
 
+    @Test
+    fun `a pulled New offered on the record is not offered again when one save moves it to an exchange`() {
+        save(
+            oldPickup,
+            """{"gemPulls": 200, "students": [{"studentId": $STRIKER_9001, "isNew": true}]}""",
+        ).andExpect {
+            status { isOk() }
+            jsonPath("$.newStudents.offered[0]") { value(STRIKER_9001) }
+        }
+        save(
+            oldPickup,
+            """{"gemPulls": 200, "students": [], "exchanges": [{"studentId": $STRIKER_9001, "isNew": true}]}""",
+        ).andExpect {
+            status { isOk() }
+            jsonPath("$.newStudents.offered.length()") { value(0) }
+        }
+    }
+
     /** An old-rule banner naming the 폼 that is not kept (another started banner names the kept one). */
     @Test
     fun `the list gives an old-rule period whose banner names the unkept 폼, with its pickup's rim`() {

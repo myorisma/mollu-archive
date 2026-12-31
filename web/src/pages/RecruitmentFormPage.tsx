@@ -82,7 +82,6 @@ import {
   type Scope,
   STACK_RULE_LINE,
   scopeOf,
-  setNew,
   star3Of,
   storedCount,
   switchUnnamed,
@@ -219,6 +218,9 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
   // The banner a pick into another period emptied the edits for: said once, under the chosen
   // banner, never in 천장 교환 (design, PR 640 r2); the next pick or a save takes it away.
   const [emptiedOn, setEmptiedOn] = useState<number | null>(null);
+  // One New per student for both lists (94.1, review r3): set here, else as saved (its pulled
+  // copies, or its exchange while the list holds it). Nothing moves between the lists.
+  const [newSet, setNewSet] = useState<ReadonlyMap<number, boolean>>(new Map());
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: 다시 불러오기 (attempt) asks again
   useEffect(() => {
@@ -242,9 +244,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
         if (opened) {
           setPage(opened);
           if (opened.record) setSaved(opened);
-          const opening = formOf(opened.record, opened.prefill);
-          const tiles = parts.exchanges.get(opened.banner.periodId) ?? [];
-          setForm({ ...opening, students: handOver(opening.students, tiles) });
+          setForm(formOf(opened.record, opened.prefill));
           setTotal(opened.record ? String(opened.record.pulls) : '');
         }
       })
@@ -365,8 +365,21 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
 
   const exchange =
     page && context && bannerStack(page.banner) === 'before'
-      ? exchangeState(page, saved, context, form, swaps, otherPickupIds, otherBanners)
+      ? exchangeState(page, saved, context, form, swaps, newSet, otherPickupIds, otherBanners)
       : null;
+  const newOf =
+    exchange?.newOf ??
+    ((studentId: number) =>
+      newSet.get(studentId) ??
+      form.students.some((each) => each.studentId === studentId && each.isNew));
+  /** Sets the student's New; null forgets it, so it goes by its copies again. */
+  const setNewOf = (studentId: number, isNew: boolean | null) =>
+    setNewSet((before) => {
+      const next = new Map(before);
+      if (isNew === null) next.delete(studentId);
+      else next.set(studentId, isNew);
+      return next;
+    });
   // The list's 「천장 교환」 lands here (78.1): once the part is drawn its heading takes the focus.
   const landed = useRef(false);
   const exchangeShown = exchange?.shown ?? false;
@@ -430,6 +443,9 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
       if (emptied) {
         setSwaps(null);
         setSwapSaid('');
+        // New set on the old period's exchanges goes with them; a pulled copy's stays.
+        const pulled = new Set(formRef.current.students.map((each) => each.studentId));
+        setNewSet((before) => new Map([...before].filter(([studentId]) => pulled.has(studentId))));
       }
       setEmptiedOn(emptied ? opened.banner.id : null);
       // The old fields show the rest as 청휘석, never below 0 (more 다른 티켓 than pulls).
@@ -446,18 +462,11 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
           students: rekind(before.students, keep(opened.banner.pickups.map((pickup) => pickup.id))),
           startStack: opened.prefill.value == null ? '' : String(opened.prefill.value),
         };
-        const moved =
-          saved === null
-            ? next
-            : back
-              ? backOnSaved(next, formOf(saved.record, saved.prefill))
-              : movedForm(next);
-        // The period's exchanges as they stand: the form's, else the saved ones (94.1).
-        const held =
-          edits !== null && !emptied
-            ? edits.copies.map((copy) => ({ id: copy.studentId, isNew: copy.isNew }))
-            : (context?.exchanges.get(opened.banner.periodId) ?? []);
-        return { ...moved, students: handOver(moved.students, held) };
+        return saved === null
+          ? next
+          : back
+            ? backOnSaved(next, formOf(saved.record, saved.prefill))
+            : movedForm(next);
       });
       setPicking(false);
       setErrors([]);
@@ -519,7 +528,15 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
       const answer = await saveRecruitmentRecord(
         page.banner.id,
         {
-          ...requestOf(form, stack, manual, live?.derived ?? null),
+          ...requestOf(
+            {
+              ...form,
+              students: form.students.map((each) => ({ ...each, isNew: newOf(each.studentId) })),
+            },
+            stack,
+            manual,
+            live?.derived ?? null,
+          ),
           ...(line ? { pulls: numberOf(total) } : {}),
           ...(exchange?.send ? { exchanges: exchange.request } : {}),
         },
@@ -666,14 +683,11 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
                 context={context}
                 setContext={setContext}
                 errorOf={errorOf}
-                exchangeCopies={exchange?.copies ?? []}
-                onHandBack={(back) => {
-                  if (!exchange) return;
-                  const copies = handBack(exchange.copies, back);
-                  if (copies !== exchange.copies) {
-                    setSwaps({ periodId: page.banner.periodId, copies });
-                  }
-                }}
+                newOf={newOf}
+                setNewOf={setNewOf}
+                exchanged={(studentId) =>
+                  exchange?.copies.some((copy) => copy.studentId === studentId) ?? false
+                }
                 exchangePart={
                   exchange?.shown ? (
                     <ExchangePart
@@ -682,6 +696,21 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
                       onChange={(copies, said) => {
                         setSwaps({ periodId: page.banner.periodId, copies });
                         setSwapSaid(said);
+                        // A New set or a student added on a front tile is the student's New.
+                        const set = copies.filter(
+                          (copy, index) =>
+                            copies.findIndex((each) => each.studentId === copy.studentId) ===
+                              index &&
+                            exchange.takesNew(copy.studentId) &&
+                            copy.isNew !== exchange.newOf(copy.studentId),
+                        );
+                        if (set.length > 0) {
+                          setNewSet((before) => {
+                            const next = new Map(before);
+                            for (const copy of set) next.set(copy.studentId, copy.isNew);
+                            return next;
+                          });
+                        }
                       }}
                       newDefault={exchange.newDefault}
                       cap={exchange.cap}
@@ -752,41 +781,6 @@ async function findPeriod(periodId: number): Promise<RecruitmentBanner[]> {
     if (period) return period.banners;
     if (!found.hasMore) return [];
   }
-}
-
-/** Pulled copies whose New goes back to the period's exchanges. */
-type HandBack = (back: readonly Pick<FormStudent, 'studentId' | 'isNew'>[]) => void;
-
-/** A pulled copy holds the student's New (94.1): an exchange's New moves to it (review r2 blocking 2). */
-function handOver(
-  students: FormStudent[],
-  exchanges: readonly { id: number; isNew: boolean }[],
-): FormStudent[] {
-  return exchanges.reduce(
-    (next, tile) =>
-      tile.isNew &&
-      next.some((each) => each.studentId === tile.id) &&
-      !next.some((each) => each.studentId === tile.id && each.isNew)
-        ? setNew(next, tile.id, true)
-        : next,
-    students,
-  );
-}
-
-/** The exchanges with each [back] student's front copy taking that New; the same array if none moved. */
-function handBack(
-  copies: ExchangeCopy[],
-  back: readonly Pick<FormStudent, 'studentId' | 'isNew'>[],
-): ExchangeCopy[] {
-  let changed = false;
-  const next = copies.map((copy, index) => {
-    const pulled = back.find((each) => each.studentId === copy.studentId);
-    const front = copies.findIndex((each) => each.studentId === copy.studentId) === index;
-    if (!pulled || !front || copy.isNew === pulled.isNew) return copy;
-    changed = true;
-    return { ...copy, isNew: pulled.isNew };
-  });
-  return changed ? next : copies;
 }
 
 /** [banner]'s period's other banners. Shared, so no one form cancels the ask. */
@@ -1136,6 +1130,7 @@ function exchangeState(
   context: Context,
   form: RecordForm,
   swaps: { periodId: number; copies: ExchangeCopy[] } | null,
+  newSet: ReadonlyMap<number, boolean>,
   otherPickupIds: number[],
   otherBanners: RecruitmentBanner[],
 ) {
@@ -1144,9 +1139,16 @@ function exchangeState(
   const block = period?.exchanges ?? null;
   const tiles = period && block ? exchangeTiles({ ...period, exchanges: block }) : [];
   const changed = swaps !== null && swaps.periodId === periodId;
-  const copies = changed
+  const listed: readonly { studentId: number }[] = changed
     ? swaps.copies
-    : tiles.map((tile) => ({ studentId: tile.id, isNew: tile.isNew }));
+    : tiles.map((tile) => ({ studentId: tile.id }));
+  // The student's one New (review r3): set here, else on a pulled copy, else its saved exchange.
+  const newOf = (studentId: number) =>
+    newSet.get(studentId) ??
+    (form.students.some((each) => each.studentId === studentId && each.isNew) ||
+      (listed.some((each) => each.studentId === studentId) &&
+        tiles.some((tile) => tile.id === studentId && tile.isNew)));
+  const copies = listed.map(({ studentId }) => ({ studentId, isNew: newOf(studentId) }));
   // This record's pulls as the period's points count them: the list's copy, which the points came
   // from too, so a save that stays here (매번 묻기) counts right until the list comes again.
   const own = period?.records.find((record) => record.banner.id === saved?.banner.id)?.pulls ?? 0;
@@ -1213,6 +1215,9 @@ function exchangeState(
     request,
     firstAt: (index: number) => frontAt(index) && !pulled.has(copies[index].studentId),
     newAt,
+    newOf,
+    /** Whether the exchange holds the student's New: not while a pulled copy does. */
+    takesNew: (studentId: number) => !picked.has(studentId),
     newDefault: (studentId: number) =>
       !context.owned.has(studentId) &&
       !picked.has(studentId) &&
@@ -1241,8 +1246,9 @@ function RecordFields({
   context,
   setContext,
   errorOf,
-  exchangeCopies,
-  onHandBack,
+  newOf,
+  setNewOf,
+  exchanged,
   exchangePart,
 }: {
   page: RecruitmentRecordPage;
@@ -1259,9 +1265,11 @@ function RecordFields({
   context: Context;
   setContext: (change: (before: Context | null) => Context | null) => void;
   errorOf: (field: FieldName) => string | null;
-  /** The period's exchanges as the form holds them now: a pulled copy takes over their New. */
-  exchangeCopies: readonly ExchangeCopy[];
-  onHandBack: HandBack;
+  /** The student's one New, for both lists (94.1). */
+  newOf: (studentId: number) => boolean;
+  setNewOf: (studentId: number, isNew: boolean | null) => void;
+  /** Whether the period's exchanges, as the form holds them, have the student. */
+  exchanged: (studentId: number) => boolean;
   /** 「천장 교환」 of an old-rule banner, under 모집 학생 목록 (94.1); null when it does not show. */
   exchangePart: ReactNode;
 }) {
@@ -1320,8 +1328,9 @@ function RecordFields({
         setContext={setContext}
         newLine={!form.studentsUnnamed || exchangePart !== null}
         errorOf={errorOf}
-        exchangeCopies={exchangeCopies}
-        onHandBack={onHandBack}
+        newOf={newOf}
+        setNewOf={setNewOf}
+        exchanged={exchanged}
       />
       {exchangePart}
       {/* No stack part for a banner before 2026-11-10 (72.1). */}
@@ -1387,8 +1396,9 @@ function StarPart({
   setContext,
   newLine,
   errorOf,
-  exchangeCopies,
-  onHandBack,
+  newOf,
+  setNewOf,
+  exchanged,
 }: {
   page: RecruitmentRecordPage;
   saved: RecruitmentRecord | null;
@@ -1400,8 +1410,9 @@ function StarPart({
   /** Hidden while 학생은 적지 않기 is on, except while 「천장 교환」 shows (94.1). */
   newLine: boolean;
   errorOf: (field: FieldName) => string | null;
-  exchangeCopies: readonly ExchangeCopy[];
-  onHandBack: HandBack;
+  newOf: (studentId: number) => boolean;
+  setNewOf: (studentId: number, isNew: boolean | null) => void;
+  exchanged: (studentId: number) => boolean;
 }) {
   const id = useId();
   const pickupIds = page.banner.pickups.map((pickup) => context.keptId(pickup.id));
@@ -1442,11 +1453,7 @@ function StarPart({
             role="switch"
             aria-checked={form.studentsUnnamed}
             checked={form.studentsUnnamed}
-            onChange={(event) => {
-              // Unnamed, the pulled copies count for nothing: their New goes back to the exchanges.
-              if (event.target.checked) onHandBack(form.students);
-              setForm((before) => switchUnnamed(before, event.target.checked));
-            }}
+            onChange={(event) => setForm((before) => switchUnnamed(before, event.target.checked))}
           />
           <span>학생은 적지 않기</span>
         </label>
@@ -1495,47 +1502,49 @@ function StarPart({
       ) : (
         <StarPicks
           students={context.star3}
-          picks={form.students}
+          picks={form.students.map((each) => ({ ...each, isNew: newOf(each.studentId) }))}
           owned={context.owned}
           pickupIds={pickupIds}
           limit={pulls}
-          onAdd={(studentId) =>
+          onAdd={(studentId) => {
+            // New by default when the student is not in 내 학생 (old-rule plan 7.3); an exchange of
+            // the period keeps the student's New (94.1). A student already picked keeps its own.
+            const inExchange = exchanged(studentId);
+            const isNew = inExchange ? newOf(studentId) : !context.owned.has(studentId);
+            if (!inExchange && !form.students.some((each) => each.studentId === studentId)) {
+              setNewOf(studentId, null);
+            }
             setForm((before) => ({
               ...before,
               students: addCopy(
                 before.students,
                 studentId,
                 kindOf(studentId, pickupIds, otherPickupIds),
-                // New by default when the student is not in 내 학생 (old-rule plan 7.3). An exchange of
-                // the period, as the form holds it now, hands its New to the pulled copy (94.1).
-                exchangeCopies.find((copy) => copy.studentId === studentId)?.isNew ??
-                  !context.owned.has(studentId),
+                isNew,
               ),
-            }))
-          }
+            }));
+          }}
           onRemove={(index) => {
-            // The last pulled copy gone: its New goes back to the exchange (94.1, review r2 fix 3).
-            const copy = form.students[index];
-            if (form.students.filter((each) => each.studentId === copy.studentId).length === 1) {
-              onHandBack([copy]);
-            }
+            // The last pulled copy gone: the exchange keeps the student's New as it is (94.1).
+            const { studentId } = form.students[index];
+            const last = form.students.filter((each) => each.studentId === studentId).length === 1;
+            if (last && exchanged(studentId)) setNewOf(studentId, newOf(studentId));
             setForm((before) => ({
               ...before,
               students: before.students.filter((_, at) => at !== index),
             }));
           }}
-          onNew={(studentId, isNew) =>
-            setForm((before) => ({
-              ...before,
-              students: setNew(before.students, studentId, isNew),
-            }))
-          }
+          onNew={setNewOf}
           onMove={(from, to) =>
             setForm((before) => ({ ...before, students: moveCopy(before.students, from, to) }))
           }
-          savedNew={(saved?.students ?? [])
-            .filter((each) => each.isNew)
-            .map((each) => each.studentId)}
+          // The period's saved New exchanges too: a pulled copy shows that New (review r3 fix 3).
+          savedNew={[
+            ...(saved?.students ?? []).filter((each) => each.isNew).map((each) => each.studentId),
+            ...(context.exchanges.get(page.banner.periodId) ?? [])
+              .filter((tile) => tile.isNew)
+              .map((tile) => tile.id),
+          ]}
         />
       )}
       {errorOf('students') && (
