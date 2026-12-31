@@ -117,8 +117,7 @@ class ScreenPages(
             Row("/admin/inquiries", closed),
             Row("/admin/reports", closed),
             Row("/admin/settings", closed),
-            // Closed while its page is 준비 중 (siteNav.ts).
-            Row("/stories/main", closed),
+            Row("/stories/main", open),
         )
 
     /** The answer for [path], the decoded path without the query. */
@@ -130,7 +129,8 @@ class ScreenPages(
             return try {
                 row.answer(values)
             } catch (error: RuntimeException) {
-                log.warn("Could not look up the screen address {}", path, error)
+                // No stack trace: with the database down every guest page would print one.
+                log.warn("Could not look up the screen address {}: {}", path, error.toString())
                 ScreenAnswer.CLOSED
             }
         }

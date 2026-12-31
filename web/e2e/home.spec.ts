@@ -148,14 +148,15 @@ test('the base data apis answer as json', async ({ request }) => {
   expect(bad.headers()['content-type']).toContain('application/problem+json');
 });
 
-// The server answers the screen for any screen address; the screen sends one it does not serve
-// home with a notice (spec 7). (/tactics/abc is the read screen and /tactics/abc/edit the editor:
-// this address is neither.) The old /login, /signup and /bookmarks go the same way.
+// The server answers 404 with the screen's page for an address not in its table of screens (plan
+// 2026-12-31-search-opening, section 2); the screen sends it home with a notice (spec 7).
+// (/tactics/abc is the read screen and /tactics/abc/edit the editor: this address is neither.) The
+// old /login, /signup and /bookmarks go the same way.
 for (const path of ['/tactics/abc/edit/more', '/login', '/signup', '/bookmarks']) {
   test(`${path} opened directly goes home with "없는 주소라 홈으로 왔어요"`, async ({ page }) => {
     const response = await page.goto(path);
 
-    expect(response?.status()).toBe(200);
+    expect(response?.status()).toBe(404);
     await expect(page).toHaveURL('/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('몰루 아카이브');
     await expect(

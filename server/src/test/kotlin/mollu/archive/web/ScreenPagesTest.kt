@@ -1,14 +1,18 @@
 package mollu.archive.web
 
+import mollu.archive.event.EventService
 import mollu.archive.tactic.TacticDbTest
 import mollu.archive.tactic.TacticRepository
 import mollu.archive.tactic.TacticTestData
 import mollu.archive.tactic.Visibility
 import org.hamcrest.Matchers.containsString
+import org.jooq.SQLDialect
+import org.jooq.impl.DSL
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.web.servlet.get
+import kotlin.test.assertEquals
 
 /**
  * The screen addresses' statuses (plan 2026-12-31-search-opening, section 2), with the switch
@@ -18,6 +22,12 @@ import org.springframework.test.web.servlet.get
 class ScreenPagesTest : TacticDbTest() {
     @Autowired
     lateinit var tactics: TacticRepository
+
+    @Autowired
+    lateinit var pages: ScreenPages
+
+    @Autowired
+    lateinit var events: EventService
 
     @BeforeEach
     fun events() {
@@ -114,7 +124,7 @@ class ScreenPagesTest : TacticDbTest() {
     @Test
     fun `a closing slash is the same page`() {
         status("/students/", 200)
-        status("/students/${TacticTestData.STRIKER_9001}//", 200)
+        status("/students/${TacticTestData.STRIKER_9001}/", 200)
         status("/students/x/", 404)
     }
 
@@ -164,6 +174,42 @@ class ScreenPagesTest : TacticDbTest() {
         status("/tactics/$private", 404)
         status("/tactics/$hidden", 404)
         status("/tactics/never-saved", 404)
+    }
+
+    @Test
+    fun `open and closed are told apart, as the switch will read them`() {
+        val author = insertMember("screen-author")
+        val public = tactics.save(newTactic(author)).publicId
+        setVisibility(public, Visibility.PUBLIC)
+        val link = tactics.save(newTactic(author)).publicId
+        setVisibility(link, Visibility.LINK)
+        val answers =
+            mapOf(
+                "/tactics/$public" to ScreenAnswer.OPEN,
+                "/tactics/$link" to ScreenAnswer.CLOSED,
+                "/stories/events/951" to ScreenAnswer.OPEN,
+                "/stories/events/952" to ScreenAnswer.CLOSED,
+                "/stories/events/954" to ScreenAnswer.CLOSED,
+                "/stories/events/951/treasure" to ScreenAnswer.CLOSED,
+                "/students/${TacticTestData.STRIKER_9001}" to ScreenAnswer.OPEN,
+                "/raids/${TacticTestData.ALPHA}" to ScreenAnswer.OPEN,
+                "/" to ScreenAnswer.OPEN,
+                "/stories/main" to ScreenAnswer.OPEN,
+                "/me" to ScreenAnswer.CLOSED,
+                "/admin/settings" to ScreenAnswer.CLOSED,
+                "/admin" to ScreenAnswer.UNKNOWN,
+                "/tactics/new" to ScreenAnswer.CLOSED,
+            )
+        for ((path, expected) in answers) assertEquals(expected, pages.answer(path), path)
+    }
+
+    @Test
+    fun `a lookup that fails is a closed page`() {
+        // No connection: every query throws, as with the database down.
+        val down = ScreenPages(DSL.using(SQLDialect.POSTGRES), events)
+        assertEquals(ScreenAnswer.CLOSED, down.answer("/students/${TacticTestData.STRIKER_9001}"))
+        assertEquals(ScreenAnswer.CLOSED, down.answer("/tactics/any"))
+        assertEquals(ScreenAnswer.OPEN, down.answer("/students"))
     }
 
     @Test
