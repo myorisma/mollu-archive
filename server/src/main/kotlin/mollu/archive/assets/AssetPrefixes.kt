@@ -177,8 +177,9 @@ object AssetPrefixes {
 
     /**
      * The official pickup pictures of 내 모집 기록 (spec 11.1 "Pickup pictures on 내 모집 기록"), by notice
-     * number and first pickup student: the notice's file as posted, PNG or JPEG. Written only by the
-     * upload a person runs ([PickupPictureUpload]); the server role may only read and list them.
+     * number and first pickup student: a JPEG as the notice posted it, a PNG as WebP (older keys PNG).
+     * Written only by the upload a person runs ([PickupPictureUpload]); the server role may only read
+     * and list them.
      */
     const val RECRUITMENT_PICKUP = "recruitment/pickup/"
 
@@ -272,7 +273,7 @@ object AssetPrefixes {
             MAIN_VOLUME to setOf("image/webp"),
             STORY_MAIN_CHAPTER to setOf("image/webp"),
             ENEMY_ICON to setOf("image/png"),
-            RECRUITMENT_PICKUP to setOf("image/png", "image/jpeg"),
+            RECRUITMENT_PICKUP to setOf("image/png", "image/jpeg", "image/webp"),
             UI_SCHOOL to setOf("image/png"),
             STUDENT_WEAPON to setOf("image/png"),
             STUDENT_SKILL_ICON to setOf("image/png"),

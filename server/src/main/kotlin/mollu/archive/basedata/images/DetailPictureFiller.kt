@@ -85,7 +85,8 @@ class DetailPictureFiller(
                         val row = rows[code]
                         FillPlace(
                             "${kind.value} $code",
-                            byCode[code].orEmpty(),
+                            // The pinned ending only: an older .png beside its .webp is not a second object.
+                            byCode[code].orEmpty().filter { known[code]?.isFile(it) ?: true },
                             known[code]?.sha256,
                             row?.storageKey,
                             row?.sourceUrl,
@@ -93,8 +94,8 @@ class DetailPictureFiller(
                             row?.takenDown == true,
                             { key -> record(kind, code, key) },
                             { reason, message -> DetailPictureFailure(kind, code, reason, message) },
-                            // A pickup picture may be a JPEG; a code the code does not know fails before its bytes are read.
-                            known[code]?.format ?: ImageFormat.PNG,
+                            // A pickup picture is a JPEG or a WebP; a code the code does not know fails before its bytes are read.
+                            known[code]?.stored ?: ImageFormat.PNG,
                         )
                     }
                 },
