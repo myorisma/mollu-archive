@@ -67,6 +67,7 @@ const SECTIONS: [string, [name: string, href: string, use: string][]][] = [
 export function ReferencesPage() {
   return (
     <article className="legal">
+      <title>{`${REFERENCES_TITLE} · 몰루 아카이브`}</title>
       <h1>{REFERENCES_TITLE}</h1>
       {SECTIONS.map(([heading, rows]) => (
         <section key={heading}>

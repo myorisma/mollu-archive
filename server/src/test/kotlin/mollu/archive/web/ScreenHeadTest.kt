@@ -145,10 +145,31 @@ class ScreenHeadTest : TacticDbTest() {
             .set(TACTICS.TITLE, "링크 공략")
             .where(TACTICS.PUBLIC_ID.eq(link))
             .execute()
+        val private = tactics.save(newTactic(author)).publicId
+        val hidden = tactics.save(newTactic(author)).publicId
+        setVisibility(hidden, Visibility.PUBLIC)
+        dsl
+            .update(TACTICS)
+            .set(TACTICS.TITLE, "숨긴 공략")
+            .where(TACTICS.PUBLIC_ID.eq(hidden))
+            .execute()
+        hide(hidden)
 
         val unchanged = Head("test index", general, null, og)
-        for (path in listOf("/tactics/$link", "/me", "/tactics/new", "/nothing", "/students/9999")) {
+        val paths = listOf("/me", "/tactics/new", "/nothing", "/students/9999")
+        for (path in paths + listOf("/tactics/$link", "/tactics/$private", "/tactics/$hidden")) {
             assertEquals(unchanged, head(path), path)
         }
+    }
+
+    @Test
+    fun `a filled page is never answered 304 by the file's date`() {
+        // The head follows the data, not the file: a tactic renamed since must not keep its old title.
+        mockMvc
+            .get("/future") { header("If-Modified-Since", "Fri, 01 Jan 2100 00:00:00 GMT") }
+            .andExpect {
+                status { isOk() }
+                header { doesNotExist("Last-Modified") }
+            }
     }
 }
