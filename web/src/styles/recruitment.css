@@ -2114,7 +2114,7 @@
   white-space: nowrap;
 }
 
-/* 추가 then 건너뛰기 on one row; the box and its note on their own rows below (design, 2026-12-26). */
+/* 건너뛰기 then 추가 on one row (yes on the right, user 2027-01-01); the box and note below. */
 .rr-ask-actions {
   display: flex;
   flex-wrap: wrap;

@@ -90,6 +90,15 @@ import {
   warningText,
 } from '../recruitment';
 import { type GemBanner, periodSplits } from '../recruitmentGems';
+import {
+  markNew,
+  type NewAction,
+  type NewMarks,
+  type NewView,
+  newOf as newIn,
+  seedNew,
+  sentNew,
+} from '../recruitmentNew';
 import { copulaOf } from '../tactic/particles';
 import { useArrivalFocus } from '../useArrivalFocus';
 import { type AddedStudent, httpText, type SavedState } from './RecruitmentPage';
@@ -218,9 +227,8 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
   // The banner a pick into another period emptied the edits for: said once, under the chosen
   // banner, never in 천장 교환 (design, PR 640 r2); the next pick or a save takes it away.
   const [emptiedOn, setEmptiedOn] = useState<number | null>(null);
-  // One New per student for both lists (94.1, review r3): set here, else as saved (its pulled
-  // copies, or its exchange while the list holds it). Nothing moves between the lists.
-  const [newSet, setNewSet] = useState<ReadonlyMap<number, boolean>>(new Map());
+  // New by student and period for both lists, seeded once from what is stored (94.1, review r4).
+  const [marks, setMarks] = useState<NewMarks>(NO_MARKS);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: 다시 불러오기 (attempt) asks again
   useEffect(() => {
@@ -244,7 +252,9 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
         if (opened) {
           setPage(opened);
           if (opened.record) setSaved(opened);
-          setForm(formOf(opened.record, opened.prefill));
+          const opening = formOf(opened.record, opened.prefill);
+          setForm(opening);
+          setMarks(seedNew(opening.students, parts.exchanges));
           setTotal(opened.record ? String(opened.record.pulls) : '');
         }
       })
@@ -365,21 +375,16 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
 
   const exchange =
     page && context && bannerStack(page.banner) === 'before'
-      ? exchangeState(page, saved, context, form, swaps, newSet, otherPickupIds, otherBanners)
+      ? exchangeState(page, saved, context, form, swaps, marks, otherPickupIds, otherBanners)
       : null;
-  const newOf =
-    exchange?.newOf ??
-    ((studentId: number) =>
-      newSet.get(studentId) ??
-      form.students.some((each) => each.studentId === studentId && each.isNew));
-  /** Sets the student's New; null forgets it, so it goes by its copies again. */
-  const setNewOf = (studentId: number, isNew: boolean | null) =>
-    setNewSet((before) => {
-      const next = new Map(before);
-      if (isNew === null) next.delete(studentId);
-      else next.set(studentId, isNew);
-      return next;
-    });
+  const view: NewView = exchange?.view ?? {
+    periodId: page?.banner.periodId ?? 0,
+    held: form.students.map((each) => each.studentId),
+    named: !form.studentsUnnamed,
+    exchanged: [],
+  };
+  const studentNew = (studentId: number) => newIn(marks, view, studentId);
+  const mark = (action: NewAction) => setMarks((before) => markNew(before, view, action));
   // The list's 「천장 교환」 lands here (78.1): once the part is drawn its heading takes the focus.
   const landed = useRef(false);
   const exchangeShown = exchange?.shown ?? false;
@@ -443,9 +448,6 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
       if (emptied) {
         setSwaps(null);
         setSwapSaid('');
-        // New set on the old period's exchanges goes with them; a pulled copy's stays.
-        const pulled = new Set(formRef.current.students.map((each) => each.studentId));
-        setNewSet((before) => new Map([...before].filter(([studentId]) => pulled.has(studentId))));
       }
       setEmptiedOn(emptied ? opened.banner.id : null);
       // The old fields show the rest as 청휘석, never below 0 (more 다른 티켓 than pulls).
@@ -531,7 +533,10 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
           ...requestOf(
             {
               ...form,
-              students: form.students.map((each) => ({ ...each, isNew: newOf(each.studentId) })),
+              students: form.students.map((each) => ({
+                ...each,
+                isNew: sentNew(marks, view).pulled(each.studentId),
+              })),
             },
             stack,
             manual,
@@ -683,11 +688,8 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
                 context={context}
                 setContext={setContext}
                 errorOf={errorOf}
-                newOf={newOf}
-                setNewOf={setNewOf}
-                exchanged={(studentId) =>
-                  exchange?.copies.some((copy) => copy.studentId === studentId) ?? false
-                }
+                newOf={studentNew}
+                mark={mark}
                 exchangePart={
                   exchange?.shown ? (
                     <ExchangePart
@@ -696,21 +698,8 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
                       onChange={(copies, said) => {
                         setSwaps({ periodId: page.banner.periodId, copies });
                         setSwapSaid(said);
-                        // A New set or a student added on a front tile is the student's New.
-                        const set = copies.filter(
-                          (copy, index) =>
-                            copies.findIndex((each) => each.studentId === copy.studentId) ===
-                              index &&
-                            exchange.takesNew(copy.studentId) &&
-                            copy.isNew !== exchange.newOf(copy.studentId),
-                        );
-                        if (set.length > 0) {
-                          setNewSet((before) => {
-                            const next = new Map(before);
-                            for (const copy of set) next.set(copy.studentId, copy.isNew);
-                            return next;
-                          });
-                        }
+                        const action = exchangeAction(exchange.copies, copies);
+                        if (action) mark(action);
                       }}
                       newDefault={exchange.newDefault}
                       cap={exchange.cap}
@@ -1116,6 +1105,24 @@ function PullsPart({
   );
 }
 
+const NO_MARKS: NewMarks = { pulled: new Map(), exchanges: new Map() };
+
+/** The edit 천장 교환 made, from its copies before and after: one add, removal or New press. */
+function exchangeAction(before: readonly ExchangeCopy[], after: readonly ExchangeCopy[]) {
+  if (after.length > before.length) {
+    const added = after[after.length - 1];
+    return { kind: 'addExchange', studentId: added.studentId, fallback: added.isNew } as const;
+  }
+  if (after.length < before.length) {
+    const at = before.findIndex((each, index) => after[index]?.studentId !== each.studentId);
+    return { kind: 'removeExchange', studentId: before[at].studentId } as const;
+  }
+  const pressed = after.find((each, index) => each.isNew !== before[index].isNew);
+  return pressed
+    ? ({ kind: 'toggle', studentId: pressed.studentId, isNew: pressed.isNew } as const)
+    : null;
+}
+
 /** The 「천장 교환」 warning: the focus target of a 저장 it blocks. */
 const EXCHANGE_WARNING = 'rr-exchange-warning';
 
@@ -1130,7 +1137,7 @@ function exchangeState(
   context: Context,
   form: RecordForm,
   swaps: { periodId: number; copies: ExchangeCopy[] } | null,
-  newSet: ReadonlyMap<number, boolean>,
+  marks: NewMarks,
   otherPickupIds: number[],
   otherBanners: RecruitmentBanner[],
 ) {
@@ -1142,13 +1149,17 @@ function exchangeState(
   const listed: readonly { studentId: number }[] = changed
     ? swaps.copies
     : tiles.map((tile) => ({ studentId: tile.id }));
-  // The student's one New (review r3): set here, else on a pulled copy, else its saved exchange.
-  const newOf = (studentId: number) =>
-    newSet.get(studentId) ??
-    (form.students.some((each) => each.studentId === studentId && each.isNew) ||
-      (listed.some((each) => each.studentId === studentId) &&
-        tiles.some((tile) => tile.id === studentId && tile.isNew)));
-  const copies = listed.map(({ studentId }) => ({ studentId, isNew: newOf(studentId) }));
+  const view: NewView = {
+    periodId,
+    held: form.students.map((each) => each.studentId),
+    named: !form.studentsUnnamed,
+    exchanged: listed.map((each) => each.studentId),
+  };
+  const sent = sentNew(marks, view).exchanges;
+  const copies = listed.map(({ studentId }) => ({
+    studentId,
+    isNew: newIn(marks, view, studentId),
+  }));
   // This record's pulls as the period's points count them: the list's copy, which the points came
   // from too, so a save that stays here (매번 묻기) counts right until the list comes again.
   const own = period?.records.find((record) => record.banner.id === saved?.banner.id)?.pulls ?? 0;
@@ -1174,10 +1185,7 @@ function exchangeState(
     copies.findIndex((each) => each.studentId === copies[index].studentId) === index;
   // New on one copy only (94.1): the front copy in 나온 학생, else the first exchange.
   const newAt = (index: number) => frontAt(index) && !picked.has(copies[index].studentId);
-  const request = copies.map((each, index) => ({
-    studentId: each.studentId,
-    isNew: newAt(index) && each.isNew,
-  }));
+  const request = copies.map((each, index) => ({ studentId: each.studentId, isNew: sent[index] }));
   // New in the period's other records: an exchange added here does not start New (plan 12.1).
   const newElsewhere = new Set(
     others.flatMap((record) =>
@@ -1215,9 +1223,7 @@ function exchangeState(
     request,
     firstAt: (index: number) => frontAt(index) && !pulled.has(copies[index].studentId),
     newAt,
-    newOf,
-    /** Whether the exchange holds the student's New: not while a pulled copy does. */
-    takesNew: (studentId: number) => !picked.has(studentId),
+    view,
     newDefault: (studentId: number) =>
       !context.owned.has(studentId) &&
       !picked.has(studentId) &&
@@ -1247,8 +1253,7 @@ function RecordFields({
   setContext,
   errorOf,
   newOf,
-  setNewOf,
-  exchanged,
+  mark,
   exchangePart,
 }: {
   page: RecruitmentRecordPage;
@@ -1267,9 +1272,7 @@ function RecordFields({
   errorOf: (field: FieldName) => string | null;
   /** The student's one New, for both lists (94.1). */
   newOf: (studentId: number) => boolean;
-  setNewOf: (studentId: number, isNew: boolean | null) => void;
-  /** Whether the period's exchanges, as the form holds them, have the student. */
-  exchanged: (studentId: number) => boolean;
+  mark: (action: NewAction) => void;
   /** 「천장 교환」 of an old-rule banner, under 모집 학생 목록 (94.1); null when it does not show. */
   exchangePart: ReactNode;
 }) {
@@ -1329,8 +1332,7 @@ function RecordFields({
         newLine={!form.studentsUnnamed || exchangePart !== null}
         errorOf={errorOf}
         newOf={newOf}
-        setNewOf={setNewOf}
-        exchanged={exchanged}
+        mark={mark}
       />
       {exchangePart}
       {/* No stack part for a banner before 2026-11-10 (72.1). */}
@@ -1397,8 +1399,7 @@ function StarPart({
   newLine,
   errorOf,
   newOf,
-  setNewOf,
-  exchanged,
+  mark,
 }: {
   page: RecruitmentRecordPage;
   saved: RecruitmentRecord | null;
@@ -1411,8 +1412,7 @@ function StarPart({
   newLine: boolean;
   errorOf: (field: FieldName) => string | null;
   newOf: (studentId: number) => boolean;
-  setNewOf: (studentId: number, isNew: boolean | null) => void;
-  exchanged: (studentId: number) => boolean;
+  mark: (action: NewAction) => void;
 }) {
   const id = useId();
   const pickupIds = page.banner.pickups.map((pickup) => context.keptId(pickup.id));
@@ -1501,6 +1501,8 @@ function StarPart({
         </div>
       ) : (
         <StarPicks
+          // A new period reads its saved New again, so a New it does not hold is asked about.
+          key={page.banner.periodId}
           students={context.star3}
           picks={form.students.map((each) => ({ ...each, isNew: newOf(each.studentId) }))}
           owned={context.owned}
@@ -1508,33 +1510,27 @@ function StarPart({
           limit={pulls}
           onAdd={(studentId) => {
             // New by default when the student is not in 내 학생 (old-rule plan 7.3); an exchange of
-            // the period keeps the student's New (94.1). A student already picked keeps its own.
-            const inExchange = exchanged(studentId);
-            const isNew = inExchange ? newOf(studentId) : !context.owned.has(studentId);
-            if (!inExchange && !form.students.some((each) => each.studentId === studentId)) {
-              setNewOf(studentId, null);
-            }
+            // the period keeps the student's New (94.1).
+            const fallback = !context.owned.has(studentId);
+            mark({ kind: 'addPulled', studentId, fallback });
             setForm((before) => ({
               ...before,
               students: addCopy(
                 before.students,
                 studentId,
                 kindOf(studentId, pickupIds, otherPickupIds),
-                isNew,
+                fallback,
               ),
             }));
           }}
           onRemove={(index) => {
-            // The last pulled copy gone: the exchange keeps the student's New as it is (94.1).
-            const { studentId } = form.students[index];
-            const last = form.students.filter((each) => each.studentId === studentId).length === 1;
-            if (last && exchanged(studentId)) setNewOf(studentId, newOf(studentId));
+            mark({ kind: 'removePulled', studentId: form.students[index].studentId });
             setForm((before) => ({
               ...before,
               students: before.students.filter((_, at) => at !== index),
             }));
           }}
-          onNew={setNewOf}
+          onNew={(studentId, isNew) => mark({ kind: 'toggle', studentId, isNew })}
           onMove={(from, to) =>
             setForm((before) => ({ ...before, students: moveCopy(before.students, from, to) }))
           }
@@ -2297,7 +2293,16 @@ export function AddConfirm({
           );
         })}
       </ul>
+      {/* The yes on the right, 건너뛰기 on the left (user, 2027-01-01). */}
       <div className="rr-ask-actions">
+        <button
+          type="button"
+          className={skip.className}
+          style={skip.style}
+          onClick={() => onAnswered(false)}
+        >
+          건너뛰기
+        </button>
         <button
           type="button"
           className={add.className}
@@ -2306,14 +2311,6 @@ export function AddConfirm({
           onClick={onAdd}
         >
           추가
-        </button>
-        <button
-          type="button"
-          className={skip.className}
-          style={skip.style}
-          onClick={() => onAnswered(false)}
-        >
-          건너뛰기
         </button>
       </div>
       <div className="rr-ask-auto">

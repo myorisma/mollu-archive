@@ -549,7 +549,7 @@ class RecruitmentService(
         val periodBannerIds =
             banners.values
                 .filter { it.facts.periodId == banner.facts.periodId }
-                .map { it.facts.bannerId }
+                .map { it.facts.id }
         val offeredBefore = if (body.exchanges == null) emptySet() else recordOffers(memberId, periodBannerIds, formOf)
         val offered =
             writeStudents(

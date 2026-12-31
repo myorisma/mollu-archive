@@ -25,7 +25,6 @@ import {
   resultTags,
   resultTiles,
   savedText,
-  setNew,
   stackDistance,
   star3Of,
   storedCount,
@@ -574,7 +573,7 @@ describe('the ★3 picks (direction.md 72.2, 72.3; old-rule plan 6, 6.1, 7.3)', 
     const one = addCopy([], 5, 'other', true);
     expect(one).toEqual([pick(5, true)]);
     // The member had turned New off: a second copy keeps it off.
-    const two = addCopy(setNew(one, 5, false), 5, 'other', true);
+    const two = addCopy([pick(5, false)], 5, 'other', true);
     expect(groupCopies(two)).toEqual([{ studentId: 5, count: 2, isNew: false, kind: 'other' }]);
     expect(removeCopy(two, 5)).toEqual([pick(5, false)]);
     expect(removeCopy(removeCopy(two, 5), 5)).toEqual([]);
