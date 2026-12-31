@@ -11,8 +11,8 @@ import kotlin.system.exitProcess
  * the command's argument (`mollu event-pictures banner|enter|main|logo|key_art`) and the `kind`
  * column of `event_pictures`, [prefix] the kind's part of the asset store, [fillCommand] the server
  * half, [stored] what the store holds: the file as it is, but for [MAIN] and [KEY_ART], which the
- * upload scales and encodes as WebP ([EventMainPicture]), and [BANNER], which it encodes as WebP at
- * its own size ([EventMainPicture.banner]; banner WebP plan).
+ * upload scales and encodes as WebP ([EventMainPicture]), and [BANNER] and [ENTER], which it encodes
+ * as WebP at its own size ([EventMainPicture.banner]; banner WebP plan).
  */
 enum class EventPictureKind(
     val value: String,
@@ -144,11 +144,11 @@ data class EventPicture(
  * half (`fill-event-banners`, `fill-event-enter`, `fill-event-main`, `fill-event-logo`,
  * `fill-event-key-art`) then records the keys. No Spring context and no database. A main picture or
  * key art is checked as a PNG of at most 16 MB, then scaled and encoded ([EventMainPicture]); a banner
- * is checked as a PNG of at most 1 MB and encoded at its own size ([EventMainPicture.banner]). The WebP
- * must be at most 1 MB and have the SHA-256 in the code.
+ * or round picture is checked as a PNG of at most 1 MB and encoded at its own size
+ * ([EventMainPicture.banner]). The WebP must be at most 1 MB and have the SHA-256 in the code.
  *
- * As [BossArtUpload]: each picture is [EventPicture.fileName] at the top of the folder, be a PNG of at
- * most 1 MB (main picture and key art: 16 MB) and hold no chunk but the picture and its color
+ * As [BossArtUpload]: each picture is [EventPicture.fileName] at the top of the folder and must be a
+ * PNG of at most 1 MB (main picture and key art: 16 MB) and hold no chunk but the picture and its color
  * information ([PngChunks]); what is stored must have the SHA-256 in the code. A bad or missing file stops before anything is written. Its key carries
  * its content hash and no object metadata is sent, so uploading again writes nothing new. Nothing
  * is ever removed here.

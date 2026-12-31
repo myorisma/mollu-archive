@@ -1,9 +1,10 @@
 package mollu.archive.assets
 
 /**
- * The SHA-256 of each enemy picture (spec 11.1 "Exception: enemy pictures"), by the file's name, which
- * is SchaleDB's icon code. Only the pictures on the list the user approved: 8 enemies of events 864 to
- * 866, not out in Korea yet, have no pin.
+ * The SHA-256 of what is stored for each enemy picture (the WebP the upload makes from the file; spec
+ * 11.1 "Exception: enemy pictures"), by the file's name, which is SchaleDB's icon code. Only the
+ * pictures on the list the user approved: 8 enemies of events 864 to 866, not out in Korea yet, have
+ * no pin.
  */
 object EnemyPictureHashes {
     val ICON: Map<String, String> =

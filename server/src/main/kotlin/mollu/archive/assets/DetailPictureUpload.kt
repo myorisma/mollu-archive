@@ -113,7 +113,7 @@ enum class DetailPictureKind(
     /**
      * What a PNG of this kind is stored as (banner WebP plan, 6; design per kind, 2027-01-01): the
      * larger pictures at the banners' setting, the small flat icons at the icons'. Null: the PNG as it
-     * is (the emblems, skill and grade icons are a few KB; the furniture stays PNG by design).
+     * is (the emblems, skill and grade icons are a few KB; the furniture stays PNG for now).
      */
     val webp: ((ByteArray) -> ByteArray)?
         get() =
@@ -136,8 +136,8 @@ enum class DetailPictureKind(
 
 /**
  * One detail picture: the kind, the code as SchaleDB spells it (the row's `code`) and the SHA-256 its
- * file must have. The file is `<code>.png` at the top of the upload folder, the key
- * `<prefix><code in lower case>-<first 12 hex digits of SHA-256>.png`: keys are lower case only, so
+ * stored bytes must have. The file is `<code>.png` at the top of the upload folder, the key
+ * `<prefix><code in lower case>-<first 12 hex digits of SHA-256>.<stored ending>`: keys are lower case only, so
  * two codes of one kind that differ only in case cannot both be pinned. A pickup picture may be a
  * JPEG, `.jpg` in both ([format]). A kind with a WebP setting ([DetailPictureKind.webp]) stores its
  * PNG as WebP, `.webp` in the key ([stored]).
@@ -221,7 +221,7 @@ object DetailPictureUpload {
             out("${kind.label} upload failed: upload the enemy pictures with mollu enemy-pictures <folder> [store]")
             return PictureUpload.EXIT_FAILED
         }
-        // The pickup pictures are the notices' files as posted, PNG or JPEG, with their own check.
+        // The pickup pictures are the notices' files (PNG stored as WebP, or JPEG), with their own check.
         if (kind == DetailPictureKind.PICKUP) {
             out("${kind.label} upload failed: upload the pickup pictures with mollu pickup-pictures <folder> [store]")
             return PictureUpload.EXIT_FAILED

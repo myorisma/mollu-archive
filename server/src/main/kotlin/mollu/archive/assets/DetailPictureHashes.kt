@@ -2,18 +2,15 @@ package mollu.archive.assets
 
 /**
  * The student detail's pictures the code knows (Step 12 plan A8, `detail_pictures`): the full SHA-256
- * of each file, by kind and code ([DetailPictureKind] says the shape of each kind's code). The upload
- * and the fill refuse any other bytes, so adding or changing a picture is a code change. A code without
- * an entry draws the screen's fallback (plan A6a). The pictures themselves are never in the repository.
+ * of what is stored (the file, or the WebP the upload makes from it, [DetailPictureKind.webp]), by kind
+ * and code ([DetailPictureKind] says the shape of each kind's code). The upload and the fill refuse any
+ * other bytes, so adding or changing a picture is a code change. A code without an entry draws the
+ * screen's fallback (plan A6a). The pictures themselves are never in the repository.
  *
  * A code missing here is refused by `mollu detail-pictures <kind>`. A line is
- * `"<code>" to "<SHA-256 of <code>.png, lower case>",`, one per file of the upload folder, sorted by
- * code; the person who holds the files makes them in that folder (PowerShell):
- *
- * ```
- * Get-ChildItem *.png | Sort-Object Name | ForEach-Object {
- *   '            "{0}" to "{1}",' -f $_.BaseName, (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower() }
- * ```
+ * `"<code>" to "<SHA-256 of what is stored, lower case>",`, one per file of the upload folder, sorted
+ * by code. For a kind stored as it is, that is the hash of `<code>.png`; for a WebP kind, the hash of
+ * the WebP the upload makes (the same file gives the same bytes), not of the PNG.
  */
 object DetailPictureHashes {
     /** School emblems by `School` code. */
