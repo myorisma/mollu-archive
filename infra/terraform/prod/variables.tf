@@ -50,6 +50,32 @@ variable "asset_alarm_gb_per_day" {
   default     = 30
 }
 
+# The asset CDN cut-off (cdn-cutoff.tf). Our busiest hour so far was 17,000 requests and 1.2 GB, and
+# the mail alarms above come well before these. Raise them if real visits grow towards them.
+variable "asset_cutoff_gb_per_hour" {
+  description = "Asset CDN bytes in one hour, in GB (10^9 bytes), at which the CDN is switched off. About 40 times our busiest hour."
+  type        = number
+  default     = 50
+}
+
+variable "asset_cutoff_requests_per_hour" {
+  description = "Asset CDN requests in one hour at which the CDN is switched off. About 30 times our busiest hour."
+  type        = number
+  default     = 500000
+}
+
+variable "asset_cutoff_gb_per_day" {
+  description = "Asset CDN bytes in one day, in GB (10^9 bytes), at which the CDN is switched off. Catches a pace that stays just under the hourly number."
+  type        = number
+  default     = 100
+}
+
+variable "asset_cutoff_requests_per_day" {
+  description = "Asset CDN requests in one day at which the CDN is switched off. High on purpose: real visitors reach the bytes first."
+  type        = number
+  default     = 10000000
+}
+
 variable "assets_origin" {
   description = <<-EOT
     Who serves assets.<domain>:

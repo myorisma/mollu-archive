@@ -1,5 +1,6 @@
-# Logs, alarms and the budget (spec 9.3). Everything here stays inside the CloudWatch free tier:
-# 10 alarms, 10 custom metrics, 5 GB of logs a month.
+# Logs, alarms and the budget (spec 9.3). The CloudWatch free tier is 10 alarms, 10 custom metrics
+# and 5 GB of logs a month. The alarms here and the four cut-off alarms (cdn-cutoff.tf) are 14
+# (15 with server_egress), so four (five) are paid, 0.10 USD each a month.
 
 resource "aws_sns_topic" "alerts" {
   name = "${local.name}-alerts"
@@ -240,9 +241,8 @@ resource "aws_budgets_budget" "monthly" {
 
 # Hotlinking and cost abuse of the asset CDN (assets.tf). CloudFront publishes its metrics only in
 # us-east-1, so the alarms live there. Their topic too: AWS does not document an alarm sending to
-# a topic in another Region. The metrics are the distribution's free default ones. With the seven
-# alarms above (eight with server_egress below, while assets_origin is both) these two stay within
-# the 10 free alarms.
+# a topic in another Region. The metrics are the distribution's free default ones. These two only
+# mail; the four that switch the CDN off are in cdn-cutoff.tf.
 resource "aws_sns_topic" "assets_alerts" {
   provider = aws.us_east_1
   name     = "${local.name}-assets-alerts"
