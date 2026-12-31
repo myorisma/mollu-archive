@@ -249,12 +249,13 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
           keptId: keptIdOf(all.students),
           ...parts,
         });
-        if (opened) {
+        const opening = opened ? formOf(opened.record, opened.prefill) : null;
+        // Every period's stored exchanges, also on a new record that picks its banner later.
+        setMarks(seedNew(opening?.students ?? [], parts.exchanges));
+        if (opened && opening) {
           setPage(opened);
           if (opened.record) setSaved(opened);
-          const opening = formOf(opened.record, opened.prefill);
           setForm(opening);
-          setMarks(seedNew(opening.students, parts.exchanges));
           setTotal(opened.record ? String(opened.record.pulls) : '');
         }
       })

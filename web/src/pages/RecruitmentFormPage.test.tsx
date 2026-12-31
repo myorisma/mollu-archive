@@ -1521,6 +1521,27 @@ describe('the settings lines and the old rule (72.6, 94.1)', () => {
     expect(newCorner(chosen())).toBe('false');
   });
 
+  it('shows a stored exchange New on a new record of the period and sends the list unchanged (review r5 blocking)', async () => {
+    const server = serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(exchangedList(200, [{ id: 101, isNew: true }], [periodRecord(8, 200)])),
+      'GET /api/v1/me/recruitment/banners?*': () =>
+        Response.json({
+          hasMore: false,
+          periods: [{ id: 20, startsAt: OLD.startsAt, endsAt: OLD.endsAt, banners: [OLD] }],
+        }),
+      'GET /api/v1/me/recruitment/records/5': oldPage,
+      'PUT /api/v1/me/recruitment/records/5': savedPage(record()),
+    });
+    await open('/me/recruitment/new');
+    await click(screen.getAllByRole('radio')[0]);
+    expect(newCorner(screen.getByRole('region', { name: '천장 교환' }))).toBe('true');
+    type('청휘석', '10');
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(putOf(server)).toBeDefined();
+    expect(putOf(server)).not.toHaveProperty('exchanges');
+  });
+
   it('saves New 학생을 내 학생에 and 천장 계산 from the form', async () => {
     const server = serve({
       'PUT /api/v1/me/recruitment/settings': (request) =>
