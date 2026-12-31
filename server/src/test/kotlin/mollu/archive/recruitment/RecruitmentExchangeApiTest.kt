@@ -142,7 +142,7 @@ class RecruitmentExchangeApiTest : TacticDbTest() {
 
     /** Design standard 94.1, spec 8 (2026-12-28): the form saves the period's exchanges with its record. */
     @Test
-    fun `a record save carries the period's exchanges, counted with its own pulls, and a later save without them keeps them`() {
+    fun `a record save carries the period's exchanges with its own pulls, and a save without them keeps them`() {
         save(oldFes, pulls(150)).andExpect { status { isOk() } }
         // 150 saved + 250 here: 400 points, two exchanges, in one request.
         save(
