@@ -460,7 +460,8 @@ describe('학생은 적지 않기 (72.2; old-rule plan 6.1)', () => {
     await add('코토네');
     await add('미카');
     const toggle = screen.getByRole('switch', { name: '학생은 적지 않기' });
-    const settings = screen.getByRole('region', { name: '설정' });
+    // 천장 계산 and 반천장 실패 are the last line of 스택 (72.6, 2026-12-28).
+    const settings = screen.getByRole('region', { name: '스택' });
     const pityHelp = () => within(settings).queryByRole('button', { name: '천장 계산 도움말' });
     expect(pityHelp()).toBeTruthy();
     const listHelp = () => screen.queryByRole('button', { name: '모집 학생 목록 도움말' });
@@ -532,8 +533,8 @@ async function bubbleLines(label: string) {
   return lines;
 }
 
-describe('설정 and the old rule (72.6)', () => {
-  it('shows a banner before 2026-11-10 with no stack part and the old-rule row', async () => {
+describe('the settings lines and the old rule (72.6, 94.1)', () => {
+  it('shows a banner before 2026-11-10 with no stack part, no 설정 part, and says why in the ?', async () => {
     serve({
       'GET /api/v1/me/recruitment/records/5': () =>
         Response.json(page({ banner: OLD, prefill: { value: null } })),
@@ -541,14 +542,14 @@ describe('설정 and the old rule (72.6)', () => {
     await open('/me/recruitment/5');
     expect(screen.queryByText('11월 10일 이전 배너라 스택을 적지 않아요.')).toBeNull();
     expect(screen.queryByRole('heading', { name: '스택' })).toBeNull();
-    const settings = screen.getByRole('region', { name: '설정' });
-    expect(within(settings).getByText('11월 10일 이전 규칙')).toBeTruthy();
-    expect(within(settings).queryByText(/천장 교환:/)).toBeNull();
-    expect(within(settings).queryByRole('group', { name: '천장 계산' })).toBeNull();
-    const help = within(settings).getByRole('button', { name: '11월 10일 이전 규칙 도움말' });
-    expect(help.className).toBe('help-button is-inline');
-    expect(await bubbleLines('11월 10일 이전 규칙')).toEqual([
-      '2026년 11월 10일 전 배너는 스택 대신 모집 1회에 1점씩 쌓이는 모집 포인트 200점으로 픽업 학생을 바꿨어요.',
+    expect(screen.queryByRole('region', { name: '설정' })).toBeNull();
+    expect(screen.queryByRole('group', { name: '천장 계산' })).toBeNull();
+    // Under 200 pulls there is no 천장 교환 part.
+    expect(screen.queryByRole('region', { name: '천장 교환' })).toBeNull();
+    expect(await bubbleLines('모집 학생 목록')).toEqual([
+      '11월 10일 전 배너는 스택이 없었어요.',
+      '이 모집에서 나온 ★3 학생을 넣어요.',
+      '스택이 있는 배너면 픽업 학생에 그냥 나옴·반천장·천장이 알아서 붙어요.',
     ]);
   });
 
@@ -572,7 +573,7 @@ describe('설정 and the old rule (72.6)', () => {
     expect(link.closest('.rr-head')?.querySelector('h1')).not.toBeNull();
   });
 
-  it('shows the period’s exchanged students as portraits with 초회 and New, and no control', async () => {
+  it('shows the period’s exchanges in 천장 교환 with 초회, New on the first, the rim and the cap', async () => {
     serve({
       'GET /api/v1/me/recruitment': () =>
         Response.json(
@@ -605,23 +606,32 @@ describe('설정 and the old rule (72.6)', () => {
         Response.json(page({ banner: OLD, prefill: { value: null } })),
     });
     await open('/me/recruitment/5');
-    const settings = screen.getByRole('region', { name: '설정' });
-    const row = within(settings).getByRole('list', { name: '천장 교환 2명' });
-    const items = within(row).getAllByRole('listitem');
+    const part = screen.getByRole('region', { name: '천장 교환' });
+    expect(part.id).toBe('exchange');
+    expect(within(part).getByText('/ 2명', { exact: false }).textContent).toBe('2 / 2명');
+    const items = within(within(part).getByRole('list', { name: '교환한 학생' })).getAllByRole(
+      'listitem',
+    );
     expect(
       items.map((item) => [
         item.querySelector('.first-mark') !== null,
-        item.querySelector('.pickup-new') !== null,
+        item.querySelector('.rr-new-corner')?.getAttribute('aria-pressed') ?? null,
       ]),
     ).toEqual([
-      [true, true],
-      [false, false],
+      [true, 'true'],
+      [false, null],
     ]);
-    // The kind rim of 78.1 here too (2026-12-28).
-    expect(items.every((item) => item.className.includes('is-rim-limited'))).toBe(true);
-    // Shown only (72.6): no add, no ×, no New toggle.
-    expect(within(row).queryAllByRole('button')).toHaveLength(0);
-    expect(within(settings).queryByRole('button', { name: '천장 교환' })).toBeNull();
+    // The kind rim of 78.1 (2026-12-28).
+    expect(
+      items.every((item) => item.querySelector('.rr-tile')?.className.includes('is-rim-limited')),
+    ).toBe(true);
+    // At the cap the search is hidden.
+    expect(within(part).queryByRole('combobox')).toBeNull();
+    expect(await bubbleLines('천장 교환')).toEqual([
+      '모집 200회마다 픽업 학생 1명을 교환할 수 있었어요(11월 10일 이전 규칙).',
+      '이 기간(2026.10.01 ~ 10.15)의 배너가 함께 쓰는 교환이라, 어느 배너에서 적어도 같아요.',
+      '아래에서 이 기간 픽업 학생을 고르면 들어와요. 학생을 누르면 빠져요.',
+    ]);
   });
 
   it('starts a pulled student New-off when an exchange of the period already marks it (12.1)', async () => {
@@ -665,6 +675,75 @@ describe('설정 and the old rule (72.6)', () => {
     ).toBe('false');
     await click(screen.getByRole('button', { name: '저장' }));
     expect(putOf(server)?.students).toEqual([{ studentId: 101, pityTag: null, isNew: false }]);
+    // Not changed here: the exchanges are not sent (94.1).
+    expect(putOf(server)).not.toHaveProperty('exchanges');
+  });
+
+  /** Period 20 with [points] saved on its other banners and no exchange yet. */
+  const pointsList = (points: number) =>
+    list({
+      periods: [
+        {
+          id: 20,
+          startsAt: OLD.startsAt,
+          endsAt: OLD.endsAt,
+          pulls: points,
+          mileageTickets: null,
+          exchanges: {
+            points,
+            students: [],
+            pointsLeft: points,
+            canExchange: points >= 200,
+            warnings: [],
+            checkNeeded: false,
+            pickups: [{ id: 101, name: '학생가(수영복)' }],
+          },
+          records: [],
+        },
+      ],
+    });
+
+  it('shows 천장 교환 once the period passes 200 while typing, and saves a pick with the record', async () => {
+    const server = serve({
+      'GET /api/v1/me/recruitment': () => Response.json(pointsList(150)),
+      'GET /api/v1/me/recruitment/records/5': () =>
+        Response.json(page({ banner: OLD, prefill: { value: null } })),
+      'PUT /api/v1/me/recruitment/records/5': () =>
+        Response.json(page({ banner: { ...OLD, recorded: true }, record: record() })),
+    });
+    await open('/me/recruitment/5');
+    type('청휘석', '40');
+    expect(screen.queryByRole('region', { name: '천장 교환' })).toBeNull();
+    type('청휘석', '60');
+    const part = screen.getByRole('region', { name: '천장 교환' });
+    const box = within(part).getByRole('combobox', { name: '이름으로 찾기' });
+    fireEvent.change(box, { target: { value: '학생가' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    await act(() => settle());
+    expect(within(part).getByText('/ 1명', { exact: false }).textContent).toBe('1 / 1명');
+    expect(within(part).queryByRole('combobox')).toBeNull();
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(putOf(server)?.exchanges).toEqual([{ studentId: 101, isNew: true }]);
+  });
+
+  it('holds 저장 while the picks pass the cap after the pulls go down', async () => {
+    const server = serve({
+      'GET /api/v1/me/recruitment': () => Response.json(pointsList(150)),
+      'GET /api/v1/me/recruitment/records/5': () =>
+        Response.json(page({ banner: OLD, prefill: { value: null } })),
+    });
+    await open('/me/recruitment/5');
+    type('청휘석', '60');
+    const part = screen.getByRole('region', { name: '천장 교환' });
+    const box = within(part).getByRole('combobox', { name: '이름으로 찾기' });
+    fireEvent.change(box, { target: { value: '학생가' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    await act(() => settle());
+    type('청휘석', '10');
+    const warning = within(part).getByText('기록한 모집이 200회가 안 돼서 아직 교환할 수 없어요.');
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(putOf(server)).toBeUndefined();
+    expect(document.activeElement).toBe(warning);
   });
 
   it('saves New 학생을 내 학생에 and 천장 계산 from the form', async () => {
@@ -673,8 +752,11 @@ describe('설정 and the old rule (72.6)', () => {
         Response.json({ pityAuto: true, addNewStudents: 'ask', ...(request.body as object) }),
     });
     await open('/me/recruitment/3');
-    const settings = screen.getByRole('region', { name: '설정' });
-    const add = within(settings).getByRole('group', { name: 'New 학생을 내 학생에' });
+    // New is the last line of 모집 학생 목록, 천장 계산 of 스택 (72.6, 2026-12-28).
+    const add = within(screen.getByRole('region', { name: '모집 학생 목록' })).getByRole('group', {
+      name: 'New 학생을 내 학생에',
+    });
+    const settings = screen.getByRole('region', { name: '스택' });
     await click(within(add).getByRole('button', { name: '바로 추가' }));
     expect(
       server.sent.find((request) => request.url === '/api/v1/me/recruitment/settings')?.body,
@@ -730,7 +812,7 @@ describe('after the save: New students and 내 학생 (72.7; old-rule plan 7.3)'
     });
     expect(within(ask).getByText('코토네')).toBeTruthy();
     expect(within(ask).getByText('건너뛰면 이 기록에서는 다시 묻지 않아요.')).toBeTruthy();
-    expect(within(ask).getByText('설정에서 다시 바꿀 수 있어요')).toBeTruthy();
+    expect(within(ask).getByText('모집 학생 목록 아래에서 다시 바꿀 수 있어요')).toBeTruthy();
     // Tab order: 추가, 건너뛰기, then the box on its own row (design, 2026-12-26).
     const controls = [
       within(ask).getByRole('button', { name: '추가' }),
