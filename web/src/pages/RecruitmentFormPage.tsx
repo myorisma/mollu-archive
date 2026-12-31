@@ -368,6 +368,16 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
     page && context && bannerStack(page.banner) === 'before'
       ? exchangeState(page, saved, context, form, swaps)
       : null;
+  // The list's 「천장 교환」 lands here (78.1): once the part is drawn its heading takes the focus.
+  const landed = useRef(false);
+  const exchangeShown = exchange?.shown ?? false;
+  useEffect(() => {
+    if (landed.current || !exchangeShown || location.hash !== '#exchange') return;
+    landed.current = true;
+    const head = document.querySelector<HTMLElement>('#exchange h2');
+    head?.focus();
+    head?.scrollIntoView({ block: 'start' });
+  }, [exchangeShown, location.hash]);
 
   /** The total, 다른 티켓 or 무료 changed: the rest follows (the server's gemPulls from 2026-11-10). */
   function setPulls(change: { total?: string; ticketPulls?: string; freePulls?: string }) {

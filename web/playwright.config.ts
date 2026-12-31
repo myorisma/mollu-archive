@@ -129,7 +129,7 @@ const STUDENT_DETAIL = /[\\/]student-detail\.spec\.ts$/;
  * 내 모집 기록: the form's fields, radios and the delete dialog in WebKit too (direction.md 63.11),
  * and the 초회 mark's place (103).
  */
-const RECRUITMENT = /[\\/]recruitment(-first-copy|-picks)?\.spec\.ts$/;
+const RECRUITMENT = /[\\/]recruitment(-first-copy|-picks|-exchange-form)?\.spec\.ts$/;
 
 /** Signing up, 내 정보 and logging out. */
 const ACCOUNT = /[\\/]account\.spec\.ts$/;
