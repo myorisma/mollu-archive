@@ -1,0 +1,461 @@
+/* 통계 검색 /stats (direction.md 88.14): the filter box, the count row and its base line, the
+   composition cards with their small boards, and 학생 사용률. */
+
+/* Under 40rem the first row's controls stack, each at its content width, 12px between plates. */
+@media (width < 40rem) {
+  .rank-filter .filter-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+.rank-base {
+  margin: var(--space-4) 0 0;
+}
+
+.rank-loading {
+  margin: var(--space-3) 0 0;
+  color: var(--ink-muted);
+}
+
+.rank-items {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rank-item {
+  container: rank-item / inline-size;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-m);
+}
+
+/* Under 40rem the card's sides are 12px, so a 390 window keeps one party a line with its label at
+   the left (88.14 "Steps"). */
+@media (width < 40rem) {
+  .rank-item {
+    padding-inline: var(--space-3);
+  }
+}
+
+/* The head is one text line; the text action keeps its 44px press area by negative margins. */
+.rank-item-head {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  line-height: 1.4;
+}
+
+.rank-item-place,
+.rank-item-clears,
+.rank-item-title {
+  color: var(--ink-deep);
+  font-size: var(--size-md);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A title, not a name: at 320 it may wrap. */
+.rank-item-place,
+.rank-item-clears {
+  white-space: nowrap;
+}
+
+.rank-item-place {
+  color: var(--ink);
+}
+
+.rank-item-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.rank-item-meta > span {
+  white-space: nowrap;
+}
+
+.rank-item-toggle {
+  grid-column: 4;
+  grid-row: 1;
+  justify-self: end;
+  margin-block: -12px;
+}
+
+/* The fewest card: its title, then the rank line on the same line from 40rem (of the window). */
+.rank-item.is-fewest .rank-item-head {
+  grid-template-columns: auto 1fr;
+}
+
+@media (width < 40rem) {
+  .rank-item.is-fewest .rank-item-meta {
+    grid-column: 1 / -1;
+  }
+}
+
+/* When the head does not fit (320, two-digit places), the share and 「2파티」 go to a line under
+   the clears; the place, the clears and 「펼치기」 stay on the first. */
+@container rank-item (inline-size < 18rem) {
+  .rank-item-head {
+    grid-template-columns: auto 1fr auto;
+  }
+
+  .rank-item-head .rank-item-meta {
+    grid-row: 2;
+    grid-column: 2 / -1;
+  }
+
+  .rank-item-toggle {
+    grid-column: 3;
+  }
+}
+
+/* Parties: rows of up to three, 20px apart, rows 6px apart (88.14 "Steps"). */
+.rank-parties {
+  --per-row: 1;
+
+  display: grid;
+  grid-template-columns: repeat(var(--per-row), max-content);
+  gap: 6px 20px;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rank-party {
+  display: grid;
+  grid-template-columns: 2.25rem auto;
+  grid-template-areas:
+    "label board"
+    ". open";
+  column-gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.rank-party-label {
+  grid-area: label;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.rank-board {
+  grid-area: board;
+}
+
+.rank-party-open {
+  grid-area: open;
+}
+
+@container rank-item (inline-size >= 38rem) {
+  .rank-parties {
+    --per-row: 2;
+  }
+}
+
+@container rank-item (inline-size >= 55.25rem) {
+  .rank-parties {
+    --per-row: 3;
+  }
+}
+
+/* Label above: 38 to 41.875rem (2 a row), 55.25 to 66.5rem (3 a row), and under 17.875rem (the
+   board at the small zoom, about 242px, and its 36px label with the gap no longer fit side by side). */
+@container rank-item (inline-size < 17.875rem) or (
+  (inline-size >= 38rem) and (inline-size < 41.875rem)
+) or ((inline-size >= 55.25rem) and (inline-size < 66.5rem)) {
+  .rank-party {
+    grid-template-columns: auto;
+    grid-template-areas:
+      "label"
+      "board"
+      "open";
+  }
+
+  .rank-party-label {
+    line-height: 20px;
+  }
+}
+
+/* The small board: PartyPreview's fboard without its plate, made small by the zoom. */
+.rank-board.fboard {
+  margin: 0;
+  zoom: 0.45;
+  flex-wrap: nowrap;
+}
+
+.rank-board .fgroup,
+.rank-board .fcard {
+  --fc-w: 5.9rem;
+  --fc-h: 5.5rem;
+}
+
+/* As in .mine-party: under the zoom WebKit scales container query units twice. */
+.rank-board .fcard-card,
+.rank-board .fcard-over {
+  --fc-cw: calc((var(--fc-w) - 2 * var(--fc-rim)) / 100);
+  --fc-ch: calc((var(--fc-h) - 2 * var(--fc-rim)) / 100);
+}
+
+/* The six cards fit the card's width at 320: each small card about 38px, never under 36px. */
+@container rank-item (inline-size < 20.5rem) {
+  .rank-board.fboard {
+    zoom: 0.4;
+  }
+}
+
+/* The fewest card's star, drawn small: its sprite about 20 x 16px at the zoom. */
+.rank-board .fcard-stars {
+  scale: 1.3;
+  transform-origin: bottom left;
+}
+
+.rank-opening {
+  margin-top: var(--space-1);
+}
+
+.rank-opening-head {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* The order as small cards, at the board's small card size. */
+.rank-skill-row .fcard-mini {
+  --fc-w: 2.65rem;
+  --fc-h: 2.475rem;
+}
+
+.rank-assist-note {
+  margin: var(--space-2) 0 0;
+}
+
+/* 학생 사용률: the list, and from 64rem the student beside it. */
+.rank-usage {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+}
+
+@media (width >= 64rem) {
+  .rank-usage {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.rank-usage-rows {
+  container: rank-usage / inline-size;
+  margin: 0;
+  padding: var(--space-2) 0;
+  border-radius: var(--radius-m);
+  list-style: none;
+}
+
+.rank-usage-row {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(2rem, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.rank-usage-row:hover {
+  background: var(--fog);
+}
+
+.rank-usage-row[aria-current="true"] {
+  background: color-mix(in srgb, var(--sky) 16%, transparent);
+}
+
+.rank-usage-row:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.rank-usage-who {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rank-usage-split {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The bar (new): 4px, sky, round ends, its length the share; no track. The total only. */
+.rank-usage-bar {
+  justify-self: start;
+  width: var(--share);
+  height: 4px;
+  border-radius: var(--radius-s);
+  background: var(--sky);
+}
+
+.rank-usage-share {
+  color: var(--ink-deep);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rank-usage-go {
+  color: var(--ink-muted);
+}
+
+.rank-usage-who .student-chip {
+  max-width: 100%;
+}
+
+/* Narrow: the chip with the share and › on the first line, the bar under them across the row. */
+@container rank-usage (inline-size < 30rem) {
+  .rank-usage-row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    row-gap: var(--space-1);
+  }
+
+  .rank-usage-bar {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
+
+.rank-more {
+  margin: var(--space-3) 0 0;
+  text-align: center;
+}
+
+.rank-student {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-m);
+}
+
+.rank-student > .list-empty,
+.rank-seasons {
+  justify-self: stretch;
+}
+
+/* One student's seasons: the raid-dated rows of 88.13, words 12px in. */
+.rank-season-head,
+.rank-season-row {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(5rem, 1fr) 11rem auto;
+  align-items: center;
+  gap: 0 var(--space-3);
+  padding: 0 0 0 12px;
+}
+
+.rank-season-head {
+  margin-bottom: 6px;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.rank-season-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rank-season-row {
+  min-height: 44px;
+  padding-block: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+
+.rank-season-name,
+.rank-season-date {
+  color: var(--ink);
+  font-size: var(--size-sm);
+  white-space: nowrap;
+}
+
+.rank-season-boss {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rank-season-shares {
+  display: grid;
+  justify-items: end;
+}
+
+.rank-season-share {
+  color: var(--ink-deep);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Under 40rem, as 88.13's past cuts: the boss and the date under the season name, no head words,
+   the shares at the end. Also beside the list from 64rem, where the half is narrow. */
+@container rank-student (inline-size < 34rem) {
+  .rank-season-head {
+    display: none;
+  }
+
+  .rank-season-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name shares"
+      "boss shares"
+      "date shares";
+  }
+
+  .rank-season-name {
+    grid-area: name;
+  }
+
+  .rank-season-boss {
+    grid-area: boss;
+  }
+
+  .rank-season-date {
+    grid-area: date;
+    font-size: var(--size-xs);
+  }
+
+  .rank-season-shares {
+    grid-area: shares;
+  }
+}
+
+.rank-student {
+  container: rank-student / inline-size;
+}
+
+@media (forced-colors: active) {
+  .rank-usage-bar {
+    background: CanvasText;
+  }
+}

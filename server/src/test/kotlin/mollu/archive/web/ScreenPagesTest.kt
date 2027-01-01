@@ -87,6 +87,7 @@ class ScreenPagesTest : TacticDbTest() {
                 "/news",
                 "/raids",
                 "/bosses",
+                "/stats",
                 "/stories/events",
                 "/stories/events/treasure",
                 "/coupons",
