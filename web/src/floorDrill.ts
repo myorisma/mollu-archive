@@ -27,7 +27,7 @@ const time = (value: string) => Date.parse(value);
 
 /**
  * [all] is the page's seasons: a run with no known end runs on only until a later one of them has
- * started (a Japan-only round from months ago is not 진행 중).
+ * started on the same server (a Japan-only round from months ago is not 진행 중).
  */
 export function seasonState(
   season: PageSeason,
@@ -41,8 +41,10 @@ export function seasonState(
   if (run.forecast || start > today) return 'soon';
   if (run.endsAt !== null && run.endsAt !== undefined)
     return today < time(run.endsAt) ? 'now' : 'past';
+  const server = season.kr ? 'kr' : 'jp';
   const overtaken = all.some((each) => {
-    const other = time(runOf(each).startsAt);
+    // A season with no run on that server gives NaN, which is neither later nor started.
+    const other = time(each[server]?.startsAt ?? '');
     return other > start && other <= today;
   });
   return overtaken ? 'past' : 'now';

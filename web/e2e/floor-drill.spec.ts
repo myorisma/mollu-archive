@@ -397,6 +397,29 @@ test('종합전술시험 with one season: no hint, no button rows', async ({ pag
   );
 });
 
+test('Back from a boss page comes back to the scroll place of /bosses', async ({ page }) => {
+  await serveRaids(page);
+  await page.route('**/api/v1/multi-floor-raids', (route) =>
+    route.fulfill({ json: { bosses: [FLOOR.boss] } }),
+  );
+  await page.route('**/api/v1/drills', (route) =>
+    route.fulfill({ json: { drills: [DRILL.drill] } }),
+  );
+  await serve(page);
+  await page.setViewportSize({ width: 390, height: 600 });
+  await page.goto('/bosses');
+  // The last card of the page, under the lists that load on their own.
+  const card = main(page).getByRole('region', { name: '종합전술시험' }).getByRole('link');
+  await card.scrollIntoViewIfNeeded();
+  const place = await page.evaluate(() => window.scrollY);
+  expect(place).toBeGreaterThan(0);
+  await card.click();
+  await expect(main(page).getByRole('heading', { level: 1, name: '사격 시험' })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL('/bosses');
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(place);
+});
+
 test('/bosses lists the two contents after the 총력전·대결전 bosses, while no 콘텐츠 is pressed', async ({
   page,
 }) => {

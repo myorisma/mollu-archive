@@ -127,10 +127,11 @@ test('the head band keeps its type words at 4.5:1 over a white picture, at 1280 
   expect(under).toEqual([]);
 });
 
-// The 편성 card name link (68.4, rules 2): a press area of 44px or more, all of it at and under the
-// name (never over the picture), and painted over the picture so its focus ring is whole.
+// The 편성 card name link (68.4, rules 2): a press area of 44px or more both ways, centred on the
+// name, all of it at and under the name (never over the picture), and painted over the picture so
+// its focus ring is whole.
 for (const width of [390, 1440]) {
-  test(`at ${width} a 편성 card name link is a 44px press under the name, its ring over the picture`, async ({
+  test(`at ${width} a 편성 card name link is a 44px press from the name down, its ring over the picture`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
@@ -138,6 +139,9 @@ for (const width of [390, 1440]) {
     const link = page.locator('.fcard-name-link').first();
     await expect(link).toBeVisible();
     const m = await link.evaluate((element) => {
+      // A one-letter name: the text alone is far under 44px wide.
+      (element.querySelector('.fcard-base') as Element).textContent = '가';
+      element.scrollIntoView({ block: 'center' });
       const box = element.getBoundingClientRect();
       const name = (element.querySelector('.fcard-base') as Element).getBoundingClientRect();
       const x = box.left + box.width / 2;
@@ -149,13 +153,27 @@ for (const width of [390, 1440]) {
       )
         bottom += 1;
       const above = document.elementFromPoint(x, name.top - 1)?.closest('a') === element;
+      const reach = (step: number) => {
+        let at = x;
+        while (
+          Math.abs(at - x) < 80 &&
+          document.elementFromPoint(at + step, name.top + 5)?.closest('a') === element
+        )
+          at += step;
+        return at;
+      };
+      const [left, right] = [reach(-0.5), reach(0.5)];
       const style = getComputedStyle(element);
       return {
+        across: right - left,
+        offCentre: Math.abs((left + right) / 2 - (name.left + name.width / 2)),
         press: bottom - name.top,
         above,
         stacked: style.position !== 'static' && style.zIndex !== 'auto',
       };
     });
+    expect(m.across, 'press width').toBeGreaterThanOrEqual(43);
+    expect(m.offCentre, 'centred on the name').toBeLessThanOrEqual(1);
     expect(m.press, 'press height').toBeGreaterThanOrEqual(44);
     expect(m.above, 'no press above the name').toBe(false);
     expect(m.stacked, 'painted over the picture').toBe(true);

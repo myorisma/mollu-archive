@@ -279,7 +279,7 @@ export function FormationCard({
       <p className="fcard-label">
         {nameHref ? (
           // Named from the drawn name on, "호시노(무장) 학생 정보" (68.4), by a label, so the name lines
-          // read as before. The clip is on the inner span: the link's 12px above and below is not cut.
+          // read as before. The clip is on the inner span: the link's press area is not cut.
           <Link className="fcard-name-link" to={nameHref} aria-label={`${student.name} 학생 정보`}>
             <span className={baseClass(base, form !== undefined)} title={base}>
               {base}
