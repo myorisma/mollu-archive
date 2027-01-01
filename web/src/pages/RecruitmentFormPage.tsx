@@ -948,6 +948,9 @@ function Part({
   );
 }
 
+/** From this length the chosen name takes one size smaller under 30rem (63.5, rules.md 6). */
+const LONG_CHOSEN_NAME = 12;
+
 function ChosenBanner({
   banner,
   faceUrl,
@@ -965,7 +968,10 @@ function ChosenBanner({
         <ChipFace url={faceUrl} size={56} />
       </span>
       <span className="rr-pick-text">
-        <span className="rr-pick-name" title={name}>
+        <span
+          className={[...name].length >= LONG_CHOSEN_NAME ? 'rr-pick-name is-long' : 'rr-pick-name'}
+          title={name}
+        >
           {name}
         </span>
         <EventLine banner={banner} />
