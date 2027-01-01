@@ -478,6 +478,8 @@ for (const theme of THEMES) {
               updateNews: { kr: [], jp: [] },
               mainStory: { kr, jp: LONG_STORIES.original },
               campaigns: [],
+              openOffers: [],
+              openOffersTotal: 0,
             },
           }),
         );

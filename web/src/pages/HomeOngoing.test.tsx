@@ -16,6 +16,8 @@ function stubFetch(
     mainStory: { kr: null, jp: null },
     officialMarks: { xBlackUrl: null, xWhiteUrl: null, youtubeUrl: null },
     campaigns,
+    openOffers: [],
+    openOffersTotal: 0,
   };
   const answers: Record<string, () => Response> = {
     '/api/v1/me': notLoggedIn,

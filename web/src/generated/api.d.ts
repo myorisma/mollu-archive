@@ -676,6 +676,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/login-gifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["openGifts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -1700,6 +1716,7 @@ export interface components {
         };
         CouponDraft: {
             coupons: components["schemas"]["CouponInput"][];
+            gift?: components["schemas"]["GiftInput"] | null;
             /**
              * Format: date
              * @example 2026-01-01
@@ -1736,6 +1753,7 @@ export interface components {
         };
         CouponNotice: {
             coupons: components["schemas"]["CouponView"][];
+            gift?: components["schemas"]["GiftView"] | null;
             /** Format: date */
             noticeDate: string;
             /** Format: date-time */
@@ -2242,6 +2260,30 @@ export interface components {
             like?: string | null;
             love?: string | null;
         };
+        GiftInput: {
+            /** Format: date-time */
+            endsAt?: string | null;
+            pictureKey?: string | null;
+            pictureSourceUrl?: string | null;
+            rewards: components["schemas"]["CouponReward"][];
+            /**
+             * Format: date-time
+             * @example 2026-01-01T10:00+09:00
+             */
+            startsAt: string;
+            title: string;
+        };
+        GiftView: {
+            /** Format: date-time */
+            endsAt: string;
+            pictureKey?: string | null;
+            pictureSourceUrl?: string | null;
+            pictureUrl?: string | null;
+            rewards: components["schemas"]["CouponReward"][];
+            /** Format: date-time */
+            startsAt: string;
+            title: string;
+        };
         GimmickBlock: {
             /** Format: int64 */
             gimmickId: number;
@@ -2341,6 +2383,15 @@ export interface components {
             volume: string;
             volumeOriginal?: string | null;
         };
+        HomeOffer: {
+            code?: string | null;
+            /** Format: date-time */
+            endsAt: string;
+            /** @enum {string} */
+            kind: "coupon" | "gift";
+            rewards: components["schemas"]["CouponReward"][];
+            title?: string | null;
+        };
         HomeOfficialMarks: {
             xBlackUrl?: string | null;
             xWhiteUrl?: string | null;
@@ -2351,6 +2402,9 @@ export interface components {
             campaigns: components["schemas"]["HomeCampaign"][];
             mainStory: components["schemas"]["HomeMainStory"];
             officialMarks: components["schemas"]["HomeOfficialMarks"];
+            openOffers: components["schemas"]["HomeOffer"][];
+            /** Format: int32 */
+            openOffersTotal: number;
             updateNews: components["schemas"]["HomeUpdateNews"];
         };
         HomeStudentFace: {
@@ -2428,6 +2482,16 @@ export interface components {
             pictureId: string;
             thumbUrl: string;
             url: string;
+        };
+        LoginGiftItem: {
+            /** Format: date-time */
+            endsAt: string;
+            pictureUrl?: string | null;
+            rewards: components["schemas"]["CouponReward"][];
+            sourceUrl: string;
+            /** Format: date-time */
+            startsAt: string;
+            title: string;
         };
         MainStoryChapterResponse: {
             /** Format: int32 */
@@ -4412,7 +4476,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Every stored coupon, by notice. */
+            /** @description Every stored coupon and gift, by notice. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -4445,7 +4509,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Saved: every coupon of the same `sourceUrl` was replaced; the marks of the codes it dropped are deleted. */
+            /** @description Saved: every coupon and the gift of the same `sourceUrl` were replaced (a draft without a gift removes a stored one); the marks of the codes it dropped are deleted. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -4485,7 +4549,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The notice's coupons and their codes' marks are deleted. */
+            /** @description The notice's coupons, its gift and the coupons' marks are deleted. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -4501,7 +4565,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description `code`: `couponNoticeNotFound`. No coupon has that `sourceUrl`. */
+            /** @description `code`: `couponNoticeNotFound`. No coupon or gift has that `sourceUrl`. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -6042,7 +6106,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description This Korean month's birthdays, the latest three update notices per server, the latest main story chapter per region and the running and next campaigns. */
+            /** @description This Korean month's birthdays, the latest three update notices per server, the latest main story chapter per region, the running and next campaigns and the open coupons and gifts. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -6120,6 +6184,26 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    openGifts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The 접속 선물 open now, soonest end first. The same for everyone. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginGiftItem"][];
                 };
             };
         };

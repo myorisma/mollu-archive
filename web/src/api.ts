@@ -100,6 +100,7 @@ export type ScheduleKind = ForecastItem['kind'];
 export type Home = components['schemas']['HomeResponse'];
 export type HomeBirthday = components['schemas']['HomeBirthday'];
 export type HomeCampaign = components['schemas']['HomeCampaign'];
+export type HomeOffer = components['schemas']['HomeOffer'];
 export type DungeonType = components['schemas']['ForecastTimeAttackResponse']['dungeonType'];
 export type CampaignArea = components['schemas']['CampaignEntry']['areas'][number];
 export type RecollectMode = components['schemas']['RecollectEntry']['mode'];
@@ -146,6 +147,7 @@ export type CouponReward = components['schemas']['CouponReward'];
 export type CouponNotice = components['schemas']['CouponNotice'];
 export type CouponSaved = components['schemas']['CouponSaveResponse'];
 export type CouponList = components['schemas']['CouponListResponse'];
+export type LoginGift = components['schemas']['LoginGiftItem'];
 // 공식 그림 받기 (official picture fetch plan, section 3).
 export type OfficialPictureRequestBody = components['schemas']['OfficialPictureRequestBody'];
 export type OfficialPictureRequest = components['schemas']['OfficialPictureRequestView'];
@@ -892,6 +894,11 @@ export function setLike(publicId: string, liked: boolean): Promise<LikeResponse>
 /** The coupons open now, soonest end first; `redeemed` only for a member (spec 8 `GET /coupons`). */
 export function fetchCoupons(signal?: AbortSignal): Promise<Coupon[]> {
   return getJson<Coupon[]>('/api/v1/coupons', signal);
+}
+
+/** The 접속 선물 open now, soonest end first (spec 8 `GET /login-gifts`). */
+export function fetchLoginGifts(signal?: AbortSignal): Promise<LoginGift[]> {
+  return getJson<LoginGift[]>('/api/v1/login-gifts', signal);
 }
 
 /**

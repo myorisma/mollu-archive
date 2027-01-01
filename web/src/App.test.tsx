@@ -18,6 +18,7 @@ const baseAnswers: Record<string, Answer> = {
   '/api/v1/students': () => Response.json({ students: [] }),
   '/api/v1/seasons': () => Response.json({ seasons: [] }),
   '/api/v1/coupons': () => Response.json([]),
+  '/api/v1/login-gifts': () => Response.json([]),
 };
 
 /** Answers each address with a fresh Response, since a body can be read only once. */
@@ -104,6 +105,8 @@ describe('App', () => {
           updateNews: { kr: [], jp: [] },
           mainStory: { kr: null, jp: null },
           campaigns: [],
+          openOffers: [],
+          openOffersTotal: 0,
         }),
     });
     render(<App />);
