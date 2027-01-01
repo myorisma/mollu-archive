@@ -63,9 +63,12 @@
 
   /* A notice open: the left column, 생일 included, keeps its closed heights (--left-h, --bottom-h:
      homeGrowth.ts). The stack spans 생일's row, so 공식 링크 follows it; 생일 reaches into the last row
-     (1fr) rather than pushing 공식 링크 down. */
+     (1fr) rather than pushing 공식 링크 down. The 24px above 생일 and 공식 링크 are their margins, not
+     row gaps: a notice that fits in the room under 일본 leaves row 2 empty, and two gaps would push
+     the stack's end and 공식 링크 24px down (review of PR 694). */
   .home-battle-row:has(.home-note-toggle[aria-expanded="true"]):has(> .home-birthdays) {
     grid-template-rows: var(--left-h, auto) auto 1fr;
+    row-gap: 0;
   }
 
   .home-battle-row:has(.home-note-toggle[aria-expanded="true"]):has(> .home-birthdays)
@@ -76,11 +79,13 @@
   .home-battle-row:has(.home-note-toggle[aria-expanded="true"]) > .home-birthdays {
     grid-row: 2 / 4;
     align-self: start;
+    margin-top: 24px;
     height: var(--bottom-h, auto);
   }
 
   .home-battle-row:has(.home-note-toggle[aria-expanded="true"]):has(> .home-birthdays) .home-links {
     grid-row: 3;
+    margin-top: 24px;
     height: var(--bottom-h, auto);
   }
 }

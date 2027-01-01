@@ -604,10 +604,14 @@ for (const [width, theme] of [
       expect(opened.leftPanels, 'open: the left panels and 생일 keep their places').toEqual(
         closed.leftPanels,
       );
-      // A one-item notice may fit in the room the stack had under 일본.
-      expect(opened.stack.bottom, 'open: the stack never shrinks').toBeGreaterThanOrEqual(
-        closed.stack.bottom,
-      );
+      if (index === 1) {
+        // The one-item notice fits in the room the stack had under 일본 (review of PR 694): nothing
+        // moves, 공식 링크 included.
+        near(opened.stack.bottom, closed.stack.bottom, 'open: the stack keeps its end');
+        near(opened.links.top, closed.links.top, 'open: 링크 stays');
+      } else {
+        expect(opened.stack.bottom, 'open: the stack grew').toBeGreaterThan(closed.stack.bottom);
+      }
       near(opened.links.top - opened.updates.bottom, 24, 'open: 링크 right under 업데이트 소식');
       near(opened.links.height, closed.links.height, 'open: 링크 keeps its height');
       expect(opened.links.left).toBeGreaterThan(opened.birthdays.left);
