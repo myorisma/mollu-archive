@@ -1,4 +1,12 @@
-import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import {
+  type FormEvent,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useAccount } from '../account';
@@ -209,6 +217,16 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
   const formRef = useRef(form);
   formRef.current = form;
   const [picking, setPicking] = useState(bannerId === null);
+  // The picker takes 바꾸기's place, so its close leaves the focus on the body: back to 바꾸기,
+  // unless the reader has moved on while a pick loaded.
+  const changeBanner = useRef<HTMLButtonElement>(null);
+  const wasPicking = useRef(picking);
+  useEffect(() => {
+    if (wasPicking.current && !picking && document.activeElement === document.body) {
+      changeBanner.current?.focus();
+    }
+    wasPicking.current = picking;
+  }, [picking]);
   const [failed, setFailed] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
   const [errors, setErrors] = useState<FieldError[]>([]);
@@ -685,6 +703,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
                 />
               ) : (
                 <ChosenBanner
+                  changeRef={changeBanner}
                   banner={page.banner}
                   faceUrl={context.students.get(page.banner.pickups[0]?.id ?? -1)?.imageUrl}
                   onChange={() => setPicking(true)}
@@ -949,10 +968,12 @@ function Part({
 }
 
 function ChosenBanner({
+  changeRef,
   banner,
   faceUrl,
   onChange,
 }: {
+  changeRef: RefObject<HTMLButtonElement | null>;
   banner: RecruitmentBanner;
   faceUrl: string | null | undefined;
   /** Reopens the picker; a saved record too, which 저장 then moves (63.5, plan 4.4). */
@@ -980,7 +1001,7 @@ function ChosenBanner({
         {/* The period on its own line, so no "·" is left at a line's end (63.5). */}
         <span className="rr-pick-meta rr-nowrap">{periodText(banner.startsAt, banner.endsAt)}</span>
       </span>
-      <button type="button" className="text-action" onClick={onChange}>
+      <button ref={changeRef} type="button" className="text-action" onClick={onChange}>
         바꾸기
       </button>
     </div>
