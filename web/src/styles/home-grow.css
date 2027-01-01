@@ -18,12 +18,16 @@
     align-self: stretch;
   }
 
+  /* The last child is the card's link or the dashed 일정 없음 box, which keeps its own centring. */
   .home-battle-row[data-grow] .home-tac-row > :first-child .home-slot > :last-child {
-    display: flex;
     flex: 1 1 auto;
-    flex-direction: column;
     min-height: 8rem;
     max-height: 20rem;
+  }
+
+  .home-battle-row[data-grow] .home-tac-row > :first-child .home-slot-link {
+    display: flex;
+    flex-direction: column;
   }
 
   .home-battle-row[data-grow] .home-tac-row > :first-child .home-slot-link > .future-card {

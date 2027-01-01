@@ -12,12 +12,15 @@ export function battleGrowth(stackHeight: number, leftHeight: number): number {
   return Math.floor(Math.min(Math.max(0, stackHeight - leftHeight) / 3, BATTLE_GROW_MAX));
 }
 
+/** The row width of each battle row's last measure (kept over the effect's reruns). */
+const measuredWidths = new WeakMap<HTMLElement, number>();
+
 /**
  * Keeps [row]'s (the home battle row's) `--grow`, `data-grow` and `--left-h` (71.2a): measured with the growth
  * off and the left column at its own height (`data-measuring`), again whenever a side changes size.
  * The CSS uses them only side by side (from 60rem). While a 업데이트 소식 notice is open nothing is
  * measured and the left column keeps `--left-h`, its height with every notice closed, so no left
- * panel moves or changes size (71.2a, 79.6); a width change then waits for the notices to close. Measured in a script: the left column's own height
+ * panel moves or changes size (71.2a, 79.6); a width change drops the kept values and waits for the notices to close. Measured in a script: the left column's own height
  * is not a length CSS can compare with the stack's. [drawn] changes when the panels in the row do
  * (an answer came), so the new ones are watched too.
  */
@@ -32,7 +35,18 @@ export function useBattleGrowth(
       const left = element.querySelector<HTMLElement>(':scope > .home-left');
       const stack = element.querySelector<HTMLElement>(':scope > .home-stack');
       if (!left || !stack) return;
-      if (element.querySelector('.home-note-toggle[aria-expanded="true"]')) return;
+      const width = element.getBoundingClientRect().width;
+      if (element.querySelector('.home-note-toggle[aria-expanded="true"]')) {
+        // The kept values hold within the width they were measured at only: at another (a one-column
+        // --left-h widened past 60rem) the left column goes to its own height until the notices close.
+        if (width !== measuredWidths.get(element)) {
+          delete element.dataset.grow;
+          element.style.removeProperty('--grow');
+          element.style.removeProperty('--left-h');
+        }
+        return;
+      }
+      measuredWidths.set(element, width);
       const before = element.style.getPropertyValue('--grow');
       delete element.dataset.grow;
       element.dataset.measuring = '';

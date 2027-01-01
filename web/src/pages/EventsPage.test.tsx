@@ -595,6 +595,20 @@ describe('the event page (90.2, 90.3)', () => {
     ).toBeNull();
     // Without older runs of its own nothing folds, however many panels (90.8).
     expect(region.querySelector('details')).toBeNull();
+
+    // Back from a student finds the page where it was (68.1, useScrollPlace).
+    const to = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 700 });
+    window.dispatchEvent(new Event('scroll'));
+    fireEvent.click(region.querySelector('a.portrait-link') as HTMLElement);
+    await waitFor(() => expect(window.location.pathname).toMatch(/^\/students\//));
+    await act(async () => {
+      window.history.back();
+      await new Promise((done) => setTimeout(done, 20));
+    });
+    await screen.findByRole('region', { name: '픽업 학생' });
+    await waitFor(() => expect(to).toHaveBeenCalledWith(0, 700));
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
   });
 
   it('draws one panel without dates when every run has the same students, none without pickups', async () => {

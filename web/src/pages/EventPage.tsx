@@ -31,6 +31,7 @@ import { chapterLabel, mainStoryHref, mainStoryOpen } from '../mainStory';
 import { ownedMap } from '../myStudents';
 import { presetOf } from '../treasurePresets';
 import { useArrivalFocusOnData } from '../useArrivalFocus';
+import { useScrollPlace } from '../useScrollPlace';
 import { BalancedParty, BonusTag, EventPickups, EventStages, PartyNotice } from './EventPageBlocks';
 import type { StageBonus } from './EventStageDetails';
 import { EventArt, EventsFailed } from './EventsPage';
@@ -80,6 +81,8 @@ export function EventPage({ eventId }: { eventId: string }) {
   const id = /^\d{1,9}$/.test(eventId) ? Number(eventId) : null;
   const heading = useRef<HTMLHeadingElement>(null);
   const [answer, setAnswer] = useState<Answer | null>(null);
+  // Back from a student (the pickup portraits link there, 68.4) finds the page where it was.
+  useScrollPlace(answer?.status === 'loaded');
   useArrivalFocusOnData(heading, answer?.status === 'loaded');
   const [reloads, setReloads] = useState(0);
   const treasureButton = useGameButton('sub', { small: true });

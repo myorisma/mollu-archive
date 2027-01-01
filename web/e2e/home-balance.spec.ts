@@ -859,6 +859,84 @@ test('71.2a at 1440: opening and closing a notice keeps every left panel in plac
   expect(await boxes(), 'closed again').toEqual(closed);
 });
 
+// 71.2a: 전술 대회's card takes the rest of a grown column, 8rem to 20rem, its words where they are at
+// its own height.
+test('71.2a at 1440: the 전술 대회 card grows within 8rem and 20rem, its words in place', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await open(page, home(15, 'none', CAMPAIGNS), tactical(false));
+  const row = page.locator('.home-battle-row');
+  await expect(row).toHaveAttribute('data-grow', '');
+  const read = (own: boolean) =>
+    page.evaluate((own) => {
+      const row = document.querySelector('.home-battle-row') as HTMLElement;
+      // Read at its own height in the same task, before the observer measures again.
+      if (own) delete row.dataset.grow;
+      const card = document.querySelector(
+        '.home-tac-row > :first-child .future-card',
+      ) as HTMLElement;
+      const box = card.getBoundingClientRect();
+      return {
+        height: box.height,
+        words: [...card.querySelectorAll('.ig-boss-name, .future-season, .ig-meta')].map((each) => {
+          const at = each.getBoundingClientRect();
+          return `${each.className} ${getComputedStyle(each).fontSize} ${Math.round(at.top - box.top)} ${Math.round(at.left - box.left)}`;
+        }),
+      };
+    }, own);
+  const grown = await read(false);
+  expect(grown.height).toBeGreaterThan(128);
+  expect(grown.height).toBeLessThanOrEqual(320);
+  const own = await read(true);
+  expect(own.height).toBe(128);
+  expect(grown.words).toEqual(own.words);
+});
+
+test('71.2a at 1440 between 전술 대회 seasons: 일정 없음 stays in the middle of its grown box', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await open(page, home(15, 'none', CAMPAIGNS), []);
+  await expect(page.locator('.home-battle-row')).toHaveAttribute('data-grow', '');
+  const off = await page.evaluate(() => {
+    const none = document.querySelector(
+      '.home-tac-row > :first-child .home-slot-none',
+    ) as HTMLElement;
+    const words = document.createRange();
+    words.selectNodeContents(none);
+    const box = none.getBoundingClientRect();
+    const text = words.getBoundingClientRect();
+    return {
+      grown: box.height > 128,
+      middle: Math.abs(text.top + text.height / 2 - (box.top + box.height / 2)),
+    };
+  });
+  expect(off.grown, 'the box grew').toBe(true);
+  expect(off.middle, 'the words in the middle').toBeLessThanOrEqual(1);
+});
+
+// 71.2a: the height kept while a notice is open is the wide layout's only. A notice opened in one
+// column, then the window widened, leaves the left column at its own height, as when opened wide.
+test('71.2a: a notice opened in one column and then widened keeps no one-column height', async ({
+  page,
+}) => {
+  const leftHeight = () =>
+    page.locator('.home-left').evaluate((left) => Math.round(left.getBoundingClientRect().height));
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await open(page, home(15, 'none', CAMPAIGNS), tactical(true));
+  const toggle = page.locator('.home-note-toggle').first();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  const wide = await leftHeight();
+  await toggle.click();
+  await page.setViewportSize({ width: 390, height: 1000 });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await expect.poll(leftHeight).toBeLessThanOrEqual(wide);
+});
+
 async function expectNoSidewaysScroll(page: Page): Promise<void> {
   const x = await page.evaluate(() => {
     window.scrollTo(9999, window.scrollY);

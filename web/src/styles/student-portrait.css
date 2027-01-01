@@ -48,6 +48,11 @@
   color: inherit;
 }
 
+/* The base a:hover would turn every word (a birthday's D-day, 「오늘」) --ink. */
+.portrait-link:hover {
+  color: inherit;
+}
+
 .portrait-link:hover .portrait-base {
   color: var(--link-hover);
 }
