@@ -2047,6 +2047,23 @@ describe('EditorPage with the automatic draft', () => {
     await waitFor(() => expect(document.querySelector('.toast.is-lasting')).toBeNull());
   });
 
+  it('raises no lasting toast when the editor was left before 버리기 came back', async () => {
+    const store = serveStore(DRAFTED);
+    const router = await openEditor();
+    store.row.revision = 7;
+    store.row.draft = draftOf({ ...editResponse(EXAMPLE).tactic, title: '다른 기기 초안' });
+    store.hold();
+    await confirmDiscard();
+    await act(() => router.navigate('/'));
+    const leave = screen.queryByRole('button', { name: '나가기' });
+    if (leave) fireEvent.click(leave);
+    await flush();
+    expect(router.state.location.pathname).toBe('/');
+    store.release();
+    await flush();
+    expect(document.querySelector('.toast.is-lasting')).toBeNull();
+  });
+
   it('offers only "다시 불러오기" when that read fails', async () => {
     const store = serveStore(DRAFTED);
     await openEditor();

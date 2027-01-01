@@ -366,8 +366,19 @@ describe('the action toast (direction.md 65.4)', () => {
   it('shows three at most, the oldest done one going first (65.4)', () => {
     const ids = (list: readonly { id: number }[]) => list.map((each) => each.id);
     const lasting = (id: number) => ({ id, kind: 'lasting' as const, text: `남음 ${id}` });
+    const from = (id: number, source: string) => ({
+      ...done(id),
+      action: { label: '되돌리기', run: () => {}, source },
+    });
+    const refused = (id: number) => ({ id, kind: 'refused' as const, text: `거절 ${id}` });
     expect(ids(stacked([error(1), action(2), done(3)], lasting(4)))).toEqual([1, 2, 4]);
-    expect(ids(stacked([error(1), action(2), lasting(3)], done(4)))).toHaveLength(3);
+    // Three that stay: a new done or refused one still shows, under them, as a fourth, and pushes
+    // out none of them (29.4 "No timer"); the next one replaces it. A result is never dropped.
+    const three = [error(1), from(2, 'party'), from(3, 'steps')];
+    const four = stacked(three, done(4));
+    expect(ids(four)).toEqual([1, 2, 3, 4]);
+    expect(ids(shownOrder(four))).toEqual([3, 2, 1, 4]);
+    expect(ids(stacked(four, refused(5)))).toEqual([1, 2, 3, 5]);
   });
 
   it('gives the focus to where the raiser says when the button that raised it is gone', () => {

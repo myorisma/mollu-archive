@@ -329,15 +329,20 @@ export function Editor({
   const [chosenBlock, setChosenBlock] = useState<string | null>(null);
   const [result, setResult] = useState<SaveResult>(null);
   const toast = useToast();
-  // A lasting toast tells about this editor: it goes when the editor closes (design, PR 688).
+  // A lasting toast tells about this editor: it goes when the editor closes (design, PR 688), and
+  // an answer that comes back after that raises none.
   const lasting = useRef<(() => void)[]>([]);
-  const lastingToast = (text: string) => void lasting.current.push(toast('lasting', text));
-  useEffect(
-    () => () => {
+  const closed = useRef(false);
+  const lastingToast = (text: string) => {
+    if (!closed.current) lasting.current.push(toast('lasting', text));
+  };
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
       for (const dismiss of lasting.current) dismiss();
-    },
-    [],
-  );
+    };
+  }, []);
   const [seasonCleared, setSeasonCleared] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const [focusKey, setFocusKey] = useState<string | null>(null);

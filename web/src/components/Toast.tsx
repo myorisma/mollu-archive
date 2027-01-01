@@ -64,8 +64,8 @@ export function doneTime(text: string): number {
 /**
  * The stack after [added] (65.4 "Stacking"): the same text again replaces the one showing; past
  * two, the oldest done toast goes (one that stays does not), so with two of those up a done one is
- * a third; never more than three, the oldest done one going first. One with an action replaces the
- * one before it from the same source.
+ * a third, and under three that stay a fourth. One that stays keeps the stack at three. One with
+ * an action replaces the one before it from the same source.
  */
 export function stacked(list: readonly Toast[], added: Toast): Toast[] {
   const sameAction = (toast: Toast) =>
@@ -78,8 +78,10 @@ export function stacked(list: readonly Toast[], added: Toast): Toast[] {
     if (oldest < 0) break;
     next.splice(oldest, 1);
   }
-  // Three at most (65.4): past that, the oldest of those that stay goes, an error last.
-  while (next.length > 3) {
+  // Three at most (65.4), but a done or refused one never pushes out one that stays (29.4 "No
+  // timer"): under three that stay it shows as a fourth, and the next one replaces it. A new one
+  // that stays pushes out the oldest that is no error.
+  while (next.length > 3 && stays(added)) {
     const oldest = next.findIndex((toast) => toast.kind !== 'error' && toast !== added);
     next.splice(oldest < 0 ? 0 : oldest, 1);
   }
