@@ -1,8 +1,17 @@
-import { type CSSProperties, Fragment, useEffect, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  Fragment,
+  useEffect,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 import { Link } from 'react-router';
 import { useAccount } from '../account';
 import {
   ApiError,
+  type EventCurrency,
   type EventDetail,
   fetchEvent,
   fetchMyStudents,
@@ -16,6 +25,7 @@ import { tableSaved } from '../components/mystudents/tableEdits';
 import { usePicture } from '../components/StudentFace';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
 import { RunTag, Tag } from '../components/Tag';
+import { TogglePlate } from '../components/TogglePlate';
 import { bonusRates } from '../eventBonus';
 import {
   bonusRows,
@@ -31,7 +41,7 @@ import { chapterLabel, mainStoryHref, mainStoryOpen } from '../mainStory';
 import { ownedMap } from '../myStudents';
 import { presetOf } from '../treasurePresets';
 import { useArrivalFocusOnData } from '../useArrivalFocus';
-import { useScrollPlace } from '../useScrollPlace';
+import { useEntryState, useScrollPlace } from '../useScrollPlace';
 import { BalancedParty, BonusTag, EventPickups, EventStages, PartyNotice } from './EventPageBlocks';
 import type { StageBonus } from './EventStageDetails';
 import { EventArt, EventsFailed } from './EventsPage';
@@ -52,6 +62,147 @@ function CurrencyPicture({ url }: { url: string | null | undefined }) {
       style={picture}
       aria-hidden="true"
     />
+  );
+}
+
+/**
+ * 재화 보너스 학생's lists (90.10): with two currencies or more, a tab per currency over the chosen
+ * one's list, its h3 kept for screen readers only; with one, its heading as 90.3. The first is
+ * chosen at first, and Back keeps the choice.
+ */
+function CurrencyLists({
+  currencies,
+  students,
+  owned,
+}: {
+  currencies: EventCurrency[];
+  students: Student[];
+  owned: ReadonlyMap<number, MyStudent> | null;
+}) {
+  const [chosen, choose] = useEntryState<number | null>('ev-currency', null);
+  const tabbed = currencies.length > 1;
+  const shown = tabbed
+    ? [currencies.find((currency) => currency.itemId === chosen) ?? currencies[0]]
+    : currencies;
+  return (
+    <>
+      {tabbed && (
+        <CurrencyTabs currencies={currencies} chosen={shown[0].itemId} onChoose={choose} />
+      )}
+      {shown.map((currency) => (
+        <section
+          key={currency.itemId}
+          className="ev-currency"
+          aria-labelledby={`ev-currency-${currency.itemId}`}
+        >
+          <h3
+            id={`ev-currency-${currency.itemId}`}
+            className={tabbed ? 'ev-currency-head visually-hidden' : 'ev-currency-head'}
+            title={currencyTitle(currency)}
+          >
+            {/* Under tabs the tab shows the picture. */}
+            {!tabbed && <CurrencyPicture url={currency.pictureUrl} />}
+            <span className="ev-currency-name">{currencyTitle(currency)}</span>
+          </h3>
+          <StudentPortraits>
+            {bonusRows(bonusStudents(currency, students), owned).map((student) => (
+              <Fragment key={student.id}>
+                {student.breakBefore && (
+                  <li className="ev-missing-head" aria-hidden="true">
+                    미보유
+                  </li>
+                )}
+                <StudentPortrait
+                  name={student.name}
+                  collectionUrl={student.collectionUrl}
+                  imageUrl={student.imageUrl}
+                  size="list"
+                  missing={student.missing}
+                  caption={<BonusTag bonusBp={student.bonusBp} />}
+                />
+              </Fragment>
+            ))}
+          </StudentPortraits>
+        </section>
+      ))}
+    </>
+  );
+}
+
+/**
+ * The currency tabs (90.10): the joined plate in radio mode, named by the h2. All in one row when
+ * no name is cut; else two per row; else one per row, worked out again when the width changes.
+ */
+function CurrencyTabs({
+  currencies,
+  chosen,
+  onChoose,
+}: {
+  currencies: EventCurrency[];
+  chosen: number;
+  onChoose: (itemId: number) => void;
+}) {
+  const place = useRef<HTMLDivElement>(null);
+  const [perRow, setPerRow] = useState(currencies.length);
+  const [fit, refit] = useReducer((count: number) => count + 1, 0);
+  // A new row count redraws the plates: a focused tab gets the focus back once the rows settle,
+  // without scrolling the page back to it.
+  const refocus = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fit asks for a new measure
+  useLayoutEffect(() => {
+    const element = place.current;
+    const cut = [...(element?.querySelectorAll('.ev-currency-name') ?? [])].some(
+      (name) => name.scrollWidth > name.clientWidth,
+    );
+    if (cut && perRow > 1) {
+      setPerRow(perRow > 2 ? 2 : 1);
+      return;
+    }
+    if (!refocus.current) return;
+    refocus.current = false;
+    if (!element?.contains(document.activeElement))
+      element?.querySelector<HTMLInputElement>('input:checked')?.focus({ preventScroll: true });
+  }, [perRow, fit]);
+  useEffect(() => {
+    const element = place.current;
+    if (!element || typeof ResizeObserver !== 'function') return;
+    let width = element.clientWidth;
+    const again = () => {
+      refocus.current = element.contains(document.activeElement);
+      setPerRow(currencies.length);
+      refit();
+    };
+    // Only a new width: a new row count changes the height alone.
+    const observer = new ResizeObserver(() => {
+      if (element.clientWidth === width) return;
+      width = element.clientWidth;
+      again();
+    });
+    observer.observe(element);
+    document.fonts?.addEventListener('loadingdone', again);
+    return () => {
+      observer.disconnect();
+      document.fonts?.removeEventListener('loadingdone', again);
+    };
+  }, [currencies.length]);
+  return (
+    <div ref={place} className="ev-currency-tabs">
+      <TogglePlate
+        role="radiogroup"
+        aria-labelledby="ev-bonus-head"
+        radio="ev-currency"
+        perRow={perRow}
+        parts={currencies.map((currency) => ({
+          value: String(currency.itemId),
+          icon: <CurrencyPicture url={currency.pictureUrl} />,
+          label: <span className="ev-currency-name">{currencyTitle(currency)}</span>,
+          // Only a name too long for a row of its own is cut; the title keeps it whole (90.10).
+          title: currencyTitle(currency),
+        }))}
+        isOn={(value) => value === String(chosen)}
+        onPress={(value) => onChoose(Number(value))}
+      />
+    </div>
   );
 }
 
@@ -250,12 +401,13 @@ export function EventPage({ eventId }: { eventId: string }) {
                   key={`${run.runType}-${run.global?.startsAt ?? run.jp?.startsAt}`}
                   className="ev-run"
                 >
-                  <RunTag run={run.runType} size="m" />
+                  {/* The run tag after the date, so every date starts at the left edge (user 2027-01-02). */}
                   {run.global ? (
                     <span>{fullPeriodLabel(run.global)}</span>
                   ) : (
                     run.jp && <span>일본 {fullPeriodLabel(run.jp)}</span>
                   )}
+                  <RunTag run={run.runType} size="m" />
                 </li>
               ))}
             </ul>
@@ -273,9 +425,9 @@ export function EventPage({ eventId }: { eventId: string }) {
         </div>
       </div>
       <EventVideos event={event} eventVideo={eventVideo} />
-      {/* One h2, a currency per h3 (90.8), then the 균형 파티 (90.4). */}
+      {/* One h2, a currency per h3 (90.8) or per tab (90.10), and the 균형 파티 (90.4). */}
       <section className="ev-block is-first" aria-labelledby="ev-bonus-head">
-        <h2 id="ev-bonus-head">보너스 학생</h2>
+        <h2 id="ev-bonus-head">재화 보너스 학생</h2>
         {/* Without the student list there are no rates: one failed box, guest and member alike
             (no login notice), and 다시 불러오기 reads the page again. */}
         {currencies.length > 0 && students.length === 0 && (
@@ -310,46 +462,13 @@ export function EventPage({ eventId }: { eventId: string }) {
             }}
           />
         )}
+        {/* The party is about every currency: above the tabs or the one list (90.10). */}
+        {bonus && <BalancedParty bonus={bonus} students={students} />}
         {currencies.length === 0 ? (
           <p className="ev-none">이 이벤트는 보너스 학생 정보가 없습니다.</p>
         ) : (
-          currencies.map((currency) => (
-            <section
-              key={currency.itemId}
-              className="ev-currency"
-              aria-labelledby={`ev-currency-${currency.itemId}`}
-            >
-              <h3
-                id={`ev-currency-${currency.itemId}`}
-                className="ev-currency-head"
-                title={currencyTitle(currency)}
-              >
-                <CurrencyPicture url={currency.pictureUrl} />
-                <span className="ev-currency-name">{currencyTitle(currency)}</span>
-              </h3>
-              <StudentPortraits>
-                {bonusRows(bonusStudents(currency, students), owned).map((student) => (
-                  <Fragment key={student.id}>
-                    {student.breakBefore && (
-                      <li className="ev-missing-head" aria-hidden="true">
-                        미보유
-                      </li>
-                    )}
-                    <StudentPortrait
-                      name={student.name}
-                      collectionUrl={student.collectionUrl}
-                      imageUrl={student.imageUrl}
-                      size="list"
-                      missing={student.missing}
-                      caption={<BonusTag bonusBp={student.bonusBp} />}
-                    />
-                  </Fragment>
-                ))}
-              </StudentPortraits>
-            </section>
-          ))
+          <CurrencyLists currencies={currencies} students={students} owned={owned} />
         )}
-        {bonus && <BalancedParty bonus={bonus} students={students} />}
       </section>
       <EventStages event={event} bonus={bonus} eventVideo={eventVideo} />
     </div>

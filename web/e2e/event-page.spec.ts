@@ -148,7 +148,7 @@ for (const theme of THEMES) {
     // Headings in order: h2 → h3 → h4. 영상 comes from the web code's list, so it may be there.
     await expect(
       main.getByRole('heading', { level: 2 }).filter({ hasNotText: /^영상$/ }),
-    ).toHaveText(['픽업 학생', '보너스 학생', '스테이지']);
+    ).toHaveText(['픽업 학생', '재화 보너스 학생', '스테이지']);
     await expect(main.getByRole('heading', { level: 4 })).toHaveText([
       LONG_STAGE,
       '가짜 챌린지',
@@ -990,7 +990,7 @@ for (const theme of THEMES) {
     if (theme === 'dark') await applyDarkTheme(page);
     await page.setViewportSize({ width: 1280, height: 900 });
     const { details, check } = await openBonusStage(page);
-    const bonus = page.getByRole('region', { name: '보너스 학생', exact: true });
+    const bonus = page.getByRole('region', { name: '재화 보너스 학생', exact: true });
     const party = bonus.getByRole('region', { name: '균형 파티', exact: true });
     // 50 + 30 + 25 + 15 = 120% and 20 + 10 = 30%, the same as the check's 「균형 파티 기준」.
     await expect(party.locator('.ev-party-total')).toHaveText(

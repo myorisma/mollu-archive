@@ -121,9 +121,10 @@ export function PartyNotice({
 }
 
 /**
- * 균형 파티 (90.4, 90.9), the last h3 of 보너스 학생: the totals line, the rates of the stage
- * check's 「균형 파티 기준」 (one function, [bonusRates]), then 4 striker and 2 special slots with
- * the face and the name only, an empty slot dashed, and the note. Only a member with a party.
+ * 균형 파티 (90.4, 90.9), above the currency tabs or list of 재화 보너스 학생 (90.10): the totals
+ * line, the rates of the stage check's 「균형 파티 기준」 (one function, [bonusRates]), then 4
+ * striker and 2 special slots with the face and the name only, an empty slot dashed, and the
+ * note. Only a member with a party.
  */
 export function BalancedParty({ bonus, students }: { bonus: StageBonus; students: Student[] }) {
   const rates = bonus.rates;
@@ -244,8 +245,8 @@ function PickupRuns({ panels }: { panels: PickupPanel[] }) {
               ) : (
                 panel.line?.period && (
                   <>
-                    {panel.line.runType !== 'first' && <RunTag run={panel.line.runType} size="s" />}
                     <span>{fullPeriodLabel(panel.line.period)}</span>
+                    {panel.line.runType !== 'first' && <RunTag run={panel.line.runType} size="s" />}
                   </>
                 )
               )}

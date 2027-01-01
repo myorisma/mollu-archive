@@ -12,6 +12,7 @@ import {
   problem,
   setCsrfCookie,
 } from '../testing/fakeServer';
+import { forgetEntryState } from '../useScrollPlace';
 import { EventMainStoryLinks } from './EventPage';
 
 // 이벤트 스토리 on screen (direction.md 90.1–90.3, 90.5), with made-up events and students.
@@ -72,6 +73,7 @@ const PAST = (index: number): EventItem => ({
 const entered = { official: [...OFFICIAL_VIDEOS], guides: [...GUIDE_VIDEOS] };
 
 beforeEach(() => {
+  forgetEntryState();
   OFFICIAL_VIDEOS.length = 0;
   GUIDE_VIDEOS.length = 0;
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -335,33 +337,38 @@ describe('the event page (90.2, 90.3)', () => {
     expect(h1.nextElementSibling?.textContent).toBe('beta');
     expect(document.title).toBe('가짜 축제 ~첫눈의 약속~ · 몰루 아카이브');
     const runs = [...main.querySelectorAll('.ev-runs li')].map((li) => li.textContent);
-    expect(runs).toEqual(['2024.03.05 ~ 03.19', '복각2026.12.03 ~ 12.17']);
+    expect(runs).toEqual(['2024.03.05 ~ 03.19', '2026.12.03 ~ 12.17복각']);
 
     // One h2 per block (90.8): no pickups, so no 픽업 학생; 스테이지 keeps its h2 with one line.
     expect(
       within(main)
         .getAllByRole('heading', { level: 2 })
         .map((h) => h.textContent),
-    ).toEqual(['보너스 학생', '스테이지']);
+    ).toEqual(['재화 보너스 학생', '스테이지']);
     expect(main.textContent).toContain('이 이벤트의 스테이지 정보가 아직 없어요.');
-    // The empty currency is not drawn; the others keep their "재화 n" by order, each an h3.
+    // The empty currency is not drawn; the others keep their "재화 n" by order, a tab each (90.10),
+    // named by the h2, the first chosen.
+    const tabs = screen.getByRole('radiogroup', { name: '재화 보너스 학생' });
     expect(
-      within(main)
-        .getAllByRole('heading', { level: 3 })
-        .map((h) => h.textContent),
+      within(tabs)
+        .getAllByRole('radio')
+        .map((radio) => radio.closest('label')?.textContent),
     ).toEqual(['재화 1', '가짜 재화']);
-    // Cut with "…" on a narrow page: the whole heading, the fallback too, is in its title.
-    expect(
-      within(main)
-        .getAllByRole('heading', { level: 3 })
-        .map((h) => h.getAttribute('title')),
-    ).toEqual(['재화 1', '가짜 재화']);
+    expect(within(tabs).getByRole('radio', { name: '재화 1' })).toHaveProperty('checked', true);
+    // Only the chosen currency's list, its h3 for screen readers alone.
+    const h3s = () => within(main).getAllByRole('heading', { level: 3 });
+    expect(h3s().map((h) => h.textContent)).toEqual(['재화 1']);
+    expect(h3s()[0].classList.contains('visually-hidden')).toBe(true);
+    expect(screen.queryByRole('region', { name: '가짜 재화' })).toBeNull();
     const first = screen.getByRole('region', { name: '재화 1' });
     expect(
       within(first)
         .getAllByRole('listitem')
         .map((li) => li.textContent),
     ).toEqual(['두리+20%', '하나+10%']);
+    fireEvent.click(within(tabs).getByRole('radio', { name: '가짜 재화' }));
+    expect(h3s().map((h) => h.textContent)).toEqual(['가짜 재화']);
+    expect(screen.queryByRole('region', { name: '재화 1' })).toBeNull();
     const named = screen.getByRole('region', { name: '가짜 재화' });
     // A student the list lacks: "학생 {ID}".
     expect(named.textContent).toContain('학생 3+12.5%');
@@ -427,15 +434,16 @@ describe('the event page (90.2, 90.3)', () => {
     });
     render(<App />);
     await screen.findByRole('heading', { level: 1, name: '가짜 축제' });
-    const pictures = () =>
-      screen.getAllByRole('heading', { level: 3 }).map((h) => h.querySelector('.ev-currency-pic'));
+    // Two currencies: the pictures are in the tabs (90.10).
+    const pictures = () => [...document.querySelectorAll('.ev-currency-tabs .ev-currency-pic')];
     expect(pictures().map((each) => each?.classList.contains('has-picture'))).toEqual([
       true,
       false,
     ]);
     expect(pictures()[0]?.getAttribute('style')).toContain(pictureUrl);
     expect(pictures()[0]?.getAttribute('aria-hidden')).toBe('true');
-    // The picture adds no words: the heading and the section's name stay the currency's.
+    // The picture adds no words: the tab's and the section's names stay the currency's.
+    expect(screen.getByRole('radio', { name: '재화 1' })).toBeTruthy();
     expect(screen.getByRole('region', { name: '재화 1' })).toBeTruthy();
     // The Image is made in an effect, which can run after the heading shows: wait for it.
     await waitFor(() => expect(loaded.map((image) => image.src)).toEqual([pictureUrl]));
@@ -572,7 +580,7 @@ describe('the event page (90.2, 90.3)', () => {
     const runs = [...region.querySelectorAll('.ev-pickup-run')];
     expect(runs.map((run) => run.querySelector('.ev-pickup-line')?.textContent)).toEqual([
       '2024.03.05 ~ 03.19',
-      '복각2026.12.03 ~ 12.17',
+      '2026.12.03 ~ 12.17복각',
       '예상일본 서버 기준',
     ]);
     expect(runs.map((run) => run.querySelectorAll('.portrait-name').length)).toEqual([1, 2, 1]);
@@ -914,6 +922,7 @@ describe('owned and not owned in the bonus lists (90.3, from 2026-12-24)', () =>
         .map((li) => li.textContent),
     ).toEqual(['하나+10%', '두리+20%, 미보유']);
     // A list with no owned student has no break.
+    fireEvent.click(screen.getByRole('radio', { name: '가짜 재화' }));
     const named = screen.getByRole('region', { name: '가짜 재화' });
     expect(rows(named)).toEqual(['(grey) 학생 3+12.5%, 미보유']);
   });
@@ -1753,7 +1762,7 @@ describe('the stage details (90.9)', () => {
         });
         render(<App />);
         await screen.findByRole('region', { name: '스테이지' });
-        return screen.getByRole('region', { name: '보너스 학생' });
+        return screen.getByRole('region', { name: '재화 보너스 학생' });
       }
       const slots = (party: HTMLElement, name: string) =>
         within(within(party).getByRole('list', { name }))
@@ -1764,7 +1773,7 @@ describe('the stage details (90.9)', () => {
         // The party's line keeps a comma after each rate but the last.
         [...root.querySelectorAll(selector)].map((each) => each.textContent?.replace(/,$/, ''));
 
-      it('shows a member the party after the currencies, its totals the check’s rates', async () => {
+      it('shows a member the party above the currency tabs, its totals the check’s rates', async () => {
         const costumed = {
           ...students,
           students: students.students.map((each) =>
@@ -1775,13 +1784,18 @@ describe('the stage details (90.9)', () => {
           ...asMember(mine(2, 3)),
           '/api/v1/students': () => Response.json(costumed),
         });
-        const bonus = screen.getByRole('region', { name: '보너스 학생' });
+        const bonus = screen.getByRole('region', { name: '재화 보너스 학생' });
         const party = within(bonus).getByRole('region', { name: '균형 파티' });
         expect(
           within(bonus)
             .getAllByRole('heading', { level: 3 })
             .map((h) => h.textContent),
-        ).toEqual(['가짜 재화 A', '가짜 재화 B', '균형 파티']);
+          // Tabs (90.10): the party above them, about every currency; the chosen currency's h3 alone.
+        ).toEqual(['균형 파티', '가짜 재화 A']);
+        expect(
+          party.compareDocumentPosition(within(bonus).getByRole('radiogroup')) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
         expect(party.querySelector('.ev-party-total')?.textContent).toBe(
           '가짜 재화 A +35%, 가짜 재화 B +10%',
         );
@@ -1953,7 +1967,7 @@ describe('the stage details (90.9)', () => {
           await act(async () => {
             fireEvent.click(within(bonus).getByRole('button', { name: '다시 불러오기' }));
           });
-          const again = await screen.findByRole('region', { name: '보너스 학생' });
+          const again = await screen.findByRole('region', { name: '재화 보너스 학생' });
           await vi.waitFor(() => expect(within(again).queryByRole('alert')).toBeNull());
           cleanup();
         }
@@ -1961,10 +1975,12 @@ describe('the stage details (90.9)', () => {
 
       it('draws neither the notice nor the party on an event with no currency list', async () => {
         const guest = await openBonus({}, { currencies: [] });
-        expect(guest.textContent).toBe('보너스 학생이 이벤트는 보너스 학생 정보가 없습니다.');
+        expect(guest.textContent).toBe('재화 보너스 학생이 이벤트는 보너스 학생 정보가 없습니다.');
         cleanup();
         const mineBonus = await openBonus(asMember(mine(2, 3)), { currencies: [] });
-        expect(mineBonus.textContent).toBe('보너스 학생이 이벤트는 보너스 학생 정보가 없습니다.');
+        expect(mineBonus.textContent).toBe(
+          '재화 보너스 학생이 이벤트는 보너스 학생 정보가 없습니다.',
+        );
       });
     });
 
