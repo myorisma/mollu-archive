@@ -174,6 +174,13 @@ export function axisFor(curve: Curve, range: Range, platinumRank: number, fromZe
   return scoreAxis(fromZero ? 0 : lo, hi, fromZero ? 0 : minScoreSpan(range, platinumRank));
 }
 
+/**
+ * The unzoomed 플래티넘 구간 axis (88.13): 1위 on top and as far below the cut as the cut is below
+ * 1위, out to round ticks, so 1위 to the cut fills about the upper half. Lower scores run off the
+ * plot's bottom, clipped.
+ */
+export const platinumAxis = (top: number, cut: number): Axis => scoreAxis(cut - (top - cut), top);
+
 /** A picked range, at least [MIN_RANKS] wide around its middle and inside [view]. */
 export function clampRange(from: number, to: number, view: Range): Range {
   let [low, high] = from <= to ? [from, to] : [to, from];

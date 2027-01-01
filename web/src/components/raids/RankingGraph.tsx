@@ -22,6 +22,7 @@ import {
   overlaps,
   type Pointer,
   placeBox,
+  platinumAxis,
   platinumRange,
   pointerAt,
   pointerScoreText,
@@ -47,6 +48,8 @@ const MARGIN = { left: 64, right: 12, top: 26, bottom: 28 };
 const HEIGHT: Record<RankView, number> = { platinum: 230, whole: 250 };
 /** A drag starts after this many pixels sideways (and more sideways than up or down). */
 const DRAG_START = 6;
+/** The value box's dot radius. */
+const DOT = 5;
 
 /** About how wide a 12px Bold word or a 14px line is, to place words and the value box. */
 const wordWidth = (text: string, size: number) =>
@@ -87,7 +90,11 @@ export function RankingGraph({
 
   const base = view === 'platinum' ? platinumRange(season, curve) : wholeRange(curve);
   const range = zoom ?? base;
-  const axis = axisFor(curve, range, season.platinumRank, view === 'whole' && !zoom);
+  const top = curve[0]?.[1];
+  const axis =
+    view === 'platinum' && !zoom && season.cut != null && top !== undefined
+      ? platinumAxis(top, season.cut)
+      : axisFor(curve, range, season.platinumRank, view === 'whole' && !zoom);
   const plot: Box = {
     x: MARGIN.left,
     y: MARGIN.top,
@@ -138,7 +145,10 @@ export function RankingGraph({
   const bandOf = (rank: number) => (seasonBands.length > 0 ? bandAt(season, rank) : null);
   const box = shown && !band && plot.w > 0 ? valueBox(shown, bandOf(shown.rank)) : null;
   function valueBox(at: Pointer, difficulty: ReturnType<typeof bandOf>) {
-    const point = [x(at.rank), y(at.score)] as const;
+    // A score under the 플래티넘 구간 axis: the dot sits whole on the plot's bottom edge at its rank,
+    // with no drop line; the box keeps the real rank and score (88.13).
+    const under = y(at.score) > plot.y + plot.h;
+    const point = [x(at.rank), under ? plot.y + plot.h - DOT : y(at.score)] as const;
     const blocks = cutShown ? [cutLine, cutLabel] : [];
     const lines = [`${numberText(at.rank)}위`, pointerScoreText(at)];
     const sized = (words: string[]) => ({
@@ -149,7 +159,7 @@ export function RankingGraph({
     // Without room for three lines, the band line goes and the spots are tried again (88.13).
     for (const words of difficulty ? [full, lines] : [lines]) {
       const placed = placeBox(sized(words), point, plot, line, blocks);
-      if (placed) return { place: placed, words, point };
+      if (placed) return { place: placed, words, point, under };
     }
     const small = sized(lines);
     // Narrow: a spot that may touch the line but never the cut line or its labels (88.13), the
@@ -162,11 +172,12 @@ export function RankingGraph({
     const clearOfCut =
       placeBox(small, point, plot, [], blocks) ??
       (blocks.some((block) => overlaps(block, lowerRight)) ? null : lowerRight);
-    if (clearOfCut) return { place: clearOfCut, words: lines, point };
+    if (clearOfCut) return { place: clearOfCut, words: lines, point, under };
     return {
       place: { x: plot.x + 4, y: plot.y + plot.h - small.h - 4, ...small },
       words: lines,
       point,
+      under,
     };
   }
 
@@ -427,8 +438,15 @@ export function RankingGraph({
             )}
             {box && (
               <g className="rank-pointer">
-                <line x1={box.point[0]} x2={box.point[0]} y1={box.point[1]} y2={plot.y + plot.h} />
-                <circle cx={box.point[0]} cy={box.point[1]} r={5} />
+                {!box.under && (
+                  <line
+                    x1={box.point[0]}
+                    x2={box.point[0]}
+                    y1={box.point[1]}
+                    y2={plot.y + plot.h}
+                  />
+                )}
+                <circle cx={box.point[0]} cy={box.point[1]} r={DOT} />
                 <rect
                   className="rank-box"
                   x={box.place.x}

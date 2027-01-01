@@ -61,7 +61,7 @@ const ranking = (seasonId: number, cut: number) => ({
   importedAt: '2026-12-10T00:00:00Z',
 });
 
-/** A made-up 대결전 curve: 1위 to the cut, a drop of 1,400,000 at 25,870, a tail past 10만위. */
+/** A made-up 대결전 curve: 1위 to the cut, the last score before the drop under the 플래티넘 axis, a drop at 25,870, a tail past 10만위. */
 function grandCurve(): Point[] {
   const points: Point[] = [];
   for (let rank = 1; rank <= 100; rank++) points.push([rank, 105_300_000 - rank * 1_000]);
@@ -69,9 +69,9 @@ function grandCurve(): Point[] {
     points.push([rank, Math.round(105_200_000 - (rank / 25_800) * 1_300_000)]);
   points.push([20_000, 104_192_248]);
   points.sort((a, b) => a[0] - b[0]);
-  points.push([25_870, 103_880_000], [25_871, 102_480_000]);
+  points.push([25_870, 102_900_000], [25_871, 101_400_000]);
   for (let rank = 28_000; rank < 124_374; rank += 8_000)
-    points.push([rank, Math.round(102_000_000 * (1 - (rank - 28_000) / 200_000))]);
+    points.push([rank, Math.round(101_000_000 * (1 - (rank - 28_000) / 200_000))]);
   points.push([124_374, 50_000_000]);
   return points.filter((point, at, all) => at === 0 || point[0] !== all[at - 1]?.[0]);
 }
@@ -301,16 +301,44 @@ test('a 대결전: the sum of three armours, 1위와 차이, the table marks and
     '기록124,374개',
     `1위${top.toLocaleString('en-US')}점`,
   ]);
-  // 플래티넘 구간 ends at the rank just before the first drop, and its axis fits the scores up to
-  // there only, so 1위 to the cut stays readable (design's pick).
+  // 플래티넘 구간 ends at the rank just before the first drop. Its axis runs from 1위 down to as far
+  // below the cut as the cut is below 1위, out to round ticks (88.13): the scores under it run off
+  // the plot's bottom, clipped.
   const ticks = plot(page).locator('.rank-tick');
   await expect(ticks.last()).toHaveText('25,870위');
   const scores = (await plot(page).locator('text.rank-tick').allTextContents())
     .filter((text) => text.endsWith('만'))
-    .map((text) => Number(text.replace(/[,만]/g, '')) * 10_000);
-  expect(Math.min(...scores)).toBeLessThanOrEqual(103_880_000);
-  expect(Math.min(...scores)).toBeGreaterThan(102_480_000);
-  expect(Math.max(...scores)).toBeGreaterThanOrEqual(top);
+    .map((text) => Number(text.replace(/[,만]/g, '')) * 10_000)
+    .sort((a, b) => a - b);
+  const step = (scores[1] ?? 0) - (scores[0] ?? 0);
+  const bottom = grandCut - (top - grandCut);
+  expect(scores[0]).toBeLessThanOrEqual(bottom);
+  expect(scores[0]).toBeGreaterThan(bottom - step);
+  expect(scores.at(-1)).toBeGreaterThanOrEqual(top);
+  expect(scores.at(-1)).toBeLessThan(top + step);
+  // The line is drawn only inside the plot.
+  const clipHeight = await plot(page).evaluate((element) => {
+    const path = element.querySelector('path.rank-line') as SVGPathElement;
+    const id = path.getAttribute('clip-path')?.match(/#([^)]+)/)?.[1] ?? '';
+    return element.querySelector(`clipPath[id="${id}"] rect`)?.getAttribute('height') ?? null;
+  });
+  expect(clipHeight).toBe('230');
+  // End reaches the last rank. Its score is under the axis: the dot sits whole on the plot's bottom
+  // edge, with no drop line, and the box reads the real score (88.13).
+  await plot(page).focus();
+  await page.keyboard.press('End');
+  await expect(plot(page).locator('.rank-box-line').first()).toHaveText('102,900,000점');
+  const dot = await plot(page).evaluate((element) => {
+    const circle = element.querySelector('.rank-pointer circle') as SVGCircleElement;
+    const rect = element.querySelector('clipPath rect') as SVGRectElement;
+    const edge = rect.y.baseVal.value + rect.height.baseVal.value;
+    return {
+      bottom: circle.cy.baseVal.value + circle.r.baseVal.value - edge,
+      lines: element.querySelectorAll('.rank-pointer line').length,
+    };
+  });
+  expect(Math.abs(dot.bottom)).toBeLessThan(0.5);
+  expect(dot.lines).toBe(0);
   // 전체 shows the drop and ends at the last rank, read in full past 10만위.
   await card(page).getByRole('button', { name: '전체' }).click();
   await expect(ticks.last()).toHaveText('124,374위');

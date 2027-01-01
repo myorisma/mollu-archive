@@ -9,6 +9,7 @@ import {
   clampRange,
   manText,
   placeBox,
+  platinumAxis,
   platinumRange,
   pointerAt,
   rankTick,
@@ -111,6 +112,18 @@ describe('the views', () => {
     expect(axis.lo).toBeGreaterThan(30_000_000);
     expect(axis.lo).toBeLessThanOrEqual(38_900_000);
     expect(axis.hi).toBeGreaterThanOrEqual(40_000_000);
+  });
+
+  it('puts the cut about halfway down the 플래티넘 구간 axis: 1위 on top, as far again below the cut', () => {
+    // S40-like: 1위 105,178,306, the cut 104,888,897, a gap of 289,409 (88.13).
+    const axis = platinumAxis(105_178_306, 104_888_897);
+    expect(axis.hi).toBeGreaterThanOrEqual(105_178_306);
+    expect(axis.hi).toBeLessThanOrEqual(105_300_000);
+    expect(axis.lo).toBeLessThanOrEqual(104_599_488);
+    expect(axis.lo).toBeGreaterThanOrEqual(104_400_000);
+    const cutDown = (axis.hi - 104_888_897) / (axis.hi - axis.lo);
+    expect(cutDown).toBeGreaterThan(0.25);
+    expect(cutDown).toBeLessThan(0.6);
   });
 
   it('runs 플래티넘 구간 of a 대결전 with no drop to twice the cut rank', () => {
