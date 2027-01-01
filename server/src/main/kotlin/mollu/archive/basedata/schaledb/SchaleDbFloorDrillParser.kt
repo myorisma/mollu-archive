@@ -1,0 +1,229 @@
+package mollu.archive.basedata.schaledb
+
+import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.BossAttackType
+import mollu.archive.basedata.Terrain
+import mollu.archive.schedule.MultiFloorRaidDetails
+import tools.jackson.databind.JsonNode
+
+/** One 제약해제결전 raid ID (`MultiFloorRaid[]`) as the boss page shows it (design standard 88.15). */
+data class SchaleDbMultiFloorRaid(
+    val id: Int,
+    /** `PathName` before its first "_": the page's key. */
+    val bossKey: String,
+    val name: String,
+    val armorType: ArmorType,
+    val terrain: Terrain,
+    val sections: List<SchaleDbFloorSection>,
+)
+
+/** One 구간: floors [fromFloor] to [toFloor]. */
+data class SchaleDbFloorSection(
+    val fromFloor: Int,
+    val toFloor: Int,
+    val minLevel: Int,
+    val maxLevel: Int,
+    val attackType: BossAttackType,
+    /** `RaidSkillList` of the 구간 → `RaidSkills`, in SchaleDB's order; an unknown ID is left out. */
+    val skills: List<BossSkillText>,
+)
+
+/** One 단계 of a drill (`TimeAttack[]`), [step] from 1. */
+data class SchaleDbDrillStep(
+    val step: Int,
+    val level: Int,
+    val battleSeconds: Int,
+    /** Without the terrain and armor rules, in SchaleDB's order. */
+    val rules: List<SchaleDbDrillRule>,
+)
+
+data class SchaleDbDrillRule(
+    val name: String,
+    val icon: String,
+    val description: String,
+)
+
+/** What was read: [items] by ID, and the IDs that did not read (their stored rows stay). */
+data class FloorDrillList<T>(
+    val items: Map<Int, T>,
+    val unread: Set<Int>,
+)
+
+/**
+ * Reads the 제약해제결전 구간 and the 종합전술시험 단계 from `raids.min.json` (plan
+ * 2026-12-28-boss-pages-floor-drill, section 3). A list that is missing is null, and the import
+ * keeps what it stored (the schedule part already reports the list); an entry that does not read is
+ * a problem line and is kept as stored too.
+ * [clean] turns a SchaleDB text into ours (the marks named, the formatting tags dropped).
+ */
+internal object SchaleDbFloorDrillParser {
+    const val MULTI_FLOOR_RAIDS = "multi_floor_raid/sections"
+    const val DRILL_STEPS = "time_attack/steps"
+    private const val MAX_NAME = 100
+    private const val MAX_TEXT = 2000
+    private val RULE_ICON = Regex("[a-z0-9_]{1,100}")
+
+    /** The terrain and armor rules, which the facts show instead (design standard 88.15). */
+    private val LEFT_OUT_RULES = listOf("timeattackgeas_icon_terrain_", "timeattackgeas_icon_armortype_")
+
+    fun multiFloorRaids(
+        raids: JsonNode,
+        skills: Map<String, BossSkillText>,
+        clean: (String) -> String,
+        problems: MutableList<ScheduleProblem>,
+    ): FloorDrillList<SchaleDbMultiFloorRaid>? {
+        val list = raids.get("MultiFloorRaid")?.takeIf { it.isArray } ?: return null
+        return readEach(list, MULTI_FLOOR_RAIDS, "RaidFloors", problems) { id, node ->
+            val stem = node.text("PathName").substringBefore('_')
+            if (!MultiFloorRaidDetails.BOSS_KEY.matches(stem)) fail("PathName has no usable key")
+            val terrain =
+                node
+                    .get("Terrain")
+                    ?.let { if (it.isArray && it.size() == 1) it.get(0) else it }
+                    ?.takeIf { it.isString }
+                    ?.let { Terrain.fromSchaleDb(it.stringValue()) } ?: fail("Terrain is not one terrain")
+            val starts = node.ints("DifficultyStartFloor")
+            val floors = node.list("RaidFloors").map { it.get("Level")?.positiveInt() ?: fail("a floor has no Level") }
+            val bullets = node.list("BulletType")
+            val skillLists = node.list("RaidSkillList")
+            // A start past the last floor (125 today) has no floors: it is skipped.
+            val sections =
+                starts.withIndex().filter { (_, from) -> from in 1..floors.size }.map { (k, from) ->
+                    val to = (starts.getOrNull(k + 1)?.minus(1) ?: floors.size).coerceAtMost(floors.size)
+                    if (to < from) fail("DifficultyStartFloor is not in order")
+                    val levels = floors.subList(from - 1, to)
+                    SchaleDbFloorSection(
+                        fromFloor = from,
+                        toFloor = to,
+                        minLevel = levels.min(),
+                        maxLevel = levels.max(),
+                        attackType =
+                            bullets.getOrNull(k)?.takeIf { it.isString }?.let {
+                                BossAttackType.fromSchaleDb(it.stringValue())
+                            } ?: fail("BulletType[$k] is not an attack type"),
+                        skills =
+                            skillLists
+                                .getOrNull(k)
+                                ?.takeIf { it.isArray }
+                                ?.values()
+                                .orEmpty()
+                                .mapNotNull { ref -> ref.takeIf { it.isString }?.let { skills[it.stringValue()] } }
+                                .mapNotNull { skill ->
+                                    val text = clean(skill.description)
+                                    if (text.length >
+                                        MAX_TEXT
+                                    ) {
+                                        null
+                                    } else {
+                                        skill.copy(description = text, descriptions = emptyMap())
+                                    }
+                                },
+                    )
+                }
+            if (sections.isEmpty()) fail("no 구간 has floors")
+            SchaleDbMultiFloorRaid(
+                id = id,
+                bossKey = stem,
+                name = node.text("Name"),
+                armorType = ArmorType.fromSchaleDb(node.text("ArmorType")) ?: fail("unknown ArmorType"),
+                terrain = terrain,
+                sections = sections,
+            )
+        }
+    }
+
+    fun drillSteps(
+        raids: JsonNode,
+        clean: (String) -> String,
+        problems: MutableList<ScheduleProblem>,
+    ): FloorDrillList<List<SchaleDbDrillStep>>? {
+        val known =
+            raids
+                .get("TimeAttackRules")
+                ?.takeIf { it.isArray }
+                ?.values()
+                // Rule IDs are past the Int range: read them as Long.
+                ?.filter {
+                    it.isObject &&
+                        it.get("Id")?.let { id -> id.isIntegralNumber && id.canConvertToLong() } == true
+                }?.associateBy { it.get("Id").longValue() }
+                ?: return null
+        val list = raids.get("TimeAttack")?.takeIf { it.isArray } ?: return null
+        return readEach(list, DRILL_STEPS, "Level", problems) { _, node ->
+            val levels = node.ints("Level")
+            val seconds = node.ints("BattleDuration")
+            val rules = node.list("Rules")
+            if (seconds.size != levels.size || rules.size != levels.size) {
+                fail("Level, BattleDuration and Rules do not give one value per 단계")
+            }
+            levels.indices.map { i ->
+                SchaleDbDrillStep(
+                    step = i + 1,
+                    level = levels[i].takeIf { it > 0 } ?: fail("Level[$i] is not positive"),
+                    battleSeconds = seconds[i].takeIf { it > 0 } ?: fail("BattleDuration[$i] is not positive"),
+                    rules =
+                        (rules[i].takeIf { it.isArray } ?: fail("Rules[$i] is not a list")).values().mapNotNull { ref ->
+                            val ruleId = ref.get("Id")?.takeIf { it.isIntegralNumber }?.longValue()
+                            val rule = ruleId?.let { known[it] } ?: fail("a rule is not listed")
+                            val icon = rule.text("Icon")
+                            if (!RULE_ICON.matches(icon)) fail("rule $ruleId has no usable Icon")
+                            if (LEFT_OUT_RULES.any { icon.startsWith(it) }) return@mapNotNull null
+                            val text = clean(rule.text("Desc", MAX_TEXT))
+                            SchaleDbDrillRule(rule.text("Name"), icon, text)
+                        },
+                )
+            }
+        }
+    }
+
+    /** Each entry with an `Id` and the field [needs]; one without that field carries none and is left out. */
+    private fun <T> readEach(
+        list: JsonNode,
+        source: String,
+        needs: String,
+        problems: MutableList<ScheduleProblem>,
+        read: (Int, JsonNode) -> T,
+    ): FloorDrillList<T> {
+        val items = sortedMapOf<Int, T>()
+        val unread = sortedSetOf<Int>()
+        for (node in list.values()) {
+            if (node.get(needs) == null) continue
+            val id = node.takeIf { it.isObject }?.get("Id")?.positiveInt() ?: continue
+            try {
+                items[id] = read(id, node)
+            } catch (e: Unreadable) {
+                unread += id
+                problems += ScheduleProblem(source, "raids: $id: ${e.message}")
+            }
+        }
+        return FloorDrillList(items, unread)
+    }
+
+    private class Unreadable(
+        override val message: String,
+    ) : RuntimeException(message)
+
+    private fun fail(message: String): Nothing = throw Unreadable(message)
+
+    private fun JsonNode.positiveInt(): Int? =
+        takeIf { it.isIntegralNumber && it.canConvertToInt() }?.intValue()?.takeIf { it > 0 }
+
+    private fun JsonNode.list(field: String): List<JsonNode> =
+        get(field)?.takeIf { it.isArray }?.values()?.toList() ?: fail("$field is not a list")
+
+    private fun JsonNode.ints(field: String): List<Int> =
+        list(field).map {
+            it.takeIf { n -> n.isIntegralNumber && n.canConvertToInt() }?.intValue()
+                ?: fail("$field has a value that is not a whole number")
+        }
+
+    private fun JsonNode.text(
+        field: String,
+        max: Int = MAX_NAME,
+    ): String =
+        get(field)
+            ?.takeIf { it.isString }
+            ?.stringValue()
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() && it.length <= max } ?: fail("$field is missing or not a usable text")
+}

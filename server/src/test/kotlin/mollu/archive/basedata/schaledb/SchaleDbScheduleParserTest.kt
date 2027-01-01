@@ -322,7 +322,8 @@ class SchaleDbScheduleParserTest {
         val unknown = parse(raids { it.replace("""{"Id": 14}]]""", """{"Id": 15}]]""") })
         assertEquals(mapOf(2 to emptyList<DrillRule>()), unknown.timeAttackRules)
         assertEquals(setOf(1), unknown.timeAttackRulesUnread)
-        assertEquals(listOf("time_attack/rules"), unknown.problems.map { it.source })
+        // The boss page's 단계 read the same rules, so that drill fails there too (V95).
+        assertEquals(listOf("time_attack/rules", "time_attack/steps"), unknown.problems.map { it.source })
 
         // No drill list: nothing is known, so nothing is read (the stored rules are kept).
         val noDrills = parse(raids { it.replace(""""TimeAttack":""", """"Gone":""") })
@@ -399,8 +400,10 @@ class SchaleDbScheduleParserTest {
         for (bad in listOf("[]", """["Normal", "Laser"]""", "\"Explosion\"", "[7]")) {
             val parsed = parse(raids { it.replace(list, """"BulletType": $bad, """) })
             assertTrue(parsed.openRaids.none { it.sourceId == 1000001 }, bad)
-            assertEquals(listOf("multi_floor_raid/global"), parsed.problems.map { it.source }, bad)
-            assertTrue("BulletType" in parsed.problems.single().message, bad)
+            // The boss page's 구간 read the same list, so they fail too (V95).
+            val sources = parsed.problems.map { it.source }
+            assertEquals(listOf("multi_floor_raid/global", "multi_floor_raid/sections"), sources, bad)
+            assertTrue("BulletType" in parsed.problems.first().message, bad)
         }
     }
 

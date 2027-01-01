@@ -63,7 +63,7 @@ class ForecastService(
      * ships with the app. A file that does not read gives none (50, 50, 1) and an ERROR line; the
      * import fails on it as well.
      */
-    private val multiFloorRaidFaces: Map<String, MultiFloorRaidFace> by lazy {
+    internal val multiFloorRaidFaces: Map<String, MultiFloorRaidFace> by lazy {
         try {
             BossArtFile.readMultiFloorRaids(importProperties.bossArt)
         } catch (e: BossArtFileException) {

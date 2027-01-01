@@ -56,7 +56,7 @@ class ForecastCalculator(
         assaultSeasons(ScheduleKind.TOTAL_ASSAULT)
         assaultSeasons(ScheduleKind.GRAND_ASSAULT)
         anchoredSeasons(ScheduleKind.MULTI_FLOOR_RAID, MULTI_FLOOR_RAID_ANCHOR)
-        anchoredSeasons(ScheduleKind.TIME_ATTACK, DRILL_ANCHOR)
+        drillSeasons()
         japanOnlyTimeAttacks()
         japanOnlyStudents()
         return ForecastResult(collectingSince(), hidden.toList(), arrange())
@@ -191,6 +191,16 @@ class ForecastCalculator(
                     number?.plus(1)
                 }
             members.forEach { it.season = number }
+        }
+    }
+
+    /**
+     * A drill's season is its drill ID (plan 2026-12-28-boss-pages-floor-drill 5), as on the boss
+     * page: a drill Korea skips or swaps changes no other number. A row with no known ID has none.
+     */
+    private fun drillSeasons() {
+        for (row in rows.filter { it.kind == ScheduleKind.TIME_ATTACK }) {
+            row.season = row.sourceId ?: row.details?.let { raidId(it) }
         }
     }
 
@@ -1261,6 +1271,3 @@ private val ONGOING_ORDER: List<Set<ScheduleKind>> =
 /** 제약해제결전 30 = ID 1000002 (호크마) opened in Korea on 2026-12-09 (spec 8). */
 private val MULTI_FLOOR_RAID_ANCHOR =
     Anchor(1000002, 30, Instant.parse("2026-12-08T15:00:00Z"), Duration.ofDays(14))
-
-/** 종합전술시험 55 = drill ID 55 (사격 시험); drill IDs do not repeat (spec 8). */
-private val DRILL_ANCHOR = Anchor(55, 55, null, Duration.ofDays(36500))

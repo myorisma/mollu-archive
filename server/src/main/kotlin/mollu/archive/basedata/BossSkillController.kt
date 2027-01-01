@@ -97,7 +97,7 @@ class BossSkillController(
                 .where(BOSS_SKILLS.BOSS_KEY.eq(key))
                 .orderBy(BOSS_SKILLS.POSITION.asc())
                 .fetch()
-        val icons = iconUrls(rows.mapNotNull { it.icon })
+        val icons = bossSkillIconUrls(dsl, assets, rows.mapNotNull { it.icon })
         return BossSkillListResponse(
             rows.map {
                 BossSkillResponse(
@@ -110,17 +110,24 @@ class BossSkillController(
             },
         )
     }
+}
 
-    /** The shown URL of each icon code that has a filled row, none while the prefix is taken down. */
-    private fun iconUrls(codes: List<String>): Map<String, String> {
-        val kind = DetailPictureKind.BOSS_SKILL
-        if (codes.isEmpty() || AssetTakedown.isTakenDown(dsl, kind.prefix)) return emptyMap()
-        val p = DETAIL_PICTURES
-        return dsl
-            .select(p.CODE, p.STORAGE_KEY)
-            .from(p)
-            .where(p.KIND.eq(kind.value), p.CODE.`in`(codes), p.TAKEN_DOWN.isFalse, p.STORAGE_KEY.isNotNull)
-            .fetch()
-            .associate { it.value1()!! to assets.urlOf(it.value2())!! }
-    }
+/**
+ * The shown URL of each boss skill icon code that has a filled row, none while the prefix is taken
+ * down (also the 제약해제결전 skills, FloorDrillController).
+ */
+internal fun bossSkillIconUrls(
+    dsl: DSLContext,
+    assets: AssetsProperties,
+    codes: List<String>,
+): Map<String, String> {
+    val kind = DetailPictureKind.BOSS_SKILL
+    if (codes.isEmpty() || AssetTakedown.isTakenDown(dsl, kind.prefix)) return emptyMap()
+    val p = DETAIL_PICTURES
+    return dsl
+        .select(p.CODE, p.STORAGE_KEY)
+        .from(p)
+        .where(p.KIND.eq(kind.value), p.CODE.`in`(codes), p.TAKEN_DOWN.isFalse, p.STORAGE_KEY.isNotNull)
+        .fetch()
+        .associate { it.value1()!! to assets.urlOf(it.value2())!! }
 }

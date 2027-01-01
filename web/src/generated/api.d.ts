@@ -500,6 +500,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/drills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["drills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drills/{dungeonType}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["drill"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events": {
         parameters: {
             query?: never;
@@ -940,6 +972,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["myTactics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/multi-floor-raids": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["multiFloorRaids"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/multi-floor-raids/{bossKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["multiFloorRaid"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1758,6 +1822,46 @@ export interface components {
             kind: "divider";
             label: string;
         };
+        DrillListResponse: {
+            drills: components["schemas"]["DrillSummaryResponse"][];
+        };
+        DrillResponse: {
+            drill: components["schemas"]["DrillSummaryResponse"];
+            seasons: components["schemas"]["DrillSeasonResponse"][];
+        };
+        DrillRuleResponse: {
+            description?: string | null;
+            iconUrl?: string | null;
+            name: string;
+        };
+        DrillSeasonResponse: {
+            /** @enum {string} */
+            armorType: "light" | "heavy" | "special" | "elastic" | "composite";
+            /** @enum {string|null} */
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
+            jp?: components["schemas"]["FloorDrillRunResponse"] | null;
+            kr?: components["schemas"]["FloorDrillRunResponse"] | null;
+            /** Format: int32 */
+            season?: number | null;
+            steps: components["schemas"]["DrillStepResponse"][];
+            /** @enum {string} */
+            terrain: "street" | "outdoor" | "indoor";
+        };
+        DrillStepResponse: {
+            /** Format: int32 */
+            battleSeconds: number;
+            /** Format: int32 */
+            level: number;
+            rules: components["schemas"]["DrillRuleResponse"][];
+            /** Format: int32 */
+            step: number;
+        };
+        DrillSummaryResponse: {
+            artUrl?: string | null;
+            /** @enum {string} */
+            dungeonType: "shooting" | "defense" | "destruction" | "escort";
+            groundUrl?: string | null;
+        };
         EquipmentSlotResponse: {
             category: string;
             tiers: components["schemas"]["EquipmentTierResponse"][];
@@ -1955,6 +2059,13 @@ export interface components {
         };
         FindCardPictureRequest: {
             url: string;
+        };
+        FloorDrillRunResponse: {
+            /** Format: date-time */
+            endsAt?: string | null;
+            forecast: boolean;
+            /** Format: date-time */
+            startsAt: string;
         };
         ForecastAssaultResponse: {
             armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
@@ -2468,6 +2579,55 @@ export interface components {
             startsAt: string;
             /** @enum {string} */
             terrain: "street" | "outdoor" | "indoor";
+        };
+        MultiFloorRaidListResponse: {
+            bosses: components["schemas"]["MultiFloorRaidSummaryResponse"][];
+        };
+        MultiFloorRaidResponse: {
+            boss: components["schemas"]["MultiFloorRaidSummaryResponse"];
+            seasons: components["schemas"]["MultiFloorRaidSeasonResponse"][];
+            sections: components["schemas"]["MultiFloorRaidSectionResponse"][];
+        };
+        MultiFloorRaidSeasonResponse: {
+            /** @enum {string} */
+            armorType: "light" | "heavy" | "special" | "elastic" | "composite";
+            jp?: components["schemas"]["FloorDrillRunResponse"] | null;
+            kr?: components["schemas"]["FloorDrillRunResponse"] | null;
+            /** Format: int32 */
+            multiFloorRaidId?: number | null;
+            /** Format: int32 */
+            season?: number | null;
+            /** @enum {string} */
+            terrain: "street" | "outdoor" | "indoor";
+        };
+        MultiFloorRaidSectionResponse: {
+            /** @enum {string} */
+            attackType: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical";
+            /** Format: int32 */
+            fromFloor: number;
+            /** Format: int32 */
+            maxLevel: number;
+            /** Format: int32 */
+            minLevel: number;
+            skills?: components["schemas"]["MultiFloorRaidSkillResponse"][] | null;
+            /** Format: int32 */
+            toFloor: number;
+        };
+        MultiFloorRaidSkillResponse: {
+            description: string;
+            iconUrl?: string | null;
+            /** @enum {string|null} */
+            kind?: "ex" | "passive" | null;
+            name: string;
+        };
+        MultiFloorRaidSummaryResponse: {
+            armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
+            bossKey: string;
+            lobbyBgUrl?: string | null;
+            name: string;
+            portraitFace: components["schemas"]["PortraitFace"];
+            portraitUrl?: string | null;
+            terrains: ("street" | "outdoor" | "indoor")[];
         };
         MyInquiriesResponse: {
             hasMore: boolean;
@@ -5659,6 +5819,57 @@ export interface operations {
             };
         };
     };
+    drills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The four 종합전술시험 kinds. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrillListResponse"];
+                };
+            };
+        };
+    };
+    drill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dungeonType: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One 종합전술시험 kind: its seasons with their 단계 and rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrillResponse"];
+                };
+            };
+            /** @description No such drill kind. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     list_3: {
         parameters: {
             query?: never;
@@ -7152,6 +7363,57 @@ export interface operations {
             };
             /** @description `code`: `unauthenticated`. Not logged in as a member. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    multiFloorRaids: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every 제약해제결전 boss. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MultiFloorRaidListResponse"];
+                };
+            };
+        };
+    };
+    multiFloorRaid: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bossKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One 제약해제결전 boss: its 구간 and seasons. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MultiFloorRaidResponse"];
+                };
+            };
+            /** @description No such boss. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

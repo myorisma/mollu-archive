@@ -47,7 +47,8 @@ abstract class BaseDataDbTest {
             "truncate table season_armor_types, seasons, boss_terrains, bosses, students, " +
                 "base_data_corrections, import_runs, operation_flags, game_events, schedule_observations, " +
                 "jp_only_time_attacks, schedule_entries, time_attack_rules, event_currencies, " +
-                "enemy_stats, raid_enemies, raid_enemy_extra_stats, event_stages, reward_items " +
+                "enemy_stats, raid_enemies, raid_enemy_extra_stats, event_stages, reward_items, " +
+                "multi_floor_raids, time_attack_steps " +
                 "restart identity cascade",
         )
     }

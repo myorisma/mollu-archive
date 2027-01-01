@@ -765,6 +765,9 @@ internal class BaseDataTables(
         dsl.deleteFrom(BOSS_SKILLS).execute()
     }
 
+    /** The tables of the 제약해제결전 and 종합전술시험 pages (V95), on the same connection. */
+    fun floorDrill(): FloorDrillTables = FloorDrillTables(dsl)
+
     /** Clears every enemy name (V81), as the takedown asks. */
     fun clearEnemyNames() {
         dsl
