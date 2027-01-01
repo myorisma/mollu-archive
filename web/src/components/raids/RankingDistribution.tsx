@@ -243,8 +243,8 @@ function draw(
   );
 
   const last = spans.at(-1);
-  const topX =
-    last && top !== null && top >= last.part.lo ? xIn(last, Math.min(top, last.part.hi)) : null;
+  // 1위 only where its score is drawn: not in a zoom below it.
+  const topX = last && holds(last.part, top) && top !== null ? xIn(last, top) : null;
   const rank = (at: number): Label | null => {
     const x = xOf(scoreOfRank(t, at));
     return x === null ? null : { x, text: `${numberText(at)}위` };
