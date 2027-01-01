@@ -605,6 +605,7 @@
     --slot-empty-edge: transparent;
     --skill-empty-edge: #b6bbc2;
     --skill-empty-ink: #5a6e82;
+    --skill-tile: #2b3e5a;
     --mine-ground: #3f5675;
     --cast-far: rgb(16 40 72 / 0.28);
     --cast-near: rgb(16 40 72 / 0.14);
