@@ -345,12 +345,8 @@ test('at 320 on a 대결전 플래티넘 구간 with no clear spot, the value bo
       const [rank, score] = ((await live.textContent()) ?? '').split(', ');
       await expect(outside).toHaveText(`${rank} · ${score}`);
       await expect(outside.locator('b')).toHaveText(rank ?? '');
-      // One line keeps the row's height; only a box wrapped at 「 · 」 may grow it.
-      const lines = await outside.evaluate((element) => {
-        const [first, second] = [...element.children].map((part) => part.getBoundingClientRect());
-        return first && second && second.top >= first.bottom - 1 ? 2 : 1;
-      });
-      if (lines === 1) expect((await controls.boundingBox())?.height).toBe(height);
+      // The row never grows under the pointer, so the plot never jumps.
+      expect((await controls.boundingBox())?.height, `press ${press}`).toBe(height);
       // The dot stays on the plot.
       await expect(plot(page).locator('.rank-pointer circle')).toHaveCount(1);
     }
@@ -359,6 +355,21 @@ test('at 320 on a 대결전 플래티넘 구간 with no clear spot, the value bo
   expect(moved).toBeGreaterThan(0);
   await page.keyboard.press('End');
   await expect(outside).toHaveText(/^25,870위 · /);
+  // The longest ranks, from the end back, and the pointer over the plot.
+  for (let press = 0; press < 20; press++) {
+    expect(await onCut(page), `end press ${press}`).toBe(false);
+    expect((await controls.boundingBox())?.height, `end press ${press}`).toBe(height);
+    await page.keyboard.press('ArrowLeft');
+  }
+  const area = (await boxes(page)).plot;
+  for (let step = 0; step <= 20; step++) {
+    await page.mouse.move(
+      area.left + ((area.right - area.left) * step) / 20,
+      (area.top + area.bottom) / 2,
+    );
+    expect(await onCut(page), `hover ${step}`).toBe(false);
+    expect((await controls.boundingBox())?.height, `hover ${step}`).toBe(height);
+  }
   await page.evaluate(() => window.scrollTo(9999, 0));
   expect(await page.evaluate(() => window.scrollX)).toBe(0);
 });
