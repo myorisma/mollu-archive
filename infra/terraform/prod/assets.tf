@@ -64,8 +64,8 @@ locals {
   # fill-boss-banners, fill-boss-insane, fill-boss-lobby-bg, fill-event-banners, fill-event-enter,
   # fill-event-main, fill-event-logo, fill-raid-pictures, fill-detail-pictures; ui/stack-help/,
   # items/currency/ and ui/raid-grade/ by hand, one file at a time after the user's OK; items/reward/
-  # (keys items/reward/<kind>/<id>.png), bosses/skill-icon/, enemies/icon/ and recruitment/pickup/ by
-  # upload commands after the user's OK on the list; spec 11.1).
+  # (keys items/reward/<kind>/<id>-<hash>.webp), bosses/skill-icon/, enemies/icon/
+  # and recruitment/pickup/ by upload commands after the user's OK on the list; spec 11.1).
   asset_read_only_prefixes = [
     "ui/class/",
     "ui/sprite/",

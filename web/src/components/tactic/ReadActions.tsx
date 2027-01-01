@@ -329,20 +329,24 @@ export function useReadActions({
           <p className="dialog-actions">
             <button
               type="button"
-              className={yes.className}
-              style={yes.style}
-              aria-disabled={forking || undefined}
-              onClick={forkConfirmed}
-            >
-              {forking ? '복제하는 중' : '복제'}
-            </button>
-            <button
-              type="button"
               className={`${no.className} dialog-cancel`}
               style={no.style}
               onClick={closeAsk}
             >
               취소
+            </button>
+            <button
+              type="button"
+              className={yes.className}
+              style={yes.style}
+              aria-disabled={forking || undefined}
+              onClick={(event) => {
+                // WebKit does not focus a pressed button; the focus stays on the yes while busy.
+                event.currentTarget.focus();
+                forkConfirmed();
+              }}
+            >
+              {forking ? '복제하는 중' : '복제'}
             </button>
           </p>
         </Dialog>

@@ -1233,7 +1233,7 @@
   padding: 10px 0 2px;
 }
 
-/* The owners: a dotted --hair line between them. */
+/* The owners, with a thin dotted line between two of them. */
 .home-links dd {
   display: grid;
   margin: 0;
@@ -1246,7 +1246,7 @@
 }
 
 .home-links-owner + .home-links-owner {
-  border-top: 1px dotted var(--hair);
+  border-top: 1px dotted var(--line);
 }
 
 .home-links-name {

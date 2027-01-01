@@ -6363,6 +6363,12 @@
           "name" : {
             "type" : [ "string", "null" ]
           },
+          "olderRuns" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EventOlderRunResponse"
+            }
+          },
           "pickups" : {
             "type" : "array",
             "items" : {
@@ -6385,7 +6391,7 @@
             }
           }
         },
-        "required" : [ "currencies", "eventId", "mainStoryChapters", "pickups", "rerunDiffers", "runs", "stages" ]
+        "required" : [ "currencies", "eventId", "mainStoryChapters", "olderRuns", "pickups", "rerunDiffers", "runs", "stages" ]
       },
       "EventEntry" : {
         "type" : "object",
@@ -6477,6 +6483,26 @@
           }
         },
         "required" : [ "chapter", "part", "volume" ]
+      },
+      "EventOlderRunResponse" : {
+        "type" : "object",
+        "properties" : {
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "students" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EventPickupStudentResponse"
+            }
+          }
+        },
+        "required" : [ "endsAt", "startsAt", "students" ]
       },
       "EventPeriodResponse" : {
         "type" : "object",

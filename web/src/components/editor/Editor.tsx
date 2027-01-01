@@ -1663,6 +1663,9 @@ function SaveResultView({
           </p>
           {result.reloadError && <p className="field-error">{result.reloadError}</p>}
           <p className="panel-actions">
+            <button type="button" className={no.className} style={no.style} onClick={onKeep}>
+              내 편집 내용 남기기
+            </button>
             <button
               type="button"
               className={yes.className}
@@ -1671,9 +1674,6 @@ function SaveResultView({
               onClick={onReload}
             >
               다시 불러오기
-            </button>
-            <button type="button" className={no.className} style={no.style} onClick={onKeep}>
-              내 편집 내용 남기기
             </button>
           </p>
         </div>
@@ -1806,6 +1806,7 @@ function DraftNoticePanel({
           </button>
         ) : notice.kind === 'offer' ? (
           <>
+            {discard}
             <button
               type="button"
               {...continueLook}
@@ -1815,7 +1816,6 @@ function DraftNoticePanel({
             >
               이어서 편집
             </button>
-            {discard}
           </>
         ) : notice.kind === 'unreadable' ? (
           discard

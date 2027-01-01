@@ -23,8 +23,9 @@ import org.springframework.stereotype.Service
  * site and never writes to the store. Per kind, the rules of [RaidPictureFiller]: the codes looked at
  * are those the code knows, those with a row and those an object names; no object is `noSource`, more
  * than one `ambiguousFile`, a code the code does not know `sourceNotAllowed`; one is read back and
- * recorded only when it is a PNG (a pickup picture also a JPEG) of at most the kind's size (1 MB, a pickup
- * picture 2 MB) whose bytes match the hash in its key and the SHA-256
+ * recorded only when it is in the format the code stores for it
+ * ([mollu.archive.assets.DetailPicture.stored]: PNG, WebP, or a pickup picture's JPEG), at most the
+ * kind's size (1 MB, a pickup picture 2 MB), and its bytes match the hash in its key and the SHA-256
  * in the code, with one statement that applies only when the row is not taken down and no takedown
  * flag covers the prefix.
  *
@@ -85,7 +86,8 @@ class DetailPictureFiller(
                         val row = rows[code]
                         FillPlace(
                             "${kind.value} $code",
-                            byCode[code].orEmpty(),
+                            // The pinned ending only: an older .png beside its .webp is not a second object.
+                            byCode[code].orEmpty().filter { known[code]?.isFile(it) ?: true },
                             known[code]?.sha256,
                             row?.storageKey,
                             row?.sourceUrl,
@@ -93,8 +95,8 @@ class DetailPictureFiller(
                             row?.takenDown == true,
                             { key -> record(kind, code, key) },
                             { reason, message -> DetailPictureFailure(kind, code, reason, message) },
-                            // A pickup picture may be a JPEG; a code the code does not know fails before its bytes are read.
-                            known[code]?.format ?: ImageFormat.PNG,
+                            // The stored format; a code the code does not know fails before its bytes are read.
+                            known[code]?.stored ?: ImageFormat.PNG,
                         )
                     }
                 },

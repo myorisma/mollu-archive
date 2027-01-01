@@ -4,7 +4,7 @@
 # icons (items/gift/); the boss page's reward pictures (items/reward/item/, items/reward/equipment/,
 # items/reward/currency/, items/reward/furniture/) and rank grade pictures (ui/raid-grade/); the
 # boss skill icons (bosses/skill-icon/); the event stage enemy pictures (enemies/icon/); and the
-# official pickup pictures of the recruitment record (recruitment/pickup/, PNG or JPEG). It
+# official pickup pictures of the recruitment record (recruitment/pickup/, JPEG, or WebP from PNG). It
 # downloads nothing: a person uploads the files from a local folder first (mollu detail-pictures
 # <kind> <folder> s3://<bucket>/, the enemy pictures mollu enemy-pictures <folder> s3://<bucket>/, the
 # pickup pictures mollu pickup-pictures <folder> s3://<bucket>/; the private operations guide), and this unit lists each prefix in the asset bucket, checks each object
@@ -15,7 +15,7 @@
 # Installed to /usr/local/lib/systemd/system/ like the copy units, so that a takedown can mask it.
 #
 # Exit codes: 0 done (a code without a picture is left as it is), 2 some picture was wrong (two
-# objects for one code, a code not in the code, not a PNG, the key or the SHA-256 does not match the
+# objects for one code, a code not in the code, not of its stored format, the key or the SHA-256 does not match the
 # content), 1 a kind failed (taken down, the store cannot be read); the other kinds still run.
 [Unit]
 Description=mollu-archive student detail picture fill

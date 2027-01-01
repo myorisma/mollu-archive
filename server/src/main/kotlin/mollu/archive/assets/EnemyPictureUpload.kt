@@ -10,8 +10,9 @@ import kotlin.system.exitProcess
  *
  * As [EventPictureUpload]: each picture of [EnemyPictureHashes] is `<icon code>.png` at the top of the
  * folder, must have its SHA-256, be a PNG of at most 1 MB and hold no chunk but the picture and its
- * colour information. A bad or missing file stops before anything is written. The key is
- * `enemies/icon/<icon code in lower case>-<first 12 hex digits of SHA-256>.png`. Other files in the
+ * colour information. It is stored as WebP at the banners' setting ([DetailPictureKind.webp]), and the
+ * pin is the WebP's SHA-256. A bad or missing file stops before anything is written. The key is
+ * `enemies/icon/<icon code in lower case>-<first 12 hex digits of SHA-256>.webp`. Other files in the
  * folder are not read. Nothing is ever removed here. The server half is the `enemy` kind of
  * `fill-detail-pictures` ([DetailPictureKind.ENEMY]), which records the keys.
  */
@@ -30,13 +31,16 @@ object EnemyPictureUpload {
             AssetPrefixes.ENEMY_ICON,
             MAX_BYTES,
             pictures.map { (icon, sha256) ->
-                val code = icon.lowercase()
+                // The fill's own picture, so the key and the format are the ones it looks for.
+                val picture = DetailPicture(DetailPictureKind.ENEMY, icon.lowercase(), sha256)
                 UploadPicture(
                     icon,
                     "$icon.png",
                     sha256,
-                    { AssetKeys.uiIcon(AssetPrefixes.ENEMY_ICON, code, it) },
-                    { AssetKeys.isUiIconFile(AssetPrefixes.ENEMY_ICON, code, it) },
+                    picture::key,
+                    picture::isFile,
+                    convert = picture.convert,
+                    stored = picture.stored,
                 )
             },
             folder,

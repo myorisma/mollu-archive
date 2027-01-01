@@ -134,7 +134,8 @@ test('the admin resets a name and the member sees the notice once, then renames'
   const close = notice.getByRole('button', { name: '닫기' });
   const goBox = await go.boundingBox();
   const closeBox = await close.boundingBox();
-  expect(goBox && closeBox && closeBox.y >= goBox.y + goBox.height).toBe(true);
+  // 닫기 above, the yes below (direction.md 5.2a).
+  expect(goBox && closeBox && goBox.y >= closeBox.y + closeBox.height).toBe(true);
   expect(goBox?.height ?? 0).toBeGreaterThanOrEqual(44);
   await noSidewaysScroll(page, '390 notice');
 

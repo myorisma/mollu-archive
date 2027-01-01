@@ -11,7 +11,7 @@
 #
 # Exit codes: 0 done (a name without a picture is left as it is), 2 some picture was wrong (two
 # objects for one name, a name not in the code, not a picture of its format (PNG; the
-# 제약해제결전 bosses and background and the volume banners: WebP), the key or the SHA-256 does not match
+# 제약해제결전 bosses and background, the 전술 대회 maps and the volume banners: WebP), the key or the SHA-256 does not match
 # the content), 1 the run failed (taken down, the store cannot be read).
 [Unit]
 Description=mollu-archive future schedule card picture fill

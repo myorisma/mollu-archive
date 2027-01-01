@@ -238,6 +238,77 @@ class EventPageApiTest {
         )
     }
 
+    /** Event story rework plan 9: the older Korean runs of 701 from the checked list. */
+    @Test
+    fun `701's older runs each take the banners that start in them, never the event's pickups`() {
+        for (id in listOf(10005, 10006, 10007)) student(id)
+        // A Korean start before the older runs: their banners still stay out of the pickups.
+        event(701, "first", "2021-12-01T11:00", "2022-01-04T11:00")
+        // Periods 2 to 5: in the first, second and fourth older run, and one after them.
+        for (start in listOf("2022-06-28", "2023-01-03", "2023-05-16", "2024-06-11")) {
+            dsl.execute(
+                "insert into recruitment_periods (starts_at, ends_at) values ($T, $T)",
+                ts("${start}T11:00"),
+                ts("${start}T11:00", 14),
+            )
+        }
+        // Ends a week after the first run: still that run's, as it starts in it.
+        banner("pickup", 701, 10005, period = 2)
+        // A 복각 student, and one out before in a first banner (first, not New).
+        banner("pickup", 701, 10006, rerun = true, period = 3)
+        banner("pickup", 701, 10005, period = 3)
+        banner("pickup", 701, 10007, period = 4)
+        banner("pickup", 701, 10007, rerun = true, period = 5)
+        // Starts exactly as the first run ends: not that run's, so it stays in the pickups.
+        dsl.execute(
+            "insert into recruitment_periods (starts_at, ends_at) values ($T, $T)",
+            ts("2022-07-05T12:00"),
+            ts("2022-07-05T12:00", 14),
+        )
+        banner("pickup", 701, 10006, rerun = true, period = 6)
+        val detail = events.detail(701, now)
+        assertEquals(
+            listOf(
+                EventOlderRunResponse(kst("2022-06-21T04:00"), kst("2022-07-05T12:00"), firsts(10005)),
+                EventOlderRunResponse(
+                    kst("2022-12-27T11:00"),
+                    kst("2023-01-10T10:59"),
+                    listOf(
+                        EventPickupStudentResponse(10006, PickupRunType.RERUN, isNew = false),
+                        EventPickupStudentResponse(10005, PickupRunType.FIRST, isNew = false),
+                    ),
+                ),
+                // A run of the list with no banner here: its dates, no students.
+                EventOlderRunResponse(kst("2023-02-14T11:00"), kst("2023-02-28T10:59"), emptyList()),
+                EventOlderRunResponse(kst("2023-05-16T11:00"), kst("2023-05-30T10:59"), firsts(10007)),
+            ),
+            detail.olderRuns,
+        )
+        assertEquals(
+            listOf(
+                EventPickupResponse(
+                    EventRunType.FIRST,
+                    ForecastState.CONFIRMED,
+                    listOf(
+                        EventPickupStudentResponse(10007, PickupRunType.RERUN, isNew = false),
+                        EventPickupStudentResponse(10006, PickupRunType.RERUN, isNew = false),
+                    ),
+                ),
+            ),
+            detail.pickups,
+        )
+        assertEquals(emptyList(), events.detail(844, now).olderRuns)
+        mockMvc.get("/api/v1/events/701").andExpect {
+            jsonPath("$.olderRuns.length()") { value(4) }
+            jsonPath("$.olderRuns[0].startsAt") { exists() }
+            jsonPath("$.olderRuns[0].endsAt") { exists() }
+            jsonPath("$.olderRuns[1].students[0].id") { value(10006) }
+            jsonPath("$.olderRuns[1].students[0].runType") { value("rerun") }
+            jsonPath("$.olderRuns[1].students[0].isNew") { value(false) }
+        }
+        mockMvc.get("/api/v1/events/844").andExpect { jsonPath("$.olderRuns.length()") { value(0) } }
+    }
+
     @Test
     fun `stages are 퀘스트 then 챌린지 by number, and the event_stages flag hides the names at once`() {
         val stages =
