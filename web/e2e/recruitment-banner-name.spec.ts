@@ -143,7 +143,6 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.goto('/me/recruitment/1');
       await expect(page.locator('.rr-part .rr-chosen .rr-pick-name')).toHaveText(NAME);
       const m = await measure(page);
-      console.log(`banner name ${scheme} ${width}: ${JSON.stringify(m)}`);
       expect.soft(m.sideways, `sideways at ${width}`).toBeLessThanOrEqual(0);
       expect.soft(m.title, `title at ${width}`).toBe(NAME);
       expect.soft(m.cut, `name shown in full at ${width}`).toBeLessThanOrEqual(0);
