@@ -1410,11 +1410,18 @@
     grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
   }
 
+  /* A scroll box cuts what is drawn outside it: 4px of padding, taken back by the margin, holds
+     the focus rings of the summary and the portraits (2px, 2px out) with nothing moved, and the
+     scroll padding keeps that room under a portrait the focus scrolls to. */
   .home-pickups-next {
+    margin: -4px;
+    padding: 4px;
+    scroll-padding: 4px;
     overflow-y: auto;
   }
 
   .home-pickups-now + .home-pickups-next {
+    margin-left: 0;
     padding-left: var(--space-4);
     border-left: 1px solid var(--line);
   }

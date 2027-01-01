@@ -16,13 +16,16 @@
   color: var(--link);
 }
 
-/* The press area: from the name down, 44px at least (rules 2), into the space under the card and
-   never over the picture. */
+/* The press area: 44px at least both ways (68.4, rules 2), centred on the name, from its top down
+   into the space under the card and never over the picture. The focus ring stays on the text. */
 .fcard-name-link::after {
   content: "";
   position: absolute;
-  inset: 0 0 auto;
+  top: 0;
+  left: 50%;
+  width: max(100%, 44px);
   height: max(100%, 44px);
+  transform: translateX(-50%);
 }
 
 .fcard-name-link:hover {

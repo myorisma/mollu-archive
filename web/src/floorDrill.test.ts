@@ -85,7 +85,7 @@ describe('floorDrill', () => {
     const old: PageSeason = { season: null, jp: run('2026-10-01T00:00:00Z', null), kr: null };
     const running: PageSeason = {
       season: 57,
-      jp: null,
+      jp: run('2026-12-01T00:00:00Z', '2026-12-08T00:00:00Z'),
       kr: run('2027-01-06T00:00:00Z', '2027-01-13T00:00:00Z'),
     };
     const all = [running, old];
@@ -96,6 +96,32 @@ describe('floorDrill', () => {
     const coming: PageSeason = { season: 58, jp: null, kr: run('2027-02-01T00:00:00Z', null) };
     expect(seasonState(old, NOW, [old, coming])).toBe('now');
     expect(featuredSeason([old, running], NOW)).toBe(running);
+  });
+
+  it('ends a run with no end only by a later start on its own server', () => {
+    // A Japan-only run: another season's later Korean start says nothing about Japan.
+    const japan: PageSeason = { season: null, jp: run('2026-10-01T00:00:00Z', null), kr: null };
+    const koreanLater: PageSeason = {
+      season: 50,
+      jp: run('2026-06-01T00:00:00Z', '2026-06-08T00:00:00Z'),
+      kr: run('2026-12-01T00:00:00Z', '2026-12-08T00:00:00Z'),
+    };
+    expect(seasonState(japan, NOW, [japan, koreanLater])).toBe('now');
+    // A Korean run: a later Japanese start says nothing about Korea.
+    const korea: PageSeason = { season: 57, jp: null, kr: run('2026-12-01T00:00:00Z', null) };
+    const japanLater: PageSeason = {
+      season: null,
+      jp: run('2027-01-01T00:00:00Z', '2027-01-08T00:00:00Z'),
+      kr: null,
+    };
+    expect(seasonState(korea, NOW, [korea, japanLater])).toBe('now');
+    // A Japan-only run ends by a later Japanese start, of a season Korea has run too.
+    const japanAgain: PageSeason = {
+      season: 51,
+      jp: run('2026-11-01T00:00:00Z', '2026-11-08T00:00:00Z'),
+      kr: run('2027-03-01T00:00:00Z', null),
+    };
+    expect(seasonState(japan, NOW, [japan, japanAgain])).toBe('past');
   });
 
   it('features the running season, else the nearest coming, else the latest past', () => {

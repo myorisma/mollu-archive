@@ -18,6 +18,7 @@ import { bossPagePath, featuredRow, type RaidContent, type RaidRow, raidRows } f
 import { bossPictures } from '../tactic/editor/preview';
 import { dateRangeText } from '../tactic/format';
 import { useArrivalFocus } from '../useArrivalFocus';
+import { useEntryState, useScrollPlace } from '../useScrollPlace';
 import { RaidsFailed, useRaidData } from './RaidsPage';
 import { TypeBadge } from './StudentDetailPage';
 
@@ -91,7 +92,9 @@ export function BossesPage() {
   const [drillReloads, setDrillReloads] = useState(0);
   const floors = useList(fetchMultiFloorRaids, floorReloads);
   const drills = useList(fetchDrills, drillReloads);
-  const [content, setContent] = useState<RaidContent | null>(null);
+  // Back from a boss page finds the 콘텐츠 and the scroll place as they were, once the lists are in.
+  const [content, setContent] = useEntryState<RaidContent | null>('bosses-content', null);
+  useScrollPlace(answer?.status === 'loaded' && floors !== null && drills !== null);
   const now = new Date();
 
   return (

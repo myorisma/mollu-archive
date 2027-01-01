@@ -2377,6 +2377,49 @@ async function servePickups(
   });
 }
 
+// The opened 다음 모집 예정 is a scroll box at wide widths, which would cut a focus ring drawn
+// outside its summary or a portrait.
+for (const width of [390, 1440]) {
+  test(`at ${width} the home's opened 다음 모집 예정 cuts no focus ring`, async ({ page }) => {
+    await servePickups(page, true);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const next = page.locator('.home-pickups-next');
+    // By the keyboard, so the ring is drawn.
+    await next.locator('summary').focus();
+    await page.keyboard.press('Enter');
+    await expect(next).toHaveAttribute('open', '');
+    const targets = next.locator('summary, a');
+    expect(await targets.count()).toBeGreaterThan(1);
+    for (const target of await targets.all()) {
+      await target.focus();
+      const cut = await target.evaluate((element) => {
+        const style = getComputedStyle(element);
+        const out = Number.parseFloat(style.outlineOffset) + Number.parseFloat(style.outlineWidth);
+        const own = element.getBoundingClientRect();
+        const found: string[] = [];
+        for (let up = element.parentElement; up && up !== document.body; up = up.parentElement) {
+          const { overflowX, overflowY } = getComputedStyle(up);
+          if (overflowX === 'visible' && overflowY === 'visible') continue;
+          const box = up.getBoundingClientRect();
+          const over = Math.max(
+            box.left - (own.left - out),
+            box.top - (own.top - out),
+            own.right + out - box.right,
+            own.bottom + out - box.bottom,
+          );
+          if (over > 0.5) found.push(`${up.className}: ${over}px`);
+        }
+        return { ring: style.outlineStyle, cut: found };
+      });
+      expect(cut.ring).not.toBe('none');
+      expect(cut.cut).toEqual([]);
+    }
+    // A short test: the icons route may still be fetching when it ends.
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  });
+}
+
 /** Where a zone's parts are, in the page's pixels. */
 async function measureZone(page: Page, eventName: string) {
   const row = page.locator('.future-row', { hasText: eventName });
