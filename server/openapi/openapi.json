@@ -11059,6 +11059,10 @@
           "imageUrl" : {
             "type" : [ "string", "null" ]
           },
+          "jpReleasedOn" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
           "linkedStudentId" : {
             "type" : [ "integer", "null" ],
             "format" : "int32"
@@ -11352,6 +11356,10 @@
           },
           "imageUrl" : {
             "type" : [ "string", "null" ]
+          },
+          "jpReleasedOn" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
           },
           "linkedStudentId" : {
             "type" : [ "integer", "null" ],

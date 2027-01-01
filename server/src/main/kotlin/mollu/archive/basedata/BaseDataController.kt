@@ -178,6 +178,7 @@ class BaseDataController(
                 .groupBy({ it.value1()!! }, { it.value2()!! })
         val exTags = dsl.exTags(STUDENT_EX_TAGS.ENABLED.isTrue).groupBy({ it.studentId }, { it.tag })
         val releasedOn = dsl.krReleaseDays(clock.now())
+        val jpReleasedOn = dsl.jpReleaseDays()
         // The upper-body picture as GET /home and GET /forecast send it, and the full-body one: hidden
         // by a takedown flag.
         val takenDown =
@@ -214,6 +215,7 @@ class BaseDataController(
                         exTags = exTags[r.id].orEmpty(),
                         position = r.position?.let { code<Position>(it) },
                         releasedOn = releasedOn[r.id],
+                        jpReleasedOn = if (r.releasedGlobal!!) null else jpReleasedOn[r.id],
                         starGrade = r.starGrade?.toInt(),
                         school = r.school,
                         weaponType = r.weaponType,

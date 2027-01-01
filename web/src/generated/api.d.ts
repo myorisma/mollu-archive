@@ -3548,6 +3548,8 @@ export interface components {
             /** Format: int32 */
             id: number;
             imageUrl?: string | null;
+            /** Format: date */
+            jpReleasedOn?: string | null;
             /** Format: int32 */
             linkedStudentId?: number | null;
             name: string;
@@ -3643,6 +3645,8 @@ export interface components {
             /** Format: int32 */
             id: number;
             imageUrl?: string | null;
+            /** Format: date */
+            jpReleasedOn?: string | null;
             /** Format: int32 */
             linkedStudentId?: number | null;
             name: string;
