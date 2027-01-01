@@ -49,7 +49,6 @@ async function savePublicTactic(context: BrowserContext, page: Page): Promise<st
         seasonId: null,
         videoUrl: null,
         score: null,
-        clearTime: null,
         document: JSON.parse(EXAMPLE_DOCUMENT),
       },
     },

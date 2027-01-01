@@ -97,7 +97,6 @@ class TacticForkApiTest : TacticDbTest() {
         assertEquals(document(before), document(fork))
         // Not copied, and a new tactic's own values.
         assertNull(fork.score)
-        assertNull(fork.clearTime)
         assertNull(fork.draft)
         assertNull(fork.draftSavedAt)
         assertNull(fork.hiddenAt)
@@ -405,7 +404,6 @@ class TacticForkApiTest : TacticDbTest() {
                     seasonId = seasons.jpTotalAssault,
                     videoUrl = "https://www.youtube.com/watch?v=abcdefghijk",
                     score = "4006+",
-                    clearTime = "03:00.000",
                     document = document,
                 )
             } else {

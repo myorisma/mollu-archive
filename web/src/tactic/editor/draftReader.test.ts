@@ -208,12 +208,59 @@ describe('readDraft', () => {
 
   it('reads the tactic info of before 2026-12-03 as text, without 원작자', () => {
     const old = { ...content(), originalAuthor: '원작선생', score: 4006, clearTimeMs: 185_250 };
-    Reflect.deleteProperty(old, 'clearTime');
     const read = readDraft(stored({ v: 2, tactic: old }));
     expect(read).not.toHaveProperty('originalAuthor');
     expect(read).not.toHaveProperty('clearTimeMs');
     expect(read?.score).toBe('4006');
-    expect(read?.clearTime).toBe('03:05.250');
+    expect(read).not.toHaveProperty('clearTime');
+    expect(read?.document.parties.at(-1)?.clearTime).toBe('03:05.250');
+  });
+
+  // Spec 6.3 "Drafts are not touched by V94": the cover's clear time moves into the last party.
+  describe('the cover clear time of an older draft', () => {
+    const party = { members: [], startSkills: [], steps: [] };
+    const draft = (clearTime: unknown, parties: object[]) =>
+      stored({
+        v: 2,
+        tactic: {
+          ...content({ document: { schemaVersion: 2, parties: parties as never } }),
+          clearTime,
+        },
+      });
+    const times = (read: TacticContent | null) =>
+      read?.document.parties.map((each) => each.clearTime ?? null);
+
+    it('goes into the one party', () => {
+      const read = readDraft(draft('1:39.966', [party]));
+      expect(read).not.toHaveProperty('clearTime');
+      expect(times(read)).toEqual(['1:39.966']);
+    });
+
+    it('goes into the last of two or more parties', () => {
+      expect(times(readDraft(draft('02:41.500', [party, party, party])))).toEqual([
+        null,
+        null,
+        '02:41.500',
+      ]);
+    });
+
+    it('gives way to a time the last party has', () => {
+      const read = readDraft(draft('02:41.500', [party, { ...party, clearTime: '0:47.666' }]));
+      expect(read).not.toHaveProperty('clearTime');
+      expect(times(read)).toEqual([null, '0:47.666']);
+    });
+
+    it.each([
+      ['with no party', '1:00.000', []],
+      ['when blank', '  ', [party]],
+      ['when it is not text', 61_000, [party]],
+      ['when null', null, [party]],
+    ])('is dropped %s, and the draft still reads', (_, time, parties) => {
+      const read = readDraft(draft(time, parties));
+      expect(read).not.toBeNull();
+      expect(read).not.toHaveProperty('clearTime');
+      expect(read?.document.parties.every((each) => each.clearTime === undefined)).toBe(true);
+    });
   });
 });
 

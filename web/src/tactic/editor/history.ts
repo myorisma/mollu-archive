@@ -133,7 +133,6 @@ const COVER_WORDS: Partial<Record<keyof TacticContent, string>> = {
   description: '설명 수정',
   videoUrl: '참고 영상 수정',
   score: '점수 수정',
-  clearTime: '클리어 시간 수정',
   seasonId: '시즌 수정',
 };
 
@@ -197,6 +196,9 @@ function describeParty(
   }
   if (was.startSkills !== now.startSkills) return { label: '시작 스킬 수정', stepId: null };
   if (was.startHp !== now.startHp) return { label: '시작 체력 수정', stepId: null };
+  if ((was.clearTime ?? null) !== (now.clearTime ?? null)) {
+    return { label: '클리어 시간 수정', stepId: null };
+  }
   if ((was.name ?? '') !== (now.name ?? '')) {
     return { label: `파티 이름 수정 (${partyName(now, index)})`, stepId: null };
   }

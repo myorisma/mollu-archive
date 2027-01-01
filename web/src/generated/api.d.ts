@@ -3971,7 +3971,6 @@ export interface components {
             /** @enum {string} */
             armorType: "light" | "heavy" | "special" | "elastic" | "composite";
             bossKey: string;
-            clearTime?: string | null;
             /** @enum {string} */
             content: "total_assault" | "grand_assault";
             description: string;
