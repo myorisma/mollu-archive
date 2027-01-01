@@ -143,6 +143,11 @@ export function stillRefused(error: FieldError, sent: TacticContent, now: Tactic
     };
     return timing(sent) === timing(now);
   }
+  if (field?.area === 'party' && field.field === 'clearTime') {
+    // The same text at that place is refused the same way, whichever party holds it now.
+    const time = (content: TacticContent) => content.document.parties[field.party]?.clearTime;
+    return time(sent) === time(now);
+  }
   if (error.reason === 'startHpRequired' && field?.area === 'party') {
     const party = now.document.parties[field.party];
     return party !== undefined && party.members.length > 0 && !hasStartHp(party);

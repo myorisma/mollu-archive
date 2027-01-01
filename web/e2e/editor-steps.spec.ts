@@ -316,6 +316,10 @@ test('"수정할 곳" goes to the refused clear time of another party (38.5)', a
   await expect(page.getByRole('tab', { name: '2파티' })).toHaveAttribute('aria-selected', 'true');
   await expect(time).toBeFocused();
   await expect(time).toHaveAttribute('aria-invalid', 'true');
+  // Review of PR 653 r3: a shorter time is no longer the refused one, before any save.
+  await time.press('Backspace');
+  await expect(page.locator('.editor-state .problems')).toHaveCount(0);
+  await expect(time).not.toHaveAttribute('aria-invalid', 'true');
 });
 
 test('an empty party shows faded examples, gone with the first card (T10)', async ({
