@@ -531,8 +531,8 @@ class EventService(
                     runs.map {
                         EventRunResponse(
                             EventRunType.fromCode(it.runType!!)!!,
-                            period(it.globalStartsAt, it.globalEndsAt),
-                            period(it.jpStartsAt, it.jpEndsAt),
+                            period(it, Region.GLOBAL, it.globalStartsAt, it.globalEndsAt),
+                            period(it, Region.JP, it.jpStartsAt, it.jpEndsAt),
                         )
                     },
                 bannerUrl = url(id, EventPictureKind.BANNER),
@@ -543,10 +543,19 @@ class EventService(
         }
     }
 
+    /**
+     * A region's period of [run]; a stored far-off close reads as no end, and an end the source leaves
+     * out comes from [EventReviewedEnds].
+     */
     private fun period(
+        run: GameEventsRecord,
+        region: Region,
         start: OffsetDateTime?,
         end: OffsetDateTime?,
-    ) = start?.let { EventPeriodResponse(it.toInstant(), end?.toInstant()) }
+    ) = start?.let {
+        val endsAt = EventReviewedEnds.endOf(run.eventId!!, run.runType!!, region, end?.toInstant())
+        EventPeriodResponse(it.toInstant(), endsAt)
+    }
 
     private companion object {
         const val NOT_FOUND_DETAIL = "No such event, or it has not opened."
