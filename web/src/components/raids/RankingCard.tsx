@@ -63,7 +63,6 @@ export function RankingCard({
   const picked = japan.find((season) => season.id === chosen) ?? newest;
   return (
     <RankingCardBody
-      key={picked.id}
       japan={japan}
       picked={picked}
       onPick={setChosen}
@@ -73,10 +72,11 @@ export function RankingCard({
   );
 }
 
+/** The season's figures, with the season they belong to: a pick shows no other season's. */
 type Detail =
   | { status: 'loading' }
-  | { status: 'failed' }
-  | { status: 'loaded'; data: RankingSeasonDetail };
+  | { status: 'failed'; seasonId: number }
+  | { status: 'loaded'; seasonId: number; data: RankingSeasonDetail };
 
 function RankingCardBody({
   japan,
@@ -93,24 +93,29 @@ function RankingCardBody({
 }) {
   const stats = list.get(picked.id) ?? null;
   const [reloads, setReloads] = useState(0);
-  const [detail, setDetail] = useState<Detail>({ status: 'loading' });
+  const [fetched, setFetched] = useState<Detail>({ status: 'loading' });
   const [asTable, setAsTable] = useState(false);
   // [reloads] is in the list to ask again after a failure.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useEffect(() => {
     if (!stats) return;
     const controller = new AbortController();
-    setDetail({ status: 'loading' });
-    fetchRankingSeason(stats.seasonId, controller.signal)
+    const { seasonId } = stats;
+    setFetched({ status: 'loading' });
+    fetchRankingSeason(seasonId, controller.signal)
       .then((data) => {
-        if (!controller.signal.aborted) setDetail({ status: 'loaded', data });
+        if (!controller.signal.aborted) setFetched({ status: 'loaded', seasonId, data });
       })
       .catch(() => {
-        if (!controller.signal.aborted) setDetail({ status: 'failed' });
+        if (!controller.signal.aborted) setFetched({ status: 'failed', seasonId });
       });
     return () => controller.abort();
   }, [stats, reloads]);
 
+  const detail: Detail =
+    fetched.status !== 'loading' && fetched.seasonId === stats?.seasonId
+      ? fetched
+      : { status: 'loading' };
   const grand = picked.content === 'grand_assault';
   const loaded = stats && detail.status === 'loaded' ? detail.data : null;
   const curve = (loaded?.curve ?? []) as unknown as Curve;
@@ -136,6 +141,9 @@ function RankingCardBody({
           options={japan.map((season) => ({
             value: season.id,
             label: `${japanSeasonName(season)} · ${dateRangeText(season.jp?.startsAt ?? '', season.jp?.endsAt ?? null)}`,
+            // Narrow (320): the name, the dates on line 2 of the row (as 점수 보상, 88.8).
+            short: japanSeasonName(season),
+            detail: dateRangeText(season.jp?.startsAt ?? '', season.jp?.endsAt ?? null),
           }))}
           onChange={(id) => id !== null && onPick(id)}
         />
@@ -162,6 +170,7 @@ function RankingCardBody({
             <RankTable season={stats} curve={curve} />
           ) : (
             <RankingGraph
+              key={stats.seasonId}
               season={stats}
               curve={curve}
               name={`${japanSeasonName(picked)} 순위별 점수${
@@ -261,11 +270,12 @@ function RankTable({ season, curve }: { season: RankingSeason; curve: Curve }) {
               <th scope="col">점수</th>
             </tr>
           </thead>
-          <tbody>
-            {list.map((each) => {
-              const cut = hasCut && each.from <= cutRank && cutRank <= each.to;
-              return (
-                <tr key={each.difficulty} className={cut ? 'is-cut' : undefined}>
+          {/* A tbody a row: the line between rows is the stat tables' tbody + tbody. */}
+          {list.map((each) => {
+            const cut = hasCut && each.from <= cutRank && cutRank <= each.to;
+            return (
+              <tbody key={each.difficulty}>
+                <tr className={cut ? 'is-cut' : undefined}>
                   <th scope="row">
                     <span className="stat-word">
                       <DifficultyWord difficulty={each.difficulty} />
@@ -280,9 +290,9 @@ function RankTable({ season, curve }: { season: RankingSeason; curve: Curve }) {
                   <td className="rank-col">{range(each.from, each.to, numberText)}</td>
                   <td>{range(each.scoreFrom, each.scoreTo, manText)}</td>
                 </tr>
-              );
-            })}
-          </tbody>
+              </tbody>
+            );
+          })}
         </table>
       </TableScroll>
     );
@@ -301,12 +311,12 @@ function RankTable({ season, curve }: { season: RankingSeason; curve: Curve }) {
             <th scope="col">점수</th>
           </tr>
         </thead>
-        <tbody>
-          {marks.map((rank) => {
-            const score = stored.get(rank);
-            const cut = hasCut && rank === cutRank;
-            return (
-              <tr key={rank} className={cut ? 'is-cut' : undefined}>
+        {marks.map((rank) => {
+          const score = stored.get(rank);
+          const cut = hasCut && rank === cutRank;
+          return (
+            <tbody key={rank}>
+              <tr className={cut ? 'is-cut' : undefined}>
                 <th scope="row">
                   {numberText(rank)}위{cut && ' (컷)'}
                 </th>
@@ -316,9 +326,9 @@ function RankTable({ season, curve }: { season: RankingSeason; curve: Curve }) {
                     : approxText(scoreAt(curve, rank))}
                 </td>
               </tr>
-            );
-          })}
-        </tbody>
+            </tbody>
+          );
+        })}
       </table>
     </TableScroll>
   );

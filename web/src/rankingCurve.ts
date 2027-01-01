@@ -18,13 +18,15 @@ export type Pointer = { rank: number; score: number; exact: boolean };
 const NUMBER = new Intl.NumberFormat('ko-KR');
 export const numberText = (value: number) => NUMBER.format(value);
 
-/** 「4,000만」: a score in 만, for the ticks and the cut's label. */
+/** 「4,000만」: a score in 만, for the ticks and the cut's label; under 1만 in full. */
 export const manText = (score: number) =>
-  score === 0 ? '0' : `${numberText(Math.round(score / 10_000))}만`;
+  score < 10_000 ? numberText(score) : `${numberText(Math.round(score / 10_000))}만`;
 
-/** 「1위」, 「10,000위」, 「10만위」 (88.13 "Axes"). */
+/** 「1위」, 「10,000위」, 「10만위」 (88.13 "Axes"): 만 only for a whole 만, so no two ticks read alike. */
 export const rankTick = (rank: number) =>
-  rank >= 100_000 ? `${numberText(Math.round(rank / 10_000))}만위` : `${numberText(rank)}위`;
+  rank >= 100_000 && rank % 10_000 === 0
+    ? `${numberText(Math.round(rank / 10_000))}만위`
+    : `${numberText(rank)}위`;
 
 /** The score of a point the line passes without a stored one there: 「약 3,937만 점」 (plan 7). */
 export const approxText = (score: number) =>
@@ -133,9 +135,10 @@ const DROP_SHARE = 0.01;
 
 /**
  * 플래티넘 구간 (88.13 "Ranges"): from 1위 to the end of the band that holds the cut, the scores
- * from that band's lowest to the 1위 score. Without bands (대결전), to just before the first drop
- * after the cut, rounded up to a round rank: a fall of [DROP_SHARE] of the cut between two
- * neighbouring ranks; with none, to twice the platinum rank. Never past the last rank.
+ * from that band's lowest to the 1위 score. Without bands (대결전), to the rank just before the first
+ * drop after the cut (a fall of [DROP_SHARE] of the cut between two neighbouring ranks), so the axis
+ * fits 1위 to the cut and leaves the drop to 전체; with none, to twice the platinum rank. Never past
+ * the last rank.
  */
 export function platinumRange(season: RankingSeason, curve: Curve): Range {
   const last = curve.at(-1)?.[0] ?? 1;
@@ -148,8 +151,7 @@ export function platinumRange(season: RankingSeason, curve: Curve): Range {
   for (let at = firstAtOrAfter(curve, season.platinumRank); at + 1 < curve.length; at++) {
     const [here, next] = [curve[at], curve[at + 1]];
     if (here && next && next[0] - here[0] <= 1 && here[1] - next[1] >= cut * DROP_SHARE) {
-      const step = niceStep(here[0], 5);
-      end = Math.ceil(here[0] / step) * step;
+      end = here[0];
       break;
     }
   }
@@ -191,12 +193,15 @@ export function zoomIn(range: Range, around: number, view: Range): Range {
   return clampRange(around - half, around + half, view);
 }
 
-/** 「−」: twice the shown ranks around the middle; null once that is the whole view. */
+/**
+ * 「−」: twice the shown ranks around the middle; null once that reaches the whole view (88.13: at
+ * most the whole view, and off there), a rank short from rounding included.
+ */
 export function zoomOut(range: Range, view: Range): Range | null {
   const span = range.to - range.from;
-  if (span * 2 >= view.to - view.from) return null;
   const middle = (range.from + range.to) / 2;
-  return clampRange(middle - span, middle + span, view);
+  const next = clampRange(middle - span, middle + span, view);
+  return next.to - next.from >= view.to - view.from - 2 ? null : next;
 }
 
 export const canZoomIn = (range: Range) => range.to - range.from > MIN_RANKS;
@@ -264,7 +269,8 @@ export function segmentHits(
   return crosses(ys[0] as number, ys[1] as number, box.y, box.y + box.h);
 }
 
-const overlaps = (a: Box, b: Box) =>
+/** Whether two boxes share any pixel. */
+export const overlaps = (a: Box, b: Box) =>
   a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 /**

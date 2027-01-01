@@ -469,8 +469,8 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/references');
     const links = page.locator('main .references a');
-    // One link a row (spec 7 "참고 자료").
-    await expect(links).toHaveCount(10);
+    // One link a row, but for a source with no known address, a name only (spec 7 "참고 자료").
+    await expect(links).toHaveCount(12);
     await page.evaluate(() => document.fonts.ready);
     await expectOverrides(page, testInfo.project.metadata.fontOverride !== 'off');
     const rows = await links.evaluateAll((anchors) => {

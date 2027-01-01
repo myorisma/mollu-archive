@@ -19,6 +19,7 @@ import {
   lineThrough,
   manText,
   numberText,
+  overlaps,
   type Pointer,
   placeBox,
   platinumRange,
@@ -51,6 +52,12 @@ const DRAG_START = 6;
 const wordWidth = (text: string, size: number) =>
   [...text].reduce((sum, char) => sum + (/[가-힣]/.test(char) ? size : size * 0.6), 0);
 
+/** Sideways past [DRAG_START], and more sideways than up or down. */
+const isDrag = (start: { x: number; y: number }, px: number, py: number) => {
+  const [dx, dy] = [Math.abs(px - start.x), Math.abs(py - start.y)];
+  return dx > DRAG_START && dx >= dy;
+};
+
 const rangeText = (range: Range) => `${numberText(range.from)}~${numberText(range.to)}위`;
 
 /**
@@ -73,7 +80,7 @@ export function RankingGraph({
   const [zoom, setZoom] = useState<Range | null>(null);
   const [pointer, setPointer] = useState<(Pointer & { hover: boolean }) | null>(null);
   const [band, setBand] = useState<Range | null>(null);
-  const drag = useRef<{ x: number; y: number; rank: number; on: boolean } | null>(null);
+  const drag = useRef<{ id: number; x: number; y: number; rank: number; on: boolean } | null>(null);
   const [plotBox, setPlotBox] = useState<HTMLDivElement | null>(null);
   const width = useWidth(plotBox);
   const clip = `rank-clip-${useId().replace(/[^\w-]/g, '')}`;
@@ -99,7 +106,11 @@ export function RankingGraph({
   const show = (next: Range | null, nextView = view) => {
     setView(nextView);
     setZoom(next);
-    setPointer((now) => (now && next && now.rank >= next.from && now.rank <= next.to ? now : null));
+    setPointer((now) => {
+      if (!now || !next || now.rank < next.from || now.rank > next.to) return null;
+      // A rounded point may have a stored one in the new view.
+      return now.exact ? now : { ...pointerAt(curve, now.rank, next), hover: now.hover };
+    });
   };
 
   const line = lineThrough(curve, range).map((point) => [x(point[0]), y(point[1])] as const);
@@ -141,6 +152,17 @@ export function RankingGraph({
       if (placed) return { place: placed, words, point };
     }
     const small = sized(lines);
+    // Narrow: a spot that may touch the line but never the cut line or its labels (88.13), the
+    // plot's lower right corner last.
+    const lowerRight = {
+      x: plot.x + plot.w - small.w - 4,
+      y: plot.y + plot.h - small.h - 4,
+      ...small,
+    };
+    const clearOfCut =
+      placeBox(small, point, plot, [], blocks) ??
+      (blocks.some((block) => overlaps(block, lowerRight)) ? null : lowerRight);
+    if (clearOfCut) return { place: clearOfCut, words: lines, point };
     return {
       place: { x: plot.x + 4, y: plot.y + plot.h - small.h - 4, ...small },
       words: lines,
@@ -154,16 +176,18 @@ export function RankingGraph({
   };
   const onPointerDown = (event: PointerEvent<SVGSVGElement>) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    // A second finger does not restart the drag (pinch zoom is the page's).
+    if (drag.current) return;
     const { px, py } = svgPoint(event);
-    drag.current = { x: px, y: py, rank: rankAtX(px), on: false };
+    drag.current = { id: event.pointerId, x: px, y: py, rank: rankAtX(px), on: false };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
   const onPointerMove = (event: PointerEvent<SVGSVGElement>) => {
     const { px, py } = svgPoint(event);
     const now = drag.current;
     if (now) {
-      const [dx, dy] = [Math.abs(px - now.x), Math.abs(py - now.y)];
-      if (!now.on && dx > DRAG_START && dx >= dy) now.on = true;
+      if (event.pointerId !== now.id) return;
+      if (!now.on && isDrag(now, px, py)) now.on = true;
       if (now.on) {
         const rank = rankAtX(px);
         setBand({ from: Math.min(now.rank, rank), to: Math.max(now.rank, rank) });
@@ -175,22 +199,28 @@ export function RankingGraph({
   };
   const onPointerUp = (event: PointerEvent<SVGSVGElement>) => {
     const now = drag.current;
+    if (!now || event.pointerId !== now.id) return;
     drag.current = null;
-    if (!now) return;
-    if (now.on && band) {
-      setBand(null);
-      show(clampRange(band.from, band.to, base));
+    setBand(null);
+    // From the start and the release point, not the band drawn last: a quick flick may end before
+    // its last move is drawn.
+    const { px, py } = svgPoint(event);
+    if (now.on || isDrag(now, px, py)) {
+      const picked = clampRange(now.rank, rankAtX(px), base);
+      // A pick over the whole view is no zoom.
+      show(picked.from <= base.from && picked.to >= base.to ? null : picked);
       return;
     }
-    setBand(null);
-    const { px } = svgPoint(event);
     setPointer({ ...pointerAt(curve, rankAtX(px), range), hover: event.pointerType === 'mouse' });
   };
-  const onPointerCancel = () => {
+  const onPointerCancel = (event: PointerEvent<SVGSVGElement>) => {
+    if (drag.current?.id !== event.pointerId) return;
     drag.current = null;
     setBand(null);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    // Alt+← and → are the browser's back and forward.
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
     const from =
       shown ?? pointerAt(curve, event.key === 'ArrowLeft' ? range.to : range.from, range);
     let next: Pointer | null = null;
@@ -221,7 +251,15 @@ export function RankingGraph({
         )}
         <span className="rank-zoom">
           {zoom && (
-            <button type="button" className="text-action" onClick={() => show(null)}>
+            <button
+              type="button"
+              className="text-action"
+              onClick={() => {
+                show(null);
+                // The button goes with the zoom; focus goes to the plot, not to the page.
+                plotBox?.focus();
+              }}
+            >
               처음으로
             </button>
           )}

@@ -63,7 +63,7 @@
 .rank-zoom-button::after {
   content: "";
   position: absolute;
-  inset: -6px;
+  inset: -7px;
 }
 
 /* Off stays drawn, in the off look (88.13; not the editor's hidden off button). */
@@ -92,7 +92,7 @@
 .rank-plot > svg {
   display: block;
   font-family: inherit;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
   user-select: none;
   -webkit-user-select: none;
 }

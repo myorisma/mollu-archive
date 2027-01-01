@@ -61,7 +61,34 @@ const ranking = (seasonId: number, cut: number) => ({
   importedAt: '2026-12-10T00:00:00Z',
 });
 
-const LIST = [ranking(121, cutScore), ranking(118, 35_000_000)];
+/** A made-up 대결전 curve: 1위 to the cut, a drop of 1,400,000 at 25,870, a tail past 10만위. */
+function grandCurve(): Point[] {
+  const points: Point[] = [];
+  for (let rank = 1; rank <= 100; rank++) points.push([rank, 105_300_000 - rank * 1_000]);
+  for (let rank = 200; rank <= 25_800; rank += 200)
+    points.push([rank, Math.round(105_200_000 - (rank / 25_800) * 1_300_000)]);
+  points.push([20_000, 104_192_248]);
+  points.sort((a, b) => a[0] - b[0]);
+  points.push([25_870, 103_880_000], [25_871, 102_480_000]);
+  for (let rank = 28_000; rank < 124_374; rank += 8_000)
+    points.push([rank, Math.round(102_000_000 * (1 - (rank - 28_000) / 200_000))]);
+  points.push([124_374, 50_000_000]);
+  return points.filter((point, at, all) => at === 0 || point[0] !== all[at - 1]?.[0]);
+}
+
+const GRAND_CURVE = grandCurve();
+const grandCut = (GRAND_CURVE.find((point) => point[0] === 20_000) as Point)[1];
+
+/** 카이텐's 대결전 season 201 (일본 대결전 시즌 40) in raids-data.ts: no bands, one sum of three armours. */
+const GRAND = {
+  ...ranking(201, grandCut),
+  content: 'grand_assault',
+  runs: 124_374,
+  platinumRank: 20_000,
+  difficulties: [],
+};
+
+const LIST = [ranking(121, cutScore), ranking(118, 35_000_000), GRAND];
 
 async function serveRanking(page: Page) {
   await serve(page);
@@ -72,7 +99,7 @@ async function serveRanking(page: Page) {
     const id = Number(new URL(route.request().url()).pathname.split('/').at(-1));
     const season = LIST.find((each) => each.seasonId === id);
     return season
-      ? route.fulfill({ json: { season, curve: CURVE } })
+      ? route.fulfill({ json: { season, curve: id === 201 ? GRAND_CURVE : CURVE } })
       : route.fulfill({
           status: 404,
           contentType: 'application/problem+json',
@@ -85,10 +112,10 @@ const card = (page: Page) => page.locator('section.rank-card');
 const plot = (page: Page) => card(page).locator('.rank-plot');
 const note = (page: Page) => card(page).locator('.filter-note');
 
-async function openCard(page: Page, width: number) {
+async function openCard(page: Page, width: number, boss = 'drum') {
   await serveRanking(page);
   await page.setViewportSize({ width, height: 900 });
-  await page.goto('/raids/drum');
+  await page.goto(`/raids/${boss}`);
   await expect(card(page).getByRole('heading', { level: 2 })).toHaveText('일본 서버 순위');
   await expect(plot(page).locator('svg path.rank-line')).toHaveCount(1);
   await plot(page).scrollIntoViewIfNeeded();
@@ -130,7 +157,7 @@ test('the card opens on the newest season with data, 플래티넘 구간 first',
   await expect(plot(page).locator('.rank-cut')).toHaveCount(1);
   await expect(plot(page).locator('.rank-cut-name')).toHaveText('플래티넘 컷');
   // A sideways drag on the plot leaves its page alone (88.13 "One gesture").
-  await expect(plot(page).locator('svg')).toHaveCSS('touch-action', 'pan-y');
+  await expect(plot(page).locator('svg')).toHaveCSS('touch-action', 'pan-y pinch-zoom');
   await expect(card(page).locator('.rank-past li')).toHaveCount(2);
 });
 
@@ -157,6 +184,26 @@ test('a sideways drag zooms in, fits the score axis, and 처음으로 comes back
   await expect(note(page)).toHaveText('그래프를 옆으로 끌면 그 구간을 크게 볼 수 있어요.');
   await expect(plot(page).locator('.rank-fit')).toHaveCount(0);
   await expect(card(page).getByRole('button', { name: '처음으로' })).toHaveCount(0);
+});
+
+test('a quick flick with no move in between still zooms', async ({ page }) => {
+  await openCard(page, 1280);
+  const { plot: area } = await boxes(page);
+  const y = (area.top + area.bottom) / 2;
+  const svg = plot(page).locator('svg');
+  const at = (share: number) => ({
+    clientX: area.left + (area.right - area.left) * share,
+    clientY: y,
+    pointerType: 'mouse',
+    pointerId: 1,
+    button: 0,
+    isPrimary: true,
+  });
+  // Down and up with no pointermove rendered between: the release point alone makes the drag.
+  await svg.dispatchEvent('pointerdown', at(0.1));
+  await svg.dispatchEvent('pointerup', at(0.4));
+  await expect(note(page)).toHaveText(/^[\d,]+~[\d,]+위를 크게 보는 중이에요\./);
+  await expect(plot(page).locator('.rank-box')).toHaveCount(0);
 });
 
 test('「+」 and 「−」 zoom without a drag, and a pick under 100 ranks is widened', async ({
@@ -211,6 +258,23 @@ test('the arrows move the point and never stick across a wide gap', async ({ pag
   }
 });
 
+test('at 390 on 전체 the value box never covers the cut line', async ({ page }) => {
+  await openCard(page, 390);
+  await card(page).getByRole('button', { name: '전체' }).click();
+  await plot(page).focus();
+  await page.keyboard.press('Home');
+  for (let press = 0; press < 12; press++) {
+    const overlap = await plot(page).evaluate((element) => {
+      const box = element.querySelector('.rank-box')?.getBoundingClientRect();
+      const cut = element.querySelector('line.rank-cut')?.getBoundingClientRect();
+      if (!box || !cut) return false;
+      return box.left < cut.right && cut.left < box.right;
+    });
+    expect(overlap).toBe(false);
+    await page.keyboard.press('ArrowRight');
+  }
+});
+
 test('표로 보기 reads every band, with the cut by its line', async ({ page }) => {
   await openCard(page, 390);
   await card(page).getByRole('button', { name: '표로 보기' }).click();
@@ -224,6 +288,64 @@ test('표로 보기 reads every band, with the cut by its line', async ({ page }
   await card(page).getByRole('button', { name: '그래프로 보기' }).click();
   await expect(plot(page)).toBeVisible();
 });
+
+test('a 대결전: the sum of three armours, 1위와 차이, the table marks and the axes', async ({
+  page,
+}) => {
+  await openCard(page, 1280, 'kaiten');
+  await expect(card(page).locator('.rank-base')).toHaveText('일본 서버 기준, 세 장갑 점수 합계');
+  const top = GRAND_CURVE[0]?.[1] ?? 0;
+  await expect(card(page).locator('.rank-numbers > div')).toHaveText([
+    `플래티넘 컷 (20,000위)${grandCut.toLocaleString('en-US')}점`,
+    `1위와 차이${(top - grandCut).toLocaleString('en-US')}점`,
+    '기록124,374개',
+    `1위${top.toLocaleString('en-US')}점`,
+  ]);
+  // 플래티넘 구간 ends at the rank just before the first drop, and its axis fits the scores up to
+  // there only, so 1위 to the cut stays readable (design's pick).
+  const ticks = plot(page).locator('.rank-tick');
+  await expect(ticks.last()).toHaveText('25,870위');
+  const scores = (await plot(page).locator('text.rank-tick').allTextContents())
+    .filter((text) => text.endsWith('만'))
+    .map((text) => Number(text.replace(/[,만]/g, '')) * 10_000);
+  expect(Math.min(...scores)).toBeLessThanOrEqual(103_880_000);
+  expect(Math.min(...scores)).toBeGreaterThan(102_480_000);
+  expect(Math.max(...scores)).toBeGreaterThanOrEqual(top);
+  // 전체 shows the drop and ends at the last rank, read in full past 10만위.
+  await card(page).getByRole('button', { name: '전체' }).click();
+  await expect(ticks.last()).toHaveText('124,374위');
+  // 표로 보기: 1위, 5,000위, 10,000위, the cut, the last.
+  await card(page).getByRole('button', { name: '표로 보기' }).click();
+  await expect(card(page).locator('.rank-table tbody th')).toHaveText([
+    '1위',
+    '5,000위',
+    '10,000위',
+    '20,000위 (컷)',
+    '124,374위',
+  ]);
+  await expect(card(page).locator('.rank-table tr.is-cut')).toHaveCount(1);
+});
+
+for (const width of [320, 390]) {
+  test(`the 대결전 season name fits its box at ${width}`, async ({ page }) => {
+    await openCard(page, width, 'kaiten');
+    const box = card(page).getByRole('combobox', { name: '시즌' });
+    await expect(box).toContainText('일본 대결전 시즌 40');
+    // The shown words end before the chevron's room (the box's end padding).
+    const over = await box.evaluate((element) => {
+      const shown = [...element.querySelectorAll('.dropdown-line')].find(
+        (each) => getComputedStyle(each).display !== 'none',
+      ) as HTMLElement;
+      const words = document.createRange();
+      words.selectNodeContents(shown);
+      const end =
+        element.getBoundingClientRect().right -
+        Number.parseFloat(getComputedStyle(element).paddingRight);
+      return words.getBoundingClientRect().right - end;
+    });
+    expect(over).toBeLessThanOrEqual(0.5);
+  });
+}
 
 test('the season cards of /raids end with their own Japanese cut', async ({ page }) => {
   await serveRanking(page);

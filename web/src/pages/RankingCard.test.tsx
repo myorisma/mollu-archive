@@ -193,6 +193,19 @@ describe('일본 서버 순위 on the boss page', () => {
     expect(within(card()).getByRole('group', { name: '그래프 범위' })).toBeTruthy();
   });
 
+  it('keeps the season box and 표로 보기 when another season is picked', async () => {
+    serve(BOTH);
+    await open('/raids/solo', '가짜 혼자');
+    fireEvent.click(within(card()).getByRole('button', { name: '표로 보기' }));
+    const box = within(card()).getByRole('combobox', { name: '시즌' });
+
+    await pick(/일본 시즌 80/);
+    // The same box, so keyboard focus stays on it; the table stays; the figures are season 80's.
+    expect(within(card()).getByRole('combobox', { name: '시즌' })).toBe(box);
+    expect(card().querySelector('.rank-table')).not.toBeNull();
+    expect(cells(card())[0]).toEqual(['플래티넘 컷 (20,000위)', '30,000,000점']);
+  });
+
   it('says why a season has no figures', async () => {
     serve(BOTH);
     await open('/raids/solo', '가짜 혼자');

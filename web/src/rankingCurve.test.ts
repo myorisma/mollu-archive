@@ -69,6 +69,13 @@ describe('the words', () => {
     expect(rankTick(1)).toBe('1위');
     expect(rankTick(10_000)).toBe('10,000위');
     expect(rankTick(100_000)).toBe('10만위');
+    // 만 only for whole 만; a tick between reads in full, so neighbouring ticks never read alike.
+    expect(rankTick(120_000)).toBe('12만위');
+    expect(rankTick(124_000)).toBe('124,000위');
+    expect(rankTick(284_374)).toBe('284,374위');
+    // Under 1만 a score reads in full, not 「0만」 (the lowest band's start in 표로 보기).
+    expect(manText(1_000)).toBe('1,000');
+    expect(manText(0)).toBe('0');
     expect(approxText(39_366_880)).toBe('약 3,937만 점');
     expect(approxText(9_999)).toBe('1만 점 미만');
   });
@@ -95,10 +102,26 @@ describe('the views', () => {
     expect(bandAt(total, 30_000)).toBe('insane');
   });
 
-  it('runs 플래티넘 구간 of a 대결전 to a round rank after the first drop past the cut', () => {
-    expect(platinumRange(season({ content: 'grand_assault' }), CURVE)).toEqual({
+  it('ends 플래티넘 구간 of a 대결전 just before the first drop past the cut, its axis above the drop', () => {
+    const grand = season({ content: 'grand_assault' });
+    const range = platinumRange(grand, CURVE);
+    expect(range).toEqual({ from: 1, to: 25_870 });
+    // The axis holds 1위 to 25,870위 only: 38,900,000 and up, not the 30,000,000 after the drop.
+    const axis = axisFor(CURVE, range, grand.platinumRank, false);
+    expect(axis.lo).toBeGreaterThan(30_000_000);
+    expect(axis.lo).toBeLessThanOrEqual(38_900_000);
+    expect(axis.hi).toBeGreaterThanOrEqual(40_000_000);
+  });
+
+  it('runs 플래티넘 구간 of a 대결전 with no drop to twice the cut rank', () => {
+    const smooth: Curve = [
+      [1, 40_000_000],
+      [20_000, 39_000_000],
+      [60_000, 38_000_000],
+    ];
+    expect(platinumRange(season({ content: 'grand_assault' }), smooth)).toEqual({
       from: 1,
-      to: 30_000,
+      to: 40_000,
     });
   });
 
@@ -109,6 +132,14 @@ describe('the views', () => {
 });
 
 describe('the zoom', () => {
+  it('leaves the zoom when 「−」 after 「+」 reaches the whole view, rounding or not', () => {
+    const view = { from: 1, to: 30_000 };
+    for (const around of [1, 7_777, 15_000, 20_001, 30_000]) {
+      const zoomed = zoomIn(view, around, view);
+      expect(zoomOut(zoomed, view)).toBeNull();
+    }
+  });
+
   const view = { from: 1, to: 60_000 };
 
   it('widens a pick under 100 ranks around its middle and keeps it inside the data', () => {

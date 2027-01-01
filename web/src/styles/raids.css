@@ -114,7 +114,8 @@
 
   .raid-list.is-single > .raid-row > .future-card {
     grid-column: 1;
-    grid-row: 1 / span 4;
+    /* Five items beside it: kind, Japan's dates, difficulties, links and the Japanese cut (88.13). */
+    grid-row: 1 / span 5;
     margin: 0;
   }
 
