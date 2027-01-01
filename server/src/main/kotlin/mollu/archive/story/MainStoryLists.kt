@@ -4,7 +4,7 @@ package mollu.archive.story
 data class MainStoryVolume(
     val part: Int,
     val volume: String,
-    /** A `raid_pictures` `main-volume` name pinned in `RaidPictureHashes.MAIN_VOLUME`; null for the fallback plate. */
+    /** A `raid_pictures` `main-volume` name pinned in `RaidPictureHashes.MAIN_VOLUME`; null for no plate. */
     val bannerSlug: String?,
 )
 

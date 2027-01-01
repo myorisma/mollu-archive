@@ -23,7 +23,8 @@ class EnemyPictureUploadTest {
     ): String {
         val bytes = TestPng.bytes(rgb)
         folder.resolve("$icon.png").writeBytes(bytes)
-        return AssetKeys.sha256(bytes)
+        // The pin is the stored WebP's (banner WebP plan, 6).
+        return AssetKeys.sha256(EventMainPicture.banner(bytes))
     }
 
     @Test
@@ -40,11 +41,11 @@ class EnemyPictureUploadTest {
     }
 
     @Test
-    fun `each pinned picture goes under enemies-icon by its code in lower case, and a second run keeps it`() {
+    fun `each pinned picture goes under enemies-icon as WebP by its code in lower case, and a second run keeps it`() {
         val store = LocalFolderAssetStore(root)
         val pins = mapOf("EnemyInfo_Made_Up-HG" to file("EnemyInfo_Made_Up-HG", 1))
         file("EnemyInfo_Not_Pinned", 2)
-        val key = "enemies/icon/enemyinfo_made_up-hg-${pins.values.first().take(12)}.png"
+        val key = "enemies/icon/enemyinfo_made_up-hg-${pins.values.first().take(12)}.webp"
 
         assertEquals(0, EnemyPictureUpload.run(folder, store, { lines += it }, pins), lines.toString())
         assertEquals(listOf(key), store.list(AssetPrefixes.ENEMY_ICON))

@@ -29,7 +29,9 @@ import kotlin.math.roundToInt
  *
  * [lossless] is the main story volume banners' conversion (spec 11.1 v1.209): the same decoding,
  * no scaling, lossless WebP with the alpha kept. [banner] is the banners' (banner WebP plan): the same
- * decoding, no scaling, lossy WebP at quality [BANNER_QUALITY] with the alpha kept.
+ * decoding, no scaling, lossy WebP at quality [BANNER_QUALITY] with the alpha kept. [icon] is the small
+ * flat icons' (items and rewards): the same at quality [ICON_QUALITY] with sharp YUV, which keeps their
+ * hard red and yellow edges from softening (design, banner WebP plan 6.2).
  *
  * The JNI encoder needs `--enable-native-access=ALL-UNNAMED` on the JVM (the upload tasks have it).
  */
@@ -39,6 +41,9 @@ object EventMainPicture {
 
     /** The banners' quality, the one the user approved on a side-by-side sheet (banner WebP plan). */
     const val BANNER_QUALITY = 0.90f
+
+    /** The small flat icons' quality, with sharp YUV (design per kind, banner WebP plan 6.2). */
+    const val ICON_QUALITY = 0.95f
 
     /**
      * The most pixels a source may state, read from its header before it is decoded: a main picture
@@ -69,6 +74,10 @@ object EventMainPicture {
     /** A banner at its own size as lossy WebP at [BANNER_QUALITY], transparency kept. */
     fun banner(png: ByteArray): ByteArray = encode(argb(decodeOrThrow(png)), CompressionType.Lossy, BANNER_QUALITY)
 
+    /** A small icon at its own size as lossy WebP at [ICON_QUALITY] with sharp YUV, transparency kept. */
+    fun icon(png: ByteArray): ByteArray =
+        encode(argb(decodeOrThrow(png)), CompressionType.Lossy, ICON_QUALITY, sharpYuv = true)
+
     private fun argb(source: BufferedImage): BufferedImage {
         val argb = BufferedImage(source.width, source.height, BufferedImage.TYPE_INT_ARGB)
         argb.setRGB(
@@ -94,12 +103,14 @@ object EventMainPicture {
         image: BufferedImage,
         type: CompressionType,
         quality: Float? = null,
+        sharpYuv: Boolean = false,
     ): ByteArray {
         val writer = WebPImageWriterSpi().createWriterInstance(null)
         val param = writer.defaultWriteParam as WebPWriteParam
         param.compressionMode = ImageWriteParam.MODE_EXPLICIT
         param.compressionType = type
         quality?.let { param.compressionQuality = it }
+        if (sharpYuv) param.useSharpYUV = true
         val bytes = ByteArrayOutputStream()
         MemoryCacheImageOutputStream(bytes).use { stream ->
             writer.output = stream

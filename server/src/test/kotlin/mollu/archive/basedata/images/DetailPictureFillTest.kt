@@ -13,6 +13,7 @@ import mollu.archive.assets.EventMainPicture
 import mollu.archive.assets.LocalFolderAssetStore
 import mollu.archive.assets.PickupPictureUpload
 import mollu.archive.assets.TestPng
+import mollu.archive.assets.TestWebp
 import mollu.archive.basedata.BaseDataCli
 import mollu.archive.basedata.BaseDataCommand
 import mollu.archive.basedata.BaseDataDbTest
@@ -131,8 +132,8 @@ class DetailPictureFillTest : BaseDataDbTest() {
             val code = codes.getValue(kind)
             val row = assertNotNull(row(kind, code), kind.value)
             val key = row.storageKey!!
-            // A pickup PNG is stored as WebP (banner WebP plan, 6); the other kinds as the PNG they are.
-            val ending = if (kind == DetailPictureKind.PICKUP) "webp" else "png"
+            // A kind with a WebP setting stores its PNG as WebP (banner WebP plan, 6); the others the PNG.
+            val ending = if (kind.webp != null) "webp" else "png"
             assertTrue(Regex("^${kind.prefix}${code.lowercase()}-[0-9a-f]{12}\\.$ending$").matches(key), key)
             assertEquals(listOf(key), store.list(kind.prefix))
             assertTrue(AssetKeys.matchesContent(key, store.read(key)!!))
@@ -169,16 +170,17 @@ class DetailPictureFillTest : BaseDataDbTest() {
     fun `a wrong object, two objects or a code the code does not know are not recorded`() {
         val weapons = folder(DetailPictureKind.WEAPON, "Fake_Weapon_01", "Fake_Weapon_02")
         upload(DetailPictureKind.WEAPON, weapons.take(1))
-        store.put("students/weapon/fake_weapon_02-000000000000.png", TestPng.bytes(3), "image/png")
+        // The weapons are stored as WebP, so the stray objects are WebP too.
+        store.put("students/weapon/fake_weapon_02-000000000000.webp", TestWebp.bytes(3), "image/webp")
         store.put(
-            AssetKeys.uiIcon(AssetPrefixes.STUDENT_WEAPON, "fake_weapon_03", TestPng.bytes(4)),
-            TestPng.bytes(4),
-            "image/png",
+            AssetKeys.uiIcon(AssetPrefixes.STUDENT_WEAPON, "fake_weapon_03", TestWebp.bytes(4), "webp"),
+            TestWebp.bytes(4),
+            "image/webp",
         )
         store.put(
-            AssetKeys.uiIcon(AssetPrefixes.STUDENT_WEAPON, "fake_weapon_01", TestPng.bytes(6)),
-            TestPng.bytes(6),
-            "image/png",
+            AssetKeys.uiIcon(AssetPrefixes.STUDENT_WEAPON, "fake_weapon_01", TestWebp.bytes(6), "webp"),
+            TestWebp.bytes(6),
+            "image/webp",
         )
 
         val result = filler.run(store) { if (it == DetailPictureKind.WEAPON) weapons else emptyList() }
@@ -303,13 +305,12 @@ class DetailPictureFillTest : BaseDataDbTest() {
         assertEquals(0, result.exitCode, result.toString())
         assertEquals(1, result.filled(DetailPictureKind.GIFT))
         assertEquals(emptyList(), result.failures)
-        assertTrue(
-            Regex("^items/gift/99001-[0-9a-f]{12}\\.png$").matches(row(DetailPictureKind.GIFT, "99001")!!.storageKey!!),
-        )
+        val key = row(DetailPictureKind.GIFT, "99001")!!.storageKey!!
+        assertTrue(Regex("^items/gift/99001-[0-9a-f]{12}\\.webp$").matches(key), key)
     }
 
     @Test
-    fun `the prefixes take PNG (pickup also JPEG and WebP), the codes keep their shape, and the fill is a command`() {
+    fun `the prefixes take PNG (and WebP, pickup JPEG), the codes keep their shape, and the fill is a command`() {
         assertEquals(BaseDataCommand.FILL_DETAIL_PICTURES, BaseDataCli.parse(arrayOf("fill-detail-pictures")))
         assertEquals(
             listOf(
@@ -334,15 +335,21 @@ class DetailPictureFillTest : BaseDataDbTest() {
             // The reward kinds share the items/reward/ prefix, one folder each.
             val prefix = AssetPrefixes.prefixOf("${kind.prefix}x-000000000000.png")
             assertTrue(prefix != null && kind.prefix.startsWith(prefix), kind.value)
-            // The pickup pictures: the notices' JPEG files as posted, the PNG ones as WebP, and the older PNG.
-            val pickup = kind == DetailPictureKind.PICKUP
-            val types = if (pickup) setOf("image/png", "image/jpeg", "image/webp") else setOf("image/png")
+            // PNG (the older keys too), WebP for the kinds with a WebP setting and for items/reward/, which the
+            // reward kinds share, and the pickup pictures' JPEG files as posted.
+            val webp = kind.webp != null || prefix == AssetPrefixes.ITEM_REWARD
+            val types =
+                setOfNotNull(
+                    "image/png",
+                    "image/jpeg".takeIf { kind == DetailPictureKind.PICKUP },
+                    "image/webp".takeIf { webp },
+                )
             assertEquals(types, AssetPrefixes.contentTypes[prefix], kind.value)
-            val webp = "${kind.prefix}x-000000000000.webp"
-            if (pickup) {
-                AssetPrefixes.checkContentType(webp, "image/webp")
+            val webpKey = "${kind.prefix}x-000000000000.webp"
+            if (webp) {
+                AssetPrefixes.checkContentType(webpKey, "image/webp")
             } else {
-                assertThrows<AssetStoreException>(kind.value) { AssetPrefixes.checkContentType(webp, "image/webp") }
+                assertThrows<AssetStoreException>(kind.value) { AssetPrefixes.checkContentType(webpKey, "image/webp") }
             }
             assertEquals(kind, DetailPictureKind.of(kind.value))
         }
@@ -385,6 +392,56 @@ class DetailPictureFillTest : BaseDataDbTest() {
         )) {
             assertThrows<IllegalArgumentException>("$kind $bad") { DetailPicture(kind, bad, "0".repeat(64)) }
         }
+    }
+
+    @Test
+    fun `each kind stores its PNG at the setting design picked for it`() {
+        // Design, 2027-01-01 (banner WebP plan, 6.2): q90 for the larger pictures, q95 with sharp YUV for
+        // the small flat icons, and the emblems, skill and grade icons and furniture stay PNG.
+        val banner = setOf(DetailPictureKind.WEAPON, DetailPictureKind.ENEMY, DetailPictureKind.PICKUP)
+        val icon =
+            setOf(
+                DetailPictureKind.EQUIPMENT,
+                DetailPictureKind.GEAR,
+                DetailPictureKind.GIFT,
+                DetailPictureKind.REWARD_ITEM,
+                DetailPictureKind.REWARD_EQUIPMENT,
+                DetailPictureKind.REWARD_CURRENCY,
+            )
+        val png = TestPng.bytes(7)
+        for (kind in DetailPictureKind.entries) {
+            val stored = DetailPicture(kind, codes.getValue(kind), "0".repeat(64)).convert?.invoke(png)
+            val expected =
+                when (kind) {
+                    in banner -> EventMainPicture.banner(png)
+                    in icon -> EventMainPicture.icon(png)
+                    else -> null
+                }
+            assertTrue(stored.contentEquals(expected), kind.value)
+            val prefix = AssetPrefixes.prefixOf("${kind.prefix}x-000000000000.png")!!
+            val webp = "image/webp" in AssetPrefixes.contentTypes.getValue(prefix)
+            // The reward kinds share items/reward/, so the furniture's prefix takes WebP too.
+            if (kind != DetailPictureKind.REWARD_FURNITURE) assertEquals(expected != null, webp, kind.value)
+        }
+        // A pickup JPEG stays the JPEG it is.
+        assertNull(DetailPicture.ofFile(DetailPictureKind.PICKUP, "1000001-10001.jpg", "0".repeat(64)).convert)
+    }
+
+    @Test
+    fun `the old gift png beside its webp is not a second object, and the fill moves the row to the webp`() {
+        val gifts = folder(DetailPictureKind.GIFT, "99001")
+        val png = TestPng.bytes(20 + DetailPictureKind.GIFT.ordinal * 10)
+        val old = AssetKeys.uiIcon(AssetPrefixes.ITEM_GIFT, "99001", png)
+        store.put(old, png, "image/png")
+        assertEquals(0, upload(DetailPictureKind.GIFT, gifts), lines.toString())
+        val webp = gifts.single().key(EventMainPicture.icon(png))
+        assertEquals(listOf(old, webp).sorted(), store.list(AssetPrefixes.ITEM_GIFT).sorted())
+
+        val result = filler.run(store) { if (it == DetailPictureKind.GIFT) gifts else emptyList() }
+
+        assertEquals(0, result.exitCode, result.toString())
+        assertEquals(emptyList(), result.failures)
+        assertEquals(webp, row(DetailPictureKind.GIFT, "99001")!!.storageKey)
     }
 
     @Test
