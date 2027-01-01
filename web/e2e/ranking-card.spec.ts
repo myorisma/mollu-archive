@@ -61,7 +61,7 @@ const ranking = (seasonId: number, cut: number) => ({
   importedAt: '2026-12-10T00:00:00Z',
 });
 
-/** A made-up 대결전 curve: 1위 to the cut, the last score before the drop under the 플래티넘 axis, a drop at 25,870, a tail past 10만위. */
+/** A made-up 대결전 curve: 1위 past the cut to 25,870, a drop there, a tail past 10만위. */
 function grandCurve(): Point[] {
   const points: Point[] = [];
   for (let rank = 1; rank <= 100; rank++) points.push([rank, 105_300_000 - rank * 1_000]);
@@ -121,6 +121,72 @@ async function openCard(page: Page, width: number, boss = 'drum') {
   await plot(page).scrollIntoViewIfNeeded();
 }
 
+/** The score at [rank] on a made-up curve, read off the line between stored points. */
+function scoreAt(points: Point[], rank: number): number {
+  const after = points.findIndex((point) => point[0] >= rank);
+  const [b, a] = [points[after - 1], points[after]];
+  if (!a) return points.at(-1)?.[1] ?? 0;
+  if (!b || a[0] === rank) return a[1];
+  return b[1] + ((a[1] - b[1]) * (rank - b[0])) / (a[0] - b[0]);
+}
+
+/** The score ticks on the plot, low to high. */
+async function scoreTicks(page: Page) {
+  return (await plot(page).locator('text.rank-tick').allTextContents())
+    .filter((text) => text.endsWith('만'))
+    .map((text) => Number(text.replace(/[,만]/g, '')) * 10_000)
+    .sort((a, b) => a - b);
+}
+
+/** Points of the line inside the plot's columns but off it (88.13: nothing is clipped); the one
+ * point past each end sits just outside the columns. */
+const clipped = (page: Page) =>
+  plot(page).evaluate((element) => {
+    const rect = element.querySelector('clipPath rect') as SVGRectElement;
+    const [x0, y0] = [rect.x.baseVal.value, rect.y.baseVal.value];
+    const [x1, y1] = [x0 + rect.width.baseVal.value, y0 + rect.height.baseVal.value];
+    const d = element.querySelector('path.rank-line')?.getAttribute('d') ?? '';
+    return d
+      .split(/[ML]/)
+      .filter(Boolean)
+      .map((pair) => pair.split(' ').map(Number))
+      .filter(([x]) => (x ?? 0) >= x0 + 0.5 && (x ?? 0) <= x1 - 0.5)
+      .filter(([, y]) => (y ?? 0) < y0 - 0.5 || (y ?? 0) > y1 + 0.5).length;
+  });
+
+/** Whether the line runs through the cut's labels, in the SVG's own units. */
+const lineOnCutLabel = (page: Page) =>
+  plot(page).evaluate((element) => {
+    const svg = element.querySelector('svg') as SVGSVGElement;
+    const origin = svg.getBoundingClientRect();
+    const boxes = ['.rank-cut-name', '.rank-cut-value'].map((selector) => {
+      const r = (element.querySelector(selector) as Element).getBoundingClientRect();
+      return {
+        x0: r.left - origin.left,
+        x1: r.right - origin.left,
+        y0: r.top - origin.top,
+        y1: r.bottom - origin.top,
+      };
+    });
+    const points = (element.querySelector('path.rank-line')?.getAttribute('d') ?? '')
+      .split(/[ML]/)
+      .filter(Boolean)
+      .map((pair) => pair.split(' ').map(Number) as [number, number]);
+    return points.some(([px, py], at) => {
+      const next = points[at + 1];
+      if (!next) return false;
+      const [qx, qy] = next;
+      return boxes.some((b) => {
+        const a = Math.max(Math.min(px, qx), b.x0);
+        const c = Math.min(Math.max(px, qx), b.x1);
+        if (a > c) return false;
+        const yAt = (x: number) => (qx === px ? py : py + ((qy - py) * (x - px)) / (qx - px));
+        const [ya, yc] = qx === px ? [py, qy] : [yAt(a), yAt(c)];
+        return Math.max(ya, yc) >= b.y0 && Math.min(ya, yc) <= b.y1;
+      });
+    });
+  });
+
 /** The plot's box and the value box, in page pixels. */
 async function boxes(page: Page) {
   return plot(page).evaluate((element) => {
@@ -152,8 +218,8 @@ test('the card opens on the newest season with data, 플래티넘 구간 first',
     'aria-label',
     `일본 시즌 22 순위별 점수, 플래티넘 컷 20,100위 ${cutScore.toLocaleString('en-US')}점`,
   );
-  // The band words above the plot, the cut's line and its two labels.
-  await expect(plot(page).locator('.rank-band')).toHaveText(['TORMENT']);
+  // The band words above the plot (past the cut's band too, 88.13), the cut's line and its two labels.
+  await expect(plot(page).locator('.rank-band')).toHaveText(['TORMENT', 'INSANE']);
   await expect(plot(page).locator('.rank-cut')).toHaveCount(1);
   await expect(plot(page).locator('.rank-cut-name')).toHaveText('플래티넘 컷');
   // A sideways drag on the plot leaves its page alone (88.13 "One gesture").
@@ -161,35 +227,85 @@ test('the card opens on the newest season with data, 플래티넘 구간 first',
   await expect(card(page).locator('.rank-past li')).toHaveCount(2);
 });
 
-test("the 총력전 플래티넘 구간 axis runs from under the band's lowest score to over 1위, unclipped", async ({
+for (const width of [320, 1440]) {
+  test(`the 총력전 플래티넘 구간 runs to 1.2 × its cut rank at ${width}, its axis down to that score, unclipped`, async ({
+    page,
+  }) => {
+    await openCard(page, width);
+    // 88.13 "Ranges": 1위 to 1.2 × the cut rank (20,100 here), past the cut's band (TORMENT ends at
+    // 21,069).
+    const ranks = plot(page).locator('text.rank-tick').filter({ hasText: '위' });
+    await expect(ranks.last()).toHaveText('24,120위');
+    const scores = await scoreTicks(page);
+    const step = (scores[1] ?? 0) - (scores[0] ?? 0);
+    const lowest = scoreAt(CURVE, 24_120);
+    expect(scores[0]).toBeLessThanOrEqual(lowest);
+    expect(scores[0]).toBeGreaterThan(lowest - step);
+    expect(scores.at(-1)).toBeGreaterThanOrEqual(CURVE[0]?.[1] ?? 0);
+    expect(await clipped(page)).toBe(0);
+    // The fall after 21,069 stays clear of the cut's labels, and both bands are named.
+    expect(await lineOnCutLabel(page)).toBe(false);
+    await expect(plot(page).locator('.rank-band')).toContainText(['TORMENT']);
+    // Rank labels never crowd the end's: 8px at least between them.
+    const gaps = await ranks.evaluateAll((texts) =>
+      texts
+        .map((text) => text.getBoundingClientRect())
+        .map((r, at, all) => (all[at + 1]?.left ?? Infinity) - r.right),
+    );
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(8);
+  });
+}
+
+test("the cut's labels go left of the line when the curve runs past the cut near the top", async ({
   page,
 }) => {
-  await openCard(page, 1280);
-  const scores = (await plot(page).locator('text.rank-tick').allTextContents())
-    .filter((text) => text.endsWith('만'))
-    .map((text) => Number(text.replace(/[,만]/g, '')) * 10_000)
-    .sort((a, b) => a - b);
-  const step = (scores[1] ?? 0) - (scores[0] ?? 0);
-  // TORMENT's lowest score, the band that holds the cut (88.13: 총력전 keeps this rule).
-  const lowest = 37_210_000;
-  expect(scores[0]).toBeLessThanOrEqual(lowest);
-  expect(scores[0]).toBeGreaterThan(lowest - step);
-  expect(scores.at(-1)).toBeGreaterThanOrEqual(CURVE[0]?.[1] ?? 0);
-  // Every point of the line inside the plot's columns is inside the plot: nothing is clipped. The
-  // one point past each end (88.13 "The line") sits just outside the columns.
-  const outside = await plot(page).evaluate((element) => {
-    const rect = element.querySelector('clipPath rect') as SVGRectElement;
-    const [x0, y0] = [rect.x.baseVal.value, rect.y.baseVal.value];
-    const [x1, y1] = [x0 + rect.width.baseVal.value, y0 + rect.height.baseVal.value];
-    const d = element.querySelector('path.rank-line')?.getAttribute('d') ?? '';
-    return d
-      .split(/[ML]/)
-      .filter(Boolean)
-      .map((pair) => pair.split(' ').map(Number))
-      .filter(([x]) => (x ?? 0) >= x0 + 0.5 && (x ?? 0) <= x1 - 0.5)
-      .filter(([, y]) => (y ?? 0) < y0 - 0.5 || (y ?? 0) > y1 + 0.5).length;
-  });
-  expect(outside).toBe(0);
+  // Made-up: nearly flat near 1위's score past the cut, then a late fall, so the line crosses the
+  // labels' spot right of the cut line.
+  const high: Point[] = [
+    // 1위 on a round tick, so the flat part runs along the plot's top edge.
+    [1, 60_000_000],
+    [20_100, 59_900_000],
+    [23_000, 59_800_000],
+    [23_001, 30_000_000],
+    [284_374, 1_000],
+  ];
+  await serveRanking(page);
+  await page.route('**/api/v1/ranking-stats/seasons/121', (route) =>
+    route.fulfill({ json: { season: LIST[0], curve: high } }),
+  );
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/raids/drum');
+  await expect(plot(page).locator('svg path.rank-line')).toHaveCount(1);
+  const [label, cut] = await Promise.all([
+    plot(page).locator('.rank-cut-name').boundingBox(),
+    plot(page).locator('line.rank-cut').boundingBox(),
+  ]);
+  expect((label?.x ?? 0) + (label?.width ?? 0)).toBeLessThanOrEqual(cut?.x ?? 0);
+  expect(await lineOnCutLabel(page)).toBe(false);
+});
+
+test('rank labels keep 8px from the end label, whatever the width', async ({ page }) => {
+  // 전체 of a 총력전 ends at 284,374위; at some widths the round tick before it (25만위) would crowd it.
+  await openCard(page, 1440);
+  await card(page).getByRole('button', { name: '전체' }).click();
+  for (let width = 700; width <= 1440; width += 20) {
+    await page.setViewportSize({ width, height: 900 });
+    // Polled: the plot redraws a moment after the window changes.
+    await expect
+      .poll(
+        () =>
+          plot(page)
+            .locator('text.rank-tick')
+            .filter({ hasText: '위' })
+            .evaluateAll((texts) => {
+              const rects = texts.map((text) => text.getBoundingClientRect());
+              rects.sort((a, b) => a.left - b.left);
+              return Math.min(...rects.map((r, at) => (rects[at + 1]?.left ?? Infinity) - r.right));
+            }),
+        { message: `at ${width}` },
+      )
+      .toBeGreaterThanOrEqual(8);
+  }
 });
 
 test('a sideways drag zooms in, fits the score axis, and 처음으로 comes back', async ({ page }) => {
@@ -323,12 +439,11 @@ const onCut = (page: Page) =>
     });
   });
 
-test('at 320 on a 대결전 플래티넘 구간 with no clear spot, the value box leaves the plot for the zoom row', async ({
+// Unzoomed, the 24,000위 range leaves this curve a clear spot on the plot; the zoomed test below
+// has none, so its box goes to the row.
+test('at 320 on a 대결전 플래티넘 구간 the value box never covers the cut and the row never moves', async ({
   page,
-  browserName,
 }) => {
-  // WebKit lays this made-up curve out with a clear spot at 320; Chromium has none.
-  test.skip(browserName === 'webkit', 'a clear spot in WebKit');
   await openCard(page, 320, 'kaiten');
   const controls = card(page).locator('.rank-controls');
   const height = (await controls.boundingBox())?.height;
@@ -336,11 +451,10 @@ test('at 320 on a 대결전 플래티넘 구간 with no clear spot, the value bo
   const live = card(page).locator('.rank-live .visually-hidden');
   await plot(page).focus();
   await page.keyboard.press('Home');
-  let moved = 0;
   for (let press = 0; press < 20; press++) {
     expect(await onCut(page), `press ${press}`).toBe(false);
+    expect((await controls.boundingBox())?.height, `press ${press}`).toBe(height);
     if ((await outside.count()) > 0) {
-      moved++;
       // The same rank and score as the live text, which reads as before.
       const [rank, score] = ((await live.textContent()) ?? '').split(', ');
       await expect(outside).toHaveText(`${rank} · ${score}`);
@@ -352,9 +466,8 @@ test('at 320 on a 대결전 플래티넘 구간 with no clear spot, the value bo
     }
     await page.keyboard.press('ArrowRight');
   }
-  expect(moved).toBeGreaterThan(0);
   await page.keyboard.press('End');
-  await expect(outside).toHaveText(/^25,870위 · /);
+  await expect(live).toHaveText(/^24,000위, /);
   // The longest ranks, from the end back, and the pointer over the plot.
   for (let press = 0; press < 20; press++) {
     expect(await onCut(page), `end press ${press}`).toBe(false);
@@ -497,44 +610,23 @@ test('a 대결전: the sum of three armours, 1위와 차이, the table marks and
     '기록124,374개',
     `1위${top.toLocaleString('en-US')}점`,
   ]);
-  // 플래티넘 구간 ends at the rank just before the first drop. Its axis runs from 1위 down to as far
-  // below the cut as the cut is below 1위, out to round ticks (88.13): the scores under it run off
-  // the plot's bottom, clipped.
+  // 플래티넘 구간 runs to 24,000위, 1.2 × the cut rank (88.13); this curve's drop at 25,870 lies past it. Its axis
+  // fits 1위 to that rank, so no score runs off the plot.
   const ticks = plot(page).locator('.rank-tick');
-  await expect(ticks.last()).toHaveText('25,870위');
-  const scores = (await plot(page).locator('text.rank-tick').allTextContents())
-    .filter((text) => text.endsWith('만'))
-    .map((text) => Number(text.replace(/[,만]/g, '')) * 10_000)
-    .sort((a, b) => a - b);
+  await expect(ticks.last()).toHaveText('24,000위');
+  const scores = await scoreTicks(page);
   const step = (scores[1] ?? 0) - (scores[0] ?? 0);
-  const bottom = grandCut - (top - grandCut);
+  const bottom = scoreAt(GRAND_CURVE, 24_000);
   expect(scores[0]).toBeLessThanOrEqual(bottom);
   expect(scores[0]).toBeGreaterThan(bottom - step);
   expect(scores.at(-1)).toBeGreaterThanOrEqual(top);
   expect(scores.at(-1)).toBeLessThan(top + step);
-  // The line is drawn only inside the plot.
-  const clipHeight = await plot(page).evaluate((element) => {
-    const path = element.querySelector('path.rank-line') as SVGPathElement;
-    const id = path.getAttribute('clip-path')?.match(/#([^)]+)/)?.[1] ?? '';
-    return element.querySelector(`clipPath[id="${id}"] rect`)?.getAttribute('height') ?? null;
-  });
-  expect(clipHeight).toBe('230');
-  // End reaches the last rank. Its score is under the axis: the dot sits whole on the plot's bottom
-  // edge, with no drop line, and the box reads the real score (88.13).
+  expect(await clipped(page)).toBe(0);
+  // End reaches the range's end; the dot is on the line with its line down (none is pinned).
   await plot(page).focus();
   await page.keyboard.press('End');
-  await expect(plot(page).locator('.rank-box-line').first()).toHaveText('102,900,000점');
-  const dot = await plot(page).evaluate((element) => {
-    const circle = element.querySelector('.rank-pointer circle') as SVGCircleElement;
-    const rect = element.querySelector('clipPath rect') as SVGRectElement;
-    const edge = rect.y.baseVal.value + rect.height.baseVal.value;
-    return {
-      bottom: circle.cy.baseVal.value + circle.r.baseVal.value - edge,
-      lines: element.querySelectorAll('.rank-pointer line').length,
-    };
-  });
-  expect(Math.abs(dot.bottom)).toBeLessThan(0.5);
-  expect(dot.lines).toBe(0);
+  await expect(plot(page).locator('.rank-box-rank')).toHaveText('24,000위');
+  await expect(plot(page).locator('.rank-pointer line')).toHaveCount(1);
   // 전체 shows the drop and ends at the last rank, read in full past 10만위.
   await card(page).getByRole('button', { name: '전체' }).click();
   await expect(ticks.last()).toHaveText('124,374위');

@@ -130,32 +130,13 @@ export function bandAt(season: RankingSeason, rank: number): Difficulty | null {
   return bands(season).find((band) => band.from <= rank && rank <= band.to)?.difficulty ?? null;
 }
 
-/** A drop this much of the cut between two neighbouring ranks ends 플래티넘 구간 of a 대결전. */
-const DROP_SHARE = 0.01;
-
 /**
- * 플래티넘 구간 (88.13 "Ranges"): from 1위 to the end of the band that holds the cut, the scores
- * from that band's lowest to the 1위 score. Without bands (대결전), to the rank just before the first
- * drop after the cut (a fall of [DROP_SHARE] of the cut between two neighbouring ranks), so the axis
- * fits 1위 to the cut and leaves the drop to 전체; with none, to twice the platinum rank. Never past
- * the last rank.
+ * 플래티넘 구간 (88.13 "Ranges"): from 1위 to 1.2 × the platinum rank (24,000위 for a 20,000 cut)
+ * in both contents, never past the last rank.
  */
 export function platinumRange(season: RankingSeason, curve: Curve): Range {
   const last = curve.at(-1)?.[0] ?? 1;
-  const band = bands(season).find(
-    (each) => each.from <= season.platinumRank && season.platinumRank <= each.to,
-  );
-  if (band) return { from: 1, to: Math.min(band.to, last) };
-  const cut = season.cut ?? 0;
-  let end = season.platinumRank * 2;
-  for (let at = firstAtOrAfter(curve, season.platinumRank); at + 1 < curve.length; at++) {
-    const [here, next] = [curve[at], curve[at + 1]];
-    if (here && next && next[0] - here[0] <= 1 && here[1] - next[1] >= cut * DROP_SHARE) {
-      end = here[0];
-      break;
-    }
-  }
-  return { from: 1, to: Math.min(end, last) };
+  return { from: 1, to: Math.min(Math.round(season.platinumRank * 1.2), last) };
 }
 
 /** 전체: every rank. */
@@ -173,13 +154,6 @@ export function axisFor(curve: Curve, range: Range, platinumRank: number, fromZe
   const { lo, hi } = scoresIn(curve, range);
   return scoreAxis(fromZero ? 0 : lo, hi, fromZero ? 0 : minScoreSpan(range, platinumRank));
 }
-
-/**
- * The unzoomed 플래티넘 구간 axis of a 대결전 (88.13): 1위 on top and as far below the cut as the cut is below
- * 1위, out to round ticks, so 1위 to the cut fills about the upper half. Lower scores run off the
- * plot's bottom, clipped.
- */
-export const platinumAxis = (top: number, cut: number): Axis => scoreAxis(cut - (top - cut), top);
 
 /** A picked range, at least [MIN_RANKS] wide around its middle and inside [view]. */
 export function clampRange(from: number, to: number, view: Range): Range {

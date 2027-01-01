@@ -9,7 +9,6 @@ import {
   clampRange,
   manText,
   placeBox,
-  platinumAxis,
   platinumRange,
   pointerAt,
   rankTick,
@@ -91,50 +90,47 @@ describe('the line', () => {
 });
 
 describe('the views', () => {
-  it('runs 플래티넘 구간 of a 총력전 to the end of the band that holds the cut', () => {
+  // 88.13 "Ranges": 1위 to 1.2 × the platinum rank in both contents, never past the last rank.
+  it('runs 플래티넘 구간 of a 총력전 past its cut band to 1.2 × the cut rank, the axis down to that score', () => {
+    // S93-like: the cut's band ends at 21,069; the range goes on into the next band.
     const total = season({
       difficulties: [
         band('torment', 1, 21_069, 37_210_000, 40_180_000),
         band('insane', 21_070, 60_000, 0, 30_000_000),
       ],
     });
-    expect(platinumRange(total, CURVE)).toEqual({ from: 1, to: 21_069 });
+    const range = platinumRange(total, CURVE);
+    expect(range).toEqual({ from: 1, to: 24_000 });
     expect(bandAt(total, 20_000)).toBe('torment');
     expect(bandAt(total, 30_000)).toBe('insane');
-  });
-
-  it('ends 플래티넘 구간 of a 대결전 just before the first drop past the cut, its axis above the drop', () => {
-    const grand = season({ content: 'grand_assault' });
-    const range = platinumRange(grand, CURVE);
-    expect(range).toEqual({ from: 1, to: 25_870 });
-    // The axis holds 1위 to 25,870위 only: 38,900,000 and up, not the 30,000,000 after the drop.
-    const axis = axisFor(CURVE, range, grand.platinumRank, false);
-    expect(axis.lo).toBeGreaterThan(30_000_000);
-    expect(axis.lo).toBeLessThanOrEqual(38_900_000);
+    const axis = axisFor(CURVE, range, total.platinumRank, false);
+    const low = scoreAt(CURVE, 24_000);
+    expect(axis.lo).toBeLessThanOrEqual(low);
+    expect(axis.lo).toBeGreaterThan(low - (axis.ticks[1] ?? 0) + (axis.ticks[0] ?? 0));
     expect(axis.hi).toBeGreaterThanOrEqual(40_000_000);
   });
 
-  it('puts the cut about halfway down the 플래티넘 구간 axis: 1위 on top, as far again below the cut', () => {
-    // S40-like: 1위 105,178,306, the cut 104,888,897, a gap of 289,409 (88.13).
-    const axis = platinumAxis(105_178_306, 104_888_897);
-    expect(axis.hi).toBeGreaterThanOrEqual(105_178_306);
-    expect(axis.hi).toBeLessThanOrEqual(105_300_000);
-    expect(axis.lo).toBeLessThanOrEqual(104_599_488);
-    expect(axis.lo).toBeGreaterThanOrEqual(104_400_000);
-    const cutDown = (axis.hi - 104_888_897) / (axis.hi - axis.lo);
-    expect(cutDown).toBeGreaterThan(0.25);
-    expect(cutDown).toBeLessThan(0.6);
+  it('runs 플래티넘 구간 of a 대결전 to 1.2 × the cut rank too, before a later drop', () => {
+    const grand = season({ content: 'grand_assault' });
+    expect(platinumRange(grand, CURVE)).toEqual({ from: 1, to: 24_000 });
+    expect(
+      platinumRange(season({ content: 'grand_assault', platinumRank: 15_000 }), CURVE),
+    ).toEqual({
+      from: 1,
+      to: 18_000,
+    });
+    expect(platinumRange(season({ platinumRank: 10_000 }), CURVE)).toEqual({ from: 1, to: 12_000 });
   });
 
-  it('runs 플래티넘 구간 of a 대결전 with no drop to twice the cut rank', () => {
-    const smooth: Curve = [
+  it('stops 플래티넘 구간 at the last rank', () => {
+    const short: Curve = [
       [1, 40_000_000],
       [20_000, 39_000_000],
-      [60_000, 38_000_000],
+      [21_500, 38_000_000],
     ];
-    expect(platinumRange(season({ content: 'grand_assault' }), smooth)).toEqual({
+    expect(platinumRange(season({ content: 'grand_assault' }), short)).toEqual({
       from: 1,
-      to: 40_000,
+      to: 21_500,
     });
   });
 

@@ -22,13 +22,13 @@ import {
   overlaps,
   type Pointer,
   placeBox,
-  platinumAxis,
   platinumRange,
   pointerAt,
   pointerScoreText,
   type Range,
   rankTick,
   rankTicks,
+  segmentHits,
   stepPointer,
   wholeRange,
   zoomIn,
@@ -93,16 +93,7 @@ export function RankingGraph({
 
   const base = view === 'platinum' ? platinumRange(season, curve) : wholeRange(curve);
   const range = zoom ?? base;
-  const top = curve[0]?.[1];
-  const axis =
-    // 대결전 only (88.13): a 총력전 keeps the axis of its cut's band.
-    season.content === 'grand_assault' &&
-    view === 'platinum' &&
-    !zoom &&
-    season.cut != null &&
-    top !== undefined
-      ? platinumAxis(top, season.cut)
-      : axisFor(curve, range, season.platinumRank, view === 'whole' && !zoom);
+  const axis = axisFor(curve, range, season.platinumRank, view === 'whole' && !zoom);
   const plot: Box = {
     x: MARGIN.left,
     y: MARGIN.top,
@@ -139,13 +130,16 @@ export function RankingGraph({
   const cutX = x(cutRank);
   const cutWords = ['플래티넘 컷', `${numberText(cutRank)}위, ${manText(season.cut ?? 0)}`];
   const cutWidth = Math.max(...cutWords.map((word) => wordWidth(word, 12)));
-  const cutLeft = cutX + 6 + cutWidth > plot.x + plot.w;
-  const cutLabel: Box = {
-    x: cutLeft ? cutX - 6 - cutWidth : cutX + 6,
-    y: plot.y + 2,
-    w: cutWidth,
-    h: 30,
-  };
+  const rightLabel: Box = { x: cutX + 6, y: plot.y + 2, w: cutWidth, h: 30 };
+  // Left of the line when the right has no room or the curve runs there (S93's fall past its
+  // band, 88.13).
+  const cutLeft =
+    rightLabel.x + cutWidth > plot.x + plot.w ||
+    line.some((p, at) => {
+      const q = line[at + 1];
+      return q !== undefined && segmentHits(p, q, rightLabel);
+    });
+  const cutLabel: Box = cutLeft ? { ...rightLabel, x: cutX - 6 - cutWidth } : rightLabel;
   const cutLine: Box = { x: cutX - 1, y: plot.y, w: 2, h: plot.h };
 
   const seasonBands = season.content === 'total_assault' ? bands(season) : [];
@@ -157,10 +151,7 @@ export function RankingGraph({
   // The box with no clear spot on the plot goes to the zoom row (88.13).
   const outside = box && !place ? box : null;
   function valueBox(at: Pointer, difficulty: ReturnType<typeof bandOf>) {
-    // A score under the 플래티넘 구간 axis: the dot sits whole on the plot's bottom edge at its rank,
-    // with no drop line; the box keeps the real rank and score (88.13).
-    const under = y(at.score) > plot.y + plot.h;
-    const point = [x(at.rank), under ? plot.y + plot.h - DOT : y(at.score)] as const;
+    const point = [x(at.rank), y(at.score)] as const;
     const blocks = cutShown ? [cutLine, cutLabel] : [];
     const lines = [`${numberText(at.rank)}위`, pointerScoreText(at)];
     const sized = (words: string[]) => ({
@@ -171,7 +162,7 @@ export function RankingGraph({
     // Without room for three lines, the band line goes and the spots are tried again (88.13).
     for (const words of difficulty ? [full, lines] : [lines]) {
       const placed = placeBox(sized(words), point, plot, line, blocks);
-      if (placed) return { place: placed, words, point, under };
+      if (placed) return { place: placed, words, point };
     }
     const small = sized(lines);
     // Narrow: a spot that may touch the line but never the cut line or its labels (88.13), the
@@ -185,7 +176,7 @@ export function RankingGraph({
       placeBox(small, point, plot, [], blocks) ??
       (blocks.some((block) => overlaps(block, lowerRight)) ? null : lowerRight);
     // With no spot clear of the cut either (320), the box leaves the plot for the zoom row.
-    return { place: clearOfCut, words: lines, point, under };
+    return { place: clearOfCut, words: lines, point };
   }
 
   const svgPoint = (event: PointerEvent<SVGSVGElement>) => {
@@ -252,7 +243,12 @@ export function RankingGraph({
   };
 
   const scoreTicks = axis.ticks;
-  const ranks = rankTicks(range, Math.max(2, Math.floor(plot.w / 110)));
+  // The end's label stays; a plain one closer to it than 8px goes (88.13 "Ranges").
+  const ranks = rankTicks(range, Math.max(2, Math.floor(plot.w / 110))).filter((tick, at, all) => {
+    const end = all.at(-1) ?? tick;
+    if (at === 0 || tick === end) return true;
+    return x(tick) + wordWidth(rankTick(tick), 12) / 2 + 8 <= x(end) - wordWidth(rankTick(end), 12);
+  });
   const pointerBand = shown ? bandOf(shown.rank) : null;
 
   return (
@@ -473,14 +469,7 @@ export function RankingGraph({
             )}
             {box && (
               <g className="rank-pointer">
-                {!box.under && (
-                  <line
-                    x1={box.point[0]}
-                    x2={box.point[0]}
-                    y1={box.point[1]}
-                    y2={plot.y + plot.h}
-                  />
-                )}
+                <line x1={box.point[0]} x2={box.point[0]} y1={box.point[1]} y2={plot.y + plot.h} />
                 <circle cx={box.point[0]} cy={box.point[1]} r={DOT} />
                 {place && (
                   <>
