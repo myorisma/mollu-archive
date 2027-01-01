@@ -116,8 +116,8 @@ export function defaultSort(anyReleasedOn: boolean): SortOrder {
 
 /**
  * [students] with both 폼 of a two-폼 student (`linkedStudentId`, a link on one 폼 alone is enough)
- * dated by the earlier 출시일 of the two: they are one student (spec 6.5), and a banner names one 폼
- * only. For 최신순, before the filters, so a filter that keeps one 폼 keeps the date; the recruitment
+ * dated by the earlier 출시일 of the two, and the earlier first run in Japan (`jpReleasedOn`, 학생부
+ * 최신순, 68.1): they are one student (spec 6.5), and a banner names one 폼 only. For 최신순, before the filters, so a filter that keeps one 폼 keeps the date; the recruitment
  * pages keep the server's dates (keptIdOf).
  */
 export function withFormDates<S extends Student>(students: readonly S[]): S[] {
@@ -129,12 +129,18 @@ export function withFormDates<S extends Student>(students: readonly S[]): S[] {
     pair.set(student.id, other);
     if (!pair.has(other.id)) pair.set(other.id, student);
   }
+  // A pair with one 폼 out in Korea: the server gives that 폼 no jpReleasedOn, so the 예정 one
+  // stays undated and stands on top of 최신순; no such pair exists as of 2027-01-01.
+  const earlier = (own: string | null | undefined, other: string | null | undefined) =>
+    other != null && (own == null || other < own) ? other : own;
   return students.map((student) => {
-    const own = student.releasedOn ?? null;
-    const other = pair.get(student.id)?.releasedOn ?? null;
-    return other !== null && (own === null || other < own)
-      ? { ...student, releasedOn: other }
-      : student;
+    const other = pair.get(student.id);
+    if (other === undefined) return student;
+    const releasedOn = earlier(student.releasedOn, other.releasedOn);
+    const jpReleasedOn = earlier(student.jpReleasedOn, other.jpReleasedOn);
+    return releasedOn === student.releasedOn && jpReleasedOn === student.jpReleasedOn
+      ? student
+      : { ...student, releasedOn, jpReleasedOn };
   });
 }
 
