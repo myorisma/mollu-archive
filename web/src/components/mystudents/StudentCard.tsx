@@ -57,12 +57,11 @@ export function StudentCard({
         {selecting && <span className="mys-check" aria-hidden="true" />}
       </button>
       {!selecting && (
-        <Link
-          className="mys-card-name"
-          to={detailHref(student.id, 'stat')}
-          aria-label={`${student.name} 학생 정보`}
-        >
-          <PortraitName name={student.name} />
+        // Named by hidden words, "아루(정월) 학생 정보"; the drawn lines are silent (no aria-label:
+        // the two drawn lines would not match it).
+        <Link className="mys-card-name" to={detailHref(student.id, 'stat')}>
+          <PortraitName name={student.name} silent />
+          <span className="visually-hidden">{student.name} 학생 정보</span>
         </Link>
       )}
     </li>
