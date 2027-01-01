@@ -186,6 +186,21 @@ describe('eventCards (90.1)', () => {
     expect(cards.now.map((card) => card.tag)).toEqual([null]);
     expect(cards.past.map((card) => card.tag)).toEqual([null]);
   });
+
+  it('puts a run with the reviewed end in 지난 이벤트 (the 854 shape, the server fills the end)', () => {
+    const events = [
+      event(40, [
+        {
+          runType: 'first',
+          global: span('2026-05-26T02:00:00Z', '2026-06-09T01:59:00Z'),
+          jp: span('2026-01-20T02:00:00Z', '2026-01-29T01:59:00Z'),
+        },
+      ]),
+    ];
+    const cards = eventCards(events, [], NOW);
+    expect(ids(cards.now)).toEqual([]);
+    expect(ids(cards.past)).toEqual([40]);
+  });
 });
 
 describe('the words', () => {

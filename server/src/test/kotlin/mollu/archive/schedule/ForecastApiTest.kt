@@ -202,6 +202,21 @@ class ForecastApiTest {
     }
 
     @Test
+    fun `a Korean end the source leaves out comes from the reviewed list`() {
+        // Event 854 as the import stores it: no end in either region.
+        dsl.execute(
+            "insert into game_events (event_id, run_type, jp_starts_at, global_starts_at, name, created_at, " +
+                "updated_at) values (854, 'first', $T, $T, null, now(), now())",
+            ts("2026-01-20T11:00"),
+            ts("2026-05-26T11:00"),
+        )
+
+        val item = forecasts.forecast(kst("2026-06-01T12:00")).items.single { it.event?.eventId == 854 }
+
+        assertEquals(Instant.parse("2026-06-09T01:59:00Z"), item.endsAt)
+    }
+
+    @Test
     fun `a stored no-end close reads as no end`() {
         // As an import before the no-end rule wrote it.
         dsl.execute(

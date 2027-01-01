@@ -4,6 +4,7 @@ import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.Region
 import mollu.archive.basedata.Terrain
 import mollu.archive.basedata.codeOf
+import mollu.archive.event.EventReviewedEnds
 import mollu.archive.jooq.tables.references.FORECAST_BASELINES
 import mollu.archive.jooq.tables.references.GAME_EVENTS
 import mollu.archive.jooq.tables.references.IMPORT_RUNS
@@ -17,6 +18,7 @@ import org.jooq.impl.DSL
 import org.slf4j.LoggerFactory
 import java.time.Instant
 import java.time.LocalDate
+import java.time.OffsetDateTime
 
 /**
  * Reads what the forecast needs ([ForecastInput]) from the stored schedule, the seasons and the
@@ -104,12 +106,18 @@ class ForecastSource(
     private fun events(): List<EventRun> =
         dsl.selectFrom(GAME_EVENTS).orderBy(GAME_EVENTS.EVENT_ID, GAME_EVENTS.RUN_TYPE).fetch().mapNotNull { r ->
             val runType = EventRunType.fromCode(r.runType!!) ?: return@mapNotNull null
+
+            // A row an earlier import wrote with SchaleDB's "no end" close reads as no end too; an end
+            // the source leaves out comes from the reviewed list.
+            fun end(
+                region: Region,
+                stored: OffsetDateTime?,
+            ) = EventReviewedEnds.endOf(r.eventId!!, r.runType!!, region, stored?.toInstant())
             EventRun(
                 eventId = r.eventId!!,
                 runType = runType,
-                // A row an earlier import wrote with SchaleDB's "no end" close reads as no end too.
-                jp = r.jpStartsAt?.let { Span(it.toInstant(), openEnd(r.jpEndsAt?.toInstant())) },
-                global = r.globalStartsAt?.let { Span(it.toInstant(), openEnd(r.globalEndsAt?.toInstant())) },
+                jp = r.jpStartsAt?.let { Span(it.toInstant(), end(Region.JP, r.jpEndsAt)) },
+                global = r.globalStartsAt?.let { Span(it.toInstant(), end(Region.GLOBAL, r.globalEndsAt)) },
             )
         }
 

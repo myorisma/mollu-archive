@@ -111,6 +111,37 @@ class EventApiTest {
     }
 
     @Test
+    fun `a run end the source leaves out comes from the reviewed list`() {
+        // Event 854 as the import stores it: no Korean end; Japan with SchaleDB's far-off close, as an
+        // older import wrote it, which counts as empty too.
+        dsl.execute(
+            "insert into game_events (event_id, run_type, jp_starts_at, jp_ends_at, global_starts_at, name, " +
+                "created_at, updated_at) values (854, 'first', $T, $NO_END, $T, null, now(), now())",
+            ts("2026-01-20T11:00"),
+            ts("2026-05-26T11:00"),
+        )
+        // A far-off close on a run the list does not have: no end.
+        dsl.execute(
+            "insert into game_events (event_id, run_type, jp_starts_at, global_starts_at, global_ends_at, name, " +
+                "created_at, updated_at) values (908, 'first', $T, $T, $NO_END, null, now(), now())",
+            ts("2026-01-01T11:00"),
+            ts("2026-02-01T11:00"),
+        )
+
+        val byId = events.list(now).events.associateBy { it.eventId }
+        val run = byId.getValue(854).runs.single()
+
+        assertEquals(Instant.parse("2026-06-09T01:59:00Z"), run.global!!.endsAt)
+        assertEquals(Instant.parse("2026-01-29T01:59:00Z"), run.jp!!.endsAt)
+        assertEquals(run, events.detail(854, now).runs.single())
+        val farOff = byId.getValue(908).runs.single()
+        assertNull(farOff.global!!.endsAt)
+        // A source end, when there is one, is kept.
+        val sourced = byId.getValue(901).runs[0]
+        assertEquals(kst("2026-04-15T11:00"), sourced.global!!.endsAt)
+    }
+
+    @Test
     fun `key art comes with its pinned focus, else the foot`() {
         event(811, "first", "2025-06-01T11:00", "2025-09-01T11:00", null)
         picture(811, "key_art")
@@ -330,5 +361,8 @@ class EventApiTest {
 
     private companion object {
         const val T = "cast(? as timestamptz)"
+
+        /** SchaleDB's "no end" close as an older import stored it. */
+        const val NO_END = "cast('2099-12-31T15:00:00Z' as timestamptz)"
     }
 }

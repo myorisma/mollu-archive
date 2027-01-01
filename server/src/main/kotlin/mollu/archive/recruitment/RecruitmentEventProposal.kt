@@ -1,11 +1,12 @@
 package mollu.archive.recruitment
 
 import mollu.archive.basedata.ImportResult
+import mollu.archive.basedata.Region
+import mollu.archive.event.EventReviewedEnds
 import mollu.archive.jooq.tables.references.GAME_EVENTS
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.schedule.EventIds
 import mollu.archive.schedule.KST
-import mollu.archive.schedule.openEnd
 import mollu.archive.tactic.document.CodeValue
 import org.jooq.DSLContext
 import org.slf4j.LoggerFactory
@@ -140,7 +141,8 @@ class RecruitmentEventProposal(
                     name = r.value3(),
                     startsAt = r.value4()!!.toInstant(),
                     // The import stores SchaleDB's "no end" as null; an older row may still hold the far-off close.
-                    endsAt = openEnd(r.value5()?.toInstant()),
+                    // Either reads as no end, or as the reviewed end when the list has one.
+                    endsAt = EventReviewedEnds.endOf(id, r.value2()!!, Region.GLOBAL, r.value5()?.toInstant()),
                 )
             }
 

@@ -160,6 +160,20 @@ class RecruitmentEventProposalTest : TacticDbTest() {
     }
 
     @Test
+    fun `a run end the source leaves out comes from the reviewed list`() {
+        // Event 854 as the import stores it: no Korean end. Its reviewed end is 2026-06-09 10:59 KST.
+        dsl.execute(
+            "insert into game_events (event_id, run_type, global_starts_at, name, created_at, updated_at) " +
+                "values (854, 'first', '2026-05-26T11:00+09:00', '검토된 끝', now(), now())",
+        )
+        get("2026-06-02T11:00+09:00").andExpect {
+            status { isOk() }
+            jsonPath("$.eventId") { value(854) }
+            jsonPath("$.candidates[0].endsAt") { value("2026-06-09T01:59:00Z") }
+        }
+    }
+
+    @Test
     fun `a new banner outside every run gets none`() {
         get("2026-12-16T11:00+09:00").andExpect {
             status { isOk() }
