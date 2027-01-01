@@ -1210,6 +1210,22 @@ describe('EditorPage', () => {
     );
   });
 
+  it('loads again from 다시 불러오기, and puts the focus on 저장', async () => {
+    let reads = 0;
+    serveExample({
+      'GET /api/v1/students': () =>
+        reads++ === 0 ? problem(500) : Response.json({ students: [], anyReleasedOn: true }),
+    });
+    render(<App router={createMemoryRouter(routes, { initialEntries: ['/tactics/T1/edit'] })} />);
+
+    const retry = await screen.findByRole('button', { name: '다시 불러오기' });
+    retry.focus();
+    fireEvent.click(retry);
+
+    await screen.findByRole('textbox', { name: '택틱 제목' });
+    await waitFor(() => expect(document.activeElement).toBe(saveButton()));
+  });
+
   it('says that the tactic is gone on a 404', async () => {
     serveExample({ [PUT]: () => problem(404, 'tacticNotFound') });
     await openEditor();

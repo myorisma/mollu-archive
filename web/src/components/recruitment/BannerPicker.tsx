@@ -17,6 +17,7 @@ import {
 } from '../../recruitment';
 import { Dropdown } from '../Dropdown';
 import { IgField } from '../IgField';
+import { LoadFailed } from '../LoadFailed';
 import { ChipFace, Dotted, EventLine, ScopeLabel, scopeClass } from './RecordParts';
 
 const SEARCH_DELAY_MS = 300;
@@ -56,6 +57,8 @@ export function BannerPicker({
   const [page, setPage] = useState(0);
   const [failed, setFailed] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
+  const list = useRef<HTMLDivElement>(null);
   // An off row was pressed: the line under the list says why, until another row is picked.
   const [refused, setRefused] = useState(false);
   const refusedId = useId();
@@ -72,13 +75,15 @@ export function BannerPicker({
     setPages([]);
   }, [searched, type]);
 
+  // The failure stays until an answer, so its panel keeps 다시 불러오기 while it asks again.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: attempt asks for the same page again
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
-    setFailed(null);
     fetchRecruitmentBanners({ q: searched, type, page }, controller.signal)
       .then((answer) => {
         setPages((before) => [...before.slice(0, page), answer]);
+        setFailed(null);
         setLoading(false);
       })
       .catch((error: unknown) => {
@@ -87,7 +92,7 @@ export function BannerPicker({
         setLoading(false);
       });
     return () => controller.abort();
-  }, [searched, type, page]);
+  }, [searched, type, page, attempt]);
 
   const periods = pages.flatMap((each) => each.periods);
   const hasMore = pages.at(-1)?.hasMore ?? false;
@@ -113,6 +118,7 @@ export function BannerPicker({
         />
       </div>
       <div
+        ref={list}
         role="radiogroup"
         aria-label="배너"
         aria-invalid={invalid !== null || undefined}
@@ -162,11 +168,14 @@ export function BannerPicker({
       {!loading && !failed && periods.length === 0 && (
         <p className="hint">찾는 배너가 없어요. 이름을 줄여서 찾아보세요.</p>
       )}
-      {loading && <p role="status">불러오는 중</p>}
+      {loading && failed === null && <p role="status">불러오는 중</p>}
       {failed !== null && (
-        <p role="alert" className="error">
-          {errorMessage(failed, '배너를 불러오지 못했습니다.')}
-        </p>
+        <LoadFailed
+          message={errorMessage(failed, '배너를 불러오지 못했습니다.')}
+          retrying={loading}
+          onRetry={() => setAttempt((count) => count + 1)}
+          after={() => list.current}
+        />
       )}
       {onCancel && (
         <p className="rr-more">

@@ -2096,3 +2096,29 @@ describe('모집 횟수 from 2026-11-10: one total and the period’s 청휘석 
     expect(putOf(server)).toBeUndefined();
   });
 });
+
+describe('the banner picker', () => {
+  it('reads the banners again from 다시 불러오기, and focuses the list', async () => {
+    let reads = 0;
+    serve({
+      'GET /api/v1/me/recruitment/banners?*': () =>
+        reads++ === 0
+          ? problem(500)
+          : Response.json({
+              hasMore: false,
+              periods: [
+                { id: 10, startsAt: FRESH.startsAt, endsAt: FRESH.endsAt, banners: [FRESH] },
+              ],
+            }),
+    });
+    await open('/me/recruitment/new');
+    const retry = screen.getByRole('button', { name: '다시 불러오기' });
+    retry.focus();
+    await click(retry);
+    await act(() => new Promise((done) => setTimeout(done)));
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getAllByRole('radio', { name: /./ }).length).toBeGreaterThan(0);
+    expect(document.activeElement).toBe(screen.getByRole('radiogroup', { name: '배너' }));
+  });
+});

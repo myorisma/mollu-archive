@@ -117,6 +117,27 @@ describe('PasskeySection (내 정보)', () => {
     expect(within(section()).queryByRole('textbox')).toBeNull();
   });
 
+  it('offers 다시 불러오기 when the list cannot be read, and keeps the focus in the area', async () => {
+    let reads = 0;
+    await openMe(() => (reads++ < 2 ? problem(500) : Response.json([KEY])));
+    const retry = () => within(section()).getByRole('button', { name: '다시 불러오기' });
+
+    // A second failure keeps the button, and the focus on it.
+    retry().focus();
+    fireEvent.click(retry());
+    await act(() => settle());
+    expect(document.activeElement).toBe(retry());
+
+    fireEvent.click(retry());
+    await act(() => settle());
+    await act(() => settle());
+    expect(within(section()).queryByRole('alert')).toBeNull();
+    expect(within(section()).getByRole('listitem').textContent).toContain('휴대폰');
+    expect(document.activeElement).toBe(
+      within(section()).getByRole('button', { name: '+ 패스키 추가' }),
+    );
+  });
+
   it('says there is none with no passkey', async () => {
     await openMe(() => Response.json([]));
 
