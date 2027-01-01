@@ -165,6 +165,10 @@ test('a visitor reads a link-shared tactic', async ({ page }) => {
   ]);
   const specials = panel.getByRole('list', { name: '스페셜' });
   await expect(specials.locator('.fcard-label')).toHaveText([student(20001).name]);
+  // The name under each card is the way to the student (68.4).
+  await expect(
+    panel.getByRole('link', { name: `${student(10001).name} 학생 정보` }),
+  ).toHaveAttribute('href', '/students/10001');
   await expect(specials.getByRole('img', { name: '조력자' })).toBeVisible();
   await expect(panel.getByRole('button', { name: /빼기$/ })).toHaveCount(0);
   // The "시작 스킬 순서" row, not dragged here.
