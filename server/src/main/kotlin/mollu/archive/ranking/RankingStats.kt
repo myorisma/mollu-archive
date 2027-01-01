@@ -610,6 +610,11 @@ class RankingStatsController(
         content = [MediaContent(schema = Schema(implementation = RankingSeasonDetailResponse::class))],
     )
     @ApiResponse(
+        responseCode = "400",
+        description = "`seasonId` is not a number: Spring's problem+json, without `code`.",
+        content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    @ApiResponse(
         responseCode = "404",
         description = "`code`: `rankingSeasonNotFound`.",
         content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = ProblemDetail::class))],
@@ -666,7 +671,7 @@ class RankingStatsController(
         responseCode = "400",
         description =
             "`code`: `invalidFilter`: a parameter is not valid, given twice, names a student that does not exist, " +
-                "or a student is in both lists.",
+                "or a student is in both lists. Without `code`: `seasonId` is not a number (Spring's problem+json).",
         content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = ProblemDetail::class))],
     )
     @ApiResponse(
@@ -721,7 +726,7 @@ class RankingStatsController(
         responseCode = "400",
         description =
             "`code`: `invalidFilter`: a parameter is not valid, given twice, names a student that does not exist, " +
-                "or a student is in both lists.",
+                "or a student is in both lists. Without `code`: `seasonId` is not a number (Spring's problem+json).",
         content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = ProblemDetail::class))],
     )
     @ApiResponse(
@@ -739,6 +744,11 @@ class RankingStatsController(
         responseCode = "200",
         description = "The seasons where the student was used; none when there is none.",
         content = [MediaContent(schema = Schema(implementation = RankingStudentSeasonsResponse::class))],
+    )
+    @ApiResponse(
+        responseCode = "400",
+        description = "`id` is not a number: Spring's problem+json, without `code`.",
+        content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = ProblemDetail::class))],
     )
     @ApiResponse(
         responseCode = "404",

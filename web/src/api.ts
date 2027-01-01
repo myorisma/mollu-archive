@@ -355,6 +355,24 @@ export function fetchBossSkills(
   ).then((list) => list.skills ?? null);
 }
 
+export type RankingSeasonList = components['schemas']['RankingSeasonListResponse'];
+export type RankingSeason = components['schemas']['RankingSeason'];
+export type RankingDifficulty = components['schemas']['RankingDifficulty'];
+export type RankingSeasonDetail = components['schemas']['RankingSeasonDetailResponse'];
+
+/** `GET /ranking-stats/seasons`: every season with Japan ranking data, newest Japanese start first. */
+export function fetchRankingSeasons(signal?: AbortSignal): Promise<RankingSeasonList> {
+  return getJson<RankingSeasonList>('/api/v1/ranking-stats/seasons', signal);
+}
+
+/** One season with its whole curve (plan 8). @throws ApiError 404 `rankingSeasonNotFound`. */
+export function fetchRankingSeason(
+  seasonId: number,
+  signal?: AbortSignal,
+): Promise<RankingSeasonDetail> {
+  return getJson<RankingSeasonDetail>(`/api/v1/ranking-stats/seasons/${seasonId}`, signal);
+}
+
 export type BossRewards = components['schemas']['BossRewardsResponse'];
 export type RewardItem = components['schemas']['RewardItemResponse'];
 
