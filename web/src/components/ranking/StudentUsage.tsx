@@ -1,5 +1,5 @@
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { useLocation, useNavigate, useNavigationType } from 'react-router';
 import {
   type Boss,
   fetchRankingStudent,
@@ -45,6 +45,7 @@ export function StudentUsage({
   const [shown, setShown] = useState(STEP);
   const location = useLocation();
   const navigate = useNavigate();
+  const navigationType = useNavigationType();
   // From 64rem the pick is the screen's own; under it the opened student is a history entry of its
   // own, so the browser's back returns to the list as 「‹ 학생 사용률」 does.
   const [widePick, setWidePick] = useState<number | null>(null);
@@ -77,24 +78,41 @@ export function StudentUsage({
     return () => controller.abort();
   }, [open, loads]);
 
-  // Under 64rem: on opening, the top and the back button; on the way back (either back), the list's
-  // place and the same row.
-  const before = useRef(picked);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the pick is the trigger
+  // Under 64rem: a row's press (PUSH) goes to the top and the back button; a real back (POP, either
+  // back) to the list's place and the same row. A filter or 보기 change also leaves the student's
+  // entry, but the focus stays on its control; so does a change of width.
+  const before = useRef({ picked, wide });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the pick and the width are the trigger
   useEffect(() => {
-    const left = before.current;
-    before.current = picked;
-    if (wide || left === picked) return;
-    if (picked !== null) {
+    const was = before.current;
+    before.current = { picked, wide };
+    const left = was.picked;
+    if (wide || was.wide || left === picked) return;
+    if (picked !== null && navigationType === 'PUSH') {
       window.scrollTo(0, 0);
       backRef.current?.focus();
-    } else if (left !== null) {
+    } else if (picked === null && left !== null && navigationType === 'POP') {
       window.scrollTo(0, listPlace.current);
       listRef.current
         ?.querySelector<HTMLElement>(`[data-student="${left}"]`)
         ?.focus({ preventScroll: true });
     }
-  }, [picked]);
+  }, [picked, wide]);
+
+  // From 64rem the panel stays in view (sticky) and scrolls by itself when taller than the screen;
+  // only then is it a stop of its own, so a keyboard can scroll it.
+  const panelRef = useRef<HTMLElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new answer changes the panel's height
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const measure = () => setScrolls(panel.scrollHeight > panel.clientHeight + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, [answer, open, wide]);
 
   const showList = wide || picked === null;
   const showStudent = open !== null && (wide || picked !== null);
@@ -153,8 +171,11 @@ export function StudentUsage({
       )}
       {showStudent && open !== null && (
         <section
+          ref={panelRef}
           className="surface rank-student"
           aria-label={`${names.student(open).label} 사용률`}
+          // A stop only while it scrolls by itself (axe scrollable-region-focusable).
+          tabIndex={scrolls ? 0 : undefined}
         >
           {!wide && (
             <button

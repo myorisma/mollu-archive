@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { expectFits } from './editor';
+import { expectFits, seriousViolations } from './editor';
 import { STUDENTS, serve } from './ranking-data';
 import { applyDarkTheme } from './theme-attribute';
 
@@ -256,6 +256,11 @@ test.describe('통계 검색', () => {
           .map((box) => ({ top: Math.round(box.top), height: Math.round(box.height) })),
       );
       expect(new Set(boxes.map((box) => box.top)).size, `one line at ${width}`).toBe(1);
+      // The last box (다음) ends inside the page: nowrap alone would let it run past.
+      const last = await pager.locator('li').last().boundingBox();
+      expect((last?.x ?? 0) + (last?.width ?? 0), `다음 inside at ${width}`).toBeLessThanOrEqual(
+        width,
+      );
       expect(
         boxes.every((box) => box.height >= 44),
         `44px at ${width}`,
@@ -367,6 +372,74 @@ test.describe('통계 검색', () => {
     expect(apart, 'the name and the shares do not overlap').toBe(true);
     expect(name?.height ?? 0, 'the name keeps one line').toBeLessThan(28);
     await expectFits(page, 320, 'one student at 320');
+  });
+
+  test('leaves the focus on a filter changed while a student is open, under 64rem', async ({
+    page,
+  }) => {
+    await serve(page);
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto('/stats?view=students');
+    const rows = page.locator('.rank-usage-row');
+    await rows.nth(5).scrollIntoViewIfNeeded();
+    await rows.nth(5).click();
+    await expect(page.getByRole('button', { name: '‹ 학생 사용률' })).toBeFocused();
+    const difficulty = page.getByRole('combobox', { name: '난이도' });
+    await difficulty.click();
+    await page.getByRole('option', { name: 'LUNATIC' }).click();
+    await expect(page).toHaveURL(/difficulty=lunatic/);
+    await expect(page.locator('.list-count')).toHaveText('클리어 822개');
+    await expect(difficulty).toBeFocused();
+    expect(await page.evaluate(() => window.scrollY)).toBeLessThan(400);
+  });
+
+  test('keeps the open student on screen beside a long list from 64rem', async ({ page }) => {
+    await serve(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/stats?view=students');
+    const rows = page.locator('.rank-usage-row');
+    await rows.nth(19).scrollIntoViewIfNeeded();
+    const place = await page.evaluate(() => window.scrollY);
+    expect(place).toBeGreaterThan(0);
+    // By the keyboard: WebKit never focuses a button on a click, so a press with Enter.
+    await rows.nth(19).focus();
+    await page.keyboard.press('Enter');
+    await expect(rows.nth(19)).toHaveAttribute('aria-current', 'true');
+    await expect(rows.nth(19)).toBeFocused();
+    expect(await page.evaluate(() => window.scrollY)).toBe(place);
+    await expect(page.locator('.rank-student')).toBeInViewport();
+  });
+
+  test('lets a keyboard scroll a student panel taller than the screen', async ({ page }) => {
+    await serve(page);
+    // Twelve seasons of one student: taller than a 500px window.
+    const seasons = Array.from({ length: 12 }, (_, at) => ({
+      seasonId: 93,
+      content: 'total_assault',
+      armorType: null,
+      difficulty: 'torment',
+      clears: 900 - at,
+      ownClears: 800,
+      assistClears: 100 - at,
+      teamClears: 1_000,
+    })).map((season, at) => ({ ...season, seasonId: 500 + at }));
+    await page.route('**/api/v1/ranking-stats/students/*', (route) =>
+      route.fulfill({ json: { studentId: 10, seasons } }),
+    );
+    await page.setViewportSize({ width: 1440, height: 500 });
+    await page.goto('/stats?view=students');
+    const panel = page.locator('.rank-student');
+    await expect(panel.locator('.rank-season-row')).toHaveCount(12);
+    await expect(panel).toHaveAttribute('tabindex', '0');
+    await expect(panel).toHaveAccessibleName(/사용률/);
+    await panel.focus();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(() => panel.evaluate((each) => each.scrollTop)).toBeGreaterThan(0);
+    expect(await seriousViolations(page)).toEqual([]);
+    // With room to spare it is no stop of its own.
+    await page.setViewportSize({ width: 1440, height: 2000 });
+    await expect(panel).not.toHaveAttribute('tabindex', '0');
   });
 
   test('takes the focus to the heading after 다시 불러오기 and 조건 초기화', async ({ page }) => {

@@ -492,6 +492,18 @@
   container: rank-student / inline-size;
 }
 
+/* From 64rem the open student stays in view beside a long list, the page keeping its place; taller
+   than the screen, it scrolls by itself (88.14, docs PR 861). */
+@media (width >= 64rem) {
+  .rank-student {
+    position: sticky;
+    top: 16px;
+    align-self: start;
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+  }
+}
+
 @media (forced-colors: active) {
   .rank-usage-bar {
     background: CanvasText;
