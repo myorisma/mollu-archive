@@ -105,6 +105,8 @@ describe('the boss page 시즌 list', () => {
       '—없음예정대결전시가지일본2026.10.01 ~ 10.07한국2027.01.21 ~ 01.27예상',
     );
     expect(forecast?.classList.contains('is-forecast')).toBe(true);
+    // 80.3: the same shared tag here.
+    expect(forecast?.querySelector('.plate-tag.is-muted')?.textContent).toBe('예상');
     // A confirmed run ahead: the 예정 tag only, a solid row.
     expect(ahead?.textContent).toBe(
       '시즌 90예정총력전야외일본2026.09.01 ~ 09.07한국2026.12.29 ~ 2027.01.04',

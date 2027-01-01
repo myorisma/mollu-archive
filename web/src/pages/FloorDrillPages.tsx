@@ -23,7 +23,7 @@ import {
 import { useGameButton } from '../components/GameButton';
 import { TerrainIcon, useIcons } from '../components/GameIcons';
 import { usePicture } from '../components/StudentFace';
-import { SoonTag, Tag } from '../components/Tag';
+import { ForecastTag, SoonTag, Tag } from '../components/Tag';
 import { TogglePlate } from '../components/TogglePlate';
 import {
   attackFromLine,
@@ -371,7 +371,7 @@ function SeasonList({
               <span className="raid-dated-kr">
                 <span className="raid-dated-label">한국</span>
                 <span className="raid-dated-date">{season.kr ? runText(season.kr) : <None />}</span>
-                {season.kr?.forecast && <span className="raid-muted">예상</span>}
+                {season.kr?.forecast && <ForecastTag />}
               </span>
             </>
           );
@@ -654,7 +654,12 @@ function DrillView({ data }: { data: Drill }) {
         <span className="floor-drill-note">
           {' '}
           {runText(season.kr)}
-          {season.kr.forecast && <span className="raid-muted"> 예상</span>}
+          {season.kr.forecast && (
+            <>
+              {' '}
+              <ForecastTag />
+            </>
+          )}
         </span>
       ) : (
         season.jp && <span className="floor-drill-note"> 일본 {runText(season.jp)}</span>

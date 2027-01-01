@@ -5,7 +5,7 @@ import { dateRangeText } from '../../tactic/format';
 import { useGameButton } from '../GameButton';
 import { TerrainIcon } from '../GameIcons';
 import { KindWord } from '../KindWord';
-import { SoonTag, Tag } from '../Tag';
+import { ForecastTag, SoonTag, Tag } from '../Tag';
 
 /** "—" for the eye, "없음" for a screen reader (rules §12). */
 function None() {
@@ -80,7 +80,7 @@ export function BossSeasons({ rows }: { rows: readonly RaidRow[] }) {
               <span className="raid-dated-kr">
                 <span className="raid-dated-label">한국</span>
                 <span className="raid-dated-date">{text(kr)}</span>
-                {kr.kind === 'forecast' && <span className="raid-muted">예상</span>}
+                {kr.kind === 'forecast' && <ForecastTag />}
               </span>
             </li>
           );
