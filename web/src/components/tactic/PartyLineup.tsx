@@ -23,10 +23,13 @@ export function PartyLineup({
   party,
   index,
   names,
+  linkNames = false,
 }: {
   party: Party;
   index: number;
   names: TacticNames;
+  /** The read screen links each card name to the student (68.4); the editor's preview does not. */
+  linkNames?: boolean;
 }) {
   const lines = [
     {
@@ -68,7 +71,7 @@ export function PartyLineup({
                           assist={member.assist}
                           pick={at >= 0 ? at : null}
                           nameHref={
-                            student.name === UNKNOWN_STUDENT
+                            !linkNames || student.name === UNKNOWN_STUDENT
                               ? undefined
                               : detailHref(student.id, 'stat')
                           }
