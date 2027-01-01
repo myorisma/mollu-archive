@@ -948,6 +948,20 @@ describe('내 학생 (direction.md 67)', () => {
     const entry = () => screen.getByRole('button', { name: /여러 명 선택|선택 끝내기/ });
     const bar = () => screen.getByRole('region', { name: '선택한 학생' });
 
+    it('marks the Esc that leaves the mode as used, so it does not close an error toast too (65.4)', async () => {
+      serve([owned(30, { spec: { star: 3 } })]);
+      await open();
+      await click(entry());
+      await click(screen.getByRole('button', { name: '아루, 미보유' }));
+      let free = true;
+      await act(async () => {
+        free = fireEvent.keyDown(document, { key: 'Escape' });
+        await settle();
+      });
+      expect(free).toBe(false);
+      expect(entry().textContent).toBe('여러 명 선택');
+    });
+
     it('turns the cards into toggles, and Esc, 취소 or 자세히 leave with the picks dropped', async () => {
       serve([owned(30, { spec: { star: 3 } })]);
       await open();

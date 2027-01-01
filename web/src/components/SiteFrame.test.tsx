@@ -948,4 +948,11 @@ describe('the skip link', () => {
     fireEvent.pointerDown(main);
     expect(main.hasAttribute('tabindex')).toBe(false);
   });
+
+  it('is followed by the toast stack, so an error toast is a Tab or two from the top (65.4)', () => {
+    fakeServer({ 'GET /api/v1/me': notLoggedIn });
+    renderAt('/terms');
+    const skip = screen.getByRole('link', { name: '본문으로 건너뛰기' });
+    expect(skip.nextElementSibling?.classList.contains('toasts')).toBe(true);
+  });
 });

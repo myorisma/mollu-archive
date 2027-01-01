@@ -90,6 +90,8 @@ export function GrowthFill({ index, onFill }: { index: number; onFill: (from: Ow
     }
     const dismiss = toast('done', text, {
       label: '되돌리기',
+      // The party's one action toast (65.4): it replaces the 편성 되돌리기, and that replaces it.
+      source: 'party',
       run: () => {
         shown.current = null;
         edit((now) => restoreMembers(now, after, before), { label: `되돌리기: ${FILL}` });

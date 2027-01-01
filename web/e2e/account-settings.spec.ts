@@ -234,7 +234,9 @@ test('leaving deletes the account and lands home with "탈퇴했습니다." once
   await leave.click();
 
   await expect(page).toHaveURL('/');
-  await expect(page.getByRole('main').getByRole('status')).toHaveText('탈퇴했습니다.');
+  // A done toast (direction.md 65.5), read through the toasts' live region.
+  await expect(page.locator('.toast-text', { hasText: '탈퇴했습니다.' })).toBeVisible();
+  await expect(page.locator('.toast-live')).toHaveText('탈퇴했습니다.');
   await expect(page.getByText('로그인하면 볼 수 있는 페이지예요')).toHaveCount(0);
   await expect(page.locator('.frame-side').getByRole('button', { name: '로그인' })).toBeVisible();
   await shot(page, testInfo, 'home-withdrawn');

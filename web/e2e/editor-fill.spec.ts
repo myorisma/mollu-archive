@@ -112,9 +112,11 @@ test('a party is filled from 내 학생 and taken back by keyboard, in one step 
   );
   await expect(takeBack(page)).toBeVisible();
 
-  // The toasts are the content's first stops: back from the content's first link.
-  await page.getByRole('link', { name: /택틱 페이지로 가기/ }).focus();
-  await page.keyboard.press('Shift+Tab');
+  // The toasts come right after the skip link (65.4): forward from it, 되돌리기 and then 닫기.
+  await page.getByRole('link', { name: '본문으로 건너뛰기' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(takeBack(page)).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(page.locator('.toast').getByRole('button', { name: '닫기' })).toBeFocused();
   await page.keyboard.press('Shift+Tab');
   await expect(takeBack(page)).toBeFocused();

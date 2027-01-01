@@ -26,11 +26,6 @@
   margin: var(--space-3) 0 0;
 }
 
-/* Home's "탈퇴했습니다." above the title, where the address notices go (direction.md 5.10b). */
-.home-done {
-  margin-block-end: var(--space-5);
-}
-
 /*
  * The terms, the privacy and the references page: the page column's 40rem of text with 48px above
  * each h2 (32px below 40rem), both from the frame, the draft line as a mist panel, the list markers

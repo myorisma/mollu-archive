@@ -298,6 +298,8 @@ function StudentsView({
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented || busy !== null) return;
       if (document.querySelector('dialog[open], .mys-dropdown:not([hidden])')) return;
+      // Used here: the toasts leave it (65.4).
+      event.preventDefault();
       leave();
     };
     document.addEventListener('keydown', onKey);

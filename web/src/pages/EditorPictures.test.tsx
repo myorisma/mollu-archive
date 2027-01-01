@@ -710,6 +710,26 @@ describe('a picture the server no longer has, after an undo', () => {
   });
 });
 
+describe("a card brought back by the delete toast's 되돌리기 after a save", () => {
+  it('drops the picture that save deleted, so the next save never sends it', async () => {
+    const server = editServer({ [PUT]: savedAnswer }, tacticWith({ s1: 'p_live' }, ['p_live']));
+    await openEditor();
+    fireEvent.click(within(card('s1')).getByRole('button', { name: /카드 삭제$/ }));
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await act(() => settle());
+    expect(card('s1')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: '되돌리기' }));
+    await act(() => settle());
+    expect(card('s1').querySelector('.picture-note')?.textContent).toContain(
+      '저장한 뒤 지운 그림이라 되살릴 수 없어 이 카드에서 빠졌습니다',
+    );
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await act(() => settle());
+    expect(lastSaved(server)[0]).not.toHaveProperty('picture');
+  });
+});
+
 describe('a party brought back by an undo that drops a gone picture', () => {
   it('keeps its own fold: the content is a new object, but the keys still come back', async () => {
     // 가 holds the picture, 나 is the second party; both start open.

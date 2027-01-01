@@ -6,6 +6,7 @@ import type { TacticDocument } from '../api';
 import { editResponse, editServer } from '../testing/editorFixtures';
 import { isOff, settle } from '../testing/fakeServer';
 import { EXAMPLE } from '../testing/tacticFixtures';
+import { doneToast } from '../testing/toasts';
 
 const PUT = 'PUT /api/v1/tactics/T1';
 const savedAnswer = () =>
@@ -29,10 +30,16 @@ async function openEditor() {
   render(<App router={router} />);
   await screen.findByRole('textbox', { name: '택틱 제목' });
   await act(() => settle());
+  return router;
 }
 
 const box = () => document.querySelector('.party-panel:not([hidden]) .steps-box') as HTMLElement;
 const status = () => box().querySelector('.steps-status') as HTMLElement;
+/** The results are toasts (direction.md 65.5): the pill that says [text]. */
+const toastOf = (text: string) =>
+  [...document.querySelectorAll('.toast')].find(
+    (each) => each.querySelector('.toast-text')?.textContent === text,
+  );
 const undoButton = () => within(box()).getByRole('button', { name: '실행 취소' });
 const redoButton = () => within(box()).getByRole('button', { name: '다시 실행' });
 const blocksOf = (stepId: string) =>
@@ -149,8 +156,8 @@ describe('the steps box', () => {
   it('puts the header adds after the chosen step, and the slot adds at the end', async () => {
     editServer({}, editResponse());
     await openEditor();
-    const spoken = () =>
-      (document.querySelector('p.visually-hidden[aria-live="polite"]') as HTMLElement).textContent;
+    // The toast of each add, read through its live region (65.5).
+    const spoken = () => doneToast();
     const head = () => box().querySelector('.steps-head') as HTMLElement;
     const slot = () => box().querySelector('.steps-add-slot') as HTMLElement;
     const order = () =>
@@ -192,9 +199,9 @@ describe('the keys 1–6', () => {
     expect(blocksOf('s1')).toBe(3);
     const added = document.querySelector('#card-s1 .block-list > li.block:last-child');
     expect(added?.textContent).toContain('시험학생이(수영복)');
-    expect(status().textContent).toBe('EX 시험학생이(수영복)을 6.5 카드 끝에 추가했습니다.');
-    expect(status().classList.contains('is-done')).toBe(true);
-    expect(screen.getByText('EX 시험학생이(수영복) 블록을 추가했습니다.')).toBeTruthy();
+    const text = 'EX 시험학생이(수영복)을 6.5 카드 끝에 추가했습니다.';
+    expect(doneToast()).toBe(text);
+    expect(toastOf(text)?.classList.contains('is-done')).toBe(true);
     expect(isOff(undoButton())).toBe(false);
   });
 
@@ -231,16 +238,13 @@ describe('the keys 1–6', () => {
     });
     add.focus();
     fireEvent.keyDown(add, { key: '1' });
-    // Shown in the status line and said by the live region (51.4: a press says why).
-    const said = () => document.querySelector('[aria-live="polite"].visually-hidden')?.textContent;
-    expect(status().textContent).toBe('카드를 먼저 고르세요.');
-    expect(status().classList.contains('is-error')).toBe(true);
-    expect(said()).toBe('카드를 먼저 고르세요.');
+    // A toast with the "!" mark, read through its live region (51.4: a press says why; 65.5).
+    expect(doneToast()).toBe('카드를 먼저 고르세요.');
+    expect(toastOf('카드를 먼저 고르세요.')?.classList.contains('is-refused')).toBe(true);
 
     chooseFirstCard();
     keyInBox('2');
-    expect(status().textContent).toBe('스트라이커 2번 자리가 비어 있습니다.');
-    expect(said()).toBe('스트라이커 2번 자리가 비어 있습니다.');
+    expect(doneToast()).toBe('스트라이커 2번 자리가 비어 있습니다.');
     expect(blocksOf('s1')).toBe(2);
     expect(isOff(undoButton())).toBe(true);
   });
@@ -381,13 +385,13 @@ describe('실행 취소 and 다시 실행', () => {
 
     fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
     expect(blocksOf('s1')).toBe(2);
-    expect(status().textContent).toBe('실행 취소: EX 시험학생일 추가 (6.5 카드)');
+    expect(doneToast()).toBe('실행 취소: EX 시험학생일 추가 (6.5 카드)');
     expect(isOff(undoButton())).toBe(true);
     expect(isOff(redoButton())).toBe(false);
 
     fireEvent.keyDown(document.body, { key: 'y', ctrlKey: true });
     expect(blocksOf('s1')).toBe(3);
-    expect(status().textContent).toBe('다시 실행: EX 시험학생일 추가 (6.5 카드)');
+    expect(doneToast()).toBe('다시 실행: EX 시험학생일 추가 (6.5 카드)');
 
     fireEvent.click(undoButton());
     expect(blocksOf('s1')).toBe(2);
@@ -433,7 +437,7 @@ describe('실행 취소 and 다시 실행', () => {
 
     fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
     expect(title.value).toBe('시험 택틱');
-    expect(status().textContent).toBe('실행 취소: 제목 수정');
+    expect(doneToast()).toBe('실행 취소: 제목 수정');
     expect(isOff(undoButton())).toBe(true);
   });
 
@@ -537,25 +541,28 @@ describe('Esc and where each key works', () => {
   });
 });
 
-// Q16: no Delete key; a step's delete button, then "되돌리기" in the status line for one undo.
+// Q16: no Delete key; a step's delete button, then "되돌리기" in its toast for one undo (65.5).
+const toasts = () => document.querySelector('.toasts') as HTMLElement;
 describe('되돌리기 after a step is deleted', () => {
-  const takeBack = () => within(box()).queryByRole('button', { name: '되돌리기' });
+  const takeBack = () => within(toasts()).queryByRole('button', { name: '되돌리기' });
 
-  it('says "카드를 지웠습니다 · 되돌리기", and 되돌리기 brings the card back as one undo', async () => {
+  it('says "카드를 지웠습니다" with 되돌리기, which brings the card back as one undo', async () => {
     editServer({}, editResponse());
     await openEditor();
     chooseFirstCard();
     fireEvent.click(within(box()).getByRole('button', { name: '카드 삭제' }));
     expect(document.getElementById('card-s1')).toBeNull();
-    expect(status().textContent).toBe('카드를 지웠습니다 · 되돌리기');
-    expect(screen.getByText('6.5 카드를 지웠습니다. 되돌리기로 되살릴 수 있습니다.')).toBeTruthy();
+    // The live region says which card, and that 되돌리기 is there; the pill keeps the short sentence.
+    expect(doneToast()).toBe('6.5 카드를 지웠습니다. 되돌리기로 되살릴 수 있습니다.');
+    expect(toastOf('카드를 지웠습니다.')).toBeTruthy();
+    expect(takeBack()).not.toBeNull();
 
     await act(async () => {
       fireEvent.click(takeBack() as HTMLElement);
     });
     expect(document.getElementById('card-s1')).not.toBeNull();
-    expect(status().textContent).toBe('실행 취소: 카드 삭제 (6.5 카드)');
-    expect(takeBack()).toBeNull();
+    expect(doneToast()).toBe('실행 취소: 카드 삭제 (6.5 카드)');
+    await waitFor(() => expect(takeBack()).toBeNull());
     expect(document.activeElement).toBe(screen.getByRole('button', { name: '코스트 6.5' }));
     // One undo step: 다시 실행 deletes it again.
     fireEvent.click(redoButton());
@@ -593,9 +600,12 @@ describe('되돌리기 after a step is deleted', () => {
     // A closed card goes at once, with the same notice and one undo.
     fireEvent.click(within(box()).getByRole('button', { name: '03:30.000 카드 삭제' }));
     expect(document.getElementById('card-s2')).toBeNull();
-    expect(status().textContent).toBe('카드를 지웠습니다 · 되돌리기');
+    expect(doneToast()).toBe('03:30.000 카드를 지웠습니다. 되돌리기로 되살릴 수 있습니다.');
     fireEvent.click(within(box()).getByRole('button', { name: '2페이즈 구분선 삭제' }));
-    expect(status().textContent).toBe('구분선을 지웠습니다 · 되돌리기');
+    expect(doneToast()).toBe('2페이즈 구분선을 지웠습니다. 되돌리기로 되살릴 수 있습니다.');
+    expect(toastOf('구분선을 지웠습니다.')).toBeTruthy();
+    // One 되돌리기 at a time: the one for the newest delete.
+    expect(within(toasts()).getAllByRole('button', { name: '되돌리기' })).toHaveLength(1);
     await act(async () => {
       fireEvent.click(takeBack() as HTMLElement);
     });
@@ -618,27 +628,55 @@ describe('되돌리기 after a step is deleted', () => {
     await waitFor(() => expect(document.activeElement).toBe(divider()));
   });
 
-  it('goes with the next status line or edit', async () => {
+  it('gives the focus back to where the delete put it when its 닫기 closes it', async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    fireEvent.click(within(box()).getByRole('button', { name: '카드 삭제' }));
+    await act(() => settle());
+    const placed = document.activeElement?.getAttribute('data-focus');
+    expect(placed).toBe('step-s2');
+    const close = within(toasts()).getByRole('button', { name: '닫기' });
+    close.focus();
+    fireEvent.click(close);
+    expect(document.activeElement?.getAttribute('data-focus')).toBe(placed);
+  });
+
+  it('goes when the editor is left (65.4)', async () => {
+    editServer({}, editResponse());
+    const router = await openEditor();
+    fireEvent.click(within(box()).getAllByRole('button', { name: /카드 삭제$/ })[0]);
+    expect(takeBack()).not.toBeNull();
+    await act(() => router.navigate('/'));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: '편집기에서 나갈까요?' })).getByRole('button', {
+        name: '나가기',
+      }),
+    );
+    await waitFor(() => expect(takeBack()).toBeNull());
+  });
+
+  it('stays past a press that did nothing, and goes with the next edit', async () => {
     editServer({}, editResponse());
     await openEditor();
     chooseFirstCard();
     fireEvent.click(within(box()).getByRole('button', { name: '카드 삭제' }));
     expect(takeBack()).not.toBeNull();
-    // Another status line: a digit with no card chosen.
+    // A digit with no card chosen: nothing changed, so it still undoes that delete.
     const add = within(box().querySelector('.steps-head') as HTMLElement).getByRole('button', {
       name: '카드 추가',
     });
     add.focus();
     fireEvent.keyDown(add, { key: '1' });
-    expect(status().textContent).toBe('카드를 먼저 고르세요.');
-    expect(takeBack()).toBeNull();
+    expect(doneToast()).toBe('카드를 먼저 고르세요.');
+    expect(takeBack()).not.toBeNull();
+    fireEvent.click(add);
+    await waitFor(() => expect(takeBack()).toBeNull());
   });
 });
 
 describe('되돌리기 and the focus, and the same words said twice', () => {
-  const takeBack = () => within(box()).getByRole('button', { name: '되돌리기' });
-  const spoken = () =>
-    (document.querySelector('p.visually-hidden[aria-live="polite"]') as HTMLElement).textContent;
+  const takeBack = () => within(toasts()).getByRole('button', { name: '되돌리기' });
 
   it('keeps the focus in the box when 되돌리기 goes under it', async () => {
     editServer({}, editResponse());
@@ -651,19 +689,8 @@ describe('되돌리기 and the focus, and the same words said twice', () => {
       fireEvent.keyDown(takeBack(), { key: 'z', ctrlKey: true });
     });
     expect(document.getElementById('card-s1')).not.toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: '코스트 6.5' }));
-
-    // A digit on it (no card is chosen): the line changes, and the focus goes to the adder.
-    // The undo picked the card again: its delete is there.
-    fireEvent.click(within(box()).getByRole('button', { name: '카드 삭제' }));
-    takeBack().focus();
-    await act(async () => {
-      fireEvent.keyDown(takeBack(), { key: '1' });
-    });
-    expect(document.activeElement).toBe(
-      within(box().querySelector('.steps-add-slot') as HTMLElement).getByRole('button', {
-        name: '맨 끝에 카드 추가',
-      }),
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: '코스트 6.5' })),
     );
   });
 
@@ -672,12 +699,13 @@ describe('되돌리기 and the focus, and the same words said twice', () => {
     await openEditor();
     chooseFirstCard();
     keyInBox('1');
-    const first = spoken();
+    const first = doneToast();
     expect(first).not.toBe('');
-    // The region empties, and the same words come back on the next frame.
+    const line = document.querySelector('.toast-live p');
+    // The toasts' live region writes them again, as a new line.
     keyInBox('1');
-    expect(spoken()).toBe('');
-    await waitFor(() => expect(spoken()).toBe(first));
+    expect(document.querySelector('.toast-live p')).not.toBe(line);
+    expect(doneToast()).toBe(first);
   });
 });
 
@@ -941,7 +969,7 @@ describe('the divider name', () => {
     fireEvent.change(field(), { target: { value: '2페이즈 직전' } });
     fireEvent.click(undoButton());
     await act(() => settle());
-    expect(status().textContent).toContain('구분선 이름 수정');
+    expect(doneToast()).toContain('구분선 이름 수정');
     const open = within(box()).queryByRole('textbox', { name: '구분선 이름' }) as HTMLInputElement;
     expect(open ? open.value : chip().textContent).toMatch(/^2페이즈(, 구분선)?$/);
   });

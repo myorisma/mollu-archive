@@ -19,6 +19,7 @@ import {
 import { heldAnswer, isOff, notLoggedIn, problem, type Sent, settle } from '../testing/fakeServer';
 import { EXAMPLE } from '../testing/tacticFixtures';
 import { tacticStore } from '../testing/tacticStore';
+import { doneToast, toastTexts } from '../testing/toasts';
 
 afterEach(() => {
   cleanup();
@@ -36,6 +37,16 @@ async function openEditor() {
   // The title box can be there before the effects, which open the windows among other things.
   await act(() => settle());
   return router;
+}
+
+/** Leaves the editor through the router, past the "편집기에서 나갈까요?" dialog. */
+async function leaveEditor(router: Awaited<ReturnType<typeof openEditor>>) {
+  await act(() => router.navigate('/'));
+  fireEvent.click(
+    within(screen.getByRole('dialog', { name: '편집기에서 나갈까요?' })).getByRole('button', {
+      name: '나가기',
+    }),
+  );
 }
 
 function serveExample(
@@ -384,7 +395,7 @@ describe('EditorPage', () => {
     expect(added).toHaveLength(3);
 
     fireEvent.click(saveButton());
-    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+    await waitFor(() => expect(toastTexts()).toContain('저장했습니다.'));
     const sent = puts(server.sent)[0].body as { tactic: { document: TacticDocument } };
     const s1 = sent.tactic.document.parties[0].steps[0];
     expect(s1.kind === 'card' ? s1.blocks.at(-1) : null).toMatchObject({
@@ -475,7 +486,7 @@ describe('EditorPage', () => {
 
     // Not a refusal: the save goes, the copy block in it.
     fireEvent.click(saveButton());
-    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+    await waitFor(() => expect(toastTexts()).toContain('저장했습니다.'));
     const sent = puts(server.sent)[0].body as { tactic: { document: TacticDocument } };
     const s1 = sent.tactic.document.parties[0].steps[0];
     expect(s1.kind === 'card' && s1.blocks.some((block) => block.type === 'copy')).toBe(true);
@@ -710,7 +721,7 @@ describe('EditorPage', () => {
     const add = within(card).getByRole('button', { name: 'EX 시험학생이(수영복) 대상 고르기' });
     expect(add.getAttribute('aria-haspopup')).toBe('dialog');
     expect(document.activeElement).toBe(add);
-    expect(document.querySelector('.steps-status')?.textContent).toBe('대상을 뺐습니다.');
+    expect(doneToast()).toBe('대상을 뺐습니다.');
     // The pale frame stays round the face and the "+" (Fd).
     expect(add.closest('li')?.className).toContain('is-framed is-pale');
 
@@ -926,7 +937,7 @@ describe('EditorPage', () => {
 
     typeTitle('새 제목');
     fireEvent.click(saveButton());
-    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+    await waitFor(() => expect(toastTexts()).toContain('저장했습니다.'));
     expect(screen.queryByText('저장하지 않은 편집 내용이 있습니다')).toBeNull();
     const body = puts(server.sent)[0].body as { revision: number; tactic: { title: string } };
     expect(body.revision).toBe(3);
@@ -942,7 +953,7 @@ describe('EditorPage', () => {
     const spoken = recordPolite();
 
     fireEvent.click(saveButton());
-    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+    await waitFor(() => expect(toastTexts()).toContain('저장했습니다.'));
     await act(() => settle());
     // Before: the unsaved line. Then the save's line, then nothing: the notice tells the rest.
     expect(spoken.stop()).toEqual(['저장하지 않은 편집 내용이 있습니다', '저장하는 중']);
@@ -985,7 +996,7 @@ describe('EditorPage', () => {
       await settle();
     });
     expect(puts(server.sent)).toEqual([]);
-    expect(screen.queryByText('저장했습니다.')).toBeNull();
+    expect(toastTexts()).not.toContain('저장했습니다.');
 
     const original = screen.getByRole<HTMLInputElement>('textbox', { name: '택틱 제목' }).value;
     typeTitle('새 제목');
@@ -996,7 +1007,7 @@ describe('EditorPage', () => {
     expect(isOff(saveButton())).toBe(true);
     typeTitle('새 제목');
     fireEvent.click(saveButton());
-    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+    await waitFor(() => expect(toastTexts()).toContain('저장했습니다.'));
     expect(puts(server.sent)).toHaveLength(1);
     expect(isOff(saveButton())).toBe(true);
     expect(hint()).toBe('저장할 편집 내용이 없습니다.');
@@ -1012,7 +1023,7 @@ describe('EditorPage', () => {
     typeTitle(empty);
     expect(screen.getByText('저장하지 않은 편집 내용이 있습니다')).toBeTruthy();
     fireEvent.click(saveButton());
-    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+    await waitFor(() => expect(toastTexts()).toContain('저장했습니다.'));
     expect(field.value).toBe(`${EDIT_BOSS.name} 택틱`);
     expect(document.title).toBe(`${EDIT_BOSS.name} 택틱 편집 · 몰루 아카이브`);
     expect(screen.queryByText('저장하지 않은 편집 내용이 있습니다')).toBeNull();
@@ -1064,7 +1075,7 @@ describe('EditorPage', () => {
       target: { value: '약 3분' },
     });
     fireEvent.click(saveButton());
-    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+    await waitFor(() => expect(toastTexts()).toContain('저장했습니다.'));
 
     const sent = puts(server.sent)[0].body as {
       tactic: { document: TacticDocument } & Record<string, unknown>;
@@ -1086,7 +1097,7 @@ describe('EditorPage', () => {
     fireEvent.change(screen.getByRole('textbox', { name: '줄' }), { target: { value: '' } });
     fireEvent.change(screen.getByRole('textbox', { name: '만' }), { target: { value: ' ' } });
     fireEvent.click(saveButton());
-    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+    await waitFor(() => expect(toastTexts()).toContain('저장했습니다.'));
     const sent = puts(server.sent)[0].body as { tactic: { document: TacticDocument } };
     expect(sent.tactic.document.parties[0]).not.toHaveProperty('startHp');
   });
@@ -1165,7 +1176,7 @@ describe('EditorPage', () => {
     );
     typeTitle('다시 쓴 제목');
     fireEvent.click(saveButton());
-    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+    await waitFor(() => expect(toastTexts()).toContain('저장했습니다.'));
     expect((puts(server.sent)[1].body as { revision: number }).revision).toBe(5);
   });
 
@@ -1304,12 +1315,7 @@ describe('EditorPage', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: '계속 편집' }));
     expect(router.state.location.pathname).toBe('/tactics/T1/edit');
 
-    await act(() => router.navigate('/'));
-    fireEvent.click(
-      within(screen.getByRole('dialog', { name: '편집기에서 나갈까요?' })).getByRole('button', {
-        name: '나가기',
-      }),
-    );
+    await leaveEditor(router);
     await settle();
     expect(router.state.location.pathname).toBe('/');
   });
@@ -1614,7 +1620,7 @@ describe('EditorPage palette: the boss gimmicks', () => {
     await act(() => settle());
     fireEvent.click(saveButton());
 
-    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+    await waitFor(() => expect(toastTexts()).toContain('저장했습니다.'));
     const sent = puts(server.sent)[0].body as { tactic: { title: string; bossKey: string } };
     expect(sent.tactic).toMatchObject({ title: '시험 보스 택틱', bossKey: 'other-boss' });
     const field = screen.getByRole<HTMLInputElement>('textbox', { name: '택틱 제목' });
@@ -1990,7 +1996,7 @@ describe('EditorPage with the automatic draft', () => {
     expect(store.writes()).toEqual(['discard @3']);
     expect(store.row.draft).toBeNull();
     expect(notice()).toBeNull();
-    expect(screen.getByText('임시저장본을 버렸습니다.')).toBeTruthy();
+    expect(toastTexts()).toContain('임시저장본을 버렸습니다.');
     expect(titleBox().hasAttribute('inert')).toBe(false);
     expect(lines()).toEqual([OPENED_LINE]);
     expect(document.activeElement).toBe(saveButton());
@@ -2022,20 +2028,57 @@ describe('EditorPage with the automatic draft', () => {
 
   it('reads the tactic again when another place wrote it while locked, with no conflict panel', async () => {
     const store = serveStore(DRAFTED);
-    await openEditor();
+    const router = await openEditor();
     store.row.revision = 7;
     store.row.draft = draftOf({ ...editResponse(EXAMPLE).tactic, title: '다른 기기 초안' });
     await confirmDiscard();
     await flush();
 
-    expect(
-      screen.getByText(/다른 곳에서 이 택틱이 바뀌어 임시저장본을 버리지 않았습니다\./),
-    ).toBeTruthy();
+    // A done toast that stays until 닫기 (65.4, 65.5).
+    expect(doneToast()).toMatch(/다른 곳에서 이 택틱이 바뀌어 임시저장본을 버리지 않았습니다\./);
+    expect(document.querySelector('.toast.is-lasting')).not.toBeNull();
     expect(document.querySelector('.conflict-panel')).toBeNull();
     expect(noticeText()).toMatch(/에 저장하지 않은 편집 내용이 있습니다\./);
     expect(document.activeElement).toBe(notice());
     await press('이어서 편집');
     expect(titleBox().value).toBe('다른 기기 초안');
+    // It is the editor's: leaving the editor takes it away (design, PR 688).
+    await leaveEditor(router);
+    await waitFor(() => expect(document.querySelector('.toast.is-lasting')).toBeNull());
+  });
+
+  it('clears the failed save line when 버리기 finds that save landed (65.5)', async () => {
+    const store = serveStore(DRAFTED);
+    await openEditor();
+    await press('이어서 편집');
+    typeTitle('저장한 글');
+    store.troubles.push('lost');
+    fireEvent.click(saveButton());
+    await flush();
+    expect(screen.getByText(/저장하지 못했습니다\. 잠시 뒤 다시 저장해 주세요\./)).toBeTruthy();
+
+    await confirmDiscard();
+    expect(doneToast()).toBe(
+      '앞서 누른 저장이 이미 반영되어 있었습니다. 저장된 내용을 불러왔습니다.',
+    );
+    expect(screen.queryByText(/저장하지 못했습니다/)).toBeNull();
+  });
+
+  it('raises no lasting toast when the editor was left before 버리기 came back', async () => {
+    const store = serveStore(DRAFTED);
+    const router = await openEditor();
+    store.row.revision = 7;
+    store.row.draft = draftOf({ ...editResponse(EXAMPLE).tactic, title: '다른 기기 초안' });
+    store.hold();
+    await confirmDiscard();
+    await act(() => router.navigate('/'));
+    const leave = screen.queryByRole('button', { name: '나가기' });
+    if (leave) fireEvent.click(leave);
+    await flush();
+    expect(router.state.location.pathname).toBe('/');
+    store.release();
+    await flush();
+    expect(document.querySelector('.toast.is-lasting')).toBeNull();
   });
 
   it('offers only "다시 불러오기" when that read fails', async () => {
@@ -2790,7 +2833,7 @@ describe('EditorPage: the growth table', () => {
     fireEvent.change(field('2파티'), { target: { value: ' ' } });
     fireEvent.change(field('2파티'), { target: { value: '0:47.666' } });
     fireEvent.click(saveButton());
-    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+    await waitFor(() => expect(toastTexts()).toContain('저장했습니다.'));
 
     const body = puts(sent)[0].body as { tactic: { document: TacticDocument } };
     expect(body.tactic.document.parties.map((party) => party.clearTime)).toEqual([
@@ -2808,7 +2851,7 @@ describe('EditorPage: the growth table', () => {
     expect(field.value).toBe('약 1분');
     fireEvent.change(field, { target: { value: '   ' } });
     fireEvent.click(saveButton());
-    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+    await waitFor(() => expect(toastTexts()).toContain('저장했습니다.'));
 
     const body = puts(sent)[0].body as { tactic: { document: TacticDocument } };
     expect(body.tactic.document.parties[0]).not.toHaveProperty('clearTime');
@@ -2834,7 +2877,7 @@ describe('EditorPage: the growth table', () => {
 
     typeTitle('예시 없이');
     fireEvent.click(saveButton());
-    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+    await waitFor(() => expect(toastTexts()).toContain('저장했습니다.'));
     const body = puts(sent).at(-1)?.body as { tactic: { document: TacticDocument } };
     expect(body.tactic.document.parties[0].steps).toEqual([]);
 
@@ -3081,7 +3124,8 @@ describe('EditorPage: the formation cards', () => {
     within(skillRow())
       .queryAllByRole('button')
       .map((each) => each.getAttribute('aria-label'));
-  const status = () => document.querySelector('.party-status')?.textContent;
+  // The party's results are toasts (direction.md 65.5): the last one read.
+  const status = () => doneToast();
 
   /** From here the clock moves only when the test says so. */
   const holdClock = () =>
@@ -3124,7 +3168,7 @@ describe('EditorPage: the formation cards', () => {
     expect(skillNames()).toEqual(['시작 스킬 1번 시험학생일', '시작 스킬 2번 시험학생이(수영복)']);
 
     fireEvent.click(button('시험학생일 빼기'));
-    expect(status()).toBe('시험학생일을 뺐습니다. 되돌리기');
+    expect(status()).toBe('시험학생일을 뺐습니다.');
     const empty = button('EMPTY, 스트라이커 1번 빈 자리 선택');
     await waitFor(() => expect(document.activeElement).toBe(empty));
     expect(skillNames()).toEqual(['시작 스킬 1번 시험학생이(수영복)']);
@@ -3139,24 +3183,19 @@ describe('EditorPage: the formation cards', () => {
     expect(described(button('시험학생일 빼기'))).toEqual(['5성, 전무 3성']);
   });
 
-  it('keeps the notice and 되돌리기 with no timer, as a box only while it is up (direction.md 29.4)', async () => {
+  it('keeps the action toast and its 되돌리기 with no timer, and no box (direction.md 29.4, 65.4)', async () => {
     serveExample();
     await openEditor();
-    const box = () => document.querySelector('.party-status') as HTMLElement;
-    expect(box().className).toContain('is-empty');
     holdClock();
     fireEvent.click(button('시험학생일 빼기'));
-    expect(box().className).not.toContain('is-empty');
     const undo = button('되돌리기');
-    // The white compact game button, pinned in the notice.
-    expect(undo.className).toContain('ig-sub');
-    expect(undo.className).toContain('is-compact');
+    expect(undo.closest('.toast')).not.toBeNull();
     await wait(60_000);
-    expect(status()).toBe('시험학생일을 뺐습니다. 되돌리기');
+    expect(toastTexts()).toEqual(['시험학생일을 뺐습니다.']);
     expect(button('되돌리기')).toBeTruthy();
   });
 
-  it('drops the notice at the next action in the party', async () => {
+  it('keeps the action toast through an edit that is no 편성 change (29.4)', async () => {
     serveExample();
     await openEditor();
     fireEvent.click(button('시험학생일 빼기'));
@@ -3166,9 +3205,42 @@ describe('EditorPage: the formation cards', () => {
       target: { value: '새 이름' },
     });
     fireEvent.keyDown(screen.getByRole('textbox', { name: '파티 이름' }), { key: 'Enter' });
-    expect(status()).toBe('');
-    expect(document.querySelector('.party-status')?.className).toContain('is-empty');
-    expect(screen.queryByRole('button', { name: '되돌리기' })).toBeNull();
+    expect(button('되돌리기')).toBeTruthy();
+  });
+
+  it('keeps the action toast through a step delete, each with its own 되돌리기 (29.4)', async () => {
+    serveExample();
+    await openEditor();
+    fireEvent.click(button('시험학생일 빼기'));
+    fireEvent.click(screen.getAllByRole('button', { name: /카드 삭제$/ })[0]);
+    expect(toastTexts()).toEqual(
+      expect.arrayContaining(['시험학생일을 뺐습니다.', '카드를 지웠습니다.']),
+    );
+    expect(screen.getAllByRole('button', { name: '되돌리기' })).toHaveLength(2);
+  });
+
+  it('gives the focus back to the emptied slot when its 닫기 closes it', async () => {
+    serveExample();
+    await openEditor();
+    fireEvent.click(button('시험학생일 빼기'));
+    await act(() => settle());
+    const placed = document.activeElement?.getAttribute('data-focus');
+    expect(placed).toBeTruthy();
+    const close = within(document.querySelector('.toasts') as HTMLElement).getByRole('button', {
+      name: '닫기',
+    });
+    close.focus();
+    fireEvent.click(close);
+    expect(document.activeElement?.getAttribute('data-focus')).toBe(placed);
+  });
+
+  it("takes the removal's action toast away when the editor is left (65.4)", async () => {
+    serveExample();
+    const router = await openEditor();
+    fireEvent.click(button('시험학생일 빼기'));
+    expect(button('되돌리기')).toBeTruthy();
+    await leaveEditor(router);
+    await waitFor(() => expect(screen.queryByRole('button', { name: '되돌리기' })).toBeNull());
   });
 
   it('puts 되돌리기 in the undo history as its own entry, so 실행 취소 stays in one line', async () => {
@@ -3176,7 +3248,7 @@ describe('EditorPage: the formation cards', () => {
     await openEditor();
     const undoAll = () => screen.getAllByRole('button', { name: '실행 취소' })[0];
     const redoAll = () => screen.getAllByRole('button', { name: '다시 실행' })[0];
-    const steps = () => document.querySelector('.steps-status')?.textContent;
+    const steps = () => doneToast();
     fireEvent.click(button('시험학생일 빼기'));
     fireEvent.click(button('되돌리기'));
     expect(button('시험학생일 빼기')).toBeTruthy();
@@ -3202,7 +3274,7 @@ describe('EditorPage: the formation cards', () => {
     const undo = button('되돌리기');
     undo.focus();
     fireEvent.keyDown(undo, { key: 'z', ctrlKey: true });
-    expect(screen.queryByRole('button', { name: '되돌리기' })).toBeNull();
+    await vi.waitFor(() => expect(screen.queryByRole('button', { name: '되돌리기' })).toBeNull());
     // The next control, always there: the start-skill toggle of the same party.
     const toggle = screen.getAllByRole('button', { name: '시작 스킬 편집 모드' })[0];
     await vi.waitFor(() => expect(document.activeElement).toBe(toggle));
@@ -3220,7 +3292,7 @@ describe('EditorPage: the formation cards', () => {
       target: { value: '시험학생사' },
     });
     fireEvent.click(within(panel).getByRole('option', { name: /^시험학생사/ }));
-    expect(screen.queryByRole('button', { name: '되돌리기' })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('button', { name: '되돌리기' })).toBeNull());
     expect(button('시험학생사 빼기')).toBeTruthy();
   });
 
@@ -3490,6 +3562,16 @@ describe('EditorPage: the 단축키 list', () => {
     await openEditor();
     expect(document.querySelector('.steps-status kbd')).toBeNull();
   });
+
+  it('keeps only the resting hint in the 택틱 수정 line: a result is a toast (57.1, 65.5)', async () => {
+    serveExample();
+    await openEditor();
+    const line = document.querySelector('.steps-status') as HTMLElement;
+    fireEvent.click(screen.getAllByRole('button', { name: '카드 추가' })[0]);
+    // The new card is the chosen one: the hint says so, and nothing else is in the line.
+    expect(line.textContent).toBe('위 버튼은 고른 카드 바로 뒤에 넣습니다.');
+    expect(doneToast()).toMatch(/^카드를 .*추가했습니다\.$/);
+  });
 });
 
 describe('EditorPage: the share window', () => {
@@ -3570,13 +3652,15 @@ describe('EditorPage: the share window', () => {
 });
 
 describe('EditorPage: a full list says so on a press (direction.md 51.4)', () => {
-  const said = () => document.querySelector('[aria-live="polite"].visually-hidden')?.textContent;
-  const statusLine = () => document.querySelector('.steps-status.is-error')?.textContent;
-  /** A second press says it again: the region empties, and the words come back next frame. */
+  // A refused press is a toast with the "!" mark, read through the toasts' live region (65.5).
+  const said = () => doneToast();
+  const statusLine = () => document.querySelector('.toast.is-refused .toast-text')?.textContent;
+  /** A second press says it again: the live region's line is a new one. */
   async function saidAgain(press: () => void, text: string) {
+    const before = document.querySelector('.toast-live p');
     press();
-    expect(said()).toBe('');
-    await waitFor(() => expect(said()).toBe(text));
+    await waitFor(() => expect(document.querySelector('.toast-live p')).not.toBe(before));
+    expect(said()).toBe(text);
   }
   const party = (name: string, steps: TacticDocument['parties'][number]['steps'] = []) => ({
     ...EXAMPLE.parties[0],
@@ -3599,7 +3683,7 @@ describe('EditorPage: a full list says so on a press (direction.md 51.4)', () =>
     const text = '파티는 최대 20개까지 만들 수 있습니다.';
     fireEvent.click(add);
     expect(screen.getAllByRole('tab')).toHaveLength(20);
-    // Shown in the status line, said by the one live region (as the other status lines).
+    // Shown in a toast, said by its live region.
     expect(statusLine()).toBe(text);
     expect(said()).toBe(text);
     await saidAgain(() => fireEvent.click(add), text);

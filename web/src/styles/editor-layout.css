@@ -120,10 +120,6 @@
   .block[data-flash] {
     outline-color: Highlight;
   }
-
-  .steps-check {
-    border-color: CanvasText;
-  }
 }
 
 /* A dropped block settles into its place (direction.md 4.7). */
@@ -173,39 +169,12 @@
   color: var(--line-off);
 }
 
-/* The party notice's "되돌리기" takes the same off look (29.9): the family's dashed plate, no fill. */
-.editor-lock.is-locked .party-undo {
-  color: var(--ink-muted);
-  cursor: default;
-}
-
-.editor-lock.is-locked .party-undo::before {
-  background: none;
-  box-shadow: none;
-  outline: 1.5px dashed var(--line-off);
-  outline-offset: -1.5px;
-  filter: none;
-}
-
-.editor-lock.is-locked .party-undo::after {
-  display: none;
-}
-
 /* Forced colors keep the dashed edges (border styles survive); the verbs and the chip's edge read
    as off in GrayText. */
 @media (forced-colors: active) {
   .editor-lock.is-locked :is(.tool-button, .skill-toggle) {
     border-color: GrayText;
     color: GrayText;
-  }
-
-  .editor-lock.is-locked .party-undo {
-    color: GrayText;
-  }
-
-  .editor-lock.is-locked .party-undo::before {
-    border: 1px dashed GrayText;
-    outline: none;
   }
 
   .lock-chip {

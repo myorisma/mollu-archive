@@ -78,19 +78,13 @@ import { ExternalIcon, ShareIcon } from '../icons';
 import { PopupButton, usePopupWindow } from '../PopupButton';
 import { ShareDialog } from '../ShareDialog';
 import { SuspensionNotice } from '../SuspensionNotice';
+import { useToast } from '../Toast';
 import { PartyTabs, partyPanelId, partyTabId } from '../tactic/PartyTabs';
 import { PictureRemovalNotice } from '../tactic/PictureRemovalNotice';
 import { blockWords } from './BlockTools';
 import { BossLine } from './BossLine';
 import { CoverPanel } from './CoverPanel';
-import {
-  type EditorApi,
-  EditorContext,
-  errorsAt,
-  FieldErrors,
-  type StatusTone,
-  type StepsStatus,
-} from './EditorContext';
+import { type EditorApi, EditorContext, errorsAt, FieldErrors } from './EditorContext';
 import { clearTimeFocus, startHpFocus } from './FixedDivider';
 import { specFocus } from './GrowthTable';
 import { LeaveGuard } from './LeaveGuard';
@@ -129,12 +123,8 @@ export function untitledHint(bossName: string | undefined): string {
 /** Why the editor is gone: the server says the tactic is not ours or gone. */
 export type EditorGone = 'notAuthor' | 'notFound';
 
+/** The answer of the last save that stays under the bar; the done ones are toasts (65.5). */
 type SaveResult =
-  | { kind: 'saved' }
-  /** "버리기" went through; [earlierSave]: a save of ours had landed unanswered before it. */
-  | { kind: 'discarded'; earlierSave: boolean }
-  /** "버리기" met someone else's write while the offer was open: the tactic was read again. */
-  | { kind: 'reread' }
   | { kind: 'rejected'; errors: FieldError[]; sent: TacticContent }
   /** Someone else's write met: [by] says whether they saved or only changed the draft. */
   | { kind: 'conflict'; by: ForeignWrite; reloadError?: string }
@@ -338,6 +328,21 @@ export function Editor({
   const [chosen, setChosen] = useState<ReadonlyMap<number, string>>(() => new Map());
   const [chosenBlock, setChosenBlock] = useState<string | null>(null);
   const [result, setResult] = useState<SaveResult>(null);
+  const toast = useToast();
+  // A lasting toast tells about this editor: it goes when the editor closes (design, PR 688), and
+  // an answer that comes back after that raises none.
+  const lasting = useRef<(() => void)[]>([]);
+  const closed = useRef(false);
+  const lastingToast = (text: string) => {
+    if (!closed.current) lasting.current.push(toast('lasting', text));
+  };
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
+      for (const dismiss of lasting.current) dismiss();
+    };
+  }, []);
   const [seasonCleared, setSeasonCleared] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const [focusKey, setFocusKey] = useState<string | null>(null);
@@ -605,7 +610,8 @@ export function Editor({
     setRemovedAt(NO_REMOVED);
     setSavedAt(updatedAt);
     setNotice(null);
-    setResult({ kind: 'saved' });
+    setResult(null);
+    toast('done', '저장했습니다.');
   };
 
   // The undo history (direction.md 29.8): cleared when the content is replaced, kept on a save.
@@ -628,12 +634,6 @@ export function Editor({
   }, []);
   const namesRef = useRef(names);
   namesRef.current = names;
-  /** The steps header's status line (direction.md 29.8). */
-  const [status, setStatus] = useState<StepsStatus | null>(null);
-  const showStatus = useCallback(
-    (text: string, tone: StatusTone = 'plain') => setStatus({ text, tone }),
-    [],
-  );
 
   const edit = useCallback(
     (
@@ -646,11 +646,7 @@ export function Editor({
       if (after === before) return;
       latestEdited.current = after;
       setEdited(after);
-      setStatus(null);
       setNotes(NO_NOTES);
-      setResult((now) =>
-        now?.kind === 'saved' || now?.kind === 'discarded' || now?.kind === 'reread' ? null : now,
-      );
       const named = namesRef.current;
       const found = describeEdit(before, after, {
         block: (block) => blockWords(block, named),
@@ -771,8 +767,6 @@ export function Editor({
     specFolded,
     setSpecFolded,
     locked,
-    showStatus,
-    status,
     history: {
       canUndo: history.canUndo,
       canRedo: history.canRedo,
@@ -822,7 +816,7 @@ export function Editor({
 
   /**
    * 실행 취소 or 다시 실행 (direction.md 29.8): the content before or after the entry, then the
-   * party it touched, its step picked and in sight, and the status line saying what was undone.
+   * party it touched, its step picked and in sight, and a toast saying what was undone.
    */
   function travel(way: 'undo' | 'redo') {
     if (lockedRef.current) return;
@@ -852,9 +846,6 @@ export function Editor({
     // By the entry's own content: dropGonePictures may hand back a new object the map never saw.
     const keys = keysOfContent.get(way === 'undo' ? entry.before : entry.after);
     if (keys) setPartyKeys(keys);
-    setResult((now) =>
-      now?.kind === 'saved' || now?.kind === 'discarded' || now?.kind === 'reread' ? null : now,
-    );
     historyChanged();
     const list = content.document.parties;
     if (entry.party !== null && list.length > 0) {
@@ -866,10 +857,10 @@ export function Editor({
         setReveal({ stepId: step.id });
       }
     }
-    const text = `${way === 'undo' ? '실행 취소' : '다시 실행'}: ${entry.label}`;
-    setStatus({ text, tone: 'done' });
+    // What was undone is a toast (65.5), read through its live region; a lost picture is said too.
+    toast('done', `${way === 'undo' ? '실행 취소' : '다시 실행'}: ${entry.label}`);
     const said = new Set([...lost.values()].map((note) => PICTURE_NOTES[note]));
-    announce([text, ...said].join('. '));
+    if (said.size > 0) announce([...said].join('. '));
   }
 
   /**
@@ -880,11 +871,8 @@ export function Editor({
   function putEx(digit: number) {
     const slot = SLOTS[digit - 1];
     if (slot === undefined) return;
-    // Why nothing was added: shown in the status line and said by the live region (51.4).
-    const why = (text: string) => {
-      showStatus(text, 'error');
-      announce(text);
-    };
+    // Why nothing was added: a toast with the "!" mark, which its live region reads (51.4, 65.5).
+    const why = (text: string) => toast('refused', text);
     if (chosenCard?.kind !== 'card') {
       why('카드를 먼저 고르세요.');
       return;
@@ -903,8 +891,7 @@ export function Editor({
     edit((now) =>
       addBlock(now, shownParty, chosenCard.id, { type: 'ex', studentId: member.studentId }, id),
     );
-    announce(`${words} 블록을 추가했습니다.`);
-    showStatus(`${objectOf(words)} ${cardWords(chosenCard)} 끝에 추가했습니다.`, 'done');
+    toast('done', `${objectOf(words)} ${cardWords(chosenCard)} 끝에 추가했습니다.`);
     setReveal({ stepId: chosenCard.id, blockId: id });
   }
 
@@ -919,7 +906,11 @@ export function Editor({
     if (event.defaultPrevented || event.isComposing || event.key === 'Process') return;
     if (lockedRef.current || dragging.current) return;
     const target = event.target instanceof Element ? event.target : null;
-    const inEditor = target === document.body || (target && root.current?.contains(target));
+    // The toasts too, so Ctrl+Z on a toast's 되돌리기 undoes as well (65.4); the digits and Esc
+    // stay in the steps box and the palette, below.
+    const inEditor =
+      target === document.body ||
+      (target && (root.current?.contains(target) || target.closest('.toasts')));
     if (!target || !inEditor || target.closest('dialog') || isTextField(target)) return;
     const key = event.key.toLowerCase();
     if ((event.ctrlKey || event.metaKey) && !event.altKey) {
@@ -973,7 +964,6 @@ export function Editor({
   }, [reveal]);
 
   function choose(index: number, stepId: string | null) {
-    setStatus(null);
     setChosen((now) => {
       const next = new Map(now);
       if (stepId === null) next.delete(index);
@@ -1100,7 +1090,12 @@ export function Editor({
   async function rereadAfterConflict() {
     try {
       const next = applyFresh(await fetchTacticForEdit(publicId));
-      setResult({ kind: 'reread' });
+      // It changes what is on screen: a done toast that stays until 닫기 (65.4), and no earlier
+      // result line stays beside it.
+      setResult(null);
+      lastingToast(
+        '다른 곳에서 이 택틱이 바뀌어 임시저장본을 버리지 않았습니다. 바뀐 내용을 다시 불러왔습니다.',
+      );
       focusLater(locks(next.notice) ? DRAFT_NOTICE : 'save');
     } catch (error: unknown) {
       if (readEnded(error)) return;
@@ -1169,7 +1164,13 @@ export function Editor({
           setGivenUp(NO_STEPS);
           setSavedAt(outcome.savedAt);
           startOver();
-          setResult({ kind: 'discarded', earlierSave: outcome.earlierSave });
+          // The toast replaces the result line: a failed save line must not stay beside it.
+          setResult(null);
+          // A save of ours had landed unanswered before it: that changes what is on screen, so
+          // its toast stays until 닫기 (65.4).
+          if (outcome.earlierSave) {
+            lastingToast('앞서 누른 저장이 이미 반영되어 있었습니다. 저장된 내용을 불러왔습니다.');
+          } else toast('done', '임시저장본을 버렸습니다.');
           focusLater('save');
           break;
         case 'conflict':
@@ -1208,10 +1209,8 @@ export function Editor({
 
   function addNewParty() {
     if (parties.length >= TACTIC_LIMITS.PARTIES) {
-      // On at the limit (51.4): the status line shows it, the live region says it, each press.
-      const text = `파티는 최대 ${TACTIC_LIMITS.PARTIES}개까지 만들 수 있습니다.`;
-      showStatus(text, 'error');
-      announce(text);
+      // On at the limit (51.4): a toast with the "!" mark says it, each press (65.5).
+      toast('refused', `파티는 최대 ${TACTIC_LIMITS.PARTIES}개까지 만들 수 있습니다.`);
       return;
     }
     edit(addParty);
@@ -1445,7 +1444,6 @@ export function Editor({
                       selected={shownParty}
                       onSelect={(index) => {
                         setParty(index);
-                        setStatus(null);
                         setChosenBlock(null);
                       }}
                       labelledBy="editor-parties"
@@ -1615,27 +1613,6 @@ function SaveResultView({
   const no = useGameButton('sub', { small: true });
   if (result === null) return null;
   switch (result.kind) {
-    case 'saved':
-      return (
-        <p role="status" className="done editor-done">
-          저장했습니다.
-        </p>
-      );
-    case 'discarded':
-      return (
-        <p role="status" className="done editor-done">
-          {result.earlierSave
-            ? '앞서 누른 저장이 이미 반영되어 있었습니다. 저장된 내용을 불러왔습니다.'
-            : '임시저장본을 버렸습니다.'}
-        </p>
-      );
-    case 'reread':
-      return (
-        <p role="status" className="done editor-done">
-          다른 곳에서 이 택틱이 바뀌어 임시저장본을 버리지 않았습니다. 바뀐 내용을 다시
-          불러왔습니다.
-        </p>
-      );
     case 'failed':
       return (
         <p role="alert" className="error editor-panel" tabIndex={-1} data-focus={FAILED_PANEL}>

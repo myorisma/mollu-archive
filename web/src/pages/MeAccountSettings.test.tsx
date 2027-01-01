@@ -216,7 +216,7 @@ describe('내 정보 account settings', () => {
     await settled();
 
     fireEvent.click(await rowButton('Discord', '연결하기'));
-    const toast = await within(main()).findByRole('alert');
+    const toast = await screen.findByRole('alert');
     expect(toast.textContent).toBe('이미 연결한 로그인 방법입니다.');
     await waitFor(() => expect(within(row('Discord')).getByText('연결됨')).toBeTruthy());
     // The button became 연결 끊기: the focus is on it, not lost to the body.
@@ -250,7 +250,7 @@ describe('내 정보 account settings', () => {
     await settled();
 
     fireEvent.click(await rowButton('Discord', '연결하기'));
-    const toast = await within(main()).findByRole('alert');
+    const toast = await screen.findByRole('alert');
     expect(toast.textContent).toBe('지금은 연결할 수 없는 로그인 방법입니다.');
     await act(async () => answer(Response.json(status)));
     // The row has no button now: the focus is on the area's heading (65.2).
@@ -265,7 +265,7 @@ describe('내 정보 account settings', () => {
     await settled();
 
     fireEvent.click(await rowButton('Discord', '연결하기'));
-    expect((await within(main()).findByRole('alert')).textContent).toBe(
+    expect((await screen.findByRole('alert')).textContent).toBe(
       'Discord 연결을 시작하지 못했습니다. 다시 시도해 주세요.',
     );
 
@@ -297,7 +297,7 @@ describe('내 정보 account settings', () => {
       render(<App />);
 
       if (role === 'status') await waitFor(() => expect(doneToast()).toBe(text));
-      else expect((await within(main()).findByRole('alert')).textContent).toBe(text);
+      else expect((await screen.findByRole('alert')).textContent).toBe(text);
       const unlink = await rowButton('Discord', '연결 끊기');
       await waitFor(() => expect(document.activeElement).toBe(unlink));
       await waitFor(() => expect(window.location.search).toBe(''));
@@ -402,7 +402,7 @@ describe('내 정보 account settings', () => {
 
     fireEvent.click(await rowButton('Google', '연결 끊기'));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '연결 끊기' }));
-    const toast = await within(main()).findByRole('alert');
+    const toast = await screen.findByRole('alert');
     expect(toast.textContent).toBe(
       'Google이나 Discord 가운데 하나는 남아 있어야 해서 끊을 수 없습니다.',
     );
@@ -458,7 +458,7 @@ describe('내 정보 account settings', () => {
 
     fireEvent.click(await rowButton('Google', '연결 끊기'));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '연결 끊기' }));
-    const toast = await within(main()).findByRole('alert');
+    const toast = await screen.findByRole('alert');
     expect(toast.textContent).toBe('관리자로 지정된 로그인 방법은 끊을 수 없습니다.');
     expect(screen.queryByRole('dialog')).toBeNull();
     const kept = await rowButton('Google', '연결 끊기');
@@ -547,7 +547,9 @@ describe('내 정보 account settings', () => {
 
     await screen.findByRole('heading', { level: 1, name: '몰루 아카이브' });
     expect(window.location.pathname).toBe('/');
-    expect(within(main()).getByRole('status').textContent).toBe('탈퇴했습니다.');
+    // A done toast now, not a line in the page (direction.md 65.5).
+    await waitFor(() => expect(doneToast()).toBe('탈퇴했습니다.'));
+    expect(within(main()).queryByRole('status')).toBeNull();
     expect(screen.queryByText('로그인하면 볼 수 있는 페이지예요')).toBeNull();
     // Home draws the line from the entry at once and takes it off the entry in its effect, a
     // later task: wait for that.

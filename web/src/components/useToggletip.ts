@@ -16,6 +16,8 @@ export function useToggletip() {
     if (!open) return;
     function onKey(event: KeyboardEvent) {
       if (event.key !== 'Escape') return;
+      // Used here, so a listener after this one (the error toast's) leaves it.
+      event.preventDefault();
       setOpen(false);
       button.current?.focus();
     }

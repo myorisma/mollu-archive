@@ -35,6 +35,7 @@ import { objectOf } from '../../tactic/particles';
 import { useGameButton } from '../GameButton';
 import { UndoIcon } from '../GameIcons';
 import { IgTextArea } from '../IgField';
+import { useToast } from '../Toast';
 import { BlockList } from '../tactic/BlockList';
 import { StepList } from '../tactic/StepList';
 import { type CardDrag, cardItem, TacticCard, TimingButton } from '../tactic/TacticCard';
@@ -127,8 +128,6 @@ export function StepsEditor({
     errors,
     announce,
     focusLater,
-    status,
-    showStatus,
     history,
     paletteDrops,
   } = useEditor();
@@ -143,37 +142,31 @@ export function StepsEditor({
   const [settled, setSettled] = useState<string | null>(null);
   // Whether anything is being dragged in these steps.
   const [carrying, setCarrying] = useState(false);
+  const toast = useToast();
   /**
-   * The step just deleted (Q16): "되돌리기" shows in the status line while the content is still the
-   * one the delete left, so it always undoes that delete, one step, as Ctrl+Z does.
+   * The step just deleted (Q16): its toast's "되돌리기" (65.5) undoes that delete, one step, as
+   * Ctrl+Z does, so the toast goes once the content is no longer the one the delete left. Gone
+   * under the focus (Ctrl+Z on it, any next edit), the focus goes to the step it brought back, else
+   * to the end slot's "+ 카드", so it stays in the box and its keys go on working.
    */
-  const [deleted, setDeleted] = useState<{
-    stepId: string;
-    left: typeof content;
-    text: string;
-  } | null>(null);
-  // Another status line (a key's error, say) replaces it too.
-  const canTakeBack = deleted !== null && deleted.left === content && status?.text === deleted.text;
-  // "되돌리기" gone under the focus (Ctrl+Z, a digit, any next action): the focus goes to the step
-  // it brought back, else to the end slot's "+ 카드", so it stays in the box and its keys go on working.
-  // Chromium blurs a focused button as it is removed, with no next element: that blur keeps the
-  // flag. A mouse click in WebKit leaves the focus on the page too, but never on 되돌리기, so the
-  // focus counts as lost only when it was on it.
-  const undoFocused = useRef(false);
-  const undoShown = useRef(false);
+  const deleted = useRef<{ stepId: string; left: typeof content; dismiss: () => void } | null>(
+    null,
+  );
   useEffect(() => {
-    const wasShown = undoShown.current;
-    undoShown.current = canTakeBack;
-    if (canTakeBack || !wasShown || deleted === null) return;
-    const lost =
-      undoFocused.current &&
-      (document.activeElement === null || document.activeElement === document.body);
-    undoFocused.current = false;
+    const shown = deleted.current;
+    if (shown === null || shown.left === content) return;
+    const lost = document.activeElement?.closest('.toasts') != null;
+    shown.dismiss();
+    deleted.current = null;
     if (!lost) return;
-    focusLater(
-      steps.some((step) => step.id === deleted.stepId) ? stepFocus(deleted.stepId) : ADD_CARD,
-    );
-  }, [canTakeBack, deleted, steps, focusLater]);
+    const back = content.document.parties[party]?.steps.some((step) => step.id === shown.stepId);
+    focusLater(back ? stepFocus(shown.stepId) : ADD_CARD);
+  }, [content, party, focusLater]);
+  useEffect(() => () => deleted.current?.dismiss(), []);
+  // The toast's 되돌리기 runs later: the undo of that render, not of the delete's (a save in
+  // between changes which pictures an undo may bring back).
+  const undoNow = useRef(history.undo);
+  undoNow.current = history.undo;
 
   const { view, handlers, plugins } = useStepsDrag({
     steps,
@@ -285,10 +278,11 @@ export function StepsEditor({
    */
   function add(kind: 'card' | 'divider', where: 'chosen' | 'end') {
     if (full) {
-      // On at the limit (51.4): the status line shows it, the live region says it, each press.
-      const text = `한 파티의 카드와 구분선은 최대 ${TACTIC_LIMITS.STEPS_PER_PARTY}개까지입니다.`;
-      showStatus(text, 'error');
-      announce(text);
+      // On at the limit (51.4): a toast with the "!" mark says it, each press (65.5).
+      toast(
+        'refused',
+        `한 파티의 카드와 구분선은 최대 ${TACTIC_LIMITS.STEPS_PER_PARTY}개까지입니다.`,
+      );
       return;
     }
     const id = crypto.randomUUID();
@@ -302,7 +296,7 @@ export function StepsEditor({
     const place = steps.some((step) => step.id === after)
       ? `${cardCalled(steps, after as string)} 바로 뒤에`
       : '맨 끝에';
-    announce(`${kind === 'card' ? '카드를' : '구분선을'} ${place} 추가했습니다.`);
+    toast('done', `${kind === 'card' ? '카드를' : '구분선을'} ${place} 추가했습니다.`);
     focusLater(stepFocus(id));
   }
 
@@ -329,12 +323,30 @@ export function StepsEditor({
       });
       onChoose(null);
       onChooseBlock(null);
-      const text = step.kind === 'card' ? '카드를 지웠습니다' : '구분선을 지웠습니다';
-      showStatus(text, 'done');
-      const what = step.kind === 'card' ? cardWords(step) : '구분선';
-      announce(`${objectOf(what)} 지웠습니다. 되돌리기로 되살릴 수 있습니다.`);
-      if (out.left) setDeleted({ stepId: step.id, left: out.left, text });
-      focusLater(next ? stepFocus(next.id) : ADD_CARD);
+      const left = out.left;
+      const placed = next ? stepFocus(next.id) : ADD_CARD;
+      if (left) {
+        const what =
+          step.kind === 'card' ? cardWords(step) : `${step.label.trim() || '이름 없는'} 구분선`;
+        const dismiss = toast(
+          'done',
+          step.kind === 'card' ? '카드를 지웠습니다.' : '구분선을 지웠습니다.',
+          {
+            label: '되돌리기',
+            source: 'steps',
+            said: `${objectOf(what)} 지웠습니다. 되돌리기로 되살릴 수 있습니다.`,
+            // 닫기 gives the focus where the delete put it: the trash that raised it is gone.
+            back: () => document.querySelector<HTMLElement>(`[data-focus="${placed}"]`),
+            run: () => {
+              undoNow.current();
+              // The undo picks the step back; the focus goes with it.
+              focusLater(stepFocus(step.id));
+            },
+          },
+        );
+        deleted.current = { stepId: step.id, left, dismiss };
+      }
+      focusLater(placed);
     },
     chooseBlock: (blockId) => onChooseBlock(blockId),
   };
@@ -357,7 +369,7 @@ export function StepsEditor({
     <section className="steps-box surface" aria-labelledby={titleId} onClickCapture={focusPressed}>
       {/* The fixed header (direction.md 29.8, 57.2): the title with the count, the quiet adders,
           then the key hint (fine pointer) or the 실행 취소 and 다시 실행 icons (coarse pointer;
-          CSS shows one), and one status line under them. */}
+          CSS shows one), and the hint line under them. */}
       <div className="steps-head">
         <div className="steps-head-row">
           <h3 id={titleId} className="steps-title">
@@ -419,45 +431,10 @@ export function StepsEditor({
             </span>
           </button>
         </div>
-        <p className={status === null ? 'steps-status' : `steps-status is-${status.tone}`}>
-          {status === null ? (
-            <span id={hintId}>{hint}</span>
-          ) : (
-            <>
-              {status.tone === 'done' && <span className="steps-check" aria-hidden="true" />}
-              {status.text}
-              {canTakeBack && (
-                <>
-                  {' · '}
-                  <button
-                    type="button"
-                    className="steps-undo"
-                    onClick={() => {
-                      undoFocused.current = false;
-                      history.undo();
-                      // The undo picks the step back; the focus goes with it, as the button goes.
-                      focusLater(stepFocus(deleted.stepId));
-                    }}
-                    onFocus={() => {
-                      undoFocused.current = true;
-                    }}
-                    onBlur={(event) => {
-                      if (event.relatedTarget !== null) undoFocused.current = false;
-                    }}
-                  >
-                    <UndoIcon />
-                    되돌리기
-                  </button>
-                </>
-              )}
-            </>
-          )}
+        {/* Only the resting hint: results are toasts (direction.md 57.1, 65.5). */}
+        <p className="steps-status">
+          <span id={hintId}>{hint}</span>
         </p>
-        {status !== null && (
-          <span id={hintId} hidden>
-            {hint}
-          </span>
-        )}
       </div>
       <div className="steps-scroll" ref={area}>
         {/* The fixed first divider (32.3): above the list, so it is never dragged or deleted. */}
@@ -746,7 +723,7 @@ export function Dots() {
 
 /**
  * A step's trash at its top right (T6, Q23 가): on every card and divider, open or closed. It
- * deletes at once; the status line offers 되돌리기 (Q16).
+ * deletes at once; its toast offers 되돌리기 (Q16, 65.5).
  */
 function StepTrash({ name, onRemove }: { name: string; onRemove: () => void }) {
   return (
