@@ -136,8 +136,10 @@
 
 .raid-date {
   display: inline-flex;
+  /* On a narrow card the 예상 tag goes under the date. */
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px;
+  gap: 2px 6px;
   margin-inline-start: 6px;
   color: var(--ink);
   font-size: var(--size-sm);
@@ -462,7 +464,7 @@
   .raid-dated-row {
     display: grid;
     /* The widest dates fit at the minimums: a cross-year Japan run (188.5px) and a cross-year
-       forecast with 예상 (226.4px). Their sum with the padding is 46rem; the dashed forecast row's
+       forecast with 예상 (227.3px). Their sum with the padding is 46rem; the dashed forecast row's
        two 1px borders make it 46.125rem. */
     grid-template-columns: 8.5rem 4.5rem 6rem minmax(12rem, 1fr) minmax(14.25rem, 1.15fr);
     align-items: center;
