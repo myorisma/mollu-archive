@@ -61,14 +61,25 @@ describe('/guides/recruitment (direction.md 72.8)', () => {
     const titles = within(guide())
       .getAllByRole('heading', { level: 2 })
       .map((heading) => heading.textContent);
-    expect(titles).toEqual(['한눈에 보기', ...GUIDE_SECTIONS.map((each) => each.title)]);
+    // The rules now come first, the old ones after the record section.
+    expect(titles).toEqual([
+      '한눈에 보기',
+      '11월 10일부터: 모집 스택',
+      '모집 마일리지',
+      '내 모집 기록에서는',
+      '11월 10일 전',
+      '공식 안내',
+    ]);
   });
 
   it('compares the two rules in two cards', async () => {
     await openGuide();
     const compare = document.getElementById('compare') as HTMLElement;
     const cards = within(compare).getAllByRole('heading', { level: 3 });
-    expect(cards.map((card) => card.textContent)).toEqual(['11월 10일 전', '11월 10일부터']);
+    expect(cards.map((card) => card.textContent)).toEqual(['11월 10일부터', '11월 10일 전']);
+    // The edge that marks the rule now goes with its card.
+    expect(cards[0].parentElement?.classList.contains('is-now')).toBe(true);
+    expect(cards[1].parentElement?.classList.contains('is-now')).toBe(false);
     expect(within(compare).getByText('모집 포인트 (1회 1점)')).toBeTruthy();
     expect(within(compare).getByText('★3 확정, 픽업은 50%')).toBeTruthy();
     expect(within(compare).getByText('픽업 확정')).toBeTruthy();
@@ -107,12 +118,13 @@ describe('/guides/recruitment (direction.md 72.8)', () => {
     expect(mileage.textContent).toContain('19,200개');
   });
 
-  it('ends 내 모집 기록에서는 with the two lines the short bubbles left out (72.8)', async () => {
+  it('ends 내 모집 기록에서는 with the bubbles’ two lines, then the old-rule line', async () => {
     await openGuide();
     const items = within(document.getElementById('record') as HTMLElement).getAllByRole('listitem');
-    expect(items.slice(-2).map((item) => item.textContent)).toEqual([
+    expect(items.slice(-3).map((item) => item.textContent)).toEqual([
       '바로 추가로 넣은 학생은 저장 뒤 되돌리기로 뺄 수 있어요.',
       '10회가 안 남은 티켓은 다음 기간으로 넘기거나 남은 티켓으로 보여 줘요.',
+      '11월 10일 전 배너는 모집 포인트 규칙으로 보고, 스택은 계산하지 않아요.',
     ]);
   });
 

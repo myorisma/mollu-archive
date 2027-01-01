@@ -63,12 +63,12 @@ export function GuideSection({
 
 export type GuideSide = { title: string; rows: readonly (readonly [string, string])[] };
 
-/** Two cards side by side (one above the other in a narrow box); the second is the rule now. */
+/** Two cards side by side (one above the other in a narrow box); the first is the rule now. */
 export function GuideCompare({ sides }: { sides: readonly [GuideSide, GuideSide] }) {
   return (
     <div className="guide-compare">
       {sides.map((side, index) => (
-        <div key={side.title} className={`guide-card${index === 1 ? ' is-now' : ''}`}>
+        <div key={side.title} className={`guide-card${index === 0 ? ' is-now' : ''}`}>
           <h3>{side.title}</h3>
           <dl>
             {side.rows.map(([term, value]) => (

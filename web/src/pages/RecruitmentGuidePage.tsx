@@ -13,10 +13,10 @@ export const TICKET_MARKS = [70, 130, 150, 170, 270, 330, 350, 370] as const;
 
 /** The sections the contents list names; 한눈에 보기 comes first and is not listed (72.8 mock). */
 export const GUIDE_SECTIONS = [
-  { id: 'before', title: '11월 10일 전' },
   { id: 'stack', title: '11월 10일부터: 모집 스택' },
   { id: 'mileage', title: '모집 마일리지' },
   { id: 'record', title: '내 모집 기록에서는' },
+  { id: 'before', title: '11월 10일 전' },
   { id: 'links', title: '공식 안내' },
 ] as const;
 
@@ -40,14 +40,6 @@ export function RecruitmentGuidePage() {
         <GuideCompare
           sides={[
             {
-              title: '11월 10일 전',
-              rows: [
-                ['쌓이는 것', '모집 포인트 (1회 1점)'],
-                ['200점이 되면', '픽업 학생 한 명과 교환'],
-                ['다음 기간으로', '넘어가지 않음'],
-              ],
-            },
-            {
               title: '11월 10일부터',
               rows: [
                 ['쌓이는 것', '모집 스택 (통상·한정 따로)'],
@@ -56,16 +48,16 @@ export function RecruitmentGuidePage() {
                 ['다음 배너로', '같은 종류면 이어짐'],
               ],
             },
+            {
+              title: '11월 10일 전',
+              rows: [
+                ['쌓이는 것', '모집 포인트 (1회 1점)'],
+                ['200점이 되면', '픽업 학생 한 명과 교환'],
+                ['다음 기간으로', '넘어가지 않음'],
+              ],
+            },
           ]}
         />
-      </GuideSection>
-
-      <GuideSection id="before" title={TITLES.before}>
-        <ul>
-          <li>모집 1회마다 모집 포인트가 1점씩 쌓였어요.</li>
-          <li>200점마다 그 기간의 픽업 학생 한 명을 골라 교환할 수 있었어요.</li>
-          <li>포인트는 같은 기간의 배너가 함께 쓰고, 다음 기간으로 넘어가지 않았어요.</li>
-        </ul>
       </GuideSection>
 
       <GuideSection id="stack" title={TITLES.stack}>
@@ -131,7 +123,6 @@ export function RecruitmentGuidePage() {
 
       <GuideSection id="record" title={TITLES.record}>
         <ul>
-          <li>11월 10일 전 배너는 모집 포인트 규칙으로 보고, 스택은 계산하지 않아요.</li>
           <li>
             11월 10일부터는 기록한 모집 횟수로 스택과 그냥 나옴·반천장·반천장 실패·천장 표시를
             계산해요.
@@ -139,6 +130,15 @@ export function RecruitmentGuidePage() {
           <li>내 학생에 없던 학생에게는 New가 붙고, 저장할 때 내 학생에도 추가할지 물어봐요.</li>
           <li>바로 추가로 넣은 학생은 저장 뒤 되돌리기로 뺄 수 있어요.</li>
           <li>10회가 안 남은 티켓은 다음 기간으로 넘기거나 남은 티켓으로 보여 줘요.</li>
+          <li>11월 10일 전 배너는 모집 포인트 규칙으로 보고, 스택은 계산하지 않아요.</li>
+        </ul>
+      </GuideSection>
+
+      <GuideSection id="before" title={TITLES.before}>
+        <ul>
+          <li>모집 1회마다 모집 포인트가 1점씩 쌓였어요.</li>
+          <li>200점마다 그 기간의 픽업 학생 한 명을 골라 교환할 수 있었어요.</li>
+          <li>포인트는 같은 기간의 배너가 함께 쓰고, 다음 기간으로 넘어가지 않았어요.</li>
         </ul>
       </GuideSection>
 
