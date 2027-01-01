@@ -89,15 +89,16 @@ object AssetPrefixes {
     const val BOSS_BANNER = "bosses/banner/"
 
     /**
-     * The bosses' Insane illustrations of the My tactics card (spec 11.1). PNG. Written only by the
-     * upload a person runs ([BossArtUpload]); the server role may only read and list it.
+     * The bosses' Insane illustrations of the My tactics card (spec 11.1). WebP (older keys PNG).
+     * Written only by the upload a person runs ([BossArtUpload]); the server role may only read and
+     * list it.
      */
     const val BOSS_INSANE = "bosses/banner-insane/"
 
     /**
      * The bosses' lobby backgrounds by terrain of the My tactics card (spec 11.1), one folder per
-     * boss. PNG. Written only by the upload a person runs ([BossArtUpload]); the server role may only
-     * read and list it.
+     * boss. WebP (older keys PNG). Written only by the upload a person runs ([BossArtUpload]); the
+     * server role may only read and list it.
      */
     const val BOSS_LOBBY_BG = "bosses/lobby-bg/"
 
@@ -111,8 +112,8 @@ object AssetPrefixes {
 
     /**
      * The 미래시 round event pictures (spec 6.2 `event_pictures`, 11.1), one per SchaleDB event ID.
-     * PNG. Written only by the upload a person runs ([EventPictureUpload]); the server role may only
-     * read and list it.
+     * WebP (older keys PNG). Written only by the upload a person runs ([EventPictureUpload]); the
+     * server role may only read and list it.
      */
     const val EVENT_ENTER = "events/enter/"
 
@@ -170,22 +171,24 @@ object AssetPrefixes {
 
     /**
      * The enemy pictures of the event page's stage enemy lists (spec 11.1 "Exception: enemy
-     * pictures"), by SchaleDB's icon code in lower case. PNG. Written only by the upload a person runs
-     * ([EnemyPictureUpload]); the server role may only read and list them.
+     * pictures"), by SchaleDB's icon code in lower case. WebP (older keys PNG). Written only by the
+     * upload a person runs ([EnemyPictureUpload]); the server role may only read and list them.
      */
     const val ENEMY_ICON = "enemies/icon/"
 
     /**
      * The official pickup pictures of 내 모집 기록 (spec 11.1 "Pickup pictures on 내 모집 기록"), by notice
-     * number and first pickup student: the notice's file as posted, PNG or JPEG. Written only by the
-     * upload a person runs ([PickupPictureUpload]); the server role may only read and list them.
+     * number and first pickup student: a JPEG as the notice posted it, a PNG as WebP (older keys PNG).
+     * Written only by the upload a person runs ([PickupPictureUpload]); the server role may only read
+     * and list them.
      */
     const val RECRUITMENT_PICKUP = "recruitment/pickup/"
 
     /**
      * The student detail's pictures (Step 12 plan A8, `detail_pictures`): school emblems, weapon
      * pictures, skill icons, equipment icons, 애용품 pictures and gift icons, one prefix per kind so
-     * that each can be taken down on its own (plan A7). PNG. Written only by the upload a person runs
+     * that each can be taken down on its own (plan A7). PNG, but WebP for the kinds with a WebP setting
+     * ([DetailPictureKind.webp]; older keys PNG). Written only by the upload a person runs
      * ([DetailPictureUpload]); the server role may only read and list them.
      */
     const val UI_SCHOOL = "ui/school/"
@@ -197,7 +200,8 @@ object AssetPrefixes {
 
     /**
      * The reward item pictures (spec 11.1 "Exception: reward item pictures"), one folder per SchaleDB
-     * reward kind (`items/reward/<kind>/`), and the rank grade pictures of the 순위 보상 block. PNG.
+     * reward kind (`items/reward/<kind>/`), and the rank grade pictures of the 순위 보상 block. WebP for
+     * every reward kind ([DetailPictureKind.webp]; older keys PNG), PNG for the grade pictures.
      * Uploaded and filled as the detail pictures ([DetailPictureUpload]); the server role may only read
      * and list them.
      */
@@ -206,7 +210,8 @@ object AssetPrefixes {
 
     /**
      * The event page's currency pictures (spec 11.1 "Currency pictures"), at fixed keys
-     * `<item ID>.png` with no row, uploaded by hand; the server only reads it.
+     * `<item ID>.webp` (older `.png`) with no row, converted by [EventCurrencyConvert] and uploaded by
+     * hand; the server only reads it.
      */
     const val ITEM_CURRENCY = "items/currency/"
 
@@ -257,10 +262,10 @@ object AssetPrefixes {
             // with the CDN's CSP that runs nothing, and checked by the upload (SvgCheck).
             BRAND to setOf("image/png", "image/svg+xml"),
             BOSS_BANNER to setOf("image/png", "image/webp"),
-            BOSS_INSANE to setOf("image/png"),
-            BOSS_LOBBY_BG to setOf("image/png"),
+            BOSS_INSANE to setOf("image/png", "image/webp"),
+            BOSS_LOBBY_BG to setOf("image/png", "image/webp"),
             EVENT_BANNER to setOf("image/png", "image/webp"),
-            EVENT_ENTER to setOf("image/png"),
+            EVENT_ENTER to setOf("image/png", "image/webp"),
             EVENT_MAIN to setOf("image/webp"),
             EVENT_LOGO to setOf("image/png"),
             EVENT_KEY_ART to setOf("image/webp"),
@@ -268,19 +273,19 @@ object AssetPrefixes {
             // The drill background is a JPEG, stored as the file it is (52.3).
             DRILL_ENEMY to setOf("image/png", "image/jpeg"),
             TIMEATTACK_RULE to setOf("image/png"),
-            ARENA_MAP to setOf("image/png"),
+            ARENA_MAP to setOf("image/png", "image/webp"),
             MAIN_VOLUME to setOf("image/webp"),
             STORY_MAIN_CHAPTER to setOf("image/webp"),
-            ENEMY_ICON to setOf("image/png"),
-            RECRUITMENT_PICKUP to setOf("image/png", "image/jpeg"),
+            ENEMY_ICON to setOf("image/png", "image/webp"),
+            RECRUITMENT_PICKUP to setOf("image/png", "image/jpeg", "image/webp"),
             UI_SCHOOL to setOf("image/png"),
-            STUDENT_WEAPON to setOf("image/png"),
+            STUDENT_WEAPON to setOf("image/png", "image/webp"),
             STUDENT_SKILL_ICON to setOf("image/png"),
-            ITEM_EQUIPMENT to setOf("image/png"),
-            ITEM_GEAR to setOf("image/png"),
-            ITEM_GIFT to setOf("image/png"),
-            ITEM_CURRENCY to setOf("image/png"),
-            ITEM_REWARD to setOf("image/png"),
+            ITEM_EQUIPMENT to setOf("image/png", "image/webp"),
+            ITEM_GEAR to setOf("image/png", "image/webp"),
+            ITEM_GIFT to setOf("image/png", "image/webp"),
+            ITEM_CURRENCY to setOf("image/png", "image/webp"),
+            ITEM_REWARD to setOf("image/png", "image/webp"),
             UI_RAID_GRADE to setOf("image/png"),
             BOSS_SKILL_ICON to setOf("image/png"),
             USER_CARD_PICTURES to setOf("image/webp", "image/jpeg"),

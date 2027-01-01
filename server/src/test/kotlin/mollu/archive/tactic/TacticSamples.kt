@@ -38,7 +38,6 @@ object TacticSamples {
         seasonId: Long? = null,
         videoUrl: String? = null,
         score: String? = null,
-        clearTime: String? = null,
         document: TacticDocument = document(),
     ): TacticContent =
         TacticContent(
@@ -52,7 +51,6 @@ object TacticSamples {
             seasonId,
             videoUrl,
             score,
-            clearTime,
             document,
         )
 

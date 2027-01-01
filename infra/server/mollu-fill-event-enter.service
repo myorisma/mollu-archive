@@ -8,7 +8,7 @@
 # Installed to /usr/local/lib/systemd/system/ like the copy units, so that a takedown can mask it.
 #
 # Exit codes: 0 done (an event without a picture is left as it is), 2 some picture was wrong (two
-# objects for one event, an event not in the code, not a PNG, the key or the SHA-256 does not match
+# objects for one event, an event not in the code, not a WebP, the key or the SHA-256 does not match
 # the content), 1 the run failed (taken down, the store cannot be read).
 [Unit]
 Description=mollu-archive event round picture fill

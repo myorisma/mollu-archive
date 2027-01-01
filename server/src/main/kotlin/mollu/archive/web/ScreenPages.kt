@@ -49,7 +49,7 @@ class ScreenPages(
     private val events: EventService,
 ) {
     private class Row(
-        pattern: String,
+        val pattern: String,
         val page: (List<String>) -> ScreenPage,
     ) {
         private val segments = pattern.split('/').drop(1)
@@ -141,13 +141,18 @@ class ScreenPages(
             return try {
                 row.page(values)
             } catch (error: RuntimeException) {
-                // No stack trace: with the database down every guest page would print one.
-                log.warn("Could not look up the screen address {}: {}", path, error.toString())
+                // No stack trace: with the database down every guest page would print one. The
+                // pattern, not the raw path: this runs before the firewall, so the path may hold line breaks.
+                log.warn("Could not look up the screen address {}: {}", row.pattern, error.toString())
                 CLOSED
             }
         }
         return UNKNOWN
     }
+
+    /** The open addresses without an id, in the table's order: the sitemap's fixed part. */
+    fun openFixedPaths(): List<String> =
+        table.filter { '{' !in it.pattern && it.page(emptyList()).answer == ScreenAnswer.OPEN }.map { it.pattern }
 
     private fun boss(key: String): ScreenPage {
         val name =

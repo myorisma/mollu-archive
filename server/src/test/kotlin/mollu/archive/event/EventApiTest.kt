@@ -134,7 +134,7 @@ class EventApiTest {
                     Region.GLOBAL,
                     EventRunType.FIRST,
                     listOf(EventBonusStudentResponse(10001, 1500)),
-                    "/images/items/currency/80001.png",
+                    "/images/items/currency/80001.webp",
                 ),
                 // No Global list: EventBonus Jp, without 10002, who is not out in Korea.
                 EventCurrencyResponse(
@@ -144,7 +144,7 @@ class EventApiTest {
                     Region.JP,
                     EventRunType.FIRST,
                     listOf(EventBonusStudentResponse(10001, 1000)),
-                    "/images/items/currency/80002.png",
+                    "/images/items/currency/80002.webp",
                 ),
             ),
             events.detail(901, now).currencies,
@@ -178,7 +178,7 @@ class EventApiTest {
                     Region.JP,
                     EventRunType.RERUN,
                     listOf(EventBonusStudentResponse(10001, 900), EventBonusStudentResponse(10003, 900)),
-                    "/images/items/currency/80004.png",
+                    "/images/items/currency/80004.webp",
                 ),
                 // No rerun list, and nobody left after the filter: sent empty, its order kept.
                 EventCurrencyResponse(
@@ -188,7 +188,7 @@ class EventApiTest {
                     Region.JP,
                     EventRunType.FIRST,
                     emptyList(),
-                    "/images/items/currency/80006.png",
+                    "/images/items/currency/80006.webp",
                 ),
             ),
             events.detail(904, now).currencies,
@@ -202,7 +202,7 @@ class EventApiTest {
                     Region.JP,
                     EventRunType.FIRST,
                     listOf(EventBonusStudentResponse(10003, 700)),
-                    "/images/items/currency/80005.png",
+                    "/images/items/currency/80005.webp",
                 ),
             ),
             events.detail(905, now).currencies,

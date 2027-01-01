@@ -261,6 +261,7 @@ const DETAIL: EventDetail = {
     },
   ],
   pickups: [],
+  olderRuns: [],
   stages: [],
   rerunDiffers: false,
   mainStoryChapters: [],
@@ -579,6 +580,8 @@ describe('the event page (90.2, 90.3)', () => {
     expect(runs[0].textContent).toContain('신규');
     expect(runs[1].textContent).toContain('복각');
     expect(runs[1].textContent).toContain('학생 9');
+    // Without older runs of its own nothing folds, however many panels (90.8).
+    expect(region.querySelector('details')).toBeNull();
   });
 
   it('draws one panel without dates when every run has the same students, none without pickups', async () => {
@@ -612,6 +615,86 @@ describe('the event page (90.2, 90.3)', () => {
     const region = await screen.findByRole('region', { name: '픽업 학생' });
     expect(region.querySelectorAll('.ev-pickup-run').length).toBe(1);
     expect(region.querySelector('.ev-pickup-line')).toBeNull();
+  });
+
+  // Made-up runs in the shape of event 701's older Korean runs (plan 9): oldest first, one with none.
+  const OLDER = [
+    {
+      ...span('2022-06-21T02:00:00Z', '2022-07-05T02:00:00Z'),
+      students: [{ id: 2, runType: 'first' as const, isNew: true }],
+    },
+    {
+      ...span('2022-12-27T02:00:00Z', '2023-01-10T02:00:00Z'),
+      students: [
+        { id: 1, runType: 'first' as const, isNew: true },
+        { id: 2, runType: 'rerun' as const, isNew: false },
+      ],
+    },
+    { ...span('2023-05-16T02:00:00Z', '2023-05-30T02:00:00Z'), students: [] },
+  ];
+
+  it('folds the older runs under the newest: their dates in the head, 「이전 픽업 N번」, newest first (90.8, plan 9)', async () => {
+    openAt('/stories/events/801');
+    stubFetch({
+      '/api/v1/events/801': () =>
+        Response.json({
+          ...DETAIL,
+          runs: [DETAIL.runs[0]],
+          pickups: [
+            {
+              runType: 'first',
+              state: 'confirmed',
+              students: [{ id: 1, runType: 'rerun', isNew: false }],
+            },
+          ],
+          olderRuns: OLDER,
+        }),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '픽업 학생' });
+    // The head: one line per run, oldest first, the older ones with their dates only.
+    expect(
+      [...document.querySelectorAll('.ev-runs .ev-run')].map((run) => run.textContent),
+    ).toEqual([
+      '2022.06.21 ~ 07.05',
+      '2022.12.27 ~ 2023.01.10',
+      '2023.05.16 ~ 05.30',
+      '2024.03.05 ~ 03.19',
+    ]);
+    const fold = region.querySelector('details') as HTMLDetailsElement;
+    const line = (run: Element) => run.querySelector('.ev-pickup-line')?.textContent;
+    // The newest run open, with its dates; the older ones in the fold, closed at first.
+    const open = [...region.querySelectorAll('.ev-pickup-run')].filter(
+      (run) => !fold.contains(run),
+    );
+    expect(open.map(line)).toEqual(['2024.03.05 ~ 03.19']);
+    expect(fold.open).toBe(false);
+    // Counts only the older runs with a pickup.
+    expect(fold.querySelector('summary')?.textContent).toBe('이전 픽업 2번');
+    const older = [...fold.querySelectorAll('.ev-pickup-run')];
+    expect(older.map(line)).toEqual(['2022.12.27 ~ 2023.01.10', '2022.06.21 ~ 07.05']);
+    expect(older.map((run) => run.querySelectorAll('.portrait-name').length)).toEqual([2, 1]);
+  });
+
+  it('counts the older runs in the same-students rule: one panel without dates, no fold', async () => {
+    openAt('/stories/events/801');
+    const one = [{ id: 1, runType: 'first' as const, isNew: true }];
+    stubFetch({
+      '/api/v1/events/801': () =>
+        Response.json({
+          ...DETAIL,
+          runs: [DETAIL.runs[0]],
+          pickups: [{ runType: 'first', state: 'confirmed', students: one }],
+          olderRuns: [{ ...OLDER[0], students: one }, OLDER[2]],
+        }),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '픽업 학생' });
+    expect(region.querySelectorAll('.ev-pickup-run').length).toBe(1);
+    expect(region.querySelector('.ev-pickup-line')).toBeNull();
+    expect(region.querySelector('details')).toBeNull();
   });
 
   it('lists 퀘스트 rows and 챌린지 cards with their facts, the 도전과제 goal and the 챌린지 ★ (90.8)', async () => {

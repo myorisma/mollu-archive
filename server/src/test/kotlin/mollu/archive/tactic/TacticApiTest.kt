@@ -333,7 +333,7 @@ class TacticApiTest : TacticDbTest() {
                     document,
                     title = LONG_TITLE,
                     description = LONG_DESCRIPTION,
-                    extra = ""","score":"4006+","clearTime":"03:05.250"""",
+                    extra = ""","score":"4006+"""",
                 )
             save(publicId, body).andExpect {
                 status { isOk() }
@@ -344,9 +344,23 @@ class TacticApiTest : TacticDbTest() {
             assertEquals(LONG_TITLE, tactic["title"].asString())
             assertEquals(LONG_DESCRIPTION, tactic["description"].asString())
             assertEquals("4006+", tactic["score"].asString())
-            assertEquals("03:05.250", tactic["clearTime"].asString())
+            assertFalse(tactic.has("clearTime"))
         }
         assertEquals(TacticLimits.TITLE, LONG_TITLE.codePointCount(0, LONG_TITLE.length))
+    }
+
+    @Test
+    fun `a party clear time saves and reads back, and a blank one is stored as none`() {
+        val publicId = create()
+        val parties =
+            listOf("0:52.300", " ", "").map { TacticSamples.emptyParty().copy(clearTime = it) }
+        save(publicId, saveBody(0, documentJson(TacticSamples.document(parties)))).andExpect { status { isOk() } }
+
+        // An emptied field removes the key, never "" (spec 6.3 "Clear time per party").
+        val stored = read(publicId, member(author))["tactic"]["document"]["parties"]
+        assertEquals("0:52.300", stored[0]["clearTime"].asString())
+        assertFalse(stored[1].has("clearTime"))
+        assertFalse(stored[2].has("clearTime"))
     }
 
     @Test
@@ -471,6 +485,9 @@ class TacticApiTest : TacticDbTest() {
         refused(publicId, saveBody(0, extra = ",\"score\":4006")).assertOne("invalidValue", "/tactic/score")
         refused(publicId, saveBody(0, extra = ",\"clearTimeMs\":185250"))
             .assertOne("unknownProperty", "/tactic/clearTimeMs")
+        // The cover clear time moved into the parties (spec 6.3 "Clear time per party").
+        refused(publicId, saveBody(0, extra = ",\"clearTime\":\"03:05.250\""))
+            .assertOne("unknownProperty", "/tactic/clearTime")
         refused(publicId, saveBody(0, extra = ",\"originalAuthor\":\"원작선생\""))
             .assertOne("unknownProperty", "/tactic/originalAuthor")
         // The starting HP of version 1 does not read any more.
@@ -571,7 +588,7 @@ class TacticApiTest : TacticDbTest() {
         save(publicId, saveBody(0)).andExpect { status { isOk() } }
 
         val tactic = read(publicId, member(author))["tactic"]
-        for (name in listOf("videoUrl", "seasonId", "score", "clearTime")) {
+        for (name in listOf("videoUrl", "seasonId", "score")) {
             assertTrue(tactic.has(name) && tactic[name].isNull, name)
         }
         assertEquals(emptyList(), nullsIn(tactic["document"], "/document"))

@@ -627,7 +627,7 @@ describe('App by address', () => {
     }
   });
 
-  it('lists one row per source under four headings on the references page', () => {
+  it('lists one row per source under five headings on the references page', () => {
     openAt('/references');
     stubFetch({});
     render(<App />);
@@ -637,14 +637,16 @@ describe('App by address', () => {
       within(page)
         .getAllByRole('heading', { level: 2 })
         .map((heading) => heading.textContent),
-    ).toEqual(['게임 정보와 그림', '계산과 수치', '공식 안내', '라이선스']);
-    // Spec 7 "참고 자료 from 2026-12-28": the name, its link, the line under it.
+    ).toEqual(['게임 정보와 그림', '계산과 수치', '통계', '공식 안내', '라이선스']);
+    // Spec 7 "참고 자료 from 2026-12-28": the name, its link (none for a source with no known
+    // address), the line under it.
     expect(
       within(page)
         .getAllByRole('listitem')
         .map((row) => {
-          const link = within(row).getByRole('link');
-          return [link.textContent, link.getAttribute('href'), row.querySelector('p')?.textContent];
+          const link = within(row).queryByRole('link');
+          const name = link?.textContent ?? row.querySelector('.references-name')?.textContent;
+          return [name, link?.getAttribute('href') ?? null, row.querySelector('p')?.textContent];
         }),
     ).toEqual([
       [
@@ -657,6 +659,17 @@ describe('App by address', () => {
         'alphaorderly/blueaka_game',
         'https://github.com/alphaorderly/blueaka_game',
         '보물찾기 판 구성 (treasure.alphaorderly.com)',
+      ],
+      [
+        'Plana Stats',
+        'https://www.plana-stats.com/',
+        '일본 서버 순위 자료: 플래티넘 컷과 순위 그래프',
+      ],
+      ['herdatasam', null, 'Plana Stats로 받는 일본 서버 순위 파일 중 일부'],
+      [
+        'BeaverHouse/ba-torment-data-process',
+        'https://github.com/BeaverHouse/ba-torment-data-process',
+        '순위 파일을 읽는 방법 · MIT',
       ],
       [
         '넥슨 포럼 공지',

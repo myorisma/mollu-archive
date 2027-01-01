@@ -1,19 +1,26 @@
 package mollu.archive.assets
 
+import com.luciad.imageio.webp.CompressionType
+import com.luciad.imageio.webp.WebPImageWriterSpi
+import com.luciad.imageio.webp.WebPWriteParam
 import com.twelvemonkeys.imageio.plugins.webp.WebPImageReaderSpi
 import org.junit.jupiter.api.Test
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import javax.imageio.IIOImage
 import javax.imageio.ImageIO
+import javax.imageio.ImageWriteParam
 import javax.imageio.stream.MemoryCacheImageInputStream
+import javax.imageio.stream.MemoryCacheImageOutputStream
 import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
  * The banners' WebP ([EventMainPicture.banner], banner WebP plan): lossy at quality 90, the size in
- * pixels unchanged and the transparency kept. The picture is made up: a gradient with a transparent
+ * pixels unchanged and the transparency kept; the small icons' ([EventMainPicture.icon]) the same at
+ * quality 95 with sharp YUV. The picture is made up: a gradient with a transparent
  * strip and a soft edge, no game image.
  */
 class EventMainPictureBannerTest {
@@ -40,12 +47,48 @@ class EventMainPictureBannerTest {
 
     @Test
     fun `a banner keeps its size and its transparency, and the same file gives the same bytes`() {
+        check(EventMainPicture::banner)
+    }
+
+    @Test
+    fun `an icon keeps its size and its transparency at its own setting, and the same file gives the same bytes`() {
+        val png = ByteArrayOutputStream().also { ImageIO.write(source(), "png", it) }.toByteArray()
+        val icon = EventMainPicture.icon(png)
+        assertTrue(icon.contentEquals(lossy(0.95f, sharpYuv = true)), "quality 95 with sharp YUV")
+        assertTrue(!icon.contentEquals(lossy(0.95f, sharpYuv = false)), "sharp YUV is on")
+        check(EventMainPicture::icon)
+    }
+
+    /** The made-up picture encoded here as lossy WebP, to tell the settings apart. */
+    private fun lossy(
+        quality: Float,
+        sharpYuv: Boolean,
+    ): ByteArray {
+        val writer = WebPImageWriterSpi().createWriterInstance(null)
+        val param = writer.defaultWriteParam as WebPWriteParam
+        param.compressionMode = ImageWriteParam.MODE_EXPLICIT
+        param.compressionType = CompressionType.Lossy
+        param.compressionQuality = quality
+        param.useSharpYUV = sharpYuv
+        val bytes = ByteArrayOutputStream()
+        MemoryCacheImageOutputStream(bytes).use { stream ->
+            writer.output = stream
+            try {
+                writer.write(null, IIOImage(source(), null, null), param)
+            } finally {
+                writer.dispose()
+            }
+        }
+        return bytes.toByteArray()
+    }
+
+    private fun check(convert: (ByteArray) -> ByteArray) {
         val image = source()
         val png = ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray()
 
-        val webp = EventMainPicture.banner(png)
+        val webp = convert(png)
 
-        assertTrue(webp.contentEquals(EventMainPicture.banner(png)), "the same bytes every run")
+        assertTrue(webp.contentEquals(convert(png)), "the same bytes every run")
         val reader = WebPImageReaderSpi().createReaderInstance(null)
         reader.input = MemoryCacheImageInputStream(ByteArrayInputStream(webp))
         val decoded = reader.read(0)

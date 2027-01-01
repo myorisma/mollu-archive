@@ -54,6 +54,7 @@ async function fakeEvent861(page: Page) {
           },
         ],
         pickups: [],
+        olderRuns: [],
         stages: [],
         mainStoryChapters: [],
       },

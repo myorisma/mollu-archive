@@ -497,7 +497,7 @@ test('the mouse drags a palette chip into a card and between cards', async ({ pa
   await expect(page.locator('.edit-steps > li').last()).toContainText('학생10001');
 });
 
-// 38.5: the closing line (점수, 클리어 타임) is locked and is no place to drop. A card or a chip let
+// 38.5: the closing line (점수, 클리어 타임 field) is locked and is no place to drop. A card or a chip let
 // go over it lands at the end of the steps, above the slot, and the line stays last (PR 153 review).
 test('a card or a chip dropped on the closing line lands at the end, the line stays last', async ({
   page,
@@ -507,7 +507,6 @@ test('a card or a chip dropped on the closing line lands at the end, the line st
   const publicId = await createTactic(context, page, {
     document: DOCUMENT,
     score: '39528000',
-    clearTime: '03:12.345',
   });
   const drafts = watchDrafts(page);
   await openEditor(page, publicId);

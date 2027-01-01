@@ -83,6 +83,7 @@ const DETAIL = {
     })),
   })),
   pickups: [],
+  olderRuns: [],
   stages: [],
   mainStoryChapters: [],
 };

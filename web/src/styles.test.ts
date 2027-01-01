@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { onlyRule, ROOT, RULES, type Rule, SOURCE } from './testing/styleRules';
@@ -59,6 +59,26 @@ describe('the color tokens', () => {
         .map(([name]) => [...rule.within, rule.selector, name].join(' ')),
     );
     expect(elsewhere).toEqual([]);
+  });
+});
+
+// A var() of a name nothing defines drops its whole declaration without a word.
+describe('a var() without a fallback', () => {
+  it('names a custom property that the sheet or a component defines', () => {
+    const src = import.meta.dirname;
+    const scripts = globSync('**/*.{ts,tsx}', { cwd: src, exclude: ['**/*.test.{ts,tsx}'] })
+      .map((file) => readFileSync(join(src, file), 'utf8'))
+      .join('\n');
+    const defined = new Set([
+      ...RULES.flatMap((rule) => [...rule.declarations.keys()]),
+      ...[...scripts.matchAll(/['"](--[\w-]+)['"]/g)].map((match) => match[1]),
+    ]);
+    const used = RULES.flatMap((rule) =>
+      [...rule.declarations.values()].flatMap((value) =>
+        [...value.matchAll(/var\((--[\w-]+)\)/g)].map((match) => match[1]),
+      ),
+    );
+    expect([...new Set(used)].filter((name) => !defined.has(name))).toEqual([]);
   });
 });
 
@@ -196,6 +216,7 @@ describe('the type', () => {
       '.lock-chip: var(--size-2xs)',
       // The tag's name under the student's name on a palette step-tag row (direction.md 36.3).
       '.pal-ex-tag-name: var(--size-2xs)',
+      '.clear-time-hint: var(--size-2xs)',
       // The steps header's count and the digit keys' plates (direction.md 29.8).
       '.steps-count: var(--size-2xs)',
       // The steps header's key hint caps, so the adders and the hint keep one row at 320 (57.2).
@@ -315,6 +336,10 @@ describe('the type', () => {
       '@media (width < 40rem) .read-player.is-dock .ig-sub.is-compact: var(--size-2xs)',
       // 보스 정보's 능력치 heads on a phone (design on PR 557).
       '@container raids (inline-size < 30rem) .raid-stat-table thead th: var(--size-2xs)',
+      // 일본 서버 순위's value box in the zoom row (direction.md 88.13, design on PR 665).
+      '.rank-zoom-value: var(--size-2xs)',
+      // 일본 서버 순위's axis words, band words, 축 맞춤 and the cut's labels (direction.md 88.13).
+      '.rank-tick, .rank-band, .rank-fit, .rank-cut-name, .rank-cut-value, .rank-pick-label text: var(--size-2xs)',
       // 쿠폰: a code of 25 characters or more on a card about a 320 window wide (89.2).
       '@container cp-card (max-width: 19.99rem) .cp-code.is-long: var(--size-2xs)',
       // The rail flyout's group name (direction.md 31.2).

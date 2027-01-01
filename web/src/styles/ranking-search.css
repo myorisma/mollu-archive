@@ -15,7 +15,8 @@
   width: min(100%, 22rem);
 }
 
-.rank-base {
+/* The base line is a filter-note (88.14), not the boss card's xs `.rank-base` (88.13). */
+.rank-search-base {
   margin: var(--space-4) 0 0;
 }
 

@@ -41,7 +41,7 @@ import { type CardDrag, cardItem, TacticCard, TimingButton } from '../tactic/Tac
 import { BLOCK_TOOLS_HINT, blockWords, useBlockTools } from './BlockTools';
 import { CopyWarning } from './CopyWarning';
 import { errorsAt, FieldErrors, focusPressed, useEditor } from './EditorContext';
-import { ClosingDivider, StartHpDivider } from './FixedDivider';
+import { ClearTimeDivider, StartHpDivider } from './FixedDivider';
 import { PictureField } from './PictureField';
 import { ClosedCardPicture } from './PicturesContext';
 import {
@@ -556,7 +556,13 @@ export function StepsEditor({
           </span>
           <span className="steps-add-note">블록을 여기로 끌어 놓아도 새 카드가 됩니다</span>
         </div>
-        <ClosingDivider score={content.score} clearTime={content.clearTime} />
+        {thisParty && (
+          <ClearTimeDivider
+            index={party}
+            party={thisParty}
+            last={party === content.document.parties.length - 1}
+          />
+        )}
       </div>
     </section>
   );

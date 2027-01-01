@@ -39,6 +39,7 @@ if /i "%~1"=="story-pictures" goto gradle_storyPictures
 if /i "%~1"=="coupon-picture" goto gradle_couponPicture
 if /i "%~1"=="enemy-pictures" goto gradle_enemyPictures
 if /i "%~1"=="pickup-pictures" goto gradle_pickupPictures
+if /i "%~1"=="currency-webp" goto gradle_currencyWebp
 if /i "%~1"=="detail-pictures" goto gradle_detailPictures
 if /i "%~1"=="detail-pictures-fill" goto gradle_fillDetailPictures
 if /i "%~1"=="portrait-boxes" goto gradle_fillPortraitBoxes
@@ -293,6 +294,13 @@ exit /b %ERRORLEVEL%
 call "%GRADLE%" -p "%ROOT%server" --console=plain uploadEnemyPictures "-PenemyPictureSource=%~2"
 exit /b %ERRORLEVEL%
 
+:gradle_currencyWebp
+rem The folder (<item ID>.png each) and the out folder are required. Writes <item ID>.webp files only.
+if "%~2"=="" goto usage
+if "%~3"=="" goto usage
+call "%GRADLE%" -p "%ROOT%server" --console=plain convertEventCurrencies "-PcurrencySource=%~2" "-PcurrencyOut=%~3"
+exit /b %ERRORLEVEL%
+
 :gradle_pickupPictures
 if "%~2"=="" goto usage
 if "%~3"=="" goto gradle_pickupPictures_default
@@ -419,17 +427,18 @@ echo   ui-terrain-aptitude ^<folder^> [store]  Upload the student detail terrain
 echo   brand-marks ^<folder^> [store]  Upload the home official X and YouTube marks from a local folder (x-black.png, x-white.svg, youtube.png) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
 echo   boss-banners ^<folder^> [store]  Upload the boss banners from a local folder (^<boss key^>.png each, stored as WebP) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
 echo   boss-banners-fill  Record the uploaded boss banners in the dev database
-echo   boss-art ^<insane^|lobby-bg^> ^<source^> [store]  Upload the My tactics card boss pictures from a local folder (source: file:^<folder^> with ^<boss key^>.png or ^<boss key^>-^<terrain^>.png each; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
+echo   boss-art ^<insane^|lobby-bg^> ^<source^> [store]  Upload the My tactics card boss pictures from a local folder (source: file:^<folder^> with ^<boss key^>.png or ^<boss key^>-^<terrain^>.png each, stored as WebP; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
 echo   boss-art-fill ^<insane^|lobby-bg^>  Record the uploaded boss pictures in the dev database
-echo   event-pictures ^<banner^|enter^|main^|logo^|key_art^> ^<folder^> [store]  Upload the event banners (stored as WebP), round pictures, home main pictures or key art (scaled to a WebP at most 1600px wide) or title logos from a local folder (^<event ID^>.png each; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
+echo   event-pictures ^<banner^|enter^|main^|logo^|key_art^> ^<folder^> [store]  Upload the event banners and round pictures (stored as WebP), home main pictures or key art (scaled to a WebP at most 1600px wide) or title logos from a local folder (^<event ID^>.png each; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
 echo   event-pictures-fill ^<banner^|enter^|main^|logo^|key_art^>  Record the uploaded event pictures in the dev database
-echo   raid-pictures ^<multi-floor-raid^|drill-enemy^|timeattack-rule^|arena-map^|main-volume^> ^<folder^> [store]  Upload the future schedule's card pictures or the home's main story volume banners of one kind from a local folder (^<name^>.png each, the multi floor raid bosses and volume banners stored as WebP, the multi floor raid background lobby-bg.webp; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
+echo   raid-pictures ^<multi-floor-raid^|drill-enemy^|timeattack-rule^|arena-map^|main-volume^> ^<folder^> [store]  Upload the future schedule's card pictures or the home's main story volume banners of one kind from a local folder (^<name^>.png each, the multi floor raid bosses, arena maps and volume banners stored as WebP, the multi floor raid background lobby-bg.webp; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
 echo   raid-pictures-fill  Record the uploaded card pictures in the dev database
 echo   story-pictures main_chapter ^<folder^> [store]  Upload the home's main story chapter key art from a local folder (^<name^>.png or ^<name^>.jpg each, scaled to a 1600px WebP; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
 echo   coupon-picture ^<file^> [store]  Upload one coupon picture (.png or .jpg, scaled to a WebP at most 1600px wide) and print its key for the coupon draft (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
-echo   enemy-pictures ^<folder^> [store]  Upload the event page's enemy pictures from a local folder (^<icon code^>.png each; store: s3://^<bucket^>/ or file:^<folder^>, default storage\assets)
-echo   pickup-pictures ^<folder^> [store]  Upload the official pickup pictures of the recruitment record from a local folder (^<notice^>-^<student^>.png or .jpg each; store: s3://^<bucket^>/ or file:^<folder^>, default storage\assets)
-echo   detail-pictures ^<school^|weapon^|skill^|equipment^|gear^|gift^|reward_item^|reward_equipment^|reward_currency^|reward_furniture^|raid_grade^|boss_skill^> ^<folder^> [store]  Upload the student detail, boss reward or boss skill pictures of one kind from a local folder (^<code^>.png each; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
+echo   enemy-pictures ^<folder^> [store]  Upload the event page's enemy pictures from a local folder (^<icon code^>.png each, stored as WebP; store: s3://^<bucket^>/ or file:^<folder^>, default storage\assets)
+echo   currency-webp ^<folder^> ^<out folder^>  Convert the event currency pictures (^<item ID^>.png each) to ^<item ID^>.webp in a local folder, for the upload by hand
+echo   pickup-pictures ^<folder^> [store]  Upload the official pickup pictures of the recruitment record from a local folder (^<notice^>-^<student^>.png or .jpg each, PNG stored as WebP; store: s3://^<bucket^>/ or file:^<folder^>, default storage\assets)
+echo   detail-pictures ^<school^|weapon^|skill^|equipment^|gear^|gift^|reward_item^|reward_equipment^|reward_currency^|reward_furniture^|raid_grade^|boss_skill^> ^<folder^> [store]  Upload the student detail, boss reward or boss skill pictures of one kind from a local folder (^<code^>.png each; weapon, item and reward pictures stored as WebP; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
 echo   detail-pictures-fill  Record the uploaded student detail pictures in the dev database
 echo   portrait-boxes [store]  Record the opaque box of each stored full-body picture that has none in the dev database (store: file:^<folder^>, default storage\assets)
 echo   card-picture-worker  Carry out the card picture jobs in the spool folder (storage\card-picture-spool)

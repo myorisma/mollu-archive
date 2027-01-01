@@ -70,7 +70,7 @@ enum class DetailPictureKind(
 
     /**
      * A banner's official pickup picture by `<notice number>-<first pickup student ID>` (V86; spec 11.1
-     * "Pickup pictures on 내 모집 기록"), PNG or JPEG as posted. Uploaded by [PickupPictureUpload]; filled here.
+     * "Pickup pictures on 내 모집 기록"): JPEG as posted, PNG stored as WebP. Uploaded by [PickupPictureUpload]; filled here.
      */
     PICKUP("pickup", AssetPrefixes.RECRUITMENT_PICKUP, "Pickup picture", Regex("[1-9][0-9]{0,9}-[1-9][0-9]{0,8}")),
     ;
@@ -110,6 +110,21 @@ enum class DetailPictureKind(
                 }
             }.map { (code, sha256) -> DetailPicture(this, code, sha256) }
 
+    /**
+     * What a PNG of this kind is stored as (banner WebP plan, 6; design per kind, 2027-01-01): the
+     * larger pictures at the banners' setting, the small flat icons at the icons'. Null: the PNG as it
+     * is (the emblems, skill and grade icons are a few KB).
+     */
+    val webp: ((ByteArray) -> ByteArray)?
+        get() {
+            val icon = EventMainPicture::icon
+            return when (this) {
+                WEAPON, ENEMY, PICKUP -> EventMainPicture::banner
+                EQUIPMENT, GEAR, GIFT, REWARD_ITEM, REWARD_EQUIPMENT, REWARD_CURRENCY, REWARD_FURNITURE -> icon
+                SCHOOL, SKILL, RAID_GRADE, BOSS_SKILL -> null
+            }
+        }
+
     /** The largest file: the notices' pickup pictures are posted at up to about 1.8 MB, the rest 1 MB (spec 11.1). */
     val maxBytes: DataSize get() = if (this == PICKUP) DataSize.ofMegabytes(2) else MAX_BYTES
 
@@ -123,10 +138,11 @@ enum class DetailPictureKind(
 
 /**
  * One detail picture: the kind, the code as SchaleDB spells it (the row's `code`) and the SHA-256 its
- * file must have. The file is `<code>.png` at the top of the upload folder, the key
- * `<prefix><code in lower case>-<first 12 hex digits of SHA-256>.png`: keys are lower case only, so
+ * stored bytes must have. The file is `<code>.png` at the top of the upload folder, the key
+ * `<prefix><code in lower case>-<first 12 hex digits of SHA-256>.<stored ending>`: keys are lower case only, so
  * two codes of one kind that differ only in case cannot both be pinned. A pickup picture may be a
- * JPEG, `.jpg` in both ([format]).
+ * JPEG, `.jpg` in both ([format]). A kind with a WebP setting ([DetailPictureKind.webp]) stores its
+ * PNG as WebP, `.webp` in the key ([stored]).
  */
 data class DetailPicture(
     val kind: DetailPictureKind,
@@ -141,15 +157,22 @@ data class DetailPicture(
     /** The file at the top of the upload folder. */
     val fileName: String get() = "$code.${format.extension}"
 
-    fun key(bytes: ByteArray): String = AssetKeys.uiIcon(kind.prefix, code.lowercase(), bytes, format.extension)
+    /** What the store keeps: a PNG of a kind with a WebP setting as WebP, anything else as its file. */
+    val stored: ImageFormat
+        get() = if (format == ImageFormat.PNG && kind.webp != null) ImageFormat.WEBP else format
 
-    /** Whether [key] is a picture of exactly this kind and code, with any hash. */
-    fun isFile(key: String): Boolean = AssetKeys.isUiIconFile(kind.prefix, code.lowercase(), key, format.extension)
+    /** What the upload stores in place of the file; null: the file as it is. */
+    val convert: ((ByteArray) -> ByteArray)? get() = if (stored != format) kind.webp else null
+
+    fun key(bytes: ByteArray): String = AssetKeys.uiIcon(kind.prefix, code.lowercase(), bytes, stored.extension)
+
+    /** Whether [key] is a picture of exactly this kind and code, with any hash, in the stored format. */
+    fun isFile(key: String): Boolean = AssetKeys.isUiIconFile(kind.prefix, code.lowercase(), key, stored.extension)
 
     override fun toString(): String = "${kind.value} $code"
 
     companion object {
-        private val KEY_NAME = Regex("^([a-z0-9_-]{1,100})-[0-9a-f]{12}\\.(png|jpg)$")
+        private val KEY_NAME = Regex("^([a-z0-9_-]{1,100})-[0-9a-f]{12}\\.(png|jpg|webp)$")
 
         /** A picture pinned by its file name, `<code>.png` or `<code>.jpg`. */
         fun ofFile(
@@ -200,7 +223,7 @@ object DetailPictureUpload {
             out("${kind.label} upload failed: upload the enemy pictures with mollu enemy-pictures <folder> [store]")
             return PictureUpload.EXIT_FAILED
         }
-        // The pickup pictures are the notices' files as posted, PNG or JPEG, with their own check.
+        // The pickup pictures are the notices' files (PNG stored as WebP, or JPEG), with their own check.
         if (kind == DetailPictureKind.PICKUP) {
             out("${kind.label} upload failed: upload the pickup pictures with mollu pickup-pictures <folder> [store]")
             return PictureUpload.EXIT_FAILED
@@ -209,7 +232,17 @@ object DetailPictureUpload {
             "${kind.label} upload",
             kind.prefix,
             DetailPictureKind.MAX_BYTES,
-            pictures.map { UploadPicture(it.toString(), it.fileName, it.sha256, it::key, it::isFile) },
+            pictures.map {
+                UploadPicture(
+                    it.toString(),
+                    it.fileName,
+                    it.sha256,
+                    it::key,
+                    it::isFile,
+                    convert = it.convert,
+                    stored = it.stored,
+                )
+            },
             folder,
             store,
             out,

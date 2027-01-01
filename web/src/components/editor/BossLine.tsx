@@ -138,11 +138,11 @@ function BossDialog({
           있으면 저장할 수 없습니다.
         </p>
         <p className="dialog-actions">
-          <button type="submit" className={yes.className} style={yes.style}>
-            바꾸기
-          </button>
           <button type="button" className={no.className} style={no.style} onClick={onClose}>
             취소
+          </button>
+          <button type="submit" className={yes.className} style={yes.style}>
+            바꾸기
           </button>
         </p>
       </form>

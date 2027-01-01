@@ -1,5 +1,6 @@
 package mollu.archive.assets
 
+import mollu.archive.basedata.images.ImageFormat
 import org.springframework.util.unit.DataSize
 import java.nio.file.Path
 import kotlin.system.exitProcess
@@ -42,9 +43,12 @@ enum class BossArtKind(
  * One boss picture: the boss, the terrain for a lobby background (null for the Insane art) and the
  * SHA-256 its file must have.
  *
- * - Insane art: the file `<boss key>.png`, the key `bosses/banner-insane/<boss key>-<hash>.png`.
+ * - Insane art: the file `<boss key>.png`, the key `bosses/banner-insane/<boss key>-<hash>.webp`.
  * - Lobby background: the file `<boss key>-<terrain>.png`, the key
- *   `bosses/lobby-bg/<boss key>/<terrain>-<hash>.png`.
+ *   `bosses/lobby-bg/<boss key>/<terrain>-<hash>.webp`.
+ *
+ * Both kinds are stored as WebP at the banners' setting ([convert], banner WebP plan 6); the hash is
+ * the WebP's.
  */
 data class BossArtPicture(
     val kind: BossArtKind,
@@ -59,7 +63,7 @@ data class BossArtPicture(
     val prefix: String get() = folderOf(kind, bossKey)
     val code: String get() = terrain ?: bossKey
 
-    fun key(bytes: ByteArray): String = AssetKeys.uiIcon(prefix, code, bytes)
+    fun key(bytes: ByteArray): String = AssetKeys.uiIcon(prefix, code, bytes, ImageFormat.WEBP.extension)
 
     /** Whether [key] is a picture of exactly this boss (and terrain), with any hash. */
     fun isFile(key: String): Boolean = isFile(kind, bossKey, terrain, key)
@@ -78,7 +82,11 @@ data class BossArtPicture(
             bossKey: String,
             terrain: String?,
             key: String,
-        ): Boolean = AssetKeys.isUiIconFile(folderOf(kind, bossKey), terrain ?: bossKey, key)
+        ): Boolean =
+            AssetKeys.isUiIconFile(folderOf(kind, bossKey), terrain ?: bossKey, key, ImageFormat.WEBP.extension)
+
+        /** What the upload stores in place of the PNG file. */
+        val convert: (ByteArray) -> ByteArray = EventMainPicture::banner
     }
 }
 
@@ -93,20 +101,20 @@ enum class BossInsaneArt(
     /** The SHA-256 of the file: the upload and the fill refuse any other bytes. */
     val sha256: String,
 ) {
-    BINAH("binah", "671ec39210d2d1a67896f9edc3eb08e43de047958dc848bb0b83dc518c0d0ed7"),
-    CHESED("chesed", "384d88826ae4bfeffba14cc112c125d80365dedd157f0ab1e9cc2ba328cedce6"),
-    SHIROKURO("shirokuro", "6ffc9961b37e88e23870a062d1762adfabcb287aba8c000d5000dcca086e8449"),
-    HIERONYMUS("hieronymus", "51f0102517eb31a5d993b626f0d5b823ccd8d273c54cc310f715be5124e7630f"),
-    KAITEN("kaiten", "170687ccf40431940172ef9670762be70f2604a39402ed3a89dbd0cb9adc8766"),
-    PERORODZILLA("perorodzilla", "2428404769deb8dd43af598548ac97a6ead4bdc551d112c336fddd1060bdba73"),
-    HOD("hod", "374b8b86d12cd9b480ce8f40d877f7de501457e215c21e9586976cc65e9a7c25"),
-    GOZ("goz", "4e4a4721dab1208395ff47ab50cac421509774f84adf7313279010aa5902ba85"),
-    GREGORIUS("gregorius", "6e7ba35e0305006f45fca91f1bd9e4562b37691ec7c92a0a510ddf43c0e9e9c6"),
-    HOVERCRAFT("hovercraft", "16cfc788269299287a45c2a661f74369ec15b62d3f579acac23e6f36931717a1"),
-    KUROKAGE("kurokage", "997994a9f494caf372eef47ed0bbc3e0943fec03c03f8fd3fabd6cd2e5c82051"),
-    GEBURAH("geburah", "c0ad82e466d0ef67019ec309c2c6c13a3d1421f14797c491f7127887d8581926"),
-    YESOD("yesod", "45fc2e698a8ab9b6c28289b986c56839ba33c7bd2414b6137c3c6c94c4a87b82"),
-    DRUMBARKA("drumbarka", "c1cf065e86b4d6034070ccbc1a067ad63f61d435157c4f7ba9b5bd0b6ef506fc"),
+    BINAH("binah", "05888b0f2fa414a3e180adaae01d0b981dc3e762f1d115a87ec6ce104d089573"),
+    CHESED("chesed", "6ee9e3f0a1329dd7c33bdfdd11e30859c7ce6867c735db21c459ebc521db154b"),
+    SHIROKURO("shirokuro", "9d634c05e8931c8a53ad9ba45c0d24d5228c3ec6056a2f625f713f46febe3685"),
+    HIERONYMUS("hieronymus", "7a1026bb73ed0ad3e89ae9466d62b04ba565f12f67df9bda0785eb9f27513325"),
+    KAITEN("kaiten", "6de3ed54d1a2039c56acf6a69c585f67c4470255626bb57906fd3ad2bea34090"),
+    PERORODZILLA("perorodzilla", "ee5bd6f0693b12956849cd752af2d42ea213ebd4913771f4ca3495e0c17546bd"),
+    HOD("hod", "51ad9066b7dda6a365c0e96ab004ba19a748236987e9964b1de3e5e1cdd303df"),
+    GOZ("goz", "8ef2901bc9718210b60df5d0dca607b6731cff6ecd87b8a84764708fec9d298a"),
+    GREGORIUS("gregorius", "b74d8a2ab6af527a611d4d868ab92900c20627b740bc47f6bfd7aefb35c11113"),
+    HOVERCRAFT("hovercraft", "ac04e54ff08b0cf08ae86cf1f14d989f83fdb207ac03557d8e1ecea388db8fdf"),
+    KUROKAGE("kurokage", "44d0b2cfdd1593a3bd54a0cadbde4ff82aa5f0d4b40bf87452d7dbc982404d7f"),
+    GEBURAH("geburah", "89e7196bb0655eca0b8690d3ffd03249ba920f626e0d487d594d06006e35edfc"),
+    YESOD("yesod", "68f9f3090f82b0f1d90d69f24adf76f844c037eae2448e43ae2b073c23f06a07"),
+    DRUMBARKA("drumbarka", "6cff2d52e834afae2ecde4dabba5ab346f480be7479bfd0e957bac9359f3472d"),
 }
 
 /**
@@ -122,29 +130,29 @@ enum class BossLobbyBackground(
     /** The SHA-256 of the file: the upload and the fill refuse any other bytes. */
     val sha256: String,
 ) {
-    BINAH_OUTDOOR("binah", "outdoor", "22751749c3f7f44e3efe4e217e47da37030c5ad3e0def45bc545338c605a6cf3"),
-    BINAH_STREET("binah", "street", "be2e52e5e113c410dab4c701017b6d74e4a19ee497257af7ed1644d070e3c002"),
-    CHESED_INDOOR("chesed", "indoor", "b1b866ac109ca7bab262d09e2d8dc6848cdef1cfd21b6cd09d9a0db245b625d5"),
-    CHESED_OUTDOOR("chesed", "outdoor", "2cb4536bef25c2f51632d11095d7815131e2f614a748cf0263ad6485c12c95e4"),
-    SHIROKURO_STREET("shirokuro", "street", "7252ee854c6774a332e3d5d64b91c1526c44660827c0b3f5229748fdd4086a0c"),
-    SHIROKURO_INDOOR("shirokuro", "indoor", "bf0e9fc6fde3add9c2ca6aba598fbd6446104ff6f5b3810ebf9cf7b05ce202b2"),
-    HIERONYMUS_INDOOR("hieronymus", "indoor", "20ceadb3cd9e8a456b2889195d32263ff021f41c7b42b237fd298a3505d8f426"),
-    HIERONYMUS_STREET("hieronymus", "street", "1f86fe41d4cd024f8b84dd33b80a26536e47bf7aafd80f6937f3436fca775484"),
-    KAITEN_OUTDOOR("kaiten", "outdoor", "7b01feebdc10e2ab734c4808638eadfab8cf861ac6d7aecad006ddec0b97e644"),
-    KAITEN_STREET("kaiten", "street", "2d3311871ed2168380f4d85a1029cc5cb0576f4de2418f76091b1750e516fdca"),
-    PERORODZILLA_INDOOR("perorodzilla", "indoor", "9e98ee594a2a68dff97a8460bbfb82f6ef30df47285c6824981bd8ad698e6b65"),
-    PERORODZILLA_OUTDOOR("perorodzilla", "outdoor", "9d637db7fe34246683421f764c9c57e93a37ea201146c51b31c1e8743dbdd4da"),
-    HOD_STREET("hod", "street", "a21043287d8363b3baed4f8e87fda48e270f6f0fa62d437d42a8efefb61e845c"),
-    HOD_INDOOR("hod", "indoor", "e8b2aa32771cc6e87054ccf1979e8d8c77bcd211d8f3c34c6b5507e5b645ca9a"),
-    GOZ_INDOOR("goz", "indoor", "ceaf2c95a53451f8988252ef4a214f57f1cb5356453c2839c78ca45c8c56d5a5"),
-    GOZ_OUTDOOR("goz", "outdoor", "9f6c4f7125ca977ae36dc599e686c8546320a20712568d63db819254bc56b96d"),
-    GREGORIUS_INDOOR("gregorius", "indoor", "d0635fc6ef750012bd89a37a0eb4a8e3349140f22938928e231ea1233b7f7eff"),
-    HOVERCRAFT_OUTDOOR("hovercraft", "outdoor", "45e9b350781d8b06d45da77fdcc3b49e8f3562dbf1b74c9fc9663a7f190b8917"),
-    KUROKAGE_STREET("kurokage", "street", "8238484bf6a50c8a9ab26f7d977e1de1aee3720a3c56c15e46416d9077fa7347"),
-    GEBURAH_OUTDOOR("geburah", "outdoor", "98112e4fff73e66fb9d20827e55605ea08a2903e4e935678b2adbdea00fd2ef3"),
-    YESOD_STREET("yesod", "street", "a50378844ed0398424ead7c1988d15af6aec8c5e6174226eaa8c87ebc2a861bd"),
-    DRUMBARKA_STREET("drumbarka", "street", "7d17db9890d57527ed6a013ed4c7a3007b1150023453b9fd89193fc211a8adf6"),
-    NIGHTMARE_INDOOR("nightmare", "indoor", "52056934fce16d3cd45534bdade26817919c6cebf3fed4423540be3cb3a8ce8d"),
+    BINAH_OUTDOOR("binah", "outdoor", "c1adaa5d26bf6b11fd26d026236f26f0df15e709aa4e3e4633342df82879e4b0"),
+    BINAH_STREET("binah", "street", "50f2ba6188b763cfe0f684d41b3048ccb481cf5cdaab19931de2a9234d2f3050"),
+    CHESED_INDOOR("chesed", "indoor", "ef10eeae5279d78cf5a5819140460f9a3ff2a9245c2c0583b1881e224421c866"),
+    CHESED_OUTDOOR("chesed", "outdoor", "6ae06550374aa693afe30d5cde062c6d8a60dfcbca608cf99388c13f6b6f1dfc"),
+    SHIROKURO_STREET("shirokuro", "street", "d7f37395be54da0b13a2b2800891d2cfd402721242c4bb0b94212e6cb64bc5d2"),
+    SHIROKURO_INDOOR("shirokuro", "indoor", "1134ce8b8df49f505f89bf0a79d004b2d45bedb48018d4cff2225e295e89dbb5"),
+    HIERONYMUS_INDOOR("hieronymus", "indoor", "a10426cbc0f6838e7881a745aaba5b2a06d7fb11b8e304a2d35e6ece1933bd9c"),
+    HIERONYMUS_STREET("hieronymus", "street", "7a7dff9b68c87e8d5be45bcbc2033203909f1d6db04975629dd6b7ae80b35600"),
+    KAITEN_OUTDOOR("kaiten", "outdoor", "bd825b349177d6d98c4a6deff26d57fb3f171856a28e9b608e2d59ddccd3b266"),
+    KAITEN_STREET("kaiten", "street", "539a5b0d346a06ddeeb8e543a78be05e62921f9ba2f5ab9485c6bb835a6b93ad"),
+    PERORODZILLA_INDOOR("perorodzilla", "indoor", "547233c44716c8cea22d0e453ec91bf87115d968b6ad7b62232a0fb088ebc8aa"),
+    PERORODZILLA_OUTDOOR("perorodzilla", "outdoor", "44a3683e99e61924454f995916b5c5656598b20331677c7927e8824916905975"),
+    HOD_STREET("hod", "street", "5936ac994a2e8db1fba4841b9ff18bc807285ecd998d9451d62bf2c5f4363c01"),
+    HOD_INDOOR("hod", "indoor", "f3b10d4d092e923a08ce536fc03afbf6b700086a57415ffbb02afc75e522a9e6"),
+    GOZ_INDOOR("goz", "indoor", "67f97dd1eee1d848a4e2081e53b0e65c405256c0eb26648270e2a4e1362a6b44"),
+    GOZ_OUTDOOR("goz", "outdoor", "7338d74a480094ff50dd692b53d77b825045e01525aff8fe5413c1c48a1a601f"),
+    GREGORIUS_INDOOR("gregorius", "indoor", "389d0aea7e9c6692e42965dfa1a815b6fcb08984f74b8a95fb143fc12a4a3282"),
+    HOVERCRAFT_OUTDOOR("hovercraft", "outdoor", "2e614fe06706b1f2f76baf543cfd23158174171a501b1c005cfd66014f4c68ac"),
+    KUROKAGE_STREET("kurokage", "street", "393183ba4943939d920f16bc6f4db6bd3477423f782d900ff9aca1065dbd90ca"),
+    GEBURAH_OUTDOOR("geburah", "outdoor", "1672197c32ff1d5d30f9aa879f166b9ab9c5ecc8d5d4840710c9c51e6fc29158"),
+    YESOD_STREET("yesod", "street", "e58587da2290ae9ca44e14121b44d324207b095a8f4f52a633aa7d32d481d030"),
+    DRUMBARKA_STREET("drumbarka", "street", "1ac060d6c37e1d220119749cb6b188d457b0db6a75daaefa97f084830220d634"),
+    NIGHTMARE_INDOOR("nightmare", "indoor", "806f2e92d1e9c881beed6b4d488d9c2cee68eae71330d4c2132e0c5b927eb7a2"),
 }
 
 /**
@@ -154,9 +162,10 @@ enum class BossLobbyBackground(
  * `fill-boss-lobby-bg`) then records the keys. No Spring context and no database.
  *
  * As [BossBannerUpload]: each picture is [BossArtPicture.fileName] at the top of the folder, must
- * have the SHA-256 in the code, be a PNG of at most 1 MB and hold no chunk but the picture and its
- * color information ([PngChunks]). A bad or missing file stops before anything is written. Its key
- * carries its content hash, so uploading again writes nothing new. Nothing is ever removed here.
+ * be a PNG of at most 1 MB and hold no chunk but the picture and its color information ([PngChunks]),
+ * and the WebP made of it must have the SHA-256 in the code. A bad or missing file stops before
+ * anything is written. Its key carries its content hash, so uploading again writes nothing new.
+ * Nothing is ever removed here.
  */
 object BossArtUpload {
     /**
@@ -174,7 +183,17 @@ object BossArtUpload {
             "${kind.label} upload",
             kind.prefix,
             BossArtKind.MAX_BYTES,
-            pictures.map { UploadPicture(it.toString(), it.fileName, it.sha256, it::key, it::isFile) },
+            pictures.map {
+                UploadPicture(
+                    it.toString(),
+                    it.fileName,
+                    it.sha256,
+                    it::key,
+                    it::isFile,
+                    convert = BossArtPicture.convert,
+                    stored = ImageFormat.WEBP,
+                )
+            },
             folder,
             store,
             out,

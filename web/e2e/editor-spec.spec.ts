@@ -94,7 +94,9 @@ test('퍼펙트 적용 fills and shuts a row, is saved, and is shown in the prev
   if (process.env.MOLLU_SCREENSHOTS) {
     // The shut row and the 시작 체력 fields, for the review by eye.
     const growth = page.locator('.party-panel:not([hidden]) .growth');
-    const hpField = page.locator('.party-panel:not([hidden]) .fixed-divider');
+    const hpField = page.locator(
+      '.party-panel:not([hidden]) .fixed-divider:not(.clear-time-divider)',
+    );
     await page.getByLabel('줄', { exact: true }).fill('111');
     await page.getByLabel('만', { exact: true }).fill('1000');
     await shutStar.focus();
@@ -595,10 +597,10 @@ for (const theme of ['light', 'dark'] as const) {
       const box = cover.getByRole('combobox', { name: '시즌' });
       await box.scrollIntoViewIfNeeded();
       if (width === 1280) {
-        // The box fills its cell, as wide as its row neighbour 클리어 타임 (direction.md 29.2): its
+        // The box fills its cell, as wide as its row neighbour 점수 (direction.md 29.2): its
         // plate, as the input sits inside the plate's slant.
         const neighbour = cover
-          .locator('.field', { has: page.getByLabel('클리어 타임', { exact: true }) })
+          .locator('.field', { has: page.getByLabel('점수', { exact: true }) })
           .locator('.ig-field');
         expect((await box.boundingBox())?.width).toBeCloseTo(
           (await neighbour.boundingBox())?.width ?? 0,

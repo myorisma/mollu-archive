@@ -8,8 +8,10 @@ import mollu.archive.assets.BossArtUpload
 import mollu.archive.assets.BossInsaneArt
 import mollu.archive.assets.BossLobbyBackground
 import mollu.archive.assets.ClassImageUpload
+import mollu.archive.assets.EventMainPicture
 import mollu.archive.assets.LocalFolderAssetStore
 import mollu.archive.assets.TestPng
+import mollu.archive.assets.TestWebp
 import mollu.archive.basedata.BaseDataCli
 import mollu.archive.basedata.BaseDataCommand
 import mollu.archive.basedata.BaseDataDbTest
@@ -57,7 +59,10 @@ class BossArtFillTest : BaseDataDbTest() {
         runImport()
     }
 
-    /** The made-up folder: each picture as its file name (with one unrelated file), and the pictures. */
+    /**
+     * The made-up folder: each picture as its file name (with one unrelated file), and the pictures,
+     * pinned by the WebP the upload stores.
+     */
     private fun folder(
         kind: BossArtKind,
         vararg places: Pair<String, String?>,
@@ -65,7 +70,7 @@ class BossArtFillTest : BaseDataDbTest() {
         folder.resolve("other.png").writeBytes(TestPng.bytes(9))
         return places.mapIndexed { index, (bossKey, terrain) ->
             val bytes = TestPng.bytes(index + 20)
-            val picture = BossArtPicture(kind, bossKey, terrain, sha256(bytes))
+            val picture = BossArtPicture(kind, bossKey, terrain, sha256(EventMainPicture.banner(bytes)))
             folder.resolve(picture.fileName).writeBytes(bytes)
             picture
         }
@@ -111,6 +116,23 @@ class BossArtFillTest : BaseDataDbTest() {
         lines.clear()
         assertEquals(0, upload(BossArtKind.INSANE, pictures))
         assertEquals(2, lines.count { "already in" in it }, lines.toString())
+    }
+
+    @Test
+    fun `the old png beside the webp does not stop the fill, which moves the row to the webp`() {
+        val pictures = folder(BossArtKind.INSANE, "alpha" to null)
+        val old = AssetKeys.uiIcon(AssetPrefixes.BOSS_INSANE, "alpha", TestPng.bytes(20))
+        store.put(old, TestPng.bytes(20), "image/png")
+        dsl.execute("update bosses set insane_key = '$old' where key = 'alpha'")
+        assertEquals(0, upload(BossArtKind.INSANE, pictures), lines.toString())
+        val webp = pictures.single().key(EventMainPicture.banner(TestPng.bytes(20)))
+        assertEquals(listOf(old, webp).sorted(), store.list(AssetPrefixes.BOSS_INSANE).sorted())
+
+        val result = filler.run(BossArtKind.INSANE, store, pictures)
+
+        assertEquals(listOf(0, 1), listOf(result.exitCode, result.filled), result.toString())
+        assertEquals(webp, row("alpha").insaneKey)
+        assertTrue(old.endsWith(".png") && webp.endsWith(".webp"))
     }
 
     @Test
@@ -162,13 +184,15 @@ class BossArtFillTest : BaseDataDbTest() {
     fun `a wrong object, two objects or a picture the code does not know are not recorded`() {
         val pictures = folder(BossArtKind.INSANE, "alpha" to null, "bravo" to null)
         upload(BossArtKind.INSANE, pictures.take(1))
-        store.put("bosses/banner-insane/bravo-000000000000.png", TestPng.bytes(3), "image/png")
+        // The pictures are stored as WebP, so the stray objects are WebP too.
+        store.put("bosses/banner-insane/bravo-000000000000.webp", TestWebp.bytes(3), "image/webp")
         store.put(
-            AssetKeys.uiIcon(AssetPrefixes.BOSS_INSANE, "charlie", TestPng.bytes(4)),
-            TestPng.bytes(4),
-            "image/png",
+            AssetKeys.uiIcon(AssetPrefixes.BOSS_INSANE, "charlie", TestWebp.bytes(4), "webp"),
+            TestWebp.bytes(4),
+            "image/webp",
         )
-        store.put(AssetKeys.uiIcon(AssetPrefixes.BOSS_INSANE, "alpha", TestPng.bytes(5)), TestPng.bytes(5), "image/png")
+        val alpha = AssetKeys.uiIcon(AssetPrefixes.BOSS_INSANE, "alpha", TestWebp.bytes(5), "webp")
+        store.put(alpha, TestWebp.bytes(5), "image/webp")
 
         val result = filler.run(BossArtKind.INSANE, store, pictures)
 
@@ -224,15 +248,15 @@ class BossArtFillTest : BaseDataDbTest() {
     fun `the two fills are commands, and the keys keep the kinds and bosses apart`() {
         assertEquals(BaseDataCommand.FILL_BOSS_INSANE, BaseDataCli.parse(arrayOf("fill-boss-insane")))
         assertEquals(BaseDataCommand.FILL_BOSS_LOBBY_BG, BaseDataCli.parse(arrayOf("fill-boss-lobby-bg")))
-        assertEquals(setOf("image/png"), AssetPrefixes.contentTypes[AssetPrefixes.BOSS_INSANE])
-        assertEquals(setOf("image/png"), AssetPrefixes.contentTypes[AssetPrefixes.BOSS_LOBBY_BG])
+        assertEquals(setOf("image/png", "image/webp"), AssetPrefixes.contentTypes[AssetPrefixes.BOSS_INSANE])
+        assertEquals(setOf("image/png", "image/webp"), AssetPrefixes.contentTypes[AssetPrefixes.BOSS_LOBBY_BG])
         // The banners' prefix is not a prefix of the Insane art's, so their takedowns stay apart.
         assertFalse(AssetPrefixes.BOSS_INSANE.startsWith(AssetPrefixes.BOSS_BANNER))
         assertEquals(AssetPrefixes.BOSS_INSANE, AssetPrefixes.prefixOf("bosses/banner-insane/goz-0123456789ab.png"))
 
         val street = BossArtPicture(BossArtKind.LOBBY_BG, "goz", "street", "0".repeat(64))
         val key = street.key(TestPng.bytes(1))
-        assertTrue(Regex("^bosses/lobby-bg/goz/street-[0-9a-f]{12}\\.png$").matches(key), key)
+        assertTrue(Regex("^bosses/lobby-bg/goz/street-[0-9a-f]{12}\\.webp$").matches(key), key)
         assertTrue(street.isFile(key))
         assertFalse(street.isFile(key.replace("/goz/", "/gozz/")))
         assertFalse(street.isFile(key.replace("/street-", "/outdoor-")))

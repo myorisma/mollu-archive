@@ -122,7 +122,6 @@ export function editResponse(
       seasonId: null,
       videoUrl: null,
       score: null,
-      clearTime: null,
       document,
     },
     ...changes,

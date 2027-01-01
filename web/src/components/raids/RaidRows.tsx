@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import { fetchRankingSeasons } from '../../api';
 import { ARMOR_TYPE_LABELS } from '../../labels';
 import { RaidCardView } from '../../pages/FuturePage';
 import {
@@ -12,6 +13,7 @@ import {
   rowArmors,
   seasonDates,
 } from '../../raids';
+import { numberText } from '../../rankingCurve';
 import { bossPictures } from '../../tactic/editor/preview';
 import { dateRangeText } from '../../tactic/format';
 import { useGameButton } from '../GameButton';
@@ -31,7 +33,13 @@ const GROUPS = [
  * a month-head style heading; a group with no row is not drawn; a lone 진행 중 row is the hero
  * card. 지난 시즌 shows 20 rows, then "더 보기" adds 20.
  */
-export function RaidGroups({ rows }: { rows: readonly RaidRow[] }) {
+export function RaidGroups({
+  rows,
+  cuts,
+}: {
+  rows: readonly RaidRow[];
+  cuts: ReadonlyMap<number, number>;
+}) {
   const [shown, setShown] = useState(PAGE_SIZE);
   const more = useGameButton('sub');
   const groups = groupRows(rows);
@@ -46,7 +54,7 @@ export function RaidGroups({ rows }: { rows: readonly RaidRow[] }) {
             <h2 className="future-month">{title}</h2>
             <ul className={`raid-list${state === 'now' && list.length === 1 ? ' is-single' : ''}`}>
               {list.map((row) => (
-                <RaidRowView key={row.season.id} row={row} />
+                <RaidRowView key={row.season.id} row={row} cut={cuts.get(row.season.id) ?? null} />
               ))}
             </ul>
             {list.length < all.length && (
@@ -71,7 +79,32 @@ export function RaidGroups({ rows }: { rows: readonly RaidRow[] }) {
   );
 }
 
-function RaidRowView({ row }: { row: RaidRow }) {
+/**
+ * Each season's Japanese platinum cut by season id (88.13 "The season card"), empty until the
+ * answer comes and when it fails: the line is extra on the card.
+ */
+export function useRankingCuts(): ReadonlyMap<number, number> {
+  const [cuts, setCuts] = useState<ReadonlyMap<number, number>>(new Map());
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchRankingSeasons(controller.signal)
+      .then((answer) => {
+        if (controller.signal.aborted) return;
+        setCuts(
+          new Map(
+            answer.seasons.flatMap((each) =>
+              each.cut != null ? [[each.seasonId, each.cut] as const] : [],
+            ),
+          ),
+        );
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+  return cuts;
+}
+
+function RaidRowView({ row, cut }: { row: RaidRow; cut: number | null }) {
   const { season, boss } = row;
   const grand = season.content === 'grand_assault';
   const pictures = bossPictures(boss, 'normal', season.terrain);
@@ -137,6 +170,13 @@ function RaidRowView({ row }: { row: RaidRow }) {
           이 보스 택틱 보기
         </Link>
       </p>
+      {/* The card's last row: its own Japanese run's cut (88.13); none without one. */}
+      {cut !== null && (
+        <p className="raid-jpcut">
+          <span className="raid-muted">일본 플래티넘 컷</span>
+          <b>{numberText(cut)}점</b>
+        </p>
+      )}
     </li>
   );
 }

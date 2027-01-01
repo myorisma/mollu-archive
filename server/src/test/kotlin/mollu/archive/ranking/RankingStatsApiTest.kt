@@ -5,6 +5,7 @@ import mollu.archive.security.problem
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.get
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
@@ -343,17 +344,21 @@ class RankingStatsApiTest : AccountDbTest() {
     fun `a wrong filter is 400 invalidFilter, and a season without data 404`() {
         for (path in listOf("compositions", "students")) {
             val base = "/api/v1/ranking-stats/seasons/$ta/$path"
-            for (query in listOf(
-                "difficulty=hell",
-                "armorType=paper",
-                "difficulty=insane&difficulty=extreme",
-                "include=abc",
-                "include=99999",
-                "include=301&exclude=301",
-                (1..11).joinToString("&") { "include=${300 + it}" },
-                (1..21).joinToString("&") { "exclude=${300 + it}" },
+            // The detail tells the checks apart, so the code alone would not pass a wrong check.
+            for ((query, detail) in listOf(
+                "difficulty=hell" to "difficulty is not valid.",
+                "armorType=paper" to "armorType is not valid.",
+                "difficulty=insane&difficulty=extreme" to "difficulty is given more than once.",
+                "include=abc" to "include is not valid.",
+                "include=99999" to "A student does not exist.",
+                "include=301&exclude=301" to "A student is in include and exclude.",
+                (1..11).joinToString("&") { "include=${300 + it}" } to "include is not valid.",
+                (1..21).joinToString("&") { "exclude=${300 + it}" } to "exclude is not valid.",
             )) {
-                mockMvc.get("$base?$query").andExpect { problem(400, "invalidFilter") }
+                mockMvc.get("$base?$query").andExpect {
+                    problem(400, "invalidFilter")
+                    jsonPath("$.detail") { value(detail) }
+                }
             }
             // As in the tactic list: 10 to include, 20 to exclude.
             mockMvc.get("$base?" + (2..21).joinToString("&") { "exclude=${300 + it}" }).andExpect {
@@ -365,6 +370,17 @@ class RankingStatsApiTest : AccountDbTest() {
                 ).andExpect { problem(404, "rankingSeasonNotFound") }
         }
         mockMvc.get("/api/v1/ranking-stats/seasons/$ta/compositions?page=0").andExpect { problem(400, "invalidFilter") }
+    }
+
+    @Test
+    fun `an id that is not a number is Spring's 400 problem without a code`() {
+        for (path in listOf("seasons/abc", "seasons/abc/compositions", "seasons/abc/students", "students/abc")) {
+            mockMvc.get("/api/v1/ranking-stats/$path").andExpect {
+                status { isBadRequest() }
+                content { contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON) }
+                jsonPath("$.code") { doesNotExist() }
+            }
+        }
     }
 
     @Test

@@ -78,7 +78,7 @@ test.describe('통계 검색', () => {
     await expect(first).toContainText('클리어 4,385개');
     await expect(first).toContainText('21.7%');
     await expect(first).toContainText('4파티');
-    await expect(page.locator('.rank-base')).toHaveText(
+    await expect(page.locator('.rank-search-base')).toHaveText(
       /일본 서버, TORMENT\s*토먼트\s*823~21,069위 클리어 기준/,
     );
     // The folded head is one text line.
@@ -120,7 +120,7 @@ test.describe('통계 검색', () => {
     await page.goto('/stats?boss=kaiten');
     const types = page.getByRole('radiogroup', { name: '방어 타입' });
     await expect(types.getByRole('radio', { name: '경장' })).toBeChecked();
-    await expect(page.locator('.rank-base')).toHaveText(
+    await expect(page.locator('.rank-search-base')).toHaveText(
       /일본 서버, 경장 TORMENT\s*토먼트\s*클리어 기준 \(편성 자료 226,636위까지\)/,
     );
     // The plate's label takes the press, as a pointer would.
@@ -208,7 +208,7 @@ test.describe('통계 검색', () => {
     await expect(page.locator('.rank-results')).toHaveAttribute('aria-busy', 'true');
     await expect(page.locator('.list-count')).toHaveText('클리어 20,247개');
     await expect(first).toContainText('21.7%');
-    await expect(page.locator('.rank-base')).toContainText('823~21,069위');
+    await expect(page.locator('.rank-search-base')).toContainText('823~21,069위');
     release();
     await expect(page.locator('.list-count')).toHaveText('클리어 822개');
     await expect(page.locator('.rank-results')).not.toHaveAttribute('aria-busy', 'true');
