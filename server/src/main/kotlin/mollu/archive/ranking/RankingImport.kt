@@ -53,6 +53,7 @@ class RaidData(
     val platinumRank: Int,
     val cut: Int?,
     val curve: List<IntArray>,
+    val scoreBars: RankingScoreBars,
     val difficulties: List<DifficultyRow>,
     val buckets: Map<Bucket, BucketTally>,
 )
@@ -385,6 +386,7 @@ class RankingImport(
             platinumRank = platinum,
             cut = RankingCurve.cut(scores, platinum),
             curve = RankingCurve.points(scores, borders, platinum),
+            scoreBars = RankingScoreBars.of(scores),
             difficulties = difficulties,
             buckets = kept,
         )
@@ -500,6 +502,7 @@ class RankingImport(
                 .set(RANKING_RAIDS.PLATINUM_RANK, data.platinumRank)
                 .set(RANKING_RAIDS.CUT, data.cut)
                 .set(RANKING_RAIDS.CURVE, JSON.valueOf(json.writeValueAsString(data.curve)))
+                .set(RANKING_RAIDS.SCORE_BARS, JSON.valueOf(json.writeValueAsString(data.scoreBars)))
                 .set(RANKING_RAIDS.FIRST_IMPORTED_AT, first)
                 .set(RANKING_RAIDS.IMPORTED_AT, at)
                 .execute()
