@@ -20,6 +20,7 @@ import {
 import { CopyButton, useCopyText } from '../components/CopyButton';
 import { LoginButton } from '../components/Guards';
 import { ExternalIcon } from '../components/icons';
+import { RewardParts } from '../components/RewardParts';
 import { useFace } from '../components/StudentFace';
 import { Tag } from '../components/Tag';
 import { useToast } from '../components/Toast';
@@ -294,7 +295,7 @@ function Rewards({ rewards }: { rewards: CouponReward[] }) {
         // A notice may list the same item twice; the list never changes order.
         // biome-ignore lint/suspicious/noArrayIndexKey: see above
         <li key={at} title={rewardLabel(reward)}>
-          {rewardLabel(reward)}
+          <RewardParts reward={reward} />
         </li>
       ))}
     </ul>

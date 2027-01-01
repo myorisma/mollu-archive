@@ -499,5 +499,8 @@ describe('a long reward', () => {
     const reward = within(cards()[0] as HTMLElement).getByRole('listitem');
     expect(label).toHaveLength(20);
     expect(reward.getAttribute('title')).toBe(`${label} ×20`);
+    // Only the words shorten: the amount is its own part.
+    expect(reward.querySelector('.reward-word')?.textContent).toBe(label);
+    expect(reward.querySelector('.reward-amount')?.textContent).toBe('×20');
   });
 });

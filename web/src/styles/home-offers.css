@@ -90,11 +90,12 @@
   white-space: nowrap;
 }
 
-/* One reward longer than the line (a 20-character label) ends in "…", the whole in its title. */
+/* One reward longer than the line (a 20-character label) shortens its words with "…", the whole
+   in its title (the parts' rule is in coupons.css). */
 .home-offer-reward {
+  display: inline-flex;
+  gap: 0.25em;
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* Narrow: the code or title, the rewards and the end each on a line of their own. */

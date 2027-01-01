@@ -1339,6 +1339,34 @@ describe('AdminSchedulePage 쿠폰', () => {
     ).toBeTruthy();
   });
 
+  it('names only the saved parts: a notice with a gift and no coupon reads 「접속 선물이」', async () => {
+    const gift = {
+      title: '시험 선물',
+      startsAt: '2026-01-01T10:00+09:00',
+      endsAt: '2026-01-08T23:59+09:00',
+      rewards: [{ item: 'pyroxene' as const, amount: 100 }],
+      pictureKey: null,
+      pictureSourceUrl: null,
+      pictureUrl: null,
+    };
+    serve({
+      'GET /api/v1/admin/coupons': () =>
+        Response.json({
+          notices: [{ ...COUPON_NOTICE, coupons: [], gift, savedAt: '2026-01-01T00:00:00Z' }],
+        }),
+      'POST /api/v1/admin/coupons/preview': () => Response.json(COUPON_NOTICE),
+    });
+    render(<App />);
+    await screen.findByRole('table', { name: '접속 선물' });
+    fireEvent.change(couponField(), { target: { value: COUPON_DRAFT } });
+    fireEvent.click(button('쿠폰 미리보기'));
+    expect(
+      await screen.findByText(
+        '이 공지 주소로 저장한 접속 선물이 있습니다. 저장하면 모두 이 초안으로 바뀝니다. 이 초안에는 접속 선물이 없어 저장한 접속 선물은 지워집니다.',
+      ),
+    ).toBeTruthy();
+  });
+
   it('lists a saved gift, and says before a save that a draft without one removes it', async () => {
     const gift = {
       title: '시험 선물',

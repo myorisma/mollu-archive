@@ -104,6 +104,21 @@ describe('the home 쿠폰 · 접속 선물 box (105)', () => {
     ]);
   });
 
+  it('puts the 「·」 inside the reward before it, with each amount apart from its words', async () => {
+    stubFetch([coupon('GOOD1', '2027-01-08T14:59:00Z')]);
+    render(<App />);
+    const [row] = rows(await box()) as [HTMLElement];
+    const items = [...row.querySelectorAll('.home-offer-reward')];
+    expect(items.map((each) => each.textContent?.trim())).toEqual([
+      '청휘석 ×300 ·',
+      '크레딧 ×100,000',
+    ]);
+    expect(items.map((each) => each.querySelector('.reward-amount')?.textContent)).toEqual([
+      '×300',
+      '×100,000',
+    ]);
+  });
+
   it('counts the ones past the three in its link', async () => {
     const end = '2027-01-08T14:59:00Z';
     stubFetch([coupon('GOOD1', end), coupon('GOOD2', end), gift('새해 선물', end)], 5);

@@ -252,12 +252,26 @@
   font-weight: 700;
 }
 
-/* One reward never breaks; one longer than the card (a 20-character label) ends in "…", the
-   whole in its title. */
+/* One reward never breaks; one longer than the card (a 20-character label) shortens its words
+   with "…", the whole in its title. */
 .cp-rewards > li {
+  display: inline-flex;
+  gap: 0.25em;
   max-width: 100%;
+}
+
+/* A reward's parts (RewardParts), here and in the home box (105): only the words shorten, the
+   amount and the 「·」 never. */
+.reward-word {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reward-amount,
+.reward-sep {
+  flex: none;
   white-space: nowrap;
 }
 
