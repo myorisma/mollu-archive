@@ -38,6 +38,8 @@ type Form = {
   off: Map<number, number>;
   touched: Set<number>;
   moved: boolean;
+  /** Each student's New pressed, as "{period}:{student}": the only exchange edit a change of period keeps. */
+  pressed: Set<string>;
 };
 
 const STORED: [string, World][] = [
@@ -80,6 +82,7 @@ function open(stored: World): Form {
     off: new Map(),
     touched: new Set(),
     moved: false,
+    pressed: new Set(),
   };
 }
 
@@ -230,7 +233,11 @@ const STEPS: Step[] = [
           act(
             form,
             id,
-            { edited, off: offFor(form, id, isNew ? null : period) },
+            {
+              edited,
+              off: offFor(form, id, isNew ? null : period),
+              pressed: new Set(form.pressed).add(`${period}:${id}`),
+            },
             { kind: 'toggle', studentId: id, isNew },
           ),
           stored,
@@ -304,13 +311,18 @@ function check(form: Form, stored: World, initial: World, path: string[]) {
     }
   }
   // Just in from another period: the edits there were dropped, so a student not pulled has the
-  // stored New, and with no pulled student among them the exchanges are not sent.
+  // stored New, a pulled one its pulled copy's or the stored exchange's (unless its New was
+  // pressed there), and with no pulled student among them the exchanges are not sent.
   if (form.entered) {
     const saved = tiles(stored.exchanges.get(period) ?? []);
-    for (const id of STUDENTS.filter((each) => !form.held.includes(each))) {
-      expect(newOf(form.marks, view, id), `${where}: ${id} not as stored`).toBe(
-        saved.some((row) => row.id === id && row.isNew),
-      );
+    for (const id of STUDENTS) {
+      const savedNew = saved.some((row) => row.id === id && row.isNew);
+      if (!form.held.includes(id))
+        expect(newOf(form.marks, view, id), `${where}: ${id} not as stored`).toBe(savedNew);
+      else if (!form.pressed.has(`${period}:${id}`))
+        expect(newOf(form.marks, view, id), `${where}: pulled ${id} not as stored`).toBe(
+          (form.marks.pulled.get(id) ?? false) || savedNew,
+        );
     }
     if (!form.copies.some((id) => form.held.includes(id)))
       expect(sent.send, `${where}: emptied edits sent`).toBe(false);
@@ -395,5 +407,18 @@ describe('New in the record form, one per student and period (94.1)', () => {
       'banner of the other period',
     ]);
     expect(newOf(form.marks, viewOf(form), B)).toBe(false);
+  });
+
+  it('gives a stored exchange its New back after an exchange edit of a pulled student (r7 minor)', () => {
+    const stored = world([], [{ id: A, isNew: true }]);
+    const form = run(stored, [
+      `remove exchange ${A}`,
+      `add pulled ${A}`,
+      `add exchange ${A}`,
+      'banner of the other period',
+      'banner of the other period',
+    ]);
+    expect(newOf(form.marks, viewOf(form), A)).toBe(true);
+    expect(request(form, stored).send).toBe(false);
   });
 });

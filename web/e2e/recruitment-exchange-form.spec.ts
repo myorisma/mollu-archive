@@ -222,3 +222,30 @@ test('the list row shows the exchanges only, and 천장 교환 lands on the form
   await expect(page).toHaveURL(/\/me\/recruitment\/1#exchange$/);
   await expect(page.getByRole('heading', { name: '천장 교환' })).toBeFocused();
 });
+
+test('the old-rule pull fields hold five digits and 회 at 320 and 390 (72.1)', async ({ page }) => {
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  await serve(page, 150, null);
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/me/recruitment/1');
+    for (const name of ['청휘석', '티켓', '무료']) {
+      const field = page.getByRole('textbox', { name, exact: true });
+      await field.fill('99999');
+      // The digits are not cut inside the input, and 회 stays inside the plate on the same line.
+      const fit = await field.evaluate((input) => {
+        const plate = input.parentElement as HTMLElement;
+        const unit = plate.querySelector('.rr-unit') as HTMLElement;
+        const box = plate.getBoundingClientRect();
+        const end = unit.getBoundingClientRect();
+        return {
+          cut: input.scrollWidth - input.clientWidth,
+          inside: end.right <= box.right + 0.5 && end.top >= box.top && end.bottom <= box.bottom,
+        };
+      });
+      expect(fit.cut, `${name} digits cut at ${width}`).toBeLessThanOrEqual(0);
+      expect(fit.inside, `${name} 회 outside its plate at ${width}`).toBe(true);
+    }
+    expect(await sideways(page), `no sideways scroll at ${width}`).toBe(0);
+  }
+});
