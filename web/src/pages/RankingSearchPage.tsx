@@ -598,7 +598,7 @@ function Results({
         />
       </div>
       {line && (
-        <p className="filter-note rank-base">
+        <p className="filter-note rank-search-base">
           일본 서버, {line.armor && `${line.armor} `}
           {line.difficulty && (
             <>

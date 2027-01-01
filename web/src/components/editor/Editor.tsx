@@ -43,6 +43,7 @@ import {
   type FieldError,
   fieldParty,
   fieldPlace,
+  problemsOf,
   ruleErrors,
   serverErrors,
   stillRefused,
@@ -90,7 +91,7 @@ import {
   type StatusTone,
   type StepsStatus,
 } from './EditorContext';
-import { startHpFocus } from './FixedDivider';
+import { clearTimeFocus, startHpFocus } from './FixedDivider';
 import { specFocus } from './GrowthTable';
 import { LeaveGuard } from './LeaveGuard';
 import { Palette } from './Palette';
@@ -525,6 +526,10 @@ export function Editor({
     if ([CONFLICT_RELOAD, REJECTED_PANEL, FAILED_PANEL].includes(focusKey)) {
       element?.scrollIntoView?.({ block: 'nearest' });
     }
+    // WebKit stops the focus scroll at the input's edge: its message below stays out of the window.
+    if (element?.classList.contains('clear-time-input')) {
+      element.closest('.steps-closing')?.scrollIntoView?.({ block: 'nearest' });
+    }
   }, [focusKey]);
 
   const dirty = !sameContent(saved, edited);
@@ -549,15 +554,7 @@ export function Editor({
         : live,
     [live, result, edited],
   );
-  // "고칠 곳": the live rules, and the spec values the server refused that no live rule says: their
-  // cells are in the growth table (direction.md 5.8 "성장 표").
-  const problems = useMemo(() => {
-    const value = ({ field }: FieldError) =>
-      field?.area === 'member' && field.spec ? `${field.party} ${field.slot} ${field.spec}` : null;
-    const said = new Set(live.map(value));
-    const refused = errors.slice(live.length);
-    return [...live, ...refused.filter((each) => value(each) !== null && !said.has(value(each)))];
-  }, [live, errors]);
+  const problems = useMemo(() => problemsOf(live, errors.slice(live.length)), [live, errors]);
 
   // The content as the last edit left it, ahead of the render: each edit applies to it, so edits in
   // one event follow each other and the history sees what each one changed.
@@ -1255,6 +1252,8 @@ export function Editor({
       // The first empty 시작 체력 input, as a spec value goes to its cell.
       const hp = edited.document.parties[field.party]?.startHp;
       focusLater(startHpFocus(field.party, hp?.bars != null && hp?.man == null ? 'man' : 'bars'));
+    } else if (field?.area === 'party' && field.field === 'clearTime') {
+      focusLater(clearTimeFocus(field.party));
     } else if (field?.area === 'step' && field.field === 'timing') {
       // The open card says it at the timing field, not in a .field-error: open it and go there.
       choose(field.party, field.stepId);
@@ -1663,6 +1662,9 @@ function SaveResultView({
           </p>
           {result.reloadError && <p className="field-error">{result.reloadError}</p>}
           <p className="panel-actions">
+            <button type="button" className={no.className} style={no.style} onClick={onKeep}>
+              내 편집 내용 남기기
+            </button>
             <button
               type="button"
               className={yes.className}
@@ -1671,9 +1673,6 @@ function SaveResultView({
               onClick={onReload}
             >
               다시 불러오기
-            </button>
-            <button type="button" className={no.className} style={no.style} onClick={onKeep}>
-              내 편집 내용 남기기
             </button>
           </p>
         </div>
@@ -1806,6 +1805,7 @@ function DraftNoticePanel({
           </button>
         ) : notice.kind === 'offer' ? (
           <>
+            {discard}
             <button
               type="button"
               {...continueLook}
@@ -1815,7 +1815,6 @@ function DraftNoticePanel({
             >
               이어서 편집
             </button>
-            {discard}
           </>
         ) : notice.kind === 'unreadable' ? (
           discard

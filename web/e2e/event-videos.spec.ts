@@ -43,6 +43,7 @@ async function serve(page: Page, eventId: number, youTube: string[], more: objec
         runs: [{ runType: 'first', global: { startsAt: '2024-03-05T02:00:00Z', endsAt: null } }],
         currencies: [],
         pickups: [],
+        olderRuns: [],
         // Enough rows to scroll the 영상 block out of view.
         stages: [...Array.from({ length: 30 }, (_, index) => stage(index + 1)), ...more],
         rerunDiffers: false,

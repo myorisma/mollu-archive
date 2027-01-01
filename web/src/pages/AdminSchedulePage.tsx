@@ -1337,6 +1337,14 @@ function DeleteDialog({
       <p className="dialog-actions">
         <button
           type="button"
+          className={`${no.className} dialog-cancel`}
+          style={no.style}
+          onClick={close}
+        >
+          취소
+        </button>
+        <button
+          type="button"
           className={yes.className}
           style={yes.style}
           aria-disabled={busy || undefined}
@@ -1345,14 +1353,6 @@ function DeleteDialog({
           }}
         >
           {busy ? '삭제하는 중' : '삭제'}
-        </button>
-        <button
-          type="button"
-          className={`${no.className} dialog-cancel`}
-          style={no.style}
-          onClick={close}
-        >
-          취소
         </button>
       </p>
     </Dialog>
@@ -1739,6 +1739,17 @@ function UpdateNoticesSection() {
           />
         </div>
         <p className="admin-actions">
+          {editing && (
+            <button
+              type="button"
+              className="text-action"
+              onClick={() => {
+                if (!busy) reset();
+              }}
+            >
+              수정 취소
+            </button>
+          )}
           <SubmitButton busy={busy} describedBy={ids.hint} kind="final">
             {/* Busy is written on the button; the locked 서버 row keeps its look (direction.md 51.4).
                 Both words share one cell, so the button keeps the longer width; only the shown one is
@@ -1752,17 +1763,6 @@ function UpdateNoticesSection() {
               </span>
             </span>
           </SubmitButton>
-          {editing && (
-            <button
-              type="button"
-              className="text-action"
-              onClick={() => {
-                if (!busy) reset();
-              }}
-            >
-              수정 취소
-            </button>
-          )}
         </p>
       </form>
       {problem && (
@@ -1919,6 +1919,14 @@ function NoticeDeleteDialog({
       <p className="dialog-actions">
         <button
           type="button"
+          className={`${no.className} dialog-cancel`}
+          style={no.style}
+          onClick={close}
+        >
+          취소
+        </button>
+        <button
+          type="button"
           className={yes.className}
           style={yes.style}
           aria-disabled={busy || undefined}
@@ -1927,14 +1935,6 @@ function NoticeDeleteDialog({
           }}
         >
           {busy ? '삭제하는 중' : '삭제'}
-        </button>
-        <button
-          type="button"
-          className={`${no.className} dialog-cancel`}
-          style={no.style}
-          onClick={close}
-        >
-          취소
         </button>
       </p>
     </Dialog>

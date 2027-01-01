@@ -15,7 +15,8 @@
   width: min(100%, 22rem);
 }
 
-.rank-base {
+/* The base line is a filter-note (88.14), not the boss card's xs `.rank-base` (88.13). */
+.rank-search-base {
   margin: var(--space-4) 0 0;
 }
 
@@ -499,6 +500,8 @@
   .rank-season-date {
     grid-area: date;
     font-size: var(--size-xs);
+    /* Wraps after its 「~」 rather than run under a wide share (320, 「탄력 TORMENT 100.0%」). */
+    white-space: normal;
   }
 
   .rank-season-shares {

@@ -231,7 +231,6 @@ async function saveExampleThroughApi(context: BrowserContext, page: Page): Promi
         seasonId: null,
         videoUrl: null,
         score: null,
-        clearTime: null,
         document: JSON.parse(EXAMPLE_DOCUMENT),
       },
     },

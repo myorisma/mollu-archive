@@ -61,6 +61,9 @@ export function DisplayNameResetNotice() {
           </button>
         ) : (
           <>
+            <button type="button" className={plain.className} style={plain.style} onClick={close}>
+              닫기
+            </button>
             <Link
               to="/me"
               state={EDIT_NAME_STATE}
@@ -70,9 +73,6 @@ export function DisplayNameResetNotice() {
             >
               닉네임 바꾸러 가기
             </Link>
-            <button type="button" className={plain.className} style={plain.style} onClick={close}>
-              닫기
-            </button>
           </>
         )}
       </p>

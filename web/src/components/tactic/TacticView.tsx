@@ -41,7 +41,6 @@ export function TacticView({
   pressed,
   onPress,
   score,
-  clearTime,
 }: {
   document: TacticDocument;
   names: TacticNames;
@@ -49,9 +48,8 @@ export function TacticView({
   onPartyChange: (party: number) => void;
   pressed: PressedCards;
   onPress: (party: number, stepId: string) => void;
-  /** The tactic's score and clear time, one each for the whole tactic: its closing line (38.5). */
+  /** The tactic's score, on the last party's closing line (38.5 "From 2026-12-28"). */
   score?: string | null;
-  clearTime?: string | null;
 }) {
   const { parties } = document;
 
@@ -63,7 +61,7 @@ export function TacticView({
       {parties.length === 0 ? (
         <>
           <p>파티가 없습니다.</p>
-          <ClosingLine score={score} clearTime={clearTime} />
+          <ClosingLine score={score} />
         </>
       ) : (
         <>
@@ -103,7 +101,10 @@ export function TacticView({
                       onPress={(stepId) => onPress(index, stepId)}
                     />
                   )}
-                  <ClosingLine score={score} clearTime={clearTime} />
+                  <ClosingLine
+                    score={index === parties.length - 1 ? score : null}
+                    clearTime={each.clearTime}
+                  />
                 </div>
               </div>
             );
@@ -116,9 +117,9 @@ export function TacticView({
 
 /**
  * "점수 39,528,000   클리어 타임 03:12.345" (direction.md 38.5; 5.10c "Clear time"): the closing line
- * under the cards, centred between two dotted rules as a divider. Both values are the whole
- * tactic's, so every panel draws the same line after its cards (37.1); the editor draws it under
- * its steps too. A missing value is left out; with neither there is no line.
+ * under the cards, centred between two dotted rules as a divider: each party's own clear time, and
+ * the tactic's score on the last party only (38.5 "From 2026-12-28"). A missing value is left out;
+ * with neither there is no line.
  */
 export function ClosingLine({
   score,

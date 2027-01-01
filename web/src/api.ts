@@ -355,6 +355,24 @@ export function fetchBossSkills(
   ).then((list) => list.skills ?? null);
 }
 
+export type RankingSeasonList = components['schemas']['RankingSeasonListResponse'];
+export type RankingSeason = components['schemas']['RankingSeason'];
+export type RankingDifficulty = components['schemas']['RankingDifficulty'];
+export type RankingSeasonDetail = components['schemas']['RankingSeasonDetailResponse'];
+
+/** `GET /ranking-stats/seasons`: every season with Japan ranking data, newest Japanese start first. */
+export function fetchRankingSeasons(signal?: AbortSignal): Promise<RankingSeasonList> {
+  return getJson<RankingSeasonList>('/api/v1/ranking-stats/seasons', signal);
+}
+
+/** One season with its whole curve (plan 8). @throws ApiError 404 `rankingSeasonNotFound`. */
+export function fetchRankingSeason(
+  seasonId: number,
+  signal?: AbortSignal,
+): Promise<RankingSeasonDetail> {
+  return getJson<RankingSeasonDetail>(`/api/v1/ranking-stats/seasons/${seasonId}`, signal);
+}
+
 export type BossRewards = components['schemas']['BossRewardsResponse'];
 export type RewardItem = components['schemas']['RewardItemResponse'];
 
@@ -1321,8 +1339,6 @@ export async function deleteRecruitmentRecord(bannerId: number): Promise<void> {
 
 // Japan ranking statistics (spec 8 "Statistics"; plan 2026-12-28-japan-ranking-stats 8).
 
-export type RankingSeason = components['schemas']['RankingSeason'];
-export type RankingSeasonList = components['schemas']['RankingSeasonListResponse'];
 export type RankingCompositions = components['schemas']['RankingCompositionsResponse'];
 export type RankingComposition = components['schemas']['RankingComposition'];
 export type RankingParty = components['schemas']['RankingParty'];
@@ -1333,11 +1349,6 @@ export type RankingMember = components['schemas']['RankingMember'];
 export type RankingStudentSeasons = components['schemas']['RankingStudentSeasonsResponse'];
 export type RankingStudentSeason = components['schemas']['RankingStudentSeason'];
 export type RankingQuery = NonNullable<operations['rankingCompositions']['parameters']['query']>;
-
-/** Every season with Japan ranking data, the newest Japanese start first. */
-export function fetchRankingSeasons(signal?: AbortSignal): Promise<RankingSeasonList> {
-  return getJson<RankingSeasonList>('/api/v1/ranking-stats/seasons', signal);
-}
 
 /** One stored group's filter as the address of `…/compositions` and `…/students` wants it. */
 function rankingSearch(query: RankingQuery): string {

@@ -3479,6 +3479,16 @@
             },
             "description" : "The season with its whole curve, for the graph."
           },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`seasonId` is not a number: Spring's problem+json, without `code`."
+          },
           "404" : {
             "content" : {
               "application/problem+json" : {
@@ -3571,7 +3581,7 @@
                 }
               }
             },
-            "description" : "`code`: `invalidFilter`: a parameter is not valid, given twice, names a student that does not exist, or a student is in both lists."
+            "description" : "`code`: `invalidFilter`: a parameter is not valid, given twice, names a student that does not exist, or a student is in both lists. Without `code`: `seasonId` is not a number (Spring's problem+json)."
           },
           "404" : {
             "content" : {
@@ -3656,7 +3666,7 @@
                 }
               }
             },
-            "description" : "`code`: `invalidFilter`: a parameter is not valid, given twice, names a student that does not exist, or a student is in both lists."
+            "description" : "`code`: `invalidFilter`: a parameter is not valid, given twice, names a student that does not exist, or a student is in both lists. Without `code`: `seasonId` is not a number (Spring's problem+json)."
           },
           "404" : {
             "content" : {
@@ -3694,6 +3704,16 @@
               }
             },
             "description" : "The seasons where the student was used; none when there is none."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`id` is not a number: Spring's problem+json, without `code`."
           },
           "404" : {
             "content" : {
@@ -6343,6 +6363,12 @@
           "name" : {
             "type" : [ "string", "null" ]
           },
+          "olderRuns" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EventOlderRunResponse"
+            }
+          },
           "pickups" : {
             "type" : "array",
             "items" : {
@@ -6365,7 +6391,7 @@
             }
           }
         },
-        "required" : [ "currencies", "eventId", "mainStoryChapters", "pickups", "rerunDiffers", "runs", "stages" ]
+        "required" : [ "currencies", "eventId", "mainStoryChapters", "olderRuns", "pickups", "rerunDiffers", "runs", "stages" ]
       },
       "EventEntry" : {
         "type" : "object",
@@ -6457,6 +6483,26 @@
           }
         },
         "required" : [ "chapter", "part", "volume" ]
+      },
+      "EventOlderRunResponse" : {
+        "type" : "object",
+        "properties" : {
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "students" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EventPickupStudentResponse"
+            }
+          }
+        },
+        "required" : [ "endsAt", "startsAt", "students" ]
       },
       "EventPeriodResponse" : {
         "type" : "object",
@@ -11738,9 +11784,6 @@
           },
           "bossKey" : {
             "type" : "string"
-          },
-          "clearTime" : {
-            "type" : [ "string", "null" ]
           },
           "content" : {
             "type" : "string",

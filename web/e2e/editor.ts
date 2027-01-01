@@ -44,7 +44,6 @@ export const BUSY_TACTIC = {
   description: LONG_DESCRIPTION,
   videoUrl: 'https://www.youtube.com/watch?v=e2e-editor',
   score: '4006+',
-  clearTime: '03:05.250',
   document: {
     schemaVersion: 2,
     parties: [
@@ -86,18 +85,16 @@ export const BUSY_TACTIC = {
           { kind: 'divider', id: 'busy-s2', label: '2페이즈' },
           { kind: 'card', id: 'busy-s3', timing: { type: 'none' }, blocks: [] },
         ],
+        clearTime: '03:05.250',
       },
     ],
   },
 };
 
 /** The fields of a saved tactic that [createTactic] takes. */
-export type TacticFields = Partial<
-  Omit<typeof BUSY_TACTIC, 'document' | 'videoUrl' | 'score' | 'clearTime'>
-> & {
+export type TacticFields = Partial<Omit<typeof BUSY_TACTIC, 'document' | 'videoUrl' | 'score'>> & {
   videoUrl?: string | null;
   score?: string | null;
-  clearTime?: string | null;
   document?: unknown;
 };
 
@@ -125,7 +122,6 @@ export async function createTactic(
         seasonId: null,
         videoUrl: null,
         score: null,
-        clearTime: null,
         document: SMALL_DOCUMENT,
         ...fields,
       },
@@ -572,4 +568,40 @@ export async function expectNamesOneLine(page: Page, where: string): Promise<voi
     return found;
   }, NAME_SELECTOR);
   expect.soft(broken, `${where}: names on one line`).toEqual([]);
+}
+
+/**
+ * A pair of actions (direction.md 5.2a "Narrow"): on one line with [partner] left of [yes], or
+ * stacked with [partner] above, both the full width of the box the row sits in and 44px or more.
+ */
+export async function expectPairOnOneLineOrStacked(
+  partner: Locator,
+  yes: Locator,
+  where: string,
+): Promise<void> {
+  const box = async (target: Locator) => {
+    const found = await target.boundingBox();
+    if (found === null) throw new Error(`${where}: not drawn`);
+    return found;
+  };
+  const a = await box(partner);
+  const b = await box(yes);
+  if (Math.abs(a.y - b.y) < 1) {
+    expect(b.x, `${where}: the yes right of its partner`).toBeGreaterThanOrEqual(a.x + a.width);
+    return;
+  }
+  const full = await partner.evaluate((element) => {
+    const outer = element.parentElement?.parentElement;
+    if (!outer) return 0;
+    const style = getComputedStyle(outer);
+    return outer.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  });
+  expect(b.y, `${where}: the yes below its partner`).toBeGreaterThanOrEqual(a.y + a.height);
+  for (const [name, found] of [
+    ['partner', a],
+    ['yes', b],
+  ] as const) {
+    expect(found.width, `${where}: the ${name} the full width`).toBeCloseTo(full, 0);
+    expect(found.height, `${where}: the ${name} 44px or more`).toBeGreaterThanOrEqual(44);
+  }
 }

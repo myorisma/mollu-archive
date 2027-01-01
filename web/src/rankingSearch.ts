@@ -8,6 +8,7 @@ import type {
   RankingStudentSeason,
   Season,
 } from './api';
+import { japanSeasonName } from './components/raids/RankingCard';
 import { ARMOR_TYPE_LABELS, DIFFICULTY_GAME_WORDS, seasonDates } from './labels';
 
 // 통계 검색 (`/stats`, direction.md 88.14; plan 2026-12-28-japan-ranking-stats 8): the pure parts,
@@ -83,10 +84,6 @@ export function searchAddress(state: SearchState): string {
 }
 
 /** 「일본 시즌 93」, 「일본 대결전 시즌 40」 (88.13): the two contents number their seasons apart. */
-export function seasonName(content: Season['content'], display: string): string {
-  return content === 'grand_assault' ? `일본 대결전 시즌 ${display}` : `일본 시즌 ${display}`;
-}
-
 export const hasTeams = (ranking: RankingSeason) =>
   ranking.difficulties.some((group) => group.teamClears > 0);
 
@@ -112,7 +109,7 @@ export function seasonChoices(
   return rankings.flatMap((ranking) => {
     const season = byId.get(ranking.seasonId);
     if (!season?.jp || season.bossKey !== bossKey || !hasTeams(ranking)) return [];
-    const short = seasonName(season.content, season.jp.display);
+    const short = japanSeasonName(season);
     const detail = seasonDates(season.jp);
     return [{ ranking, season, label: `${short} · ${detail}`, short, detail }];
   });

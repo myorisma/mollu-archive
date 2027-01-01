@@ -13,7 +13,6 @@ import {
   readSearch,
   searchAddress,
   seasonChoices,
-  seasonName,
   studentSeasonRows,
 } from './rankingSearch';
 
@@ -82,11 +81,6 @@ describe('seasonChoices', () => {
       '일본 시즌 93 · 2026.09.30 ~',
       '일본 시즌 90 · 2026.09.30 ~',
     ]);
-  });
-
-  it('names a 대결전 season apart', () => {
-    expect(seasonName('grand_assault', '40')).toBe('일본 대결전 시즌 40');
-    expect(seasonName('total_assault', '93')).toBe('일본 시즌 93');
   });
 });
 

@@ -197,28 +197,32 @@ function GrowthCard({
           />
           {weaponLine && <p className="visually-hidden">{weaponLine}</p>}
         </div>
-        <fieldset className="sd-growth-potential">
-          <legend className="sd-potential-label">능력 개방</legend>
-          <span className="sd-potential-row">
-            {POTENTIAL_LABELS.map(([key, label]) => (
-              <GrowthField
-                key={key}
-                label={label}
-                value={growth.potential[key]}
-                min={TACTIC_LIMITS.POTENTIAL_MIN}
-                max={TACTIC_LIMITS.POTENTIAL_MAX}
-                small
-                onChange={(value) => set({ potential: { ...growth.potential, [key]: value } })}
-                describedBy={applies ? undefined : hintId}
-              />
-            ))}
-          </span>
-          {!applies && (
-            <p className="sd-muted" id={hintId}>
-              {POTENTIAL_HINT}
-            </p>
-          )}
-        </fieldset>
+        {/* The div is the grid item: WebKit counts the legend twice in a grid-item fieldset's
+            height, and `align-items: end` then lifted the row into row 1. */}
+        <div className="sd-growth-potential">
+          <fieldset>
+            <legend className="sd-potential-label">능력 개방</legend>
+            <span className="sd-potential-row">
+              {POTENTIAL_LABELS.map(([key, label]) => (
+                <GrowthField
+                  key={key}
+                  label={label}
+                  value={growth.potential[key]}
+                  min={TACTIC_LIMITS.POTENTIAL_MIN}
+                  max={TACTIC_LIMITS.POTENTIAL_MAX}
+                  small
+                  onChange={(value) => set({ potential: { ...growth.potential, [key]: value } })}
+                  describedBy={applies ? undefined : hintId}
+                />
+              ))}
+            </span>
+            {!applies && (
+              <p className="sd-muted" id={hintId}>
+                {POTENTIAL_HINT}
+              </p>
+            )}
+          </fieldset>
+        </div>
       </div>
     </section>
   );

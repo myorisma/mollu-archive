@@ -742,6 +742,33 @@
 }
 
 /*
+ * A pair (direction.md 5.2a "Narrow"): the row is only as wide as the pair, so a pair that fits
+ * keeps one line and its widths; one that does not wraps, and each button, alone on its line,
+ * grows to the full width: the partner above, the yes below. The pairs in halves keep their grid.
+ */
+:is(.dialog-actions, .panel-actions):has(> :nth-child(2):last-child):not(
+  .mys-dialog-actions,
+  .rr-split-dialog *
+) {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+}
+
+:is(.dialog-actions, .panel-actions):has(> :nth-child(2):last-child):not(
+    .mys-dialog-actions,
+    .rr-split-dialog *
+  )
+  > * {
+  flex-grow: 1;
+}
+
+/* A window's pair stays on the right; the conflict panel's on the left. */
+.dialog-actions:has(> :nth-child(2):last-child):not(.mys-dialog-actions, .rr-split-dialog *) {
+  margin-inline-start: auto;
+}
+
+/*
  * The login popup's head (direction.md 5.10a): the 5.8 head every dialog has, with the site logo on
  * a row of its own above the title and the ×.
  */

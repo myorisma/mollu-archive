@@ -451,6 +451,19 @@ export function setStartHp(
   );
 }
 
+/** The party's clear time (spec 6.3 "Clear time per party"); null removes the key. */
+export function setClearTime(
+  content: TacticContent,
+  index: number,
+  clearTime: string | null,
+): TacticContent {
+  // Emptying a field that holds no time is no edit, so no undo step that undoes nothing.
+  if (clearTime === null && content.document.parties[index]?.clearTime == null) return content;
+  return updateParty(content, index, (party) =>
+    clearTime === null ? without(party, 'clearTime') : { ...party, clearTime },
+  );
+}
+
 // ---- steps ----
 
 /** [step] right after the step [after], or at the end without one or when it is not there. */
@@ -745,7 +758,7 @@ export function setCustomLabel(
 // ---- the cover ----
 
 /** The cover's fields that nothing else depends on (plan decision 1). */
-export type CoverField = 'title' | 'description' | 'videoUrl' | 'score' | 'clearTime' | 'seasonId';
+export type CoverField = 'title' | 'description' | 'videoUrl' | 'score' | 'seasonId';
 
 /** A cover field; null clears an optional one. */
 export function setCover<K extends CoverField>(

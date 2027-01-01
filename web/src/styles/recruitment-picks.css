@@ -68,3 +68,20 @@
     animation: block-settle 160ms cubic-bezier(0.2, 0.7, 0.3, 1);
   }
 }
+
+/* The chosen banner under 30rem (63.5): 「바꾸기」 takes its own line under the period, right-aligned,
+   so the name has the row beside the icon; a long name a step smaller (rules.md 6). */
+@container rr (inline-size < 30rem) {
+  .rr-part .rr-chosen {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .rr-chosen > .text-action {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+
+  .rr-chosen .rr-pick-name.is-long {
+    font-size: var(--size-xs);
+  }
+}

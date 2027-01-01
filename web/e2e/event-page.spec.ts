@@ -82,6 +82,7 @@ const DETAIL = {
       ],
     },
   ],
+  olderRuns: [],
   stages: [
     ...Array.from({ length: 12 }, (_, index) =>
       stage(
@@ -104,9 +105,9 @@ const DETAIL = {
   ],
 };
 
-async function serve(page: Page) {
+async function serve(page: Page, detail: object = DETAIL) {
   await page.clock.setFixedTime(new Date('2026-12-10T03:00:00Z'));
-  await page.route('**/api/v1/events/*', (route) => route.fulfill({ json: DETAIL }));
+  await page.route('**/api/v1/events/*', (route) => route.fulfill({ json: detail }));
   await page.route('**/api/v1/forecast', (route) =>
     route.fulfill({ json: { items: [], hiddenKinds: [] } }),
   );
@@ -194,6 +195,101 @@ for (const theme of THEMES) {
         oneLine: true,
         inside: true,
       });
+    }
+  });
+}
+
+// Older Korean runs of the event's own list (90.8 "Many runs with their own pickups", plan 9), in
+// the shape of event 701's: four runs of 1, 5, 4 and 2 made-up students, oldest first.
+const students = (...ids: number[]) =>
+  ids.map((id, index) => ({ id, runType: index % 2 ? 'rerun' : 'first', isNew: index === 0 }));
+const OLDER = {
+  ...DETAIL,
+  runs: [DETAIL.runs[0]],
+  pickups: [{ runType: 'first', state: 'confirmed', students: students(10, 11) }],
+  olderRuns: [
+    { ...span('2022-06-20T19:00:00Z', '2022-07-05T03:00:00Z'), students: students(12) },
+    {
+      ...span('2022-12-27T02:00:00Z', '2023-01-10T01:59:00Z'),
+      students: students(10, 11, 12, 13, 14),
+    },
+    { ...span('2023-02-14T02:00:00Z', '2023-02-28T01:59:00Z'), students: students(15, 13, 10, 11) },
+    { ...span('2023-05-16T02:00:00Z', '2023-05-30T01:59:00Z'), students: students(14, 12) },
+  ],
+};
+const FOLD_WIDTHS = [320, 390, 768, 1024, 1440] as const;
+
+for (const theme of THEMES) {
+  test(`the older runs fold under the newest, reached by keyboard, and fit at each width (${theme})`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await serve(page, OLDER);
+    if (theme === 'dark') await applyDarkTheme(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/stories/events/801');
+    const main = page.getByRole('main');
+    // The head: one line per run, oldest first; the older ones dates only.
+    await expect(main.locator('.ev-runs .ev-run')).toHaveText([
+      '2022.06.21 ~ 07.05',
+      '2022.12.27 ~ 2023.01.10',
+      '2023.02.14 ~ 02.28',
+      '2023.05.16 ~ 05.30',
+      '2024.03.05 ~ 03.19',
+    ]);
+    const pickups = main.getByRole('region', { name: '픽업 학생' });
+    const fold = pickups.locator('details.ev-older');
+    const summary = fold.locator('summary');
+    await expect(summary).toHaveText('이전 픽업 4번');
+    await expect(fold).not.toHaveAttribute('open');
+    await expect(fold.locator('.ev-pickup-run').first()).toBeHidden();
+    // Keyboard: Tab reaches the summary, Enter opens it, newest first, then Enter closes it.
+    await main.getByRole('heading', { level: 1 }).focus();
+    for (let i = 0; i < 30 && !(await summary.evaluate((el) => el === document.activeElement)); i++)
+      await page.keyboard.press('Tab');
+    await expect(summary).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(fold).toHaveAttribute('open');
+    await expect(fold.locator('.ev-pickup-line')).toHaveText([
+      '2023.05.16 ~ 05.30',
+      '2023.02.14 ~ 02.28',
+      '2022.12.27 ~ 2023.01.10',
+      '2022.06.21 ~ 07.05',
+    ]);
+    const counts = await fold
+      .locator('.ev-pickup-run')
+      .evaluateAll((runs) => runs.map((run) => run.querySelectorAll('.portrait-name').length));
+    expect(counts).toEqual([2, 4, 5, 1]);
+
+    for (const width of FOLD_WIDTHS) {
+      await page.setViewportSize({ width, height: 900 });
+      const what = `older runs ${theme} ${width}`;
+      expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
+      expect.soft(await seriousViolations(page), `${what}: axe`).toEqual([]);
+      await expectNamesOneLine(page, what);
+      const box = await summary.boundingBox();
+      expect.soft(box?.height ?? 0, `${what}: 44px summary row`).toBeGreaterThanOrEqual(44);
+    }
+    await summary.focus();
+    await page.keyboard.press('Enter');
+    await expect(fold).not.toHaveAttribute('open');
+  });
+
+  test(`with no older runs nothing folds, and the page fits at each width (${theme})`, async ({
+    page,
+  }) => {
+    await serve(page);
+    if (theme === 'dark') await applyDarkTheme(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/stories/events/801');
+    const pickups = page.getByRole('region', { name: '픽업 학생' });
+    await expect(pickups.locator('.ev-pickup-run')).toHaveCount(2);
+    await expect(pickups.locator('details')).toHaveCount(0);
+    for (const width of FOLD_WIDTHS) {
+      await page.setViewportSize({ width, height: 900 });
+      const what = `no older runs ${theme} ${width}`;
+      expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
+      await expectNamesOneLine(page, what);
     }
   });
 }

@@ -9,9 +9,10 @@ import {
 } from '../../api';
 import { seasonDates } from '../../labels';
 import { useMediaQuery } from '../../navRail';
-import { percent, seasonName, studentSeasonRows } from '../../rankingSearch';
+import { percent, studentSeasonRows } from '../../rankingSearch';
 import { useGameButton } from '../GameButton';
 import { DifficultyWord } from '../raids/BossStats';
+import { japanSeasonName } from '../raids/RankingCard';
 import { StudentChip } from '../StudentChip';
 import type { ResultNames } from './RankingResults';
 
@@ -242,9 +243,7 @@ function StudentSeasons({
           const boss = bosses.find((each) => each.key === season?.bossKey);
           return (
             <li key={row.seasonId} className="rank-season-row">
-              <span className="rank-season-name">
-                {season?.jp ? seasonName(season.content, season.jp.display) : ''}
-              </span>
+              <span className="rank-season-name">{season?.jp ? japanSeasonName(season) : ''}</span>
               <span className="rank-season-boss">{boss?.name ?? ''}</span>
               <span className="rank-season-date">{season?.jp ? seasonDates(season.jp) : ''}</span>
               <span className="rank-season-shares">

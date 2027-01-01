@@ -139,7 +139,6 @@ export function tacticResponse(changes: Partial<TacticResponse> = {}): TacticRes
       seasonId: null,
       videoUrl: null,
       score: null,
-      clearTime: null,
       document: EXAMPLE,
     },
     gimmicks: GIMMICKS,

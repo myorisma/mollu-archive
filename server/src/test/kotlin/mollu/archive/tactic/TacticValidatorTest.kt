@@ -667,18 +667,12 @@ class TacticValidatorTest {
     }
 
     @Test
-    fun `score and clear time are free text on one line`() {
-        assertValid(content(score = "4006+", clearTime = "약 3분"))
-        assertValid(content(score = "-1", clearTime = ""))
-        assertValid(content(score = "가".repeat(TacticLimits.SCORE), clearTime = "가".repeat(TacticLimits.CLEAR_TIME)))
+    fun `the score is free text on one line`() {
+        assertValid(content(score = "4006+"))
+        assertValid(content(score = "-1"))
+        assertValid(content(score = "가".repeat(TacticLimits.SCORE)))
         assertOnly(TacticReason.TOO_LONG, "/tactic/score", content(score = "가".repeat(TacticLimits.SCORE + 1)))
-        assertOnly(
-            TacticReason.TOO_LONG,
-            "/tactic/clearTime",
-            content(clearTime = "가".repeat(TacticLimits.CLEAR_TIME + 1)),
-        )
         assertOnly(TacticReason.INVALID_TEXT, "/tactic/score", content(score = "4006\n+"))
-        assertOnly(TacticReason.INVALID_TEXT, "/tactic/clearTime", content(clearTime = "03:05\t250"))
     }
 
     // ---- 6.5-8: text ----

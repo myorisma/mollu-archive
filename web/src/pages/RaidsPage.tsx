@@ -10,7 +10,7 @@ import {
 } from '../api';
 import { BossPicker } from '../components/BossPicker';
 import { Toggles } from '../components/list/FilterPanel';
-import { RaidGroups } from '../components/raids/RaidRows';
+import { RaidGroups, useRankingCuts } from '../components/raids/RaidRows';
 import { Tag } from '../components/Tag';
 import { CONTENT_LABELS } from '../labels';
 import {
@@ -93,6 +93,7 @@ export function RaidsPage() {
   const filter = readRaidFilter(useLocation().search);
   const [reloads, setReloads] = useState(0);
   const answer = useRaidData(reloads);
+  const cuts = useRankingCuts();
   const set = (next: RaidFilter) =>
     navigate(`${RAIDS_PATH}${raidFilterQuery(next)}`, { replace: true });
   const reset = () => {
@@ -145,7 +146,7 @@ export function RaidsPage() {
       {answer === null && <p role="status">불러오는 중입니다.</p>}
       {answer?.status === 'failed' && <RaidsFailed onRetry={() => setReloads((n) => n + 1)} />}
       {answer?.status === 'loaded' && (
-        <RaidList data={answer.data} filter={filter} now={now} onReset={reset} />
+        <RaidList data={answer.data} filter={filter} now={now} onReset={reset} cuts={cuts} />
       )}
     </div>
   );
@@ -156,11 +157,13 @@ function RaidList({
   filter,
   now,
   onReset,
+  cuts,
 }: {
   data: RaidData;
   filter: RaidFilter;
   now: Date;
   onReset: () => void;
+  cuts: ReadonlyMap<number, number>;
 }) {
   const all = raidRows(data.seasons, data.bosses, now, data.forecast);
   if (all.length === 0)
@@ -192,5 +195,5 @@ function RaidList({
       </div>
     );
   // A new filter starts the paging over.
-  return <RaidGroups key={raidFilterQuery(filter)} rows={rows} />;
+  return <RaidGroups key={raidFilterQuery(filter)} rows={rows} cuts={cuts} />;
 }

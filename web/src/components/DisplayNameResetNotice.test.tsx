@@ -61,6 +61,10 @@ describe('the display name reset notice', () => {
     expect(go.className).toContain('ig-ok');
     expect(document.activeElement).toBe(go);
     expect(within(dialog).getByRole('button', { name: '닫기' }).className).toContain('ig-sub');
+    // 닫기 first, the yes on the right (direction.md 5.2a).
+    expect(
+      [...dialog.querySelectorAll('.dialog-actions > *')].map((each) => each.textContent),
+    ).toEqual(['닫기', '닉네임 바꾸러 가기']);
   });
 
   it('is not drawn without a reset', async () => {

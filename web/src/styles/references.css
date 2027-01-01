@@ -34,6 +34,16 @@
   font-weight: 700;
 }
 
+/* A source with no known address (spec 7): the same box as a link, in the ink. */
+.legal .references .references-name {
+  display: inline-block;
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding-block: calc((2.75rem - 1lh) / 2);
+  font-weight: 700;
+  color: var(--ink);
+}
+
 .legal .references .external-icon {
   width: 14px;
   height: 14px;

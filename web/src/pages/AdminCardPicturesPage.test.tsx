@@ -170,8 +170,8 @@ describe('AdminCardPicturesPage', () => {
     const actions = within(dialog)
       .getAllByRole('button')
       .map((each) => each.textContent);
-    // The confirm, then 취소, as the other dialogs (ConfirmDialog).
-    expect(actions.slice(-2)).toEqual(['지우기', '취소']);
+    // 취소, then the confirm on the right, as the other dialogs (ConfirmDialog; 5.2a).
+    expect(actions.slice(-2)).toEqual(['취소', '지우기']);
     fireEvent.click(button('지우기', dialog));
     await act(() => settle());
     expect(server.sent.find((each) => each.url.endsWith('/remove'))?.body).toEqual({

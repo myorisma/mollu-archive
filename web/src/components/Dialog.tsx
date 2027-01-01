@@ -92,9 +92,11 @@ export function Dialog({
     // Refused (a busy yes), it opens again with the focus where it was.
     const onNativeClose = () => {
       if (dialog.open || close.current() !== false) return;
+      // showModal focuses the first control, 취소 before the yes (5.2a): keep the one from before.
+      const kept = inside;
       if (typeof dialog.showModal === 'function') dialog.showModal();
       else dialog.setAttribute('open', '');
-      inside?.focus();
+      kept?.focus();
     };
     dialog.addEventListener('focusin', onFocusIn);
     dialog.addEventListener('cancel', onCancel);
@@ -184,7 +186,7 @@ function onBackdrop(event: MouseEvent<HTMLDialogElement>): boolean {
   );
 }
 
-/** A yes-or-no window: a sentence, the action's button and "취소". */
+/** A yes-or-no window: a sentence, "취소" and the action's button on its right (direction.md 5.2a). */
 export function ConfirmDialog({
   title,
   children,
@@ -217,9 +219,6 @@ export function ConfirmDialog({
     >
       <div className="dialog-body">{children}</div>
       <p className="dialog-actions">
-        <button type="button" className={yes.className} style={yes.style} onClick={onConfirm}>
-          {confirm}
-        </button>
         <button
           type="button"
           className={`${no.className} dialog-cancel`}
@@ -227,6 +226,9 @@ export function ConfirmDialog({
           onClick={onCancel}
         >
           취소
+        </button>
+        <button type="button" className={yes.className} style={yes.style} onClick={onConfirm}>
+          {confirm}
         </button>
       </p>
     </Dialog>
