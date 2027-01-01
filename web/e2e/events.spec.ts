@@ -460,9 +460,24 @@ for (const theme of THEMES) {
     await page.setViewportSize({ width: 390, height: 900 });
     await expect.poll(async () => (await measure()).perRow).toEqual([1, 1, 1, 1]);
     await radio('가짜 악보').focus();
-    await page.setViewportSize({ width: 380, height: 900 });
+    // The tabs scrolled out of view above (a short window, so the page scrolls): the redraw
+    // keeps the focus without a jump back to them.
+    await page.setViewportSize({ width: 390, height: 400 });
+    const scrolled = await tabs.evaluate((group) => {
+      window.scrollTo(0, group.getBoundingClientRect().bottom + window.scrollY + 40);
+      return { y: window.scrollY, out: group.getBoundingClientRect().bottom < 0 };
+    });
+    expect(scrolled.out, 'tabs out of view').toBe(true);
+    await page.setViewportSize({ width: 380, height: 400 });
     await expect.poll(async () => (await measure()).perRow).toEqual([1, 1, 1, 1]);
     await expect(radio('가짜 악보')).toBeFocused();
+    // The narrower page reflows a few pixels above; the tabs stay out of view.
+    const after = await tabs.evaluate((group) => ({
+      y: window.scrollY,
+      out: group.getBoundingClientRect().bottom < 0,
+    }));
+    expect(after.out, 'no jump back to the tabs').toBe(true);
+    expect(Math.abs(after.y - scrolled.y), 'no jump').toBeLessThan(40);
 
     // Away to the list and Back: the chosen tab is kept.
     await page.setViewportSize({ width: 1440, height: 900 });
