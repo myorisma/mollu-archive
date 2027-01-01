@@ -70,6 +70,17 @@ function lines(element: Locator): Promise<number> {
   });
 }
 
+/** The part is drawn whole, inside its item: not cut and not past the item's edge. */
+async function shownWhole(part: Locator, item: Locator): Promise<boolean> {
+  const parent = await item.elementHandle();
+  return part.evaluate(
+    (each, edge) =>
+      each.scrollWidth <= each.clientWidth + 1 &&
+      each.getBoundingClientRect().right <= (edge as Element).getBoundingClientRect().right + 0.5,
+    parent,
+  );
+}
+
 type Card = { x: number; top: number; height: number; foot: number };
 
 /** Each card's box and its foot's top, by section, whole pixels. */
@@ -223,7 +234,7 @@ test('105: a 32-character code breaks inside the box, and a 20-character label e
         kind: 'coupon',
         code,
         title: null,
-        rewards: [{ item: 'other', label, amount: 5 }],
+        rewards: [{ item: 'other', label, amount: 1_000_000 }],
         endsAt: '2027-01-05T23:59:00+09:00',
       },
     ],
@@ -250,14 +261,16 @@ test('105: a 32-character code breaks inside the box, and a 20-character label e
     expect(face?.y ?? 0, `${width}`).toBeGreaterThanOrEqual(
       (codeBox?.y ?? 0) + (codeBox?.height ?? 0) - 1,
     );
-    // The label cut with "…" inside the box, the whole in its title.
+    // Only the label is cut with "…", the amount whole, all inside the box; the whole in the title.
     const reward = box.locator('.home-offer-reward');
-    await expect(reward).toHaveAttribute('title', `${label} ×5`);
+    await expect(reward).toHaveAttribute('title', `${label} ×1,000,000`);
     const rewardBox = await reward.boundingBox();
     expect((rewardBox?.x ?? 0) + (rewardBox?.width ?? 0), `${width}`).toBeLessThanOrEqual(right);
-    expect(await reward.evaluate((each) => each.scrollWidth > each.clientWidth), `${width}`).toBe(
+    const word = reward.locator('.reward-word');
+    expect(await word.evaluate((each) => each.scrollWidth > each.clientWidth), `${width}`).toBe(
       true,
     );
+    expect(await shownWhole(reward.locator('.reward-amount'), reward), `${width}`).toBe(true);
     expect(await sideways(page), `${width}`).toBe(0);
   }
 });
@@ -286,6 +299,34 @@ test('105: a code of 25 or more characters goes one size down in the narrow box 
     expect(size, `${width}`).toBe(xs);
     expect(await sideways(page), `${width}`).toBe(0);
   }
+});
+
+test('105: a wrapped reward line never starts with 「·」 at 320', async ({ page }) => {
+  const rewards = [
+    { item: 'pyroxene' as const, amount: 1_200 },
+    { item: 'credit' as const, amount: 1_000_000 },
+    { item: 'other' as const, label: '활동 보고서(상급)', amount: 30 },
+    { item: 'other' as const, label: '강화석', amount: 10 },
+  ];
+  await openHome(
+    page,
+    {
+      ...HOME,
+      openOffers: [{ ...(HOME.openOffers[0] as HomeOffer), rewards }],
+      openOffersTotal: 1,
+    },
+    320,
+  );
+  const items = page.locator('.home-offer-reward');
+  const tops = await items.evaluateAll((each) =>
+    each.map((item) => Math.round(item.getBoundingClientRect().top)),
+  );
+  // The test is only worth it when the rewards take more than one line.
+  expect(new Set(tops).size).toBeGreaterThan(1);
+  const starts = await items.evaluateAll((each) =>
+    each.map((item) => (item.textContent ?? '').trim().startsWith('·')),
+  );
+  expect(starts).not.toContain(true);
 });
 
 test('105: nothing open draws no box', async ({ page }) => {

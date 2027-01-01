@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import type { HomeOffer } from '../api';
 import { CopyButton, useCopyText } from '../components/CopyButton';
+import { RewardParts } from '../components/RewardParts';
 import { COUPONS_PATH, codeLength, rewardLabel, untilLine } from '../coupons';
 import { dateText } from '../tactic/format';
 
@@ -108,8 +109,7 @@ function Row({ offer, now }: { offer: HomeOffer; now: Date }) {
             // A notice may list the same item twice; the list never changes order.
             // biome-ignore lint/suspicious/noArrayIndexKey: see above
             <span key={at} className="home-offer-reward" title={rewardLabel(reward)}>
-              {at > 0 && ' · '}
-              {rewardLabel(reward)}
+              <RewardParts reward={reward} sep={at < offer.rewards.length - 1} />
             </span>
           ))}
         </span>

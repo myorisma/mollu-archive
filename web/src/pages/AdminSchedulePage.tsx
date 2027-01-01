@@ -163,6 +163,12 @@ export function withCouponPicture(text: string, key: string, source: string): st
   return exact ? JSON.stringify(draft, null, 2) : null;
 }
 
+/** What a notice address holds, as the hint says it: 「쿠폰 2개와 접속 선물이」, 「접속 선물이」, 「쿠폰 2개가」. */
+function storedParts(coupons: number, gift: boolean): string {
+  if (!gift) return `쿠폰 ${coupons}개가`;
+  return coupons > 0 ? `쿠폰 ${coupons}개와 접속 선물이` : '접속 선물이';
+}
+
 /** A 전술 대회 anchor as the draft writes it (plan 2026-12-22 3.1). */
 export type Anchor = { eventId?: number; pickupStudents?: number[] };
 
@@ -1143,8 +1149,8 @@ function CouponSection() {
       {done && <p className="done">{done}</p>}
       {preview && stored && (
         <p className="hint error">
-          이 공지 주소로 저장한 쿠폰 {stored.coupons.length}개
-          {stored.gift ? '와 접속 선물이' : '가'} 있습니다. 저장하면 모두 이 초안으로 바뀝니다.
+          이 공지 주소로 저장한 {storedParts(stored.coupons.length, Boolean(stored.gift))} 있습니다.
+          저장하면 모두 이 초안으로 바뀝니다.
           {stored.gift &&
             !preview.notice.gift &&
             ' 이 초안에는 접속 선물이 없어 저장한 접속 선물은 지워집니다.'}
