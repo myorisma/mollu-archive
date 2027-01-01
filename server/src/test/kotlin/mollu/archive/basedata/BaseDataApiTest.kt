@@ -13,6 +13,7 @@ import mollu.archive.event.EnemySize
 import mollu.archive.event.EventStageMark
 import mollu.archive.event.RewardKind
 import mollu.archive.event.StageRewardType
+import mollu.archive.home.HomeOfferKind
 import mollu.archive.inquiry.InquiryKind
 import mollu.archive.inquiry.InquiryStatus
 import mollu.archive.jooq.tables.references.BOSSES
@@ -1161,6 +1162,8 @@ class BaseDataApiTest : BaseDataDbTest() {
                 listOf(ScheduleReason.entries.map { it.code }) +
                 // 쿠폰's reward kinds (design standard 89.7).
                 listOf(CouponRewardItem.entries.map { it.code }) +
+                // The home box 「쿠폰 · 접속 선물」 (design standard 105).
+                listOf(HomeOfferKind.entries.map { it.code }) +
                 // The report reasons (spec 11.4).
                 listOf(ReportReason.entries.map { it.code }) +
                 // 내 모집 기록 (spec 8, Step 11i).

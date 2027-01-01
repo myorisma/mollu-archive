@@ -57,18 +57,23 @@ export function HomePanel({
   title,
   note,
   className = '',
+  focusable = false,
   children,
 }: {
   id: string;
   title: ReactNode;
   note?: ReactNode;
   className?: string;
+  /** The heading takes the focus a block that goes leaves (105). */
+  focusable?: boolean;
   children: ReactNode;
 }) {
   return (
     <section className={`home-panel ${className}`} aria-labelledby={id}>
       <div className="home-panel-head">
-        <h3 id={id}>{title}</h3>
+        <h3 id={id} tabIndex={focusable ? -1 : undefined}>
+          {title}
+        </h3>
         {note && <span className="home-panel-note">{note}</span>}
       </div>
       {children}
@@ -295,7 +300,7 @@ export function HomePickups({ items, now }: { items: ForecastItem[]; now: Date }
   const [nextOpen, setNextOpen] = useEntryState('home-pickups-next', false);
   if (current.length === 0 && next.length === 0) return null;
   return (
-    <HomePanel id="home-pickups" title="픽업 학생" className="home-pickups">
+    <HomePanel id="home-pickups" title="픽업 학생" className="home-pickups" focusable>
       <div className="home-pickups-cols">
         {current.length > 0 && (
           <div className="home-pickups-now">
