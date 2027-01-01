@@ -369,6 +369,38 @@
   left: 6px;
 }
 
+/* 「이전 픽업 N번」 (90.8, plan 9): the older runs in one fold under the newest, closed at first; a
+   44px row with the fold chevron and --link words, as the read screen's 설명 보기. */
+.ev-older {
+  margin-top: var(--space-3);
+}
+
+.ev-older > summary {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 2.75rem;
+  margin-inline-start: calc(-1 * var(--space-2));
+  padding-left: var(--space-2);
+  border-radius: var(--radius-s);
+  color: var(--link);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .ev-older > summary:hover {
+    color: var(--link-hover);
+  }
+}
+
+/* Inside, newest first, each run's dates over its own panel, 16px apart. */
+.ev-older > .ev-pickup-runs {
+  row-gap: var(--space-4);
+}
+
 /* 스테이지 (90.9): 퀘스트 over 챌린지 in the picker column. */
 .ev-halves {
   display: grid;

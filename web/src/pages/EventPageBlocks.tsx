@@ -14,6 +14,7 @@ import {
   currencyTitle,
   type EventStage,
   fullPeriodLabel,
+  type PickupPanel,
   pickupPanels,
   stageBox,
   stageGoal,
@@ -205,43 +206,55 @@ function PartySlot({ student }: { student: Student }) {
 
 /**
  * 픽업 학생 (90.8): the h2, then the 미래시's Pick Up! panel per run when the runs differ, each with
- * its dates over it; one panel when they are the same. Not drawn without a pickup.
+ * its dates over it; one panel when they are the same. Not drawn without a pickup. The older runs
+ * of the event's own list follow closed in one fold, 「이전 픽업 N번」 (90.8, plan 9).
  */
 export function EventPickups({ event, students }: { event: EventDetail; students: Student[] }) {
   const panels = pickupPanels(event, students);
   if (panels.length === 0) return null;
+  const older = panels.filter((panel) => panel.older);
   return (
     <section className="ev-pickups" aria-labelledby="ev-pickups-head">
       <h2 id="ev-pickups-head">픽업 학생</h2>
-      <ul className="ev-pickup-runs">
-        {panels.map((panel) => (
-          <li key={panel.key} className="ev-pickup-run">
-            {(panel.forecast || panel.line?.period) && (
-              <p className="ev-pickup-line">
-                {panel.forecast ? (
-                  <>
-                    <Tag tone="muted" look="soft" size="s">
-                      예상
-                    </Tag>
-                    <span>일본 서버 기준</span>
-                  </>
-                ) : (
-                  panel.line?.period && (
-                    <>
-                      {panel.line.runType !== 'first' && (
-                        <RunTag run={panel.line.runType} size="s" />
-                      )}
-                      <span>{fullPeriodLabel(panel.line.period)}</span>
-                    </>
-                  )
-                )}
-              </p>
-            )}
-            <PickupPortraits students={panel.students} />
-          </li>
-        ))}
-      </ul>
+      <PickupRuns panels={panels.filter((panel) => !panel.older)} />
+      {older.length > 0 && (
+        <details className="ev-older">
+          <summary className="fold-summary">이전 픽업 {older.length}번</summary>
+          <PickupRuns panels={older} />
+        </details>
+      )}
     </section>
+  );
+}
+
+function PickupRuns({ panels }: { panels: PickupPanel[] }) {
+  return (
+    <ul className="ev-pickup-runs">
+      {panels.map((panel) => (
+        <li key={panel.key} className="ev-pickup-run">
+          {(panel.forecast || panel.line?.period) && (
+            <p className="ev-pickup-line">
+              {panel.forecast ? (
+                <>
+                  <Tag tone="muted" look="soft" size="s">
+                    예상
+                  </Tag>
+                  <span>일본 서버 기준</span>
+                </>
+              ) : (
+                panel.line?.period && (
+                  <>
+                    {panel.line.runType !== 'first' && <RunTag run={panel.line.runType} size="s" />}
+                    <span>{fullPeriodLabel(panel.line.period)}</span>
+                  </>
+                )
+              )}
+            </p>
+          )}
+          <PickupPortraits students={panel.students} />
+        </li>
+      ))}
+    </ul>
   );
 }
 
