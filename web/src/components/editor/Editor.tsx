@@ -1090,7 +1090,9 @@ export function Editor({
   async function rereadAfterConflict() {
     try {
       const next = applyFresh(await fetchTacticForEdit(publicId));
-      // It changes what is on screen: a done toast that stays until 닫기 (65.4).
+      // It changes what is on screen: a done toast that stays until 닫기 (65.4), and no earlier
+      // result line stays beside it.
+      setResult(null);
       lastingToast(
         '다른 곳에서 이 택틱이 바뀌어 임시저장본을 버리지 않았습니다. 바뀐 내용을 다시 불러왔습니다.',
       );
@@ -1162,6 +1164,8 @@ export function Editor({
           setGivenUp(NO_STEPS);
           setSavedAt(outcome.savedAt);
           startOver();
+          // The toast replaces the result line: a failed save line must not stay beside it.
+          setResult(null);
           // A save of ours had landed unanswered before it: that changes what is on screen, so
           // its toast stays until 닫기 (65.4).
           if (outcome.earlierSave) {

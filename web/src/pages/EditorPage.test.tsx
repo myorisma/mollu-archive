@@ -2047,6 +2047,23 @@ describe('EditorPage with the automatic draft', () => {
     await waitFor(() => expect(document.querySelector('.toast.is-lasting')).toBeNull());
   });
 
+  it('clears the failed save line when 버리기 finds that save landed (65.5)', async () => {
+    const store = serveStore(DRAFTED);
+    await openEditor();
+    await press('이어서 편집');
+    typeTitle('저장한 글');
+    store.troubles.push('lost');
+    fireEvent.click(saveButton());
+    await flush();
+    expect(screen.getByText(/저장하지 못했습니다\. 잠시 뒤 다시 저장해 주세요\./)).toBeTruthy();
+
+    await confirmDiscard();
+    expect(doneToast()).toBe(
+      '앞서 누른 저장이 이미 반영되어 있었습니다. 저장된 내용을 불러왔습니다.',
+    );
+    expect(screen.queryByText(/저장하지 못했습니다/)).toBeNull();
+  });
+
   it('raises no lasting toast when the editor was left before 버리기 came back', async () => {
     const store = serveStore(DRAFTED);
     const router = await openEditor();
