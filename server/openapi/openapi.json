@@ -128,7 +128,7 @@
         } ],
         "responses" : {
           "204" : {
-            "description" : "The notice's coupons and their codes' marks are deleted."
+            "description" : "The notice's coupons, its gift and the coupons' marks are deleted."
           },
           "403" : {
             "content" : {
@@ -148,7 +148,7 @@
                 }
               }
             },
-            "description" : "`code`: `couponNoticeNotFound`. No coupon has that `sourceUrl`."
+            "description" : "`code`: `couponNoticeNotFound`. No coupon or gift has that `sourceUrl`."
           }
         },
         "tags" : [ "admin-coupon-controller" ]
@@ -164,7 +164,7 @@
                 }
               }
             },
-            "description" : "Every stored coupon, by notice."
+            "description" : "Every stored coupon and gift, by notice."
           },
           "403" : {
             "content" : {
@@ -200,7 +200,7 @@
                 }
               }
             },
-            "description" : "Saved: every coupon of the same `sourceUrl` was replaced; the marks of the codes it dropped are deleted."
+            "description" : "Saved: every coupon and the gift of the same `sourceUrl` were replaced (a draft without a gift removes a stored one); the marks of the codes it dropped are deleted."
           },
           "400" : {
             "content" : {
@@ -1917,7 +1917,7 @@
                 }
               }
             },
-            "description" : "This Korean month's birthdays, the latest three update notices per server, the latest main story chapter per region and the running and next campaigns."
+            "description" : "This Korean month's birthdays, the latest three update notices per server, the latest main story chapter per region, the running and next campaigns and the open coupons and gifts."
           }
         },
         "tags" : [ "home-controller" ]
@@ -1997,6 +1997,27 @@
           }
         },
         "tags" : [ "inquiry-controller" ]
+      }
+    },
+    "/api/v1/login-gifts" : {
+      "get" : {
+        "operationId" : "openGifts",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/LoginGiftItem"
+                  }
+                }
+              }
+            },
+            "description" : "The 접속 선물 open now, soonest end first. The same for everyone."
+          }
+        },
+        "tags" : [ "coupon-controller" ]
       }
     },
     "/api/v1/me" : {
@@ -6049,6 +6070,13 @@
               "$ref" : "#/components/schemas/CouponInput"
             }
           },
+          "gift" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/GiftInput"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "noticeDate" : {
             "type" : "string",
             "format" : "date",
@@ -6142,6 +6170,13 @@
             "items" : {
               "$ref" : "#/components/schemas/CouponView"
             }
+          },
+          "gift" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/GiftView"
+            }, {
+              "type" : "null"
+            } ]
           },
           "noticeDate" : {
             "type" : "string",
@@ -7541,6 +7576,68 @@
           }
         }
       },
+      "GiftInput" : {
+        "type" : "object",
+        "properties" : {
+          "endsAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "pictureKey" : {
+            "type" : [ "string", "null" ]
+          },
+          "pictureSourceUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "rewards" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CouponReward"
+            }
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "example" : "2026-01-01T10:00+09:00"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "rewards", "startsAt", "title" ]
+      },
+      "GiftView" : {
+        "type" : "object",
+        "properties" : {
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "pictureKey" : {
+            "type" : [ "string", "null" ]
+          },
+          "pictureSourceUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "pictureUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "rewards" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CouponReward"
+            }
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "endsAt", "rewards", "startsAt", "title" ]
+      },
       "GimmickBlock" : {
         "type" : "object",
         "properties" : {
@@ -7783,6 +7880,32 @@
         },
         "required" : [ "chapter", "part", "startsAt", "volume" ]
       },
+      "HomeOffer" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : [ "string", "null" ]
+          },
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "coupon", "gift" ]
+          },
+          "rewards" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CouponReward"
+            }
+          },
+          "title" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "endsAt", "kind", "rewards" ]
+      },
       "HomeOfficialMarks" : {
         "type" : "object",
         "properties" : {
@@ -7818,11 +7941,21 @@
           "officialMarks" : {
             "$ref" : "#/components/schemas/HomeOfficialMarks"
           },
+          "openOffers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HomeOffer"
+            }
+          },
+          "openOffersTotal" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "updateNews" : {
             "$ref" : "#/components/schemas/HomeUpdateNews"
           }
         },
-        "required" : [ "birthdays", "campaigns", "mainStory", "officialMarks", "updateNews" ]
+        "required" : [ "birthdays", "campaigns", "mainStory", "officialMarks", "openOffers", "openOffersTotal", "updateNews" ]
       },
       "HomeStudentFace" : {
         "type" : "object",
@@ -8035,6 +8168,35 @@
           }
         },
         "required" : [ "pictureId", "thumbUrl", "url" ]
+      },
+      "LoginGiftItem" : {
+        "type" : "object",
+        "properties" : {
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "pictureUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "rewards" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CouponReward"
+            }
+          },
+          "sourceUrl" : {
+            "type" : "string"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "endsAt", "rewards", "sourceUrl", "startsAt", "title" ]
       },
       "MainStoryChapterResponse" : {
         "type" : "object",

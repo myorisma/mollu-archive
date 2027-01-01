@@ -675,6 +675,20 @@ function Records({ data, onList }: { data: Loaded; onList: (list: RecruitmentLis
       {periods.map((period, index) => {
         const points = pointsText(period);
         const head = periodGemsText(period);
+        const groups = eventGroups(period.records);
+        const row = period.exchanges && (
+          <PeriodExchanges
+            // The whole period: the search must not move 초회 onto an exchange (plan 12.1).
+            period={{ ...wholeOf(period), exchanges: period.exchanges }}
+            students={data.students}
+            onSaved={(exchanges) => exchangesSaved(period.id, exchanges)}
+            onRefresh={refresh}
+          />
+        );
+        // Under the event head when the whole period is one event (85.3a); points count per period,
+        // so the search does not move it.
+        const [whole, ...others] = eventGroups(wholeOf(period).records);
+        const underEvent = others.length === 0 && whole?.event != null;
         return (
           <Fragment key={period.id}>
             {index === ruleAt && (
@@ -720,21 +734,15 @@ function Records({ data, onList }: { data: Loaded; onList: (list: RecruitmentLis
                   </li>
                 </ul>
               )}
-              {period.exchanges && (
-                <PeriodExchanges
-                  // The whole period: the search must not move 초회 onto an exchange (plan 12.1).
-                  period={{ ...wholeOf(period), exchanges: period.exchanges }}
-                  students={data.students}
-                  onSaved={(exchanges) => exchangesSaved(period.id, exchanges)}
-                  onRefresh={refresh}
-                />
-              )}
-              {eventGroups(period.records).map((group) => (
+              {!underEvent && row}
+              {groups.map((group) => (
                 <EventRecords
                   key={group.event?.id ?? 'none'}
                   group={group}
                   students={data.students}
-                />
+                >
+                  {underEvent && row}
+                </EventRecords>
               ))}
             </div>
           </Fragment>

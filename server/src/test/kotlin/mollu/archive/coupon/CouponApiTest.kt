@@ -4,6 +4,7 @@ import mollu.archive.account.Role
 import mollu.archive.account.TEST_ADMIN_SUBJECT
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.jooq.tables.references.COUPONS
+import mollu.archive.jooq.tables.references.LOGIN_GIFTS
 import mollu.archive.jooq.tables.references.MEMBER_COUPON_CHECKS
 import mollu.archive.jooq.tables.references.OPERATION_FLAGS
 import mollu.archive.security.SecurityConfig
@@ -53,7 +54,7 @@ class CouponApiTest : TacticDbTest() {
 
     @BeforeEach
     fun clearCoupons() {
-        dsl.execute("truncate table coupons, member_coupon_checks")
+        dsl.execute("truncate table coupons, member_coupon_checks, login_gifts")
         adminId = insertMember(TEST_ADMIN_SUBJECT, role = "admin")
         memberId = insertMember("coupon-member")
     }
@@ -510,6 +511,122 @@ class CouponApiTest : TacticDbTest() {
         assertEquals(0, dsl.fetchCount(COUPONS))
     }
 
+    @Test
+    fun `a gift goes with its notice, keeps its picture on a re-save, and leaves with a save without it or a delete`() {
+        val shown = body(preview(draft(codes = emptyList(), gift = gift(picture = PICTURE))).andReturn().response)
+        assertEquals(0, shown["coupons"].size())
+        assertEquals("시험 선물", shown["gift"]["title"].asString())
+        assertEquals(kst(start.plusDays(7)), shown["gift"]["endsAt"].asString())
+        assertEquals(0, dsl.fetchCount(LOGIN_GIFTS))
+
+        save(draft(gift = gift(picture = PICTURE))).andExpect { status { isOk() } }
+        // Without a picture the stored one stays (spec 6.2); the rest is the draft's.
+        val saved = body(save(draft(gift = gift(title = "바뀐 선물"))).andReturn().response)["notice"]["gift"]
+        assertEquals("바뀐 선물", saved["title"].asString())
+        assertEquals(PICTURE, saved["pictureKey"].asString())
+        assertEquals(PICTURE_SOURCE, saved["pictureSourceUrl"].asString())
+        assertEquals("/images/$PICTURE", saved["pictureUrl"].asString())
+
+        // A notice with a gift and no coupon is a notice of its own in the list.
+        save(draft(url = URL_B, codes = emptyList(), noticeDate = "2026-01-05", gift = gift())).andExpect {
+            status { isOk() }
+        }
+        val list = body(mockMvc.get(ADMIN) { with(admin()) }.andReturn().response)["notices"].items()
+        assertEquals(listOf(URL_B, URL_A), list.map { it["sourceUrl"].asString() })
+        assertEquals(listOf(0, 1), list.map { it["coupons"].size() })
+        assertEquals(listOf("시험 선물", "바뀐 선물"), list.map { it["gift"]["title"].asString() })
+        assertFalse(list[0]["savedAt"].isNull)
+
+        // A save without a gift removes the stored one; the coupons stay.
+        save(draft()).andExpect { status { isOk() } }
+        assertEquals(listOf(URL_B), dsl.fetch(LOGIN_GIFTS).map { it.sourceUrl!! })
+        assertEquals(1, dsl.fetchCount(COUPONS))
+
+        // A delete takes the gift; a notice with neither is not found.
+        val delete = {
+            mockMvc.delete(ADMIN) {
+                with(admin())
+                with(mockMvc.withCsrf())
+                param("sourceUrl", URL_B)
+            }
+        }
+        delete().andExpect { status { isNoContent() } }
+        assertEquals(0, dsl.fetchCount(LOGIN_GIFTS))
+        delete().andExpect { problem(404, "couponNoticeNotFound") }
+
+        assertEquals(listOf("noEntries /coupons"), refusals(save(draft(codes = emptyList()))))
+    }
+
+    @Test
+    fun `a gift that breaks the rules is refused with every field at once`() {
+        val bad =
+            """
+            { "title": "", "startsAt": "2026-01-01T11:00Z", "endsAt": null, "rewards": [],
+              "pictureKey": "events/key-art/x.webp" }
+            """.trimIndent()
+        assertEquals(
+            listOf(
+                "invalidValue /gift/title",
+                "invalidTime /gift/startsAt",
+                "endRequired /gift/endsAt",
+                "invalidValue /gift/rewards",
+                "invalidPictureKey /gift/pictureKey",
+                "invalidValue /gift/pictureSourceUrl",
+            ),
+            refusals(save(draft(codes = emptyList(), gift = bad))),
+        )
+        for (title in listOf("가".repeat(41), " 시험 선물", "시험\\n선물")) {
+            assertEquals(
+                listOf("invalidValue /gift/title"),
+                refusals(preview(draft(gift = gift(title = title)))),
+                title,
+            )
+        }
+        preview(draft(gift = gift(title = "가".repeat(40)))).andExpect { status { isOk() } }
+        val backwards = gift(period = start.plusDays(1) to start)
+        assertEquals(listOf("endNotAfterStart /gift/endsAt"), refusals(preview(draft(gift = backwards))))
+        val extra = draft(gift = gift().replace("\"title\"", "\"extra\": 1, \"title\""))
+        assertEquals(listOf("unknownProperty /gift/extra"), refusals(preview(extra)))
+        assertEquals(0, dsl.fetchCount(LOGIN_GIFTS))
+    }
+
+    @Test
+    fun `the public gift list has the open gifts only, soonest end first, the same for everyone`() {
+        val now = OffsetDateTime.now(ZoneOffset.UTC)
+        val gifts =
+            listOf(
+                Triple(URL_A, "늦은 선물", now.minusDays(1) to now.plusDays(5)),
+                Triple(URL_B, "이른 선물", now.minusDays(1) to now.plusDays(1)),
+                Triple("https://example.invalid/notice/3", "다음 선물", now.plusDays(1) to now.plusDays(2)),
+                Triple("https://example.invalid/notice/4", "지난 선물", now.minusDays(2) to now.minusDays(1)),
+            )
+        for ((url, title, period) in gifts) {
+            val picture = PICTURE.takeIf { url == URL_A }
+            save(draft(url = url, codes = emptyList(), gift = gift(title, period, picture))).andExpect {
+                status { isOk() }
+            }
+        }
+
+        val guest =
+            mockMvc
+                .get("/api/v1/login-gifts")
+                .andExpect {
+                    status { isOk() }
+                    header { string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")) }
+                }.andReturn()
+                .response
+        val items = body(guest).items()
+        assertEquals(listOf("이른 선물", "늦은 선물"), items.map { it["title"].asString() })
+        assertEquals(listOf(URL_B, URL_A), items.map { it["sourceUrl"].asString() })
+        assertTrue(items[0]["pictureUrl"].isNull)
+        assertEquals("/images/$PICTURE", items[1]["pictureUrl"].asString())
+        assertEquals(kst(now.plusDays(1)), items[0]["endsAt"].asString())
+        assertEquals("pyroxene", items[0]["rewards"][0]["item"].asString())
+
+        val signedIn = mockMvc.get("/api/v1/login-gifts") { cookie(member()) }.andReturn().response
+        assertEquals(guest.getContentAsString(Charsets.UTF_8), signedIn.getContentAsString(Charsets.UTF_8))
+    }
+
     /** Open now: a day ago to 30 days ahead, to the minute. */
     private val start: OffsetDateTime = OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MINUTES).minusDays(1)
 
@@ -526,6 +643,7 @@ class CouponApiTest : TacticDbTest() {
         noticeDate: String = "2026-01-01",
         periods: List<Pair<OffsetDateTime, OffsetDateTime>> = codes.map { start to start.plusDays(30) },
         picture: String? = null,
+        gift: String? = null,
     ): String {
         val coupons =
             codes.zip(periods).joinToString(",") { (code, period) ->
@@ -536,7 +654,22 @@ class CouponApiTest : TacticDbTest() {
                   "rewards": [{ "item": "pyroxene", "amount": 300 }, { "item": "other", "amount": 5, "label": "테스트 보상" }]$pictureFields }
                 """.trimIndent()
             }
-        return """{"sourceUrl": "$url", "noticeDate": "$noticeDate", "coupons": [$coupons]}"""
+        val giftField = gift?.let { """, "gift": $it""" }.orEmpty()
+        return """{"sourceUrl": "$url", "noticeDate": "$noticeDate", "coupons": [$coupons]$giftField}"""
+    }
+
+    /** A made-up gift for [draft]'s `gift`: one pyroxene reward. */
+    private fun gift(
+        title: String = "시험 선물",
+        period: Pair<OffsetDateTime, OffsetDateTime> = start to start.plusDays(7),
+        picture: String? = null,
+    ): String {
+        val pictureFields =
+            picture?.let { """, "pictureKey": "$it", "pictureSourceUrl": "$PICTURE_SOURCE"""" }.orEmpty()
+        return """
+            { "title": "$title", "startsAt": "${kst(period.first)}", "endsAt": "${kst(period.second)}",
+              "rewards": [{ "item": "pyroxene", "amount": 100 }]$pictureFields }
+            """.trimIndent()
     }
 
     private companion object {

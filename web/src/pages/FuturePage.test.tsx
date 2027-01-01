@@ -630,6 +630,8 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
       updateNews: { kr: [], jp: [] },
       mainStory: { kr: null, jp: null },
       campaigns: [],
+      openOffers: [],
+      openOffersTotal: 0,
     };
     stubFetch(json(forecast), { '/api/v1/home': () => Response.json(home) });
     const { container } = render(<App />);

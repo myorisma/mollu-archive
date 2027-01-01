@@ -46,6 +46,8 @@ const HOME: Home = {
       endsAt: '2027-01-05T14:59:00Z',
     },
   ],
+  openOffers: [],
+  openOffersTotal: 0,
 };
 
 async function openHome(page: Page): Promise<void> {

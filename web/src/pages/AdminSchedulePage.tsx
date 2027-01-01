@@ -138,12 +138,13 @@ function draftSource(text: string): string | undefined {
 }
 
 /**
- * The coupon draft text with [key] and [source] set on each coupon that has no `pictureKey` yet (공식 그림
- * 받기, official picture fetch plan, section 3): the text as it is when nothing changes or it is not a
- * draft object, null when the rewrite would not keep the text's own values (as [withPictureKeys]).
+ * The coupon draft text with [key] and [source] set on each coupon, and on the gift, that has no
+ * `pictureKey` yet (공식 그림 받기, official picture fetch plan, section 3; a gift's picture is the
+ * same kind, spec 11.1): the text as it is when nothing changes or it is not a draft object, null
+ * when the rewrite would not keep the text's own values (as [withPictureKeys]).
  */
 export function withCouponPicture(text: string, key: string, source: string): string | null {
-  let draft: { coupons?: unknown };
+  let draft: { coupons?: unknown; gift?: unknown };
   try {
     draft = JSON.parse(text);
   } catch {
@@ -152,7 +153,7 @@ export function withCouponPicture(text: string, key: string, source: string): st
   if (!Array.isArray(draft?.coupons)) return text;
   const exact = minified(text) === JSON.stringify(draft);
   let changed = false;
-  for (const coupon of draft.coupons) {
+  for (const coupon of [...draft.coupons, draft.gift]) {
     if (coupon === null || typeof coupon !== 'object' || coupon.pictureKey !== undefined) continue;
     coupon.pictureKey = key;
     coupon.pictureSourceUrl = source;
@@ -1008,9 +1009,11 @@ function CouponSection() {
       if (next === null) setDone(`받은 그림 키를 초안에 넣지 못했어요. 직접 넣어 주세요: ${key}`);
       else if (next !== text) {
         setText(next);
-        setDone('받은 그림 키를 그림이 없는 쿠폰에 넣었어요. 미리보기를 다시 눌러 주세요.');
+        setDone(
+          '받은 그림 키를 그림이 없는 쿠폰·접속 선물에 넣었어요. 미리보기를 다시 눌러 주세요.',
+        );
       } else {
-        setDone(`그림이 없는 쿠폰이 없어 받은 그림 키를 넣지 않았어요: ${key}`);
+        setDone(`그림이 없는 쿠폰·접속 선물이 없어 받은 그림 키를 넣지 않았어요: ${key}`);
       }
     },
     [text, setDone],
@@ -1054,10 +1057,15 @@ function CouponSection() {
     try {
       const answer = await saveCoupons(text);
       const count = answer.notice.coupons.length;
+      const gift = answer.notice.gift ? ' 접속 선물도 저장했습니다.' : '';
       setDone(
-        answer.replaced > 0
-          ? `저장했습니다. 이 공지의 쿠폰 ${answer.replaced}개를 새 쿠폰 ${count}개로 바꿨습니다.`
-          : `저장했습니다. 새 공지의 쿠폰 ${count}개입니다.`,
+        count === 0 && answer.notice.gift
+          ? answer.replaced > 0
+            ? `접속 선물을 저장하고 이 공지의 쿠폰 ${answer.replaced}개를 지웠습니다.`
+            : '접속 선물을 저장했습니다.'
+          : (answer.replaced > 0
+              ? `저장했습니다. 이 공지의 쿠폰 ${answer.replaced}개를 새 쿠폰 ${count}개로 바꿨습니다.`
+              : `저장했습니다. 새 공지의 쿠폰 ${count}개입니다.`) + gift,
       );
       setText('');
       setPreview(null);
@@ -1135,8 +1143,11 @@ function CouponSection() {
       {done && <p className="done">{done}</p>}
       {preview && stored && (
         <p className="hint error">
-          이 공지 주소로 저장한 쿠폰 {stored.coupons.length}개가 있습니다. 저장하면 모두 이 초안으로
-          바뀝니다.
+          이 공지 주소로 저장한 쿠폰 {stored.coupons.length}개
+          {stored.gift ? '와 접속 선물이' : '가'} 있습니다. 저장하면 모두 이 초안으로 바뀝니다.
+          {stored.gift &&
+            !preview.notice.gift &&
+            ' 이 초안에는 접속 선물이 없어 저장한 접속 선물은 지워집니다.'}
         </p>
       )}
       {preview && <CouponTable notice={preview.notice} caption="쿠폰 미리보기" />}
@@ -1205,7 +1216,43 @@ function CouponTable({ notice, caption }: { notice: CouponNotice; caption: strin
           ))}
         </tbody>
       </table>
+      {notice.gift && <GiftTable gift={notice.gift} />}
     </div>
+  );
+}
+
+/** The notice's 접속 선물 (spec 8 `/admin/coupons` gift): title, rewards, period and picture key. */
+function GiftTable({ gift }: { gift: NonNullable<CouponNotice['gift']> }) {
+  return (
+    <table className="schedule-table">
+      <caption>접속 선물</caption>
+      <thead>
+        <tr>
+          <th scope="col">제목</th>
+          <th scope="col">보상</th>
+          <th scope="col">기간</th>
+          <th scope="col">그림</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>{gift.title}</td>
+          <td>{gift.rewards.map(rewardLabel).join(', ')}</td>
+          <td>
+            <span className="coupon-time">{timeText(gift.startsAt)}</span>{' '}
+            <span className="coupon-time">~ {timeText(gift.endsAt)}</span>
+          </td>
+          <td className="coupon-picture-key">
+            {gift.pictureKey ?? (
+              <>
+                <span aria-hidden="true">—</span>
+                <span className="visually-hidden">없음</span>
+              </>
+            )}
+          </td>
+        </tr>
+      </tbody>
+    </table>
   );
 }
 

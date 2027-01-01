@@ -63,6 +63,7 @@ const COUPONS = [
 async function serve(page: Page, coupons: unknown[] = COUPONS) {
   await page.clock.setFixedTime(new Date('2026-12-28T03:00:00Z'));
   await page.route('**/api/v1/coupons', (route) => route.fulfill({ json: coupons }));
+  await page.route('**/api/v1/login-gifts', (route) => route.fulfill({ json: [] }));
   await page.route('**/e2e-coupon/*.png', (route) =>
     route.fulfill({ contentType: 'image/png', body: PIXEL }),
   );
