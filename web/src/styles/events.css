@@ -390,12 +390,6 @@
   cursor: pointer;
 }
 
-@media (hover: hover) {
-  .ev-older > summary:hover {
-    color: var(--link-hover);
-  }
-}
-
 /* Inside, newest first, each run's dates over its own panel, 16px apart. */
 .ev-older > .ev-pickup-runs {
   row-gap: var(--space-4);
