@@ -217,15 +217,16 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
   const formRef = useRef(form);
   formRef.current = form;
   const [picking, setPicking] = useState(bannerId === null);
-  // The picker takes 바꾸기's place, so its close leaves the focus on the body: back to 바꾸기,
+  // The picker and 바꾸기 take each other's place, so the focus would drop to the body. Open: the
+  // list (the search would raise a phone's keyboard), the page kept where it is. Close: 바꾸기,
   // unless the reader has moved on while a pick loaded.
   const changeBanner = useRef<HTMLButtonElement>(null);
   const wasPicking = useRef(picking);
   useEffect(() => {
-    if (wasPicking.current && !picking && document.activeElement === document.body) {
-      changeBanner.current?.focus();
-    }
+    if (wasPicking.current === picking) return;
     wasPicking.current = picking;
+    if (picking) document.getElementById(fieldId('banner'))?.focus({ preventScroll: true });
+    else if (document.activeElement === document.body) changeBanner.current?.focus();
   }, [picking]);
   const [failed, setFailed] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);

@@ -563,13 +563,17 @@ test('an existing record opens from its card, edits at every width, and deletes 
   expect(sent.map((each) => each.method)).toEqual(['DELETE']);
 });
 
-test('closing the reopened picker gives the focus back to 바꾸기 (WAI-ARIA)', async ({ page }) => {
+test('the reopened picker takes the focus and gives it back to 바꾸기 (WAI-ARIA)', async ({
+  page,
+}) => {
   await signUp(page, MEMBER_SUBJECT, '모집회원');
   await serve(page);
   await page.goto('/me/recruitment/1');
   const banner = page.getByRole('main').getByRole('region', { name: '배너' });
   const change = banner.getByRole('button', { name: '바꾸기' });
   await change.click();
+  // Open too: the picker took the button's place, its list takes the focus.
+  await expect(banner.getByRole('radiogroup', { name: '배너' })).toBeFocused();
   await banner.getByRole('button', { name: '취소' }).click();
   await expect(change).toBeFocused();
   // A pick closes it too: the same place.
