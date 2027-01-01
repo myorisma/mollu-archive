@@ -95,7 +95,7 @@ async function registerWithButton(page: Page): Promise<void> {
 
 async function save(page: Page): Promise<void> {
   await page.getByRole('button', { name: '저장', exact: true }).click();
-  await expect(page.getByText('저장했습니다.')).toBeVisible();
+  await expect(page.locator('.toasts').getByText('저장했습니다.', { exact: true })).toBeVisible();
 }
 
 async function openDialog(page: Page): Promise<Locator> {

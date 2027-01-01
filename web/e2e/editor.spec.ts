@@ -72,7 +72,7 @@ const saveButton = (page: Page) => page.getByRole('button', { name: '저장', ex
 
 async function save(page: Page): Promise<void> {
   await saveButton(page).click();
-  await expect(page.getByText('저장했습니다.')).toBeVisible();
+  await expect(page.locator('.toasts').getByText('저장했습니다.', { exact: true })).toBeVisible();
   await expect(page.getByText('저장하지 않은 편집 내용이 있습니다')).toHaveCount(0);
 }
 
@@ -910,7 +910,7 @@ test('the edit bar joins 공유 설정 and 미리보기, and 저장 waits for an
     if (request.method() === 'PUT' && /\/tactics\/[^/]+$/.test(request.url())) puts += 1;
   });
   await save.click({ force: true });
-  await expect(page.locator('.editor-done')).toHaveCount(0);
+  await expect(page.locator('.toasts').getByText('저장했습니다.', { exact: true })).toHaveCount(0);
   expect(puts).toBe(0);
 
   await titleBox(page).fill('고친 제목');
@@ -945,7 +945,7 @@ test('the edit bar joins 공유 설정 and 미리보기, and 저장 waits for an
     };
   });
   await save.click();
-  await expect(page.getByText('저장했습니다.')).toBeVisible();
+  await expect(page.locator('.toasts').getByText('저장했습니다.', { exact: true })).toBeVisible();
   expect(puts).toBe(1);
   await expect(save).toHaveAttribute('aria-disabled', 'true');
   expect(
@@ -1390,16 +1390,13 @@ test('the keyboard alone makes a card and works on its blocks', async ({ page, c
   await press(card.getByRole('button', { name: '오토 블록 삭제' }));
   await expectOrder();
   await expect(band).toBeFocused();
-  // Shown once in the steps header's status line, and said once in the live region (29.8, C13).
-  await expect(page.locator('.steps-status')).toHaveText('블록을 삭제했습니다.');
-  await expect(page.locator('p.visually-hidden[aria-live="polite"]')).toHaveText(
-    '블록을 삭제했습니다.',
-  );
+  // A done toast, said once through its live region (29.8, C13, 65.5).
+  await expect(page.locator('.toast-live')).toHaveText('블록을 삭제했습니다.');
 
   // Saved with the keyboard too; the bar is before everything else.
   await press(paletteGroup(page, '공용 블록').getByRole('button', { name: '그로기' }), 'Shift+Tab');
   await press(saveButton(page), 'Shift+Tab');
-  await expect(page.getByText('저장했습니다.')).toBeVisible();
+  await expect(page.locator('.toasts').getByText('저장했습니다.', { exact: true })).toBeVisible();
   await page.goto(`/tactics/${publicId}`);
   await expect(page.locator('li.tactic-card li.block')).toHaveCount(1);
   await expect(page.locator('li.tactic-card li.block')).toContainText('그로기');

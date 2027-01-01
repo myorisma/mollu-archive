@@ -445,62 +445,6 @@ li[data-dnd-dragging] > .drag-handle {
   font-size: var(--size-xs);
 }
 
-.steps-status.is-done {
-  color: var(--ink);
-}
-
-.steps-status.is-error {
-  color: var(--error);
-}
-
-/* "되돌리기" after a step's delete (Q16): as high as the line's key caps (1.25rem), so the
-   header never grows and the list does not move under the pointer. A touch screen gets a larger
-   press area out of the flow, kept inside the header gaps (5px up to the adders' row, 10px down to
-   the header's end), so it takes no tap from the buttons around it. */
-.steps-undo {
-  position: relative;
-  display: inline-block;
-  box-sizing: border-box;
-  height: 1.25rem;
-  /* Its line counts it 2px shorter at each end, so it never makes the line taller. */
-  margin: -2px 0;
-  padding: 0 6px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
-  background: var(--paper);
-  color: var(--ink);
-  font: inherit;
-  font-weight: 700;
-  line-height: calc(1.25rem - 2px);
-  vertical-align: middle;
-  cursor: pointer;
-}
-
-.steps-undo:hover {
-  background: var(--fog);
-}
-
-@media (any-pointer: coarse) {
-  .steps-undo::before {
-    content: "";
-    position: absolute;
-    inset: -5px -4px -10px;
-  }
-}
-
-.steps-check {
-  display: inline-block;
-  width: 0.55em;
-  height: 0.95em;
-  margin: 0 0.45em 0 0.1em;
-  border: solid currentColor;
-  border-width: 0 2.5px 2.5px 0;
-  /* Its box sits 0.1em low so it stays inside the line (a done line is as tall as the hint line);
-     the shift puts the drawn tick back where it was. */
-  vertical-align: -0.1em;
-  transform: translateY(-0.25em) rotate(45deg);
-}
-
 .keys-menu-list kbd,
 .pal-key {
   display: inline-grid;

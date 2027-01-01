@@ -9,7 +9,12 @@ import {
 } from 'react';
 import { UndoIcon } from './GameIcons';
 
-type Kind = 'done' | 'error';
+/**
+ * done: a check, goes by itself. lasting: a done one that stays until 닫기, for a notice that changes
+ * what is on screen. refused: goes by itself with the "!" mark, when a press did nothing. error:
+ * the "!" mark, an alert, stays until 닫기 (direction.md 65.4, 65.5).
+ */
+type Kind = 'done' | 'lasting' | 'refused' | 'error';
 /** The one action a toast may carry besides 닫기, an undo (65.4 "Action toast"). */
 type Action = { label: string; run: () => void };
 /** [trigger]: what had the focus as it was raised (the copy that failed), for 닫기 to give it back. */
@@ -27,8 +32,9 @@ type Toast = {
  */
 export type ShowToast = (kind: Kind, text: string, action?: Action) => () => void;
 
-/** Whether it stays until it is closed: an error, or one with an action. */
-const stays = (toast: Toast) => toast.kind === 'error' || toast.action !== undefined;
+/** Whether it stays until it is closed: an error, a lasting one, or one with an action. */
+const stays = (toast: Toast) =>
+  toast.kind === 'error' || toast.kind === 'lasting' || toast.action !== undefined;
 
 const ToastContext = createContext<ShowToast | null>(null);
 
@@ -74,8 +80,9 @@ export function shownOrder(list: readonly Toast[]): Toast[] {
 
 /**
  * The toasts (알림, direction.md 65.4): the result of a save or change, at the top of the content
- * area, newest on top. The stack comes first in the content's tab order. Done toasts are read
- * through one live region that is always in the page; an error toast is an alert with 닫기.
+ * area, newest on top. The stack comes first after the skip link in the tab order, so 닫기 is near
+ * the top; Esc closes the newest error toast. Done toasts are read through one live region that is
+ * always in the page; an error toast is an alert with 닫기.
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -132,11 +139,26 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       const trigger = focused instanceof HTMLElement && focused !== document.body ? focused : null;
       const added = { id: nextId.current, kind, text, action, trigger };
       setToasts((list) => stacked(list, added));
-      if (kind === 'done') setWaiting(added);
+      if (kind !== 'error') setWaiting(added);
       return () => close(added.id, trigger);
     },
     [close],
   );
+
+  // Esc closes the newest error toast (65.4, from 2026-12-24), when nothing else takes it. On the
+  // window, after the page's own listeners: an Esc they used (a menu, a bubble, the editor) is
+  // marked so, and one in an open dialog or popover or in a text field is theirs.
+  useEffect(() => {
+    const newest = toasts.findLast((toast) => toast.kind === 'error' && !leaving.has(toast.id));
+    if (newest === undefined) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || escTaken(event.target)) return;
+      event.preventDefault();
+      close(newest.id, newest.trigger);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [toasts, leaving, close]);
 
   return (
     <ToastContext.Provider value={show}>
@@ -156,6 +178,23 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {heard && <p key={heard.id}>{heard.text}</p>}
       </div>
     </ToastContext.Provider>
+  );
+}
+
+/** Whether an Esc is another part's: an open dialog or popover, or a text field. */
+function escTaken(target: EventTarget | null): boolean {
+  if (document.querySelector('dialog[open]')) return true;
+  try {
+    if (document.querySelector(':popover-open')) return true;
+  } catch {
+    // A browser without popovers has none open.
+  }
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      target.matches(
+        'textarea, select, input:not([type="button"], [type="checkbox"], [type="radio"], [type="submit"], [type="reset"])',
+      ))
   );
 }
 

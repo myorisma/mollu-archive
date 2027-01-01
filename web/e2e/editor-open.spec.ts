@@ -163,7 +163,7 @@ test('a press while locked changes nothing, moves the focus to the notice and sh
   await card.click({ force: true });
   await expect(notice(page)).toBeFocused();
   await expect(notice(page).locator('.draft-hint')).toHaveText(HINT);
-  await expect(page.locator('.party-status')).toHaveText('');
+  await expect(page.locator('.toast')).toHaveCount(0);
 
   // 저장 too.
   await page.getByRole('tab').first().focus();
@@ -199,7 +199,7 @@ test('이어서 편집 opens the draft without a write, then an edit is drafted 
   expect(await rowOf(page)).toEqual(['버리기']);
 
   await saveButton(page).click();
-  await expect(page.getByText('저장했습니다.')).toBeVisible();
+  await expect(page.locator('.toasts').getByText('저장했습니다.', { exact: true })).toBeVisible();
   await expect(notice(page)).toHaveCount(0);
   await page.reload();
   await expect(titleBox(page)).toHaveValue('이어서 고친 제목');
@@ -222,7 +222,9 @@ test('버리기 asks first, and the draft is gone after a reload', async ({ page
   );
   await dialog.getByRole('button', { name: '버리기' }).click();
   expect((await discarded).status()).toBe(200);
-  await expect(page.getByText('임시저장본을 버렸습니다.')).toBeVisible();
+  await expect(
+    page.locator('.toasts').getByText('임시저장본을 버렸습니다.', { exact: true }),
+  ).toBeVisible();
   await expect(notice(page)).toHaveCount(0);
   await expect(saveButton(page)).toBeFocused();
   await expect(titleBox(page)).toHaveValue(SAVED);
@@ -259,7 +261,9 @@ test('an unreadable draft is said, locks the editor, and only 버리기 frees it
     .getByRole('dialog', { name: '임시저장본을 버릴까요?' })
     .getByRole('button', { name: '버리기' })
     .click();
-  await expect(page.getByText('임시저장본을 버렸습니다.')).toBeVisible();
+  await expect(
+    page.locator('.toasts').getByText('임시저장본을 버렸습니다.', { exact: true }),
+  ).toBeVisible();
   await titleBox(page).fill('이제 고침');
   await expect(page.locator('.draft-note')).toHaveText(/^임시저장됨 /);
 });
@@ -312,11 +316,13 @@ test('a 409 while discarding reads the tactic again and discards nothing', async
     .getByRole('button', { name: '버리기' })
     .click();
   await conflicted;
-  await expect(
-    page.getByText(
+  // A done toast that stays until 닫기 (direction.md 65.4, 65.5).
+  const reread = page.locator('.toast', {
+    hasText:
       '다른 곳에서 이 택틱이 바뀌어 임시저장본을 버리지 않았습니다. 바뀐 내용을 다시 불러왔습니다.',
-    ),
-  ).toBeVisible();
+  });
+  await expect(reread).toBeVisible();
+  await expect(reread.getByRole('button', { name: '닫기' })).toBeVisible();
   await expect(page.locator('.conflict-panel')).toHaveCount(0);
   await expect(notice(page).locator('.draft-text')).toHaveText(OFFER);
   await expect(notice(page)).toBeFocused();
@@ -347,7 +353,7 @@ test('the keyboard goes from the notice to its buttons, and Enter twice publishe
   await expect(titleBox(page)).toHaveValue('임시로 둔 제목');
   await expect(notice(page)).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.getByText('저장했습니다.')).toHaveCount(0);
+  await expect(page.locator('.toasts').getByText('저장했습니다.', { exact: true })).toHaveCount(0);
   expect((await editResponse(page, publicId)).tactic.title).toBe(SAVED);
 
   // The editing regions come back to the keyboard after the choice.

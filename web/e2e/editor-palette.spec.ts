@@ -68,7 +68,7 @@ test('puts a boss gimmick from the palette into a card, by mouse and by keyboard
 
   await page.getByRole('textbox', { name: '택틱 제목', exact: true }).fill('보스 기믹 택틱');
   await page.getByRole('button', { name: '저장', exact: true }).click();
-  await expect(page.getByText('저장했습니다.')).toBeVisible();
+  await expect(page.locator('.toasts').getByText('저장했습니다.', { exact: true })).toBeVisible();
 
   await page.goto(editPath.replace(/\/edit$/, ''));
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('보스 기믹 택틱');
@@ -116,7 +116,7 @@ test('puts a copy in a party with the copier, and warns once the copier is out',
   await expect(page.locator('.copy-warning')).toHaveCount(0);
 
   await page.getByRole('button', { name: '저장', exact: true }).click();
-  await expect(page.getByText('저장했습니다.')).toBeVisible();
+  await expect(page.locator('.toasts').getByText('저장했습니다.', { exact: true })).toBeVisible();
 
   await page.goto(readPath(publicId));
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('사본 택틱');
@@ -134,7 +134,7 @@ test('puts a copy in a party with the copier, and warns once the copier is out',
   await expect(warning).toHaveText('!이 파티에 리오가 없어 사본을 쓸 수 없습니다.');
   await expect(warning.locator('.copy-warning-mark')).toHaveAttribute('aria-hidden', 'true');
   await page.getByRole('button', { name: '저장', exact: true }).click();
-  await expect(page.getByText('저장했습니다.')).toBeVisible();
+  await expect(page.locator('.toasts').getByText('저장했습니다.', { exact: true })).toBeVisible();
 
   // The read screen draws the copy as it is and has no warning.
   await page.goto(readPath(publicId));

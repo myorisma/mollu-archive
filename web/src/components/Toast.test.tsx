@@ -205,6 +205,80 @@ describe('toasts (direction.md 65.4)', () => {
   });
 });
 
+describe('the other kinds (direction.md 65.5)', () => {
+  it('keeps a lasting done toast until 닫기, read once through the live region', () => {
+    vi.useFakeTimers();
+    render(<Page />);
+    act(() => void show('lasting', '바뀐 내용을 다시 불러왔습니다.'));
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(doneToast()).toBe('바뀐 내용을 다시 불러왔습니다.');
+    expect(screen.queryByRole('alert')).toBeNull();
+    const pill = document.querySelector('.toast.is-lasting');
+    expect(pill?.querySelector('.toast-mark')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '닫기' }));
+    act(() => vi.advanceTimersByTime(160));
+    expect(document.querySelector('.toast')).toBeNull();
+  });
+
+  it('lets a refused press go by itself with the "!" mark, read through the live region', () => {
+    vi.useFakeTimers();
+    render(<Page />);
+    act(() => void show('refused', '카드를 먼저 고르세요.'));
+    expect(doneToast()).toBe('카드를 먼저 고르세요.');
+    expect(document.querySelector('.toast.is-refused')?.getAttribute('aria-hidden')).toBe('true');
+    act(() => vi.advanceTimersByTime(4000 + 160));
+    expect(document.querySelector('.toast')).toBeNull();
+  });
+});
+
+describe('Esc and the error toasts (direction.md 65.4, from 2026-12-24)', () => {
+  const esc = (target: Element = document.body) => fireEvent.keyDown(target, { key: 'Escape' });
+  const texts = () => [...document.querySelectorAll('.toast-text')].map((each) => each.textContent);
+
+  it('closes the newest error toast, one per press, and leaves a done one', () => {
+    vi.useFakeTimers();
+    render(<Page />);
+    act(() => void show('error', '오류 1'));
+    act(() => void show('error', '오류 2'));
+    act(() => void show('lasting', '다시 불러왔습니다.'));
+    esc();
+    act(() => vi.advanceTimersByTime(160));
+    expect(texts()).toEqual(['다시 불러왔습니다.', '오류 1']);
+    esc();
+    act(() => vi.advanceTimersByTime(160));
+    expect(texts()).toEqual(['다시 불러왔습니다.']);
+    esc();
+    act(() => vi.advanceTimersByTime(160));
+    expect(texts()).toEqual(['다시 불러왔습니다.']);
+  });
+
+  it('leaves the toast to an open dialog, a text field and an Esc already used', () => {
+    vi.useFakeTimers();
+    render(
+      <ToastProvider>
+        <Probe />
+        <input aria-label="코드" />
+        <button type="button" onKeyDown={(event) => event.preventDefault()}>
+          메뉴
+        </button>
+        <dialog>명함 꾸미기</dialog>
+      </ToastProvider>,
+    );
+    act(() => void show('error', '저장하지 못했습니다.'));
+    esc(screen.getByRole('textbox', { name: '코드' }));
+    esc(screen.getByRole('button', { name: '메뉴' }));
+    const dialog = document.querySelector('dialog') as HTMLDialogElement;
+    dialog.setAttribute('open', '');
+    esc(dialog);
+    act(() => vi.advanceTimersByTime(160));
+    expect(texts()).toEqual(['저장하지 못했습니다.']);
+    dialog.removeAttribute('open');
+    esc();
+    act(() => vi.advanceTimersByTime(160));
+    expect(texts()).toEqual([]);
+  });
+});
+
 describe('the action toast (direction.md 65.4)', () => {
   const action = (id: number, text = `채움 ${id}`) => ({
     ...done(id, text),

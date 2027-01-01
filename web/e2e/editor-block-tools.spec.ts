@@ -258,11 +258,11 @@ test('"−" takes the target out without moving the row, and the focus goes to "
 
   const add = plate.getByRole('button', { name: 'EX 학생10001 대상 고르기' });
   await expect(add).toBeFocused();
-  // Shown once in the steps header's status line, and said once in the live region (29.8, C13).
-  await expect(page.locator('.steps-status')).toHaveText('대상을 뺐습니다.');
-  await expect(page.locator('p.visually-hidden[aria-live="polite"]')).toHaveText(
-    '대상을 뺐습니다.',
-  );
+  // A done toast, said once through its live region (29.8, C13, 65.5).
+  await expect(
+    page.locator('.toasts').getByText('대상을 뺐습니다.', { exact: true }),
+  ).toBeVisible();
+  await expect(page.locator('.toast-live')).toHaveText('대상을 뺐습니다.');
   await expect(plate).toHaveClass(/\bis-pale\b/);
   expect((await box(plate)).height).toBeCloseTo(height, 1);
   expect((await box(next)).y).toBeCloseTo(nextTop, 0);
@@ -297,55 +297,34 @@ test('the chosen block has no arrows, and the list leaves its tools room', async
   expect(x.y).toBeGreaterThanOrEqual(list.y);
 });
 
-// Q16: a card goes by its delete button, never a Delete key, and "되돌리기" in the status line takes
-// it back as one undo, from the keyboard too.
-test('a deleted card comes back with 되돌리기 in the status line', async ({ page, context }) => {
+// Q16: a card goes by its delete button, never a Delete key, and its toast's "되돌리기" takes it
+// back as one undo, from the keyboard too (65.5).
+test("a deleted card comes back with its toast's 되돌리기", async ({ page, context }) => {
   await open(page, context);
-  // The status line does not grow with 되돌리기: the header keeps its height and the list its place
-  // under it (the page itself may scroll to the focused step).
+  // The header keeps only its hint: it does not grow.
   const head = page.locator('.steps-head');
-  const list = page.locator('.steps-scroll');
-  const before = { head: await box(head), list: await box(list) };
+  const before = await box(head);
   await page.getByRole('button', { name: '카드 삭제', exact: true }).click();
   await expect(page.locator('#card-s1')).toHaveCount(0);
-  await expect(page.locator('.steps-undo')).toBeVisible();
-  expect((await box(head)).height).toBeCloseTo(before.head.height, 1);
-  expect((await box(list)).y - (await box(head)).y).toBeCloseTo(before.list.y - before.head.y, 1);
-  const status = page.locator('.steps-status');
-  await expect(status).toHaveText('카드를 지웠습니다 · 되돌리기');
-  await expect(page.locator('p.visually-hidden[aria-live="polite"]')).toHaveText(
-    'Auto 카드를 지웠습니다. 되돌리기로 되살릴 수 있습니다.',
-  );
-  // A touch press area may reach 5px up and 10px down: the gaps are there, so it covers neither the
-  // adders' row above nor the list below. The 5 and 10 are the inset of the coarse-pointer
-  // `.steps-undo::before` rule in styles.css, which these fine-pointer runs do not draw: change
-  // them together.
-  const undo = await box(page.locator('.steps-undo'));
-  const row = await box(page.locator('.steps-head-row'));
-  const headBox = await box(head);
-  expect(undo.y - 5).toBeGreaterThanOrEqual(row.y + row.height);
-  expect(undo.y + undo.height + 10).toBeLessThanOrEqual(headBox.y + headBox.height);
-  const takeBack = status.getByRole('button', { name: '되돌리기' });
+  const takeBack = page.locator('.toasts').getByRole('button', { name: '되돌리기' });
+  await expect(takeBack).toBeVisible();
+  expect((await box(head)).height).toBeCloseTo(before.height, 1);
+  const said = page.locator('.toast-live');
+  await expect(said).toHaveText('카드를 지웠습니다');
   await takeBack.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('#card-s1')).toHaveCount(1);
   await expect(page.locator('[data-focus="step-s1"]')).toBeFocused();
-  await expect(status).toHaveText('실행 취소: 카드 삭제 (Auto 카드)');
+  await expect(said).toHaveText('실행 취소: 카드 삭제 (Auto 카드)');
 
-  // Ctrl+Z or a digit pressed on the focused 되돌리기 takes it away: the focus goes to the card it
-  // brought back, or to the end slot's "+ 카드", never to the page.
+  // Ctrl+Z pressed on the focused 되돌리기 takes it away: the focus goes to the card it brought
+  // back, never to the page.
   await page.getByRole('button', { name: '카드 삭제', exact: true }).click();
   await takeBack.focus();
   await page.keyboard.press('Control+z');
   await expect(page.locator('#card-s1')).toHaveCount(1);
-  await expect(page.locator('[data-focus="step-s1"]')).toBeFocused();
-  await page.getByRole('button', { name: '카드 삭제', exact: true }).click();
-  await takeBack.focus();
-  await page.keyboard.press('1');
   await expect(takeBack).toHaveCount(0);
-  await expect(
-    page.locator('.steps-add-slot').getByRole('button', { name: '맨 끝에 카드 추가', exact: true }),
-  ).toBeFocused();
+  await expect(page.locator('[data-focus="step-s1"]')).toBeFocused();
 });
 
 // Safari, and Firefox on macOS, leave the focus on the page on a mouse click: the next mouse action
@@ -357,7 +336,8 @@ test('a mouse action after a delete leaves the focus and the scroll alone', asyn
 }) => {
   await open(page, context);
   await page.getByRole('button', { name: '카드 삭제', exact: true }).click();
-  await expect(page.locator('.steps-undo')).toBeVisible();
+  const takeBack = page.locator('.toasts').getByRole('button', { name: '되돌리기' });
+  await expect(takeBack).toBeVisible();
   const adder = page
     .locator('.steps-add-slot')
     .getByRole('button', { name: '맨 끝에 카드 추가', exact: true });
@@ -372,9 +352,9 @@ test('a mouse action after a delete leaves the focus and the scroll alone', asyn
   };
   // The start-skill mode, then a pick: the content changes and nothing else takes the focus.
   await press(page.getByRole('button', { name: '시작 스킬 편집 모드' }));
-  await expect(page.locator('.steps-undo')).toBeVisible();
+  await expect(takeBack).toBeVisible();
   const before = await press(page.getByRole('button', { name: / 시작 스킬$/ }).first());
-  await expect(page.locator('.steps-undo')).toHaveCount(0);
+  await expect(takeBack).toHaveCount(0);
   await expect(adder).not.toBeFocused();
   expect(await scrolled()).toEqual(before);
 });

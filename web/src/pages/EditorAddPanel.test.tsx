@@ -6,6 +6,7 @@ import type { TacticDocument } from '../api';
 import { EDIT_STUDENTS, editResponse, editServer } from '../testing/editorFixtures';
 import { settle } from '../testing/fakeServer';
 import { EXAMPLE } from '../testing/tacticFixtures';
+import { doneToast } from '../testing/toasts';
 
 // Plan 3.2c: the student add panel of the party board, which adds student after student, the
 // assist too, and moves its target with the arrows.
@@ -130,9 +131,7 @@ describe('the student add panel', () => {
 
     // Full: the panel closes and the focus goes to the last card.
     expect(within(dialog).queryByRole('region', { name: '학생 편성' })).toBeNull();
-    expect(dialog.querySelector('.party-status')?.textContent).toBe(
-      '시험학생삼을 스페셜 2번에 편성했습니다. 여섯 자리가 다 찼습니다.',
-    );
+    expect(doneToast()).toBe('시험학생삼을 스페셜 2번에 편성했습니다. 여섯 자리가 다 찼습니다.');
     await waitFor(() =>
       expect(document.activeElement).toBe(
         within(dialog).getByRole('button', { name: '시험학생삼 빼기' }),
@@ -307,11 +306,9 @@ describe('the student add panel', () => {
     );
     expect(where(panel())).toBe('스트라이커 2번');
 
-    fireEvent.click(shownParty().getByRole('button', { name: '되돌리기' }));
+    fireEvent.click(screen.getByRole('button', { name: '되돌리기' }));
     expect(shownParty().queryByRole('region', { name: '학생 편성' })).toBeNull();
-    expect(document.querySelector('.party-panel:not([hidden]) .party-status')?.textContent).toBe(
-      '시험학생사를 되돌렸습니다. 여섯 자리가 다 찼습니다.',
-    );
+    expect(doneToast()).toBe('시험학생사를 되돌렸습니다. 여섯 자리가 다 찼습니다.');
     await waitFor(() =>
       expect(document.activeElement).toBe(
         shownParty().getByRole('button', { name: '시험학생사 빼기' }),

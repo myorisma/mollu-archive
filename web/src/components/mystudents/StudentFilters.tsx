@@ -393,7 +393,10 @@ export function DropdownFilters({ state }: { state: FilterState }) {
       if (focus) button.current?.focus();
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') close(true);
+      if (event.key !== 'Escape') return;
+      // Used here, so a listener after this one (the error toast's) leaves it.
+      event.preventDefault();
+      close(true);
     };
     const onPress = (event: PointerEvent) => {
       if (!box.current?.contains(event.target as Node)) close(false);

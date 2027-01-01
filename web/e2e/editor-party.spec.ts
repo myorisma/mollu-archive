@@ -42,7 +42,9 @@ const name = (id: number) => {
 };
 
 const board = (page: Page) => page.locator('.party-panel:not([hidden]) .party-setup');
-const status = (page: Page) => board(page).locator('.party-status');
+// The party's results are toasts (direction.md 65.5): what their live region read last.
+const status = (page: Page) => page.locator('.toast-live');
+const takeBack = (page: Page) => page.locator('.toasts').getByRole('button', { name: '되돌리기' });
 const skillNames = (page: Page) => board(page).locator('.skill-row .skill-card');
 
 /** SMALL_DOCUMENT with no start skill yet. */
@@ -75,7 +77,7 @@ async function shoot(page: Page, testInfo: TestInfo, what: string) {
   await page.setViewportSize({ width: 1280, height: 800 });
 }
 
-/** The board and its notice alone, at 1280 and 390, light, dark and forced colors. */
+/** The board and the toast over it, at 1280 and 390, light, dark and forced colors. */
 async function shootNotice(page: Page, testInfo: TestInfo, what: string) {
   await page.mouse.move(0, 0);
   for (const look of ['light', 'dark', 'forced'] as const) {
@@ -84,14 +86,8 @@ async function shootNotice(page: Page, testInfo: TestInfo, what: string) {
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 900 });
       await board(page).locator('.fboard').scrollIntoViewIfNeeded();
-      const [top, end] = [
-        await board(page).locator('.fboard').boundingBox(),
-        await status(page).boundingBox(),
-      ];
-      if (!top || !end) continue;
       await page.screenshot({
         path: testInfo.outputPath(`${testInfo.project.name}-${what}-${look}-${width}.png`),
-        clip: { x: 0, y: top.y - 8, width, height: end.y + end.height - top.y + 16 },
         animations: 'disabled',
       });
     }
@@ -181,33 +177,23 @@ test('a pressed card leaves with its start skill and comes back', async ({
 
   await expect(skillNames(page)).toHaveCount(2);
   await page.getByRole('button', { name: `${name(10001)} 빼기` }).click();
-  await expect(status(page)).toHaveText(`${name(10001)}을 뺐습니다. 되돌리기`);
+  await expect(status(page)).toHaveText(`${name(10001)}을 뺐습니다.`);
   await expect(
     page.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 선택' }),
   ).toBeFocused();
   await expect(skillNames(page)).toHaveCount(1);
 
-  // The notice box (direction.md 29.4): a 4px bar, and "되돌리기" a 44px press box pinned at its
-  // right end, at 1280 and at 390 where the sentence wraps on its left.
+  // The action toast (direction.md 29.4, 65.4): "되돌리기" a 44px press box, at 1280 and 390.
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
-    const look = await status(page).evaluate((box) => {
-      const button = box.querySelector('button') as HTMLElement;
-      const [outer, inner] = [box.getBoundingClientRect(), button.getBoundingClientRect()];
-      const style = getComputedStyle(box);
-      return {
-        bar: style.borderLeftWidth,
-        right: Math.round(outer.right - Number.parseFloat(style.paddingRight) - inner.right),
-        height: Math.round(inner.height),
-      };
-    });
-    expect(look, `${width}`).toEqual({ bar: '4px', right: 0, height: 44 });
+    await expect(takeBack(page)).toBeVisible();
+    expect(Math.round((await takeBack(page).boundingBox())?.height ?? 0), `${width}`).toBe(44);
   }
   if (SHOTS && testInfo.project.name === 'chromium')
     await shootNotice(page, testInfo, 'party-notice');
   await page.setViewportSize({ width: 1280, height: 720 });
 
-  await page.getByRole('button', { name: '되돌리기' }).click();
+  await takeBack(page).click();
   await expect(page.getByRole('button', { name: `${name(10001)} 빼기` })).toBeFocused();
   await expect(skillNames(page).first()).toHaveAccessibleName(`시작 스킬 1번 ${name(10001)}`);
   await expect(skillNames(page)).toHaveCount(2);
@@ -695,7 +681,7 @@ test('the cards are at 80%, the assist badge hangs, and a full party closes the 
   await board(page).getByRole('button', { name: 'EMPTY, 스트라이커 2번 빈 자리 선택' }).click();
   await expect(addPanel(page)).toBeVisible();
   await expect(addPanel(page).locator('.add-title')).toContainText('학생 편성 · 지금 자리');
-  await board(page).getByRole('button', { name: '되돌리기' }).click();
+  await takeBack(page).click();
   await expect(addPanel(page)).toHaveCount(0);
   await expect(status(page)).toHaveText(`${name(9001)}을 되돌렸습니다. 여섯 자리가 다 찼습니다.`);
   await expect(page.getByRole('button', { name: `${name(9001)} 빼기` })).toBeFocused();

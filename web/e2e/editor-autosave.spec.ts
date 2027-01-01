@@ -68,7 +68,7 @@ test('a draft is kept, offered again, and read only once saved', async ({ page, 
   await expect(heading(reader)).toHaveText(SAVED);
 
   await saveButton(page).click();
-  await expect(page.getByText('저장했습니다.')).toBeVisible();
+  await expect(page.locator('.toasts').getByText('저장했습니다.', { exact: true })).toBeVisible();
   await expect(page.locator('.editor-state .saved')).toHaveText(/^저장됨 \d\d:\d\d$/);
   await expect(notice(page)).toHaveCount(0);
   await reader.reload();
@@ -111,7 +111,7 @@ test('saving while a draft is on its way meets no conflict', async ({ page, cont
   expect(writes, 'the save waits for the draft').toEqual(['draft']);
 
   release();
-  await expect(page.getByText('저장했습니다.')).toBeVisible();
+  await expect(page.locator('.toasts').getByText('저장했습니다.', { exact: true })).toBeVisible();
   await expect(page.locator('.conflict-panel')).toHaveCount(0);
   expect(writes).toEqual(['draft', 'save']);
   expect(statuses).toEqual([200, 200]);
