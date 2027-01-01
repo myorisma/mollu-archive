@@ -49,6 +49,7 @@ import {
   filterBook,
 } from '../studentBook';
 import { storage } from '../theme';
+import { useEntryState, useScrollPlace } from '../useScrollPlace';
 
 const TITLE = '내 학생';
 /** 보기 방식 is remembered per device (67.1a). */
@@ -91,6 +92,8 @@ function MyStudentsScreen() {
   const [data, setData] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
+  // Back from a student (the card names link there, 68.4) finds the list where it was.
+  useScrollPlace(data !== null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: 다시 시도 (attempt) asks again
   useEffect(() => {
@@ -161,8 +164,12 @@ function StudentsView({
   data: Loaded;
   setData: (update: (now: Loaded | null) => Loaded | null) => void;
 }) {
-  const [filter, setFilter] = useState<BookFilter>(EMPTY_BOOK);
-  const [order, setOrder] = useState<SortOrder>(() => defaultSort(data.anyReleasedOn));
+  // Kept per history entry, so Back from a student finds them as they were.
+  const [filter, setFilter] = useEntryState<BookFilter>('my-students-filter', EMPTY_BOOK);
+  const [order, setOrder] = useEntryState<SortOrder>(
+    'my-students-order',
+    defaultSort(data.anyReleasedOn),
+  );
   const [view, setViewState] = useState<ViewMode>(readView);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [importing, setImporting] = useState(false);
