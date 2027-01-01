@@ -16,7 +16,7 @@ import {
   pointerAt,
   type Range,
   rankTick,
-  scoreAt,
+  scoresIn,
   stepPointer,
   wholeRange,
   zoomIn,
@@ -148,10 +148,12 @@ export function RankingGraph({
   // The rank scale: the cut, the last rank, then the round ranks where they stand 12px clear of
   // each other and of 「↑ 점수」 on the same row.
   const marks: Mark[] = [{ x: plot.x - 6, text: '↑ 점수', anchor: 'end', hidden: true }];
-  const fits = (left: number, w: number) =>
+  // The cut's words go first and may stand near 「↑ 점수」: only the marks drawn keep them out.
+  const fits = (left: number, w: number, cut = false) =>
     left >= 0 &&
     left + w <= width &&
     !marks.some((mark) => {
+      if (cut && mark.hidden) return false;
       const mw = textWidth(mark.text);
       const ml =
         mark.anchor === 'start' ? mark.x : mark.anchor === 'end' ? mark.x - mw : mark.x - mw / 2;
@@ -161,7 +163,7 @@ export function RankingGraph({
     const w = textWidth(each.text);
     const l =
       each.anchor === 'start' ? each.x : each.anchor === 'end' ? each.x - w : each.x - w / 2;
-    if (!fits(l, w)) return false;
+    if (!fits(l, w, each.cut)) return false;
     marks.push(each);
     return true;
   };
@@ -201,11 +203,13 @@ export function RankingGraph({
     const side = sides.sort((p, q) => q[1] - q[0] - (p[1] - p[0]))[0] as [number, number];
     const word = DIFFICULTY_GAME_WORDS[each.difficulty];
     if (side[1] - side[0] < textWidth(word) + 8) return [];
-    const middle = Math.round((from + to) / 2);
-    // Over the line at its middle, kept under the rank scale's row.
-    return [
-      { word, x: (side[0] + side[1]) / 2, y: Math.max(plot.y + 16, y(scoreAt(curve, middle)) - 7) },
-    ];
+    // 7px over the line's highest point under the whole word; a name that would reach the rank
+    // scale's row to clear it is left out.
+    const center = (side[0] + side[1]) / 2;
+    const half = textWidth(word) / 2;
+    const high = scoresIn(curve, { from: rankAtX(center - half), to: rankAtX(center + half) }).hi;
+    const baseline = y(high) - 7;
+    return baseline < plot.y + 16 ? [] : [{ word, x: center, y: baseline }];
   });
 
   const svgPoint = (event: PointerEvent<SVGSVGElement>) => {

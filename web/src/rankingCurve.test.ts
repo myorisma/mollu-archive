@@ -11,6 +11,7 @@ import {
   pointerAt,
   rankTick,
   scoreAt,
+  scoresIn,
   stepPointer,
   wholeRange,
   zoomIn,
@@ -80,6 +81,16 @@ describe('the line', () => {
     expect(scoreAt(CURVE, 20_000)).toBe(39_000_000);
     expect(scoreAt(CURVE, 22_935)).toBe(38_950_000);
     expect(scoreAt(CURVE, 1)).toBe(40_000_000);
+  });
+
+  it('gives the highest score over a span, at its sloped end, not its middle (a name clears it)', () => {
+    const sloped: Curve = [
+      [1, 40_000_000],
+      [1_000, 30_000_000],
+      [3_000, 10_000_000],
+    ];
+    expect(scoresIn(sloped, { from: 500, to: 2_000 }).hi).toBe(scoreAt(sloped, 500));
+    expect(scoresIn(sloped, { from: 500, to: 2_000 }).hi).toBeGreaterThan(scoreAt(sloped, 1_250));
   });
 });
 
