@@ -1,0 +1,60 @@
+/* Student names as the way in (direction.md 68.4) ----------------------------------------------- */
+
+/*
+ * Where a student card has a press of its own, the name under it is the link to the student:
+ * --link, --link-hover on hover, the focus ring, painted over the picture above so the ring is whole.
+ * The read screen's 편성 card: the base name (the clip is on the inner span), the variant line muted
+ * as before.
+ */
+.fcard-name-link {
+  position: relative;
+  z-index: 1;
+  grid-area: base;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--link);
+}
+
+/* The press area: from the name down, 44px at least (rules 2), into the space under the card and
+   never over the picture. */
+.fcard-name-link::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: max(100%, 44px);
+}
+
+.fcard-name-link:hover {
+  color: var(--link-hover);
+}
+
+.fcard-name-link > .fcard-base {
+  display: block;
+}
+
+/* 내 학생's card: the button is the picture and the band, the two name lines under it the link, both
+   in --link (a 미보유 name is no longer muted: the grey picture says it). The band sits on the
+   picture's foot, which is now the button's. The link reaches 9px into the 10px gap under it, a
+   44px press area (rules 2). */
+.mys-card:has(> .mys-card-name) .mys-card-button > .portrait-badge {
+  bottom: 0;
+}
+
+.mys-card-name {
+  position: relative;
+  z-index: 1;
+  display: block;
+  margin-bottom: -9px;
+  padding-bottom: 9px;
+  border-radius: var(--radius-s);
+  color: var(--link);
+}
+
+.mys-card-name:hover {
+  color: var(--link-hover);
+}
+
+.mys-card .mys-card-name :is(.portrait-name, .portrait-costume) {
+  color: inherit;
+}

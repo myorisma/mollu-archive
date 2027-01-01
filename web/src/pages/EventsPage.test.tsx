@@ -580,8 +580,35 @@ describe('the event page (90.2, 90.3)', () => {
     expect(runs[0].textContent).toContain('신규');
     expect(runs[1].textContent).toContain('복각');
     expect(runs[1].textContent).toContain('학생 9');
+    // Each portrait links to its student (68.4); not the one the list lacks.
+    const links = (run: Element) =>
+      [...run.querySelectorAll('.portrait')].map(
+        (one) => one.querySelector('a')?.getAttribute('href') ?? null,
+      );
+    expect(runs.flatMap(links).filter((href) => href === null)).toHaveLength(1);
+    expect(runs.flatMap(links).filter((href) => href?.startsWith('/students/'))).toHaveLength(3);
+    expect(
+      within(runs[1] as HTMLElement)
+        .getByText('학생 9')
+        .closest('.portrait')
+        ?.querySelector('a'),
+    ).toBeNull();
     // Without older runs of its own nothing folds, however many panels (90.8).
     expect(region.querySelector('details')).toBeNull();
+
+    // Back from a student finds the page where it was (68.1, useScrollPlace).
+    const to = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 700 });
+    window.dispatchEvent(new Event('scroll'));
+    fireEvent.click(region.querySelector('a.portrait-link') as HTMLElement);
+    await waitFor(() => expect(window.location.pathname).toMatch(/^\/students\//));
+    await act(async () => {
+      window.history.back();
+      await new Promise((done) => setTimeout(done, 20));
+    });
+    await screen.findByRole('region', { name: '픽업 학생' });
+    await waitFor(() => expect(to).toHaveBeenCalledWith(0, 700));
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
   });
 
   it('draws one panel without dates when every run has the same students, none without pickups', async () => {

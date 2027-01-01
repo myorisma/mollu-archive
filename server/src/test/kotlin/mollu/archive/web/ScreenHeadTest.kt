@@ -105,6 +105,12 @@ class ScreenHeadTest : TacticDbTest() {
             "/raids/${TacticTestData.ALPHA}",
         )
         assertHead(
+            "/raids/drill/shooting",
+            "사격 시험 · 몰루 아카이브",
+            "블루 아카이브 종합전술시험 사격 시험의 정보. 비공식 팬 아카이브",
+            "/raids/drill/shooting",
+        )
+        assertHead(
             "/stories/events/961",
             "가짜 축제 · 몰루 아카이브",
             "블루 아카이브 이벤트 스토리 가짜 축제의 정보. 비공식 팬 아카이브",

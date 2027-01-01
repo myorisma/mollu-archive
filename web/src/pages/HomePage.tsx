@@ -4,6 +4,7 @@ import { useAccount } from '../account';
 import { type ForecastItem, fetchForecast, fetchHome, type Home } from '../api';
 import { LoginButton } from '../components/Guards';
 import { asOfLabel, maintenanceLine } from '../forecast';
+import { useBattleGrowth } from '../homeGrowth';
 import {
   HOME_NOTICES,
   homeNoticeBackOf,
@@ -12,6 +13,7 @@ import {
   withdrawnOf,
 } from '../login';
 import { useArrivalFocus } from '../useArrivalFocus';
+import { useScrollPlace } from '../useScrollPlace';
 import { HomeBirthdays, HomeLinks, HomeMainStory, HomeNews, HomeUpdates } from './HomeMonth';
 import {
   HomeBattle,
@@ -74,6 +76,8 @@ export function HomePage() {
       });
     return () => controller.abort();
   }, []);
+  // Back from a student a portrait links to finds the home where it was (68.4).
+  useScrollPlace(home !== null && forecast !== null);
   // A guard's way here replaces the entry: the notice is read as a status, the focus stays.
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocus(heading);
@@ -158,6 +162,9 @@ function HomeBody({
   now: Date;
 }) {
   const maintenance = items && maintenanceLine(items, now);
+  // The left column grows with a taller right stack (71.2).
+  const battleRow = useRef<HTMLDivElement>(null);
+  useBattleGrowth(battleRow, [items, home]);
   return (
     <>
       <section className="home-now" aria-labelledby="home-ongoing">
@@ -175,7 +182,7 @@ function HomeBody({
       </section>
       <div className="home-grid">
         {items && <HomePickups items={items} now={now} />}
-        <div className="home-battle-row">
+        <div className="home-battle-row" ref={battleRow}>
           {items && (
             <div className="home-left">
               <HomeBattle items={items} now={now} />

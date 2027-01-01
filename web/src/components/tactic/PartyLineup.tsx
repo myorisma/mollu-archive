@@ -1,6 +1,7 @@
 import type { Member, Party } from '../../api';
+import { detailHref } from '../../studentDetail';
 import { startHpText } from '../../tactic/format';
-import type { TacticNames } from '../../tactic/names';
+import { type TacticNames, UNKNOWN_STUDENT } from '../../tactic/names';
 import { SLOTS, SPECIALS, STRIKERS } from '../../tactic/slots';
 import { hasSpec, shownSpec } from '../../tactic/spec';
 import { RoleName } from '../GameIcons';
@@ -22,10 +23,13 @@ export function PartyLineup({
   party,
   index,
   names,
+  linkNames = false,
 }: {
   party: Party;
   index: number;
   names: TacticNames;
+  /** The read screen links each card name to the student (68.4); the editor's preview does not. */
+  linkNames?: boolean;
 }) {
   const lines = [
     {
@@ -66,6 +70,11 @@ export function PartyLineup({
                           spec={shownSpec(member, student.hasUniqueItem)}
                           assist={member.assist}
                           pick={at >= 0 ? at : null}
+                          nameHref={
+                            !linkNames || student.name === UNKNOWN_STUDENT
+                              ? undefined
+                              : detailHref(student.id, 'stat')
+                          }
                           form={
                             student.formNo === null ? undefined : (
                               <FormMark formNo={student.formNo} />

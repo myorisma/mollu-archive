@@ -127,6 +127,9 @@ function serve() {
   return fakeServer({
     'GET /api/v1/me': notLoggedIn,
     'GET /api/v1/signup': () => Response.json(signupStatus()),
+    // The 제약해제결전 and 종합전술시험 groups (88.15) have their own test (e2e floor-drill).
+    'GET /api/v1/multi-floor-raids': () => Response.json({ bosses: [] }),
+    'GET /api/v1/drills': () => Response.json({ drills: [] }),
     'GET /api/v1/seasons': () =>
       Response.json({
         seasons: [

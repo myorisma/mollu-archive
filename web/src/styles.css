@@ -37,6 +37,7 @@
 @import "./styles/home.css";
 @import "./styles/home-slot-date.css";
 @import "./styles/home-square-art.css";
+@import "./styles/home-grow.css";
 @import "./styles/list-filter.css";
 @import "./styles/game-icons.css";
 @import "./styles/plate-controls.css";
@@ -57,6 +58,7 @@
 @import "./styles/my-students.css";
 @import "./styles/my-students-select.css";
 @import "./styles/student-book.css";
+@import "./styles/student-name-links.css";
 @import "./styles/student-detail.css";
 @import "./styles/recruitment.css";
 @import "./styles/guide.css";

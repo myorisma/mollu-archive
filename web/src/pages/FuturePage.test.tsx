@@ -219,6 +219,18 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(screen.queryByRole('region', { name: '날짜 미정' })).toBeNull();
   });
 
+  it('links each pickup portrait to its student, but not one the base data lacks (68.4)', async () => {
+    stubFetch(json(sampleForecast()));
+    render(<App />);
+    await screen.findByRole('region', { name: '진행 중' });
+
+    const known = screen.getByRole('link', { name: /^시험학생다/ });
+    expect(known.getAttribute('href')).toBe('/students/91003');
+    expect(known.closest('li')?.className).toContain('portrait');
+    const unknown = screen.getByText('학생 91004').closest('li') as HTMLElement;
+    expect(unknown.querySelector('a')).toBeNull();
+  });
+
   it('marks only confirmed rows with the 확정 badge; a forecast says 예상 in hidden text', async () => {
     stubFetch(json(sampleForecast()));
     const { container } = render(<App />);

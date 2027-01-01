@@ -41,8 +41,11 @@ export function TacticView({
   pressed,
   onPress,
   score,
+  linkNames = false,
 }: {
   document: TacticDocument;
+  /** The 편성 card names link to the students: the read screen only (68.4). */
+  linkNames?: boolean;
   names: TacticNames;
   party: number;
   onPartyChange: (party: number) => void;
@@ -87,7 +90,7 @@ export function TacticView({
                 // With no card to focus, the panel itself takes the focus (WAI-ARIA tabs).
                 tabIndex={hasCard ? undefined : 0}
               >
-                <PartyLineup party={each} index={index} names={names} />
+                <PartyLineup party={each} index={index} names={names} linkNames={linkNames} />
                 {/* The cards and the clear time under them, one box: the wide read screen puts
                     it in its right column (styles.css, 33.2). */}
                 <div className="party-cards">

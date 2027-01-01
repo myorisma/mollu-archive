@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 import { splitStudentName } from '../tactic/studentName';
 import { useFace } from './StudentFace';
 
@@ -32,7 +33,9 @@ export function portraitPicture(
  * head-and-shoulders shape drawn in CSS. Each keeps the card's size, so a row never moves. The name
  * is always text, so every picture is alt="". [band] ("신규 한정", "복각", "아카이브") is the
  * translucent band across the picture's foot; in the DOM it comes after the name, so the card reads
- * "{이름}, {band}". It is a list item: a group of portraits is a `ul` ([StudentPortraits]).
+ * "{이름}, {band}". It is a list item: a group of portraits is a `ul` ([StudentPortraits]). With [to]
+ * the whole card, the sticker and the caption too, is one link (68.4); without it, no link, so a
+ * card with a press of its own (the 천장 교환 New corner) never nests one.
  */
 export function StudentPortrait({
   name,
@@ -44,6 +47,7 @@ export function StudentPortrait({
   caption = null,
   missing = false,
   rim = null,
+  to = null,
 }: {
   name: string;
   collectionUrl?: string | null;
@@ -58,11 +62,11 @@ export function StudentPortrait({
   missing?: boolean;
   /** The 모집 유형's rim in place of the white-to-sky one (63.4 "Kind rim", 101). */
   rim?: Rim | null;
+  /** The student's detail (68.4, `portraitHref`): the whole card links there; null for none. */
+  to?: string | null;
 }) {
-  return (
-    <li
-      className={`portrait portrait-${size}${rim ? ` is-rim-${rim}` : ''}${missing ? ' is-missing' : ''}`}
-    >
+  const card = (
+    <>
       <PortraitPicture collectionUrl={collectionUrl} imageUrl={imageUrl} />
       <PortraitName name={name} />
       {caption}
@@ -73,6 +77,19 @@ export function StudentPortrait({
         </span>
       )}
       {sticker}
+    </>
+  );
+  return (
+    <li
+      className={`portrait portrait-${size}${rim ? ` is-rim-${rim}` : ''}${missing ? ' is-missing' : ''}`}
+    >
+      {to ? (
+        <Link className="portrait-link" to={to}>
+          {card}
+        </Link>
+      ) : (
+        card
+      )}
     </li>
   );
 }
