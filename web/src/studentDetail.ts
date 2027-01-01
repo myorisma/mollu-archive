@@ -43,6 +43,14 @@ export function detailHref(id: number, tab: Tab): string {
   return tab === 'stat' ? `/students/${id}` : `/students/${id}?tab=${tab}`;
 }
 
+/**
+ * A shared portrait's link (direction.md 68.4): the student's detail, or null for a student the
+ * base data lacks (the server sends it without a name), whose detail does not exist.
+ */
+export function portraitHref(student: { id: number; name?: string | null }): string | null {
+  return student.name?.trim() ? detailHref(student.id, 'stat') : null;
+}
+
 // The tactic link (user 2026-12-22: no tactic numbers on this page) ---------------------------
 
 /** The tactic list with the student included (the list's own student filter). */

@@ -39,3 +39,39 @@ describe('Pager', () => {
     );
   });
 });
+
+describe('the page window (88.14 "Pager")', () => {
+  const shown = () =>
+    [...document.querySelectorAll('.pager-num')].map((item) => item.textContent ?? '');
+
+  it('keeps the first, the last and two on each side of the page, with 「…」 between', () => {
+    draw(1, 222);
+    expect(shown()).toEqual(['1', '2', '3', '…', '222']);
+    cleanup();
+    draw(100, 222);
+    expect(shown()).toEqual(['1', '…', '98', '99', '100', '101', '102', '…', '222']);
+    cleanup();
+    draw(222, 222);
+    expect(shown()).toEqual(['1', '…', '220', '221', '222']);
+  });
+
+  it('draws one left-out page as its number, and no 「…」 with few pages', () => {
+    draw(4, 7);
+    expect(shown()).toEqual(['1', '2', '3', '4', '5', '6', '7']);
+    cleanup();
+    draw(1, 5);
+    expect(shown()).toEqual(['1', '2', '3', '4', '5']);
+  });
+
+  it('makes 「…」 plain text, and says the page in words for the narrow form', () => {
+    draw(100, 222);
+    const gaps = [...document.querySelectorAll('.pager-num')].filter(
+      (item) => item.textContent === '…',
+    );
+    expect(gaps.every((gap) => gap.querySelector('a') === null)).toBe(true);
+    expect(screen.getByText('222페이지 가운데 100페이지')).toBeTruthy();
+    expect(document.querySelector('.pager-count [aria-hidden="true"]')?.textContent).toBe(
+      '100 / 222',
+    );
+  });
+});

@@ -223,18 +223,18 @@ describe('EditorPage', () => {
     expect(router.state.location.pathname).toBe('/tactics/T1/edit');
   });
 
-  it('lists 택틱 정보 as 점수, 클리어 타임, 시즌, 참고 영상, 설명 (direction.md 38.5)', async () => {
+  it('lists 택틱 정보 as 점수, 시즌, 참고 영상, 설명 (direction.md 38.5)', async () => {
     editServer();
     await openEditor();
 
     const cover = document.querySelector('details.cover');
     expect(cover?.querySelector('.summary-hint')?.textContent).toBe(
-      '점수, 클리어 타임, 시즌 태그, 참고 영상, 설명',
+      '점수, 시즌 태그, 참고 영상, 설명',
     );
     const labels = [...(cover?.querySelectorAll('.cover-grid > .field') ?? [])].map(
       (field) => field.querySelector('label, .boss-picker-label')?.textContent,
     );
-    expect(labels).toEqual(['점수', '클리어 타임', '시즌', '참고 영상', '설명']);
+    expect(labels).toEqual(['점수', '시즌', '참고 영상', '설명']);
     // The description stays two cells wide, last.
     expect(
       cover?.querySelector('.cover-grid > .field:last-child')?.classList.contains('wide'),
@@ -1047,7 +1047,7 @@ describe('EditorPage', () => {
   });
 
   // Spec 6.3 "Starting HP", 6.5: two optional numbers, and the score and clear time as text.
-  it('saves the starting HP as bars and ten thousands, and the score and clear time as text', async () => {
+  it('saves the starting HP as bars and ten thousands, the score and the party clear time as text', async () => {
     const server = serveExample({
       [PUT]: savedAnswer(4),
     });
@@ -1060,7 +1060,7 @@ describe('EditorPage', () => {
     fireEvent.change(man, { target: { value: '3800.5' } });
     expect(screen.queryByRole('textbox', { name: '원작자' })).toBeNull();
     fireEvent.change(screen.getByRole('textbox', { name: '점수' }), { target: { value: '4006+' } });
-    fireEvent.change(screen.getByRole('textbox', { name: '클리어 타임' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: /클리어 타임$/ }), {
       target: { value: '약 3분' },
     });
     fireEvent.click(saveButton());
@@ -1072,7 +1072,8 @@ describe('EditorPage', () => {
     expect(sent.tactic.document.schemaVersion).toBe(2);
     expect(sent.tactic.document.parties[0].startHp).toEqual({ man: 3800.5 });
     expect(sent.tactic.score).toBe('4006+');
-    expect(sent.tactic.clearTime).toBe('약 3분');
+    expect(sent.tactic.document.parties[0].clearTime).toBe('약 3분');
+    expect(sent.tactic).not.toHaveProperty('clearTime');
     expect(sent.tactic).not.toHaveProperty('originalAuthor');
   });
 
@@ -1119,6 +1120,10 @@ describe('EditorPage', () => {
     fireEvent.click(saveButton());
     const reload = await screen.findByRole('button', { name: '다시 불러오기' });
     await waitFor(() => expect(document.activeElement).toBe(reload));
+    // The partner first, the yes on the right (direction.md 5.2a).
+    expect(
+      [...(reload.parentElement?.querySelectorAll('button') ?? [])].map((each) => each.textContent),
+    ).toEqual(['내 편집 내용 남기기', '다시 불러오기']);
 
     fireEvent.click(screen.getByRole('button', { name: '내 편집 내용 남기기' }));
     expect(screen.queryByRole('button', { name: '다시 불러오기' })).toBeNull();
@@ -1203,6 +1208,35 @@ describe('EditorPage', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
       '택틱을 불러오지 못했습니다',
     );
+  });
+
+  it('loads again from 다시 불러오기, and puts the focus on 저장', async () => {
+    let reads = 0;
+    serveExample({
+      'GET /api/v1/students': () =>
+        reads++ === 0 ? problem(500) : Response.json({ students: [], anyReleasedOn: true }),
+    });
+    render(<App router={createMemoryRouter(routes, { initialEntries: ['/tactics/T1/edit'] })} />);
+
+    const retry = await screen.findByRole('button', { name: '다시 불러오기' });
+    fireEvent.click(retry);
+
+    await screen.findByRole('textbox', { name: '택틱 제목' });
+    await waitFor(() => expect(document.activeElement).toBe(saveButton()));
+  });
+
+  it('puts the focus on the h1 when 다시 불러오기 finds the tactic gone', async () => {
+    let reads = 0;
+    serveExample({
+      'GET /api/v1/tactics/T1/edit': () =>
+        reads++ === 0 ? problem(500) : problem(404, 'tacticNotFound'),
+    });
+    render(<App router={createMemoryRouter(routes, { initialEntries: ['/tactics/T1/edit'] })} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: '다시 불러오기' }));
+
+    const gone = await screen.findByRole('heading', { name: '없는 택틱입니다' });
+    await waitFor(() => expect(document.activeElement).toBe(gone));
   });
 
   it('says that the tactic is gone on a 404', async () => {
@@ -1745,9 +1779,9 @@ describe('EditorPage with the automatic draft', () => {
     const router = await openEditor();
     expect(titleBox().value).toBe('시험 택틱');
     expect(noticeText()).toMatch(OFFER);
-    expect(noticeButtons()).toEqual(['이어서 편집', '버리기']);
+    expect(noticeButtons()).toEqual(['버리기', '이어서 편집']);
     // direction.md 29.1, 5.2 "Four colours by role": the blue step and the red danger, both compact.
-    const [go, drop] = notice()?.querySelectorAll('.draft-actions button') ?? [];
+    const [drop, go] = notice()?.querySelectorAll('.draft-actions button') ?? [];
     expect([...go.classList]).toEqual(expect.arrayContaining(['ig-ok', 'is-compact']));
     expect([...drop.classList]).toEqual(expect.arrayContaining(['ig-danger', 'is-compact']));
     expect(notice()?.tagName).toBe('SECTION');
@@ -2019,7 +2053,7 @@ describe('EditorPage with the automatic draft', () => {
 
     await press('다시 불러오기');
     await flush();
-    expect(noticeButtons()).toEqual(['이어서 편집', '버리기']);
+    expect(noticeButtons()).toEqual(['버리기', '이어서 편집']);
   });
 
   it('says an unreadable draft, locks, keeps it, and lets 버리기 unlock', async () => {
@@ -2289,10 +2323,10 @@ describe('EditorPage with the automatic draft', () => {
     expect(within(dialog).getByText(/임시저장하지 못한 편집 내용은 사라집니다/)).toBeTruthy();
     const buttons = within(dialog).getAllByRole('button');
     expect(buttons.map((each) => [each.textContent, each.className])).toEqual([
-      ['나가기', 'ig-danger is-small'],
       ['계속 편집', 'ig-sub is-small dialog-cancel'],
+      ['나가기', 'ig-danger is-small'],
     ]);
-    expect(document.activeElement).toBe(buttons[1]);
+    expect(document.activeElement).toBe(buttons[0]);
   });
 });
 
@@ -2720,30 +2754,64 @@ describe('EditorPage: the growth table', () => {
     expect(required()).toEqual([null, null]);
   });
 
-  it('closes the steps with the score and the clear time, locked, after the slot (38.5)', async () => {
-    serveExample();
+  it("closes each party's steps with its clear time field, the score on the last party (38.5)", async () => {
+    const two = structuredClone(EXAMPLE);
+    two.parties.push({ ...structuredClone(EXAMPLE.parties[0]), name: '2파티', steps: [] });
+    const { sent } = serveExample({ [PUT]: savedAnswer(4) }, two);
     await openEditor();
     const steps = screen.getByRole('region', { name: /택틱 수정/ });
-    const line = () => steps.querySelector('.steps-closing');
-    // Neither value: no line.
-    expect(line()).toBeNull();
+    // The shown party's steps box: each party has its own.
+    const line = () =>
+      screen
+        .getByRole('region', { name: /택틱 수정/ })
+        .querySelector('.steps-closing') as HTMLElement;
+    const field = (name: string) =>
+      within(line()).getByRole('textbox', { name: `${name} 클리어 타임` });
+    // Always there, also with no time: a field and a lock, nothing to press; the first party has no
+    // score, so its hint gives the example.
+    expect(field('1파티').getAttribute('placeholder')).toBe('0:00.000');
+    expect(line().querySelector('.fixed-divider-lock')).toBeTruthy();
+    expect(within(line()).queryByRole('button')).toBeNull();
+    const slot = steps.querySelector('.steps-add-slot') as HTMLElement;
+    expect(slot.compareDocumentPosition(line()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(line().textContent).toContain('예: 0:52.300, 약 1분');
+
     fireEvent.change(screen.getByRole('textbox', { name: '점수' }), {
       target: { value: '39528000' },
     });
-    expect(line()?.textContent).toBe('점수 39,528,000');
-    fireEvent.change(screen.getByRole('textbox', { name: '클리어 타임' }), {
-      target: { value: '03:12.345' },
-    });
-    const closing = line() as HTMLElement;
-    expect(
-      [...closing.querySelectorAll('.closing-piece')].map((piece) => piece.textContent),
-    ).toEqual(['점수 39,528,000', '클리어 타임 03:12.345']);
-    // Last in the box, after the slot; a lock, nothing to press.
-    const slot = steps.querySelector('.steps-add-slot') as HTMLElement;
-    expect(slot.compareDocumentPosition(closing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(closing.querySelector('.fixed-divider-lock')).toBeTruthy();
-    expect(within(closing).queryByRole('button')).toBeNull();
-    expect(within(closing).queryByRole('textbox')).toBeNull();
+    expect(line().querySelector('.clear-time-score')).toBeNull();
+    fireEvent.change(field('1파티'), { target: { value: '0:52.300' } });
+
+    fireEvent.click(screen.getByRole('tab', { name: '2파티' }));
+    expect(line().querySelector('.clear-time-score')?.textContent).toBe('점수 39,528,000');
+    expect(line().textContent).toContain('마지막 파티에만 보여요.');
+    fireEvent.change(field('2파티'), { target: { value: '0:47.666' } });
+    // Emptied: the key goes (spec 6.3).
+    fireEvent.change(field('2파티'), { target: { value: ' ' } });
+    fireEvent.change(field('2파티'), { target: { value: '0:47.666' } });
+    fireEvent.click(saveButton());
+    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+
+    const body = puts(sent)[0].body as { tactic: { document: TacticDocument } };
+    expect(body.tactic.document.parties.map((party) => party.clearTime)).toEqual([
+      '0:52.300',
+      '0:47.666',
+    ]);
+  });
+
+  it('takes the party clear time away when its field is emptied (spec 6.3)', async () => {
+    const timed = structuredClone(EXAMPLE);
+    timed.parties[0].clearTime = '약 1분';
+    const { sent } = serveExample({ [PUT]: savedAnswer(4) }, timed);
+    await openEditor();
+    const field = screen.getByRole('textbox', { name: '1파티 클리어 타임' }) as HTMLInputElement;
+    expect(field.value).toBe('약 1분');
+    fireEvent.change(field, { target: { value: '   ' } });
+    fireEvent.click(saveButton());
+    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+
+    const body = puts(sent)[0].body as { tactic: { document: TacticDocument } };
+    expect(body.tactic.document.parties[0]).not.toHaveProperty('clearTime');
   });
 
   it('shows a faded example card and dividers at 0 steps, never saved, gone after the first card (T10)', async () => {

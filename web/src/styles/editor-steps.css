@@ -583,11 +583,6 @@ li[data-dnd-dragging] > .drag-handle {
   margin-bottom: var(--space-2);
 }
 
-.steps-closing > .read-clear-time {
-  min-height: 2.75rem;
-  margin: 0;
-}
-
 /* A palette chip carried below the last step: the slot is where its card goes. */
 .steps-add-slot.is-drop-target {
   border: 2px solid var(--ink);

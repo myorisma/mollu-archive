@@ -143,6 +143,11 @@ export function stillRefused(error: FieldError, sent: TacticContent, now: Tactic
     };
     return timing(sent) === timing(now);
   }
+  if (field?.area === 'party' && field.field === 'clearTime') {
+    // The same text at that place is refused the same way, whichever party holds it now.
+    const time = (content: TacticContent) => content.document.parties[field.party]?.clearTime;
+    return time(sent) === time(now);
+  }
   if (error.reason === 'startHpRequired' && field?.area === 'party') {
     const party = now.document.parties[field.party];
     return party !== undefined && party.members.length > 0 && !hasStartHp(party);
@@ -156,12 +161,30 @@ export function stillRefused(error: FieldError, sent: TacticContent, now: Tactic
   );
 }
 
+/**
+ * "고칠 곳": the [live] rules, and of the server's [refused] errors, the spec values no live rule
+ * says (their cells are in the growth table, direction.md 5.8 "성장 표") and the party clear times,
+ * which no live rule checks (38.5).
+ */
+export function problemsOf(live: FieldError[], refused: FieldError[]): FieldError[] {
+  const value = ({ field }: FieldError) =>
+    field?.area === 'member' && field.spec ? `${field.party} ${field.slot} ${field.spec}` : null;
+  const said = new Set(live.map(value));
+  return [
+    ...live,
+    ...refused.filter(
+      (each) =>
+        (value(each) !== null && !said.has(value(each))) ||
+        (each.field?.area === 'party' && each.field.field === 'clearTime'),
+    ),
+  ];
+}
+
 const COVER_NAMES: Record<Extract<EditorField, { area: 'cover' }>['field'], string> = {
   title: '제목',
   description: '설명',
   videoUrl: '참고 영상',
   score: '점수',
-  clearTime: '클리어 타임',
   seasonId: '시즌',
 };
 
@@ -181,7 +204,9 @@ export function fieldPlace(field: EditorField | null, content: TacticContent): s
     case 'parties':
       return '택틱';
     case 'party':
-      return field.field === 'startHp' ? `${party(field.party)} · 시작 체력` : party(field.party);
+      if (field.field === 'startHp') return `${party(field.party)} · 시작 체력`;
+      if (field.field === 'clearTime') return `${party(field.party)} · 클리어 타임`;
+      return party(field.party);
     case 'member':
       return `${party(field.party)} · 학생${field.field === 'spec' ? ' 스펙' : ''}`;
     case 'startSkills':

@@ -117,6 +117,26 @@ describe('PasskeySection (내 정보)', () => {
     expect(within(section()).queryByRole('textbox')).toBeNull();
   });
 
+  it('offers 다시 불러오기 when the list cannot be read, and keeps the focus in the area', async () => {
+    let reads = 0;
+    await openMe(() => (reads++ < 2 ? problem(500) : Response.json([KEY])));
+    const retry = () => within(section()).getByRole('button', { name: '다시 불러오기' });
+
+    // A second failure keeps the button, and the focus on it.
+    fireEvent.click(retry());
+    await act(() => settle());
+    expect(document.activeElement).toBe(retry());
+
+    fireEvent.click(retry());
+    await act(() => settle());
+    await act(() => settle());
+    expect(within(section()).queryByRole('alert')).toBeNull();
+    expect(within(section()).getByRole('listitem').textContent).toContain('휴대폰');
+    expect(document.activeElement).toBe(
+      within(section()).getByRole('button', { name: '+ 패스키 추가' }),
+    );
+  });
+
   it('says there is none with no passkey', async () => {
     await openMe(() => Response.json([]));
 
@@ -225,10 +245,10 @@ describe('PasskeySection (내 정보)', () => {
       '등록하면 다음부터 로그인 팝업의 "패스키로 로그인"으로 로그인할 수 있습니다.',
     );
     expect(name.value).toBe('패스키 1');
-    // rules §11: the action first, then 취소.
+    // rules §11: 취소 first, the yes on the right (5.2a).
     expect(
       [...dialog.querySelectorAll('.dialog-actions button')].map((button) => button.textContent),
-    ).toEqual(['등록', '취소']);
+    ).toEqual(['취소', '등록']);
     expect(name.getAttribute('aria-describedby')).toBeTruthy();
 
     fireEvent.change(name, { target: { value: ' 노트북 ' } });

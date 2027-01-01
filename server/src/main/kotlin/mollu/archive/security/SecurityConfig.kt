@@ -100,12 +100,21 @@ class SecurityConfig {
                 authorize(HttpMethod.GET, "/api/v1/bosses/*/skills", permitAll)
                 // The boss page's 순위 보상 and 점수 보상 (spec 4.1): public, like the base data.
                 authorize(HttpMethod.GET, "/api/v1/bosses/*/rewards", permitAll)
+                // The 제약해제결전 and 종합전술시험 boss pages (design standard 88.15): public, as the bosses.
+                authorize(HttpMethod.GET, "/api/v1/multi-floor-raids/*", permitAll)
+                authorize(HttpMethod.GET, "/api/v1/drills/*", permitAll)
                 // One student (Step 12 plan 3.1): public, like the list.
                 authorize(HttpMethod.GET, "/api/v1/students/*", permitAll)
                 // The reverse lookup by student (spec 8, Step 12): public tactics only, for everyone.
                 authorize(HttpMethod.GET, "/api/v1/stats/students/*", permitAll)
                 // 함께 쓰는 학생 (Step 12 plan A6.3): the same tactics, for everyone.
                 authorize(HttpMethod.GET, "/api/v1/stats/students/*/partners", permitAll)
+                // Japan ranking statistics (japan ranking stats plan 8): public and read only.
+                authorize(HttpMethod.GET, "/api/v1/ranking-stats/seasons", permitAll)
+                authorize(HttpMethod.GET, "/api/v1/ranking-stats/seasons/*", permitAll)
+                authorize(HttpMethod.GET, "/api/v1/ranking-stats/seasons/*/compositions", permitAll)
+                authorize(HttpMethod.GET, "/api/v1/ranking-stats/seasons/*/students", permitAll)
+                authorize(HttpMethod.GET, "/api/v1/ranking-stats/students/*", permitAll)
                 // One event of the 이벤트 스토리 (spec 8, S-events): public, like the list.
                 authorize(HttpMethod.GET, "/api/v1/events/*", permitAll)
                 // One stage's details (spec 7 "Stage details"): public, like the event.
@@ -194,6 +203,10 @@ class SecurityConfig {
             // By default a 401 first stores the request in a new session, for every visitor.
             requestCache { requestCache = NullRequestCache() }
             securityContext { securityContextRepository = logins }
+            // A provider's login gets a new session, with the old one's attributes, and the old one
+            // is deleted at once. The default changes the id instead, which a late save of the
+            // same session by another request undoes (MemberLogin.renewSession).
+            sessionManagement { sessionFixation { migrateSession() } }
             // POST only, with the CSRF token. It deletes the session and the token cookie.
             logout { logoutSuccessHandler = HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT) }
             if (registrations.isNotEmpty()) {
@@ -310,6 +323,8 @@ class SecurityConfig {
                 "/api/v1/health",
                 "/api/v1/students",
                 "/api/v1/bosses",
+                "/api/v1/multi-floor-raids",
+                "/api/v1/drills",
                 "/api/v1/seasons",
                 "/api/v1/icons",
                 // The 미래시 (spec 8): everyone sees it, signed in or not.

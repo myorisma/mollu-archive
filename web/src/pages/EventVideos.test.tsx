@@ -41,6 +41,7 @@ const DETAIL = {
     },
   ],
   pickups: [],
+  olderRuns: [],
   stages: [
     stage('quest', 1),
     stage('challenge', 1),

@@ -27,11 +27,12 @@ import org.springframework.stereotype.Service
  * - [BossArtKind.LOBBY_BG]: one place per boss row and terrain, written to a row of
  *   `boss_lobby_backgrounds` (made on the first fill).
  *
- * For every place: no `<code>-<hash>.png` is `noSource` (the place stays); more than one is
- * `ambiguousFile`; one for a picture the code does not know is `sourceNotAllowed`; one is read
- * back, and only a PNG of at most 1 MB whose bytes match the hash in its key and the full SHA-256
- * in the code is recorded, with one statement that applies only when the place is not taken down
- * and no takedown flag covers the kind's prefix. A takedown flag on the prefix fails the run before
+ * For every place (only `.webp` keys: an older `.png` beside one is not looked at): no
+ * `<code>-<hash>.webp` is `noSource` (the place stays); more than one is `ambiguousFile`; one for a
+ * picture the code does not know is `sourceNotAllowed`; one is read back, and only a WebP of at
+ * most 1 MB whose bytes match the hash in its key and the full SHA-256 in the code is recorded,
+ * with one statement that applies only when the place is not taken down and no takedown flag covers
+ * the kind's prefix. A takedown flag on the prefix fails the run before
  * the store is opened (exit code 1). The store's `STOP` too.
  */
 @Service
@@ -84,6 +85,7 @@ class BossArtFiller(
                             place.takenDown,
                             { key -> record(kind, place, key) },
                             { reason, message -> BossArtFailure(place.bossKey, place.terrain, reason, message) },
+                            ImageFormat.WEBP,
                         )
                     }
                 },

@@ -30,6 +30,7 @@ import { CAMPAIGN_AREA_LABELS, KIND_LABELS } from '../labels';
 import { scrollCue } from '../myStudents';
 import { dateRangeText, dateText } from '../tactic/format';
 import { splitStudentName } from '../tactic/studentName';
+import { useEntryState } from '../useScrollPlace';
 import { PickupPortraits, RaidCardView } from './FuturePage';
 
 /** The maintenance line (50.2): news, not an error, so a plain note and no alert role. */
@@ -290,6 +291,8 @@ const groupKey = (group: PickupGroup) => `${group.startsAt}-${group.students[0]?
  */
 export function HomePickups({ items, now }: { items: ForecastItem[]; now: Date }) {
   const { current, next } = homePickups(items, now);
+  // Back from a student linked in the open fold finds it open (68.4).
+  const [nextOpen, setNextOpen] = useEntryState('home-pickups-next', false);
   if (current.length === 0 && next.length === 0) return null;
   return (
     <HomePanel id="home-pickups" title="픽업 학생" className="home-pickups">
@@ -311,7 +314,11 @@ export function HomePickups({ items, now }: { items: ForecastItem[]; now: Date }
           </div>
         )}
         {next.length > 0 && (
-          <details className="home-pickups-next">
+          <details
+            className="home-pickups-next"
+            open={nextOpen}
+            onToggle={(event) => setNextOpen(event.currentTarget.open)}
+          >
             <summary>
               <span className="home-pickups-title">
                 다음 모집 예정

@@ -102,9 +102,6 @@ class Tactic(
     @Column(name = "score")
     var score: String? = null
 
-    @Column(name = "clear_time")
-    var clearTime: String? = null
-
     /** The screen's half-filled content, a JSON object never read as a type (spec 6.5). */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "draft")

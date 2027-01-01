@@ -28,7 +28,9 @@ class PickupPictureUploadTest {
         bytes: ByteArray,
     ): DetailPicture {
         folder.resolve(name).writeBytes(bytes)
-        return DetailPicture.ofFile(DetailPictureKind.PICKUP, name, AssetKeys.sha256(bytes))
+        // A PNG is pinned by the WebP the upload makes of it (banner WebP plan, 6); a JPEG by its file.
+        val stored = if (name.endsWith(".png")) EventMainPicture.banner(bytes) else bytes
+        return DetailPicture.ofFile(DetailPictureKind.PICKUP, name, AssetKeys.sha256(stored))
     }
 
     private fun jpeg(): ByteArray =
@@ -48,8 +50,9 @@ class PickupPictureUploadTest {
             },
         )
         assertTrue(pins.all { Regex("[0-9a-f]{64}").matches(it.sha256) })
-        // Reruns repeat a picture: 8 pairs of banners pin the same bytes, under their own keys.
-        assertEquals(163, pins.map { it.sha256 }.toSet().size)
+        // Reruns repeat a picture: 9 pairs of banners pin the same bytes, under their own keys (one pair
+        // has the same pixels in two PNG files that differ otherwise, so their WebP is one).
+        assertEquals(162, pins.map { it.sha256 }.toSet().size)
 
         val data: JsonNode =
             JsonMapper.builder().build().readTree(javaClass.getResourceAsStream("/base-data/recruitment-banners.json"))
@@ -65,7 +68,7 @@ class PickupPictureUploadTest {
     }
 
     @Test
-    fun `a PNG with its text chunks and a JPEG go under recruitment-pickup as posted, and a second run keeps them`() {
+    fun `a PNG goes up as WebP without its text chunks, a JPEG as posted, and a second run keeps them`() {
         val store = LocalFolderAssetStore(root)
         val png = TestPng.bytes(1, extra = listOf("tEXt" to "Software\u0000made up".toByteArray()))
         val pictures = listOf(file("1000001-10001.png", png), file("1000001-10002.jpg", jpeg()))
@@ -74,12 +77,14 @@ class PickupPictureUploadTest {
         assertEquals(0, PickupPictureUpload.run(folder, store, { lines += it }, pictures), lines.toString())
         assertEquals(
             listOf(
-                "recruitment/pickup/1000001-10001-${pictures[0].sha256.take(12)}.png",
+                "recruitment/pickup/1000001-10001-${pictures[0].sha256.take(12)}.webp",
                 "recruitment/pickup/1000001-10002-${pictures[1].sha256.take(12)}.jpg",
             ),
             store.list(AssetPrefixes.RECRUITMENT_PICKUP).sorted(),
         )
-        assertTrue(store.read(store.list(AssetPrefixes.RECRUITMENT_PICKUP).sorted()[0])!!.contentEquals(png))
+        val stored = store.list(AssetPrefixes.RECRUITMENT_PICKUP).sorted().map { store.read(it)!! }
+        assertTrue(stored[0].contentEquals(EventMainPicture.banner(png)))
+        assertTrue(stored[1].contentEquals(jpeg()))
         assertEquals(0, PickupPictureUpload.run(folder, store, { lines += it }, pictures))
         assertEquals(2, lines.count { "already in" in it }, lines.toString())
     }

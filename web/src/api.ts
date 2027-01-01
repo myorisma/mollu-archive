@@ -355,6 +355,62 @@ export function fetchBossSkills(
   ).then((list) => list.skills ?? null);
 }
 
+// The 제약해제결전 and 종합전술시험 boss pages (direction.md 88.15).
+export type MultiFloorRaidBoss = components['schemas']['MultiFloorRaidSummaryResponse'];
+export type MultiFloorRaid = components['schemas']['MultiFloorRaidResponse'];
+export type MultiFloorRaidSeason = components['schemas']['MultiFloorRaidSeasonResponse'];
+export type Drill = components['schemas']['DrillResponse'];
+export type DrillSummary = components['schemas']['DrillSummaryResponse'];
+export type DrillSeason = components['schemas']['DrillSeasonResponse'];
+export type FloorDrillRun = components['schemas']['FloorDrillRunResponse'];
+
+export function fetchMultiFloorRaids(signal?: AbortSignal): Promise<MultiFloorRaidBoss[]> {
+  return getJson<components['schemas']['MultiFloorRaidListResponse']>(
+    '/api/v1/multi-floor-raids',
+    signal,
+  ).then((list) => list.bosses);
+}
+
+/** @throws ApiError 404 for no such boss. */
+export function fetchMultiFloorRaid(
+  bossKey: string,
+  signal?: AbortSignal,
+): Promise<MultiFloorRaid> {
+  return getJson<MultiFloorRaid>(
+    `/api/v1/multi-floor-raids/${encodeURIComponent(bossKey)}`,
+    signal,
+  );
+}
+
+export function fetchDrills(signal?: AbortSignal): Promise<DrillSummary[]> {
+  return getJson<components['schemas']['DrillListResponse']>('/api/v1/drills', signal).then(
+    (list) => list.drills,
+  );
+}
+
+/** @throws ApiError 404 for no such drill kind. */
+export function fetchDrill(dungeonType: string, signal?: AbortSignal): Promise<Drill> {
+  return getJson<Drill>(`/api/v1/drills/${encodeURIComponent(dungeonType)}`, signal);
+}
+
+export type RankingSeasonList = components['schemas']['RankingSeasonListResponse'];
+export type RankingSeason = components['schemas']['RankingSeason'];
+export type RankingDifficulty = components['schemas']['RankingDifficulty'];
+export type RankingSeasonDetail = components['schemas']['RankingSeasonDetailResponse'];
+
+/** `GET /ranking-stats/seasons`: every season with Japan ranking data, newest Japanese start first. */
+export function fetchRankingSeasons(signal?: AbortSignal): Promise<RankingSeasonList> {
+  return getJson<RankingSeasonList>('/api/v1/ranking-stats/seasons', signal);
+}
+
+/** One season with its whole curve (plan 8). @throws ApiError 404 `rankingSeasonNotFound`. */
+export function fetchRankingSeason(
+  seasonId: number,
+  signal?: AbortSignal,
+): Promise<RankingSeasonDetail> {
+  return getJson<RankingSeasonDetail>(`/api/v1/ranking-stats/seasons/${seasonId}`, signal);
+}
+
 export type BossRewards = components['schemas']['BossRewardsResponse'];
 export type RewardItem = components['schemas']['RewardItemResponse'];
 
@@ -1317,4 +1373,61 @@ export function clearRecruitmentSplit(periodId: number): Promise<RecruitmentList
 
 export async function deleteRecruitmentRecord(bannerId: number): Promise<void> {
   await send('DELETE', `/api/v1/me/recruitment/records/${bannerId}`);
+}
+
+// Japan ranking statistics (spec 8 "Statistics"; plan 2026-12-28-japan-ranking-stats 8).
+
+export type RankingCompositions = components['schemas']['RankingCompositionsResponse'];
+export type RankingComposition = components['schemas']['RankingComposition'];
+export type RankingParty = components['schemas']['RankingParty'];
+export type RankingStudents = components['schemas']['RankingStudentsResponse'];
+export type RankingStudentUsage = components['schemas']['RankingStudentUsage'];
+export type RankingFewestWeapons = components['schemas']['RankingFewestWeapons'];
+export type RankingMember = components['schemas']['RankingMember'];
+export type RankingStudentSeasons = components['schemas']['RankingStudentSeasonsResponse'];
+export type RankingStudentSeason = components['schemas']['RankingStudentSeason'];
+export type RankingQuery = NonNullable<operations['rankingCompositions']['parameters']['query']>;
+
+/** One stored group's filter as the address of `…/compositions` and `…/students` wants it. */
+function rankingSearch(query: RankingQuery): string {
+  const search = new URLSearchParams();
+  if (query.armorType) search.set('armorType', query.armorType);
+  if (query.difficulty) search.set('difficulty', query.difficulty);
+  for (const id of query.include ?? []) search.append('include', String(id));
+  for (const id of query.exclude ?? []) search.append('exclude', String(id));
+  if (query.page !== undefined) search.set('page', String(query.page));
+  const text = search.toString();
+  return text ? `?${text}` : '';
+}
+
+/** One page of 20 sets of parties that cleared. @throws ApiError 400 `invalidFilter`, 404. */
+export function fetchRankingCompositions(
+  seasonId: number,
+  query: RankingQuery,
+  signal?: AbortSignal,
+): Promise<RankingCompositions> {
+  return getJson<RankingCompositions>(
+    `/api/v1/ranking-stats/seasons/${seasonId}/compositions${rankingSearch(query)}`,
+    signal,
+  );
+}
+
+/** Student usage in the clears that match (no `page`). @throws ApiError 400 `invalidFilter`, 404. */
+export function fetchRankingStudents(
+  seasonId: number,
+  query: Omit<RankingQuery, 'page'>,
+  signal?: AbortSignal,
+): Promise<RankingStudents> {
+  return getJson<RankingStudents>(
+    `/api/v1/ranking-stats/seasons/${seasonId}/students${rankingSearch(query)}`,
+    signal,
+  );
+}
+
+/** The seasons where one student was used, newest first. @throws ApiError 404 `studentNotFound`. */
+export function fetchRankingStudent(
+  id: number,
+  signal?: AbortSignal,
+): Promise<RankingStudentSeasons> {
+  return getJson<RankingStudentSeasons>(`/api/v1/ranking-stats/students/${id}`, signal);
 }

@@ -224,6 +224,7 @@ export type ReadTactic = {
   description: string;
   document: string;
   score: string | null;
+  /** The last party's clear time (spec 6.3 "Clear time per party"). */
   clearTime: string | null;
   videoUrl: string | null;
 };

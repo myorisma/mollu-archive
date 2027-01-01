@@ -339,7 +339,7 @@ class RaidPictureFillTest : BaseDataDbTest() {
     fun `the fill is a command, and the keys keep the kinds and names apart`() {
         assertEquals(BaseDataCommand.FILL_RAID_PICTURES, BaseDataCli.parse(arrayOf("fill-raid-pictures")))
         assertEquals(setOf("image/png", "image/webp"), AssetPrefixes.contentTypes[AssetPrefixes.MULTI_FLOOR_RAID])
-        assertEquals(setOf("image/png"), AssetPrefixes.contentTypes[AssetPrefixes.ARENA_MAP])
+        assertEquals(setOf("image/png", "image/webp"), AssetPrefixes.contentTypes[AssetPrefixes.ARENA_MAP])
         assertEquals(setOf("image/png", "image/jpeg"), AssetPrefixes.contentTypes[AssetPrefixes.DRILL_ENEMY])
         assertEquals(
             "ground.jpg",
@@ -350,7 +350,7 @@ class RaidPictureFillTest : BaseDataDbTest() {
 
         val map = RaidPicture(RaidPictureKind.ARENA_MAP, "street_02", "0".repeat(64))
         val key = map.key(TestPng.bytes(1))
-        assertTrue(Regex("^ui/arena-maps/street_02-[0-9a-f]{12}\\.png$").matches(key), key)
+        assertTrue(Regex("^ui/arena-maps/street_02-[0-9a-f]{12}\\.webp$").matches(key), key)
         assertTrue(map.isFile(key))
         assertFalse(map.isFile(key.replace("/street_02-", "/street_03-")))
         assertEquals("street_02", RaidPicture.nameOf(RaidPictureKind.ARENA_MAP, key))

@@ -7,7 +7,12 @@ import {
   table,
   withDatabase,
 } from './accounts';
-import { createTactic, openEditor, seriousViolations } from './editor';
+import {
+  createTactic,
+  expectPairOnOneLineOrStacked,
+  openEditor,
+  seriousViolations,
+} from './editor';
 import { readPath } from './tactics';
 
 // EX step tags on the screen (plan 2026-12-01 skill block revamp, 4.4; direction.md 4.2 "EX 단계
@@ -279,4 +284,45 @@ test('takes the second target out by keyboard and keeps the focus on the first "
   const rest = await box(plate);
   expect(rest.x).toBeCloseTo(open.x, 0);
   expect(open.width - rest.width).toBeCloseTo(36, 0);
+});
+
+// direction.md 5.2a "Narrow": at 390 the two-target picker's 닫기 and 「1명으로 정하기」 keep one
+// line, or stack the full width with 닫기 above.
+test('keeps the two-target picker’s pair on one line or stacked at 390', async ({
+  context,
+  page,
+}) => {
+  const aim = await withDatabase(async (db) => {
+    const made = await db.query<{ id: string }>(
+      `insert into ${table('student_ex_tags')}
+         (student_id, name, mark, display_order, enabled, target_count, created_at, updated_at)
+       values ($1, '지정', 'designate', 5, true, 2, now(), now())
+       returning id`,
+      [TAGGED.id],
+    );
+    return Number(made.rows[0].id);
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, {
+    document: taggedDocument([
+      {
+        kind: 'card',
+        id: 's1',
+        timing: { type: 'auto' },
+        blocks: [{ type: 'ex', id: 't1', studentId: TAGGED.id, exTagId: aim }],
+      },
+    ]),
+  });
+  await openEditor(page, publicId);
+  await page.locator('#card-s1 .card-toggle').click();
+  await page.locator('[data-focus="block-t1"]').click();
+  await page.locator('#card-s1 .target-add').click();
+  const picker = page.getByRole('dialog');
+  await expect(picker).toBeVisible();
+  await expectPairOnOneLineOrStacked(
+    picker.getByRole('button', { name: '닫기', exact: true }),
+    picker.getByRole('button', { name: '1명으로 정하기' }),
+    'two-target picker at 390',
+  );
 });

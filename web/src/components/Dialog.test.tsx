@@ -165,6 +165,34 @@ describe('Dialog while its caller refuses to close', () => {
     expect(dialog.hasAttribute('open')).toBe(true);
     expect(document.activeElement).toBe(busy);
   });
+
+  // A browser's showModal focuses the first control: with 취소 before the yes (5.2a) that must not
+  // take the focus from the busy yes.
+  it('keeps the focus on a busy yes that stands after 취소', () => {
+    Object.assign(HTMLDialogElement.prototype, {
+      showModal(this: HTMLDialogElement) {
+        this.setAttribute('open', '');
+        this.querySelector('button')?.focus();
+      },
+    });
+    try {
+      render(
+        <Dialog title="창" onClose={() => false}>
+          <button type="button">취소</button>
+          <button type="button">복제하는 중</button>
+        </Dialog>,
+      );
+      const dialog = document.querySelector('dialog') as HTMLDialogElement;
+      const busy = screen.getByRole('button', { name: '복제하는 중' });
+      busy.focus();
+      dialog.removeAttribute('open');
+      fireEvent(dialog, new Event('close'));
+      expect(dialog.hasAttribute('open')).toBe(true);
+      expect(document.activeElement).toBe(busy);
+    } finally {
+      Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+    }
+  });
 });
 
 /** A confirm whose yes removes something ([danger]) or commits. */
@@ -193,11 +221,12 @@ describe('ConfirmDialog (direction.md 5.2 "Four colours by role")', () => {
     (danger, yes) => {
       render(<Confirm danger={danger} />);
       const buttons = screen.getAllByRole('button');
+      // 취소 first, the yes on the right (5.2a).
       expect(buttons.map((each) => [each.textContent, each.className])).toEqual([
-        ['삭제', yes],
         ['취소', 'ig-sub is-small dialog-cancel'],
+        ['삭제', yes],
       ]);
-      expect(document.activeElement).toBe(buttons[1]);
+      expect(document.activeElement).toBe(buttons[0]);
     },
   );
 });

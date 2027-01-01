@@ -140,6 +140,116 @@ class RecruitmentExchangeApiTest : TacticDbTest() {
             }.andExpect { problem(403, SecurityProblems.CSRF) }
     }
 
+    /** Offered once per student and period: a New moved from the exchange to a pulled copy is not asked again. */
+    @Test
+    fun `a New offered on the exchange is not offered again when it moves to the record's pulled copy`() {
+        save(oldPickup, pulls(200)).andExpect { status { isOk() } }
+        exchange(oldPeriod, STRIKER_9001).andExpect {
+            status { isOk() }
+            jsonPath("$.newStudents.offered[0]") { value(STRIKER_9001) }
+        }
+        save(
+            oldPickup,
+            """{"gemPulls": 200, "students": [{"studentId": $STRIKER_9001, "isNew": true}],
+                "exchanges": [{"studentId": $STRIKER_9001, "isNew": false}]}""",
+        ).andExpect {
+            status { isOk() }
+            jsonPath("$.record.students[0].isNew") { value(true) }
+            jsonPath("$.newStudents.offered.length()") { value(0) }
+        }
+    }
+
+    @Test
+    fun `a pulled New offered on the record is not offered again when one save moves it to an exchange`() {
+        save(
+            oldPickup,
+            """{"gemPulls": 200, "students": [{"studentId": $STRIKER_9001, "isNew": true}]}""",
+        ).andExpect {
+            status { isOk() }
+            jsonPath("$.newStudents.offered[0]") { value(STRIKER_9001) }
+        }
+        save(
+            oldPickup,
+            """{"gemPulls": 200, "students": [], "exchanges": [{"studentId": $STRIKER_9001, "isNew": true}]}""",
+        ).andExpect {
+            status { isOk() }
+            jsonPath("$.newStudents.offered.length()") { value(0) }
+        }
+    }
+
+    /** An old-rule banner naming the 폼 that is not kept (another started banner names the kept one). */
+    @Test
+    fun `the list gives an old-rule period whose banner names the unkept 폼, with its pickup's rim`() {
+        TacticTestData.insertForms(dsl)
+        banner(newPeriod, "pickup", "regular", FORM_TANKER)
+        val dealer = banner(oldPeriod, "special_pickup", "special", FORM_DEALER)
+        save(dealer, pulls(10)).andExpect { status { isOk() } }
+        mockMvc.get("/api/v1/me/recruitment") { cookie(member) }.andExpect {
+            status { isOk() }
+            jsonPath("$.periods[?(@.id == $oldPeriod)].exchanges.pickups[2].id") { value(FORM_DEALER) }
+            jsonPath("$.periods[?(@.id == $oldPeriod)].exchanges.pickups[2].bannerType") { value("special_pickup") }
+        }
+    }
+
+    /** Design standard 94.1, spec 8 (2026-12-28): the form saves the period's exchanges with its record. */
+    @Test
+    fun `a record save carries the period's exchanges with its own pulls, and a save without them keeps them`() {
+        save(oldFes, pulls(150)).andExpect { status { isOk() } }
+        // 150 saved + 250 here: 400 points, two exchanges, in one request.
+        save(
+            oldPickup,
+            """{"gemPulls": 250, "exchanges": [{"studentId": $SPECIAL_20001}, {"studentId": $STRIKER_9001, "isNew": false}]}""",
+        ).andExpect {
+            status { isOk() }
+            jsonPath("$.record.pulls") { value(250) }
+        }
+        mockMvc.get("/api/v1/me/recruitment") { cookie(member) }.andExpect {
+            jsonPath("$.periods[0].exchanges.points") { value(400) }
+            jsonPath("$.periods[0].exchanges.students.length()") { value(2) }
+            jsonPath("$.periods[0].exchanges.students[0].id") { value(SPECIAL_20001) }
+            jsonPath("$.periods[0].exchanges.students[0].isNew") { value(true) }
+            jsonPath("$.periods[0].exchanges.students[1].isNew") { value(false) }
+        }
+        // Left out: the exchanges stay as they are.
+        save(oldPickup, pulls(260)).andExpect { status { isOk() } }
+        assertEquals(2, dsl.fetchCount(RECRUITMENT_EXCHANGES))
+        // An empty list clears them.
+        save(oldPickup, """{"gemPulls": 260, "exchanges": []}""").andExpect { status { isOk() } }
+        assertEquals(0, dsl.fetchCount(RECRUITMENT_EXCHANGES))
+    }
+
+    @Test
+    fun `a record save whose exchanges pass the cap is refused whole - neither the record nor the list changes`() {
+        save(oldPickup, pulls(200)).andExpect { status { isOk() } }
+        exchange(oldPeriod, STRIKER_9001).andExpect { status { isOk() } }
+        // 399 pulls allow one; two are refused, and the 399 is not saved either.
+        save(
+            oldPickup,
+            """{"gemPulls": 399, "exchanges": [{"studentId": $STRIKER_9001}, {"studentId": $SPECIAL_20001}]}""",
+        ).andExpect { problem(400, "tooManyExchanges") }
+        mockMvc.get("/api/v1/me/recruitment/records/$oldPickup") { cookie(member) }.andExpect {
+            jsonPath("$.record.pulls") { value(200) }
+        }
+        assertEquals(1, dsl.fetchCount(RECRUITMENT_EXCHANGES))
+        // A student who is no pickup of the period: refused whole too.
+        save(oldPickup, """{"gemPulls": 400, "exchanges": [{"studentId": $STRIKER_10001}]}""")
+            .andExpect { problem(400, "invalidExchange") }
+        mockMvc.get("/api/v1/me/recruitment/records/$oldPickup") { cookie(member) }.andExpect {
+            jsonPath("$.record.pulls") { value(200) }
+        }
+    }
+
+    @Test
+    fun `a record save of a period from 2026-11-10 with exchanges gets noExchange and saves nothing`() {
+        save(newBanner, """{"gemPulls": 200, "endStack": 10, "exchanges": [{"studentId": $STRIKER_10001}]}""")
+            .andExpect { problem(400, "noExchange") }
+        mockMvc.get("/api/v1/me/recruitment/records/$newBanner") { cookie(member) }.andExpect {
+            jsonPath("$.record") { value(null) }
+        }
+        // Left out, the same save goes through.
+        save(newBanner, """{"gemPulls": 200, "endStack": 10}""").andExpect { status { isOk() } }
+    }
+
     @Test
     fun `the banners of a period share one pool - 400 points allow two exchanges, a third is refused`() {
         save(oldPickup, pulls(250)).andExpect { status { isOk() } }
@@ -518,6 +628,9 @@ class RecruitmentExchangeApiTest : TacticDbTest() {
             jsonPath("$.periods[0].exchanges.pickups.length()") { value(2) }
             jsonPath("$.periods[0].exchanges.pickups[0].id") { value(STRIKER_9001) }
             jsonPath("$.periods[0].exchanges.pickups[1].id") { value(SPECIAL_20002) }
+            // Each with the rim its exchange gets: the kind of its banner (78.1, 94.1).
+            jsonPath("$.periods[0].exchanges.pickups[0].bannerType") { value("pickup") }
+            jsonPath("$.periods[0].exchanges.pickups[1].bannerType") { value("fes") }
         }
         // The member saves the list they see plus one; the hidden one is not sent and goes (plan 5.7).
         exchange(oldPeriod, STRIKER_9001, SPECIAL_20002).andExpect {

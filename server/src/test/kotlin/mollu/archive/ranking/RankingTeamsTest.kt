@@ -38,6 +38,12 @@ class RankingTeamsTest {
     }
 
     @Test
+    fun `a student own and borrowed in the same party is a break`() {
+        val clear = Clear(7, 100, listOf(party(m(1, 0), m(1, 1, assist = true))))
+        assertEquals("student 1 own and borrowed in one party at rank 7", RankingTeams.twice(clear))
+    }
+
+    @Test
     fun `a student own in one party and borrowed in another is no break`() {
         assertNull(RankingTeams.twice(Clear(1, 100, listOf(party(m(1, 0)), party(m(1, 0, assist = true))))))
     }

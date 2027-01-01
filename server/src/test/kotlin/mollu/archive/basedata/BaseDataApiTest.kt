@@ -16,8 +16,11 @@ import mollu.archive.event.StageRewardType
 import mollu.archive.inquiry.InquiryKind
 import mollu.archive.inquiry.InquiryStatus
 import mollu.archive.jooq.tables.references.BOSSES
+import mollu.archive.jooq.tables.references.GAME_EVENTS
 import mollu.archive.jooq.tables.references.RECRUITMENT_BANNERS
 import mollu.archive.jooq.tables.references.RECRUITMENT_PERIODS
+import mollu.archive.jooq.tables.references.SCHEDULE_ENTRIES
+import mollu.archive.jooq.tables.references.SCHEDULE_OBSERVATIONS
 import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.jooq.tables.references.STUDENT_ALIASES
@@ -38,9 +41,13 @@ import mollu.archive.schedule.EventRunType
 import mollu.archive.schedule.ForecastGroup
 import mollu.archive.schedule.ForecastState
 import mollu.archive.schedule.MainStoryHalf
+import mollu.archive.schedule.NewObservation
+import mollu.archive.schedule.PickupDetails
 import mollu.archive.schedule.PickupRunType
 import mollu.archive.schedule.RecollectMode
+import mollu.archive.schedule.ScheduleJson
 import mollu.archive.schedule.ScheduleKind
+import mollu.archive.schedule.ScheduleObservations
 import mollu.archive.schedule.ScheduleReason
 import mollu.archive.schedule.ScheduleRegion
 import mollu.archive.tactic.GradeMatch
@@ -49,6 +56,7 @@ import mollu.archive.tactic.TacticReason
 import mollu.archive.tactic.TacticSort
 import mollu.archive.tactic.Visibility
 import mollu.archive.tactic.document.Slot
+import org.jooq.JSON
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -284,6 +292,102 @@ class BaseDataApiTest : BaseDataDbTest() {
         assertEquals("2026-01-01", students.getValue(91001).get("releasedOn").stringValue())
         assertEquals("2026-01-01", students.getValue(91002).get("releasedOn").stringValue())
         assertTrue(students.getValue(91003).get("releasedOn").isNull)
+    }
+
+    /**
+     * 학생부 최신순 (direction.md 68.1): a 예정 student carries the KST day of its first run in Japan,
+     * the earliest Japanese first pickup of the record or the Japan entries, or the first run of the
+     * event that gives it away; reruns do not count, and a student out in Korea carries none.
+     */
+    @Test
+    fun `upcoming students carry the day of their first run in Japan`() {
+        dsl.deleteFrom(SCHEDULE_OBSERVATIONS).execute()
+        dsl.deleteFrom(SCHEDULE_ENTRIES).execute()
+        dsl
+            .update(STUDENTS)
+            .set(STUDENTS.RELEASED_GLOBAL, false)
+            .where(STUDENTS.ID.`in`(91002, 91003, 91004, 91005, 91018))
+            .execute()
+        dsl
+            .update(STUDENTS)
+            .set(STUDENTS.WELFARE_EVENT_ID, 99901)
+            .where(STUDENTS.ID.eq(91004))
+            .execute()
+
+        // 16:00 UTC is 01:00 KST the next day.
+        pickup(Region.JP, "2026-10-27T16:00:00Z", PickupRunType.FIRST, 91001, 91002, 91003)
+        pickup(Region.JP, "2026-12-01T02:00:00Z", PickupRunType.FIRST, 91002)
+        pickup(Region.JP, "2026-01-01T02:00:00Z", PickupRunType.RERUN, 91018)
+        // A rerun alone gives no day.
+        pickup(Region.JP, "2026-02-01T02:00:00Z", PickupRunType.RERUN, 91005)
+        // Korean and Global rows do not count.
+        pickupEntry("kr", "2026-03-01T02:00:00Z", 91005)
+        pickup(Region.GLOBAL, "2026-04-01T02:00:00Z", PickupRunType.FIRST, 91005)
+        pickupEntry("jp", "2026-11-25T02:00:00Z", 91018)
+        val at = OffsetDateTime.parse("2026-11-01T00:00:00Z")
+        for ((runType, start) in listOf("first" to "2026-09-23T02:00:00Z", "rerun" to "2026-08-01T02:00:00Z")) {
+            dsl
+                .insertInto(GAME_EVENTS)
+                .set(GAME_EVENTS.EVENT_ID, 99901)
+                .set(GAME_EVENTS.RUN_TYPE, runType)
+                .set(GAME_EVENTS.JP_STARTS_AT, OffsetDateTime.parse(start))
+                .set(GAME_EVENTS.JP_ENDS_AT, OffsetDateTime.parse(start).plusDays(14))
+                .set(GAME_EVENTS.CREATED_AT, at)
+                .set(GAME_EVENTS.UPDATED_AT, at)
+                .execute()
+        }
+
+        val students =
+            getJson("/api/v1/students").get("students").values().associate {
+                val day = it.get("jpReleasedOn")
+                it.get("id").asInt() to if (day.isNull) null else day.stringValue()
+            }
+        assertEquals(null, students.getValue(91001), "out in Korea")
+        assertEquals("2026-10-28", students.getValue(91002))
+        assertEquals("2026-10-28", students.getValue(91003))
+        assertEquals("2026-09-23", students.getValue(91004))
+        assertEquals("2026-11-25", students.getValue(91018))
+        assertEquals(null, students.getValue(91005), "a Japanese rerun, a Korean entry and a Global record only")
+    }
+
+    private fun pickupEntry(
+        region: String,
+        start: String,
+        student: Int,
+    ) {
+        val at = OffsetDateTime.parse("2026-11-01T00:00:00Z")
+        dsl
+            .insertInto(SCHEDULE_ENTRIES)
+            .set(SCHEDULE_ENTRIES.SOURCE_URL, "https://example.com/$region/$student")
+            .set(SCHEDULE_ENTRIES.NOTICE_DATE, LocalDate.parse("2026-01-01"))
+            .set(SCHEDULE_ENTRIES.REGION, region)
+            .set(SCHEDULE_ENTRIES.KIND, ScheduleKind.PICKUP.code)
+            .set(SCHEDULE_ENTRIES.STARTS_AT, OffsetDateTime.parse(start))
+            .set(SCHEDULE_ENTRIES.AFTER_MAINTENANCE, false)
+            .set(
+                SCHEDULE_ENTRIES.DETAILS,
+                JSON.valueOf(ScheduleJson.write(PickupDetails(listOf(student), PickupRunType.FIRST))),
+            ).set(SCHEDULE_ENTRIES.CREATED_AT, at)
+            .execute()
+    }
+
+    private fun pickup(
+        region: Region,
+        start: String,
+        runType: PickupRunType,
+        vararg students: Int,
+    ) {
+        val startsAt = OffsetDateTime.parse(start)
+        ScheduleObservations(dsl).insertIfAbsent(
+            NewObservation(
+                region,
+                students.joinToString("-"),
+                startsAt,
+                startsAt.plusDays(14),
+                PickupDetails(students.toList(), runType),
+            ),
+            startsAt,
+        )
     }
 
     /**
@@ -747,14 +851,14 @@ class BaseDataApiTest : BaseDataDbTest() {
     }
 
     @Test
-    fun `the four bosses that count per part are not worked out until checked, but a typed count shows`() {
-        assertNull(bossHpBars(null, "kaiten", Difficulty.LUNATIC, 400_000))
-        assertNull(bossHpBars(null, "shirokuro", Difficulty.TORMENT, 400_000))
-        assertNull(bossHpBars(null, "yesod", Difficulty.TORMENT, 400_000))
-        assertNull(bossHpBars(null, "kaiten", Difficulty.TORMENT, 400_000))
-        assertEquals(BossHpBars(2, HpBarSource.COMPUTED), bossHpBars(null, "shirokuro", Difficulty.LUNATIC, 400_000))
-        assertEquals(BossHpBars(7, HpBarSource.TYPED), bossHpBars(7, "yesod", Difficulty.TORMENT, 400_000))
-        assertNull(bossHpBars(null, "alpha", Difficulty.INSANE, 400_000), "below TORMENT")
+    fun `HP bars are HP over 200,000 on TORMENT and LUNATIC, and a typed count wins`() {
+        // 예소드 TORMENT, 시로&쿠로 TORMENT, KAITEN TORMENT and LUNATIC (boss info plan 5).
+        listOf(180L, 45L, 175L, 225L, 150L).forEach {
+            assertEquals(BossHpBars(it, HpBarSource.COMPUTED), bossHpBars(null, Difficulty.TORMENT, it * 200_000))
+        }
+        assertEquals(BossHpBars(600, HpBarSource.COMPUTED), bossHpBars(null, Difficulty.LUNATIC, 120_000_000))
+        assertEquals(BossHpBars(7, HpBarSource.TYPED), bossHpBars(7, Difficulty.TORMENT, 400_000))
+        assertNull(bossHpBars(null, Difficulty.INSANE, 400_000), "below TORMENT")
     }
 
     @Test

@@ -266,11 +266,20 @@ export async function serve(page: Page, skills: typeof SKILLS | null = SKILLS): 
   await page.route('**/api/v1/seasons', (route) => route.fulfill({ json: { seasons: SEASONS } }));
   await page.route('**/api/v1/bosses', (route) => route.fulfill({ json: { bosses: BOSSES } }));
   await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: FORECAST }));
+  // No 제약해제결전 or 종합전술시험 cards on /bosses unless a spec routes its own (floor-drill.spec.ts).
+  await page.route('**/api/v1/multi-floor-raids', (route) =>
+    route.fulfill({ json: { bosses: [] } }),
+  );
+  await page.route('**/api/v1/drills', (route) => route.fulfill({ json: { drills: [] } }));
   await page.route('**/api/v1/bosses/*/skills', (route) => {
     const key = new URL(route.request().url()).pathname.split('/')[4];
     if (!BOSSES.some((each) => each.key === key)) return route.fulfill({ status: 404, json: {} });
     return route.fulfill({ json: { skills: key === 'drum' ? skills : [] } });
   });
+  // No ranking data unless a spec routes its own (ranking-card.spec.ts).
+  await page.route('**/api/v1/ranking-stats/seasons', (route) =>
+    route.fulfill({ json: { seasons: [] } }),
+  );
   // No rewards unless a spec routes its own (boss-rewards.spec.ts).
   await page.route('**/api/v1/bosses/*/rewards', (route) =>
     route.fulfill({ json: { rankRewards: [], trophies: [], scoreRewards: [] } }),

@@ -18,6 +18,7 @@ import com.webauthn4j.test.authenticator.webauthn.WebAuthnAuthenticatorAdaptor
 import com.webauthn4j.test.client.ClientPlatform
 import mollu.archive.security.GoogleLoginFlowTest.Companion.MEMBER_LOGIN_ATTRIBUTES
 import mollu.archive.security.GoogleLoginFlowTest.Companion.PENDING_ATTRIBUTES
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import tools.jackson.databind.json.JsonMapper
@@ -34,7 +35,9 @@ import kotlin.test.assertTrue
  * session, the list and deleting, and the sign-in with no user name.
  */
 class PasskeyLoginTest : GoogleLoginTest() {
+    // After too: WithdrawalTest starts from empty passkey tables, and member numbers start at 1 again.
     @BeforeEach
+    @AfterEach
     fun clearPasskeys() {
         dsl.execute("truncate user_entities, user_credentials cascade")
     }
@@ -210,6 +213,30 @@ class PasskeyLoginTest : GoogleLoginTest() {
         assertEquals("member", me.json.get("role").asString())
         // A member's write works after a passkey login: the new CSRF token comes with the next GET.
         assertEquals(1, fresh.get("/api/v1/me/passkeys").json.size())
+    }
+
+    /** A request that loaded the session of the passkey's start ends after the passkey login. */
+    @Test
+    fun `a late save of the session the passkey started keeps the member logged in`() {
+        val (owner, ownerId) = member("late-passkey")
+        val device = device()
+        register(owner, device, "노트북")
+
+        val fresh = browser()
+        assertEquals(200, fresh.send("POST", "/webauthn/authenticate/options").status)
+        val startId = fresh.sessionId()!!
+        val late = loadedByAnotherRequest(startId)
+        val login = logIn(fresh, device)
+        assertEquals("""{"authenticated":true}""", login.body)
+        val memberSessionId = fresh.sessionId()!!
+        assertNotEquals(startId, memberSessionId)
+        saveLate(late)
+
+        assertTrue(memberSessionId in sessionIds(), "session ids after the late save (start $startId): ${sessionIds()}")
+        assertTrue(startId !in sessionIds(), "the start's id is dead")
+        assertEquals(ownerId.toString(), sessionOf(fresh)!!.second)
+        assertEquals(MEMBER_LOGIN_ATTRIBUTES, sessionAttributesOf(fresh))
+        fresh.get("/api/v1/me").let { assertEquals(200, it.status, it.toString()) }
     }
 
     @Test

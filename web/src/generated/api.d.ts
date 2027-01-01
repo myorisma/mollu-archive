@@ -500,6 +500,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/drills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["drills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drills/{dungeonType}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["drill"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events": {
         parameters: {
             query?: never;
@@ -940,6 +972,118 @@ export interface paths {
             cookie?: never;
         };
         get: operations["myTactics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/multi-floor-raids": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["multiFloorRaids"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/multi-floor-raids/{bossKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["multiFloorRaid"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ranking-stats/seasons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["rankingSeasons"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ranking-stats/seasons/{seasonId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["rankingSeason"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ranking-stats/seasons/{seasonId}/compositions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["rankingCompositions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ranking-stats/seasons/{seasonId}/students": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["rankingStudents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ranking-stats/students/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["rankingStudent"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1678,6 +1822,46 @@ export interface components {
             kind: "divider";
             label: string;
         };
+        DrillListResponse: {
+            drills: components["schemas"]["DrillSummaryResponse"][];
+        };
+        DrillResponse: {
+            drill: components["schemas"]["DrillSummaryResponse"];
+            seasons: components["schemas"]["DrillSeasonResponse"][];
+        };
+        DrillRuleResponse: {
+            description?: string | null;
+            iconUrl?: string | null;
+            name: string;
+        };
+        DrillSeasonResponse: {
+            /** @enum {string} */
+            armorType: "light" | "heavy" | "special" | "elastic" | "composite";
+            /** @enum {string|null} */
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
+            jp?: components["schemas"]["FloorDrillRunResponse"] | null;
+            kr?: components["schemas"]["FloorDrillRunResponse"] | null;
+            /** Format: int32 */
+            season?: number | null;
+            steps: components["schemas"]["DrillStepResponse"][];
+            /** @enum {string} */
+            terrain: "street" | "outdoor" | "indoor";
+        };
+        DrillStepResponse: {
+            /** Format: int32 */
+            battleSeconds: number;
+            /** Format: int32 */
+            level: number;
+            rules: components["schemas"]["DrillRuleResponse"][];
+            /** Format: int32 */
+            step: number;
+        };
+        DrillSummaryResponse: {
+            artUrl?: string | null;
+            /** @enum {string} */
+            dungeonType: "shooting" | "defense" | "destruction" | "escort";
+            groundUrl?: string | null;
+        };
         EquipmentSlotResponse: {
             category: string;
             tiers: components["schemas"]["EquipmentTierResponse"][];
@@ -1720,6 +1904,7 @@ export interface components {
             keyArtUrl?: string | null;
             mainStoryChapters: components["schemas"]["EventMainStoryChapter"][];
             name?: string | null;
+            olderRuns: components["schemas"]["EventOlderRunResponse"][];
             pickups: components["schemas"]["EventPickupResponse"][];
             rerunDiffers: boolean;
             runs: components["schemas"]["EventRunResponse"][];
@@ -1764,6 +1949,13 @@ export interface components {
             /** Format: int32 */
             part: number;
             volume: string;
+        };
+        EventOlderRunResponse: {
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: date-time */
+            startsAt: string;
+            students: components["schemas"]["EventPickupStudentResponse"][];
         };
         EventPeriodResponse: {
             /** Format: date-time */
@@ -1867,6 +2059,13 @@ export interface components {
         };
         FindCardPictureRequest: {
             url: string;
+        };
+        FloorDrillRunResponse: {
+            /** Format: date-time */
+            endsAt?: string | null;
+            forecast: boolean;
+            /** Format: date-time */
+            startsAt: string;
         };
         ForecastAssaultResponse: {
             armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
@@ -2381,6 +2580,55 @@ export interface components {
             /** @enum {string} */
             terrain: "street" | "outdoor" | "indoor";
         };
+        MultiFloorRaidListResponse: {
+            bosses: components["schemas"]["MultiFloorRaidSummaryResponse"][];
+        };
+        MultiFloorRaidResponse: {
+            boss: components["schemas"]["MultiFloorRaidSummaryResponse"];
+            seasons: components["schemas"]["MultiFloorRaidSeasonResponse"][];
+            sections: components["schemas"]["MultiFloorRaidSectionResponse"][];
+        };
+        MultiFloorRaidSeasonResponse: {
+            /** @enum {string} */
+            armorType: "light" | "heavy" | "special" | "elastic" | "composite";
+            jp?: components["schemas"]["FloorDrillRunResponse"] | null;
+            kr?: components["schemas"]["FloorDrillRunResponse"] | null;
+            /** Format: int32 */
+            multiFloorRaidId?: number | null;
+            /** Format: int32 */
+            season?: number | null;
+            /** @enum {string} */
+            terrain: "street" | "outdoor" | "indoor";
+        };
+        MultiFloorRaidSectionResponse: {
+            /** @enum {string} */
+            attackType: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical";
+            /** Format: int32 */
+            fromFloor: number;
+            /** Format: int32 */
+            maxLevel: number;
+            /** Format: int32 */
+            minLevel: number;
+            skills?: components["schemas"]["MultiFloorRaidSkillResponse"][] | null;
+            /** Format: int32 */
+            toFloor: number;
+        };
+        MultiFloorRaidSkillResponse: {
+            description: string;
+            iconUrl?: string | null;
+            /** @enum {string|null} */
+            kind?: "ex" | "passive" | null;
+            name: string;
+        };
+        MultiFloorRaidSummaryResponse: {
+            armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
+            bossKey: string;
+            lobbyBgUrl?: string | null;
+            name: string;
+            portraitFace: components["schemas"]["PortraitFace"];
+            portraitUrl?: string | null;
+            terrains: ("street" | "outdoor" | "indoor")[];
+        };
         MyInquiriesResponse: {
             hasMore: boolean;
             items: components["schemas"]["MyInquiry"][];
@@ -2671,6 +2919,149 @@ export interface components {
             /** @enum {string} */
             server: "kr" | "jp";
         };
+        RankingAssist: {
+            /** Format: int32 */
+            clears: number;
+            /** Format: int32 */
+            studentId: number;
+        };
+        RankingComposition: {
+            /** Format: int32 */
+            bestRank: number;
+            /** Format: int32 */
+            clears: number;
+            parties: components["schemas"]["RankingParty"][];
+        };
+        RankingCompositionsResponse: {
+            items: components["schemas"]["RankingComposition"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        RankingDifficulty: {
+            /** @enum {string|null} */
+            armorType?: "light" | "heavy" | "special" | "elastic" | "composite" | null;
+            /** @enum {string|null} */
+            difficulty?: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic" | null;
+            /** Format: int32 */
+            rankFrom?: number | null;
+            /** Format: int32 */
+            rankTo?: number | null;
+            /** Format: int32 */
+            runs: number;
+            /** Format: int32 */
+            scoreFrom?: number | null;
+            /** Format: int32 */
+            scoreTo?: number | null;
+            /** Format: int32 */
+            teamClears: number;
+        };
+        RankingFewestWeapons: {
+            parties: components["schemas"]["RankingMember"][][];
+            /** Format: int32 */
+            rank: number;
+            /** Format: int32 */
+            score: number;
+            /** Format: int32 */
+            weapons: number;
+        };
+        RankingMember: {
+            assist: boolean;
+            build: string;
+            /** Format: int32 */
+            opening?: number | null;
+            /** Format: int32 */
+            studentId: number;
+        };
+        RankingParty: {
+            assists: components["schemas"]["RankingAssist"][];
+            opening?: number[] | null;
+            /** Format: int32 */
+            openingClears: number;
+            students: number[];
+        };
+        RankingScoreBarsResponse: {
+            bars: number[][];
+            /** Format: int32 */
+            width: number;
+        };
+        RankingSeason: {
+            /** @enum {string} */
+            content: "total_assault" | "grand_assault";
+            /** Format: int32 */
+            cut?: number | null;
+            difficulties: components["schemas"]["RankingDifficulty"][];
+            hasOpeningOrder: boolean;
+            /** Format: date-time */
+            importedAt: string;
+            /** Format: int32 */
+            platinumRank: number;
+            /** Format: int32 */
+            runs: number;
+            /** Format: int64 */
+            seasonId: number;
+            source: string;
+            /** Format: int32 */
+            teamRuns: number;
+            /** Format: int32 */
+            teamsCompleteToRank: number;
+        };
+        RankingSeasonDetailResponse: {
+            curve: number[][];
+            scoreBars?: components["schemas"]["RankingScoreBarsResponse"] | null;
+            season: components["schemas"]["RankingSeason"];
+        };
+        RankingSeasonListResponse: {
+            seasons: components["schemas"]["RankingSeason"][];
+        };
+        RankingStudentSeason: {
+            /** @enum {string|null} */
+            armorType?: "light" | "heavy" | "special" | "elastic" | "composite" | null;
+            /** Format: int32 */
+            assistClears: number;
+            /** Format: int32 */
+            clears: number;
+            /** @enum {string} */
+            content: "total_assault" | "grand_assault";
+            /** @enum {string|null} */
+            difficulty?: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic" | null;
+            /** Format: int32 */
+            ownClears: number;
+            /** Format: int64 */
+            seasonId: number;
+            /** Format: int32 */
+            teamClears: number;
+        };
+        RankingStudentSeasonsResponse: {
+            seasons: components["schemas"]["RankingStudentSeason"][];
+            /** Format: int32 */
+            studentId: number;
+        };
+        RankingStudentUsage: {
+            assistBuilds?: {
+                [key: string]: number;
+            } | null;
+            /** Format: int32 */
+            assistClears: number;
+            /** Format: int32 */
+            clears: number;
+            ownBuilds?: {
+                [key: string]: number;
+            } | null;
+            /** Format: int32 */
+            ownClears: number;
+            /** Format: int32 */
+            studentId: number;
+        };
+        RankingStudentsResponse: {
+            /** Format: int32 */
+            clears: number;
+            fewestWeapons?: components["schemas"]["RankingFewestWeapons"] | null;
+            students: components["schemas"]["RankingStudentUsage"][];
+        };
         RecollectEntry: {
             afterMaintenance?: boolean | null;
             /** Format: date-time */
@@ -2752,6 +3143,14 @@ export interface components {
             isNew: boolean;
             name: string;
         };
+        RecruitmentExchangePickup: {
+            /** @enum {string} */
+            bannerType: "pickup" | "special_pickup" | "fes" | "recollect" | "encore";
+            collectionUrl?: string | null;
+            /** Format: int32 */
+            id: number;
+            name: string;
+        };
         RecruitmentExchangeRequest: {
             isNew?: boolean | null;
             /** Format: int32 */
@@ -2768,7 +3167,7 @@ export interface components {
             canExchange: boolean;
             checkNeeded: boolean;
             newStudents?: components["schemas"]["RecruitmentNewStudents"] | null;
-            pickups: components["schemas"]["RecruitmentPickup"][];
+            pickups: components["schemas"]["RecruitmentExchangePickup"][];
             /** Format: int32 */
             points: number;
             /** Format: int32 */
@@ -2881,6 +3280,7 @@ export interface components {
         RecruitmentRecordRequest: {
             /** Format: int32 */
             endStack?: number | null;
+            exchanges?: components["schemas"]["RecruitmentExchangeRequest"][] | null;
             /**
              * Format: int32
              * @description Free pulls.
@@ -3316,6 +3716,8 @@ export interface components {
             /** Format: int32 */
             id: number;
             imageUrl?: string | null;
+            /** Format: date */
+            jpReleasedOn?: string | null;
             /** Format: int32 */
             linkedStudentId?: number | null;
             name: string;
@@ -3411,6 +3813,8 @@ export interface components {
             /** Format: int32 */
             id: number;
             imageUrl?: string | null;
+            /** Format: date */
+            jpReleasedOn?: string | null;
             /** Format: int32 */
             linkedStudentId?: number | null;
             name: string;
@@ -3579,7 +3983,6 @@ export interface components {
             /** @enum {string} */
             armorType: "light" | "heavy" | "special" | "elastic" | "composite";
             bossKey: string;
-            clearTime?: string | null;
             /** @enum {string} */
             content: "total_assault" | "grand_assault";
             description: string;
@@ -5427,6 +5830,57 @@ export interface operations {
             };
         };
     };
+    drills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The four 종합전술시험 kinds. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrillListResponse"];
+                };
+            };
+        };
+    };
+    drill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dungeonType: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One 종합전술시험 kind: its seasons with their 단계 and rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrillResponse"];
+                };
+            };
+            /** @description No such drill kind. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     list_3: {
         parameters: {
             query?: never;
@@ -6920,6 +7374,257 @@ export interface operations {
             };
             /** @description `code`: `unauthenticated`. Not logged in as a member. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    multiFloorRaids: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every 제약해제결전 boss. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MultiFloorRaidListResponse"];
+                };
+            };
+        };
+    };
+    multiFloorRaid: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bossKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One 제약해제결전 boss: its 구간 and seasons. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MultiFloorRaidResponse"];
+                };
+            };
+            /** @description No such boss. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    rankingSeasons: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every season with Japan ranking data; the season cards read their cut from it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RankingSeasonListResponse"];
+                };
+            };
+        };
+    };
+    rankingSeason: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seasonId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The season with its whole curve, for the graph. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RankingSeasonDetailResponse"];
+                };
+            };
+            /** @description `seasonId` is not a number: Spring's problem+json, without `code`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `rankingSeasonNotFound`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    rankingCompositions: {
+        parameters: {
+            query?: {
+                /** @description 대결전 only; none is the 총력전 bucket. */
+                armorType?: "light" | "heavy" | "special" | "elastic" | "composite";
+                /** @description None is the bucket whose difficulty is not known. */
+                difficulty?: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
+                /** @description Student ids, repeated: every one is in the set, as the player's own or as the 조력자. */
+                include?: number[];
+                /** @description Student ids, repeated: none of them is in the set. */
+                exclude?: number[];
+                /** @description From 1. */
+                page?: number;
+            };
+            header?: never;
+            path: {
+                seasonId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of 20 sets of parties that cleared. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RankingCompositionsResponse"];
+                };
+            };
+            /** @description `code`: `invalidFilter`: a parameter is not valid, given twice, names a student that does not exist, or a student is in both lists. Without `code`: `seasonId` is not a number (Spring's problem+json). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `rankingSeasonNotFound`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    rankingStudents: {
+        parameters: {
+            query?: {
+                /** @description 대결전 only; none is the 총력전 bucket. */
+                armorType?: "light" | "heavy" | "special" | "elastic" | "composite";
+                /** @description None is the bucket whose difficulty is not known. */
+                difficulty?: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
+                /** @description Student ids, repeated: every one is in the set, as the player's own or as the 조력자. */
+                include?: number[];
+                /** @description Student ids, repeated: none of them is in the set. */
+                exclude?: number[];
+            };
+            header?: never;
+            path: {
+                seasonId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Student usage in the clears that match, and the clear with the fewest 전용무기 without a filter. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RankingStudentsResponse"];
+                };
+            };
+            /** @description `code`: `invalidFilter`: a parameter is not valid, given twice, names a student that does not exist, or a student is in both lists. Without `code`: `seasonId` is not a number (Spring's problem+json). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `rankingSeasonNotFound`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    rankingStudent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The seasons where the student was used; none when there is none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RankingStudentSeasonsResponse"];
+                };
+            };
+            /** @description `id` is not a number: Spring's problem+json, without `code`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `studentNotFound`. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

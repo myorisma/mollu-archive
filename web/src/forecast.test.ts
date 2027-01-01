@@ -7,6 +7,7 @@ import {
   dayLabel,
   eventName,
   groupForecast,
+  homeEvents,
   isNewPickup,
   kindOnly,
   markLabel,
@@ -114,6 +115,19 @@ describe('byMonth (43.1)', () => {
       ['2026년 12월', 5],
       ['2027년 1월', 3],
     ]);
+  });
+});
+
+describe('homeEvents', () => {
+  it('leaves a permanent event out of the hero', () => {
+    const running = (eventId: number, runType: 'first' | 'rerun' | 'permanent') =>
+      item({
+        kind: 'event',
+        group: 'ongoing',
+        event: { eventId, runType, name: `이벤트 ${eventId}` },
+      });
+    const shown = homeEvents([running(1, 'first'), running(2, 'permanent'), running(3, 'rerun')]);
+    expect(shown.map((each) => each.event?.eventId)).toEqual([1, 3]);
   });
 });
 

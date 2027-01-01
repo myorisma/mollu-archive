@@ -10,10 +10,12 @@ import kotlin.system.exitProcess
  * database; the server half is the `pickup` kind of `fill-detail-pictures` ([DetailPictureKind.PICKUP]).
  *
  * Each picture of [PickupPictureHashes] is `<notice number>-<first pickup student ID>.png` or `.jpg` at
- * the top of the folder, must have its SHA-256 and be at most 2 MB. A PNG must have a whole chunk list
- * and a JPEG only the picture, APP0 and APP14 ([JpegSegments]). A bad or missing file stops before
- * anything is written. The key is `recruitment/pickup/<notice>-<student>-<first 12 hex digits of
- * SHA-256>.png` (or `.jpg`). Other files in the folder are not read. Nothing is ever removed here.
+ * the top of the folder and at most 2 MB. A PNG must have a whole chunk list and a JPEG only the
+ * picture, APP0 and APP14 ([JpegSegments]). A JPEG is stored as posted; a PNG is stored as WebP
+ * (quality 90, alpha kept, same size; banner WebP plan, 6), its text chunks not carried over. The pin
+ * is the SHA-256 of what is stored. A bad or missing file stops before anything is written. The key is
+ * `recruitment/pickup/<notice>-<student>-<first 12 hex digits of SHA-256>.webp` (or `.jpg`). Other
+ * files in the folder are not read. Nothing is ever removed here; the older `.png` keys stay.
  */
 object PickupPictureUpload {
     fun run(
@@ -34,6 +36,8 @@ object PickupPictureUpload {
                     it::key,
                     it::isFile,
                     format = it.format,
+                    convert = it.convert,
+                    stored = it.stored,
                     check = if (it.format == ImageFormat.JPEG) JpegSegments::problem else ::pngProblem,
                 )
             },
@@ -43,10 +47,7 @@ object PickupPictureUpload {
             "Now run fill-detail-pictures on the server (mollu detail-pictures-fill here).",
         )
 
-    /**
-     * A PNG with a whole chunk list. Unlike the other uploads its text chunks stay: the file is stored
-     * as the notice posted it (spec 11.1), so they are the publisher's, not ours.
-     */
+    /** A PNG with a whole chunk list; its text chunks are the publisher's and are not checked. */
     private fun pngProblem(bytes: ByteArray): String? {
         if (!ImageFormat.PNG.hasSignature(bytes)) return "is not a PNG file"
         return try {

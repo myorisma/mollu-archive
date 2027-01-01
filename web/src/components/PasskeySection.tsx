@@ -18,6 +18,7 @@ import { ConfirmDialog, Dialog } from './Dialog';
 import { useGameButton } from './GameButton';
 import { IgField } from './IgField';
 import { EditButton, InlineEdit } from './InlineEdit';
+import { LoadFailed } from './LoadFailed';
 import { KeyMark } from './LoginMarks';
 import { useToast } from './Toast';
 
@@ -77,6 +78,7 @@ export function PasskeySection() {
   const titleId = useId();
   const [passkeys, setPasskeys] = useState<Passkey[] | null>(null);
   const [listFailed, setListFailed] = useState<string | null>(null);
+  const [listLoading, setListLoading] = useState(false);
   const toast = useToast();
   const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState<Passkey | null>(null);
@@ -96,6 +98,7 @@ export function PasskeySection() {
 
   const load = useCallback(
     (signal?: AbortSignal) => {
+      setListLoading(true);
       fetchMyPasskeys(signal)
         .then((list) => {
           setPasskeys(list);
@@ -104,7 +107,8 @@ export function PasskeySection() {
         .catch((error: unknown) => {
           if (signal?.aborted || ended(error)) return;
           setListFailed(errorMessage(error, '패스키 목록을 불러오지 못했습니다.'));
-        });
+        })
+        .finally(() => setListLoading(false));
     },
     [ended],
   );
@@ -161,9 +165,12 @@ export function PasskeySection() {
         </button>
       </div>
       {listFailed && (
-        <p role="alert" className="error">
-          {listFailed}
-        </p>
+        <LoadFailed
+          message={listFailed}
+          retrying={listLoading}
+          onRetry={() => load()}
+          after={() => addButton.current}
+        />
       )}
       {passkeys && passkeys.length === 0 && (
         <p className="me-block me-block-empty">등록한 패스키가 없습니다.</p>
@@ -347,11 +354,11 @@ function PasskeyAddDialog({
           </p>
         )}
         <p className="dialog-actions">
-          <button type="submit" className={finalLook.className} style={finalLook.style}>
-            {busy ? '등록하는 중' : failure ? '다시 등록' : '등록'}
-          </button>
           <button type="button" className={subLook.className} style={subLook.style} onClick={close}>
             취소
+          </button>
+          <button type="submit" className={finalLook.className} style={finalLook.style}>
+            {busy ? '등록하는 중' : failure ? '다시 등록' : '등록'}
           </button>
         </p>
       </form>

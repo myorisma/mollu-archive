@@ -6,6 +6,7 @@ import { BossConditionsFields } from '../components/editor/BossConditionsFields'
 import { focusMissing } from '../components/focusMissing';
 import { VisitorGuide } from '../components/Guards';
 import { IgField } from '../components/IgField';
+import { LoadFailed } from '../components/LoadFailed';
 import { SubmitButton } from '../components/SubmitButton';
 import { errorMessage, hasCode } from '../errorMessages';
 import { type ConditionsDraft, completeConditions } from '../tactic/editor/conditions';
@@ -37,7 +38,7 @@ export function NewTacticPage() {
       <title>{`택틱 · 보스 정보 · ${SITE}`}</title>
       {/* The subtitle names the step: an h2 under the h1, in the muted ink (direction.md 5.8). */}
       <div className="new-head">
-        <h1>택틱</h1>
+        <h1 tabIndex={-1}>택틱</h1>
         <h2 className="new-subtitle">보스 정보</h2>
       </div>
       {account.status === 'loading' && <p role="status">불러오는 중입니다.</p>}
@@ -55,7 +56,7 @@ export function NewTacticPage() {
 type Bosses =
   | { status: 'loading' }
   | { status: 'loaded'; bosses: Boss[] }
-  | { status: 'failed'; error: unknown };
+  | { status: 'failed'; error: unknown; retrying: boolean };
 
 function NewTacticForm() {
   const { setSessionEnded } = useAccount();
@@ -67,21 +68,23 @@ function NewTacticForm() {
   const videoId = useId();
   const videoHintId = useId();
   const [bosses, setBosses] = useState<Bosses>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
   const [draft, setDraft] = useState<ConditionsDraft>({});
   const [name, setName] = useState('');
   const [video, setVideo] = useState('');
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string[] | null>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: attempt asks for the same list again
   useEffect(() => {
     const controller = new AbortController();
     fetchBosses(controller.signal)
       .then((list) => setBosses({ status: 'loaded', bosses: list.bosses }))
       .catch((error: unknown) => {
-        if (!controller.signal.aborted) setBosses({ status: 'failed', error });
+        if (!controller.signal.aborted) setBosses({ status: 'failed', error, retrying: false });
       });
     return () => controller.abort();
-  }, []);
+  }, [attempt]);
 
   const conditions = completeConditions(draft);
   const videoUrl = readVideoUrl(video);
@@ -133,9 +136,15 @@ function NewTacticForm() {
   if (bosses.status === 'loading') return <p role="status">보스 목록을 불러오는 중입니다.</p>;
   if (bosses.status === 'failed') {
     return (
-      <p role="alert" className="error">
-        {errorMessage(bosses.error, '보스 목록을 불러오지 못했습니다.')}
-      </p>
+      <LoadFailed
+        message={errorMessage(bosses.error, '보스 목록을 불러오지 못했습니다.')}
+        retrying={bosses.retrying}
+        onRetry={() => {
+          setBosses({ ...bosses, retrying: true });
+          setAttempt((count) => count + 1);
+        }}
+        after={() => document.querySelector<HTMLElement>('.new-head h1')}
+      />
     );
   }
 

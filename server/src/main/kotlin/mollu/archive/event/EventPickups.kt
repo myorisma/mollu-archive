@@ -48,25 +48,40 @@ data class EventPickupStudentResponse(
 
 /**
  * The event's own pickups (spec 7): the `pickup`, `special_pickup` and `fes` banners linked to the
- * event (a rerun's 10000 + ID is the rerun) that start on or after the event's earliest Korean start
- * day (by KST day; an event with no Korean start keeps them all), and the Korean pickup entries with
- * `eventBound: true` bound to an event entry of this event (same notice, same start). A run with
- * none of these and no Korean start takes the students of its 미래시 event row, as a forecast.
+ * event (a rerun's 10000 + ID is the rerun) that start in none of its [EventOlderRuns] and on or after
+ * the event's earliest Korean start day (by KST day; an event with no Korean start keeps them all),
+ * and the Korean pickup entries with `eventBound: true` bound to an event entry of this event (same
+ * notice, same start). A run with none of these and no Korean start takes the students of its 미래시
+ * event row, as a forecast.
  */
 internal class EventPickups(
     private val dsl: DSLContext,
     private val forecasts: ForecastService,
 ) {
+    /** The runs' pickups and the [EventOlderRuns] with their own banners' students. */
     fun of(
         eventId: Int,
         runs: List<GameEventsRecord>,
         now: Instant,
-    ): List<EventPickupResponse> {
+    ): Pair<List<EventPickupResponse>, List<EventOlderRunResponse>> {
         val releasedOn = dsl.krReleaseDays(now)
+        val olderRuns = EventOlderRuns.of(eventId)
+        // A banner that starts in an older run is that run's, whatever the event's start says.
+        val (older, own) = bannerStudents(eventId).partition { b -> olderRuns.any { b.startsAt in it } }
+        val olderResponses =
+            olderRuns.map { run ->
+                // One list per run: a rerun ID's banner counts as the run's too.
+                val inRun =
+                    older
+                        .filter { it.startsAt in run }
+                        .map { Pickup(EventRunType.FIRST, it.studentIds, it.rerun, it.startsAt) }
+                val picked = students(inRun, releasedOn)[EventRunType.FIRST].orEmpty()
+                EventOlderRunResponse(run.startsAt, run.endsAt, picked)
+            }
         // A banner whose KST start day is before the event's earliest Korean start day belongs to a
-        // Korean run the base data lacks (701's 2022-2023 runs): left out. No Korean start: all stay.
+        // Korean run the base data lacks: left out. No Korean start: all stay.
         val firstDay = runs.mapNotNull { it.globalStartsAt?.toInstant() }.minOrNull()?.let(::kstDay)
-        val banners = bannerStudents(eventId).filter { firstDay == null || kstDay(it.startsAt) >= firstDay }
+        val banners = own.filter { firstDay == null || kstDay(it.startsAt) >= firstDay }
         val confirmed = students(banners + entryStudents(eventId), releasedOn)
         val forecastRuns =
             runs
@@ -75,10 +90,12 @@ internal class EventPickups(
                 .map { it.first }
         val predicted =
             if (forecastRuns.isEmpty()) emptyMap() else students(predicted(eventId, forecastRuns, now), releasedOn)
-        return EventRunType.entries.mapNotNull { run ->
-            confirmed[run]?.let { EventPickupResponse(run, ForecastState.CONFIRMED, it) }
-                ?: predicted[run]?.let { EventPickupResponse(run, ForecastState.FORECAST, it) }
-        }
+        val pickups =
+            EventRunType.entries.mapNotNull { run ->
+                confirmed[run]?.let { EventPickupResponse(run, ForecastState.CONFIRMED, it) }
+                    ?: predicted[run]?.let { EventPickupResponse(run, ForecastState.FORECAST, it) }
+            }
+        return pickups to olderResponses
     }
 
     /** One banner's, entry's or 미래시 pickup's students in [run], with its own rerun flag and start. */

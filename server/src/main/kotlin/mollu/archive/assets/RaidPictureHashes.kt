@@ -158,20 +158,20 @@ object RaidPictureHashes {
 
     val ARENA_MAP: Map<String, String> =
         mapOf(
-            "indoor_01" to "ecfba616ee7d25cb817584951ba20918ea9358c642ded76ebc423ce2e9c88651",
-            "indoor_02" to "92cf5c99d10caf7e7c8ab406fc179304c46d737ed6b09c8e8b43eafd6deb7039",
-            "indoor_03" to "09de6f9e2561404ba1c51ca12b35b34223361152fe28f8a2a553ac73bb3335de",
-            "indoor_04" to "84e02c84ef877a996b6a73bd64da7dc0b0aa24fb3a28f0797458db4255c86579",
-            "outdoor_01" to "d96f319b70de528a26c56e2b716b2fbbd8ca1c681d5bb3d10b27c1744306bbb3",
-            "outdoor_02" to "668c6b252047605a2ba86835067a3fde78983bf4541769f48974eab017978164",
-            "outdoor_03" to "f53442d462909ee3a8224f1394794b1866862307f4b31707a1fddb0ce29144a4",
-            "outdoor_04" to "a402f24daced3c9b96dfd9fc04f0e25b1180386e42f06e7aac1ade4698ded8da",
-            "street_01" to "9e2418db0e0af6690bc9adeb08e04d79ab0519475e928d34fee9ce811f0aedb8",
-            "street_02" to "81c65066ec629d875af2e9e84688a6bcc50b20e0272b2cbeea290efac961efd6",
-            "street_03" to "eda903160e914dc310c9a8554296a934783ef8ec9492a734554857b323cc55cb",
-            "street_04" to "d27c31a9555e9507e14d5fb911b851ce07705164050c39325536b5e37d9accb8",
-            "obscured" to "78027aedb03c5718bccdbb60d88caf07f015345520f932c1a13dfd0e3a86de92",
-            "contents_image_arena" to "2102b101e70005229878ae7b8f92656734ff6d5dcacc35f6bf722f71e51227a7",
+            "indoor_01" to "3a77fc2258dd19a96d71ae1c35489166629d47ff09385a58f32965badb4cd370",
+            "indoor_02" to "38a9348daec1478dc06010c5fb58313a728de560f1f77ed0b81cf61a002534cb",
+            "indoor_03" to "e4078a25d581b660da42e8b2cfaa67f35b0cb2078c5f7176f0867f6f3d366a1f",
+            "indoor_04" to "afe623326359b5ad01be4cea7eab8094cae718382d88616eee1f4b950c67d006",
+            "outdoor_01" to "3dcf141375374a94ad2d499f72c9ddd974803f1e5d398e774a1332c69707dcfb",
+            "outdoor_02" to "ea37d0cb17cf0924358620bc33dca955b0dcc8344e90f7b4c5c5b515d3ee1a90",
+            "outdoor_03" to "68c781b297d036688f65c5b61eccc56ab70c9a7d078f72392f9d7f22c2ae6ead",
+            "outdoor_04" to "1808243e2438ef6be0c1007f28c87ab748e7af52ddb83ae67f2fdaab6f649f54",
+            "street_01" to "1de31c31c432ca88341a7d9eabf67341f424eb2ee197a67b85594f1f895629ea",
+            "street_02" to "dbe5953bb3c3a4f4803fcb8f960f7c01cdb3f95f98ac0d5a17eedac0fc4263b0",
+            "street_03" to "3560cc49501c97d39cac2b952f699ceaa5fd0ca229a231576efc99ffb8186cb6",
+            "street_04" to "771c0a6345a9bf5c315ed2a268e345ee95d47fb6f05d4083749e5de077192c66",
+            "obscured" to "15dc0dd2fbeb746eddfd90057b3c7d9590f41b8c5e00b9c43f6d05e633aab72c",
+            "contents_image_arena" to "4d453f4a7591528136f2e25848ff9d94ee26e03a02d851a3d64288e40f99c8a2",
         )
 
     val MAIN_VOLUME: Map<String, String> =

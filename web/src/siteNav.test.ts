@@ -18,6 +18,7 @@ const TOP = [
     '미래시 /future',
     '시즌 정보 /raids',
     '보스 정보 /bosses',
+    '통계 검색 /stats',
     '택틱 /tactics',
     '학생부 /students',
     '메인 스토리 /stories/main',
@@ -82,6 +83,7 @@ describe('SITE_NAV', () => {
     expect(items.filter((item) => item.beta).map((item) => item.href)).toEqual([
       '/raids',
       '/bosses',
+      '/stats',
       '/stories/main',
       '/stories/events',
       '/coupons',
@@ -133,7 +135,7 @@ describe('comingSoonScreens', () => {
 });
 
 describe('isCurrentItem', () => {
-  const tactics = SITE_NAV[0].items[4];
+  const tactics = SITE_NAV[0].items[5];
 
   it.each([
     ['/tactics', true],

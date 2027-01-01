@@ -239,6 +239,8 @@ export type PickupPanel = {
   line: { runType: EventPickup['runType']; forecast: boolean; period: EventPeriod | null } | null;
   /** True when every pickup of the panel is a forecast (「예상」 「일본 서버 기준」 over it). */
   forecast: boolean;
+  /** An older Korean run of the event's own list (plan 9): drawn in the 「이전 픽업 N번」 fold. */
+  older?: boolean;
   students: PanelStudent[];
 };
 
@@ -250,11 +252,13 @@ type PickupKnown = KnownStudent & { recruitKind?: Student['recruitKind'] };
 /**
  * The 픽업 학생 panels (90.8): one per run when the runs' students differ, with the run's Korean
  * dates (or 「예상」 for a forecast); one panel without them when they are the same. A student the
- * list lacks is "학생 {ID}" without pictures. Each student's band is its own run and New the server's
- * (docs PR 746); a joined panel takes first and New when any of its runs gives them.
+ * list lacks has no name (the portrait draws "학생 {ID}" and no link) and no pictures. Each student's band is its own run and New the server's
+ * (docs PR 746); a joined panel takes first and New when any of its runs gives them. The older runs
+ * (`olderRuns`, plan 9) count in that rule; when they differ they follow, newest first, with
+ * `older` set and their dates only.
  */
 export function pickupPanels(
-  event: Pick<EventDetail, 'pickups' | 'runs'>,
+  event: Pick<EventDetail, 'pickups' | 'runs'> & Partial<Pick<EventDetail, 'olderRuns'>>,
   known: readonly PickupKnown[],
 ): PickupPanel[] {
   const byId = new Map(known.map((student) => [student.id, student]));
@@ -267,7 +271,7 @@ export function pickupPanels(
       const seen = joined.flatMap((each) => each.students.filter((one) => one.id === id));
       return {
         id,
-        name: studentName(student ?? { id }),
+        name: student?.name ?? null,
         runType: seen.some((one) => one.runType === 'first') ? 'first' : 'rerun',
         isNew: seen.some((one) => one.isNew),
         collectionUrl: student?.collectionUrl ?? null,
@@ -276,16 +280,30 @@ export function pickupPanels(
       };
     });
   const pickups = event.pickups.filter((pickup) => pickup.students.length > 0);
-  if (pickups.length === 0) return [];
+  // Newest first; a run with no banner of its own has no panel and no count (plan 9).
+  const older = (event.olderRuns ?? []).filter((run) => run.students.length > 0).reverse();
+  const olderPickups = older.map(
+    (run): EventPickup => ({ runType: 'first', state: 'confirmed', students: run.students }),
+  );
+  const every = [...pickups, ...olderPickups];
+  if (every.length === 0) return [];
   const same = (a: EventPickup, b: EventPickup) =>
     a.students.length === b.students.length &&
     a.students.every((one) => b.students.some((other) => other.id === one.id));
-  const allForecast = pickups.every((pickup) => pickup.state === 'forecast');
-  if (pickups.every((pickup) => same(pickup, pickups[0])))
+  const allForecast = every.every((pickup) => pickup.state === 'forecast');
+  if (every.every((pickup) => same(pickup, every[0])))
     return [
-      { key: 'all', line: null, forecast: allForecast, students: studentsOf(pickups[0], pickups) },
+      { key: 'all', line: null, forecast: allForecast, students: studentsOf(every[0], every) },
     ];
-  return pickups.map((pickup) => {
+  const olderPanels = older.map((run, index) => ({
+    key: `older-${run.startsAt}`,
+    // 'first' draws no run tag: no notice calls them 복각 (90.8).
+    line: { runType: 'first' as const, forecast: false, period: run },
+    forecast: false,
+    older: true,
+    students: studentsOf(olderPickups[index]),
+  }));
+  const own = pickups.map((pickup): PickupPanel => {
     const forecast = pickup.state === 'forecast';
     const run = event.runs.find((each) => each.runType === pickup.runType);
     return {
@@ -295,6 +313,7 @@ export function pickupPanels(
       students: studentsOf(pickup),
     };
   });
+  return [...own, ...olderPanels];
 }
 
 export type EventStage = EventDetail['stages'][number];

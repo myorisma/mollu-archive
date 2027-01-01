@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { onlyRule, ROOT, RULES, type Rule, SOURCE } from './testing/styleRules';
@@ -59,6 +59,26 @@ describe('the color tokens', () => {
         .map(([name]) => [...rule.within, rule.selector, name].join(' ')),
     );
     expect(elsewhere).toEqual([]);
+  });
+});
+
+// A var() of a name nothing defines drops its whole declaration without a word.
+describe('a var() without a fallback', () => {
+  it('names a custom property that the sheet or a component defines', () => {
+    const src = import.meta.dirname;
+    const scripts = globSync('**/*.{ts,tsx}', { cwd: src, exclude: ['**/*.test.{ts,tsx}'] })
+      .map((file) => readFileSync(join(src, file), 'utf8'))
+      .join('\n');
+    const defined = new Set([
+      ...RULES.flatMap((rule) => [...rule.declarations.keys()]),
+      ...[...scripts.matchAll(/['"](--[\w-]+)['"]/g)].map((match) => match[1]),
+    ]);
+    const used = RULES.flatMap((rule) =>
+      [...rule.declarations.values()].flatMap((value) =>
+        [...value.matchAll(/var\((--[\w-]+)\)/g)].map((match) => match[1]),
+      ),
+    );
+    expect([...new Set(used)].filter((name) => !defined.has(name))).toEqual([]);
   });
 });
 
@@ -162,6 +182,12 @@ describe('the type', () => {
       '.rr-stat-head h3: 15px',
       '.rr-stat-figures strong: 19px',
       '.rr-stat-results dd: 18px',
+      // 일본 서버 순위: the value box's rank 17px and score 13px, the counts under the difficulty
+      // names 11px, and the 「≈」 between parts 16px (direction.md 88.13).
+      '.rank-read-box > b: 17px',
+      '.rank-read-box > span: 13px',
+      '.rank-label.is-count: 11px',
+      '.rank-gap: 16px',
     ]);
     // The 12px is for the faces' names and their bubble, a chip name's bracket, the form badge, the
     // palette's note on the boss's gimmicks, the editor's copy warning, the
@@ -196,6 +222,7 @@ describe('the type', () => {
       '.lock-chip: var(--size-2xs)',
       // The tag's name under the student's name on a palette step-tag row (direction.md 36.3).
       '.pal-ex-tag-name: var(--size-2xs)',
+      '.clear-time-hint: var(--size-2xs)',
       // The steps header's count and the digit keys' plates (direction.md 29.8).
       '.steps-count: var(--size-2xs)',
       // The steps header's key hint caps, so the adders and the hint keep one row at 320 (57.2).
@@ -301,7 +328,6 @@ describe('the type', () => {
       // The marks of the 스택 bubble's drawn gauge (94.2), inside a picture named as a whole.
       '.rr-stack-picture-lens, .rr-stack-picture-slot: var(--size-2xs)',
       '.rr-stack-picture-mark: var(--size-2xs)',
-      '.rr-old-rule .rr-quiet: var(--size-2xs)',
       '.rr-ask-note: var(--size-2xs)',
       // The guide page's meta line, and its track labels in a guide under 24rem (direction.md 72.8).
       '.guide-meta: var(--size-2xs)',
@@ -316,6 +342,8 @@ describe('the type', () => {
       '@media (width < 40rem) .read-player.is-dock .ig-sub.is-compact: var(--size-2xs)',
       // 보스 정보's 능력치 heads on a phone (design on PR 557).
       '@container raids (inline-size < 30rem) .raid-stat-table thead th: var(--size-2xs)',
+      // 일본 서버 순위's words over and under the plot (direction.md 88.13).
+      '.rank-label, .rank-gap: var(--size-2xs)',
       // 쿠폰: a code of 25 characters or more on a card about a 320 window wide (89.2).
       '@container cp-card (max-width: 19.99rem) .cp-code.is-long: var(--size-2xs)',
       // The rail flyout's group name (direction.md 31.2).

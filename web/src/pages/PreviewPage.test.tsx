@@ -95,6 +95,16 @@ describe('PreviewPage', () => {
     expect(server.sent).toEqual([]);
   });
 
+  it('draws the 편성 card names as text, not links: a press would take the preview away (68.4)', async () => {
+    const editor = end('c1');
+    openPreview('c1');
+    await deliver();
+    editor.send({ type: 'content', data: previewData() });
+    await deliver();
+    expect(document.querySelectorAll('.fcard-base').length).toBeGreaterThan(0);
+    expect(document.querySelector('.fcard a')).toBeNull();
+  });
+
   it('draws the head band with its stand-ins without pictures, no like and no strip without score or video', async () => {
     const editor = end('c1');
     openPreview('c1');
@@ -148,7 +158,13 @@ describe('PreviewPage', () => {
         content: {
           ...data.content,
           score: '1234567',
-          clearTime: '02:59.000',
+          document: {
+            ...data.content.document,
+            parties: data.content.document.parties.map((party) => ({
+              ...party,
+              clearTime: '02:59.000',
+            })),
+          },
           videoUrl: 'https://youtu.be/dQw4w9WgXcQ',
         },
       },

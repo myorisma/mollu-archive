@@ -29,6 +29,7 @@ import { CouponsPage } from './pages/CouponsPage';
 import { EditorPage } from './pages/EditorPage';
 import { EventPage } from './pages/EventPage';
 import { EventsPage } from './pages/EventsPage';
+import { DrillPage, MultiFloorRaidPage } from './pages/FloorDrillPages';
 import { FuturePage } from './pages/FuturePage';
 import { HomePage } from './pages/HomePage';
 import { InquiryPage } from './pages/InquiryPage';
@@ -42,6 +43,7 @@ import { PreviewPage } from './pages/PreviewPage';
 import { PrivacyPage } from './pages/PrivacyPage';
 import { RaidBossPage } from './pages/RaidBossPage';
 import { RaidsPage } from './pages/RaidsPage';
+import { RankingSearchPage } from './pages/RankingSearchPage';
 import { RecruitmentFormPage } from './pages/RecruitmentFormPage';
 import { RecruitmentGuidePage } from './pages/RecruitmentGuidePage';
 import { RecruitmentPage } from './pages/RecruitmentPage';
@@ -91,6 +93,16 @@ function TacticRoute() {
 function RaidBossRoute() {
   const { bossKey = '' } = useParams();
   return <RaidBossPage key={bossKey} bossKey={bossKey} />;
+}
+
+function MultiFloorRaidRoute() {
+  const { bossKey = '' } = useParams();
+  return <MultiFloorRaidPage key={bossKey} bossKey={bossKey} />;
+}
+
+function DrillRoute() {
+  const { dungeonType = '' } = useParams();
+  return <DrillPage key={dungeonType} dungeonType={dungeonType} />;
 }
 
 /** One event of 이벤트 스토리 (direction.md 90.2); a new id is a new page. */
@@ -168,6 +180,8 @@ export const routes: RouteObject[] = [
       { path: 'raids', caseSensitive: true, element: <RaidsPage /> },
       { path: 'bosses', caseSensitive: true, element: <BossesPage /> },
       { path: 'raids/:bossKey', caseSensitive: true, element: <RaidBossRoute /> },
+      { path: 'raids/floor/:bossKey', caseSensitive: true, element: <MultiFloorRaidRoute /> },
+      { path: 'raids/drill/:dungeonType', caseSensitive: true, element: <DrillRoute /> },
       { path: 'stories/events', caseSensitive: true, element: <EventsPage /> },
       // The address before the presets went per event: on to the newest one, in place.
       {
@@ -182,6 +196,8 @@ export const routes: RouteObject[] = [
       { path: COUPONS_PATH.slice(1), caseSensitive: true, element: <CouponsPage /> },
       { path: 'stories/events/:eventId', caseSensitive: true, element: <EventRoute /> },
       { path: 'stories/events/:eventId/treasure', caseSensitive: true, element: <TreasureRoute /> },
+      // 통계 검색 (direction.md 88.14): not under /raids, so it never reads as a boss page.
+      { path: 'stats', caseSensitive: true, element: <RankingSearchPage /> },
       { path: 'students', caseSensitive: true, element: <StudentBookPage /> },
       // No key: a 폼 swap keeps the page, which shows the previous 폼 until the new one arrives.
       { path: 'students/:studentId', caseSensitive: true, element: <StudentDetailPage /> },

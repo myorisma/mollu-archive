@@ -212,7 +212,7 @@ function TacticRead({
           pressed={pressed}
           onPress={(index, stepId) => setPressed((now) => pressCard(now, index, stepId))}
           score={tactic.score}
-          clearTime={tactic.clearTime}
+          linkNames
         />
       </ReadPicturesContext>
       {!popup && read.mine && <TacticDelete publicId={read.publicId} title={tactic.title} />}

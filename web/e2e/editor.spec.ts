@@ -15,6 +15,7 @@ import {
   editPath,
   expectDrawn,
   expectFits,
+  expectPairOnOneLineOrStacked,
   findStudent,
   openEditor,
   openPreview,
@@ -215,7 +216,7 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   await page.locator('details.cover > summary').click();
   await page.getByRole('textbox', { name: '설명' }).fill('끝까지 브라우저에서 썼습니다.');
   await page.getByRole('textbox', { name: '점수' }).fill('4006+');
-  await page.getByRole('textbox', { name: '클리어 타임' }).fill('03:05.250');
+  await page.getByRole('textbox', { name: /클리어 타임$/ }).fill('03:05.250');
   await save(page);
 
   // The read screen shows the same, reached by the list of the member's tactics.
@@ -673,6 +674,28 @@ test('the later of two tabs meets the conflict and reads again', async ({ page, 
   expect((await storedTactic(publicId)).title).toBe('다시 불러온 뒤 저장');
 });
 
+// direction.md 5.2a "Narrow": at 390 the conflict panel's pair keeps one line, or stacks the full
+// width with 내 편집 내용 남기기 above.
+test('keeps the conflict panel’s pair on one line or stacked at 390', async ({ page, context }) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page);
+  const other = await context.newPage();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openEditor(page, publicId);
+  await openEditor(other, publicId);
+  await titleBox(other).fill('먼저 저장한 탭');
+  await save(other);
+  await titleBox(page).fill('늦게 저장하는 탭');
+  await saveButton(page).click();
+  const panel = page.locator('.conflict-panel');
+  await expect(panel.getByText('다른 곳에서 먼저 저장했습니다.')).toBeVisible();
+  await expectPairOnOneLineOrStacked(
+    panel.getByRole('button', { name: '내 편집 내용 남기기' }),
+    panel.getByRole('button', { name: '다시 불러오기' }),
+    'conflict panel at 390',
+  );
+});
+
 // QA of PR 89, case e: the other tab only kept a draft. The panel says so, not that it saved, and
 // the draft notice under it does not say "…을 이어서 편집하고 있습니다" at the same time.
 test('a tab that meets only another tab’s draft says it was edited, not saved', async ({
@@ -713,6 +736,28 @@ async function boxOf(target: Locator) {
 
 // "저장" is pressed in the sticky bar, so it can be pressed far below the top, where the panel that
 // says why it was refused appears (plan 4.5).
+// A press gives WebKit's button no focus of its own: the panel must take it, or it is lost.
+test('다시 불러오기 keeps the focus through a second failure, then puts it on 저장', async ({
+  page,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  await startWriting(page);
+  const publicId = await makeOnNewScreen(page);
+  let reads = 0;
+  await page.route(`**/api/v1/tactics/${publicId}/edit`, (route) =>
+    reads++ < 2 ? route.fulfill({ status: 500 }) : route.continue(),
+  );
+  await page.reload();
+
+  const retry = page.getByRole('button', { name: '다시 불러오기' });
+  await retry.click();
+  await expect.poll(() => reads).toBe(2);
+  await expect(retry).toBeFocused();
+
+  await retry.click();
+  await expect(saveButton(page)).toBeFocused();
+});
+
 test('a save refused further down shows its panel', async ({ page, context }) => {
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const publicId = await createTactic(context, page, BUSY_TACTIC);
@@ -791,17 +836,17 @@ test('the window title, the fold and the preview line up', async ({ page, contex
 
   // A field beside one with a hint keeps its input's own height.
   const cover = page.locator('details.cover');
-  for (const name of ['참고 영상', '점수', '클리어 타임']) {
+  for (const name of ['참고 영상', '점수']) {
     const field = cover.getByLabel(name, { exact: true });
     // Firefox gives 43.99997.
     expect((await boxOf(field)).height, name).toBeCloseTo(44, 1);
   }
-  // The season box is a field like them: 44px high and as wide as its row neighbour, 클리어 타임
+  // The season box is a field like them: 44px high and as wide as its row neighbour, 점수
   // (direction.md 29.2); the neighbour's width is its ig-field plate's (51.2a).
   const season = await boxOf(cover.getByRole('combobox', { name: '시즌' }));
   expect(season.height).toBeCloseTo(44, 0);
   expect(season.width).toBeCloseTo(
-    (await boxOf(cover.getByLabel('클리어 타임', { exact: true }).locator('..'))).width,
+    (await boxOf(cover.getByLabel('점수', { exact: true }).locator('..'))).width,
     0,
   );
 

@@ -12,6 +12,7 @@ import {
 } from '../api';
 import { Editor, type EditorData, type EditorGone } from '../components/editor/Editor';
 import { VisitorGuide } from '../components/Guards';
+import { LoadFailed } from '../components/LoadFailed';
 import { errorMessage } from '../errorMessages';
 import type { NewTacticState } from './NewTacticPage';
 
@@ -21,7 +22,7 @@ type State =
   | { status: 'loading' }
   | { status: 'loaded'; data: EditorData }
   | { status: 'gone'; why: EditorGone }
-  | { status: 'failed'; error: unknown };
+  | { status: 'failed'; error: unknown; retrying: boolean };
 
 /**
  * `/tactics/{publicId}/edit` (plan step 8, sections 4.1 and 4.8): the author's editor. A visitor
@@ -85,6 +86,7 @@ function MemberEditor({ publicId }: { publicId: string }) {
   // clear the state when the editor is open, or a reload or going back would put it in again.
   const [videoUrl] = useState(() => (location.state as NewTacticState | null)?.videoUrl);
   const [state, setState] = useState<State>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
   const loaded = state.status === 'loaded';
   const hasHandOver = location.state != null;
 
@@ -93,6 +95,7 @@ function MemberEditor({ publicId }: { publicId: string }) {
       navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
   }, [loaded, hasHandOver, navigate, location.pathname, location.search]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: attempt asks for the same load again
   useEffect(() => {
     const controller = new AbortController();
     loadEditor(publicId, controller.signal)
@@ -104,10 +107,10 @@ function MemberEditor({ publicId }: { publicId: string }) {
           setState({ status: 'gone', why: 'notAuthor' });
         else if (error instanceof ApiError && error.status === 404)
           setState({ status: 'gone', why: 'notFound' });
-        else setState({ status: 'failed', error });
+        else setState({ status: 'failed', error, retrying: false });
       });
     return () => controller.abort();
-  }, [publicId, setSessionEnded]);
+  }, [publicId, setSessionEnded, attempt]);
 
   switch (state.status) {
     case 'loading':
@@ -122,9 +125,20 @@ function MemberEditor({ publicId }: { publicId: string }) {
         <>
           <title>{`택틱을 불러오지 못했습니다 · ${SITE}`}</title>
           <h1>택틱을 불러오지 못했습니다</h1>
-          <p role="alert" className="error">
-            {errorMessage(state.error)}
-          </p>
+          <LoadFailed
+            message={errorMessage(state.error)}
+            retrying={state.retrying}
+            onRetry={() => {
+              setState({ ...state, retrying: true });
+              setAttempt((count) => count + 1);
+            }}
+            // 저장, where the editor's other 다시 불러오기 leaves the focus (direction.md 5.8); the
+            // h1 when the answer is that there is nothing to edit.
+            after={() =>
+              document.querySelector<HTMLElement>('[data-focus="save"]') ??
+              document.querySelector<HTMLElement>('main h1')
+            }
+          />
         </>
       );
     case 'gone':
@@ -146,7 +160,7 @@ function Gone({ publicId, why }: { publicId: string; why: EditorGone }) {
     return (
       <>
         <title>{`수정할 수 없는 택틱 · ${SITE}`}</title>
-        <h1>이 택틱을 수정할 수 없습니다</h1>
+        <h1 tabIndex={-1}>이 택틱을 수정할 수 없습니다</h1>
         <p>작성자만 수정할 수 있습니다.</p>
         <p>
           <a className="standalone-link" href={`/tactics/${encodeURIComponent(publicId)}`}>
@@ -159,7 +173,7 @@ function Gone({ publicId, why }: { publicId: string; why: EditorGone }) {
   return (
     <>
       <title>{`없는 택틱 · ${SITE}`}</title>
-      <h1>없는 택틱입니다</h1>
+      <h1 tabIndex={-1}>없는 택틱입니다</h1>
       <p>주소를 다시 확인해 주세요.</p>
       <p>
         <a className="standalone-link" href="/">

@@ -22,12 +22,11 @@ import org.springframework.security.oauth2.core.OAuth2Error
 import org.springframework.security.oauth2.core.oidc.user.OidcUser
 import org.springframework.security.web.authentication.AuthenticationFailureHandler
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler
-import org.springframework.session.SessionRepository
 import org.springframework.stereotype.Component
 
 /**
  * After the provider's login (plan step 5, section 5 "로그인 뒤 처리기의 판단"). The framework has
- * checked the ID token, changed the session id and saved its own login, which the shared
+ * checked the ID token, given the login a new session and saved its own login, which the shared
  * repository kept out of the session ([MemberSessionContextRepository]). Here the provider's login
  * becomes one of four things:
  *
@@ -54,7 +53,6 @@ class ProviderLoginSuccessHandler(
     private val logins: ProviderLogins,
     private val pendings: PendingIdentities,
     private val memberLogin: MemberLogin,
-    private val sessions: SessionRepository<*>,
     private val settings: AccountSettings,
     private val clock: AuthClock,
 ) : AuthenticationSuccessHandler {
@@ -93,13 +91,9 @@ class ProviderLoginSuccessHandler(
 
             ProviderLogin.Closed -> {
                 // Nothing of the login stays, not even the session that started it (spec 3.1). The
-                // framework changed the session id in this request, and Spring Session writes the
-                // new id to the table only when the request ends: invalidate() deletes by the new
-                // id and leaves the row, which still has the old one. So the old id (the cookie's)
-                // is read first and deleted after; invalidate() forgets it.
-                val requested = request.requestedSessionId
+                // framework deleted that one already and gave the login a new one (migrateSession,
+                // SecurityConfig), not yet written; this ends it, and the cookie with it.
                 request.getSession(false)?.invalidate()
-                requested?.let(sessions::deleteById)
                 SecurityContextHolder.getContextHolderStrategy().clearContext()
                 log.info("Login with {}: closed", provider.code)
                 response.sendRedirect(ReturnAddress.withFlag(back, LoginFlag.SIGNUP))

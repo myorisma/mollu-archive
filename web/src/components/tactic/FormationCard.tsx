@@ -1,4 +1,5 @@
 import { type CSSProperties, type ReactNode, useId } from 'react';
+import { Link } from 'react-router';
 import type { MemberSpec } from '../../api';
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import type { NamedStudent } from '../../tactic/names';
@@ -215,6 +216,8 @@ export type CardPress = {
  * ([form]) is never inside it. On the read screen nothing is pressed and [form] is the form mark.
  * [pick] is the member's place in the start order, which gives the glow (1 to 3 yellow, 4 and 5
  * sky). [target] marks the slot the editor's add panel puts the next student in (plan 3.2c).
+ * [nameHref] makes the base name the link to the student (the read screen, 68.4); the editor's card
+ * has none.
  */
 export function FormationCard({
   student,
@@ -224,6 +227,7 @@ export function FormationCard({
   press,
   form,
   target = false,
+  nameHref,
 }: {
   student: NamedStudent;
   spec?: MemberSpec | null;
@@ -232,6 +236,7 @@ export function FormationCard({
   press?: CardPress;
   form?: ReactNode;
   target?: boolean;
+  nameHref?: string;
 }) {
   const infoId = useId();
   const [base, variant] = splitStudentName(student.name);
@@ -272,9 +277,19 @@ export function FormationCard({
         {face}
       </div>
       <p className="fcard-label">
-        <span className={baseClass(base, form !== undefined)} title={base}>
-          {base}
-        </span>
+        {nameHref ? (
+          // Named from the drawn name on, "호시노(무장) 학생 정보" (68.4), by a label, so the name lines
+          // read as before. The clip is on the inner span: the link's press area is not cut.
+          <Link className="fcard-name-link" to={nameHref} aria-label={`${student.name} 학생 정보`}>
+            <span className={baseClass(base, form !== undefined)} title={base}>
+              {base}
+            </span>
+          </Link>
+        ) : (
+          <span className={baseClass(base, form !== undefined)} title={base}>
+            {base}
+          </span>
+        )}
         {variant !== undefined && <span className="fcard-variant">{variant.slice(1, -1)}</span>}
         {form && <span className="fcard-form">{form}</span>}
         {info && (
@@ -308,10 +323,13 @@ export function PreviewCard({
   student,
   assist,
   pick,
+  spec,
 }: {
   student: NamedStudent;
   assist: boolean;
   pick: number | null;
+  /** The big card's star at the bottom left: 통계 검색's fewest card only (direction.md 88.14). */
+  spec?: MemberSpec;
 }) {
   return (
     <div
@@ -319,7 +337,9 @@ export function PreviewCard({
       data-type={student.attackType ?? undefined}
     >
       <div className="fcard-press">
-        <CardFace student={student} over={assist ? <AssistBadge named={false} /> : undefined} />
+        <CardFace student={student} over={assist ? <AssistBadge named={false} /> : undefined}>
+          {spec && <CardStar spec={spec} />}
+        </CardFace>
       </div>
     </div>
   );

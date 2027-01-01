@@ -389,9 +389,11 @@ class GoogleLoginFlowTest : GoogleLoginTest() {
     @Test
     fun `with Google sign-in on, the screen's addresses are still the screen and a visit makes no session`() {
         val browser = browser()
-        for (path in listOf("/login", "/login?error", "/logout", "/signup", "/me")) {
+        // Not in the screen's table, so 404 with the same page (ScreenPages); /me is a screen.
+        val statuses = listOf("/login", "/login?error", "/logout", "/signup").map { it to 404 } + ("/me" to 200)
+        for ((path, expected) in statuses) {
             val page = browser.get(path)
-            assertEquals(200, page.status, "$path: $page")
+            assertEquals(expected, page.status, "$path: $page")
             assertTrue(page.body.contains("test index"), "$path: ${page.body}")
         }
         assertEquals(200, browser.get("/api/v1/health").status)
@@ -411,6 +413,56 @@ class GoogleLoginFlowTest : GoogleLoginTest() {
                     .get(),
             ).path,
         )
+    }
+
+    /**
+     * A request of the same browser that loaded the start's session before the callback and ends
+     * after it (the first sign-up after a cold start, when every request is slow). Its save must not
+     * bring the start's id back over the waiting login's: the browser's new cookie would find nothing.
+     */
+    @Test
+    fun `a late save of the start session after the callback keeps the waiting login`() {
+        setSignupOpen(true)
+        val browser = browser()
+        val start = browser.startGoogleLogin()
+        val startId = browser.sessionId()!!
+        val late = loadedByAnotherRequest(startId)
+
+        val answer = FakeOidcProvider.Answer("${FAKE_SUBJECT_PREFIX}late", start["nonce"])
+        val login = browser.finishGoogleLogin(start, answer)
+        assertEquals("/?login=signup", login.redirect)
+        val pendingId = browser.sessionId()!!
+        assertNotEquals(startId, pendingId)
+        saveLate(late)
+
+        // The table holds the waiting login's id only; the start's id is dead.
+        assertEquals(setOf<String?>(pendingId), sessionIds(), "session ids after the late save (start $startId)")
+        assertEquals(PENDING_ATTRIBUTES, sessionAttributesOf(browser))
+        assertEquals(1800 to null, sessionOf(browser))
+        assertEquals("signup", pendingOf(browser)!!.get("reason").asString())
+    }
+
+    /** The same for sign-up: a request that loaded the waiting session ends after sign-up. */
+    @Test
+    fun `a late save of the waiting session after sign-up keeps the member logged in`() {
+        setSignupOpen(true)
+        val browser = browser()
+        assertEquals("/?login=signup", browser.logInWithGoogle("${FAKE_SUBJECT_PREFIX}late-member").redirect)
+        val pendingId = browser.sessionId()!!
+        // The sign-up's own token request first, so that only the sign-up loads the session after the copy.
+        browser.get("/api/v1/signup")
+        val late = loadedByAnotherRequest(pendingId)
+
+        assertEquals(200, signUp(browser).status)
+        val memberId = onlyMemberId().toString()
+        val memberSessionId = browser.sessionId()!!
+        assertNotEquals(pendingId, memberSessionId)
+        saveLate(late)
+
+        assertEquals(setOf<String?>(memberSessionId), sessionIds(), "ids after the late save (waiting $pendingId)")
+        assertEquals(1_209_600 to memberId, sessionOf(browser))
+        assertEquals(MEMBER_LOGIN_ATTRIBUTES, sessionAttributesOf(browser))
+        browser.get("/api/v1/me").let { assertEquals(200, it.status, it.toString()) }
     }
 
     companion object {

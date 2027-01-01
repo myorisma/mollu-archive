@@ -158,9 +158,9 @@ class PasskeyLoginSuccessHandler(
         authentication: Authentication,
     ) {
         val decision = authentication.name.toLongOrNull()?.let(logins::decidePasskey)
-        // The framework does not change the session id on this login (spec 10, step 13, caution
-        // 1): a session planted before the login would otherwise become the member's.
-        if (request.getSession(false) != null) request.changeSessionId()
+        // The framework gives this login no new session (spec 10, step 13, caution 1): a session
+        // planted before the login would otherwise become the member's.
+        MemberLogin.renewSession(request)
         // A new token for the new login, as after sign-up, before the answer is written. The
         // screen's next GET gets one.
         csrfTokens.saveToken(null, request, response)

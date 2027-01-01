@@ -151,7 +151,8 @@ data class EventCurrencyResponse(
     /** Bonus high to low, then student ID. */
     val students: List<EventBonusStudentResponse>,
     /**
-     * `items/currency/<item ID>.png` (11.1 "Currency pictures"), a fixed key with no row: a file not
+     * `items/currency/<item ID>.webp` (11.1 "Currency pictures"; banner WebP plan 6.2, converted by
+     * `mollu currency-webp`), a fixed key with no row: a file not
      * uploaded yet answers 404 and the screen draws its square. Null while the prefix is taken down or
      * while the event has no Korean run.
      */
@@ -169,6 +170,8 @@ data class EventDetailResponse(
     val currencies: List<EventCurrencyResponse>,
     /** One item per run that has pickups (spec 7), first, rerun, permanent; empty when none. */
     val pickups: List<EventPickupResponse>,
+    /** The event's Korean runs the base data lacks ([EventOlderRuns]), oldest first; empty for other events. */
+    val olderRuns: List<EventOlderRunResponse>,
     /** 퀘스트 then 챌린지: numbered, Ex, then field stages (spec 7); empty when the event has no stage data. */
     val stages: List<EventStageResponse>,
     /**
@@ -282,13 +285,20 @@ class EventService(
         )
     }
 
+    /** One event's runs if one has started on some server by [now], else null (also the screen's address). */
+    fun openedRuns(
+        eventId: Int,
+        now: Instant,
+    ): List<GameEventsRecord>? =
+        opened(dsl.selectFrom(GAME_EVENTS).where(GAME_EVENTS.EVENT_ID.eq(eventId)).fetch(), now).singleOrNull()
+
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun detail(
         eventId: Int,
         now: Instant,
     ): EventDetailResponse {
         val runs =
-            opened(dsl.selectFrom(GAME_EVENTS).where(GAME_EVENTS.EVENT_ID.eq(eventId)).fetch(), now).singleOrNull()
+            openedRuns(eventId, now)
                 ?: throw ErrorResponseException(
                     HttpStatus.NOT_FOUND,
                     ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, NOT_FOUND_DETAIL).apply {
@@ -354,9 +364,10 @@ class EventService(
                                 .sortedWith(compareBy({ -it.bonusBp!! }, { it.studentId }))
                                 .map { EventBonusStudentResponse(it.studentId!!, it.bonusBp!!) },
                         pictureUrl =
-                            assets.urlOf("${AssetPrefixes.ITEM_CURRENCY}${currency.itemId}.png").takeIf { pictures },
+                            assets.urlOf("${AssetPrefixes.ITEM_CURRENCY}${currency.itemId}.webp").takeIf { pictures },
                     )
                 }
+        val (eventPickups, olderRuns) = pickups.of(eventId, runs, now)
         return EventDetailResponse(
             item.eventId,
             item.name,
@@ -365,7 +376,8 @@ class EventService(
             item.enterUrl,
             item.keyArtUrl,
             currencies,
-            pickups.of(eventId, runs, now),
+            eventPickups,
+            olderRuns,
             stages(eventId),
             rerunDiffers(eventId),
             mainStory.chaptersOf(eventId),

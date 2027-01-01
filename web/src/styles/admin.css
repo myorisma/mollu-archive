@@ -28,6 +28,11 @@
   margin: 0;
 }
 
+/* A form row that opens with a text action (수정 취소): its words start on the labels' edge. */
+.form > .admin-actions > .text-action:first-child {
+  margin-inline-start: -12px;
+}
+
 /* 그림 지우기 (direction.md 54): the found picture's thumbnail, at most 12rem, its own ratio. */
 .picture-found p {
   margin: 0;

@@ -53,6 +53,7 @@ class RaidData(
     val platinumRank: Int,
     val cut: Int?,
     val curve: List<IntArray>,
+    val scoreBars: RankingScoreBars,
     val difficulties: List<DifficultyRow>,
     val buckets: Map<Bucket, BucketTally>,
 )
@@ -385,6 +386,7 @@ class RankingImport(
             platinumRank = platinum,
             cut = RankingCurve.cut(scores, platinum),
             curve = RankingCurve.points(scores, borders, platinum),
+            scoreBars = RankingScoreBars.of(scores),
             difficulties = difficulties,
             buckets = kept,
         )
@@ -500,6 +502,7 @@ class RankingImport(
                 .set(RANKING_RAIDS.PLATINUM_RANK, data.platinumRank)
                 .set(RANKING_RAIDS.CUT, data.cut)
                 .set(RANKING_RAIDS.CURVE, JSON.valueOf(json.writeValueAsString(data.curve)))
+                .set(RANKING_RAIDS.SCORE_BARS, JSON.valueOf(json.writeValueAsString(data.scoreBars)))
                 .set(RANKING_RAIDS.FIRST_IMPORTED_AT, first)
                 .set(RANKING_RAIDS.IMPORTED_AT, at)
                 .execute()
@@ -579,6 +582,8 @@ class RankingImport(
                                                 "id" to it.studentId,
                                                 "build" to it.build.code,
                                                 "assist" to it.assist,
+                                                // Its place in the opening order; null where the file has none.
+                                                "opening" to it.opening,
                                             )
                                         }
                                     },
@@ -652,8 +657,9 @@ class RankingImport(
          * largest sample has 11,419 (대결전 S40). Measured under the unit's JAVA_OPTS (SerialGC,
          * -Xmx256m), as the sum of the heap pools' peaks with the application's own 73 MB before:
          * 11,419 sets 148 MB; made-up files with 30,000 sets of four parties 201 MB in a test and 244 MB
-         * in a whole run. That sum counts garbage not yet collected: the same 30,000 sets pass with
-         * -Xmx150m and run out of memory with -Xmx128m. Above it the raid is stored without its teams
+         * in a whole run. That sum counts garbage not yet collected. What a whole run needs: 30,000
+         * sets of four parties of six run out of memory with -Xmx150m and pass with -Xmx180m and
+         * -Xmx200m (QA; in a test alone they passed with 150m). Above it the raid is stored without its teams
          * (plan 4). Those figures were for 30,000 sets with the tallies of before; the tallies in arrays
          * hold such 30,000 sets in 34 MB after a collection, against 103 MB before (RankingTeamsTest),
          * so twice as many still hold less than the 30,000 did.

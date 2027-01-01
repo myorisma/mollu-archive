@@ -494,14 +494,6 @@
   font-size: var(--size-sm);
 }
 
-/* At 390 the two buttons stack, each the dialog's width (75.2). */
-@media (width < 30rem) {
-  .name-reset-notice .dialog-actions {
-    flex-direction: column;
-    align-items: stretch;
-  }
-}
-
 /* "‹ 학생부", "‹ 택틱 목록" (BackLink; direction.md 68.17, 5.10c): at the top of the page's column,
    its words on the column's edge. */
 .back-link {

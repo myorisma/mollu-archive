@@ -72,6 +72,7 @@ export function StudentSearch<C extends PickChoice>({
   focusKey,
   idle,
   status,
+  label,
 }: {
   choices: readonly C[];
   toNamed: (student: Student) => NamedStudent;
@@ -86,6 +87,8 @@ export function StudentSearch<C extends PickChoice>({
   focusKey?: string;
   idle?: { choices: readonly C[]; status: string };
   status?: string;
+  /** The box's own name where a page has two searches; the visible label stays. */
+  label?: string;
 }) {
   // The active row of a query: a new query starts at its first row.
   const [active, setActive] = useState({ query, at: 0 });
@@ -140,6 +143,7 @@ export function StudentSearch<C extends PickChoice>({
         <IgField
           className="picker-search-input"
           id={searchId}
+          aria-label={label}
           type="text"
           search
           role="combobox"

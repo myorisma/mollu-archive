@@ -341,9 +341,9 @@ class ForecastCalculatorTest {
         assertEquals(listOf(null, 30), early.items.map { it.season })
     }
 
-    /** Spec 8 v1.185: 종합전술시험 55 is drill ID 55, a forecast included. */
+    /** Plan 2026-12-28-boss-pages-floor-drill 5: a drill's season is its ID, a forecast included. */
     @Test
-    fun `a drill counts its season from drill 55, forecasts included`() {
+    fun `a drill's season is its drill ID, forecasts included`() {
         val result =
             calculate(
                 now = kst("2026-12-21T12:00"),
@@ -354,12 +354,13 @@ class ForecastCalculatorTest {
                 jpObservations =
                     listOf(
                         observation(Region.JP, timeAttack(55, DungeonType.SHOOTING), "2026-12-10T11:00", 7),
-                        observation(Region.JP, timeAttack(56, DungeonType.ESCORT), "2026-12-20T11:00", 7),
+                        // Drill 56 skipped: the ID still wins.
+                        observation(Region.JP, timeAttack(57, DungeonType.ESCORT), "2026-12-20T11:00", 7),
                     ),
             )
 
         assertEquals(
-            listOf(54 to null, 55 to 55, 56 to 56),
+            listOf(54 to 54, 55 to 55, 57 to 57),
             result.items.filter { it.kind == ScheduleKind.TIME_ATTACK }.map {
                 (it.details as TimeAttackDetails).timeAttackId to
                     it.season

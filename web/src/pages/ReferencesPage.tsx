@@ -3,7 +3,10 @@ import { ExternalIcon } from '../components/icons';
 import { RECRUITMENT_GUIDE_PATH } from '../components/recruitment/GuideLink';
 import { REFERENCES_TITLE } from '../references';
 
-/** Spec 7 "참고 자료": headings, then per row the name, its address and what we take from it. */
+/**
+ * Spec 7 "참고 자료": headings, then per row the name, its address and what we take from it. An
+ * empty address is a source we know no link for: its name stands as text.
+ */
 const SECTIONS: [string, [name: string, href: string, use: string][]][] = [
   [
     '게임 정보와 그림',
@@ -23,6 +26,22 @@ const SECTIONS: [string, [name: string, href: string, use: string][]][] = [
         'alphaorderly/blueaka_game',
         'https://github.com/alphaorderly/blueaka_game',
         '보물찾기 판 구성 (treasure.alphaorderly.com)',
+      ],
+    ],
+  ],
+  [
+    '통계',
+    [
+      [
+        'Plana Stats',
+        'https://www.plana-stats.com/',
+        '일본 서버 순위 자료: 플래티넘 컷과 순위 그래프',
+      ],
+      ['herdatasam', '', 'Plana Stats로 받는 일본 서버 순위 파일 중 일부'],
+      [
+        'BeaverHouse/ba-torment-data-process',
+        'https://github.com/BeaverHouse/ba-torment-data-process',
+        '순위 파일을 읽는 방법 · MIT',
       ],
     ],
   ],
@@ -67,6 +86,7 @@ const SECTIONS: [string, [name: string, href: string, use: string][]][] = [
 export function ReferencesPage() {
   return (
     <article className="legal">
+      <title>{`${REFERENCES_TITLE} · 몰루 아카이브`}</title>
       <h1>{REFERENCES_TITLE}</h1>
       {SECTIONS.map(([heading, rows]) => (
         <section key={heading}>
@@ -74,7 +94,9 @@ export function ReferencesPage() {
           <ul className="references">
             {rows.map(([name, href, use]) => (
               <li key={name}>
-                {href === RECRUITMENT_GUIDE_PATH ? (
+                {href === '' ? (
+                  <span className="references-name">{name}</span>
+                ) : href === RECRUITMENT_GUIDE_PATH ? (
                   <Link to={href}>{name}</Link>
                 ) : (
                   <a href={href}>

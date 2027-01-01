@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { ForecastItem, Home } from '../src/api';
 import { item, sampleForecast } from '../src/testing/forecastFixtures';
-import { hideAriaReflection } from './editor';
+import { hideAriaReflection, seriousViolations } from './editor';
 import { applyDarkTheme } from './theme-attribute';
 
 // The home of direction.md 71 (Chromium): both columns of the battle row end at the same pixel,
@@ -764,3 +764,210 @@ test('74.4: the panel turns two columns at 28rem of its own width', async ({ pag
   expect(wide.nameBeside).toBe(true);
   expect(wide.wrapped).toEqual([]);
 });
+
+// 71.2 (user 2027-01-01, "보스카드 글자를 키울 필요는 없는데"): with a taller right stack the left
+// column's card rows grow, the pictures only. Every word, icon and the 예상 mark of a grown card keeps
+// the size and the place inside its card of the same card at its own height.
+for (const width of [1920, 1440, 1280, 1024]) {
+  test(`71.2 at ${width}: a grown card keeps its words and icons as at its own height`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await open(page, home(15, 'none'), tactical(true));
+    const row = page.locator('.home-battle-row');
+    const sideBySide = width >= 1280;
+    if (!sideBySide) {
+      // Under 60rem of content nothing grows.
+      await expect(row.locator('.home-left .future-card').first()).toHaveCSS('height', '128px');
+      await expectNoSidewaysScroll(page);
+      return;
+    }
+    await expect(row).toHaveAttribute('data-grow', '');
+    // Both reads in one go: the growth script puts data-grow back at the next resize.
+    const { grown, natural } = await row.evaluate((element) => {
+      const read = () =>
+        [...element.querySelectorAll('.home-left > :first-child .home-slot')].map((slot) => {
+          const card = slot.querySelector('.future-card');
+          const top = (card ?? slot).getBoundingClientRect().top;
+          return {
+            height: Math.round(card?.getBoundingClientRect().height ?? 0),
+            parts: [
+              ...slot.querySelectorAll(
+                '.ig-boss-name, .future-season, .ig-meta, .ig-meta .game-icon, .future-rule, .future-rule img, .future-kind .plate-tag',
+              ),
+            ].map((part) => {
+              const box = part.getBoundingClientRect();
+              return [
+                part.className,
+                getComputedStyle(part).fontSize,
+                Math.round((box.top - top) * 10) / 10,
+                Math.round(box.width * 10) / 10,
+                Math.round(box.height * 10) / 10,
+              ].join(' ');
+            }),
+          };
+        });
+      const grown = read();
+      delete (element as HTMLElement).dataset.grow;
+      const natural = read();
+      (element as HTMLElement).dataset.grow = '';
+      return { grown, natural };
+    });
+    expect(grown.map((slot) => slot.parts)).toEqual(natural.map((slot) => slot.parts));
+    expect(grown.flatMap((slot) => slot.parts).length).toBeGreaterThan(4);
+    const cards = grown.filter((slot) => slot.height > 0);
+    expect(cards.length).toBeGreaterThan(0);
+    for (const [index, slot] of grown.entries()) {
+      if (slot.height === 0) continue;
+      expect(slot.height, `card ${index} grew`).toBeGreaterThan(natural[index].height);
+      expect(slot.height - natural[index].height, `card ${index} at most 3rem`).toBeLessThanOrEqual(
+        48,
+      );
+    }
+    await expectNoSidewaysScroll(page);
+    expect(await seriousViolations(page)).toEqual([]);
+  });
+}
+
+// 71.2a, 79.6 (plan and design, 2027-01-01): a notice opening moves nothing on the left. With a taller
+// right stack the grown left column keeps, while a notice is open, the top and the height of every
+// panel it has with every notice closed: the 전투 콘텐츠 cards, 전술 대회's card and 캠페인.
+test('71.2a at 1440: opening and closing a notice keeps every left panel in place and size', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await open(page, home(15, 'none', CAMPAIGNS), tactical(true));
+  await expect(page.locator('.home-battle-row')).toHaveAttribute('data-grow', '');
+  const boxes = () =>
+    page.evaluate(() =>
+      [
+        ...document.querySelectorAll(
+          '.home-left .home-panel, .home-left .home-slot, .home-left .future-card',
+        ),
+      ].map((each) => {
+        const box = each.getBoundingClientRect();
+        return `${each.className.split(' ')[0]} ${Math.round(box.top + window.scrollY)} ${Math.round(box.height)}`;
+      }),
+    );
+  const closed = await boxes();
+  const toggle = page.locator('.home-note-toggle').first();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(await boxes(), 'open').toEqual(closed);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(await boxes(), 'closed again').toEqual(closed);
+});
+
+// 71.2a: 전술 대회's card takes the rest of a grown column, 8rem to 20rem, its words where they are at
+// its own height.
+test('71.2a at 1440: the 전술 대회 card grows within 8rem and 20rem, its words in place', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await open(page, home(15, 'none', CAMPAIGNS), tactical(false));
+  const row = page.locator('.home-battle-row');
+  await expect(row).toHaveAttribute('data-grow', '');
+  const read = (own: boolean) =>
+    page.evaluate((own) => {
+      const row = document.querySelector('.home-battle-row') as HTMLElement;
+      // Read at its own height in the same task, before the observer measures again.
+      if (own) delete row.dataset.grow;
+      const card = document.querySelector(
+        '.home-tac-row > :first-child .future-card',
+      ) as HTMLElement;
+      const box = card.getBoundingClientRect();
+      return {
+        height: box.height,
+        words: [...card.querySelectorAll('.ig-boss-name, .future-season, .ig-meta')].map((each) => {
+          const at = each.getBoundingClientRect();
+          return `${each.className} ${getComputedStyle(each).fontSize} ${Math.round(at.top - box.top)} ${Math.round(at.left - box.left)}`;
+        }),
+      };
+    }, own);
+  const grown = await read(false);
+  expect(grown.height).toBeGreaterThan(128);
+  expect(grown.height).toBeLessThanOrEqual(320);
+  const own = await read(true);
+  expect(own.height).toBe(128);
+  expect(grown.words).toEqual(own.words);
+});
+
+test('71.2a at 1440 between 전술 대회 seasons: 일정 없음 stays in the middle of its grown box', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await open(page, home(15, 'none', CAMPAIGNS), []);
+  await expect(page.locator('.home-battle-row')).toHaveAttribute('data-grow', '');
+  const off = await page.evaluate(() => {
+    const none = document.querySelector(
+      '.home-tac-row > :first-child .home-slot-none',
+    ) as HTMLElement;
+    const words = document.createRange();
+    words.selectNodeContents(none);
+    const box = none.getBoundingClientRect();
+    const text = words.getBoundingClientRect();
+    return {
+      grown: box.height > 128,
+      middle: Math.abs(text.top + text.height / 2 - (box.top + box.height / 2)),
+    };
+  });
+  expect(off.grown, 'the box grew').toBe(true);
+  expect(off.middle, 'the words in the middle').toBeLessThanOrEqual(1);
+});
+
+// 71.2a: the height kept while a notice is open is the wide layout's only. A notice opened in one
+// column, then the window widened, leaves the left column at its own height, as when opened wide.
+test('71.2a: a notice opened in one column and then widened keeps no one-column height', async ({
+  page,
+}) => {
+  const leftHeight = () =>
+    page.locator('.home-left').evaluate((left) => Math.round(left.getBoundingClientRect().height));
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await open(page, home(15, 'none', CAMPAIGNS), tactical(true));
+  const toggle = page.locator('.home-note-toggle').first();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  const wide = await leftHeight();
+  await toggle.click();
+  await page.setViewportSize({ width: 390, height: 1000 });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await expect.poll(leftHeight).toBeLessThanOrEqual(wide);
+});
+
+async function expectNoSidewaysScroll(page: Page): Promise<void> {
+  const x = await page.evaluate(() => {
+    window.scrollTo(9999, window.scrollY);
+    const moved = window.scrollX;
+    window.scrollTo(0, window.scrollY);
+    return moved;
+  });
+  expect(x, 'no sideways scroll').toBe(0);
+}
+
+// Review shots of 71.2a (MOLLU_SCREENSHOTS=1 only): the battle row at each width, light, 1440 dark,
+// and 1440 with a notice open.
+for (const [width, theme, opened] of [
+  [1280, 'light', false],
+  [1440, 'light', false],
+  [1620, 'light', false],
+  [1920, 'light', false],
+  [1440, 'dark', false],
+  [1920, 'dark', false],
+  [1440, 'light', true],
+] as const) {
+  test(`71.2a shot at ${width} ${theme}${opened ? ' with a notice open' : ''}`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(!process.env.MOLLU_SCREENSHOTS, 'shots only');
+    if (theme === 'dark') await applyDarkTheme(page);
+    await page.setViewportSize({ width, height: 1100 });
+    await open(page, home(15, 'none', CAMPAIGNS), tactical(true));
+    if (opened) await page.locator('.home-note-toggle').first().click();
+    await page.locator('.home-battle-row').screenshot({
+      path: testInfo.outputPath(`home-grow-${width}-${theme}${opened ? '-open' : ''}.png`),
+    });
+  });
+}

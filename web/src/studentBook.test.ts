@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Student } from './api';
+import { withFormDates } from './myStudents';
 import {
   BOOK_ORDERS,
   type BookFilter,
@@ -55,6 +56,45 @@ describe('학생부 orders (direction.md 68.1)', () => {
       '가나',
       '마바',
       '카타(수영복)',
+    ]);
+  });
+
+  it('orders the 예정 students by their first Japanese run, newest first, not by id block', () => {
+    const upcoming = (id: number, name: string, jpReleasedOn?: string) =>
+      student(id, name, { releasedGlobal: false, jpReleasedOn });
+    const shuffled = [
+      upcoming(26017, '이벤트', '2026-10-28'),
+      upcoming(10151, '스트라이커', '2026-09-23'),
+      upcoming(20065, '스페셜', '2026-12-23'),
+      upcoming(10153, '같은날', '2026-10-28'),
+      upcoming(10156, '스페셜과같은날', '2026-12-23'),
+      upcoming(10001, '날짜없음'),
+      upcoming(10002, '날짜없음2'),
+      OLD,
+    ];
+    expect(names(sortBook(shuffled, 'latest'))).toEqual([
+      '날짜없음2',
+      '날짜없음',
+      '스페셜',
+      '스페셜과같은날',
+      '이벤트',
+      '같은날',
+      '스트라이커',
+      '가나',
+    ]);
+  });
+
+  it('keeps both 폼 of a 예정 student together, by the earlier Japanese day of the two', () => {
+    // Made-up pair: the link sits on 30 alone, and only 31 has a known day.
+    const plain = student(30, '폼하나', { releasedGlobal: false, linkedStudentId: 31 });
+    const other = student(31, '폼둘', { releasedGlobal: false, jpReleasedOn: '2026-10-01' });
+    const between = student(40, '사이', { releasedGlobal: false, jpReleasedOn: '2026-09-01' });
+    const newer = student(20, '최근', { releasedGlobal: false, jpReleasedOn: '2026-12-01' });
+    expect(names(sortBook(withFormDates([plain, between, newer, other]), 'latest'))).toEqual([
+      '최근',
+      '폼둘',
+      '폼하나',
+      '사이',
     ]);
   });
 

@@ -458,6 +458,22 @@ describe('the home event hero (direction.md 62.2)', () => {
       event: { eventId: 900, name, runType: 'first', ...pictures },
     });
 
+  it('draws no hero for a permanent event, which never ends (62.2)', async () => {
+    stubFetch([
+      item({
+        group: 'ongoing',
+        kind: 'event',
+        startsAt: '2026-12-08T02:00:00Z',
+        endsAt: null,
+        event: { eventId: 900, name: '시험이벤트', runType: 'permanent' },
+      }),
+    ]);
+    render(<App />);
+
+    await panel('전투 콘텐츠');
+    expect(screen.queryByRole('article')).toBeNull();
+  });
+
   it('shows the key art whole with the text beside it', async () => {
     stubFetch([
       event({
@@ -488,7 +504,7 @@ describe('the home event hero (direction.md 62.2)', () => {
         },
         '가',
       ),
-      event({ bannerUrl: '/images/events/banner/900.png', runType: 'permanent' }, '나'),
+      event({ bannerUrl: '/images/events/banner/900.png' }, '나'),
       event({}, '다'),
     ]);
     render(<App />);
@@ -508,8 +524,8 @@ describe('the home event hero (direction.md 62.2)', () => {
       'plate-tag is-info is-soft is-s is-plain',
       'plate-tag is-archive is-soft is-s is-plain',
     ]);
-    expect(said(banner)).toMatch(/^이벤트 상시 개방 나 /);
-    expect(tags(banner)[1]).toBe('plate-tag is-muted is-soft is-s is-plain');
+    expect(said(banner)).toMatch(/^이벤트 나 /);
+    expect(tags(banner)).toEqual(['plate-tag is-info is-soft is-s is-plain']);
     expect(tags(text)).toEqual(['plate-tag is-info is-soft is-s is-plain']);
     expect(banner.className).toBe('home-hero is-banner');
     expect(text.className).toBe('home-hero is-text');
@@ -605,6 +621,13 @@ describe('the home 픽업 학생 (direction.md 62.7)', () => {
     expect(said(next.querySelector('summary') as HTMLElement)).toBe(
       '다음 모집 예정 예상 시험이벤트 픽업 2026.12.22부터 · D-6 다라 (수영복)',
     );
+    // The portraits link to their students (68.4); the closed summary's chips do not, as a link
+    // inside a summary would nest two presses.
+    const hrefs = (box: Element) =>
+      [...box.querySelectorAll('a')].map((link) => link.getAttribute('href'));
+    expect(hrefs(scroller)).toEqual(['/students/3', '/students/1']);
+    expect(hrefs(next.querySelector('summary') as HTMLElement)).toEqual([]);
+    expect(hrefs(next)).toEqual(['/students/2']);
   });
 
   it('keeps a late forecast pickup as 다음 모집 예정 over the next month, with no countdown', async () => {
