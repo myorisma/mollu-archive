@@ -107,6 +107,10 @@ data class SchaleDbData(
     val rewardGroups: Map<Int, List<RewardGroupItem>>? = null,
     /** The boss page's score rewards, reward item names and trophies ([SchaleDbRewardParser]). */
     val rewards: SchaleDbRewards = SchaleDbRewards(null, emptyMap(), null),
+    /** The 제약해제결전 raids by ID ([SchaleDbFloorDrillParser]); null when the list could not be read. */
+    val multiFloorRaids: FloorDrillList<SchaleDbMultiFloorRaid>? = null,
+    /** The 종합전술시험 단계 by drill ID ([SchaleDbFloorDrillParser]); null when the lists could not be read. */
+    val drillSteps: FloorDrillList<List<SchaleDbDrillStep>>? = null,
 )
 
 /**

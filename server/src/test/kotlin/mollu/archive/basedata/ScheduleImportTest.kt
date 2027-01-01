@@ -541,7 +541,7 @@ class ScheduleImportTest : BaseDataDbTest() {
         assertEquals(ImportResult.EXIT_ATTENTION, result.exitCode)
         assertEquals(ImportStatus.SUCCEEDED, result.status)
         assertEquals(
-            listOf("time_attack/jp_only"),
+            listOf("time_attack/jp_only", "time_attack/steps"),
             result.details!!
                 .schedule.problems
                 .map { it.source },

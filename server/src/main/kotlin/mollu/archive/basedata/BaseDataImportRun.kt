@@ -45,7 +45,40 @@ internal class BaseDataImportRun(
         importDetails()
         importEnemyStats()
         importBossSkills()
+        importFloorDrill()
         importRewards()
+    }
+
+    /**
+     * The 구간 of the 제약해제결전 raids and the 단계 of the drills (V95), each list as SchaleDB gives it.
+     * Without usable `RaidSkills` the raids stay as stored, skills included. While `game_text_hidden`
+     * `boss_skills` is on no skill is written and every stored one is cleared; `drill_rules` does
+     * the same for the rule descriptions, which keep their names and icons.
+     */
+    private fun importFloorDrill() {
+        val floorDrill = tables.floorDrill()
+        val skillsHidden = tables.bossSkillsHidden()
+        data.multiFloorRaids?.takeIf { data.bossSkillsRead }?.let { raids ->
+            floorDrill.replaceMultiFloorRaids(raids, withSkills = !skillsHidden)
+            // The page shows the newest ID of a boss (plan section 3): say when the others differ.
+            raids.items.values.groupBy { it.bossKey }.forEach { (key, ids) ->
+                val newest = ids.maxBy { it.id }
+                val other = ids.filter { it.sections != newest.sections }.map { it.id }
+                if (other.isNotEmpty()) {
+                    log.warn(
+                        "제약해제결전 {}: the 구간 of {} differ from {}; the page shows {}",
+                        key,
+                        other,
+                        newest.id,
+                        newest.id,
+                    )
+                }
+            }
+        }
+        if (skillsHidden) floorDrill.clearMultiFloorRaidSkills()
+        val rulesHidden = floorDrill.drillRulesHidden()
+        data.drillSteps?.let { floorDrill.replaceDrillSteps(it, withDescriptions = !rulesHidden) }
+        if (rulesHidden) floorDrill.clearDrillRuleDescriptions()
     }
 
     /**

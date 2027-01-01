@@ -71,6 +71,11 @@ class SchaleDbParser(
         val (rewardGroups, groupProblem) = SchaleDbStageDetails.groups(files.groups)
         val bosses = parseBosses(bossList, grandAssaultRaidIds(seasonLists), raidSkills.orEmpty(), details)
         val (rewards, rewardProblems) = SchaleDbRewardParser.parse(raidSeasons, files, bosses.items)
+        val floorDrillProblems = mutableListOf<ScheduleProblem>()
+        val clean = { text: String -> details.nameMarks(text).replace(FORMAT_TAG, "") }
+        val multiFloorRaids =
+            SchaleDbFloorDrillParser.multiFloorRaids(raids, raidSkills.orEmpty(), clean, floorDrillProblems)
+        val drillSteps = SchaleDbFloorDrillParser.drillSteps(raids, clean, floorDrillProblems)
 
         return SchaleDbData(
             sourceVersion = sourceVersion(config),
@@ -94,7 +99,7 @@ class SchaleDbParser(
                     schedule.copy(
                         problems =
                             schedule.problems + extra + skills +
-                                listOfNotNull(enemyProblem, groupProblem) + rewardProblems,
+                                listOfNotNull(enemyProblem, groupProblem) + rewardProblems + floorDrillProblems,
                     )
                 },
             equipmentProblem = details.equipmentProblem,
@@ -104,6 +109,8 @@ class SchaleDbParser(
             enemyStats = enemyStats,
             rewardGroups = rewardGroups,
             rewards = rewards,
+            multiFloorRaids = multiFloorRaids,
+            drillSteps = drillSteps,
         )
     }
 

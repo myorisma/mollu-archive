@@ -1687,6 +1687,60 @@
         "tags" : [ "coupon-controller" ]
       }
     },
+    "/api/v1/drills" : {
+      "get" : {
+        "operationId" : "drills",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DrillListResponse"
+                }
+              }
+            },
+            "description" : "The four 종합전술시험 kinds."
+          }
+        },
+        "tags" : [ "floor-drill-controller" ]
+      }
+    },
+    "/api/v1/drills/{dungeonType}" : {
+      "get" : {
+        "operationId" : "drill",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "dungeonType",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DrillResponse"
+                }
+              }
+            },
+            "description" : "One 종합전술시험 kind: its seasons with their 단계 and rules."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "No such drill kind."
+          }
+        },
+        "tags" : [ "floor-drill-controller" ]
+      }
+    },
     "/api/v1/events" : {
       "get" : {
         "operationId" : "list_3",
@@ -3436,6 +3490,60 @@
           }
         },
         "tags" : [ "my-tactic-controller" ]
+      }
+    },
+    "/api/v1/multi-floor-raids" : {
+      "get" : {
+        "operationId" : "multiFloorRaids",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MultiFloorRaidListResponse"
+                }
+              }
+            },
+            "description" : "Every 제약해제결전 boss."
+          }
+        },
+        "tags" : [ "floor-drill-controller" ]
+      }
+    },
+    "/api/v1/multi-floor-raids/{bossKey}" : {
+      "get" : {
+        "operationId" : "multiFloorRaid",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "bossKey",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MultiFloorRaidResponse"
+                }
+              }
+            },
+            "description" : "One 제약해제결전 boss: its 구간 and seasons."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "No such boss."
+          }
+        },
+        "tags" : [ "floor-drill-controller" ]
       }
     },
     "/api/v1/ranking-stats/seasons" : {
@@ -6233,6 +6341,130 @@
         },
         "required" : [ "id", "kind", "label" ]
       },
+      "DrillListResponse" : {
+        "type" : "object",
+        "properties" : {
+          "drills" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DrillSummaryResponse"
+            }
+          }
+        },
+        "required" : [ "drills" ]
+      },
+      "DrillResponse" : {
+        "type" : "object",
+        "properties" : {
+          "drill" : {
+            "$ref" : "#/components/schemas/DrillSummaryResponse"
+          },
+          "seasons" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DrillSeasonResponse"
+            }
+          }
+        },
+        "required" : [ "drill", "seasons" ]
+      },
+      "DrillRuleResponse" : {
+        "type" : "object",
+        "properties" : {
+          "description" : {
+            "type" : [ "string", "null" ]
+          },
+          "iconUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "name" ]
+      },
+      "DrillSeasonResponse" : {
+        "type" : "object",
+        "properties" : {
+          "armorType" : {
+            "type" : "string",
+            "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+          },
+          "attackType" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", "chemical", null ]
+          },
+          "jp" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/FloorDrillRunResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "kr" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/FloorDrillRunResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "season" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "steps" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DrillStepResponse"
+            }
+          },
+          "terrain" : {
+            "type" : "string",
+            "enum" : [ "street", "outdoor", "indoor" ]
+          }
+        },
+        "required" : [ "armorType", "steps", "terrain" ]
+      },
+      "DrillStepResponse" : {
+        "type" : "object",
+        "properties" : {
+          "battleSeconds" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "level" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rules" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DrillRuleResponse"
+            }
+          },
+          "step" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "battleSeconds", "level", "rules", "step" ]
+      },
+      "DrillSummaryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "artUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "dungeonType" : {
+            "type" : "string",
+            "enum" : [ "shooting", "defense", "destruction", "escort" ]
+          },
+          "groundUrl" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "dungeonType" ]
+      },
       "EquipmentSlotResponse" : {
         "type" : "object",
         "properties" : {
@@ -6781,6 +7013,23 @@
           }
         },
         "required" : [ "url" ]
+      },
+      "FloorDrillRunResponse" : {
+        "type" : "object",
+        "properties" : {
+          "endsAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "forecast" : {
+            "type" : "boolean"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "forecast", "startsAt" ]
       },
       "ForecastAssaultResponse" : {
         "type" : "object",
@@ -8176,6 +8425,161 @@
           }
         },
         "required" : [ "armorTypes", "kind", "startsAt", "terrain" ]
+      },
+      "MultiFloorRaidListResponse" : {
+        "type" : "object",
+        "properties" : {
+          "bosses" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MultiFloorRaidSummaryResponse"
+            }
+          }
+        },
+        "required" : [ "bosses" ]
+      },
+      "MultiFloorRaidResponse" : {
+        "type" : "object",
+        "properties" : {
+          "boss" : {
+            "$ref" : "#/components/schemas/MultiFloorRaidSummaryResponse"
+          },
+          "seasons" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MultiFloorRaidSeasonResponse"
+            }
+          },
+          "sections" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MultiFloorRaidSectionResponse"
+            }
+          }
+        },
+        "required" : [ "boss", "seasons", "sections" ]
+      },
+      "MultiFloorRaidSeasonResponse" : {
+        "type" : "object",
+        "properties" : {
+          "armorType" : {
+            "type" : "string",
+            "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+          },
+          "jp" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/FloorDrillRunResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "kr" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/FloorDrillRunResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "multiFloorRaidId" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "season" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "terrain" : {
+            "type" : "string",
+            "enum" : [ "street", "outdoor", "indoor" ]
+          }
+        },
+        "required" : [ "armorType", "terrain" ]
+      },
+      "MultiFloorRaidSectionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "attackType" : {
+            "type" : "string",
+            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", "chemical" ]
+          },
+          "fromFloor" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "maxLevel" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "minLevel" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "skills" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "$ref" : "#/components/schemas/MultiFloorRaidSkillResponse"
+            }
+          },
+          "toFloor" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "attackType", "fromFloor", "maxLevel", "minLevel", "toFloor" ]
+      },
+      "MultiFloorRaidSkillResponse" : {
+        "type" : "object",
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "iconUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "kind" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "ex", "passive", null ]
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "description", "name" ]
+      },
+      "MultiFloorRaidSummaryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "armorTypes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+            }
+          },
+          "bossKey" : {
+            "type" : "string"
+          },
+          "lobbyBgUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "portraitFace" : {
+            "$ref" : "#/components/schemas/PortraitFace"
+          },
+          "portraitUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "terrains" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "street", "outdoor", "indoor" ]
+            }
+          }
+        },
+        "required" : [ "armorTypes", "bossKey", "name", "portraitFace", "terrains" ]
       },
       "MyInquiriesResponse" : {
         "type" : "object",
