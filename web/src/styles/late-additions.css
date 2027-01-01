@@ -146,6 +146,11 @@
   margin: 0 0 var(--space-4);
 }
 
+/* Under a notice box (login, load error, empty; 90.4): the 16px the currency h3 gave it. */
+.ev-party-notice + .ev-currency-tabs {
+  margin-top: var(--space-4);
+}
+
 /* Under 균형 파티, which stands above the tabs (90.10): the blocks' 32px. */
 .ev-party + .ev-currency-tabs {
   margin-top: var(--space-6);

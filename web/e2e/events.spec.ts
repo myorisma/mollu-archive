@@ -448,6 +448,22 @@ for (const theme of THEMES) {
       expect.soft(await seriousViolations(page), `${what}: axe`).toEqual([]);
     }
 
+    // A guest: the login notice over the tabs, 16px apart (90.10).
+    const gap = await bonus.evaluate((section) => {
+      const notice = section.querySelector('.ev-party-notice') as HTMLElement;
+      const place = section.querySelector('.ev-currency-tabs') as HTMLElement;
+      return place.getBoundingClientRect().top - notice.getBoundingClientRect().bottom;
+    });
+    expect.soft(gap, 'notice to tabs').toBeCloseTo(16, 0);
+
+    // A new width redraws the rows; the focus stays on the chosen tab.
+    await page.setViewportSize({ width: 390, height: 900 });
+    await expect.poll(async () => (await measure()).perRow).toEqual([1, 1, 1, 1]);
+    await radio('가짜 악보').focus();
+    await page.setViewportSize({ width: 380, height: 900 });
+    await expect.poll(async () => (await measure()).perRow).toEqual([1, 1, 1, 1]);
+    await expect(radio('가짜 악보')).toBeFocused();
+
     // Away to the list and Back: the chosen tab is kept.
     await page.setViewportSize({ width: 1440, height: 900 });
     // A press on the part (the radio itself is drawn away under the plate).

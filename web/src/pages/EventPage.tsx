@@ -145,18 +145,29 @@ function CurrencyTabs({
   const place = useRef<HTMLDivElement>(null);
   const [perRow, setPerRow] = useState(currencies.length);
   const [fit, refit] = useReducer((count: number) => count + 1, 0);
+  // A new row count redraws the plates: a focused tab gets the focus back once the rows settle.
+  const refocus = useRef(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: fit asks for a new measure
   useLayoutEffect(() => {
-    const cut = [...(place.current?.querySelectorAll('.ev-currency-name') ?? [])].some(
-      (element) => element.scrollWidth > element.clientWidth,
+    const element = place.current;
+    const cut = [...(element?.querySelectorAll('.ev-currency-name') ?? [])].some(
+      (name) => name.scrollWidth > name.clientWidth,
     );
-    if (cut && perRow > 1) setPerRow(perRow > 2 ? 2 : 1);
+    if (cut && perRow > 1) {
+      setPerRow(perRow > 2 ? 2 : 1);
+      return;
+    }
+    if (!refocus.current) return;
+    refocus.current = false;
+    if (!element?.contains(document.activeElement))
+      element?.querySelector<HTMLInputElement>('input:checked')?.focus();
   }, [perRow, fit]);
   useEffect(() => {
     const element = place.current;
     if (!element || typeof ResizeObserver !== 'function') return;
     let width = element.clientWidth;
     const again = () => {
+      refocus.current = element.contains(document.activeElement);
       setPerRow(currencies.length);
       refit();
     };
