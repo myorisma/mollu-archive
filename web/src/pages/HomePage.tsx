@@ -4,7 +4,7 @@ import { useAccount } from '../account';
 import { type ForecastItem, fetchForecast, fetchHome, type Home } from '../api';
 import { LoginButton } from '../components/Guards';
 import { asOfLabel, maintenanceLine } from '../forecast';
-import { useBattleGrowth } from '../homeGrowth';
+import { useBattleGrowth, useSideBySide } from '../homeGrowth';
 import {
   HOME_NOTICES,
   homeNoticeBackOf,
@@ -165,7 +165,11 @@ function HomeBody({
   const maintenance = items && maintenanceLine(items, now);
   // The left column grows with a taller right stack (71.2).
   const battleRow = useRef<HTMLDivElement>(null);
-  useBattleGrowth(battleRow, [items, home]);
+  // 이번 달 생일 follows the columns as seen (79.6 from 2027-01-02): side by side after the left
+  // column, in one column after the stack (71.1), so the reading order is the screen's in both.
+  const sideBySide = useSideBySide(battleRow);
+  useBattleGrowth(battleRow, [items, home, sideBySide]);
+  const birthdays = home && <HomeBirthdays birthdays={home.birthdays} now={now} />;
   return (
     <>
       <section className="home-now" aria-labelledby="home-ongoing">
@@ -198,16 +202,18 @@ function HomeBody({
               </div>
             </div>
           )}
+          {sideBySide && birthdays}
           {/* 몰루 아카이브 소식 is bundled: it stays when `GET /home` fails. */}
           <div className="home-stack">
             {home && <HomeMainStory story={home.mainStory} now={now} />}
             <HomeNews />
             {home && <HomeUpdates news={home.updateNews} />}
           </div>
-        </div>
-        <div className="home-bottom-row" aria-busy={homeLoading || undefined}>
-          {home && <HomeBirthdays birthdays={home.birthdays} now={now} />}
-          <HomeLinks marks={home?.officialMarks} />
+          {/* Side by side 공식 링크 ends the stack (79.6 from 2027-01-02). */}
+          <div className="home-bottom-row" aria-busy={homeLoading || undefined}>
+            {!sideBySide && birthdays}
+            <HomeLinks marks={home?.officialMarks} />
+          </div>
         </div>
       </div>
     </>
