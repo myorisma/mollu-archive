@@ -240,7 +240,9 @@
   padding-inline: calc(0.875rem - 2px) calc(0.875rem + 2px);
 }
 
-.read-play:hover {
+/* The event page's video plates: the whole plate is the press, so its hover lights the mark (90.10). */
+.read-play:hover,
+:is(.ev-video-plate, .ev-guide-plate):hover > .read-play {
   background: #fff;
   color: #153757;
   text-decoration: none;

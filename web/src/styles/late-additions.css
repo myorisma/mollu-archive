@@ -138,3 +138,26 @@
   padding: 0;
   border: 0;
 }
+
+/* 재화 보너스 학생's tabs (direction.md 90.10): the currency picture at 24px and the name, 8px apart,
+   16px over the list. A part may shrink, so a name too long for its place shows as cut and the
+   page moves to fewer tabs per row. Here because events.css is at its line cap (2.6). */
+.ev-currency-tabs {
+  margin: 0 0 var(--space-4);
+}
+
+/* Under 균형 파티, which stands above the tabs (90.10): the blocks' 32px. */
+.ev-party + .ev-currency-tabs {
+  margin-top: var(--space-6);
+}
+
+.ev-currency-tabs .segments.is-plate > .segment {
+  min-width: 0;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.ev-currency-tabs .ev-currency-pic {
+  width: 24px;
+  height: 24px;
+}

@@ -244,8 +244,8 @@ function PickupRuns({ panels }: { panels: PickupPanel[] }) {
               ) : (
                 panel.line?.period && (
                   <>
-                    {panel.line.runType !== 'first' && <RunTag run={panel.line.runType} size="s" />}
                     <span>{fullPeriodLabel(panel.line.period)}</span>
+                    {panel.line.runType !== 'first' && <RunTag run={panel.line.runType} size="s" />}
                   </>
                 )
               )}

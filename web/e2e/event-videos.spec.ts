@@ -85,6 +85,13 @@ for (const width of WIDTHS) {
     await expect(main.getByRole('heading', { level: 2 }).first()).toHaveText('영상');
     const plate = main.locator('.ev-video-plate').first();
     await expect(plate).toBeVisible();
+    // The ▶ alone on the plate (90.10): a 36px square, no words; the plate is named 「영상 재생: …」.
+    await expect(plate).toHaveAccessibleName(/^영상 재생: /);
+    const mark = plate.locator('.read-play');
+    await expect(mark).toHaveText('');
+    const markBox = await mark.boundingBox();
+    expect.soft(markBox?.width, 'mark width').toBeCloseTo(36, 0);
+    expect.soft(markBox?.height, 'mark height').toBeCloseTo(36, 0);
     await expect(page.locator('iframe')).toHaveCount(0);
     expect(youTube, 'nothing goes to YouTube before the press').toEqual([]);
     expect.soft(await seriousViolations(page), 'axe before the press').toEqual([]);
