@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { onlyRule, ROOT, RULES, type Rule, SOURCE } from './testing/styleRules';
@@ -59,6 +59,26 @@ describe('the color tokens', () => {
         .map(([name]) => [...rule.within, rule.selector, name].join(' ')),
     );
     expect(elsewhere).toEqual([]);
+  });
+});
+
+// A var() of a name nothing defines drops its whole declaration without a word.
+describe('a var() without a fallback', () => {
+  it('names a custom property that the sheet or a component defines', () => {
+    const src = import.meta.dirname;
+    const scripts = globSync('**/*.{ts,tsx}', { cwd: src, exclude: ['**/*.test.{ts,tsx}'] })
+      .map((file) => readFileSync(join(src, file), 'utf8'))
+      .join('\n');
+    const defined = new Set([
+      ...RULES.flatMap((rule) => [...rule.declarations.keys()]),
+      ...[...scripts.matchAll(/['"](--[\w-]+)['"]/g)].map((match) => match[1]),
+    ]);
+    const used = RULES.flatMap((rule) =>
+      [...rule.declarations.values()].flatMap((value) =>
+        [...value.matchAll(/var\((--[\w-]+)\)/g)].map((match) => match[1]),
+      ),
+    );
+    expect([...new Set(used)].filter((name) => !defined.has(name))).toEqual([]);
   });
 });
 
