@@ -230,11 +230,16 @@
 }
 
 /* The range of a zoom at the start of the buttons' row; under a 40rem card on its own line. */
+/* The range first; the buttons stay at the end, also when they wrap under it. */
 .rank-zoom:has(> .rank-zoom-range) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) 12px;
+}
+
+.rank-zoom:has(> .rank-zoom-range) > .rank-zoom-in {
+  margin-left: auto;
 }
 
 .rank-zoom-range {
@@ -279,7 +284,7 @@
   height: 38px;
   padding: 0 12px;
   border: 1.5px solid var(--ink-deep);
-  border-radius: 6px;
+  border-radius: var(--radius-m);
   background: var(--paper);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -298,11 +303,6 @@
 
 .rank-dist {
   margin-top: var(--space-1);
-}
-
-/* Up and down stays the page's; a sideways drag zooms (88.13). */
-.rank-dist > svg {
-  touch-action: pan-y;
 }
 
 .rank-ground {

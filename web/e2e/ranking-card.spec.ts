@@ -158,18 +158,11 @@ async function openCard(
   await plot(page).scrollIntoViewIfNeeded();
 }
 
-/** The plot's drawing area, in page pixels. */
+/** The drawing, in page pixels. */
 async function area(page: Page) {
-  return plot(page).evaluate((element) => {
-    const clip = element.querySelector('clipPath rect') as SVGRectElement;
-    const origin = (element.querySelector('svg') as SVGSVGElement).getBoundingClientRect();
-    return {
-      left: origin.left + clip.x.baseVal.value,
-      top: origin.top + clip.y.baseVal.value,
-      right: origin.left + clip.x.baseVal.value + clip.width.baseVal.value,
-      bottom: origin.top + clip.y.baseVal.value + clip.height.baseVal.value,
-    };
-  });
+  const box = await plot(page).locator('svg').boundingBox();
+  if (!box) throw new Error('no drawing');
+  return { left: box.x, top: box.y, right: box.x + box.width, bottom: box.y + box.height };
 }
 
 /** A sideways mouse drag over the plot from [from] to [to], as shares of its width. */
