@@ -628,6 +628,8 @@ function Results({
           <ol className="rank-items" role="list">
             {!shown.filtered && sets.page === 1 && usage.fewestWeapons && (
               <FewestCard
+                // A new answer closes it, as the composition cards.
+                key={`${answer.key}-fewest`}
                 fewest={usage.fewestWeapons}
                 content={shown.choice.season.content}
                 armor={shown.armor}
