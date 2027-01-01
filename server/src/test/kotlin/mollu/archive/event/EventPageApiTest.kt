@@ -259,6 +259,13 @@ class EventPageApiTest {
         banner("pickup", 701, 10005, period = 3)
         banner("pickup", 701, 10007, period = 4)
         banner("pickup", 701, 10007, rerun = true, period = 5)
+        // Starts exactly as the first run ends: not that run's, so it stays in the pickups.
+        dsl.execute(
+            "insert into recruitment_periods (starts_at, ends_at) values ($T, $T)",
+            ts("2022-07-05T12:00"),
+            ts("2022-07-05T12:00", 14),
+        )
+        banner("pickup", 701, 10006, rerun = true, period = 6)
         val detail = events.detail(701, now)
         assertEquals(
             listOf(
@@ -282,7 +289,10 @@ class EventPageApiTest {
                 EventPickupResponse(
                     EventRunType.FIRST,
                     ForecastState.CONFIRMED,
-                    listOf(EventPickupStudentResponse(10007, PickupRunType.RERUN, isNew = false)),
+                    listOf(
+                        EventPickupStudentResponse(10007, PickupRunType.RERUN, isNew = false),
+                        EventPickupStudentResponse(10006, PickupRunType.RERUN, isNew = false),
+                    ),
                 ),
             ),
             detail.pickups,
