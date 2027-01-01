@@ -49,6 +49,26 @@ type Mark = {
 };
 
 /**
+ * Where a difficulty name stands over [under], the ranks below the whole word (88.13 "전체"):
+ * 7px over the line's highest point there, clear of the rank scale's row under [top]; without that
+ * room, inside the fill, 16px under the line's lowest point there and 4px over the foot [floor];
+ * else nowhere (null).
+ */
+export function nameBaseline(
+  curve: Curve,
+  under: Range,
+  y: (score: number) => number,
+  top: number,
+  floor: number,
+): number | null {
+  const { lo, hi } = scoresIn(curve, under);
+  const over = y(hi) - 7;
+  if (over >= top + 16) return over;
+  const inside = y(lo) + 16;
+  return inside <= floor - 4 ? inside : null;
+}
+
+/**
  * 전체 of 일본 서버 순위 (direction.md 88.13 "전체"): the rank curve, rank across from 1위 to the last,
  * score up from 0, through the stored points; the 1위 side of the cut on the platinum ground. Reading
  * and zoom go by rank (plan 7): hover, a tap and the arrows take the nearest stored point into the
@@ -203,13 +223,11 @@ export function RankingGraph({
     const side = sides.sort((p, q) => q[1] - q[0] - (p[1] - p[0]))[0] as [number, number];
     const word = DIFFICULTY_GAME_WORDS[each.difficulty];
     if (side[1] - side[0] < textWidth(word) + 8) return [];
-    // 7px over the line's highest point under the whole word; a name that would reach the rank
-    // scale's row to clear it is left out.
     const center = (side[0] + side[1]) / 2;
     const half = textWidth(word) / 2;
-    const high = scoresIn(curve, { from: rankAtX(center - half), to: rankAtX(center + half) }).hi;
-    const baseline = y(high) - 7;
-    return baseline < plot.y + 16 ? [] : [{ word, x: center, y: baseline }];
+    const under = { from: rankAtX(center - half), to: rankAtX(center + half) };
+    const baseline = nameBaseline(curve, under, y, plot.y, floor);
+    return baseline === null ? [] : [{ word, x: center, y: baseline }];
   });
 
   const svgPoint = (event: PointerEvent<SVGSVGElement>) => {
