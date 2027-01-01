@@ -1837,7 +1837,7 @@ function StackPart({
   setContext: SetContext;
   errorOf: (field: FieldName) => string | null;
 }) {
-  const { banner, record, prefill } = page;
+  const { banner, prefill } = page;
   const stack = bannerStack(banner);
   const scope = scopeOf(banner);
   const colour = banner.stackScope === 'special' ? '분홍' : '파란';
@@ -1851,9 +1851,10 @@ function StackPart({
   let prefillLine: ReactNode = null;
   // The previous record of the scope may have no end stack (value null): then nothing was filled,
   // the field stays empty, and only the ask for the game's number shows.
+  // "Typed" follows the field, as the server counts it: a number that differs from the filled one.
   if (prefill.value == null) {
     prefillLine = `게임의 ${colour} 숫자를 적어 주세요.`;
-  } else if (record?.startStackTyped && fromLink) {
+  } else if (form.startStack !== '' && numberOf(form.startStack) !== prefill.value && fromLink) {
     prefillLine = (
       <>
         직접 고친 값이에요. 지난 기록 {fromLink}의 끝 스택은{' '}

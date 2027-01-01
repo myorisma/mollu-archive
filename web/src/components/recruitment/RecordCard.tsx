@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { RecruitmentRecord, Student } from '../../api';
 import {
@@ -43,9 +44,12 @@ const SCOPE_TONES: Record<Scope, TagTone> = { regular: 'info', special: 'limited
 export function EventRecords({
   group,
   students,
+  children,
 }: {
   group: EventGroup;
   students: ReadonlyMap<number, Student>;
+  /** Drawn between the head and the cards: the old rule's 천장 교환 row (85.3a). */
+  children?: ReactNode;
 }) {
   const name = group.event?.name ?? null;
   const art = useFace(group.event?.bannerUrl);
@@ -59,6 +63,7 @@ export function EventRecords({
           <span className="rr-event-name">{name}</span>
         </h3>
       )}
+      {children}
       <div className="rr-cards">
         {group.records.map((record) => (
           <RecordCard
