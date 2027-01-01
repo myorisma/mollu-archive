@@ -868,3 +868,28 @@ async function expectNoSidewaysScroll(page: Page): Promise<void> {
   });
   expect(x, 'no sideways scroll').toBe(0);
 }
+
+// Review shots of 71.2a (MOLLU_SCREENSHOTS=1 only): the battle row at each width, light, 1440 dark,
+// and 1440 with a notice open.
+for (const [width, theme, opened] of [
+  [1280, 'light', false],
+  [1440, 'light', false],
+  [1620, 'light', false],
+  [1920, 'light', false],
+  [1440, 'dark', false],
+  [1920, 'dark', false],
+  [1440, 'light', true],
+] as const) {
+  test(`71.2a shot at ${width} ${theme}${opened ? ' with a notice open' : ''}`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(!process.env.MOLLU_SCREENSHOTS, 'shots only');
+    if (theme === 'dark') await applyDarkTheme(page);
+    await page.setViewportSize({ width, height: 1100 });
+    await open(page, home(15, 'none', CAMPAIGNS), tactical(true));
+    if (opened) await page.locator('.home-note-toggle').first().click();
+    await page.locator('.home-battle-row').screenshot({
+      path: testInfo.outputPath(`home-grow-${width}-${theme}${opened ? '-open' : ''}.png`),
+    });
+  });
+}

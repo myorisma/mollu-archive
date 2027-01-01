@@ -2821,6 +2821,7 @@ test('at 390 in forced colors the home band draws a 2px line for each shade', as
 // turns --link-hover on hover, and Back from the student finds the home where it was.
 test('at 390 the home band portraits are links in order, their rings inside the band', async ({
   page,
+  browserName,
 }, testInfo) => {
   await serveBand(page, 5);
   await page.setViewportSize({ width: 390, height: 700 });
@@ -2835,8 +2836,10 @@ test('at 390 the home band portraits are links in order, their rings inside the 
   await expect.poll(() => scroller.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
   await scroller.evaluate((el) => el.scrollTo({ left: 0 }));
   const seen: (string | null)[] = [];
-  for (const _ of hrefs) {
-    await page.keyboard.press('Tab');
+  // WebKit's Tab skips links by default: there each link is focused in turn, the ring still checked.
+  for (const [at] of hrefs.entries()) {
+    if (browserName === 'webkit') await links.nth(at).focus();
+    else await page.keyboard.press('Tab');
     const m = await page.evaluate(() => {
       const link = document.activeElement as HTMLElement;
       const band = link.closest('.home-pickups-scroll') as HTMLElement;
