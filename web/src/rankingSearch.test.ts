@@ -7,6 +7,7 @@ import {
   buildSpec,
   buildWords,
   difficultyChoices,
+  fewestOpening,
   openingOrder,
   percent,
   readSearch,
@@ -161,6 +162,20 @@ describe('the parties', () => {
       strikers: [10_001, 10_002],
       specials: [20_001, 20_002],
     });
+  });
+
+  it('reads the fewest clear’s opening order from its members, none when one is missing', () => {
+    const member = (studentId: number, opening?: number | null) => ({
+      studentId,
+      build: 'star3',
+      assist: false,
+      opening,
+    });
+    const party = fewestOpening([member(1, 2), member(2, 0), member(3, 1)]);
+    expect(party && openingOrder(party)).toEqual([2, 3, 1]);
+    // A row stored before the order was kept, or a file without it.
+    expect(fewestOpening([member(1), member(2)])).toBeNull();
+    expect(fewestOpening([member(1, 0), member(2, null)])).toBeNull();
   });
 
   it('reads the opening order from each student’s place in it', () => {

@@ -105,9 +105,14 @@
   margin-block: -12px;
 }
 
-/* The fewest card: its title, then the rank line on the same line from 40rem (of the window). */
+/* The fewest card: its title, then the rank line on the same line from 40rem (of the window), and
+   「펼치기」 at the end. */
 .rank-item.is-fewest .rank-item-head {
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto 1fr auto;
+}
+
+.rank-item.is-fewest .rank-item-toggle {
+  grid-column: 3;
 }
 
 @media (width < 40rem) {
@@ -248,10 +253,23 @@
   white-space: nowrap;
 }
 
-/* The order as small cards, at the board's small card size. */
+/* The order as small cards, at the board's small card size: six with 4px gaps (about 274px) fit
+   beside the party label at 390, where 6px (284px) wrapped the sixth. */
+.rank-skill-row {
+  gap: 4px;
+}
+
 .rank-skill-row .fcard-mini {
   --fc-w: 2.65rem;
   --fc-h: 2.475rem;
+}
+
+/* With the board at its 0.4 zoom (under 20.5rem), the order's cards shrink as much. */
+@container rank-item (inline-size < 20.5rem) {
+  .rank-skill-row .fcard-mini {
+    --fc-w: 2.36rem;
+    --fc-h: 2.2rem;
+  }
 }
 
 .rank-assist-note {

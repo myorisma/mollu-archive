@@ -170,6 +170,11 @@ data class RankingMember(
     /** `star1` to `weapon4`. */
     val build: String,
     val assist: Boolean,
+    /**
+     * The member's place in the clear's opening skill order, as in [RankingParty.opening]; null when the
+     * file has none or the row was stored before it was kept.
+     */
+    val opening: Int?,
 )
 
 /** `GET /ranking-stats/students/{id}`: where one student was used. */
@@ -400,7 +405,7 @@ class RankingStatsService(
                         it.rank!!,
                         it.score!!,
                         json.readValue<List<List<StoredMember>>>(it.parties!!.data()).map { party ->
-                            party.map { m -> RankingMember(m.id, m.build, m.assist) }
+                            party.map { m -> RankingMember(m.id, m.build, m.assist, m.opening) }
                         },
                     )
                 }
@@ -574,6 +579,8 @@ class RankingStatsService(
         val id: Int,
         val build: String,
         val assist: Boolean,
+        /** Absent in rows stored before the opening order was kept. */
+        val opening: Int? = null,
     )
 
     companion object {

@@ -114,6 +114,79 @@ test.describe('통계 검색', () => {
     expect(star?.width ?? 0).toBeLessThanOrEqual(22);
   });
 
+  test('opens the fewest clear’s opening order, with no share of clears', async ({ page }) => {
+    await serve(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/stats');
+    const fewest = page.locator('.rank-item.is-fewest');
+    const open = fewest.getByRole('button', { name: '전용무기를 가장 적게 쓴 클리어 펼치기' });
+    await expect(open).toHaveAttribute('aria-expanded', 'false');
+    await open.click();
+    await expect(
+      fewest.getByRole('button', { name: '전용무기를 가장 적게 쓴 클리어 접기' }),
+    ).toHaveAttribute('aria-expanded', 'true');
+    // One clear: the head names no share.
+    await expect(fewest.locator('.rank-opening-head')).toHaveText([
+      '시작 스킬 순서',
+      '시작 스킬 순서',
+    ]);
+    const first = fewest.locator('.rank-party').first().locator('.rank-skill-row li');
+    await expect(first).toHaveCount(6);
+    await expect(first.first()).toHaveAttribute('title', '쇼쿠호 미사키');
+    for (const width of [390, 320]) await expectFits(page, width, 'the opened fewest card');
+  });
+
+  test('draws the fewest order row as a composition’s, at 390 and 320, and closes it on a new answer', async ({
+    page,
+  }) => {
+    await serve(page);
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.goto('/stats');
+    await page.getByRole('button', { name: '전용무기를 가장 적게 쓴 클리어 펼치기' }).click();
+    await page.getByRole('button', { name: '1번 편성 펼치기', exact: true }).click();
+    // Each card's first party: six students in both.
+    const row = (card: string) =>
+      page
+        .locator(`.rank-item${card}`)
+        .first()
+        .locator('.rank-party')
+        .first()
+        .locator('.rank-skill-row');
+    const shape = (card: string) =>
+      row(card).evaluate((ol) => {
+        const cards = [...ol.children].map((li) => li.getBoundingClientRect());
+        return {
+          cards: cards.length,
+          width: Math.round(cards[0].width * 10) / 10,
+          lines: new Set(cards.map((box) => Math.round(box.top))).size,
+        };
+      });
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      const composition = await shape(':not(.is-fewest)');
+      expect(composition.cards).toBe(6);
+      expect(await shape('.is-fewest'), `the same order row at ${width}`).toEqual(composition);
+    }
+    await page.setViewportSize({ width: 390, height: 900 });
+    expect((await shape('.is-fewest')).lines, 'six on one line at 390').toBe(1);
+    // Another 난이도 closes it again, as the composition cards.
+    await page.getByRole('combobox', { name: '난이도' }).click();
+    await page.getByRole('option', { name: 'LUNATIC' }).click();
+    await expect(page.locator('.list-count')).toHaveText('클리어 822개');
+    await expect(
+      page.getByRole('button', { name: '전용무기를 가장 적게 쓴 클리어 펼치기' }),
+    ).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('shows no 펼치기 on a fewest clear stored without the order', async ({ page }) => {
+    await serve(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/stats?boss=kaiten');
+    const fewest = page.locator('.rank-item.is-fewest');
+    await expect(fewest).toContainText('전용무기를 가장 적게 쓴 클리어');
+    await expect(fewest.getByRole('button')).toHaveCount(0);
+  });
+
   test('keeps one 방어 타입 pressed in a 대결전', async ({ page }) => {
     await serve(page);
     await page.setViewportSize({ width: 1440, height: 900 });

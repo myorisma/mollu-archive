@@ -100,6 +100,14 @@ class RankingStatsApiTest : AccountDbTest() {
                 "{\"id\": 301, \"build\": \"weapon2\", \"assist\": true}]]' as jsonb))",
             ta,
         )
+        // A row stored with the opening order: each member's place in it.
+        dsl.execute(
+            "insert into ranking_fewest_weapon_clears (season_id, armor_type, difficulty, weapons, rank, score, " +
+                "parties) values (?, 'light', 'torment', 1, 3, 5000, " +
+                "cast('[[{\"id\": 301, \"build\": \"weapon3\", \"assist\": false, \"opening\": 1}, " +
+                "{\"id\": 302, \"build\": \"star5\", \"assist\": true, \"opening\": 0}]]' as jsonb))",
+            ga,
+        )
     }
 
     @AfterEach
@@ -307,6 +315,13 @@ class RankingStatsApiTest : AccountDbTest() {
     }
 
     @Test
+    fun `the fewest clear carries each member's place in the opening order when it was stored`() {
+        val path = "/api/v1/ranking-stats/seasons/$ga/students?armorType=light&difficulty=torment"
+        val fewest = read(path)["fewestWeapons"]
+        assertEquals(listOf(1, 0), fewest["parties"][0].values().map { it["opening"].intValue() })
+    }
+
+    @Test
     fun `usage without a filter is the stored one with builds and the clear with the fewest 전용무기`() {
         val body = read("/api/v1/ranking-stats/seasons/$ta/students?difficulty=insane")
         assertEquals(3, body["clears"].intValue())
@@ -320,6 +335,8 @@ class RankingStatsApiTest : AccountDbTest() {
         assertEquals(301, fewest["parties"][0][1]["studentId"].intValue())
         assertEquals("weapon2", fewest["parties"][0][1]["build"].stringValue())
         assertTrue(fewest["parties"][0][1]["assist"].booleanValue())
+        // A row stored before the opening order was kept has none.
+        assertTrue(fewest["parties"][0][1]["opening"].isNull)
         assertTrue(read("/api/v1/ranking-stats/seasons/$ta/students?difficulty=extreme")["fewestWeapons"].isNull)
     }
 

@@ -1345,6 +1345,7 @@ export type RankingParty = components['schemas']['RankingParty'];
 export type RankingStudents = components['schemas']['RankingStudentsResponse'];
 export type RankingStudentUsage = components['schemas']['RankingStudentUsage'];
 export type RankingFewestWeapons = components['schemas']['RankingFewestWeapons'];
+export type RankingMember = components['schemas']['RankingMember'];
 export type RankingStudentSeasons = components['schemas']['RankingStudentSeasonsResponse'];
 export type RankingStudentSeason = components['schemas']['RankingStudentSeason'];
 export type RankingQuery = NonNullable<operations['rankingCompositions']['parameters']['query']>;
