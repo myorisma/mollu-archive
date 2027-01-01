@@ -2816,6 +2816,157 @@ test('at 390 in forced colors the home band draws a 2px line for each shade', as
   expect(await line('::before')).toEqual(['2px', '0px', 'none']);
 });
 
+// 68.4: a shared portrait is one link to its student. On the home band the keyboard reaches the
+// portraits in their order, each focus ring inside the band, the arrow keys scroll it, the name
+// turns --link-hover on hover, and Back from the student finds the home where it was.
+test('at 390 the home band portraits are links in order, their rings inside the band', async ({
+  page,
+  browserName,
+}, testInfo) => {
+  await serveBand(page, 5);
+  await page.setViewportSize({ width: 390, height: 700 });
+  const scroller = page.locator('.home-pickups-scroll');
+  const links = scroller.locator('a.portrait-link');
+  await expect(links).toHaveCount(5);
+  const hrefs = await links.evaluateAll((all) => all.map((link) => link.getAttribute('href')));
+  expect(hrefs.every((href) => /^\/students\/\d+$/.test(href ?? ''))).toBe(true);
+
+  await scroller.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => scroller.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  await scroller.evaluate((el) => el.scrollTo({ left: 0 }));
+  const seen: (string | null)[] = [];
+  // WebKit's Tab skips links by default: there each link is focused in turn, the ring still checked.
+  for (const [at] of hrefs.entries()) {
+    if (browserName === 'webkit') await links.nth(at).focus();
+    else await page.keyboard.press('Tab');
+    const m = await page.evaluate(() => {
+      const link = document.activeElement as HTMLElement;
+      const band = link.closest('.home-pickups-scroll') as HTMLElement;
+      const ring = link.getBoundingClientRect();
+      const box = band.getBoundingClientRect();
+      // The ring is 2px, 2px out: 4px round the link.
+      return {
+        href: link.getAttribute('href'),
+        inside:
+          ring.left - 4 >= box.left - 0.5 &&
+          ring.right + 4 <= box.left + band.clientWidth + 0.5 &&
+          ring.top - 4 >= box.top - 0.5 &&
+          ring.bottom + 4 <= box.top + band.clientHeight + 0.5,
+      };
+    });
+    expect(m.inside, `${m.href}: the focus ring inside the band`).toBe(true);
+    seen.push(m.href);
+  }
+  expect(seen).toEqual(hrefs);
+  await links.nth(1).focus();
+  if (SHOTS) await page.screenshot({ path: testInfo.outputPath('home-390-focus.png') });
+
+  // The hover colour of links (rules 2): the name turns --link-hover.
+  await links.first().hover();
+  const colours = await links.first().evaluate((link) => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--link-hover)';
+    link.append(probe);
+    const want = getComputedStyle(probe).color;
+    probe.remove();
+    return { name: getComputedStyle(link.querySelector('.portrait-base') as Element).color, want };
+  });
+  expect(colours.name).toBe(colours.want);
+
+  // A press opens the student; Back finds the home where it was.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await scroller.scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollBy(0, 40));
+  const place = await page.evaluate(() => window.scrollY);
+  expect(place).toBeGreaterThan(0);
+  await links.first().click();
+  await expect(page).toHaveURL(new RegExp(`${hrefs[0]}$`));
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(links).toHaveCount(5);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(place);
+});
+
+test('at 390 a touch drag scrolls the home band without opening a student', async ({
+  browser,
+  browserName,
+}) => {
+  // Playwright drags a finger only through the Chromium protocol; WebKit has tap alone.
+  test.skip(browserName !== 'chromium', 'a touch drag needs the Chromium protocol');
+  const context = await browser.newContext({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 900 },
+  });
+  const page = await context.newPage();
+  await serveBand(page, 5);
+  const scroller = page.locator('.home-pickups-scroll');
+  const box = await scroller.locator('a.portrait-link').nth(3).boundingBox();
+  if (!box) throw new Error('no portrait');
+  const cdp = await context.newCDPSession(page);
+  const y = box.y + box.height / 2;
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
+    });
+  let x = box.x + box.width / 2;
+  await touch('touchStart', x);
+  for (let step = 0; step < 12; step++) {
+    x -= 20;
+    await touch('touchMove', x);
+  }
+  await touch('touchEnd', x);
+  await expect.poll(() => scroller.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  await page.waitForTimeout(300);
+  expect(new URL(page.url()).pathname).toBe('/');
+  await context.close();
+});
+
+// 68.4 on the 미래시: a portrait press opens the student, Back finds the list where it was; the
+// home and the 미래시 with their links fit 320, 390 and 1440 with no sideways scroll, and pass axe.
+test('the 미래시 portraits open the student and Back keeps the place', async ({ page }) => {
+  await servePickups(page, true);
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await page.goto('/future');
+  await waitForRows(page);
+  const link = page.locator('.future-pickups a.portrait-link').last();
+  await link.scrollIntoViewIfNeeded();
+  const place = await page.evaluate(() => window.scrollY);
+  expect(place).toBeGreaterThan(0);
+  const href = await link.getAttribute('href');
+  expect(href).toMatch(/^\/students\/\d+$/);
+  await link.click();
+  await expect(page).toHaveURL(new RegExp(`${href}$`));
+  await page.goBack();
+  await waitForRows(page);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(place);
+});
+
+for (const width of [320, 390, 1440]) {
+  test(`at ${width} the home and the 미래시 with portrait links fit and pass axe`, async ({
+    page,
+  }, testInfo) => {
+    await servePickups(page, true);
+    await page.setViewportSize({ width, height: 800 });
+    for (const path of ['/', '/future']) {
+      await page.goto(path);
+      await expect(page.locator('a.portrait-link').first()).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await expectFits(page, width, `${path} with portrait links`);
+      await expectNoSidewaysScroll(page, `${path} at ${width}`);
+      if (SHOTS && width !== 320) {
+        await page.locator('a.portrait-link').first().focus();
+        await page.screenshot({
+          path: testInfo.outputPath(`${path === '/' ? 'home' : 'future'}-${width}-focus.png`),
+          fullPage: true,
+        });
+      }
+    }
+  });
+}
+
 /** The home band's room from 60rem: nothing scrolls it up and down, every name inside the panel. */
 async function expectBandFits(page: Page, what: string, reserve = 0): Promise<void> {
   const m = await page.locator('.home-pickups').evaluate((panel) => {

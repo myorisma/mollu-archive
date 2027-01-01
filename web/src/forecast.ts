@@ -819,9 +819,15 @@ export function homeTactical(items: readonly ForecastItem[]): ForecastItem | nul
   );
 }
 
-/** The running events: the hero (design 62.2), one per event. */
+/**
+ * The running events: the hero (design 62.2), one per event. A permanent one (상시 개방, no end)
+ * never leaves it, so it stays out; the 미래시 and its event page still show it.
+ */
 export function homeEvents(items: readonly ForecastItem[]): ForecastItem[] {
-  return items.filter((item) => item.kind === 'event' && item.group === 'ongoing');
+  return items.filter(
+    (item) =>
+      item.kind === 'event' && item.group === 'ongoing' && item.event?.runType !== 'permanent',
+  );
 }
 
 type EventRun = NonNullable<ForecastItem['event']>['runType'];

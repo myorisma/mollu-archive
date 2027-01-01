@@ -30,3 +30,10 @@ describe('the shared tag tones', () => {
     ]);
   });
 });
+
+describe('the portrait link (68.4)', () => {
+  it('keeps its words in their own colours on hover, only the name turning --link-hover', () => {
+    expect(onlyRule('.portrait-link:hover').get('color')).toBe('inherit');
+    expect(onlyRule('.portrait-link:hover .portrait-base').get('color')).toBe('var(--link-hover)');
+  });
+});
