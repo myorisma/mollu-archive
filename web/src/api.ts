@@ -355,6 +355,44 @@ export function fetchBossSkills(
   ).then((list) => list.skills ?? null);
 }
 
+// The 제약해제결전 and 종합전술시험 boss pages (direction.md 88.15).
+export type MultiFloorRaidBoss = components['schemas']['MultiFloorRaidSummaryResponse'];
+export type MultiFloorRaid = components['schemas']['MultiFloorRaidResponse'];
+export type MultiFloorRaidSeason = components['schemas']['MultiFloorRaidSeasonResponse'];
+export type Drill = components['schemas']['DrillResponse'];
+export type DrillSummary = components['schemas']['DrillSummaryResponse'];
+export type DrillSeason = components['schemas']['DrillSeasonResponse'];
+export type FloorDrillRun = components['schemas']['FloorDrillRunResponse'];
+
+export function fetchMultiFloorRaids(signal?: AbortSignal): Promise<MultiFloorRaidBoss[]> {
+  return getJson<components['schemas']['MultiFloorRaidListResponse']>(
+    '/api/v1/multi-floor-raids',
+    signal,
+  ).then((list) => list.bosses);
+}
+
+/** @throws ApiError 404 for no such boss. */
+export function fetchMultiFloorRaid(
+  bossKey: string,
+  signal?: AbortSignal,
+): Promise<MultiFloorRaid> {
+  return getJson<MultiFloorRaid>(
+    `/api/v1/multi-floor-raids/${encodeURIComponent(bossKey)}`,
+    signal,
+  );
+}
+
+export function fetchDrills(signal?: AbortSignal): Promise<DrillSummary[]> {
+  return getJson<components['schemas']['DrillListResponse']>('/api/v1/drills', signal).then(
+    (list) => list.drills,
+  );
+}
+
+/** @throws ApiError 404 for no such drill kind. */
+export function fetchDrill(dungeonType: string, signal?: AbortSignal): Promise<Drill> {
+  return getJson<Drill>(`/api/v1/drills/${encodeURIComponent(dungeonType)}`, signal);
+}
+
 export type RankingSeasonList = components['schemas']['RankingSeasonListResponse'];
 export type RankingSeason = components['schemas']['RankingSeason'];
 export type RankingDifficulty = components['schemas']['RankingDifficulty'];

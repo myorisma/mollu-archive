@@ -145,6 +145,24 @@ class ScreenPagesTest : TacticDbTest() {
     }
 
     @Test
+    fun `a 제약해제결전 boss and a drill kind are there or 404, with their case kept`() {
+        dsl.execute(
+            "insert into multi_floor_raids (raid_id, boss_key, name, armor_type, terrain) " +
+                "values (990001, 'screen-floor', '가짜 층 보스', 'heavy', 'indoor')",
+        )
+        try {
+            status("/raids/floor/screen-floor", 200)
+            status("/raids/floor/SCREEN-FLOOR", 404)
+            status("/raids/floor/nothing", 404)
+        } finally {
+            dsl.execute("delete from multi_floor_raids where raid_id = 990001")
+        }
+        status("/raids/drill/shooting", 200)
+        status("/raids/drill/SHOOTING", 404)
+        status("/raids/drill/nothing", 404)
+    }
+
+    @Test
     fun `an opened event is there or 404, its treasure page too`() {
         status("/stories/events/951", 200)
         status("/stories/events/952", 200)

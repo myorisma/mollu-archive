@@ -2,8 +2,10 @@ package mollu.archive.web
 
 import mollu.archive.event.EventService
 import mollu.archive.jooq.tables.references.BOSSES
+import mollu.archive.jooq.tables.references.MULTI_FLOOR_RAIDS
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.jooq.tables.references.TACTICS
+import mollu.archive.schedule.DungeonType
 import mollu.archive.tactic.TacticRules
 import org.jooq.DSLContext
 import org.springframework.http.MediaType
@@ -65,6 +67,13 @@ class SearchEngineFiles(
                     .orderBy(BOSSES.KEY)
                     .fetch(BOSSES.KEY)
                     .map { "/raids/$it" to null } +
+                dsl
+                    .selectDistinct(MULTI_FLOOR_RAIDS.BOSS_KEY)
+                    .from(MULTI_FLOOR_RAIDS)
+                    .orderBy(MULTI_FLOOR_RAIDS.BOSS_KEY)
+                    .fetch(MULTI_FLOOR_RAIDS.BOSS_KEY)
+                    .map { "/raids/floor/$it" to null } +
+                DungeonType.entries.map { "/raids/drill/${it.code}" to null } +
                 events.list(now).events.filter { !it.name.isNullOrBlank() }.map {
                     "/stories/events/${it.eventId}" to
                         null
