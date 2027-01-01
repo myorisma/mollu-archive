@@ -35,7 +35,7 @@ const SECTIONS = [1, 25, 50, 75, 100].map((from, at) => ({
     },
     {
       name: '그림 없는 가짜 스킬',
-      description: '그림이 없는 가짜 설명입니다.',
+      description: '<s:불안정한 화염>을 남기는 그림 없는 가짜 설명입니다.',
       kind: 'ex',
       iconUrl: null,
     },
@@ -261,7 +261,10 @@ test('제약해제결전: the highest 구간 first, its row marked; picking 1~24
   await expect(skills.locator('.raid-skill-icon')).toHaveCount(2);
   await expect(main(page).locator('.raid-facts')).toContainText('50단계부터, 그 아래는 일반');
   // SchaleDB's marks read as their words.
-  await expect(skills.locator('li p').first()).toHaveText('공격력이 오르는 가짜 설명입니다.');
+  await expect(skills.locator('li p')).toHaveText([
+    '공격력이 오르는 가짜 설명입니다.',
+    '불안정한 화염을 남기는 그림 없는 가짜 설명입니다.',
+  ]);
 
   // A user presses the visible plate: the clipped radio under it takes no click of its own.
   await main(page).getByRole('radiogroup', { name: '단계' }).getByText('1~24').click();
