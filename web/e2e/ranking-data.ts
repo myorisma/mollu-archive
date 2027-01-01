@@ -81,8 +81,13 @@ const NAMES = [
 export const STUDENTS = [
   ...NAMES.map((name, at) => ({ id: 10 + at, name, role: 'striker' })),
   ...NAMES.map((name, at) => ({ id: 20 + at, name: `${name} 지원`, role: 'special' })),
-  // Four more past the first 20 rows of 학생 사용률, for 더 보기.
-  ...[1, 2, 3, 4].map((n) => ({ id: 39 + n, name: `학생 ${n}`, role: 'striker' })),
+  // Four more past the first 20 rows of 학생 사용률, for 더 보기, with one share: a short name and
+  // a long one draw the same bar.
+  ...['학생 1', '학생 2', '학생 3', '아주 긴 이름의 연습 학생(수영복)'].map((name, at) => ({
+    id: 40 + at,
+    name,
+    role: 'striker',
+  })),
 ].map((student) => ({
   ...student,
   aliases: [],
@@ -172,8 +177,8 @@ const COMPOSITIONS = {
     })),
   ],
   page: 1,
-  totalPages: 3,
-  totalCount: 60,
+  totalPages: 222,
+  totalCount: 4_440,
 };
 const FEWEST = {
   weapons: 1,
@@ -205,7 +210,9 @@ const usage = (studentId: number, clears: number) => ({
 });
 const USAGE = (filtered: boolean, clears: number) => ({
   clears,
-  students: STUDENTS.map((student, at) => usage(student.id, Math.max(1, clears - at * 700))),
+  students: STUDENTS.map((student, at) =>
+    usage(student.id, student.id >= 40 ? 500 : Math.max(1, clears - at * 700)),
+  ),
   fewestWeapons: filtered ? null : FEWEST,
 });
 const STUDENT_SEASONS = {
@@ -261,11 +268,15 @@ export async function serve(page: Page, { failStats = false }: Served = {}) {
     const filtered = query.has('include') || query.has('exclude');
     // One made-up student who stands in no clear: the filter that includes them matches nothing.
     if (query.getAll('include').includes('19')) return route.fulfill({ json: USAGE(true, 0) });
+    if (query.get('difficulty') === 'lunatic') return route.fulfill({ json: USAGE(filtered, 822) });
     return route.fulfill({ json: USAGE(filtered, filtered ? 8_628 : 20_247) });
   });
-  await page.route('**/api/v1/ranking-stats/seasons/*/compositions?*', (route) =>
-    route.fulfill({ json: COMPOSITIONS }),
-  );
+  // About as many pages as a real 총력전 season; past the last one the list is empty.
+  await page.route('**/api/v1/ranking-stats/seasons/*/compositions?*', (route) => {
+    const asked = Number(new URL(route.request().url()).searchParams.get('page') ?? 1);
+    const items = asked > COMPOSITIONS.totalPages ? [] : COMPOSITIONS.items;
+    return route.fulfill({ json: { ...COMPOSITIONS, items, page: asked } });
+  });
   await page.route('**/api/v1/ranking-stats/students/*', (route) =>
     route.fulfill({ json: STUDENT_SEASONS }),
   );

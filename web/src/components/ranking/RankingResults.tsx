@@ -230,10 +230,11 @@ export function FewestCard({
   names: ResultNames;
 }) {
   const rank = `${count(fewest.rank)}위`;
-  const line =
+  // Two halves that each keep together: the line may wrap at its comma (88.14, 대결전 at 320).
+  const [first, second] =
     content === 'grand_assault' && armor
-      ? `${rank} (합계), ${ARMOR_TYPE_LABELS[armor]} ${count(fewest.score)}점`
-      : `${rank}, ${count(fewest.score)}점`;
+      ? [`${rank} (합계)`, `${ARMOR_TYPE_LABELS[armor]} ${count(fewest.score)}점`]
+      : [rank, `${count(fewest.score)}점`];
   const parties = fewest.parties.map((party) => ({
     members: party.map((member) => ({
       id: member.studentId,
@@ -247,7 +248,9 @@ export function FewestCard({
       <div className="rank-item-head">
         <span className="rank-item-title">전용무기를 가장 적게 쓴 클리어</span>
         <span className="rank-item-meta">
-          <span className="rank-item-rank">{line}</span>
+          <span className="rank-item-rank">
+            <span>{first},</span> <span>{second}</span>
+          </span>
           <span>{fewest.parties.length}파티</span>
         </span>
       </div>

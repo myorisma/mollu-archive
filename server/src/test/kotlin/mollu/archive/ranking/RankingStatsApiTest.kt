@@ -13,7 +13,8 @@ import kotlin.test.assertTrue
 
 /**
  * The ranking API (japan ranking stats plan 8) on made-up rows, written as the import writes them:
- * 총력전 S43 (two difficulties) and 대결전 S40 (one armour type). Students 301 to 306.
+ * 총력전 S43 (two difficulties) and 대결전 S40 (one armour type). Students 301 to 306 (307 to 321
+ * exist only to fill the longest filters).
  *
  * S43 insane: set A {301, 302, 303} twice (best rank 1): party 1 301 and 302 (302 borrowed once),
  * party 2 303 and 301 (301 borrowed both times); set B {302, 304} once (304 borrowed). Extreme:
@@ -34,7 +35,7 @@ class RankingStatsApiTest : AccountDbTest() {
         )
         ta = season("total_assault", "43", "2022-12-07")
         ga = season("grand_assault", "40", "2026-12-16")
-        for (id in 301..306) {
+        for (id in 301..321) {
             dsl.execute(
                 "insert into students (id, origin, name, role, attack_type, defense_type, released_jp, " +
                     "released_global, created_at, updated_at) values (?, 'manual', ?, 'striker', 'mystic', 'light', " +
@@ -350,8 +351,13 @@ class RankingStatsApiTest : AccountDbTest() {
                 "include=99999",
                 "include=301&exclude=301",
                 (1..11).joinToString("&") { "include=${300 + it}" },
+                (1..21).joinToString("&") { "exclude=${300 + it}" },
             )) {
                 mockMvc.get("$base?$query").andExpect { problem(400, "invalidFilter") }
+            }
+            // As in the tactic list: 10 to include, 20 to exclude.
+            mockMvc.get("$base?" + (2..21).joinToString("&") { "exclude=${300 + it}" }).andExpect {
+                status { isOk() }
             }
             mockMvc
                 .get(

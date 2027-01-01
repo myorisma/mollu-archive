@@ -122,6 +122,11 @@ describe('difficultyChoices', () => {
 describe('baseLine', () => {
   const torment = group('torment', 20_247, { rankFrom: 823, rankTo: 21_069 });
 
+  it('names no limit of 0', () => {
+    const line = baseLine(ranking(43, { teamsCompleteToRank: 0 }), group(null, 5), null, false);
+    expect(line.rest).toBe('클리어 기준');
+  });
+
   it('gives a 총력전 difficulty its rank range', () => {
     expect(baseLine(ranking(93), torment, null, false)).toEqual({
       armor: null,
@@ -173,22 +178,26 @@ describe('the parties', () => {
     ).toBeNull();
   });
 
-  it('marks the set’s most borrowed student in its own party', () => {
+  it('marks the set’s most borrowed student, summed over its parties, where it was borrowed most', () => {
     const parties = [
       {
         students: [1, 2],
-        assists: [{ studentId: 2, clears: 10 }],
+        assists: [{ studentId: 2, clears: 30 }],
         opening: null,
         openingClears: 0,
       },
       {
-        students: [3, 2],
-        assists: [{ studentId: 2, clears: 40 }],
+        students: [3, 2, 5],
+        assists: [
+          { studentId: 2, clears: 35 },
+          { studentId: 5, clears: 50 },
+        ],
         opening: null,
         openingClears: 0,
       },
     ];
-    expect(assistMark(parties)).toEqual({ party: 1, studentId: 2, clears: 40 });
+    // 2 is borrowed in 65 clears of the set, 5 in 50.
+    expect(assistMark(parties)).toEqual({ party: 1, studentId: 2, clears: 65 });
     expect(assistMark([{ ...parties[0], assists: [] }])).toBeNull();
   });
 
@@ -263,6 +272,13 @@ describe('the address', () => {
       '/stats?boss=binah&season=93&difficulty=torment&include=1%2C2&exclude=3&view=students&page=2',
     );
     expect(searchAddress(readSearch(''))).toBe('/stats');
+  });
+
+  it('keeps 10 to include and 20 to exclude, as the tactic list', () => {
+    const list = (from: number) => Array.from({ length: 25 }, (_, at) => from + at).join(',');
+    const state = readSearch(`?include=${list(1)}&exclude=${list(101)}`);
+    expect(state.include).toHaveLength(10);
+    expect(state.exclude).toHaveLength(20);
   });
 
   it('drops what it cannot read', () => {

@@ -15,8 +15,8 @@ import { ARMOR_TYPE_LABELS, DIFFICULTY_GAME_WORDS, seasonDates } from './labels'
 /** The page's address: dev's pick, as 88.14 names none and it must not read as a boss page. */
 export const STATS_PATH = '/stats';
 
-/** The API's limit on each list (spec 8 "The query of `/ranking-stats/…`"). */
-export const PICK_LIMIT = 10;
+/** As in the tactic list: at most 10 to include, 20 to exclude (the API's limits). */
+export const PICK_LIMIT = { include: 10, exclude: 20 } as const;
 
 export type RankingGroup = RankingSeason['difficulties'][number];
 
@@ -38,7 +38,7 @@ export type SearchState = {
 const DIFFICULTIES = Object.keys(DIFFICULTY_GAME_WORDS) as Difficulty[];
 const ARMORS = Object.keys(ARMOR_TYPE_LABELS) as ArmorType[];
 
-const ids = (value: string | null) =>
+const ids = (value: string | null, limit: number) =>
   [
     ...new Set(
       (value ?? '')
@@ -46,7 +46,7 @@ const ids = (value: string | null) =>
         .map(Number)
         .filter((id) => Number.isSafeInteger(id) && id > 0),
     ),
-  ].slice(0, PICK_LIMIT);
+  ].slice(0, limit);
 
 export function readSearch(search: string): SearchState {
   const query = new URLSearchParams(search);
@@ -54,14 +54,14 @@ export function readSearch(search: string): SearchState {
   const page = Number(query.get('page'));
   const armor = query.get('armor') as ArmorType | null;
   const difficulty = query.get('difficulty') as Difficulty | null;
-  const include = ids(query.get('include'));
+  const include = ids(query.get('include'), PICK_LIMIT.include);
   return {
     boss: query.get('boss') || null,
     season: Number.isSafeInteger(season) && season > 0 ? season : null,
     armor: armor && ARMORS.includes(armor) ? armor : null,
     difficulty: difficulty && DIFFICULTIES.includes(difficulty) ? difficulty : null,
     include,
-    exclude: ids(query.get('exclude')).filter((id) => !include.includes(id)),
+    exclude: ids(query.get('exclude'), PICK_LIMIT.exclude).filter((id) => !include.includes(id)),
     view: query.get('view') === 'students' ? 'students' : 'compositions',
     page: Number.isSafeInteger(page) && page > 1 ? page : 1,
   };
@@ -89,7 +89,14 @@ export function seasonName(content: Season['content'], display: string): string 
 export const hasTeams = (ranking: RankingSeason) =>
   ranking.difficulties.some((group) => group.teamClears > 0);
 
-export type SeasonChoice = { ranking: RankingSeason; season: Season; label: string };
+/** [short] and [detail] are the Dropdown's narrow form (as the boss page's 점수 보상). */
+export type SeasonChoice = {
+  ranking: RankingSeason;
+  season: Season;
+  label: string;
+  short: string;
+  detail: string;
+};
 
 /**
  * The boss's seasons that have team data (88.14 「시즌」), newest Japanese start first as the API
@@ -104,8 +111,9 @@ export function seasonChoices(
   return rankings.flatMap((ranking) => {
     const season = byId.get(ranking.seasonId);
     if (!season?.jp || season.bossKey !== bossKey || !hasTeams(ranking)) return [];
-    const label = `${seasonName(season.content, season.jp.display)} · ${seasonDates(season.jp)}`;
-    return [{ ranking, season, label }];
+    const short = seasonName(season.content, season.jp.display);
+    const detail = seasonDates(season.jp);
+    return [{ ranking, season, label: `${short} · ${detail}`, short, detail }];
   });
 }
 
@@ -149,7 +157,7 @@ export function baseLine(
   const basis = filtered ? '클리어 중 조건에 맞는 클리어 기준' : '클리어 기준';
   const noted = `(편성 자료 ${number(limit)}위까지)`;
   const { rankFrom, rankTo } = group;
-  let rest = `${basis} ${noted}`;
+  let rest = limit > 0 ? `${basis} ${noted}` : basis;
   if (
     ranking.content === 'total_assault' &&
     group.difficulty &&
@@ -195,20 +203,31 @@ export function openingOrder(party: RankingParty): number[] | null {
 }
 
 /**
- * The set's 조력자 (plan 7): the student most often borrowed over its clears, in the party where it
- * was borrowed; null when nobody was.
+ * The set's 조력자 (plan 7): the student borrowed in the most clears, summed over its parties, marked
+ * in the party where it was borrowed most; null when nobody was.
  */
 export function assistMark(
   parties: readonly RankingParty[],
 ): { party: number; studentId: number; clears: number } | null {
-  let best: { party: number; studentId: number; clears: number } | null = null;
+  // Per student: the clears it was borrowed in over the set, and the party where it was most.
+  const sums = new Map<number, { party: number; most: number; clears: number }>();
   parties.forEach((party, at) => {
     for (const assist of party.assists) {
-      if (assist.clears > 0 && (best === null || assist.clears > best.clears)) {
-        best = { party: at, studentId: assist.studentId, clears: assist.clears };
+      if (assist.clears <= 0) continue;
+      const sum = sums.get(assist.studentId);
+      if (!sum)
+        sums.set(assist.studentId, { party: at, most: assist.clears, clears: assist.clears });
+      else {
+        sum.clears += assist.clears;
+        if (assist.clears > sum.most) Object.assign(sum, { party: at, most: assist.clears });
       }
     }
   });
+  let best: { party: number; studentId: number; clears: number } | null = null;
+  for (const [studentId, sum] of sums) {
+    if (best === null || sum.clears > best.clears)
+      best = { party: sum.party, studentId, clears: sum.clears };
+  }
   return best;
 }
 

@@ -1,4 +1,5 @@
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import {
   type Boss,
   fetchRankingStudent,
@@ -42,10 +43,18 @@ export function StudentUsage({
 }) {
   const wide = useMediaQuery(WIDE);
   const [shown, setShown] = useState(STEP);
-  const [picked, setPicked] = useState<number | null>(null);
+  const location = useLocation();
+  const navigate = useNavigate();
+  // From 64rem the pick is the screen's own; under it the opened student is a history entry of its
+  // own, so the browser's back returns to the list as 「‹ 학생 사용률」 does.
+  const [widePick, setWidePick] = useState<number | null>(null);
+  const statePick = (location.state as { student?: unknown } | null)?.student;
+  const picked = wide ? widePick : typeof statePick === 'number' ? statePick : null;
   const [answer, setAnswer] = useState<StudentAnswer | null>(null);
   const [loads, setLoads] = useState(0);
   const listPlace = useRef(0);
+  const backRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   const moreLook = useGameButton('sub', { small: true });
   const open = picked ?? (wide ? (students[0]?.studentId ?? null) : null);
 
@@ -53,7 +62,7 @@ export function StudentUsage({
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new answer is the trigger
   useEffect(() => {
     setShown(STEP);
-    setPicked(null);
+    setWidePick(null);
   }, [students]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: loads asks again
@@ -68,6 +77,25 @@ export function StudentUsage({
     return () => controller.abort();
   }, [open, loads]);
 
+  // Under 64rem: on opening, the top and the back button; on the way back (either back), the list's
+  // place and the same row.
+  const before = useRef(picked);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the pick is the trigger
+  useEffect(() => {
+    const left = before.current;
+    before.current = picked;
+    if (wide || left === picked) return;
+    if (picked !== null) {
+      window.scrollTo(0, 0);
+      backRef.current?.focus();
+    } else if (left !== null) {
+      window.scrollTo(0, listPlace.current);
+      listRef.current
+        ?.querySelector<HTMLElement>(`[data-student="${left}"]`)
+        ?.focus({ preventScroll: true });
+    }
+  }, [picked]);
+
   const showList = wide || picked === null;
   const showStudent = open !== null && (wide || picked !== null);
 
@@ -76,7 +104,7 @@ export function StudentUsage({
       {showList && (
         <div className="rank-usage-list">
           {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it */}
-          <ul className="surface rank-usage-rows" role="list">
+          <ul ref={listRef} className="surface rank-usage-rows" role="list">
             {students.slice(0, shown).map((usage) => {
               const student = names.student(usage.studentId);
               const share = percent(usage.clears, base);
@@ -86,11 +114,15 @@ export function StudentUsage({
                   <button
                     type="button"
                     className="rank-usage-row"
+                    data-student={usage.studentId}
                     aria-current={wide && open === usage.studentId ? 'true' : undefined}
                     onClick={() => {
+                      if (wide) {
+                        setWidePick(usage.studentId);
+                        return;
+                      }
                       listPlace.current = window.scrollY;
-                      setPicked(usage.studentId);
-                      if (!wide) window.scrollTo(0, 0);
+                      navigate(location, { state: { student: usage.studentId } });
                     }}
                   >
                     <span className="rank-usage-who">
@@ -126,13 +158,10 @@ export function StudentUsage({
         >
           {!wide && (
             <button
+              ref={backRef}
               type="button"
               className="text-action rank-back"
-              onClick={() => {
-                setPicked(null);
-                const place = listPlace.current;
-                requestAnimationFrame(() => window.scrollTo(0, place));
-              }}
+              onClick={() => navigate(-1)}
             >
               ‹ 학생 사용률
             </button>
@@ -213,8 +242,8 @@ function StudentSeasons({
   );
 }
 
-/** One `--error-panel` with 「다시 불러오기」 (88.14 "States"). */
-export function Failed({ reload }: { reload: () => void }) {
+/** One `--error-panel` with 「다시 불러오기」, and 「조건 초기화」 when a filter is set (88.14 "States"). */
+export function Failed({ reload, reset }: { reload: () => void; reset?: () => void }) {
   return (
     <div className="list-failed">
       <p role="alert" className="error">
@@ -225,6 +254,14 @@ export function Failed({ reload }: { reload: () => void }) {
           다시 불러오기
         </button>
       </p>
+      {/* A filter the server refused (a student it does not know) needs another filter. */}
+      {reset && (
+        <p>
+          <button type="button" className="text-action" onClick={reset}>
+            조건 초기화
+          </button>
+        </p>
+      )}
     </div>
   );
 }

@@ -28,7 +28,7 @@
 
 .pager ul {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: var(--space-2);
   margin: var(--space-5) 0 0;
   padding: 0;
@@ -62,6 +62,38 @@
   padding: 0 calc(0.625rem - 1px);
   border: 2px solid var(--ink);
   background: var(--mist);
+}
+
+/* 88.14 "Pager": the window of numbers from 40rem; under it 「12 / 222」 alone between 이전 and
+   다음. Both stay one line of 44px boxes. */
+.pager-gap,
+.pager-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pager-count {
+  display: none;
+  flex: 1;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+@media (width < 40rem) {
+  .pager-num {
+    display: none;
+  }
+
+  .pager-count {
+    display: inline-flex;
+  }
 }
 
 .pager-item[aria-disabled="true"] {

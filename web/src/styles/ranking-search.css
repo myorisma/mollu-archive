@@ -9,6 +9,12 @@
   }
 }
 
+/* The season box measures itself for its narrow form (a container), so it needs a width of its
+   own: the whole name with its dates, or the row's width when that is less. */
+.rank-filter .dropdown.has-short {
+  width: min(100%, 22rem);
+}
+
 .rank-base {
   margin: var(--space-4) 0 0;
 }
@@ -16,6 +22,11 @@
 .rank-loading {
   margin: var(--space-3) 0 0;
   color: var(--ink-muted);
+}
+
+/* The results' place while their first answer comes: about a screen of cards tall. */
+.rank-loading.is-results {
+  min-height: 40rem;
 }
 
 .rank-items {
@@ -77,8 +88,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-.rank-item-meta > span {
+.rank-item-meta > span,
+.rank-item-rank > span {
   white-space: nowrap;
+}
+
+.rank-item-meta > .rank-item-rank {
+  white-space: normal;
 }
 
 .rank-item-toggle {
@@ -121,7 +137,8 @@
   --per-row: 1;
 
   display: grid;
-  grid-template-columns: repeat(var(--per-row), max-content);
+  /* minmax(0, …): an opened order row (about 284px) wraps instead of leaving the card at 320. */
+  grid-template-columns: repeat(var(--per-row), minmax(0, max-content));
   gap: 6px 20px;
   margin: var(--space-2) 0 0;
   padding: 0;
@@ -130,7 +147,7 @@
 
 .rank-party {
   display: grid;
-  grid-template-columns: 2.25rem auto;
+  grid-template-columns: 2.25rem minmax(0, auto);
   grid-template-areas:
     "label board"
     ". open";
@@ -214,7 +231,7 @@
 
 /* The fewest card's star, drawn small: its sprite about 20 x 16px at the zoom. */
 .rank-board .fcard-stars {
-  scale: 1.3;
+  scale: 1.7;
   transform-origin: bottom left;
 }
 
@@ -254,19 +271,33 @@
   }
 }
 
-.rank-usage-rows {
+/* One grid for every row (subgrid), so the chip column is the longest chip's and each bar starts at
+   one place with one full length: bar length = share x track (88.14 "Student usage"). */
+.rank-usage-list {
   container: rank-usage / inline-size;
+}
+
+.rank-usage-rows {
+  display: grid;
+  grid-template-columns: max-content minmax(2rem, 1fr) max-content max-content;
+  column-gap: var(--space-3);
   margin: 0;
   padding: var(--space-2) 0;
   border-radius: var(--radius-m);
   list-style: none;
 }
 
+.rank-usage-rows > li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
 .rank-usage-row {
   display: grid;
-  grid-template-columns: minmax(0, auto) minmax(2rem, 1fr) auto auto;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: var(--space-3);
   width: 100%;
   min-height: 44px;
   padding: var(--space-2) var(--space-4);
@@ -314,6 +345,7 @@
 }
 
 .rank-usage-share {
+  justify-self: end;
   color: var(--ink-deep);
   font-size: var(--size-sm);
   font-weight: 700;
@@ -331,8 +363,11 @@
 
 /* Narrow: the chip with the share and › on the first line, the bar under them across the row. */
 @container rank-usage (inline-size < 30rem) {
+  .rank-usage-rows {
+    grid-template-columns: minmax(0, 1fr) max-content max-content;
+  }
+
   .rank-usage-row {
-    grid-template-columns: minmax(0, 1fr) auto auto;
     row-gap: var(--space-1);
   }
 
@@ -364,7 +399,8 @@
 .rank-season-head,
 .rank-season-row {
   display: grid;
-  grid-template-columns: 9.5rem minmax(5rem, 1fr) 11rem auto;
+  /* A fixed last column, so the date column stands still from row to row and under the head. */
+  grid-template-columns: 9.5rem minmax(5rem, 1fr) 11rem 10rem;
   align-items: center;
   gap: 0 var(--space-3);
   padding: 0 0 0 12px;
@@ -419,15 +455,17 @@
 
 /* Under 40rem, as 88.13's past cuts: the boss and the date under the season name, no head words,
    the shares at the end. Also beside the list from 64rem, where the half is narrow. */
-@container rank-student (inline-size < 34rem) {
+@container rank-student (inline-size < 39rem) {
   .rank-season-head {
     display: none;
   }
 
   .rank-season-row {
+    /* The season name has the whole line; the boss and date share theirs with the shares, so a
+       long 대결전 name never runs into them (320). */
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
-      "name shares"
+      "name name"
       "boss shares"
       "date shares";
   }

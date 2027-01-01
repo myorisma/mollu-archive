@@ -220,7 +220,9 @@ data class RankingFilter(
     val filtered get() = include.isNotEmpty() || exclude.isNotEmpty()
 
     companion object {
-        const val MAX_STUDENTS = 10
+        /** As in the tactic list: at most 10 to include, 20 to exclude. */
+        const val MAX_INCLUDE = 10
+        const val MAX_EXCLUDE = 20
 
         fun parse(parameters: Map<String, Array<String>>): RankingFilter {
             fun one(name: String) =
@@ -228,13 +230,16 @@ data class RankingFilter(
                     it.singleOrNull() ?: throw RankingStatsException.invalidFilter("$name is given more than once.")
                 }
 
-            fun students(name: String): List<Int> {
+            fun students(
+                name: String,
+                max: Int,
+            ): List<Int> {
                 val values = parameters[name].orEmpty().map { it.toIntOrNull() ?: throw bad(name) }.distinct()
-                if (values.size > MAX_STUDENTS) throw bad(name)
+                if (values.size > max) throw bad(name)
                 return values
             }
-            val include = students("include")
-            val exclude = students("exclude")
+            val include = students("include", MAX_INCLUDE)
+            val exclude = students("exclude", MAX_EXCLUDE)
             if (include.any { it in exclude }) {
                 throw RankingStatsException.invalidFilter(
                     "A student is in include and exclude.",
@@ -642,13 +647,13 @@ class RankingStatsController(
             name = "include",
             `in` = ParameterIn.QUERY,
             description = "Student ids, repeated: every one is in the set, as the player's own or as the 조력자.",
-            array = ArraySchema(maxItems = RankingFilter.MAX_STUDENTS, schema = Schema(type = "integer")),
+            array = ArraySchema(maxItems = RankingFilter.MAX_INCLUDE, schema = Schema(type = "integer")),
         ),
         Parameter(
             name = "exclude",
             `in` = ParameterIn.QUERY,
             description = "Student ids, repeated: none of them is in the set.",
-            array = ArraySchema(maxItems = RankingFilter.MAX_STUDENTS, schema = Schema(type = "integer")),
+            array = ArraySchema(maxItems = RankingFilter.MAX_EXCLUDE, schema = Schema(type = "integer")),
         ),
     )
     @Parameter(
@@ -703,13 +708,13 @@ class RankingStatsController(
             name = "include",
             `in` = ParameterIn.QUERY,
             description = "Student ids, repeated: every one is in the set, as the player's own or as the 조력자.",
-            array = ArraySchema(maxItems = RankingFilter.MAX_STUDENTS, schema = Schema(type = "integer")),
+            array = ArraySchema(maxItems = RankingFilter.MAX_INCLUDE, schema = Schema(type = "integer")),
         ),
         Parameter(
             name = "exclude",
             `in` = ParameterIn.QUERY,
             description = "Student ids, repeated: none of them is in the set.",
-            array = ArraySchema(maxItems = RankingFilter.MAX_STUDENTS, schema = Schema(type = "integer")),
+            array = ArraySchema(maxItems = RankingFilter.MAX_EXCLUDE, schema = Schema(type = "integer")),
         ),
     )
     @ApiResponse(

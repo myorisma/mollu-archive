@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { useLocation, useNavigate, useNavigationType } from 'react-router';
 import {
   type ArmorType,
   type Boss,
@@ -52,6 +52,8 @@ import {
 import { TacticNames } from '../tactic/names';
 import { useArrivalFocus } from '../useArrivalFocus';
 
+const SITE = '몰루 아카이브';
+
 type Base = {
   rankings: RankingSeason[];
   seasons: Season[];
@@ -61,7 +63,28 @@ type Base = {
   role: Map<number, Student['role']>;
 };
 
-type Loaded<T> = { key: string } & ({ status: 'loaded'; data: T } | { status: 'failed' });
+/**
+ * One answer with the query it belongs to: usage and, in the 편성 view, one page of compositions.
+ * The screen draws one whole answer and swaps only when every part of the next one is in.
+ */
+type Answer = { key: string } & (
+  | {
+      status: 'loaded';
+      usage: RankingStudents;
+      sets: RankingCompositions | null;
+      shown: Shown;
+    }
+  | { status: 'failed'; filtered: boolean }
+);
+
+/** What an answer was asked with, for its base line, armour type and pager. */
+type Shown = {
+  state: SearchState;
+  choice: SeasonChoice;
+  armor: ArmorType | null;
+  group: RankingGroup | null;
+  filtered: boolean;
+};
 
 const byName = (a: Student, b: Student) => a.name.localeCompare(b.name, 'ko') || a.id - b.id;
 
@@ -122,6 +145,7 @@ function resolve(state: SearchState, base: Base): Resolved {
 export function RankingSearchPage() {
   const location = useLocation();
   const navigate = useNavigate();
+  const navigationType = useNavigationType();
   const state = useMemo(() => readSearch(location.search), [location.search]);
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocus(heading);
@@ -157,12 +181,42 @@ export function RankingSearchPage() {
 
   const ready = typeof base === 'object' ? base : null;
   const resolved = useMemo(() => (ready ? resolve(state, ready) : null), [state, ready]);
-  const go = (next: Partial<SearchState>) =>
-    navigate(searchAddress({ ...state, page: 1, ...next }));
+  // The panel's own moves; a page change that is not one came from a pager link.
+  const fromPanel = useRef(false);
+  /** The address with the boss and season on screen, so a newer raid never changes it. */
+  const shownState = (next: Partial<SearchState>): SearchState => ({
+    ...state,
+    boss: resolved?.bossKey ?? state.boss,
+    season: resolved?.choice?.season.id ?? state.season,
+    ...next,
+  });
+  const go = (next: Partial<SearchState>) => {
+    fromPanel.current = true;
+    navigate(searchAddress(shownState({ page: 1, ...next })));
+  };
+  const focusHeading = () => heading.current?.focus();
+
+  // A pager link (PUSH) takes the focus to the heading and says the page, as the 택틱 목록.
+  const [paged, setPaged] = useState(false);
+  const shownPage = useRef(state.page);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each new address, by its key
+  useEffect(() => {
+    const panel = fromPanel.current;
+    fromPanel.current = false;
+    if (shownPage.current === state.page) return;
+    shownPage.current = state.page;
+    setPaged(!panel);
+    if (navigationType === 'PUSH' && !panel) {
+      window.scrollTo(0, 0);
+      focusHeading();
+    }
+  }, [location.key]);
 
   return (
     <div className="list-page rank-page">
-      <title>통계 검색 · 몰루 아카이브</title>
+      <title>
+        {state.page === 1 ? `통계 검색 · ${SITE}` : `통계 검색 ${state.page}페이지 · ${SITE}`}
+      </title>
       <div className="raid-title">
         <h1 ref={heading} tabIndex={-1}>
           통계 검색
@@ -176,6 +230,7 @@ export function RankingSearchPage() {
           reload={() => {
             setBase('loading');
             setBaseLoads((count) => count + 1);
+            focusHeading();
           }}
         />
       )}
@@ -194,6 +249,9 @@ export function RankingSearchPage() {
               resolved={resolved as Resolved & { choice: SeasonChoice }}
               base={ready}
               go={go}
+              addressOf={(page) => searchAddress(shownState({ page }))}
+              paged={paged}
+              focusHeading={focusHeading}
             />
           )}
         </>
@@ -228,14 +286,22 @@ function Filters({
           label="보스"
           bosses={resolved.bosses}
           value={resolved.bossKey}
-          onChange={(boss) => go({ boss, season: null, armor: null, difficulty: null })}
+          onChange={(boss) => {
+            if (boss !== resolved.bossKey)
+              go({ boss, season: null, armor: null, difficulty: null });
+          }}
           empty="보스 선택"
         />
         {choice && (
           <Dropdown
             label="시즌"
             value={choice.season.id}
-            options={resolved.choices.map((each) => ({ value: each.season.id, label: each.label }))}
+            options={resolved.choices.map((each) => ({
+              value: each.season.id,
+              label: each.label,
+              short: each.short,
+              detail: each.detail,
+            }))}
             onChange={(season) => go({ season, armor: null, difficulty: null })}
           />
         )}
@@ -311,12 +377,12 @@ const ROWS = {
   include: {
     label: '포함 학생',
     title: '포함 학생 선택',
-    note: `모두 들어 있는 클리어(조력자 포함)만 셉니다. 최대 ${PICK_LIMIT}명`,
+    note: `모두 들어 있는 클리어(조력자 포함)만 셉니다. 최대 ${PICK_LIMIT.include}명`,
   },
   exclude: {
     label: '제외 학생',
     title: '제외 학생 선택',
-    note: `한 명이라도 들어간 클리어(조력자 포함)를 뺍니다. 최대 ${PICK_LIMIT}명`,
+    note: `한 명이라도 들어간 클리어(조력자 포함)를 뺍니다. 최대 ${PICK_LIMIT.exclude}명`,
   },
 };
 
@@ -340,10 +406,11 @@ function PickRow({
   const addLook = useGameButton('sub', { className: 'is-filter' });
   const [picking, setPicking] = useState(false);
   const picks = state[kind];
+  const limit = PICK_LIMIT[kind];
   const off = (id: number) => {
     if (picks.includes(id)) return undefined;
     if (state[other].includes(id)) return `${ROWS[other].label}에 있습니다.`;
-    if (picks.length >= PICK_LIMIT) return `${PICK_LIMIT}명까지 고를 수 있습니다.`;
+    if (picks.length >= limit) return `${limit}명까지 고를 수 있습니다.`;
     return undefined;
   };
   const set = (next: number[]) => go({ [kind]: next });
@@ -397,7 +464,7 @@ function PickRow({
       {picking && (
         <StudentPicker
           title={row.title}
-          lead={`누를 때마다 넣고 뺍니다. 최대 ${PICK_LIMIT}명, 지금 ${picks.length}명`}
+          lead={`누를 때마다 넣고 뺍니다. 최대 ${limit}명, 지금 ${picks.length}명`}
           choices={base.students.map((student) => ({
             student,
             pressed: picks.includes(student.id),
@@ -427,12 +494,19 @@ function Results({
   resolved,
   base,
   go,
+  addressOf,
+  paged,
+  focusHeading,
 }: {
   state: SearchState;
   resolved: Resolved & { choice: SeasonChoice };
   base: Base;
   go: (next: Partial<SearchState>) => void;
+  addressOf: (page: number) => string;
+  paged: boolean;
+  focusHeading: () => void;
 }) {
+  const navigate = useNavigate();
   const { choice, armor, group } = resolved;
   const seasonId = choice.season.id;
   const query: Omit<RankingQuery, 'page'> = {
@@ -441,61 +515,80 @@ function Results({
     include: state.include,
     exclude: state.exclude,
   };
-  const key = `${seasonId} ${JSON.stringify(query)}`;
-  const pageKey = `${key} ${state.page}`;
   const filtered = state.include.length + state.exclude.length > 0;
-  const [usage, setUsage] = useState<Loaded<RankingStudents> | null>(null);
-  const [sets, setSets] = useState<Loaded<RankingCompositions> | null>(null);
-  const [loads, setLoads] = useState(0);
   const compositions = state.view === 'compositions';
+  const usageKey = `${seasonId} ${JSON.stringify(query)}`;
+  const key = `${usageKey} ${compositions ? state.page : 'students'}`;
+  const [answer, setAnswer] = useState<Answer | null>(null);
+  const [loads, setLoads] = useState(0);
+  // A page of the same query reuses its usage.
+  const usageKept = useRef<{ key: string; data: RankingStudents } | null>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the key names the query; loads asks again
   useEffect(() => {
     const controller = new AbortController();
-    fetchRankingStudents(seasonId, query, controller.signal)
-      .then((data) => setUsage({ key, status: 'loaded', data }))
+    const { signal } = controller;
+    const kept = usageKept.current?.key === usageKey ? usageKept.current.data : null;
+    const shown: Shown = { state, choice, armor, group, filtered };
+    Promise.all([
+      kept ?? fetchRankingStudents(seasonId, query, signal),
+      compositions
+        ? fetchRankingCompositions(seasonId, { ...query, page: state.page }, signal)
+        : null,
+    ])
+      .then(([usage, sets]) => {
+        usageKept.current = { key: usageKey, data: usage };
+        setAnswer({ key, status: 'loaded', usage, sets, shown });
+      })
       .catch(() => {
-        if (!controller.signal.aborted) setUsage({ key, status: 'failed' });
+        if (!signal.aborted) setAnswer({ key, status: 'failed', filtered });
       });
     return () => controller.abort();
   }, [key, loads]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the key names the query; loads asks again
+  // Past the last page (an old link, a shorter list): go to the last one, as the 택틱 목록.
+  const current = answer?.key === key && answer.status === 'loaded' ? answer : null;
+  const last = current?.sets ? Math.max(current.sets.totalPages, 1) : null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the address follows the answer
   useEffect(() => {
-    if (!compositions) return;
-    const controller = new AbortController();
-    fetchRankingCompositions(seasonId, { ...query, page: state.page }, controller.signal)
-      .then((data) => setSets({ key: pageKey, status: 'loaded', data }))
-      .catch(() => {
-        if (!controller.signal.aborted) setSets({ key: pageKey, status: 'failed' });
-      });
-    return () => controller.abort();
-  }, [pageKey, compositions, loads]);
+    if (last !== null && state.page > last) navigate(addressOf(last), { replace: true });
+  }, [last, state.page]);
 
   const names: ResultNames = {
     student: (id) => base.names.student(id),
     role: (id) => base.role.get(id) ?? 'striker',
   };
   const reload = () => {
-    setUsage(null);
-    setSets(null);
+    usageKept.current = null;
+    setAnswer(null);
     setLoads((count) => count + 1);
+    focusHeading();
   };
-  // A refetch keeps the old results, busy, until the new ones come (88.14 "States").
-  const busy = usage?.key !== key || (compositions && sets?.key !== pageKey);
-  const failed = usage?.status === 'failed' || (compositions && sets?.status === 'failed');
-  const counted = usage?.status === 'loaded' ? usage.data : null;
-  const line = group ? baseLine(choice.ranking, group, armor, filtered) : null;
+  const reset = () => {
+    go({ include: [], exclude: [] });
+    focusHeading();
+  };
 
-  if (failed && !busy) return <Failed reload={reload} />;
-  if (counted === null) return <p className="rank-loading">불러오는 중</p>;
+  // A refetch keeps the old answer, busy, until the new one is whole (88.14 "States").
+  const busy = answer?.key !== key;
+  if (answer?.status === 'failed' && !busy) {
+    return <Failed reload={reload} reset={answer.filtered ? reset : undefined} />;
+  }
+  if (answer?.status !== 'loaded') {
+    // At the results' final size, so the page does not jump when they come (88.14 "States").
+    return <p className="rank-loading is-results">불러오는 중</p>;
+  }
 
-  const empty = counted.clears === 0;
+  const { usage, sets, shown } = answer;
+  const line = shown.group
+    ? baseLine(shown.choice.ranking, shown.group, shown.armor, shown.filtered)
+    : null;
+  const empty = usage.clears === 0;
   return (
     <div className="rank-results" aria-busy={busy || undefined}>
       <div className="list-bar">
         <p className="list-count" role="status">
-          클리어 {counted.clears.toLocaleString('ko-KR')}개
+          클리어 {usage.clears.toLocaleString('ko-KR')}개
         </p>
         <Segments
           label="보기"
@@ -518,60 +611,54 @@ function Results({
       {empty ? (
         <div className="list-empty">
           <p className="list-empty-title">조건에 맞는 클리어가 없어요</p>
-          {filtered && (
+          {shown.filtered && (
             <>
               <p className="list-empty-hint">포함 학생을 줄이거나 제외 학생을 빼 보세요.</p>
               <p>
-                <button
-                  type="button"
-                  className="text-action"
-                  onClick={() => go({ include: [], exclude: [] })}
-                >
+                <button type="button" className="text-action" onClick={reset}>
                   조건 초기화
                 </button>
               </p>
             </>
           )}
         </div>
-      ) : compositions ? (
-        sets?.status === 'loaded' ? (
-          <>
-            {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it */}
-            <ol className="rank-items" role="list">
-              {!filtered && state.page === 1 && counted.fewestWeapons && (
-                <FewestCard
-                  fewest={counted.fewestWeapons}
-                  content={choice.season.content}
-                  armor={armor}
-                  names={names}
-                />
-              )}
-              {sets.data.items.map((composition, at) => (
-                <CompositionCard
-                  // biome-ignore lint/suspicious/noArrayIndexKey: a place on one answer is its key
-                  key={`${sets.key}-${at}`}
-                  place={(sets.data.page - 1) * 20 + at + 1}
-                  composition={composition}
-                  base={counted.clears}
-                  names={names}
-                />
-              ))}
-            </ol>
-            {sets.data.totalPages > 1 && (
-              <Pager
-                page={state.page}
-                totalPages={sets.data.totalPages}
-                addressOf={(page) => searchAddress({ ...state, page })}
+      ) : sets ? (
+        <>
+          {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it */}
+          <ol className="rank-items" role="list">
+            {!shown.filtered && sets.page === 1 && usage.fewestWeapons && (
+              <FewestCard
+                fewest={usage.fewestWeapons}
+                content={shown.choice.season.content}
+                armor={shown.armor}
+                names={names}
               />
             )}
-          </>
-        ) : (
-          <p className="rank-loading">불러오는 중</p>
-        )
+            {sets.items.map((composition, at) => (
+              <CompositionCard
+                // biome-ignore lint/suspicious/noArrayIndexKey: a place on one answer is its key
+                key={`${answer.key}-${at}`}
+                place={(sets.page - 1) * 20 + at + 1}
+                composition={composition}
+                base={usage.clears}
+                names={names}
+              />
+            ))}
+          </ol>
+          {sets.totalPages > 1 && (
+            <Pager page={sets.page} totalPages={sets.totalPages} addressOf={addressOf} />
+          )}
+          {/* Says which page came after a pager move; always here, so a screen reader hears it. */}
+          <p className="visually-hidden" aria-live="polite">
+            {paged && sets.totalPages > 1
+              ? `${sets.totalPages}페이지 가운데 ${sets.page}페이지입니다.`
+              : ''}
+          </p>
+        </>
       ) : (
         <StudentUsage
-          students={counted.students}
-          base={counted.clears}
+          students={usage.students}
+          base={usage.clears}
           names={names}
           seasons={base.seasons}
           bosses={base.bosses}

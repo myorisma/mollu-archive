@@ -108,6 +108,10 @@ test.describe('통계 검색', () => {
     await expect(fewest.locator('li[title="쇼쿠호 미사키, 전용무기 2"]')).toHaveCount(1);
     await expect(fewest.locator('li[title="미사카 미코토, 조력자, 5성"]')).toHaveCount(1);
     await expect(fewest.locator('.fcard-stars')).toHaveCount(9);
+    // About 20px wide on screen (88.14 "Names").
+    const star = await fewest.locator('.fcard-stars').first().boundingBox();
+    expect(star?.width ?? 0).toBeGreaterThanOrEqual(18);
+    expect(star?.width ?? 0).toBeLessThanOrEqual(22);
   });
 
   test('keeps one 방어 타입 pressed in a 대결전', async ({ page }) => {
@@ -170,7 +174,7 @@ test.describe('통계 검색', () => {
     await page.goto('/stats?include=19');
     await expect(page.locator('.list-empty')).toContainText('조건에 맞는 클리어가 없어요');
     await page.getByRole('button', { name: '조건 초기화' }).last().click();
-    await expect(page).toHaveURL(/\/stats$/);
+    await expect(page).toHaveURL(/\/stats\?boss=binah&season=93$/);
     await expect(page.locator('.rank-item').first()).toBeVisible();
   });
 
@@ -179,5 +183,201 @@ test.describe('통계 검색', () => {
     await page.goto('/stats');
     await expect(page.getByRole('alert')).toHaveText('통계를 불러오지 못했어요.');
     await expect(page.getByRole('button', { name: '다시 불러오기' })).toBeVisible();
+  });
+
+  test('swaps to a new answer only when all of it is in', async ({ page }) => {
+    await serve(page);
+    let release = () => {};
+    const held = new Promise<void>((done) => {
+      release = done;
+    });
+    await page.route(
+      '**/api/v1/ranking-stats/seasons/*/compositions?*difficulty=lunatic*',
+      async (route) => {
+        await held;
+        await route.fallback();
+      },
+    );
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/stats');
+    const first = page.locator('.rank-item:not(.is-fewest)').first();
+    await expect(first).toContainText('21.7%');
+    await page.getByRole('combobox', { name: '난이도' }).click();
+    await page.getByRole('option', { name: 'LUNATIC' }).click();
+    // The usage of LUNATIC is in, its compositions are not: the old answer stays whole, busy.
+    await expect(page.locator('.rank-results')).toHaveAttribute('aria-busy', 'true');
+    await expect(page.locator('.list-count')).toHaveText('클리어 20,247개');
+    await expect(first).toContainText('21.7%');
+    await expect(page.locator('.rank-base')).toContainText('823~21,069위');
+    release();
+    await expect(page.locator('.list-count')).toHaveText('클리어 822개');
+    await expect(page.locator('.rank-results')).not.toHaveAttribute('aria-busy', 'true');
+    await expect(first).toContainText('533.5%');
+  });
+
+  test('writes the boss and season it shows into the address', async ({ page }) => {
+    await serve(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/stats');
+    await page.getByRole('link', { name: '2 페이지', exact: true }).click();
+    await expect(page).toHaveURL(/boss=binah&season=93.*page=2/);
+    await page.goto('/stats?season=93');
+    await page.locator('label', { hasText: '학생 사용률' }).click();
+    await expect(page).toHaveURL(/boss=binah&season=93.*view=students/);
+  });
+
+  test('goes to the last page past it, and says the page after a pager link', async ({ page }) => {
+    await serve(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/stats?page=999');
+    await expect(page).toHaveURL(/page=222/);
+    await expect(page.locator('.rank-item').first()).toContainText('4421');
+    const pager = page.getByRole('navigation', { name: '페이지 이동' });
+    await expect(pager.locator('.pager-num')).toHaveText(['1', '…', '220', '221', '222']);
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await pager.getByRole('link', { name: '220 페이지' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: '통계 검색' })).toBeFocused();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(page).toHaveTitle('통계 검색 220페이지 · 몰루 아카이브');
+    await expect(page.getByText('222페이지 가운데 220페이지입니다.')).toBeAttached();
+  });
+
+  test('keeps the pager one line of 44px boxes at every width', async ({ page }) => {
+    await serve(page);
+    await page.goto('/stats?page=100');
+    const pager = page.getByRole('navigation', { name: '페이지 이동' });
+    await expect(pager).toBeVisible();
+    for (const width of [320, 390, 640, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const boxes = await pager.locator('li').evaluateAll((items) =>
+        items
+          .map((item) => item.getBoundingClientRect())
+          .filter((box) => box.width > 0)
+          .map((box) => ({ top: Math.round(box.top), height: Math.round(box.height) })),
+      );
+      expect(new Set(boxes.map((box) => box.top)).size, `one line at ${width}`).toBe(1);
+      expect(
+        boxes.every((box) => box.height >= 44),
+        `44px at ${width}`,
+      ).toBe(true);
+      if (width < 640) {
+        await expect(pager.locator('.pager-count')).toBeVisible();
+        await expect(pager.locator('.pager-count')).toContainText('100 / 222');
+        await expect(pager.getByText('222페이지 가운데 100페이지')).toBeAttached();
+        await expect(pager.locator('.pager-num').first()).toBeHidden();
+      } else {
+        await expect(pager.locator('.pager-count')).toBeHidden();
+        await expect(pager.locator('.pager-num')).toHaveText([
+          '1',
+          '…',
+          '98',
+          '99',
+          '100',
+          '101',
+          '102',
+          '…',
+          '222',
+        ]);
+      }
+    }
+  });
+
+  test('keeps an opened card inside itself at 320 and 360', async ({ page }) => {
+    await serve(page);
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto('/stats');
+    const first = page.locator('.rank-item:not(.is-fewest)').first();
+    await first.getByRole('button', { name: '1번 편성 펼치기' }).click();
+    for (const width of [360, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expectFits(page, width, 'an opened card');
+      const spill = await first.evaluate((card) => {
+        const edge = card.getBoundingClientRect().right;
+        return [...card.querySelectorAll('.rank-opening *')].some(
+          (each) => each.getBoundingClientRect().right > edge + 0.5,
+        );
+      });
+      expect(spill, `the opened rows stay in the card at ${width}`).toBe(false);
+    }
+  });
+
+  test('fits a 대결전 at 320 and 390', async ({ page }) => {
+    await serve(page);
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto('/stats?boss=kaiten');
+    await expect(page.locator('.rank-item').nth(1)).toBeVisible();
+    for (const width of [390, 320]) await expectFits(page, width, 'a 대결전');
+  });
+
+  test('draws each bar from one start, as long as its share', async ({ page }) => {
+    await serve(page);
+    await page.goto('/stats?view=students');
+    const rows = page.locator('.rank-usage-row');
+    await page.getByRole('button', { name: '더 보기' }).click();
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const bars = await page.locator('.rank-usage-bar').evaluateAll((all) =>
+        all.map((bar) => {
+          const box = bar.getBoundingClientRect();
+          return { left: Math.round(box.left), width: box.width };
+        }),
+      );
+      expect(bars).toHaveLength(await rows.count());
+      // 100.0% before 96.5%, and the four of one share alike, a long name or short.
+      expect(bars[0].width, `100% is longest at ${width}`).toBeGreaterThan(bars[1].width);
+      expect(new Set(bars.map((bar) => bar.left)).size, `one start at ${width}`).toBe(1);
+      const same = bars.slice(-4).map((bar) => Math.round(bar.width));
+      expect(new Set(same).size, `one share, one length at ${width}`).toBe(1);
+    }
+  });
+
+  test('keeps the focus when the list gives way to a student and back, under 64rem', async ({
+    page,
+  }) => {
+    await serve(page);
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto('/stats?view=students');
+    const rows = page.locator('.rank-usage-row');
+    await rows.nth(5).click();
+    const back = page.getByRole('button', { name: '‹ 학생 사용률' });
+    await expect(back).toBeFocused();
+    await back.click();
+    await expect(rows.nth(5)).toBeFocused();
+    // The browser's back from one student returns to the list, still in 학생 사용률.
+    await rows.nth(3).click();
+    await expect(back).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/view=students/);
+    await expect(rows).toHaveCount(20);
+    await expect(back).toHaveCount(0);
+  });
+
+  test('keeps a long 대결전 name clear of the shares at 320', async ({ page }) => {
+    await serve(page);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto('/stats?view=students');
+    await page.locator('.rank-usage-row').first().click();
+    const row = page.locator('.rank-season-row').first();
+    await expect(row).toContainText('일본 대결전 시즌 40');
+    const name = await row.locator('.rank-season-name').boundingBox();
+    const shares = await row.locator('.rank-season-shares').boundingBox();
+    const apart =
+      (name?.x ?? 0) + (name?.width ?? 0) <= (shares?.x ?? 0) + 0.5 ||
+      (name?.y ?? 0) + (name?.height ?? 0) <= (shares?.y ?? 0) + 0.5;
+    expect(apart, 'the name and the shares do not overlap').toBe(true);
+    expect(name?.height ?? 0, 'the name keeps one line').toBeLessThan(28);
+    await expectFits(page, 320, 'one student at 320');
+  });
+
+  test('takes the focus to the heading after 다시 불러오기 and 조건 초기화', async ({ page }) => {
+    await serve(page, { failStats: true });
+    await page.goto('/stats');
+    await page.getByRole('button', { name: '다시 불러오기' }).click();
+    const heading = page.getByRole('heading', { level: 1, name: '통계 검색' });
+    await expect(heading).toBeFocused();
+    await serve(page);
+    await page.goto('/stats?include=19');
+    await page.locator('.list-empty').getByRole('button', { name: '조건 초기화' }).click();
+    await expect(heading).toBeFocused();
   });
 });

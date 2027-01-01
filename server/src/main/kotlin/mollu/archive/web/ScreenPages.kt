@@ -100,7 +100,7 @@ class ScreenPages(
             Row("/raids", fixed("시즌 정보", "블루 아카이브 총력전·대결전 시즌 일정과 보스. $UNOFFICIAL")),
             Row("/bosses", fixed("보스 정보", "블루 아카이브 보스 목록과 보스별 정보. $UNOFFICIAL")),
             Row("/raids/{bossKey}") { (key) -> boss(key) },
-            Row("/stats", fixed("통계 검색", "일본 서버 총력전·대결전 상위 클리어의 편성과 학생 사용률. $UNOFFICIAL")),
+            Row("/stats", fixed("통계 검색", "블루 아카이브 일본 서버 총력전·대결전 상위 클리어의 편성과 학생 사용률. $UNOFFICIAL")),
             Row("/stories/events", fixed("이벤트 스토리", "블루 아카이브 이벤트 목록과 이벤트별 정보. $UNOFFICIAL")),
             // On to the newest event's simulator.
             Row("/stories/events/treasure", closed),
