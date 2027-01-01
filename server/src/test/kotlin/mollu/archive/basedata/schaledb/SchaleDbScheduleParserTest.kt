@@ -222,6 +222,7 @@ class SchaleDbScheduleParserTest {
                 "multi_floor_raid/global",
                 "time_attack/jp_only",
                 "time_attack/rules",
+                "multi_floor_raid/sections",
             ),
             noLists.problems.map { it.source },
         )

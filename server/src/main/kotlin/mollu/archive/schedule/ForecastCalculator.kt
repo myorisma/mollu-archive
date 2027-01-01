@@ -170,7 +170,15 @@ class ForecastCalculator(
         anchor: Anchor,
     ) {
         val rounds = mutableListOf<Pair<Int, MutableList<Row>>>()
-        for (row in rows.filter { it.kind == kind && it.spanOrNull != null }.sortedBy { it.span.start }) {
+        val ofKind = rows.filter { it.kind == kind && it.spanOrNull != null }
+        // A guess older than the last confirmed round was run or dropped since: it takes no number, as
+        // the boss page counts only what ran (plan 2026-12-28-boss-pages-floor-drill 5).
+        val lastConfirmed = ofKind.filter { it.state == ForecastState.CONFIRMED }.maxOfOrNull { it.span.start }
+        val counted =
+            ofKind.filter {
+                it.state != ForecastState.FORECAST || lastConfirmed == null || it.span.start >= lastConfirmed
+            }
+        for (row in counted.sortedBy { it.span.start }) {
             val id = row.sourceId ?: raidId(row.details!!) ?: continue
             val round =
                 rounds.lastOrNull { (roundId, members) ->

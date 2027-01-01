@@ -4,6 +4,7 @@ import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.Region
 import mollu.archive.basedata.Terrain
 import org.junit.jupiter.api.Test
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import kotlin.test.assertEquals
@@ -59,15 +60,17 @@ class FloorDrillSeasonsTest {
         global: List<StoredObservation> = emptyList(),
         entries: List<StoredEntry> = emptyList(),
         now: String = "2027-01-01T12:00",
+        events: List<EventRun> = emptyList(),
+        firstRecordDay: LocalDate? = null,
     ) = ForecastInput(
         now = offset(now).toInstant(),
-        events = emptyList(),
+        events = events,
         seasons = emptyList(),
         jpObservations = jp,
         globalObservations = global,
         entries = entries,
         backfillFrom = emptyMap(),
-        firstRecordDay = null,
+        firstRecordDay = firstRecordDay,
         japanOnlyStudents = emptyList(),
     )
 
@@ -246,6 +249,55 @@ class FloorDrillSeasonsTest {
     }
 
     @Test
+    fun `a late guess Korea ran another raid after takes no number, as on the page`() {
+        // No pair yet: 1000003, a Japan entry, is predicted for Korea by an event's 101 days.
+        val anchor = observation(Region.GLOBAL, raid(1000002), "2026-12-09T11:00", 7)
+        val japan = entry(EntryRegion.JP, raid(1000003), "2026-09-10T11:00", "2026-09-17T04:00")
+        val lag =
+            EventRun(
+                1,
+                EventRunType.FIRST,
+                Span(offset("2026-09-01T11:00").toInstant(), offset("2026-09-15T11:00").toInstant()),
+                Span(offset("2026-12-11T11:00").toInstant(), offset("2026-12-25T11:00").toInstant()),
+            )
+
+        fun at(
+            global: List<StoredObservation>,
+            now: String,
+        ) = input(emptyList(), global, listOf(japan), now, listOf(lag), LocalDate.parse("2026-08-01"))
+
+        fun predictedStart(input: ForecastInput) =
+            ForecastCalculator(input)
+                .calculate()
+                .items
+                .single {
+                    it.kind == ScheduleKind.MULTI_FLOOR_RAID && it.state == ForecastState.FORECAST &&
+                        it.details?.let(ForecastCalculator::raidId) == 1000003
+                }.span!!
+                .start
+        val guess = predictedStart(at(listOf(anchor), "2026-12-10T12:00"))
+        // Korea runs another raid 3 days after the guess: the guess stays, late, before it.
+        val ran = LocalDateTime.ofInstant(guess, KST).plusDays(3)
+        val korea = observation(Region.GLOBAL, raid(1000004), ran.toString(), 7)
+        val input = at(listOf(anchor, korea), ran.plusDays(1).toString())
+        val items = ForecastCalculator(input).calculate().items
+        val confirmed =
+            items.single {
+                it.kind == ScheduleKind.MULTI_FLOOR_RAID && it.state == ForecastState.CONFIRMED &&
+                    it.details?.let(ForecastCalculator::raidId) == 1000004
+            }
+
+        assertEquals(31, confirmed.season)
+        val lines = listOf("31: — / 1000004", "—: — / 1000003 예상", "30: — / 1000002", "—: 1000003 / —")
+        assertEquals(lines, pageLines(input, items))
+    }
+
+    private fun pageLines(
+        input: ForecastInput,
+        items: List<ForecastItem>,
+    ) = FloorDrillSeasons(input, items).multiFloorRaids().lines()
+
+    @Test
     fun `the list goes by start, newest first, and on one start the numbered season and the bigger number first`() {
         val result =
             seasons(
@@ -294,6 +346,22 @@ class FloorDrillSeasonsTest {
                 .kr!!
                 .span.end,
         )
+    }
+
+    @Test
+    fun `the 14 days that fold a round count from its first start, as in the 미래시`() {
+        val page =
+            seasons(
+                global =
+                    listOf(
+                        observation(Region.GLOBAL, raid(1000002), "2026-12-09T11:00", 3),
+                        // 16 days after the first start, 10 after the entry's.
+                        observation(Region.GLOBAL, raid(1000002), "2026-12-25T11:00", 2),
+                    ),
+                entries = listOf(entry(EntryRegion.KR, raid(1000002), "2026-12-15T11:00", "2026-12-20T04:00")),
+            ).multiFloorRaids()
+
+        assertEquals(listOf("31: — / 1000002", "30: — / 1000002"), page.lines())
     }
 
     @Test

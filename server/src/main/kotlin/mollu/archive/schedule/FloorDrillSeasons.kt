@@ -126,15 +126,18 @@ class FloorDrillSeasons(
                     FloorDrillRun(entry?.span ?: obs!!.span, obs?.details ?: entry!!.details, fromEntry = entry != null)
                 }.sortedBy { it.span.start }
         val out = mutableListOf<FloorDrillRun>()
+        // Each round's first start: the fold counts from it, as the 미래시 does, not from shown dates.
+        val firsts = mutableListOf<Instant>()
         for (run in runs) {
             val id = ForecastCalculator.raidId(run.details)
             val at =
-                out.indexOfLast {
-                    id != null && ForecastCalculator.raidId(it.details) == id &&
-                        Duration.between(it.span.start, run.span.start) <= FOLD
-                }
+                out.indices.lastOrNull {
+                    id != null && ForecastCalculator.raidId(out[it].details) == id &&
+                        Duration.between(firsts[it], run.span.start) <= FOLD
+                } ?: -1
             if (at < 0) {
                 out += run
+                firsts += run.span.start
             } else {
                 // An entry's dates win; between records, the first start and the latest known end.
                 val same = out[at]

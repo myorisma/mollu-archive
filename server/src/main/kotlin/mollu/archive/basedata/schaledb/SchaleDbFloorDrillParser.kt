@@ -74,7 +74,11 @@ internal object SchaleDbFloorDrillParser {
         clean: (String) -> String,
         problems: MutableList<ScheduleProblem>,
     ): FloorDrillList<SchaleDbMultiFloorRaid>? {
-        val list = raids.get("MultiFloorRaid")?.takeIf { it.isArray } ?: return null
+        val list = raids.get("MultiFloorRaid")?.takeIf { it.isArray }
+        if (list == null) {
+            problems += ScheduleProblem(MULTI_FLOOR_RAIDS, "raids: MultiFloorRaid is missing")
+            return null
+        }
         return readEach(list, MULTI_FLOOR_RAIDS, problems) { id, node ->
             val stem = node.text("PathName").substringBefore('_')
             if (!MultiFloorRaidDetails.BOSS_KEY.matches(stem)) fail("PathName has no usable key")
@@ -85,12 +89,13 @@ internal object SchaleDbFloorDrillParser {
                     ?.takeIf { it.isString }
                     ?.let { Terrain.fromSchaleDb(it.stringValue()) } ?: fail("Terrain is not one terrain")
             val starts = node.ints("DifficultyStartFloor")
+            starts.forEachIndexed { k, from -> if (from < 1) fail("DifficultyStartFloor[$k] is below 1") }
             val floors = node.list("RaidFloors").map { it.get("Level")?.level() ?: fail("a floor has no usable Level") }
             val bullets = node.list("BulletType")
             val skillLists = node.list("RaidSkillList")
             // A start past the last floor (125 today) has no floors: it is skipped.
             val sections =
-                starts.withIndex().filter { (_, from) -> from in 1..floors.size }.map { (k, from) ->
+                starts.withIndex().filter { (_, from) -> from <= floors.size }.map { (k, from) ->
                     val to = (starts.getOrNull(k + 1)?.minus(1) ?: floors.size).coerceAtMost(floors.size)
                     if (to < from) fail("DifficultyStartFloor is not in order")
                     val levels = floors.subList(from - 1, to)
@@ -103,23 +108,15 @@ internal object SchaleDbFloorDrillParser {
                             bullets.getOrNull(k)?.takeIf { it.isString }?.let {
                                 BossAttackType.fromSchaleDb(it.stringValue())
                             } ?: fail("BulletType[$k] is not an attack type"),
+                        // A 구간 with no list of its own is not known to have none: it fails the raid.
                         skills =
-                            skillLists
-                                .getOrNull(k)
-                                ?.takeIf { it.isArray }
-                                ?.values()
-                                .orEmpty()
-                                .mapNotNull { ref -> ref.takeIf { it.isString }?.let { skills[it.stringValue()] } }
-                                .mapNotNull { skill ->
-                                    val text = clean(skill.description)
-                                    if (text.length >
-                                        MAX_TEXT
-                                    ) {
-                                        null
-                                    } else {
-                                        skill.copy(description = text, descriptions = emptyMap())
-                                    }
-                                },
+                            sectionSkills(
+                                id,
+                                skillLists.getOrNull(k)?.takeIf { it.isArray } ?: fail("RaidSkillList[$k] is no list"),
+                                skills,
+                                clean,
+                                problems,
+                            ),
                     )
                 }
             if (sections.isEmpty()) fail("no 구간 has floors")
@@ -153,6 +150,7 @@ internal object SchaleDbFloorDrillParser {
         val list = raids.get("TimeAttack")?.takeIf { it.isArray } ?: return null
         return readEach(list, DRILL_STEPS, problems) { _, node ->
             val levels = node.ints("Level")
+            if (levels.isEmpty()) fail("there is no 단계")
             val seconds = node.ints("BattleDuration")
             val rules = node.list("Rules")
             if (seconds.size != levels.size || rules.size != levels.size) {
@@ -165,7 +163,9 @@ internal object SchaleDbFloorDrillParser {
                     battleSeconds = seconds[i].takeIf { it > 0 } ?: fail("BattleDuration[$i] is not positive"),
                     rules =
                         (rules[i].takeIf { it.isArray } ?: fail("Rules[$i] is not a list")).values().mapNotNull { ref ->
-                            val ruleId = ref.get("Id")?.takeIf { it.isIntegralNumber }?.longValue()
+                            // An Id past the Long range would wrap round to another rule.
+                            val id = ref.get("Id")?.takeIf { it.isIntegralNumber && it.canConvertToLong() }
+                            val ruleId = id?.longValue()
                             val rule = ruleId?.let { known[it] } ?: fail("a rule is not listed")
                             val icon = rule.text("Icon")
                             if (!RULE_ICON.matches(icon)) fail("rule $ruleId has no usable Icon")
@@ -221,6 +221,28 @@ internal object SchaleDbFloorDrillParser {
         if (slots.size < 2 || slots.any { !it.isBoolean }) fail("IsReleased is not a list of true or false")
         return slots.any { it.booleanValue() }
     }
+
+    /** A 구간's skills; one unknown or too long is left out with a problem line, the raid still read. */
+    private fun sectionSkills(
+        id: Int,
+        list: JsonNode,
+        skills: Map<String, BossSkillText>,
+        clean: (String) -> String,
+        problems: MutableList<ScheduleProblem>,
+    ): List<BossSkillText> =
+        list.values().mapNotNull { ref ->
+            val key = if (ref.isString) ref.stringValue() else ref.toString()
+            val skill = skills[key]
+            val text = skill?.let { clean(it.description) }
+            val why =
+                when {
+                    text == null -> "unknown"
+                    text.length > MAX_TEXT -> "over $MAX_TEXT characters"
+                    else -> null
+                }
+            if (why != null) problems += ScheduleProblem(MULTI_FLOOR_RAIDS, "raids: $id: skill $key is left out: $why")
+            if (why == null) skill?.copy(description = text!!, descriptions = emptyMap()) else null
+        }
 
     /** A level the smallint columns hold. */
     private fun JsonNode.level(): Int? = positiveInt()?.takeIf { it <= Short.MAX_VALUE }
