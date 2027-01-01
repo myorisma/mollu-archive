@@ -29,6 +29,7 @@ import { CouponsPage } from './pages/CouponsPage';
 import { EditorPage } from './pages/EditorPage';
 import { EventPage } from './pages/EventPage';
 import { EventsPage } from './pages/EventsPage';
+import { DrillPage, MultiFloorRaidPage } from './pages/FloorDrillPages';
 import { FuturePage } from './pages/FuturePage';
 import { HomePage } from './pages/HomePage';
 import { InquiryPage } from './pages/InquiryPage';
@@ -92,6 +93,16 @@ function TacticRoute() {
 function RaidBossRoute() {
   const { bossKey = '' } = useParams();
   return <RaidBossPage key={bossKey} bossKey={bossKey} />;
+}
+
+function MultiFloorRaidRoute() {
+  const { bossKey = '' } = useParams();
+  return <MultiFloorRaidPage key={bossKey} bossKey={bossKey} />;
+}
+
+function DrillRoute() {
+  const { dungeonType = '' } = useParams();
+  return <DrillPage key={dungeonType} dungeonType={dungeonType} />;
 }
 
 /** One event of 이벤트 스토리 (direction.md 90.2); a new id is a new page. */
@@ -169,6 +180,8 @@ export const routes: RouteObject[] = [
       { path: 'raids', caseSensitive: true, element: <RaidsPage /> },
       { path: 'bosses', caseSensitive: true, element: <BossesPage /> },
       { path: 'raids/:bossKey', caseSensitive: true, element: <RaidBossRoute /> },
+      { path: 'raids/floor/:bossKey', caseSensitive: true, element: <MultiFloorRaidRoute /> },
+      { path: 'raids/drill/:dungeonType', caseSensitive: true, element: <DrillRoute /> },
       { path: 'stories/events', caseSensitive: true, element: <EventsPage /> },
       // The address before the presets went per event: on to the newest one, in place.
       {

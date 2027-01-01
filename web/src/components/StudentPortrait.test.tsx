@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 import { portraitPicture, StudentPortrait, StudentPortraits } from './StudentPortrait';
 
@@ -23,6 +24,29 @@ describe('portraitPicture', () => {
 });
 
 describe('StudentPortrait', () => {
+  it('is one link with [to], its band, sticker and caption inside; no link without it (68.4)', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <StudentPortraits>
+          <StudentPortrait
+            name="시험학생가"
+            band="복각"
+            sticker={<span className="pickup-new">New</span>}
+            caption={<span className="birthday-date">1월 2일</span>}
+            to="/students/91001"
+          />
+          <StudentPortrait name="시험학생나" />
+        </StudentPortraits>
+      </MemoryRouter>,
+    );
+    const [linked, plain] = container.querySelectorAll('li');
+    const link = linked.querySelector('a') as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe('/students/91001');
+    expect(linked.children).toHaveLength(1);
+    expect(link.textContent).toBe('시험학생가1월 2일복각New');
+    expect(plain.querySelector('a')).toBeNull();
+  });
+
   it('shows the upper-body picture as decoration, with the name as text', () => {
     const { card, picture } = renderOne({
       name: '시험학생가',

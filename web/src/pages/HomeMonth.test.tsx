@@ -156,6 +156,13 @@ describe('the home 이번 달 생일 and 업데이트 소식 (direction.md 62.4,
     expect(block.querySelectorAll('.is-past')).toHaveLength(0);
     expect(items[0].querySelector('.birthday-dday')?.textContent).toBe('');
     expect(within(items[1]).getByText('오늘').className).toBe('birthday-today');
+    // Each portrait, its date and D-day too, is one link to the student (68.4).
+    expect(items.map((each) => each.querySelector('a')?.getAttribute('href'))).toEqual([
+      '/students/1',
+      '/students/3',
+      '/students/2',
+    ]);
+    expect(within(block).getByRole('link', { name: /^다라/ }).textContent).toBe('다라12월 19일D-3');
   });
 
   it("shows each server's notices with the official title whole in its name, and the board link", async () => {

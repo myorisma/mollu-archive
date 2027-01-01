@@ -14,10 +14,12 @@ import {
   settle,
   signupStatus,
 } from '../testing/fakeServer';
+import { forgetEntryState } from '../useScrollPlace';
 import { VIEW_STORAGE_KEY } from './MyStudentsPage';
 
 afterEach(() => {
   cleanup();
+  forgetEntryState();
   clearCsrfCookie();
   localStorage.clear();
   vi.useRealTimers();
@@ -172,6 +174,26 @@ describe('내 학생 (direction.md 67)', () => {
     expect(screen.getByText('조건에 맞는 학생이 없습니다.')).toBeTruthy();
     await click(screen.getByRole('button', { name: '필터 초기화' }));
     expect(cardNames()).toHaveLength(3);
+  });
+
+  it('comes back from a student where it was: its filter, its order and its scroll place (68.4)', async () => {
+    serve([owned(30)]);
+    const router = await open();
+    await click(screen.getByRole('button', { name: 'SPECIAL 스페셜' }));
+    await click(screen.getByRole('button', { name: '이름순' }));
+    const to = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 900 });
+    window.dispatchEvent(new Event('scroll'));
+    await act(() => router.navigate('/students/20'));
+    await act(() => router.navigate(-1));
+    await screen.findByRole('heading', { level: 1, name: '내 학생' });
+    await act(() => settle());
+    expect(cardNames()).toEqual(['히나, 미보유, 눌러서 보유로 추가']);
+    expect(screen.getByRole('button', { name: '이름순' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    expect(to).toHaveBeenCalledWith(0, 900);
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
   });
 
   it('adds a grey card at its initial grade and opens its popup; 빼기 there undoes it at once', async () => {

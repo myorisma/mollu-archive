@@ -12,6 +12,7 @@ import {
 import { CopyButton, useCopyText } from '../components/CopyButton';
 import { useGameButton } from '../components/GameButton';
 import { IgField, IgTextArea } from '../components/IgField';
+import { LoadFailed } from '../components/LoadFailed';
 import { useLoginPopup } from '../components/LoginPopup';
 import { Tag } from '../components/Tag';
 import { useToast } from '../components/Toast';
@@ -475,9 +476,16 @@ function SentInquiries({ sent }: { sent: MyInquiry[] }) {
         보낸 문의
       </h2>
       {failure !== null && (
-        <p role="alert" className="error">
-          {errorMessage(failure, '보낸 문의를 불러오지 못했습니다.')}
-        </p>
+        <LoadFailed
+          message={errorMessage(failure, '보낸 문의를 불러오지 못했습니다.')}
+          retrying={loading}
+          onRetry={() => {
+            // The page that failed: the first one, or the one 더 보기 asked for.
+            if (loaded) pendingFocus.current = items.length;
+            load(loaded ? loaded.page + 1 : 0);
+          }}
+          after={() => heading.current}
+        />
       )}
       {loaded === null && failure === null && <p role="status">불러오는 중입니다.</p>}
       {loaded !== null && items.length === 0 && <p className="hint">보낸 문의가 없습니다.</p>}

@@ -189,6 +189,9 @@ const KIND_WORD = /[\\/]kind-word\.spec\.ts$/;
 /** 보스 스킬 (direction.md 88.6): a description wraps by the engine's own line breaking. */
 const BOSS_SKILLS = /[\\/]raid-skills\.spec\.ts$/;
 
+/** The 제약해제결전 and 종합전술시험 pages (direction.md 88.15), in WebKit too. */
+const FLOOR_DRILL = /[\\/]floor-drill\.spec\.ts$/;
+
 /** 시즌·보스 정보's season dates (direction.md 88.6): the date lines at 390, where Safari is the phone. */
 const RAID_DATES = /[\\/]raid-dates\.spec\.ts$/;
 
@@ -277,6 +280,7 @@ export default defineConfig({
         KIND_WORD,
         EVENTS,
         BOSS_SKILLS,
+        FLOOR_DRILL,
         RAID_DATES,
         BOSS_REWARDS,
         RANKING_CARD,

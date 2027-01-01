@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { TacticDocument } from '../../api';
 import { TacticNames } from '../../tactic/names';
@@ -15,15 +16,18 @@ afterEach(() => {
 function View({ document, names = NAMES }: { document: TacticDocument; names?: TacticNames }) {
   const [party, setParty] = useState(0);
   const [pressed, setPressed] = useState<PressedCards>(new Map());
+  // The 편성 card names link to the students (68.4): a router around it.
   return (
-    <TacticView
-      document={document}
-      names={names}
-      party={party}
-      onPartyChange={setParty}
-      pressed={pressed}
-      onPress={(index, stepId) => setPressed((now) => pressCard(now, index, stepId))}
-    />
+    <MemoryRouter>
+      <TacticView
+        document={document}
+        names={names}
+        party={party}
+        onPartyChange={setParty}
+        pressed={pressed}
+        onPress={(index, stepId) => setPressed((now) => pressCard(now, index, stepId))}
+      />
+    </MemoryRouter>
   );
 }
 

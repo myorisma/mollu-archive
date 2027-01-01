@@ -1,5 +1,6 @@
-import { cleanup, render } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Student } from '../../api';
 import { StudentCard } from './StudentCard';
 
@@ -30,9 +31,11 @@ function student(collectionUrl: string | null): Student {
 
 function renderCard(collectionUrl: string | null) {
   const { container } = render(
-    <ul>
-      <StudentCard student={student(collectionUrl)} mine={undefined} onPress={() => {}} />
-    </ul>,
+    <MemoryRouter>
+      <ul>
+        <StudentCard student={student(collectionUrl)} mine={undefined} onPress={() => {}} />
+      </ul>
+    </MemoryRouter>,
   );
   const card = container.querySelector('li') as HTMLElement;
   return {
@@ -42,6 +45,43 @@ function renderCard(collectionUrl: string | null) {
 }
 
 describe('StudentCard', () => {
+  it('presses the picture and links the name to the student (68.4)', () => {
+    const press = vi.fn();
+    render(
+      <MemoryRouter>
+        <ul>
+          <StudentCard
+            student={{ ...student(null), name: '시험학생가(수영복)' }}
+            mine={undefined}
+            onPress={press}
+          />
+        </ul>
+      </MemoryRouter>,
+    );
+    const link = screen.getByRole('link', { name: '시험학생가(수영복) 학생 정보' });
+    expect(link.getAttribute('href')).toBe('/students/91001');
+    const button = screen.getByRole('button', {
+      name: '시험학생가(수영복), 미보유, 눌러서 보유로 추가',
+    });
+    expect(button.contains(link)).toBe(false);
+    fireEvent.click(button);
+    expect(press).toHaveBeenCalledTimes(1);
+    fireEvent.click(link);
+    expect(press).toHaveBeenCalledTimes(1);
+  });
+
+  it('is one toggle with no link while picking (84.4)', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <ul>
+          <StudentCard student={student(null)} mine={undefined} picked={false} onPress={() => {}} />
+        </ul>
+      </MemoryRouter>,
+    );
+    expect(container.querySelector('a')).toBeNull();
+    expect(screen.getByRole('button', { name: '시험학생가, 미보유' })).toBeTruthy();
+  });
+
   it('shows the upper-body picture as the home and 미래시 do when it has one (direction.md 67.2)', () => {
     const { image, picture } = renderCard('/images/students/collection/91001.webp');
 

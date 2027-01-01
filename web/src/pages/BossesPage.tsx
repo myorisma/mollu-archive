@@ -1,16 +1,24 @@
-import { useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import type { Boss } from '../api';
+import { type ArmorType, type Boss, fetchDrills, fetchMultiFloorRaids, type Terrain } from '../api';
 import { TerrainIcon, useIcons } from '../components/GameIcons';
 import { KindWord } from '../components/KindWord';
 import { Toggles } from '../components/list/FilterPanel';
 import { SoonTag, Tag } from '../components/Tag';
 import { BandArt } from '../components/tactic/ArtBand';
-import { ARMOR_TYPE_LABELS, CONTENT_LABELS, TERRAIN_LABELS, TYPE_COLORS } from '../labels';
+import { drillPagePath, floorPagePath } from '../floorDrill';
+import {
+  ARMOR_TYPE_LABELS,
+  CONTENT_LABELS,
+  DRILL_NAMES,
+  TERRAIN_LABELS,
+  TYPE_COLORS,
+} from '../labels';
 import { bossPagePath, featuredRow, type RaidContent, type RaidRow, raidRows } from '../raids';
 import { bossPictures } from '../tactic/editor/preview';
 import { dateRangeText } from '../tactic/format';
 import { useArrivalFocus } from '../useArrivalFocus';
+import { useEntryState, useScrollPlace } from '../useScrollPlace';
 import { RaidsFailed, useRaidData } from './RaidsPage';
 import { TypeBadge } from './StudentDetailPage';
 
@@ -18,6 +26,53 @@ const CONTENTS = (Object.keys(CONTENT_LABELS) as RaidContent[]).map((value) => (
   value,
   label: CONTENT_LABELS[value],
 }));
+
+/** One list of /bosses (88.15), asked again when [reloads] changes; null while loading. */
+function useList<T>(load: (signal: AbortSignal) => Promise<T[]>, reloads: number) {
+  const [answer, setAnswer] = useState<T[] | 'failed' | null>(null);
+  // [reloads] is in the list to ask again after a failure; [load] is a module function.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see above
+  useEffect(() => {
+    const controller = new AbortController();
+    setAnswer(null);
+    load(controller.signal)
+      .then((list) => {
+        if (!controller.signal.aborted) setAnswer(list);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setAnswer('failed');
+      });
+    return () => controller.abort();
+  }, [reloads]);
+  return answer;
+}
+
+/** A group of /bosses: its heading over its cards, or over the error panel for its own list. */
+function Group<T>({
+  id,
+  title,
+  list,
+  onRetry,
+  card,
+}: {
+  id: string;
+  title: string;
+  list: T[] | 'failed' | null;
+  onRetry: () => void;
+  card: (each: T) => ReactNode;
+}) {
+  if (list === null || (list !== 'failed' && list.length === 0)) return null;
+  return (
+    <section className="boss-group" aria-labelledby={id}>
+      <h2 id={id}>{title}</h2>
+      {list === 'failed' ? (
+        <RaidsFailed onRetry={onRetry} />
+      ) : (
+        <ul className="boss-cards">{list.map(card)}</ul>
+      )}
+    </section>
+  );
+}
 
 const supports = (boss: Boss, content: RaidContent) =>
   content === 'total_assault' ? boss.supportsTotalAssault : boss.supportsGrandAssault;
@@ -32,7 +87,14 @@ export function BossesPage() {
   useArrivalFocus(heading);
   const [reloads, setReloads] = useState(0);
   const answer = useRaidData(reloads);
-  const [content, setContent] = useState<RaidContent | null>(null);
+  // The two new lists load on their own: a failed one shows its error in its own group.
+  const [floorReloads, setFloorReloads] = useState(0);
+  const [drillReloads, setDrillReloads] = useState(0);
+  const floors = useList(fetchMultiFloorRaids, floorReloads);
+  const drills = useList(fetchDrills, drillReloads);
+  // Back from a boss page finds the 콘텐츠 and the scroll place as they were, once the lists are in.
+  const [content, setContent] = useEntryState<RaidContent | null>('bosses-content', null);
+  useScrollPlace(answer?.status === 'loaded' && floors !== null && drills !== null);
   const now = new Date();
 
   return (
@@ -71,6 +133,53 @@ export function BossesPage() {
               return <BossCard key={boss.key} boss={boss} latest={latest} />;
             })}
         </ul>
+      )}
+      {/* The two contents with no 콘텐츠 filter part: shown while none is pressed (88.15; AI). */}
+      {answer?.status === 'loaded' && content === null && (
+        <>
+          <Group
+            id="boss-group-floor"
+            title="제약해제결전"
+            list={floors}
+            onRetry={() => setFloorReloads((n) => n + 1)}
+            card={(boss) => (
+              <FloorDrillCard
+                key={boss.bossKey}
+                to={floorPagePath(boss.bossKey)}
+                name={boss.name}
+                band={{ ...boss, name: boss.name }}
+                terrain={boss.terrains[0] ?? 'street'}
+                armors={boss.armorTypes}
+                terrains={boss.terrains}
+              />
+            )}
+          />
+          <Group
+            id="boss-group-drill"
+            title="종합전술시험"
+            list={drills}
+            onRetry={() => setDrillReloads((n) => n + 1)}
+            card={(drill) => {
+              const name = DRILL_NAMES[drill.dungeonType];
+              return (
+                <FloorDrillCard
+                  key={drill.dungeonType}
+                  to={drillPagePath(drill.dungeonType)}
+                  name={name}
+                  band={{
+                    name,
+                    portraitUrl: drill.artUrl ?? null,
+                    lobbyBgUrl: drill.groundUrl ?? null,
+                    portraitFace: { x: 50, y: 50, scale: 1 },
+                  }}
+                  terrain="street"
+                  armors={[]}
+                  terrains={[]}
+                />
+              );
+            }}
+          />
+        </>
       )}
     </div>
   );
@@ -128,6 +237,63 @@ function BossCard({ boss, latest }: { boss: Boss; latest?: RaidRow }) {
                 {dateRangeText(latest.startsAt, latest.endsAt)}
               </span>
               {latest.forecast && <span className="raid-muted">예상</span>}
+            </p>
+          )}
+        </div>
+      </Link>
+    </li>
+  );
+}
+
+/**
+ * A 제약해제결전 boss or a drill kind on /bosses (88.15): the boss card's form without 「최근
+ * 시즌」 (its seasons are on its page). A drill shows no type line: its armour and terrain change
+ * every season (AI).
+ */
+function FloorDrillCard({
+  to,
+  name,
+  band,
+  terrain,
+  armors,
+  terrains,
+}: {
+  to: string;
+  name: string;
+  band: Parameters<typeof BandArt>[0]['boss'];
+  terrain: Terrain;
+  armors: readonly ArmorType[];
+  terrains: readonly Terrain[];
+}) {
+  const icons = useIcons();
+  return (
+    <li className="boss-card">
+      <Link className="boss-card-link" to={to}>
+        <span className="boss-card-band">
+          <BandArt boss={band} terrain={terrain} />
+        </span>
+        <div className="boss-card-body">
+          <h3 className="boss-card-name" title={name}>
+            {name}
+          </h3>
+          {(armors.length > 0 || terrains.length > 0) && (
+            <p className="raid-inline">
+              {armors.map((each) => (
+                <TypeBadge
+                  key={each}
+                  as="span"
+                  color={TYPE_COLORS[each]}
+                  icon={icons?.type.defense ?? null}
+                  word={ARMOR_TYPE_LABELS[each]}
+                  hidden="방어 타입 "
+                />
+              ))}
+              {terrains.map((each) => (
+                <span key={each} className="icon-name">
+                  <TerrainIcon terrain={each} size={20} />
+                  {TERRAIN_LABELS[each]}
+                </span>
+              ))}
             </p>
           )}
         </div>

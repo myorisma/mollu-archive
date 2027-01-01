@@ -95,6 +95,14 @@ data class RankingSeasonDetailResponse(
     val season: RankingSeason,
     /** `[rank, score]` pairs by rank, every one a real run (plan 7). */
     val curve: List<List<Int>>,
+    /** The clears in steps of 10,000 points (plan 7 "The score bars"); null for a raid stored before them. */
+    val scoreBars: RankingScoreBarsResponse?,
+)
+
+/** `width`: the points of one step. `bars`: `[from, count]` with the lowest score first, only steps with a clear. */
+data class RankingScoreBarsResponse(
+    val width: Int,
+    val bars: List<List<Int>>,
 )
 
 /** `GET /ranking-stats/seasons/{seasonId}/compositions`: one page of sets of parties. */
@@ -280,15 +288,22 @@ class RankingStatsService(
         val season =
             seasonsWhere(RANKING_RAIDS.SEASON_ID.eq(seasonId)).singleOrNull()
                 ?: throw RankingStatsException.seasonNotFound()
-        val curve =
+        val (curve, bars) =
             dsl
-                .select(
-                    RANKING_RAIDS.CURVE,
-                ).from(RANKING_RAIDS)
+                .select(RANKING_RAIDS.CURVE, RANKING_RAIDS.SCORE_BARS)
+                .from(RANKING_RAIDS)
                 .where(RANKING_RAIDS.SEASON_ID.eq(seasonId))
                 .fetchSingle()
-                .value1()!!
-        return RankingSeasonDetailResponse(season, json.readValue<List<List<Int>>>(curve.data()))
+        return RankingSeasonDetailResponse(
+            season,
+            json.readValue<List<List<Int>>>(curve!!.data()),
+            bars?.let { json.readTree(it.data()) }?.let { node ->
+                RankingScoreBarsResponse(
+                    node["width"].intValue(),
+                    node["bars"].values().map { bar -> bar.values().map { it.intValue() } },
+                )
+            },
+        )
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)

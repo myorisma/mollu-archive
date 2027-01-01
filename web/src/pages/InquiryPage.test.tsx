@@ -8,6 +8,7 @@ import {
   fakeServer,
   member,
   notLoggedIn,
+  problem,
   setCsrfCookie,
   settle,
   suspendedMember,
@@ -251,6 +252,27 @@ describe('보낸 문의', () => {
     fireEvent.click(screen.getByRole('button', { name: '더 보기' }));
     await act(() => settle());
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: '보낸 문의' }));
+  });
+
+  it('asks for the page that failed again from 다시 불러오기, and focuses its first row', async () => {
+    let reads = 0;
+    const server = await open({
+      [MINE(0)]: () => Response.json({ items: [sentItem({ id: 2 })], hasMore: true }),
+      [MINE(1)]: () =>
+        reads++ === 0
+          ? problem(500)
+          : Response.json({ items: [sentItem({ id: 1 })], hasMore: false }),
+    });
+    fireEvent.click(screen.getByRole('button', { name: '더 보기' }));
+    await act(() => settle());
+    const retry = screen.getByRole('button', { name: '다시 불러오기' });
+    fireEvent.click(retry);
+    await act(() => settle());
+
+    expect(server.requests().filter((each) => each.endsWith('page=1'))).toHaveLength(2);
+    expect(screen.queryByRole('alert')).toBeNull();
+    const added = [...document.querySelectorAll('.inquiry-row')].at(-1) as HTMLElement;
+    expect(document.activeElement).toBe(added.querySelector('summary'));
   });
 
   it('lists 20 at a time with 더 보기, each row opening to the full text', async () => {

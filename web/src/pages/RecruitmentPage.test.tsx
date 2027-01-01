@@ -2366,6 +2366,9 @@ describe('the old-rule period block (direction.md 78.1, plan 12.1)', () => {
     expect(items.map((item) => item.querySelector('.portrait-name')?.textContent)).toEqual([
       '코토네',
     ]);
+    // The record's and the exchange's portraits are no links (68.4: they are not the shared list).
+    expect(oldPeriod().querySelectorAll('.portrait').length).toBeGreaterThan(1);
+    expect(oldPeriod().querySelector('.portrait a')).toBeNull();
     // Display only with a record (2026-12-28): no ×, and 천장 교환 opens the form's part.
     expect(within(row()).queryByRole('button')).toBeNull();
     expect(within(oldPeriod()).getByRole('link', { name: '천장 교환' }).getAttribute('href')).toBe(
@@ -2458,6 +2461,8 @@ describe('the old-rule period block (direction.md 78.1, plan 12.1)', () => {
     expect(
       within(row()).getByRole('button', { name: '코토네 New 표시' }).getAttribute('aria-pressed'),
     ).toBe('false');
+    // The New corner is the portrait's own press: no link around it (68.4).
+    expect(row().querySelector('a')).toBeNull();
   });
 
   it('asks to add a New student offered by a save in a period with no record left', async () => {

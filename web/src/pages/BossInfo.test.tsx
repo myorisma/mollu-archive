@@ -5,6 +5,7 @@ import { App, routes } from '../App';
 import type { Boss, BossSkill } from '../api';
 import { fakeServer, notLoggedIn, settle, signupStatus } from '../testing/fakeServer';
 import { boss, forecastItem, run, season } from '../testing/raidFixtures';
+import { forgetEntryState } from '../useScrollPlace';
 
 // 보스 정보 (direction.md 88.11, 88.12): made-up bosses, numbers and skills on 2026-12-18.
 
@@ -16,6 +17,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   cleanup();
+  forgetEntryState();
 });
 
 type Stats = Boss['stats'][number];
@@ -127,6 +129,9 @@ function serve() {
   return fakeServer({
     'GET /api/v1/me': notLoggedIn,
     'GET /api/v1/signup': () => Response.json(signupStatus()),
+    // The 제약해제결전 and 종합전술시험 groups (88.15) have their own test (e2e floor-drill).
+    'GET /api/v1/multi-floor-raids': () => Response.json({ bosses: [] }),
+    'GET /api/v1/drills': () => Response.json({ drills: [] }),
     'GET /api/v1/seasons': () =>
       Response.json({
         seasons: [
@@ -192,6 +197,30 @@ const skillTexts = () =>
   [...document.querySelectorAll('.raid-skills li p')].map((each) => each.textContent);
 
 describe('/bosses', () => {
+  it('comes Back from a boss page to its 콘텐츠 and scroll place', async () => {
+    serve();
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    const router = await open('/bosses', '보스 정보');
+    fireEvent.click(screen.getByRole('button', { name: '총력전' }));
+    vi.spyOn(window, 'scrollY', 'get').mockReturnValue(600);
+    fireEvent.scroll(window);
+    await act(async () => {
+      await router.navigate('/raids/solo');
+      await settle();
+    });
+    scrollTo.mockClear();
+    await act(async () => {
+      await router.navigate(-1);
+      await settle();
+    });
+    await screen.findByRole('heading', { level: 1, name: '보스 정보' });
+    expect(scrollTo).toHaveBeenCalledWith(0, 600);
+    expect(screen.getByRole('button', { name: '총력전' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    vi.restoreAllMocks();
+  });
+
   it('lists every boss as a card to its page, with its latest season, filtered by 콘텐츠', async () => {
     serve();
     await open('/bosses', '보스 정보');

@@ -2983,6 +2983,11 @@ export interface components {
             openingClears: number;
             students: number[];
         };
+        RankingScoreBarsResponse: {
+            bars: number[][];
+            /** Format: int32 */
+            width: number;
+        };
         RankingSeason: {
             /** @enum {string} */
             content: "total_assault" | "grand_assault";
@@ -3006,6 +3011,7 @@ export interface components {
         };
         RankingSeasonDetailResponse: {
             curve: number[][];
+            scoreBars?: components["schemas"]["RankingScoreBarsResponse"] | null;
             season: components["schemas"]["RankingSeason"];
         };
         RankingSeasonListResponse: {
