@@ -45,10 +45,8 @@
   flex: 1 0 100%;
 }
 
-/* 처음으로, 「−」 and 「+」 at the row's end; under 40rem on their own row, at the end. The rest of
-   the line is a container, so a narrow zoom row can give the value box its own line. */
+/* The zoom range, 「−」 and 「+」 at the row's end; under 40rem on their own row, at the end. */
 .rank-zoom {
-  container: rank-zoom / inline-size;
   flex: 1 1 10rem;
   min-width: 0;
 }
@@ -60,96 +58,12 @@
   gap: 12px;
 }
 
-.rank-zoom-value.is-empty {
-  display: none;
-}
-
-/* Zoomed under 21rem (88.13): 처음으로, 「−」 and 「+」 on the first line, the value box on its own
-   line under them at the start. An empty box keeps that line while zoomed, so nothing moves. */
-@container rank-zoom (inline-size < 21rem) {
-  .rank-zoom-in.is-zoomed {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) repeat(3, auto);
-    column-gap: 12px;
-    row-gap: var(--space-2);
-  }
-
-  .rank-zoom-in.is-zoomed > .text-action {
-    grid-area: 1 / 2;
-  }
-
-  .rank-zoom-in.is-zoomed > .rank-zoom-button:nth-last-child(2) {
-    grid-area: 1 / 3;
-  }
-
-  .rank-zoom-in.is-zoomed > .rank-zoom-button:last-child {
-    grid-area: 1 / 4;
-  }
-
-  .rank-zoom-in.is-zoomed > .rank-zoom-value {
-    grid-area: 2 / 1 / 3 / -1;
-    justify-self: start;
-    max-width: 100%;
-  }
-
-  .rank-zoom-in.is-zoomed > .rank-zoom-value.is-empty {
-    display: inline-flex;
-    visibility: hidden;
-  }
-}
-
-/* The value box with no clear spot on the plot (88.13, 320): one line as tall as the buttons, so
-   the row keeps its height; it wraps at 「 · 」 only when even that does not fit. */
-.rank-zoom-value {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 0.3em;
-  box-sizing: border-box;
-  min-width: 0;
-  min-height: 2rem;
-  padding: 5px 6px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
-  background: var(--surface);
-  color: var(--text);
-  font-size: var(--size-2xs);
-  font-variant-numeric: tabular-nums;
-  line-height: 1.2;
-}
-
-.rank-zoom-value b {
-  color: var(--ink-deep);
-  font-weight: 700;
-}
-
-.rank-zoom-value > span {
-  white-space: nowrap;
-}
-
-/* Drawn 32px, pressed 44px (rules 2): 12px between the squares, so the press areas meet. */
+/* The small sub plates of 「−」 and 「+」 (88.13), 44px pressed. */
 .rank-zoom-button {
-  /* The squares keep 32px; the value box narrows or wraps instead. */
   flex: none;
   position: relative;
   font-size: var(--size-sm);
   font-weight: 700;
-}
-
-.rank-zoom-button::after {
-  content: "";
-  position: absolute;
-  inset: -7px;
-}
-
-/* Off stays drawn, in the off look (88.13; not the editor's hidden off button). */
-.rank-zoom-in > .card-move-button.rank-zoom-button[aria-disabled="true"] {
-  border: 1px dashed var(--line-off);
-  background: transparent;
-  color: var(--ink-muted);
-  cursor: default;
-  opacity: 1;
-  pointer-events: auto;
 }
 
 /* Hidden overflow: the drawing keeps its last width until it is measured again after a resize. */
@@ -171,116 +85,6 @@
   touch-action: pan-y pinch-zoom;
   user-select: none;
   -webkit-user-select: none;
-}
-
-.rank-grid {
-  stroke: color-mix(in srgb, var(--ink) 12%, transparent);
-  stroke-width: 1;
-}
-
-.rank-tick,
-.rank-band,
-.rank-fit,
-.rank-cut-name,
-.rank-cut-value,
-.rank-pick-label text {
-  font-size: var(--size-2xs);
-  font-variant-numeric: tabular-nums;
-}
-
-.rank-tick {
-  fill: var(--ink-muted);
-  font-weight: 500;
-}
-
-.rank-band {
-  fill: var(--ink-muted);
-  font-weight: 700;
-}
-
-.rank-fit,
-.rank-cut-name {
-  fill: var(--ink);
-  font-weight: 700;
-}
-
-.rank-cut-value {
-  fill: var(--ink-muted);
-  font-weight: 500;
-}
-
-.rank-border {
-  stroke: var(--line);
-  stroke-width: 1;
-}
-
-.rank-line {
-  fill: none;
-  stroke: var(--link);
-  stroke-width: 2;
-  stroke-linejoin: round;
-}
-
-.rank-cut-tint {
-  fill: color-mix(in srgb, var(--sky) 16%, transparent);
-}
-
-.rank-cut {
-  stroke: var(--ink);
-  stroke-width: 1;
-  stroke-dasharray: 4 3;
-}
-
-.rank-pick > rect {
-  fill: color-mix(in srgb, var(--link) 18%, transparent);
-}
-
-.rank-pick > line {
-  stroke: var(--link);
-  stroke-width: 2;
-}
-
-.rank-pick-label > rect,
-.rank-box {
-  fill: var(--surface);
-  stroke: var(--line-strong);
-  stroke-width: 1;
-}
-
-.rank-pick-label text {
-  fill: var(--ink-deep);
-  font-weight: 700;
-}
-
-.rank-pointer > line {
-  stroke: var(--ink-muted);
-  stroke-width: 1;
-}
-
-.rank-pointer > circle {
-  fill: var(--link);
-  stroke: var(--surface);
-  stroke-width: 2;
-}
-
-.rank-box-rank,
-.rank-box-line {
-  font-size: var(--size-xs);
-  font-variant-numeric: tabular-nums;
-}
-
-.rank-box-rank {
-  fill: var(--ink-deep);
-  font-weight: 700;
-}
-
-.rank-box-line {
-  fill: var(--text);
-  font-weight: 500;
-}
-
-.rank-live > .filter-note {
-  margin-top: var(--space-2);
 }
 
 /* 표로 보기: the cut's row on --sky 16% with its line under the word at every width. */
@@ -410,4 +214,192 @@
     flex: 0 0 auto;
     min-width: 20rem;
   }
+}
+
+/* ---- 플래티넘 구간 as a score curve (88.13, from 2027-01-01) ---- */
+
+/* The h2 and its 「?」; the head row is the bubble's box. */
+.rank-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.rank-title > h2 {
+  margin: 0;
+}
+
+/* The range of a zoom at the start of the buttons' row; under a 40rem card on its own line. */
+/* The range first; the buttons stay at the end, also when they wrap under it. */
+.rank-zoom:has(> .rank-zoom-range) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) 12px;
+}
+
+.rank-zoom:has(> .rank-zoom-range) > .rank-zoom-in {
+  margin-left: auto;
+}
+
+.rank-zoom-range {
+  margin-right: auto;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+@container rank-card (inline-size < 40rem) {
+  .rank-zoom-range {
+    flex: 1 0 100%;
+  }
+}
+
+/* The squares stay 32px: `ig-sub is-small` is wider by itself. */
+.rank-zoom-in > .rank-zoom-button.ig-sub {
+  min-width: 2rem;
+}
+
+/* The value line: always 40px, so the plot never moves. */
+.rank-read {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  margin-top: var(--space-2);
+}
+
+.rank-read-hint {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.rank-read-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  height: 38px;
+  padding: 0 12px;
+  border: 1.5px solid var(--ink-deep);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rank-read-box > b {
+  color: var(--ink-deep);
+  font-size: 17px;
+}
+
+.rank-read-box > span {
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.rank-dist {
+  margin-top: var(--space-1);
+}
+
+.rank-ground {
+  fill: color-mix(in srgb, var(--sky) 22%, transparent);
+}
+
+.rank-area {
+  fill: color-mix(in srgb, var(--ink-muted) 28%, transparent);
+  stroke: var(--ink-muted);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.rank-area.is-plat {
+  fill: color-mix(in srgb, var(--link) 38%, transparent);
+  stroke: var(--link);
+  stroke-width: 2;
+}
+
+.rank-axis,
+.rank-mark {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.rank-scale {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.rank-mark.is-cut {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.rank-label,
+.rank-gap {
+  fill: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.rank-label.is-cut {
+  fill: var(--ink);
+}
+
+.rank-label.is-count {
+  font-size: 11px;
+}
+
+.rank-gap {
+  font-size: 16px;
+}
+
+/* A difficulty name inside 전체's fill, haloed so it reads on the darker fills (88.13). */
+.rank-label.is-inside {
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.rank-cut-dash {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+.rank-pick-band {
+  fill: color-mix(in srgb, var(--link) 14%, transparent);
+}
+
+.rank-pick-at > line {
+  stroke: var(--ink-deep);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+
+.rank-pick-at > circle {
+  fill: var(--paper);
+  stroke: var(--ink-deep);
+  stroke-width: 2;
+}
+
+@media (forced-colors: active) {
+  .rank-ground,
+  .rank-pick-band {
+    fill: none;
+  }
+
+  .rank-label.is-inside {
+    stroke: none;
+  }
+}
+
+/* 전체: the part right of the cut filled lighter (88.13 "전체"). */
+.rank-area.is-rest {
+  fill: color-mix(in srgb, var(--ink-muted) 22%, transparent);
 }

@@ -64,7 +64,24 @@ const CURVE = [
   [284_374, 0],
 ];
 
-function serve(list: RankingSeason[]) {
+/** Made-up score bars for 284,374 runs: 1위 in 5,287만, the cut's bar 3,936만. */
+const BARS = {
+  width: 10_000,
+  bars: [
+    [29_990_000, 263_305],
+    [37_210_000, 500],
+    [38_000_000, 800],
+    [39_360_000, 15_000],
+    [40_000_000, 3_000],
+    [52_870_000, 1_769],
+  ],
+};
+
+function serve(
+  list: RankingSeason[],
+  scoreBars: typeof BARS | null = BARS,
+  curve: readonly (readonly number[])[] = CURVE,
+) {
   return fakeServer({
     'GET /api/v1/me': notLoggedIn,
     'GET /api/v1/signup': () => Response.json(signupStatus()),
@@ -105,9 +122,9 @@ function serve(list: RankingSeason[]) {
       Response.json({ rankRewards: [], trophies: [], scoreRewards: [] }),
     'GET /api/v1/ranking-stats/seasons': () => Response.json({ seasons: list }),
     'GET /api/v1/ranking-stats/seasons/11': () =>
-      Response.json({ season: list.find((each) => each.seasonId === 11), curve: CURVE }),
+      Response.json({ season: list.find((each) => each.seasonId === 11), curve, scoreBars }),
     'GET /api/v1/ranking-stats/seasons/12': () =>
-      Response.json({ season: list.find((each) => each.seasonId === 12), curve: CURVE }),
+      Response.json({ season: list.find((each) => each.seasonId === 12), curve, scoreBars }),
   });
 }
 
@@ -152,9 +169,11 @@ describe('일본 서버 순위 on the boss page', () => {
       ['1위', '52,873,152점'],
     ]);
     expect(within(card()).getByRole('group', { name: '그래프 범위' })).toBeTruthy();
-    expect(card().querySelector('.filter-note')?.textContent).toBe(
-      '그래프를 옆으로 끌면 그 구간을 크게 볼 수 있어요.',
-    );
+    // 플래티넘 구간 is the score curve, its words in the 「?」 by the title.
+    expect(
+      within(card()).getByRole('group', { name: /^일본 시즌 93 점수 분포, 플래티넘 컷 20,000위/ }),
+    ).toBeTruthy();
+    expect(within(card()).getByRole('button', { name: '일본 서버 순위 도움말' })).toBeTruthy();
     // Whole, so 「−」 is off; 「+」 is on.
     expect(within(card()).getByRole('button', { name: '축소' }).getAttribute('aria-disabled')).toBe(
       'true',
@@ -227,6 +246,102 @@ describe('일본 서버 순위 on the boss page', () => {
     }
   });
 
+  it('reads a bar two difficulties share as the higher one, with its exact rank and score', async () => {
+    // INSANE's top and TORMENT's lowest score fall in the same 1만 bar, 3,721만.
+    const shared = ranking(11, {
+      difficulties: [
+        band('torment', 1, 21_069, 37_210_000, 40_180_000),
+        band('insane', 21_070, 284_374, 0, 37_215_000),
+      ],
+    });
+    serve([shared]);
+    const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+      configurable: true,
+      get: () => 600,
+    });
+    try {
+      await open('/raids/solo', '가짜 혼자');
+      const plot = within(card()).getByRole('group', { name: /점수 분포/ });
+      // The first stop is INSANE's 2,999만 bar; the next is the shared one.
+      fireEvent.keyDown(plot, { key: 'Home' });
+      fireEvent.keyDown(plot, { key: 'ArrowRight' });
+      expect(card().querySelector('.rank-read-box')?.textContent).toBe(
+        '21,069위3,721만 점 · TORMENT',
+      );
+      expect(card().querySelector('p[aria-live]')?.textContent).toBe('3,721만 점은 21,069위예요.');
+    } finally {
+      if (width) Object.defineProperty(HTMLElement.prototype, 'clientWidth', width);
+    }
+  });
+
+  it('halos a difficulty name on 전체 placed inside the fill, and not one over the line', async () => {
+    // TORMENT runs flat just under 1위, with no room over it under the rank row: inside the fill.
+    // INSANE slopes down low on the plot, with room over the line.
+    const flatTop = [
+      [1, 52_873_152],
+      [20_000, 52_500_000],
+      [21_069, 52_400_000],
+      [21_070, 30_000_000],
+      [284_374, 0],
+    ];
+    serve(BOTH, BARS, flatTop);
+    const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+      configurable: true,
+      get: () => 2000,
+    });
+    try {
+      await open('/raids/solo', '가짜 혼자');
+      fireEvent.click(within(card()).getByRole('button', { name: '전체' }));
+      const name = (word: string) =>
+        [...card().querySelectorAll('svg text')].find((text) => text.textContent === word);
+      expect(name('TORMENT')?.getAttribute('class')).toBe('rank-label is-cut is-inside');
+      expect(name('INSANE')?.getAttribute('class')).toBe('rank-label is-cut');
+    } finally {
+      if (width) Object.defineProperty(HTMLElement.prototype, 'clientWidth', width);
+    }
+  });
+
+  it('keeps the keyboard focus on the switch when it changes the view', async () => {
+    serve(BOTH);
+    await open('/raids/solo', '가짜 혼자');
+    const button = (name: string) => within(card()).getByRole('button', { name });
+    for (const view of ['전체', '플래티넘 구간']) {
+      button(view).focus();
+      fireEvent.click(button(view));
+      expect(document.activeElement, view).toBe(button(view));
+    }
+  });
+
+  it('opens a season without score bars on 전체, with the dotted box on 플래티넘 구간', async () => {
+    serve(BOTH, null);
+    await open('/raids/solo', '가짜 혼자');
+    const button = (name: string) => within(card()).getByRole('button', { name });
+    expect(button('전체').getAttribute('aria-pressed')).toBe('true');
+    expect(within(card()).getByRole('group', { name: /^일본 시즌 93 순위별 점수/ })).toBeTruthy();
+    fireEvent.click(within(card()).getByRole('button', { name: '일본 서버 순위 도움말' }));
+    expect(within(card()).getByRole('note').textContent).toContain('가로는 순위, 세로는 점수예요.');
+
+    fireEvent.click(button('플래티넘 구간'));
+    expect(card().querySelector('.list-empty')?.textContent).toBe(
+      '이 시즌은 점수 분포가 아직 없어요.「전체」를 누르면 이 시즌의 순위 곡선을 볼 수 있어요.',
+    );
+    expect(within(card()).queryByRole('button', { name: '확대' })).toBeNull();
+    expect(within(card()).queryByRole('button', { name: '일본 서버 순위 도움말' })).toBeNull();
+    // The numbers and 표로 보기 stay.
+    expect(cells(card())[0]).toEqual(['플래티넘 컷 (20,000위)', '39,366,880점']);
+    fireEvent.click(button('표로 보기'));
+    expect(card().querySelector('.rank-table')).not.toBeNull();
+  });
+
+  it('shows a season with score bars and no cut as the score curve alone, with no switch', async () => {
+    serve([ranking(11, { cut: null, runs: 12_000 }), ranking(12, { cut: 30_000_000 })]);
+    await open('/raids/solo', '가짜 혼자');
+    expect(within(card()).queryByRole('group', { name: '그래프 범위' })).toBeNull();
+    expect(within(card()).getByRole('group', { name: '일본 시즌 93 점수 분포' })).toBeTruthy();
+  });
+
   it('says why a season has no figures', async () => {
     serve(BOTH);
     await open('/raids/solo', '가짜 혼자');
@@ -241,8 +356,8 @@ describe('일본 서버 순위 on the boss page', () => {
     );
   });
 
-  it('shows a file shorter than its cut rank as 전체 alone, with no switch and no past row', async () => {
-    serve([ranking(11, { cut: null, runs: 12_000 }), ranking(12, { cut: 30_000_000 })]);
+  it('shows a season with neither a cut nor score bars as the rank curve alone, with no switch', async () => {
+    serve([ranking(11, { cut: null, runs: 12_000 }), ranking(12, { cut: 30_000_000 })], null);
     await open('/raids/solo', '가짜 혼자');
 
     expect(cells(card())).toEqual([
