@@ -39,6 +39,16 @@ async function openEditor() {
   return router;
 }
 
+/** Leaves the editor through the router, past the "편집기에서 나갈까요?" dialog. */
+async function leaveEditor(router: Awaited<ReturnType<typeof openEditor>>) {
+  await act(() => router.navigate('/'));
+  fireEvent.click(
+    within(screen.getByRole('dialog', { name: '편집기에서 나갈까요?' })).getByRole('button', {
+      name: '나가기',
+    }),
+  );
+}
+
 function serveExample(
   routes: Parameters<typeof editServer>[0] = {},
   document: TacticDocument = EXAMPLE,
@@ -1305,12 +1315,7 @@ describe('EditorPage', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: '계속 편집' }));
     expect(router.state.location.pathname).toBe('/tactics/T1/edit');
 
-    await act(() => router.navigate('/'));
-    fireEvent.click(
-      within(screen.getByRole('dialog', { name: '편집기에서 나갈까요?' })).getByRole('button', {
-        name: '나가기',
-      }),
-    );
+    await leaveEditor(router);
     await settle();
     expect(router.state.location.pathname).toBe('/');
   });
@@ -2023,7 +2028,7 @@ describe('EditorPage with the automatic draft', () => {
 
   it('reads the tactic again when another place wrote it while locked, with no conflict panel', async () => {
     const store = serveStore(DRAFTED);
-    await openEditor();
+    const router = await openEditor();
     store.row.revision = 7;
     store.row.draft = draftOf({ ...editResponse(EXAMPLE).tactic, title: '다른 기기 초안' });
     await confirmDiscard();
@@ -2037,6 +2042,9 @@ describe('EditorPage with the automatic draft', () => {
     expect(document.activeElement).toBe(notice());
     await press('이어서 편집');
     expect(titleBox().value).toBe('다른 기기 초안');
+    // It is the editor's: leaving the editor takes it away (design, PR 688).
+    await leaveEditor(router);
+    await waitFor(() => expect(document.querySelector('.toast.is-lasting')).toBeNull());
   });
 
   it('offers only "다시 불러오기" when that read fails', async () => {
@@ -3164,6 +3172,41 @@ describe('EditorPage: the formation cards', () => {
     });
     fireEvent.keyDown(screen.getByRole('textbox', { name: '파티 이름' }), { key: 'Enter' });
     expect(button('되돌리기')).toBeTruthy();
+  });
+
+  it('keeps the action toast through a step delete, each with its own 되돌리기 (29.4)', async () => {
+    serveExample();
+    await openEditor();
+    fireEvent.click(button('시험학생일 빼기'));
+    fireEvent.click(screen.getAllByRole('button', { name: /카드 삭제$/ })[0]);
+    expect(toastTexts()).toEqual(
+      expect.arrayContaining(['시험학생일을 뺐습니다.', '카드를 지웠습니다.']),
+    );
+    expect(screen.getAllByRole('button', { name: '되돌리기' })).toHaveLength(2);
+  });
+
+  it('gives the focus back to the emptied slot when its 닫기 closes it', async () => {
+    serveExample();
+    await openEditor();
+    fireEvent.click(button('시험학생일 빼기'));
+    await act(() => settle());
+    const placed = document.activeElement?.getAttribute('data-focus');
+    expect(placed).toBeTruthy();
+    const close = within(document.querySelector('.toasts') as HTMLElement).getByRole('button', {
+      name: '닫기',
+    });
+    close.focus();
+    fireEvent.click(close);
+    expect(document.activeElement?.getAttribute('data-focus')).toBe(placed);
+  });
+
+  it("takes the removal's action toast away when the editor is left (65.4)", async () => {
+    serveExample();
+    const router = await openEditor();
+    fireEvent.click(button('시험학생일 빼기'));
+    expect(button('되돌리기')).toBeTruthy();
+    await leaveEditor(router);
+    await waitFor(() => expect(screen.queryByRole('button', { name: '되돌리기' })).toBeNull());
   });
 
   it('puts 되돌리기 in the undo history as its own entry, so 실행 취소 stays in one line', async () => {

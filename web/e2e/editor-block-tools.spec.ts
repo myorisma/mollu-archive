@@ -310,7 +310,8 @@ test("a deleted card comes back with its toast's 되돌리기", async ({ page, c
   await expect(takeBack).toBeVisible();
   expect((await box(head)).height).toBeCloseTo(before.height, 1);
   const said = page.locator('.toast-live');
-  await expect(said).toHaveText('카드를 지웠습니다');
+  await expect(said).toHaveText('Auto 카드를 지웠습니다. 되돌리기로 되살릴 수 있습니다.');
+  await expect(page.locator('.toasts .toast-text')).toHaveText('카드를 지웠습니다.');
   await takeBack.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('#card-s1')).toHaveCount(1);

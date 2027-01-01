@@ -229,6 +229,10 @@ export function PartySetup({
     const removed = { member, startSkills: party.startSkills, label };
     const dismiss = toast('done', `${objectOf(label)} 뺐습니다.`, {
       label: '되돌리기',
+      source: 'party',
+      // 닫기 gives the focus to the emptied slot: the card that raised it is gone.
+      back: () =>
+        document.querySelector<HTMLElement>(`[data-focus="${slotFocus(index, member.slot)}"]`),
       run: () => takeBackNow.current(removed),
     });
     undoToast.current = { formation: formationOf(after), dismiss };
@@ -484,7 +488,7 @@ export function PartySetup({
               </p>
             )
           )}
-          <SkillRow index={index} labelledBy={bandId} onSay={(text) => say(text)} />
+          <SkillRow index={index} labelledBy={bandId} onSay={say} />
           <FieldErrors texts={startErrors} />
         </div>
       </div>

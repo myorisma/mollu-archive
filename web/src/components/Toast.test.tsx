@@ -353,6 +353,70 @@ describe('the action toast (direction.md 65.4)', () => {
     expect(document.activeElement).toBe(undo);
   });
 
+  it('replaces only the action toast from the same source: one of each can stand (29.4)', () => {
+    const ids = (list: readonly { id: number }[]) => list.map((each) => each.id);
+    const from = (id: number, source: string) => ({
+      ...done(id),
+      action: { label: '되돌리기', run: () => {}, source },
+    });
+    expect(ids(stacked([from(1, 'party')], from(2, 'step')))).toEqual([1, 2]);
+    expect(ids(stacked([from(1, 'party'), from(2, 'step')], from(3, 'step')))).toEqual([1, 3]);
+  });
+
+  it('shows three at most, the oldest done one going first (65.4)', () => {
+    const ids = (list: readonly { id: number }[]) => list.map((each) => each.id);
+    const lasting = (id: number) => ({ id, kind: 'lasting' as const, text: `남음 ${id}` });
+    expect(ids(stacked([error(1), action(2), done(3)], lasting(4)))).toEqual([1, 2, 4]);
+    expect(ids(stacked([error(1), action(2), lasting(3)], done(4)))).toHaveLength(3);
+  });
+
+  it('gives the focus to where the raiser says when the button that raised it is gone', () => {
+    vi.useFakeTimers();
+    const { rerender } = render(<Page />);
+    const raiser = screen.getByRole('button', { name: '복사' });
+    raiser.focus();
+    const menu = screen.getByRole('button', { name: '메뉴' });
+    act(
+      () =>
+        void show('done', '카드를 지웠습니다.', {
+          label: '되돌리기',
+          run: () => {},
+          back: () => menu,
+        }),
+    );
+    rerender(<Page copy={false} />);
+    const close = screen.getByRole('button', { name: '닫기' });
+    close.focus();
+    fireEvent.click(close);
+    expect(document.activeElement).toBe(menu);
+  });
+
+  it('moves the focus to the heading with no scroll', () => {
+    vi.useFakeTimers();
+    render(<Page />);
+    act(() => void show('done', '3명을 채웠습니다.', { label: '되돌리기', run: () => {} }));
+    const heading = screen.getByRole('heading', { level: 1 });
+    const focus = vi.spyOn(heading, 'focus');
+    const close = screen.getByRole('button', { name: '닫기' });
+    close.focus();
+    fireEvent.click(close);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  });
+
+  it('reads its own words when it has them, the pill keeping its sentence', () => {
+    render(<Page />);
+    act(
+      () =>
+        void show('done', '카드를 지웠습니다.', {
+          label: '되돌리기',
+          run: () => {},
+          said: '12초 카드를 지웠습니다. 되돌리기가 있습니다.',
+        }),
+    );
+    expect(doneToast()).toBe('12초 카드를 지웠습니다. 되돌리기가 있습니다.');
+    expect(document.querySelector('.toast .toast-text')?.textContent).toBe('카드를 지웠습니다.');
+  });
+
   it('describes its buttons with its sentence', () => {
     render(<Page />);
     act(() => void show('done', '3명을 채웠습니다.', { label: '되돌리기', run: () => {} }));

@@ -30,6 +30,7 @@ async function openEditor() {
   render(<App router={router} />);
   await screen.findByRole('textbox', { name: '택틱 제목' });
   await act(() => settle());
+  return router;
 }
 
 const box = () => document.querySelector('.party-panel:not([hidden]) .steps-box') as HTMLElement;
@@ -551,7 +552,9 @@ describe('되돌리기 after a step is deleted', () => {
     chooseFirstCard();
     fireEvent.click(within(box()).getByRole('button', { name: '카드 삭제' }));
     expect(document.getElementById('card-s1')).toBeNull();
-    expect(doneToast()).toBe('카드를 지웠습니다');
+    // The live region says which card, and that 되돌리기 is there; the pill keeps the short sentence.
+    expect(doneToast()).toBe('6.5 카드를 지웠습니다. 되돌리기로 되살릴 수 있습니다.');
+    expect(toastOf('카드를 지웠습니다.')).toBeTruthy();
     expect(takeBack()).not.toBeNull();
 
     await act(async () => {
@@ -597,9 +600,10 @@ describe('되돌리기 after a step is deleted', () => {
     // A closed card goes at once, with the same notice and one undo.
     fireEvent.click(within(box()).getByRole('button', { name: '03:30.000 카드 삭제' }));
     expect(document.getElementById('card-s2')).toBeNull();
-    expect(doneToast()).toBe('카드를 지웠습니다');
+    expect(doneToast()).toBe('03:30.000 카드를 지웠습니다. 되돌리기로 되살릴 수 있습니다.');
     fireEvent.click(within(box()).getByRole('button', { name: '2페이즈 구분선 삭제' }));
-    expect(doneToast()).toBe('구분선을 지웠습니다');
+    expect(doneToast()).toBe('2페이즈 구분선을 지웠습니다. 되돌리기로 되살릴 수 있습니다.');
+    expect(toastOf('구분선을 지웠습니다.')).toBeTruthy();
     // One 되돌리기 at a time: the one for the newest delete.
     expect(within(toasts()).getAllByRole('button', { name: '되돌리기' })).toHaveLength(1);
     await act(async () => {
@@ -622,6 +626,34 @@ describe('되돌리기 after a step is deleted', () => {
       fireEvent.click(within(box()).getByRole('button', { name: '시점 없는 카드 삭제' }));
     });
     await waitFor(() => expect(document.activeElement).toBe(divider()));
+  });
+
+  it('gives the focus back to where the delete put it when its 닫기 closes it', async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    fireEvent.click(within(box()).getByRole('button', { name: '카드 삭제' }));
+    await act(() => settle());
+    const placed = document.activeElement?.getAttribute('data-focus');
+    expect(placed).toBe('step-s2');
+    const close = within(toasts()).getByRole('button', { name: '닫기' });
+    close.focus();
+    fireEvent.click(close);
+    expect(document.activeElement?.getAttribute('data-focus')).toBe(placed);
+  });
+
+  it('goes when the editor is left (65.4)', async () => {
+    editServer({}, editResponse());
+    const router = await openEditor();
+    fireEvent.click(within(box()).getAllByRole('button', { name: /카드 삭제$/ })[0]);
+    expect(takeBack()).not.toBeNull();
+    await act(() => router.navigate('/'));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: '편집기에서 나갈까요?' })).getByRole('button', {
+        name: '나가기',
+      }),
+    );
+    await waitFor(() => expect(takeBack()).toBeNull());
   });
 
   it('stays past a press that did nothing, and goes with the next edit', async () => {

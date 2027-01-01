@@ -1,7 +1,6 @@
 import { Accessibility, PointerActivationConstraints, PointerSensor } from '@dnd-kit/dom';
 import { DragDropProvider } from '@dnd-kit/react';
 import { isSortable, useSortable } from '@dnd-kit/react/sortable';
-import type { Party, TacticContent } from '../../api';
 import { moveStartSkill, setStartSkills } from '../../tactic/editor/edit';
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import type { NamedStudent } from '../../tactic/names';
@@ -38,8 +37,8 @@ const plugins = (defaults: readonly unknown[]) =>
  * The editor's "시작 스킬 순서" row (plan 3.4b, direction.md 5.8 and 27 "Start order row"): the start
  * order as small cards, then its empty places. A card is dragged to a new place; a press (Enter or
  * Space on the keyboard) takes it out of the start order. Without dragging, the order is changed
- * by taking cards out and picking them again in the wanted order (WCAG 2.5.7). [onSay] speaks in
- * the party notice, with the party as the change left it (direction.md 29.4).
+ * by taking cards out and picking them again in the wanted order (WCAG 2.5.7). [onSay] says the
+ * change in a toast (direction.md 29.4, 65.5).
  */
 export function SkillRow({
   index,
@@ -48,7 +47,7 @@ export function SkillRow({
 }: {
   index: number;
   labelledBy: string;
-  onSay: (text: string, after: Party | undefined) => void;
+  onSay: (text: string) => void;
 }) {
   const { content, edit, names, startDrag, finishDrag, focusLater } = useEditor();
   const party = content.document.parties[index];
@@ -61,13 +60,8 @@ export function SkillRow({
     const at = order.indexOf(id);
     if (at < 0) return;
     const rest = order.filter((each) => each !== id);
-    // A holder, not a let: the edit runs the change at once, inside the callback.
-    const out: { content?: TacticContent } = {};
-    edit((now) => {
-      out.content = setStartSkills(now, index, rest);
-      return out.content;
-    });
-    onSay(`${objectOf(label(id))} 시작 스킬에서 뺐습니다.`, out.content?.document.parties[index]);
+    edit((now) => setStartSkills(now, index, rest));
+    onSay(`${objectOf(label(id))} 시작 스킬에서 뺐습니다.`);
     const next = rest[Math.min(at, rest.length - 1)];
     focusLater(next === undefined ? skillToggleFocus(index) : skillFocus(index, next));
   }
@@ -86,19 +80,9 @@ export function SkillRow({
         const from = source.initialIndex;
         const to = source.index;
         const id = order[from];
-        const out: { content?: TacticContent } = {};
-        finishDrag(
-          from === to
-            ? null
-            : (now) => {
-                out.content = moveStartSkill(now, index, from, to);
-                return out.content;
-              },
-        );
-        if (from !== to && id !== undefined) {
-          const after = out.content?.document.parties[index];
-          onSay(`${objectOf(label(id))} ${to + 1}번으로 옮겼습니다.`, after);
-        }
+        finishDrag(from === to ? null : (now) => moveStartSkill(now, index, from, to));
+        if (from !== to && id !== undefined)
+          onSay(`${objectOf(label(id))} ${to + 1}번으로 옮겼습니다.`);
       }}
     >
       {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it */}

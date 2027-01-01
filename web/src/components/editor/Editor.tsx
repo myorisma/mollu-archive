@@ -329,6 +329,15 @@ export function Editor({
   const [chosenBlock, setChosenBlock] = useState<string | null>(null);
   const [result, setResult] = useState<SaveResult>(null);
   const toast = useToast();
+  // A lasting toast tells about this editor: it goes when the editor closes (design, PR 688).
+  const lasting = useRef<(() => void)[]>([]);
+  const lastingToast = (text: string) => void lasting.current.push(toast('lasting', text));
+  useEffect(
+    () => () => {
+      for (const dismiss of lasting.current) dismiss();
+    },
+    [],
+  );
   const [seasonCleared, setSeasonCleared] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const [focusKey, setFocusKey] = useState<string | null>(null);
@@ -1077,8 +1086,7 @@ export function Editor({
     try {
       const next = applyFresh(await fetchTacticForEdit(publicId));
       // It changes what is on screen: a done toast that stays until 닫기 (65.4).
-      toast(
-        'lasting',
+      lastingToast(
         '다른 곳에서 이 택틱이 바뀌어 임시저장본을 버리지 않았습니다. 바뀐 내용을 다시 불러왔습니다.',
       );
       focusLater(locks(next.notice) ? DRAFT_NOTICE : 'save');
@@ -1152,10 +1160,7 @@ export function Editor({
           // A save of ours had landed unanswered before it: that changes what is on screen, so
           // its toast stays until 닫기 (65.4).
           if (outcome.earlierSave) {
-            toast(
-              'lasting',
-              '앞서 누른 저장이 이미 반영되어 있었습니다. 저장된 내용을 불러왔습니다.',
-            );
+            lastingToast('앞서 누른 저장이 이미 반영되어 있었습니다. 저장된 내용을 불러왔습니다.');
           } else toast('done', '임시저장본을 버렸습니다.');
           focusLater('save');
           break;

@@ -15,8 +15,19 @@ import { UndoIcon } from './GameIcons';
  * the "!" mark, an alert, stays until 닫기 (direction.md 65.4, 65.5).
  */
 type Kind = 'done' | 'lasting' | 'refused' | 'error';
-/** The one action a toast may carry besides 닫기, an undo (65.4 "Action toast"). */
-type Action = { label: string; run: () => void };
+/**
+ * The one action a toast may carry besides 닫기, an undo (65.4 "Action toast"). [source]: a new
+ * action toast replaces only one from the same source (the party, the steps). [back]: where 닫기
+ * gives the focus when the button that raised it is gone. [said]: what is read, when it says more
+ * than the pill.
+ */
+type Action = {
+  label: string;
+  run: () => void;
+  source?: string;
+  back?: () => HTMLElement | null;
+  said?: string;
+};
 /** [trigger]: what had the focus as it was raised (the copy that failed), for 닫기 to give it back. */
 type Toast = {
   id: number;
@@ -53,17 +64,24 @@ export function doneTime(text: string): number {
 /**
  * The stack after [added] (65.4 "Stacking"): the same text again replaces the one showing; past
  * two, the oldest done toast goes (one that stays does not), so with two of those up a done one is
- * a third. One with an action replaces the one before it.
+ * a third; never more than three, the oldest done one going first. One with an action replaces the
+ * one before it from the same source.
  */
 export function stacked(list: readonly Toast[], added: Toast): Toast[] {
-  const next = [
-    ...list.filter((toast) => toast.text !== added.text && !(added.action && toast.action)),
-    added,
-  ];
+  const sameAction = (toast: Toast) =>
+    added.action !== undefined &&
+    toast.action !== undefined &&
+    toast.action.source === added.action.source;
+  const next = [...list.filter((toast) => toast.text !== added.text && !sameAction(toast)), added];
   while (next.length > 2) {
     const oldest = next.findIndex((toast) => !stays(toast) && toast !== added);
     if (oldest < 0) break;
     next.splice(oldest, 1);
+  }
+  // Three at most (65.4): past that, the oldest of those that stay goes, an error last.
+  while (next.length > 3) {
+    const oldest = next.findIndex((toast) => toast.kind !== 'error' && toast !== added);
+    next.splice(oldest < 0 ? 0 : oldest, 1);
   }
   return next;
 }
@@ -110,14 +128,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   // 닫기 with the focus in that toast gives it back to what raised the toast (59.1), or to the
   // page's heading when that is gone, hidden or was nothing; never the body.
-  const close = useCallback((id: number, trigger?: HTMLElement | null) => {
+  const close = useCallback(({ id, trigger, action }: Toast) => {
     const pill = stack.current?.querySelector(`#toast-${id}`);
     if (pill?.contains(document.activeElement)) {
-      trigger?.focus();
+      (trigger?.isConnected ? trigger : (action?.back?.() ?? trigger))?.focus();
       if (pill.contains(document.activeElement)) {
         const heading = document.querySelector<HTMLElement>('main h1');
         if (heading !== null && !heading.hasAttribute('tabindex')) heading.tabIndex = -1;
-        heading?.focus();
+        heading?.focus({ preventScroll: true });
       }
     }
     setLeaving((ids) => new Set(ids).add(id));
@@ -140,7 +158,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       const added = { id: nextId.current, kind, text, action, trigger };
       setToasts((list) => stacked(list, added));
       if (kind !== 'error') setWaiting(added);
-      return () => close(added.id, trigger);
+      return () => close(added);
     },
     [close],
   );
@@ -154,7 +172,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented || escTaken(event.target)) return;
       event.preventDefault();
-      close(newest.id, newest.trigger);
+      close(newest);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -168,14 +186,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             key={toast.id}
             toast={toast}
             leaving={leaving.has(toast.id)}
-            onClose={() => close(toast.id, toast.trigger)}
+            onClose={() => close(toast)}
           />
         ))}
       </div>
       {children}
       {/* A live region, not role=status, after the page: its own status lines and live regions stay the first. */}
       <div aria-live="polite" aria-atomic="true" className="visually-hidden toast-live">
-        {heard && <p key={heard.id}>{heard.text}</p>}
+        {heard && <p key={heard.id}>{heard.action?.said ?? heard.text}</p>}
       </div>
     </ToastContext.Provider>
   );

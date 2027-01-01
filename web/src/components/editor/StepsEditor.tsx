@@ -31,6 +31,7 @@ import { takesTwoTargets } from '../../tactic/editor/targets';
 import { timingText } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import type { TacticNames } from '../../tactic/names';
+import { objectOf } from '../../tactic/particles';
 import { useGameButton } from '../GameButton';
 import { UndoIcon } from '../GameIcons';
 import { IgTextArea } from '../IgField';
@@ -162,6 +163,10 @@ export function StepsEditor({
     focusLater(back ? stepFocus(shown.stepId) : ADD_CARD);
   }, [content, party, focusLater]);
   useEffect(() => () => deleted.current?.dismiss(), []);
+  // The toast's 되돌리기 runs later: the undo of that render, not of the delete's (a save in
+  // between changes which pictures an undo may bring back).
+  const undoNow = useRef(history.undo);
+  undoNow.current = history.undo;
 
   const { view, handlers, plugins } = useStepsDrag({
     steps,
@@ -319,14 +324,21 @@ export function StepsEditor({
       onChoose(null);
       onChooseBlock(null);
       const left = out.left;
+      const placed = next ? stepFocus(next.id) : ADD_CARD;
       if (left) {
+        const what =
+          step.kind === 'card' ? cardWords(step) : `${step.label.trim() || '이름 없는'} 구분선`;
         const dismiss = toast(
           'done',
-          step.kind === 'card' ? '카드를 지웠습니다' : '구분선을 지웠습니다',
+          step.kind === 'card' ? '카드를 지웠습니다.' : '구분선을 지웠습니다.',
           {
             label: '되돌리기',
+            source: 'steps',
+            said: `${objectOf(what)} 지웠습니다. 되돌리기로 되살릴 수 있습니다.`,
+            // 닫기 gives the focus where the delete put it: the trash that raised it is gone.
+            back: () => document.querySelector<HTMLElement>(`[data-focus="${placed}"]`),
             run: () => {
-              history.undo();
+              undoNow.current();
               // The undo picks the step back; the focus goes with it.
               focusLater(stepFocus(step.id));
             },
@@ -334,7 +346,7 @@ export function StepsEditor({
         );
         deleted.current = { stepId: step.id, left, dismiss };
       }
-      focusLater(next ? stepFocus(next.id) : ADD_CARD);
+      focusLater(placed);
     },
     chooseBlock: (blockId) => onChooseBlock(blockId),
   };
