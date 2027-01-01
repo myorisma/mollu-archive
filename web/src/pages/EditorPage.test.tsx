@@ -1210,6 +1210,35 @@ describe('EditorPage', () => {
     );
   });
 
+  it('loads again from 다시 불러오기, and puts the focus on 저장', async () => {
+    let reads = 0;
+    serveExample({
+      'GET /api/v1/students': () =>
+        reads++ === 0 ? problem(500) : Response.json({ students: [], anyReleasedOn: true }),
+    });
+    render(<App router={createMemoryRouter(routes, { initialEntries: ['/tactics/T1/edit'] })} />);
+
+    const retry = await screen.findByRole('button', { name: '다시 불러오기' });
+    fireEvent.click(retry);
+
+    await screen.findByRole('textbox', { name: '택틱 제목' });
+    await waitFor(() => expect(document.activeElement).toBe(saveButton()));
+  });
+
+  it('puts the focus on the h1 when 다시 불러오기 finds the tactic gone', async () => {
+    let reads = 0;
+    serveExample({
+      'GET /api/v1/tactics/T1/edit': () =>
+        reads++ === 0 ? problem(500) : problem(404, 'tacticNotFound'),
+    });
+    render(<App router={createMemoryRouter(routes, { initialEntries: ['/tactics/T1/edit'] })} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: '다시 불러오기' }));
+
+    const gone = await screen.findByRole('heading', { name: '없는 택틱입니다' });
+    await waitFor(() => expect(document.activeElement).toBe(gone));
+  });
+
   it('says that the tactic is gone on a 404', async () => {
     serveExample({ [PUT]: () => problem(404, 'tacticNotFound') });
     await openEditor();

@@ -1,11 +1,11 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../App';
 import type { Boss } from '../api';
 import { pickBoss } from '../testing/bossPicker';
 import { editServer } from '../testing/editorFixtures';
-import { fakeServer, isOff, member, notLoggedIn, settle } from '../testing/fakeServer';
+import { fakeServer, isOff, member, notLoggedIn, problem, settle } from '../testing/fakeServer';
 
 afterEach(() => {
   cleanup();
@@ -57,6 +57,23 @@ describe('NewTacticPage', () => {
     // A member's page sends a guest home with the notice (spec 7, 2026-12-04).
     expect(await screen.findByText('로그인하면 볼 수 있는 페이지예요')).toBeTruthy();
     expect(screen.queryByRole('button', { name: '파티 편성으로' })).toBeNull();
+  });
+
+  it('reads the bosses again from 다시 불러오기, and puts the focus on the h1', async () => {
+    let reads = 0;
+    fakeServer({
+      'GET /api/v1/me': () => Response.json(member()),
+      'GET /api/v1/bosses': () =>
+        reads++ === 0 ? problem(500) : Response.json({ bosses: [ALPHA] }),
+    });
+    openNew();
+
+    fireEvent.click(await screen.findByRole('button', { name: '다시 불러오기' }));
+
+    await screen.findByRole('button', { name: '파티 편성으로' });
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })),
+    );
   });
 
   // direction.md 51.2c: the 콘텐츠 and 지형 rows are joined toggle plates; 난이도 keeps its boxes (the
