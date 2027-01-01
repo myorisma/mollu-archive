@@ -216,7 +216,7 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   await page.locator('details.cover > summary').click();
   await page.getByRole('textbox', { name: '설명' }).fill('끝까지 브라우저에서 썼습니다.');
   await page.getByRole('textbox', { name: '점수' }).fill('4006+');
-  await page.getByRole('textbox', { name: '클리어 타임' }).fill('03:05.250');
+  await page.getByRole('textbox', { name: /클리어 타임$/ }).fill('03:05.250');
   await save(page);
 
   // The read screen shows the same, reached by the list of the member's tactics.
@@ -814,17 +814,17 @@ test('the window title, the fold and the preview line up', async ({ page, contex
 
   // A field beside one with a hint keeps its input's own height.
   const cover = page.locator('details.cover');
-  for (const name of ['참고 영상', '점수', '클리어 타임']) {
+  for (const name of ['참고 영상', '점수']) {
     const field = cover.getByLabel(name, { exact: true });
     // Firefox gives 43.99997.
     expect((await boxOf(field)).height, name).toBeCloseTo(44, 1);
   }
-  // The season box is a field like them: 44px high and as wide as its row neighbour, 클리어 타임
+  // The season box is a field like them: 44px high and as wide as its row neighbour, 점수
   // (direction.md 29.2); the neighbour's width is its ig-field plate's (51.2a).
   const season = await boxOf(cover.getByRole('combobox', { name: '시즌' }));
   expect(season.height).toBeCloseTo(44, 0);
   expect(season.width).toBeCloseTo(
-    (await boxOf(cover.getByLabel('클리어 타임', { exact: true }).locator('..'))).width,
+    (await boxOf(cover.getByLabel('점수', { exact: true }).locator('..'))).width,
     0,
   );
 

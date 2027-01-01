@@ -216,6 +216,7 @@ describe('the type', () => {
       '.lock-chip: var(--size-2xs)',
       // The tag's name under the student's name on a palette step-tag row (direction.md 36.3).
       '.pal-ex-tag-name: var(--size-2xs)',
+      '.clear-time-hint: var(--size-2xs)',
       // The steps header's count and the digit keys' plates (direction.md 29.8).
       '.steps-count: var(--size-2xs)',
       // The steps header's key hint caps, so the adders and the hint keep one row at 320 (57.2).

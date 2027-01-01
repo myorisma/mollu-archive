@@ -11761,9 +11761,6 @@
           "bossKey" : {
             "type" : "string"
           },
-          "clearTime" : {
-            "type" : [ "string", "null" ]
-          },
           "content" : {
             "type" : "string",
             "enum" : [ "total_assault", "grand_assault" ]

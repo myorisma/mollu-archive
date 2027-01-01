@@ -223,18 +223,18 @@ describe('EditorPage', () => {
     expect(router.state.location.pathname).toBe('/tactics/T1/edit');
   });
 
-  it('lists 택틱 정보 as 점수, 클리어 타임, 시즌, 참고 영상, 설명 (direction.md 38.5)', async () => {
+  it('lists 택틱 정보 as 점수, 시즌, 참고 영상, 설명 (direction.md 38.5)', async () => {
     editServer();
     await openEditor();
 
     const cover = document.querySelector('details.cover');
     expect(cover?.querySelector('.summary-hint')?.textContent).toBe(
-      '점수, 클리어 타임, 시즌 태그, 참고 영상, 설명',
+      '점수, 시즌 태그, 참고 영상, 설명',
     );
     const labels = [...(cover?.querySelectorAll('.cover-grid > .field') ?? [])].map(
       (field) => field.querySelector('label, .boss-picker-label')?.textContent,
     );
-    expect(labels).toEqual(['점수', '클리어 타임', '시즌', '참고 영상', '설명']);
+    expect(labels).toEqual(['점수', '시즌', '참고 영상', '설명']);
     // The description stays two cells wide, last.
     expect(
       cover?.querySelector('.cover-grid > .field:last-child')?.classList.contains('wide'),
@@ -1047,7 +1047,7 @@ describe('EditorPage', () => {
   });
 
   // Spec 6.3 "Starting HP", 6.5: two optional numbers, and the score and clear time as text.
-  it('saves the starting HP as bars and ten thousands, and the score and clear time as text', async () => {
+  it('saves the starting HP as bars and ten thousands, the score and the party clear time as text', async () => {
     const server = serveExample({
       [PUT]: savedAnswer(4),
     });
@@ -1060,7 +1060,7 @@ describe('EditorPage', () => {
     fireEvent.change(man, { target: { value: '3800.5' } });
     expect(screen.queryByRole('textbox', { name: '원작자' })).toBeNull();
     fireEvent.change(screen.getByRole('textbox', { name: '점수' }), { target: { value: '4006+' } });
-    fireEvent.change(screen.getByRole('textbox', { name: '클리어 타임' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: /클리어 타임$/ }), {
       target: { value: '약 3분' },
     });
     fireEvent.click(saveButton());
@@ -1072,7 +1072,8 @@ describe('EditorPage', () => {
     expect(sent.tactic.document.schemaVersion).toBe(2);
     expect(sent.tactic.document.parties[0].startHp).toEqual({ man: 3800.5 });
     expect(sent.tactic.score).toBe('4006+');
-    expect(sent.tactic.clearTime).toBe('약 3분');
+    expect(sent.tactic.document.parties[0].clearTime).toBe('약 3분');
+    expect(sent.tactic).not.toHaveProperty('clearTime');
     expect(sent.tactic).not.toHaveProperty('originalAuthor');
   });
 
@@ -2724,30 +2725,64 @@ describe('EditorPage: the growth table', () => {
     expect(required()).toEqual([null, null]);
   });
 
-  it('closes the steps with the score and the clear time, locked, after the slot (38.5)', async () => {
-    serveExample();
+  it("closes each party's steps with its clear time field, the score on the last party (38.5)", async () => {
+    const two = structuredClone(EXAMPLE);
+    two.parties.push({ ...structuredClone(EXAMPLE.parties[0]), name: '2파티', steps: [] });
+    const { sent } = serveExample({ [PUT]: savedAnswer(4) }, two);
     await openEditor();
     const steps = screen.getByRole('region', { name: /택틱 수정/ });
-    const line = () => steps.querySelector('.steps-closing');
-    // Neither value: no line.
-    expect(line()).toBeNull();
+    // The shown party's steps box: each party has its own.
+    const line = () =>
+      screen
+        .getByRole('region', { name: /택틱 수정/ })
+        .querySelector('.steps-closing') as HTMLElement;
+    const field = (name: string) =>
+      within(line()).getByRole('textbox', { name: `${name} 클리어 타임` });
+    // Always there, also with no time: a field and a lock, nothing to press; the first party has no
+    // score, so its hint gives the example.
+    expect(field('1파티').getAttribute('placeholder')).toBe('0:00.000');
+    expect(line().querySelector('.fixed-divider-lock')).toBeTruthy();
+    expect(within(line()).queryByRole('button')).toBeNull();
+    const slot = steps.querySelector('.steps-add-slot') as HTMLElement;
+    expect(slot.compareDocumentPosition(line()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(line().textContent).toContain('예: 0:52.300, 약 1분');
+
     fireEvent.change(screen.getByRole('textbox', { name: '점수' }), {
       target: { value: '39528000' },
     });
-    expect(line()?.textContent).toBe('점수 39,528,000');
-    fireEvent.change(screen.getByRole('textbox', { name: '클리어 타임' }), {
-      target: { value: '03:12.345' },
-    });
-    const closing = line() as HTMLElement;
-    expect(
-      [...closing.querySelectorAll('.closing-piece')].map((piece) => piece.textContent),
-    ).toEqual(['점수 39,528,000', '클리어 타임 03:12.345']);
-    // Last in the box, after the slot; a lock, nothing to press.
-    const slot = steps.querySelector('.steps-add-slot') as HTMLElement;
-    expect(slot.compareDocumentPosition(closing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(closing.querySelector('.fixed-divider-lock')).toBeTruthy();
-    expect(within(closing).queryByRole('button')).toBeNull();
-    expect(within(closing).queryByRole('textbox')).toBeNull();
+    expect(line().querySelector('.clear-time-score')).toBeNull();
+    fireEvent.change(field('1파티'), { target: { value: '0:52.300' } });
+
+    fireEvent.click(screen.getByRole('tab', { name: '2파티' }));
+    expect(line().querySelector('.clear-time-score')?.textContent).toBe('점수 39,528,000');
+    expect(line().textContent).toContain('마지막 파티에만 보여요.');
+    fireEvent.change(field('2파티'), { target: { value: '0:47.666' } });
+    // Emptied: the key goes (spec 6.3).
+    fireEvent.change(field('2파티'), { target: { value: ' ' } });
+    fireEvent.change(field('2파티'), { target: { value: '0:47.666' } });
+    fireEvent.click(saveButton());
+    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+
+    const body = puts(sent)[0].body as { tactic: { document: TacticDocument } };
+    expect(body.tactic.document.parties.map((party) => party.clearTime)).toEqual([
+      '0:52.300',
+      '0:47.666',
+    ]);
+  });
+
+  it('takes the party clear time away when its field is emptied (spec 6.3)', async () => {
+    const timed = structuredClone(EXAMPLE);
+    timed.parties[0].clearTime = '약 1분';
+    const { sent } = serveExample({ [PUT]: savedAnswer(4) }, timed);
+    await openEditor();
+    const field = screen.getByRole('textbox', { name: '1파티 클리어 타임' }) as HTMLInputElement;
+    expect(field.value).toBe('약 1분');
+    fireEvent.change(field, { target: { value: '   ' } });
+    fireEvent.click(saveButton());
+    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+
+    const body = puts(sent)[0].body as { tactic: { document: TacticDocument } };
+    expect(body.tactic.document.parties[0]).not.toHaveProperty('clearTime');
   });
 
   it('shows a faded example card and dividers at 0 steps, never saved, gone after the first card (T10)', async () => {

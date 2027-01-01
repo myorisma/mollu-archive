@@ -398,7 +398,10 @@ test('the head and the row for the author, a member and a visitor (5.10c)', asyn
   const full = await createTactic(context, page, {
     title: '점수와 영상',
     score: '39528000',
-    clearTime: '03:12.345',
+    document: {
+      schemaVersion: 2,
+      parties: [{ ...SMALL_DOCUMENT.parties[0], clearTime: '03:12.345' }],
+    },
     videoUrl: VIDEO,
   });
   const bare = await createTactic(context, page, { title: '점수도 영상도 없음' });
@@ -1012,7 +1015,7 @@ for (const width of [390, 320, 1024]) {
   });
 }
 
-test('the clear time closes the tactic body, the same on every party tab', async ({
+test('each party tab closes with its own clear time, the score on the last one (38.5)', async ({
   page,
   context,
 }) => {
@@ -1027,22 +1030,32 @@ test('the clear time closes the tactic body, the same on every party tab', async
   };
   const publicId = await createTactic(context, page, {
     title: '두 파티',
-    clearTime: '03:12.345',
-    document: { schemaVersion: 2, parties: [party, second] },
+    score: '4010+',
+    document: {
+      schemaVersion: 2,
+      parties: [
+        { ...party, clearTime: '0:52.300' },
+        { ...second, clearTime: '0:47.666' },
+      ],
+    },
   });
   await openTactic(page, publicId);
   // Each panel ends with it, right after its cards (user decision 2026-12-11).
   const line = page.locator('.party-panel:not([hidden]) .read-clear-time');
-  for (const name of ['파티1', '파티2', '파티1']) {
+  const lines = {
+    파티1: ['클리어 타임 0:52.300', '0:52.300'],
+    파티2: ['점수 4010+ 클리어 타임 0:47.666', '0:47.666'],
+  };
+  for (const name of ['파티1', '파티2', '파티1'] as const) {
     await page.getByRole('tab', { name }).click();
-    await expect(line).toHaveText('클리어 타임 03:12.345');
+    await expect(line).toHaveText(lines[name][0]);
     await expect(line).toBeVisible();
-    await expect(line.locator('.num')).toHaveText('03:12.345');
+    await expect(line.locator('.closing-piece').last().locator('.num')).toHaveText(lines[name][1]);
   }
   // The popup draws it the same.
   await page.goto(`${readPath(publicId)}/popup`);
   await expect(page.locator('.party-panel:not([hidden]) .read-clear-time')).toHaveText(
-    '클리어 타임 03:12.345',
+    '클리어 타임 0:52.300',
   );
 });
 

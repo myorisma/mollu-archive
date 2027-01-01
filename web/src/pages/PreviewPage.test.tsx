@@ -148,7 +148,13 @@ describe('PreviewPage', () => {
         content: {
           ...data.content,
           score: '1234567',
-          clearTime: '02:59.000',
+          document: {
+            ...data.content.document,
+            parties: data.content.document.parties.map((party) => ({
+              ...party,
+              clearTime: '02:59.000',
+            })),
+          },
           videoUrl: 'https://youtu.be/dQw4w9WgXcQ',
         },
       },

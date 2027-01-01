@@ -40,8 +40,6 @@ data class TacticContent(
     val videoUrl: String?,
     /** Free text such as "4006+" (spec 6.5): shown as written, feeds no statistics. */
     val score: String?,
-    /** Free text, like [score]. */
-    val clearTime: String?,
     val document: TacticDocument,
 )
 

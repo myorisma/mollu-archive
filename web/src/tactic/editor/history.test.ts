@@ -9,6 +9,7 @@ import {
   moveStep,
   removeParty,
   removeStep,
+  setClearTime,
   setCover,
   setMemo,
   setPerfect,
@@ -182,5 +183,13 @@ describe('describeEdit', () => {
   it('names the cover fields', () => {
     expect(of(titled('새 제목'))).toEqual({ label: '제목 수정', party: null, stepId: null });
     expect(of(setCover(CONTENT, 'score', '4006+')).label).toBe('점수 수정');
+  });
+
+  it('names a party clear time, at its party (38.5)', () => {
+    expect(of(setClearTime(CONTENT, 0, '0:52.300'))).toEqual({
+      label: '클리어 시간 수정',
+      party: 0,
+      stepId: null,
+    });
   });
 });
