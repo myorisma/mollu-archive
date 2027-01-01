@@ -22,11 +22,8 @@ export const numberText = (value: number) => NUMBER.format(value);
 export const manText = (score: number) =>
   score < 10_000 ? numberText(score) : `${numberText(Math.round(score / 10_000))}만`;
 
-/** 「1위」, 「10,000위」, 「10만위」 (88.13 "Axes"): 만 only for a whole 만, so no two ticks read alike. */
-export const rankTick = (rank: number) =>
-  rank >= 100_000 && rank % 10_000 === 0
-    ? `${numberText(Math.round(rank / 10_000))}만위`
-    : `${numberText(rank)}위`;
+/** 「1위」, 「100,000위」: a rank on a scale, always in full with commas (88.13). */
+export const rankTick = (rank: number) => `${numberText(rank)}위`;
 
 /** The score of a point the line passes without a stored one there: 「약 3,937만 점」 (plan 7). */
 export const approxText = (score: number) =>

@@ -60,13 +60,11 @@ const CURVE: Curve = [
 ];
 
 describe('the words', () => {
-  it('writes scores in 만, ranks from 10만 in 만, and the rounded score', () => {
+  it('writes scores in 만, ranks in full, and the rounded score', () => {
     expect(manText(39_366_880)).toBe('3,937만');
     expect(rankTick(1)).toBe('1위');
     expect(rankTick(10_000)).toBe('10,000위');
-    expect(rankTick(100_000)).toBe('10만위');
-    // 만 only for whole 만; a tick between reads in full, so neighbouring ticks never read alike.
-    expect(rankTick(120_000)).toBe('12만위');
+    expect(rankTick(100_000)).toBe('100,000위');
     expect(rankTick(124_000)).toBe('124,000위');
     expect(rankTick(284_374)).toBe('284,374위');
     // Under 1만 a score reads in full, not 「0만」 (the lowest band's start in 표로 보기).

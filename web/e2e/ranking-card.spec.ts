@@ -61,7 +61,7 @@ const ranking = (seasonId: number, cut: number) => ({
   importedAt: '2026-12-10T00:00:00Z',
 });
 
-/** A made-up 대결전 curve: 1위 to the cut, the last score before the drop under the 플래티넘 axis, a drop at 25,870, a tail past 10만위. */
+/** A made-up 대결전 curve: 1위 to the cut, the last score before the drop under the 플래티넘 axis, a drop at 25,870, a tail past 100,000위. */
 function grandCurve(): Point[] {
   const points: Point[] = [];
   for (let rank = 1; rank <= 100; rank++) points.push([rank, 105_300_000 - rank * 1_000]);
@@ -243,6 +243,9 @@ test('전체: the value line reads a stored point, with its band, and a drag zoo
   );
   await expect(plot(page).getByText('플래티넘 컷 20,100위', { exact: true })).toBeVisible();
   await expect(plot(page).getByText('284,374위', { exact: true })).toBeVisible();
+  // One number form on the scale: every rank in full with commas (88.13).
+  await expect(plot(page).getByText('100,000위', { exact: true })).toBeVisible();
+  await expect(plot(page).getByText(/만위$/)).toHaveCount(0);
   await expect(plot(page).getByText('순위 →', { exact: true })).toBeVisible();
   await plot(page).focus();
   await page.keyboard.press('Home');
@@ -319,6 +322,10 @@ test('at 320 the value line keeps its 40px in both views, picked or not', async 
       expect((await read(page).boundingBox())?.height, `${view} ${key}`).toBe(40);
     }
     await page.keyboard.press('Escape');
+    // Zoomed too, the scale writes ranks in full (88.13).
+    await button(page, '확대').click();
+    await expect(plot(page).getByText(/만위$/)).toHaveCount(0);
+    await button(page, '축소').click();
   }
   await page.evaluate(() => window.scrollTo(9999, 0));
   expect(await page.evaluate(() => window.scrollX)).toBe(0);
@@ -350,7 +357,7 @@ test('a 대결전: the sum of three armours, 1위와 차이, the table marks and
     '기록124,374개',
     `1위${top.toLocaleString('en-US')}점`,
   ]);
-  // 전체 shows the drop and ends at the last rank, read in full past 10만위.
+  // 전체 shows the drop and ends at the last rank, read in full past 100,000위.
   await button(page, '전체').click();
   await expect(plot(page).getByText('124,374위', { exact: true })).toBeVisible();
   // 표로 보기: 1위, 5,000위, 10,000위, the cut, the last.
@@ -413,6 +420,7 @@ for (const theme of ['light', 'dark'] as const) {
             texts.map((text) => Number.parseFloat(getComputedStyle(text).fontSize)),
           );
         expect(Math.min(...sizes), `${width} ${view}`).toBeGreaterThanOrEqual(12);
+        await expect(plot(page).getByText(/만위$/)).toHaveCount(0);
       }
     }
   });
