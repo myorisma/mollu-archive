@@ -259,15 +259,27 @@ export function partShares(
   if (parts.length <= 1) return parts.map(() => 1);
   const least = MIN_PART / Math.max(1, usable);
   if (byBars) {
-    const bars = parts.reduce((sum, each) => sum + each.counts.length, 0);
-    const shares = parts.map((each) => each.counts.length / bars);
-    const extra = shares.reduce((sum, share) => sum + Math.max(0, least - share), 0);
-    const big = shares.reduce((sum, share) => sum + (share > least ? share : 0), 0);
-    return shares.map((share) => (share > least ? share - (extra * share) / big : least));
+    // Parts under the minimum get it; the rest share what is left by bars, again until none is under.
+    const small = new Set<number>();
+    for (;;) {
+      const free = 1 - small.size * least;
+      const bars = parts.reduce(
+        (sum, each, at) => (small.has(at) ? sum : sum + each.counts.length),
+        0,
+      );
+      const shares = parts.map((each, at) =>
+        small.has(at) ? least : (free * each.counts.length) / Math.max(1, bars),
+      );
+      const under = shares.findIndex((share, at) => !small.has(at) && share < least);
+      if (under < 0 || small.size === parts.length - 1) return shares;
+      small.add(under);
+    }
   }
   const others = parts.reduce((sum, each, at) => (at === main ? sum : sum + each.counts.length), 0);
   let shares = parts.map((each, at) =>
-    at === main ? 0 : Math.min(0.2, Math.max(0.12, least, (0.38 * each.counts.length) / others)),
+    at === main
+      ? 0
+      : Math.max(least, Math.min(0.2, Math.max(0.12, (0.38 * each.counts.length) / others))),
   );
   const rest = shares.reduce((sum, share) => sum + share, 0);
   if (rest > 0.5)
@@ -353,6 +365,25 @@ export function middleClear(tally: Tally, window: Window, limit: number): number
 /** Whether [window] holds a clear among the best [limit] ranks: a zoom always does. */
 export const holdsClear = (tally: Tally, window: Window, limit: number) =>
   Math.min(rankAt(tally, window.lo), limit) > rankAt(tally, window.hi);
+
+/**
+ * [window] if it holds a clear among the best [limit] ranks; else as wide, moved onto the nearest
+ * bar with one inside [base] (88.13: a zoom always holds a clear).
+ */
+export function withClear(tally: Tally, window: Window, base: Window, limit: number): Window {
+  if (holdsClear(tally, window, limit)) return window;
+  const middle = (window.lo + window.hi) / 2;
+  const at = firstFrom(tally, middle);
+  const near = [tally.from[at - 1], tally.from[at]]
+    .filter((from): from is number => from !== undefined && from >= base.lo && from < base.hi)
+    .sort(
+      (a, b) => Math.abs(a + tally.width / 2 - middle) - Math.abs(b + tally.width / 2 - middle),
+    )[0];
+  if (near === undefined) return window;
+  const half = (window.hi - window.lo) / 2;
+  const center = near + tally.width / 2;
+  return clampWindow(center - half, center + half, base, tally.width);
+}
 
 /** 「+」: half the shown scores around [around]. */
 export function zoomIn(window: Window, around: number, base: Window, width: number): Window {

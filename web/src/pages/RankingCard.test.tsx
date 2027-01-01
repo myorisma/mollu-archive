@@ -242,6 +242,46 @@ describe('일본 서버 순위 on the boss page', () => {
     }
   });
 
+  it('reads a bar two difficulties share as the higher one, with its exact rank and score', async () => {
+    // INSANE's top and TORMENT's lowest score fall in the same 1만 bar, 3,721만.
+    const shared = ranking(11, {
+      difficulties: [
+        band('torment', 1, 21_069, 37_210_000, 40_180_000),
+        band('insane', 21_070, 284_374, 0, 37_215_000),
+      ],
+    });
+    serve([shared]);
+    const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+      configurable: true,
+      get: () => 600,
+    });
+    try {
+      await open('/raids/solo', '가짜 혼자');
+      const plot = within(card()).getByRole('group', { name: /점수 분포/ });
+      // The first stop is INSANE's 2,999만 bar; the next is the shared one.
+      fireEvent.keyDown(plot, { key: 'Home' });
+      fireEvent.keyDown(plot, { key: 'ArrowRight' });
+      expect(card().querySelector('.rank-read-box')?.textContent).toBe(
+        '21,069위3,721만 점 · TORMENT',
+      );
+      expect(card().querySelector('p[aria-live]')?.textContent).toBe('3,721만 점은 21,069위예요.');
+    } finally {
+      if (width) Object.defineProperty(HTMLElement.prototype, 'clientWidth', width);
+    }
+  });
+
+  it('keeps the keyboard focus on the switch when it changes the view', async () => {
+    serve(BOTH);
+    await open('/raids/solo', '가짜 혼자');
+    const button = (name: string) => within(card()).getByRole('button', { name });
+    for (const view of ['전체', '플래티넘 구간']) {
+      button(view).focus();
+      fireEvent.click(button(view));
+      expect(document.activeElement, view).toBe(button(view));
+    }
+  });
+
   it('opens a season without score bars on 전체, with the dotted box on 플래티넘 구간', async () => {
     serve(BOTH, null);
     await open('/raids/solo', '가짜 혼자');

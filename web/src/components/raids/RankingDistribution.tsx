@@ -18,7 +18,6 @@ import {
   dropStrays,
   foldParts,
   holds,
-  holdsClear,
   middleClear,
   type Part,
   PLATINUM_SHARE,
@@ -33,6 +32,7 @@ import {
   tally,
   trimTail,
   type Window,
+  withClear,
   zoomIn,
 } from '../../rankingBars';
 import { bands, manText, numberText } from '../../rankingCurve';
@@ -90,7 +90,7 @@ type Label = { x: number; text: string; cut?: boolean; word?: boolean };
 type Placed = Label & { anchor: 'start' | 'middle' | 'end'; textX: number };
 
 /** Labels in the order of [items], each where it fits [gap] clear of those before; the rest go. */
-function placeLabels(
+export function placeLabels(
   items: readonly (Label | null)[],
   gap: number,
   right: number,
@@ -105,6 +105,7 @@ function placeLabels(
         ? [
             ['start', item.x + 3],
             ['middle', item.x - w / 2],
+            ['end', item.x - w - 3],
           ]
         : [
             ['middle', item.x - w / 2],
@@ -131,6 +132,29 @@ function placeLabels(
 }
 
 type Span = { part: Part; x: number; w: number };
+
+/**
+ * The difficulty names over the parts and their counts, centred on each part and kept inside the
+ * plot. A folded part keeps 「이하」 unless it would run into the next name (88.13).
+ */
+export function nameWords(spans: readonly Span[], width: number) {
+  const named = spans.filter((span) => span.part.name);
+  const place = (span: Span, word: string) => {
+    const count = `${numberText(span.part.runs)}개`;
+    const half = Math.max(textWidth(word), textWidth(count, 11)) / 2;
+    const middle = Math.min(Math.max(span.x + span.w / 2, SIDE + half), width - SIDE - half);
+    return { x: span.x, word, count, middle, half };
+  };
+  const short = (span: Span) => place(span, (span.part.name ?? '').replace(/ 이하$/, ''));
+  return named.map((span, at) => {
+    const full = place(span, span.part.name ?? '');
+    const [prev, next] = [named[at - 1], named[at + 1]].map((each) => each && short(each));
+    const clear =
+      (!prev || full.middle - full.half >= prev.middle + prev.half + 4) &&
+      (!next || full.middle + full.half <= next.middle - next.half - 4);
+    return clear ? full : short(span);
+  });
+}
 
 const xIn = (span: Span, score: number) =>
   span.x + ((score - span.part.lo) / (span.part.hi - span.part.lo)) * span.w;
@@ -229,12 +253,12 @@ function draw(
       ticks.push({ x: xIn(span, v), text: manText(v) });
     return ticks;
   });
-  // 「점수 →」 at the axis's right end, reserved before every score label.
+  // 「점수 →」 at the axis's right end, placed after the cut and before every other score label.
   const arrow: Label = { x: width - SIDE - textWidth('점수 →') / 2, text: '점수 →', word: true };
   const scoreLabels = placeLabels(
     [
-      arrow,
       cutX !== null && cut !== null ? { x: cutX, text: manText(cut), cut: true } : null,
+      arrow,
       ...scoreTicks,
     ],
     8,
@@ -345,7 +369,10 @@ export function RankingDistribution({
   /** The part under [px], or the nearest across a gap, and how far along it [px] is. */
   const spanAt = (px: number) => {
     const off = (span: Span) => Math.max(span.x - px, px - (span.x + span.w), 0);
-    const span = plot?.spans.reduce((best, each) => (off(each) < off(best) ? each : best));
+    const spans = plot?.spans ?? [];
+    const span = spans.length
+      ? spans.reduce((best, each) => (off(each) < off(best) ? each : best))
+      : undefined;
     return span ? { span, share: Math.min(1, Math.max(0, (px - span.x) / span.w)) } : null;
   };
   /** The score under [px], along the scale: a drag's end. */
@@ -405,9 +432,18 @@ export function RankingDistribution({
     // From the start and the release point: a quick flick may end before its last move is drawn.
     const { px, py } = svgPoint(event);
     if (drag.on || isDrag(drag, px, py)) {
-      const picked = clampWindow(scoreAtX(drag.x), scoreAtX(px), base, t.width);
-      // A pick over the whole view is no zoom.
-      if ((picked.lo > base.lo || picked.hi < base.hi) && holdsClear(t, picked, limit))
+      const picked = withClear(
+        t,
+        clampWindow(scoreAtX(drag.x), scoreAtX(px), base, t.width),
+        base,
+        limit,
+      );
+      // A pick over the whole view, or over the shown window again, is no zoom.
+      const now = zoom ?? base;
+      if (
+        (picked.lo > base.lo || picked.hi < base.hi) &&
+        (picked.lo !== now.lo || picked.hi !== now.hi)
+      )
         zoomTo(picked, [...back, zoom]);
       return;
     }
@@ -480,7 +516,10 @@ export function RankingDistribution({
                 onClick={() => {
                   if (!zoomable) return;
                   const around = shown?.score ?? middleClear(t, win, limit) + t.width / 2;
-                  zoomTo(zoomIn(win, around, base, t.width), [...back, zoom]);
+                  zoomTo(withClear(t, zoomIn(win, around, base, t.width), base, limit), [
+                    ...back,
+                    zoom,
+                  ]);
                 }}
               >
                 +
@@ -591,15 +630,7 @@ export function RankingDistribution({
                       </text>
                     ),
                 )}
-                {plot.spans.map(({ part, x, w }) => {
-                  if (!part.name) return null;
-                  const word =
-                    textWidth(part.name) > w + plot.gap - 4
-                      ? part.name.replace(/ 이하$/, '')
-                      : part.name;
-                  const count = `${numberText(part.runs)}개`;
-                  const half = Math.max(textWidth(word), textWidth(count, 11)) / 2;
-                  const middle = Math.min(Math.max(x + w / 2, SIDE + half), width - SIDE - half);
+                {nameWords(plot.spans, width).map(({ x, word, count, middle }) => {
                   return (
                     <g key={x}>
                       <text

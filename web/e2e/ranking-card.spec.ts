@@ -204,6 +204,11 @@ test('플래티넘 구간: the keys read a score, Esc clears it, 「+」 and 「
   const first = await live(page).textContent();
   await page.keyboard.press('ArrowRight');
   await expect(live(page)).not.toHaveText(first ?? '');
+  // The top bar, exactly: 1위 at 5,195만, TORMENT.
+  await page.keyboard.press('End');
+  await expect(read(page).locator('b')).toHaveText('1위');
+  await expect(read(page)).toHaveText('1위5,195만 점 · TORMENT');
+  await expect(live(page)).toHaveText('5,195만 점은 1위예요.');
   await page.keyboard.press('Escape');
   await expect(read(page)).toHaveText('누르거나 올려 두면 그 점수의 순위가 나와요.');
 
@@ -230,6 +235,45 @@ test('플래티넘 구간: a sideways drag zooms in, and 「−」 takes it back
   await button(page, '축소').click();
   await expect(range(page)).toHaveCount(0);
 });
+
+test('플래티넘 구간: a finger dragged sideways zooms in', async ({ page }) => {
+  await openCard(page, 390);
+  const box = await area(page);
+  const svg = plot(page).locator('svg');
+  const at = (share: number) => ({
+    clientX: box.left + (box.right - box.left) * share,
+    clientY: (box.top + box.bottom) / 2,
+    pointerType: 'touch',
+    pointerId: 7,
+    isPrimary: true,
+  });
+  await svg.dispatchEvent('pointerdown', at(0.3));
+  await svg.dispatchEvent('pointermove', at(0.45));
+  await svg.dispatchEvent('pointermove', at(0.6));
+  await svg.dispatchEvent('pointerup', at(0.6));
+  await expect(range(page)).toHaveText(/^[\d,]+만 ~ [\d,]+만 점$/);
+});
+
+for (const width of [320, 390]) {
+  test(`every word of a 대결전 over 1억 stays inside the drawing at ${width}, in both views`, async ({
+    page,
+  }) => {
+    await openCard(page, width, 'kaiten');
+    for (const view of ['플래티넘 구간', '전체']) {
+      await button(page, view).click();
+      const out = await plot(page).evaluate((element) => {
+        const svg = (element.querySelector('svg') as SVGSVGElement).getBoundingClientRect();
+        return [...element.querySelectorAll('svg text')]
+          .map((text) => ({ text: text.textContent, box: text.getBoundingClientRect() }))
+          .filter(({ box }) => box.left < svg.left - 0.5 || box.right > svg.right + 0.5)
+          .map(({ text }) => text);
+      });
+      expect(out, view).toEqual([]);
+    }
+    // 전체's score labels here reach 1억: 「10,000만」 is drawn whole.
+    await expect(plot(page).getByText('10,000만', { exact: true })).toBeVisible();
+  });
+}
 
 test('전체: the value line reads a stored point, with its band, and a drag zooms by rank', async ({
   page,

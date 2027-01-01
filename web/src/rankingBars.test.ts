@@ -20,6 +20,7 @@ import {
   splitParts,
   tally,
   trimTail,
+  withClear,
   zoomIn,
 } from './rankingBars';
 
@@ -168,6 +169,27 @@ describe('the parts of the curve', () => {
     expect(zoomed[0]).toBeCloseTo(0.056, 9);
     expect(zoomed.reduce((sum, share) => sum + share, 0)).toBeCloseTo(1, 9);
   });
+
+  it('keeps every part at least 56px on a narrow plot, the cap and the by-bars split too', () => {
+    // 320 wide: 56px is over 20% of the usable width, so the minimum wins over the cap.
+    const narrow = partShares(
+      [part(0, Array(10).fill(1)), part(0, Array(10).fill(1)), part(0, Array(100).fill(1))],
+      2,
+      260,
+      false,
+    );
+    for (const share of narrow.slice(0, 2)) expect(share * 260).toBeGreaterThanOrEqual(56 - 1e-9);
+    expect(narrow.reduce((sum, share) => sum + share, 0)).toBeCloseTo(1, 9);
+    // By bars, taking from the larger parts never pushes one of them under 56px.
+    const byBars = partShares(
+      [part(0, Array(5).fill(1)), part(0, Array(30).fill(1)), part(0, Array(65).fill(1))],
+      2,
+      210,
+      true,
+    );
+    for (const share of byBars) expect(share * 210).toBeGreaterThanOrEqual(56 - 1e-9);
+    expect(byBars.reduce((sum, share) => sum + share, 0)).toBeCloseTo(1, 9);
+  });
 });
 
 describe('the smooth curve', () => {
@@ -220,6 +242,27 @@ describe('the zoom', () => {
     expect(holdsClear(gapped, { lo: 0, hi: 20_000 }, 8)).toBe(true);
     // The best 3 are all at 100만: the 1만 bar holds no clear of the range.
     expect(holdsClear(gapped, { lo: 0, hi: 20_000 }, 3)).toBe(false);
+  });
+
+  it('moves a window with no clear onto the nearest clear, keeping its width', () => {
+    const gapped = tally({
+      width: 10_000,
+      bars: [
+        [10_000, 3],
+        [1_000_000, 5],
+      ],
+    });
+    const all = { lo: 10_000, hi: 1_010_000 };
+    const held = { lo: 0, hi: 200_000 };
+    expect(withClear(gapped, held, all, 8)).toBe(held);
+    // Nearer 100만 than 1만: moved up to hold the 100만 bar, as wide as before, inside the view.
+    const moved = withClear(gapped, { lo: 700_000, hi: 900_000 }, all, 8);
+    expect(moved).toEqual({ lo: 810_000, hi: 1_010_000 });
+    expect(holdsClear(gapped, moved, 8)).toBe(true);
+    // Nearer 1만: moved down.
+    const down = withClear(gapped, { lo: 200_000, hi: 400_000 }, all, 8);
+    expect(down).toEqual({ lo: 10_000, hi: 210_000 });
+    expect(holdsClear(gapped, down, 8)).toBe(true);
   });
 
   it('halves with + around the pick, and stops at 20 bars', () => {

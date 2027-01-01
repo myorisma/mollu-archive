@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   fetchRankingSeason,
   fetchRankingSeasons,
@@ -138,7 +138,21 @@ function RankingCardBody({
   const whole =
     stats !== null &&
     (hasCut ? (viewOf?.seasonId === stats.seasonId ? viewOf.whole : !scoreBars) : !scoreBars);
-  const pickView = (next: boolean) => stats && setViewOf({ seasonId: stats.seasonId, whole: next });
+  // Each view draws its own switch, so a press unmounts the focused part: the new view's pressed
+  // part takes the focus back.
+  const section = useRef<HTMLElement>(null);
+  const refocus = useRef(false);
+  const pickView = (next: boolean) => {
+    if (!stats) return;
+    refocus.current = true;
+    setViewOf({ seasonId: stats.seasonId, whole: next });
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the view changes
+  useEffect(() => {
+    if (!refocus.current) return;
+    refocus.current = false;
+    section.current?.querySelector<HTMLElement>('.rank-controls [aria-pressed="true"]')?.focus();
+  }, [whole]);
   const help =
     asTable || !loaded ? null : whole ? WHOLE_HELP : scoreBars ? DISTRIBUTION_HELP : null;
   const graphName = (what: string) =>
@@ -152,7 +166,7 @@ function RankingCardBody({
   }`;
 
   return (
-    <section className="surface rank-card" aria-labelledby="rank-card-title">
+    <section ref={section} className="surface rank-card" aria-labelledby="rank-card-title">
       <div className={help ? 'raid-seasons-head has-help' : 'raid-seasons-head'}>
         <div className="rank-title">
           <h2 id="rank-card-title">일본 서버 순위</h2>

@@ -39,7 +39,14 @@ const isDrag = (start: { x: number; y: number }, px: number, py: number) => {
   return dx > DRAG_START && dx >= dy;
 };
 
-type Mark = { x: number; text: string; anchor: 'start' | 'middle' | 'end'; cut?: boolean };
+/** [hidden]: room kept for a word drawn elsewhere (「↑ 점수」), not drawn as a mark. */
+type Mark = {
+  x: number;
+  text: string;
+  anchor: 'start' | 'middle' | 'end';
+  cut?: boolean;
+  hidden?: boolean;
+};
 
 /**
  * 전체 of 일본 서버 순위 (direction.md 88.13 "전체"): the rank curve, rank across from 1위 to the last,
@@ -74,14 +81,6 @@ export function RankingGraph({
 
   const narrow = width < 560;
   const height = narrow ? 260 : 300;
-  const left = narrow ? 50 : 56;
-  const plot = {
-    x: left,
-    y: TOP,
-    w: Math.max(0, width - left - RIGHT),
-    h: height - TOP - BOTTOM,
-  };
-  const floor = plot.y + plot.h;
   const base = wholeRange(curve);
   const range = zoom ?? base;
   const top = curve[0]?.[1] ?? 0;
@@ -94,6 +93,20 @@ export function RankingGraph({
         hi: top * 1.06,
         ticks: Array.from({ length: Math.floor(top / step) + 1 }, (_, at) => at * step),
       };
+  const tickText = (tick: number) => (tick === 0 ? '0' : manText(tick));
+  // Room for the widest score label (「10,000만」 over 1억) and 「↑ 점수」, with some to spare for
+  // the font's real widths.
+  const left =
+    Math.ceil(
+      Math.max(textWidth('↑ 점수'), ...axis.ticks.map((tick) => textWidth(tickText(tick)))) * 1.1,
+    ) + 10;
+  const plot = {
+    x: left,
+    y: TOP,
+    w: Math.max(0, width - left - RIGHT),
+    h: height - TOP - BOTTOM,
+  };
+  const floor = plot.y + plot.h;
   const span = Math.max(1, range.to - range.from);
   const x = (rank: number) => plot.x + ((rank - range.from) / span) * plot.w;
   const y = (score: number) => floor - ((score - axis.lo) / (axis.hi - axis.lo)) * plot.h;
@@ -132,8 +145,9 @@ export function RankingGraph({
         ? plot.x + plot.w
         : null;
 
-  // The rank scale: the cut, the last rank, then the round ranks where they stand 12px clear.
-  const marks: Mark[] = [];
+  // The rank scale: the cut, the last rank, then the round ranks where they stand 12px clear of
+  // each other and of 「↑ 점수」 on the same row.
+  const marks: Mark[] = [{ x: plot.x - 6, text: '↑ 점수', anchor: 'end', hidden: true }];
   const fits = (left: number, w: number) =>
     left >= 0 &&
     left + w <= width &&
@@ -147,15 +161,16 @@ export function RankingGraph({
     const w = textWidth(each.text);
     const l =
       each.anchor === 'start' ? each.x : each.anchor === 'end' ? each.x - w : each.x - w / 2;
-    if (fits(l, w)) marks.push(each);
+    if (!fits(l, w)) return false;
+    marks.push(each);
+    return true;
   };
-  if (cutX !== null)
-    mark({
-      x: cutX + 3,
-      text: narrow ? `${numberText(cutRank)}위` : `플래티넘 컷 ${numberText(cutRank)}위`,
-      anchor: 'start',
-      cut: true,
-    });
+  if (cutX !== null) {
+    const text = narrow ? `${numberText(cutRank)}위` : `플래티넘 컷 ${numberText(cutRank)}위`;
+    // Right of its line, or ending at it near the right end of a zoom.
+    if (!mark({ x: cutX + 3, text, anchor: 'start', cut: true }))
+      mark({ x: cutX - 3, text, anchor: 'end', cut: true });
+  }
   mark({ x: plot.x + plot.w, text: rankTick(range.to), anchor: 'end' });
   const rounds = zoom
     ? (() => {
@@ -187,7 +202,10 @@ export function RankingGraph({
     const word = DIFFICULTY_GAME_WORDS[each.difficulty];
     if (side[1] - side[0] < textWidth(word) + 8) return [];
     const middle = Math.round((from + to) / 2);
-    return [{ word, x: (side[0] + side[1]) / 2, y: y(scoreAt(curve, middle)) - 7 }];
+    // Over the line at its middle, kept under the rank scale's row.
+    return [
+      { word, x: (side[0] + side[1]) / 2, y: Math.max(plot.y + 16, y(scoreAt(curve, middle)) - 7) },
+    ];
   });
 
   const svgPoint = (event: PointerEvent<SVGSVGElement>) => {
@@ -226,8 +244,12 @@ export function RankingGraph({
     const { px, py } = svgPoint(event);
     if (now.on || isDrag(now, px, py)) {
       const picked = clampRange(now.rank, rankAtX(px), base);
-      // A pick over the whole view is no zoom.
-      if (picked.from > base.from || picked.to < base.to) zoomTo(picked, [...back, zoom]);
+      // A pick over the whole view, or over the shown range again, is no zoom.
+      if (
+        (picked.from > base.from || picked.to < base.to) &&
+        (picked.from !== range.from || picked.to !== range.to)
+      )
+        zoomTo(picked, [...back, zoom]);
       return;
     }
     setPointer({ ...pointerAt(curve, rankAtX(px), range), hover: event.pointerType === 'mouse' });
@@ -368,7 +390,7 @@ export function RankingGraph({
                   y2={y(tick)}
                 />
                 <text className="rank-label" x={plot.x - 6} y={y(tick) + 4} textAnchor="end">
-                  {tick === 0 ? '0' : manText(tick)}
+                  {tickText(tick)}
                 </text>
               </g>
             ))}
@@ -389,29 +411,35 @@ export function RankingGraph({
               </text>
             ))}
             <line className="rank-scale" x1={plot.x} x2={plot.x + plot.w} y1={plot.y} y2={plot.y} />
-            {marks.map((each) => {
-              const at =
-                each.cut && cutX !== null ? cutX : each.anchor === 'end' ? plot.x + plot.w : each.x;
-              return (
-                <g key={each.text}>
-                  <line
-                    className={each.cut ? 'rank-mark is-cut' : 'rank-mark'}
-                    x1={at}
-                    x2={at}
-                    y1={plot.y - 6}
-                    y2={plot.y}
-                  />
-                  <text
-                    className={each.cut ? 'rank-label is-cut' : 'rank-label'}
-                    x={each.x}
-                    y={plot.y - 10}
-                    textAnchor={each.anchor}
-                  >
-                    {each.text}
-                  </text>
-                </g>
-              );
-            })}
+            {marks
+              .filter((each) => !each.hidden)
+              .map((each) => {
+                const at =
+                  each.cut && cutX !== null
+                    ? cutX
+                    : each.anchor === 'end'
+                      ? plot.x + plot.w
+                      : each.x;
+                return (
+                  <g key={each.text}>
+                    <line
+                      className={each.cut ? 'rank-mark is-cut' : 'rank-mark'}
+                      x1={at}
+                      x2={at}
+                      y1={plot.y - 6}
+                      y2={plot.y}
+                    />
+                    <text
+                      className={each.cut ? 'rank-label is-cut' : 'rank-label'}
+                      x={each.x}
+                      y={plot.y - 10}
+                      textAnchor={each.anchor}
+                    >
+                      {each.text}
+                    </text>
+                  </g>
+                );
+              })}
             <text className="rank-label is-cut" x={plot.x - 6} y={plot.y - 10} textAnchor="end">
               ↑ 점수
             </text>
