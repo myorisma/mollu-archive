@@ -154,6 +154,8 @@ export function RankingGraph({
   const bandOf = (rank: number) => (seasonBands.length > 0 ? bandAt(season, rank) : null);
   const box = shown && !band && plot.w > 0 ? valueBox(shown, bandOf(shown.rank)) : null;
   const place = box?.place;
+  // The box with no clear spot on the plot goes to the zoom row (88.13).
+  const outside = box && !place ? box : null;
   function valueBox(at: Pointer, difficulty: ReturnType<typeof bandOf>) {
     // A score under the 플래티넘 구간 axis: the dot sits whole on the plot's bottom edge at its rank,
     // with no drop line; the box keeps the real rank and score (88.13).
@@ -266,58 +268,68 @@ export function RankingGraph({
           />
         )}
         <span className="rank-zoom">
-          {box && !place && (
-            // Read by the live region below, as the plot's box is.
-            <span className="rank-zoom-value" aria-hidden="true">
-              {/* Wrapped, the 「 · 」 ends the first line. */}
-              <span>
-                <b>{box.words[0]}</b> ·{' '}
+          <span className={zoom ? 'rank-zoom-in is-zoomed' : 'rank-zoom-in'}>
+            {/* Zoomed, an empty one keeps the box's line on a narrow row, so nothing moves. */}
+            {(zoom || outside) && (
+              // Read by the live region below, as the plot's box is.
+              <span
+                className={outside ? 'rank-zoom-value' : 'rank-zoom-value is-empty'}
+                aria-hidden="true"
+              >
+                {outside && (
+                  <>
+                    {/* Wrapped, the 「 · 」 ends the first line. */}
+                    <span>
+                      <b>{outside.words[0]}</b> ·{' '}
+                    </span>
+                    <span>{outside.words[1]}</span>
+                  </>
+                )}
               </span>
-              <span>{box.words[1]}</span>
-            </span>
-          )}
-          {zoom && (
+            )}
+            {zoom && (
+              <button
+                type="button"
+                className="text-action"
+                onClick={() => {
+                  show(null);
+                  // The button goes with the zoom; focus goes to the plot, not to the page.
+                  plotBox?.focus();
+                }}
+              >
+                처음으로
+              </button>
+            )}
             <button
               type="button"
-              className="text-action"
+              className="card-move-button rank-zoom-button"
+              aria-label="축소"
+              aria-disabled={zoom ? undefined : 'true'}
               onClick={() => {
-                show(null);
-                // The button goes with the zoom; focus goes to the plot, not to the page.
-                plotBox?.focus();
+                if (!zoom) return;
+                // After a drag there is no way back stored: twice the shown ranks.
+                if (back.length === 0) show(zoomOut(zoom, base));
+                else show(back[back.length - 1] ?? null, view, back.slice(0, -1));
               }}
             >
-              처음으로
+              −
             </button>
-          )}
-          <button
-            type="button"
-            className="card-move-button rank-zoom-button"
-            aria-label="축소"
-            aria-disabled={zoom ? undefined : 'true'}
-            onClick={() => {
-              if (!zoom) return;
-              // After a drag there is no way back stored: twice the shown ranks.
-              if (back.length === 0) show(zoomOut(zoom, base));
-              else show(back[back.length - 1] ?? null, view, back.slice(0, -1));
-            }}
-          >
-            −
-          </button>
-          <button
-            type="button"
-            className="card-move-button rank-zoom-button"
-            aria-label="확대"
-            aria-disabled={canZoomIn(range) ? undefined : 'true'}
-            onClick={() =>
-              canZoomIn(range) &&
-              show(zoomIn(range, shown?.rank ?? (range.from + range.to) / 2, base), view, [
-                ...back,
-                zoom,
-              ])
-            }
-          >
-            +
-          </button>
+            <button
+              type="button"
+              className="card-move-button rank-zoom-button"
+              aria-label="확대"
+              aria-disabled={canZoomIn(range) ? undefined : 'true'}
+              onClick={() =>
+                canZoomIn(range) &&
+                show(zoomIn(range, shown?.rank ?? (range.from + range.to) / 2, base), view, [
+                  ...back,
+                  zoom,
+                ])
+              }
+            >
+              +
+            </button>
+          </span>
         </span>
       </div>
       {/* biome-ignore lint/a11y/useSemanticElements: the plot is one focusable group (88.13). */}

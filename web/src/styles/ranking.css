@@ -45,13 +45,57 @@
   flex: 1 0 100%;
 }
 
-/* 처음으로, 「−」 and 「+」 at the row's end; under 40rem on their own row, at the end. */
+/* 처음으로, 「−」 and 「+」 at the row's end; under 40rem on their own row, at the end. The rest of
+   the line is a container, so a narrow zoom row can give the value box its own line. */
 .rank-zoom {
+  container: rank-zoom / inline-size;
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.rank-zoom-in {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 12px;
-  min-width: 0;
-  margin-inline-start: auto;
+}
+
+.rank-zoom-value.is-empty {
+  display: none;
+}
+
+/* Zoomed under 21rem (88.13): 처음으로, 「−」 and 「+」 on the first line, the value box on its own
+   line under them at the start. An empty box keeps that line while zoomed, so nothing moves. */
+@container rank-zoom (inline-size < 21rem) {
+  .rank-zoom-in.is-zoomed {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+    column-gap: 12px;
+    row-gap: var(--space-2);
+  }
+
+  .rank-zoom-in.is-zoomed > .text-action {
+    grid-area: 1 / 2;
+  }
+
+  .rank-zoom-in.is-zoomed > .rank-zoom-button:nth-last-child(2) {
+    grid-area: 1 / 3;
+  }
+
+  .rank-zoom-in.is-zoomed > .rank-zoom-button:last-child {
+    grid-area: 1 / 4;
+  }
+
+  .rank-zoom-in.is-zoomed > .rank-zoom-value {
+    grid-area: 2 / 1 / 3 / -1;
+    justify-self: start;
+    max-width: 100%;
+  }
+
+  .rank-zoom-in.is-zoomed > .rank-zoom-value.is-empty {
+    display: inline-flex;
+    visibility: hidden;
+  }
 }
 
 /* The value box with no clear spot on the plot (88.13, 320): one line as tall as the buttons, so
@@ -99,7 +143,7 @@
 }
 
 /* Off stays drawn, in the off look (88.13; not the editor's hidden off button). */
-.rank-zoom > .card-move-button.rank-zoom-button[aria-disabled="true"] {
+.rank-zoom-in > .card-move-button.rank-zoom-button[aria-disabled="true"] {
   border: 1px dashed var(--line-off);
   background: transparent;
   color: var(--ink-muted);

@@ -374,6 +374,56 @@ test('at 320 on a 대결전 플래티넘 구간 with no clear spot, the value bo
   expect(await page.evaluate(() => window.scrollX)).toBe(0);
 });
 
+test('zoomed at 320 with the cut in range, the value box gets its own line and nothing moves', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName === 'webkit', 'a clear spot in WebKit');
+  await openCard(page, 320, 'kaiten');
+  const controls = card(page).locator('.rank-controls');
+  const outside = card(page).locator('.rank-zoom-value:not(.is-empty)');
+  await plot(page).focus();
+  await page.keyboard.press('End');
+  for (let press = 0; press < 11; press++) await page.keyboard.press('ArrowLeft');
+  await card(page).getByRole('button', { name: '확대' }).click();
+  await expect(card(page).getByRole('button', { name: '처음으로' })).toBeVisible();
+  const height = (await controls.boundingBox())?.height;
+  const check = async (label: string) => {
+    expect((await controls.boundingBox())?.height, label).toBe(height);
+    for (const name of ['축소', '확대'])
+      expect((await card(page).getByRole('button', { name }).boundingBox())?.width, label).toBe(32);
+    if ((await outside.count()) > 0)
+      // Nothing spills past the box's border.
+      expect(
+        await outside.evaluate((element) => element.scrollWidth <= element.clientWidth),
+        label,
+      ).toBe(true);
+  };
+  await plot(page).focus();
+  await page.keyboard.press('Home');
+  let shown = 0;
+  for (let press = 0; press < 20; press++) {
+    if ((await outside.count()) > 0) shown++;
+    await check(`press ${press}`);
+    await page.keyboard.press('ArrowRight');
+  }
+  expect(shown).toBeGreaterThan(0);
+  const area = (await boxes(page)).plot;
+  for (let step = 0; step <= 10; step++) {
+    await page.mouse.move(
+      area.left + ((area.right - area.left) * step) / 10,
+      (area.top + area.bottom) / 2,
+    );
+    await check(`hover ${step}`);
+  }
+  // The box goes with the pointer; the row keeps its height.
+  await page.mouse.move(1, 1);
+  await expect(outside).toHaveCount(0);
+  await check('no box');
+  await page.evaluate(() => window.scrollTo(9999, 0));
+  expect(await page.evaluate(() => window.scrollX)).toBe(0);
+});
+
 for (const width of [360, 390]) {
   test(`at ${width} on a 대결전 플래티넘 구간 the value box stays on the plot, off the cut`, async ({
     page,
@@ -386,6 +436,18 @@ for (const width of [360, 390]) {
       expect(await onCut(page), `press ${press}`).toBe(false);
       await expect(card(page).locator('.rank-zoom-value')).toHaveCount(0);
       await page.keyboard.press('ArrowRight');
+    }
+    // Zoomed, the row here is under 21rem too: the same height over the presses, the squares 32px.
+    await card(page).getByRole('button', { name: '확대' }).click();
+    const controls = card(page).locator('.rank-controls');
+    const height = (await controls.boundingBox())?.height;
+    await plot(page).focus();
+    for (let press = 0; press < 10; press++) {
+      await page.keyboard.press('ArrowRight');
+      expect((await controls.boundingBox())?.height, `zoomed press ${press}`).toBe(height);
+      expect((await card(page).getByRole('button', { name: '확대' }).boundingBox())?.width).toBe(
+        32,
+      );
     }
   });
 }
