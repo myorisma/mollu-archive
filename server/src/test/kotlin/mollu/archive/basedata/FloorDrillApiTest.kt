@@ -2,6 +2,9 @@ package mollu.archive.basedata
 
 import mollu.archive.account.TestAuthClock
 import mollu.archive.account.TestAuthClockConfiguration
+import mollu.archive.basedata.schaledb.SchaleDbFixtures
+import mollu.archive.basedata.schaledb.SchaleDbSource
+import mollu.archive.basedata.schaledb.copy
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -81,13 +84,15 @@ class FloorDrillApiTest : BaseDataDbTest() {
             """{"name":"가짜 스킬 둘","description":"<b:가짜 능력치>이 오르는 가짜 설명!","kind":"passive","iconUrl":null}]}]"""
 
     private val boss =
-        """"boss":{"bossKey":"fake","name":"테스트층보스알파","armorTypes":["light"],"terrains":["street"],""" +
+        // Both fixture raids have the key fake: the name of the newest ID, the armor and terrain of all.
+        """"boss":{"bossKey":"fake","name":"테스트층보스브라보","armorTypes":["light","heavy"],""" +
+            """"terrains":["street","outdoor"],""" +
             """"portraitUrl":null,"lobbyBgUrl":null,"portraitFace":{"x":50,"y":50,"scale":1.0}}"""
 
     @Test
     fun `a boss page gives the 구간 of the import and the seasons of the schedule rows`() {
         runImport()
-        // Round 30 in Korea (the anchor), of another boss: the page leaves it out, the count keeps it.
+        // Round 30 in Korea (the anchor): the stored raid's key wins over the row's.
         val details = """{"multiFloorRaidId":1000002,"terrain":"outdoor","armorTypes":["heavy"],"bossKey":"other"}"""
         observation("global", "multi_floor_raid", details, "2026-12-09T02:00:00Z", "2026-12-23T02:00:00Z")
         val own = """{"multiFloorRaidId":1000001,"terrain":"street","armorTypes":["light"]}"""
@@ -95,16 +100,19 @@ class FloorDrillApiTest : BaseDataDbTest() {
 
         assertEquals(
             "{$boss,$sections," +
-                // The 미래시's Korean 32 for the fixture's Japan run of 1000002, first; 31 is our entry
-                // folded with the fixture's Korean run of the same ID; the Japan run has no number, as
-                // Japan's round 30 is not in the rows.
+                // By start, newest first: the 미래시's Korean 32 for the fixture's Japan run of 1000002;
+                // that Japan run, with no number as Japan's round 30 is not in the rows; 31, our row folded
+                // with the fixture's Korean run of the same ID; 30.
                 """"seasons":[{"season":32,"multiFloorRaidId":1000002,""" +
                 """"armorType":"heavy","terrain":"outdoor","jp":null,""" +
                 """"kr":{"startsAt":"2027-04-29T12:00:00Z","endsAt":"2027-05-22T15:33:20Z","forecast":true}},""" +
+                """{"season":null,"multiFloorRaidId":1000002,"armorType":"heavy","terrain":"outdoor",""" +
+                """"jp":{"startsAt":"2027-01-15T08:00:00Z","endsAt":"2027-02-07T11:33:20Z","forecast":false},""" +
+                """"kr":null},""" +
                 """{"season":31,"multiFloorRaidId":1000001,"armorType":"light","terrain":"street","jp":null,""" +
                 """"kr":{"startsAt":"2026-12-23T02:00:00Z","endsAt":"2027-01-15T08:00:00Z","forecast":false}},""" +
-                """{"season":null,"multiFloorRaidId":1000002,"armorType":"heavy","terrain":"outdoor",""" +
-                """"jp":{"startsAt":"2027-01-15T08:00:00Z","endsAt":"2027-02-07T11:33:20Z","forecast":false},"kr":null}]}""",
+                """{"season":30,"multiFloorRaidId":1000002,"armorType":"heavy","terrain":"outdoor","jp":null,""" +
+                """"kr":{"startsAt":"2026-12-09T02:00:00Z","endsAt":"2026-12-23T02:00:00Z","forecast":false}}]}""",
             json("/api/v1/multi-floor-raids/fake"),
         )
         assertEquals("{\"bosses\":[{${boss.removePrefix("\"boss\":{")}]}", json("/api/v1/multi-floor-raids"))
@@ -160,5 +168,31 @@ class FloorDrillApiTest : BaseDataDbTest() {
         assertEquals(0, dsl.fetchCount(dsl.selectFrom("multi_floor_raid_skills")))
         assertEquals(0, dsl.fetchCount(dsl.selectFrom("time_attack_step_rules").where("description is not null")))
         assertEquals(2, dsl.fetchCount(dsl.selectFrom("time_attack_step_rules")), "the names and icons stay")
+
+        // Lifted: the next import writes the texts again.
+        dsl.execute("delete from operation_flags where flag = 'game_text_hidden'")
+        runImport()
+        assertEquals(6, dsl.fetchCount(dsl.selectFrom("multi_floor_raid_skills")))
+        assertEquals(2, dsl.fetchCount(dsl.selectFrom("time_attack_step_rules").where("description is not null")))
+    }
+
+    @Test
+    fun `a raid or drill that does not read keeps its stored rows`() {
+        runImport()
+        val sections = dsl.fetchCount(dsl.selectFrom("multi_floor_raid_sections").where("raid_id = 1000001"))
+        val steps = dsl.fetchCount(dsl.selectFrom("time_attack_steps").where("time_attack_id = 1"))
+        val text = String(SchaleDbFixtures.read("raids.min.json"))
+        val alpha = """"FakeFloorAlpha", "DifficultyStartFloor": [1, 3, 5], "RaidFloors": [{"Level": """
+        val broken =
+            text
+                // 1000001's floors and drill 1's durations no longer read.
+                .replace(alpha + "10}", alpha + "0}")
+                .replace(""""BattleDuration": [180, 240]""", """"BattleDuration": [180]""")
+        runImport(SchaleDbSource { SchaleDbFixtures.files().copy(raids = broken.toByteArray()) })
+
+        assertEquals(2, sections)
+        assertEquals(2, steps)
+        assertEquals(sections, dsl.fetchCount(dsl.selectFrom("multi_floor_raid_sections").where("raid_id = 1000001")))
+        assertEquals(steps, dsl.fetchCount(dsl.selectFrom("time_attack_steps").where("time_attack_id = 1")))
     }
 }

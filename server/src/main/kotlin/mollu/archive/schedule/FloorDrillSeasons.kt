@@ -4,6 +4,7 @@ import mollu.archive.basedata.Region
 import org.slf4j.LoggerFactory
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 
 /** One server's run of a 제약해제결전 or 종합전술시험 round. */
 data class FloorDrillRun(
@@ -11,6 +12,8 @@ data class FloorDrillRun(
     val details: ScheduleDetails,
     /** A Korean run the 미래시 predicts. */
     val forecast: Boolean = false,
+    /** Its dates come from an official entry. */
+    val fromEntry: Boolean = false,
 )
 
 /** One season of the boss page (design standard 88.15): the two servers' runs of one round. */
@@ -57,16 +60,17 @@ class FloorDrillSeasons(
 
     /**
      * 제약해제결전: each server counted on its own from its round 30, forward and back, one per round
-     * in order of start; a gap of more than [MAX_GAP] between a round's end and the next start stops
-     * the count there. The runs of one number are one season when their IDs are equal; if not, the
-     * Japanese run and those beyond it, seen from round 30, have no number and no pair. A predicted
-     * Korean run keeps the 미래시's number.
+     * with a known ID in order of start (a run with no ID has no number). Korea from round 30 on
+     * counts as the 미래시 does, so both give one number; back from it, and for Japan, a gap of more
+     * than [MAX_GAP] between a round's end and the next start stops the count there. The runs of one
+     * number are one season when their IDs are equal; if not, the Japanese run and those beyond it,
+     * seen from round 30, have no number and no pair. A predicted Korean run keeps the 미래시's number.
      */
     fun multiFloorRaids(): List<FloorDrillSeason> {
         val kind = ScheduleKind.MULTI_FLOOR_RAID
-        val kr = counted(runs(kind, Region.GLOBAL), KR_ANCHOR)
+        val kr = counted(runs(kind, Region.GLOBAL), KR_ANCHOR, gapForward = false)
         val predicted = predicted(kind)
-        val jp = counted(runs(kind, Region.JP), JP_ANCHOR).toMutableList()
+        val jp = counted(runs(kind, Region.JP), JP_ANCHOR, gapForward = true).toMutableList()
         val krByNumber = (kr + predicted).mapNotNull { (run, n) -> n?.let { it to run } }.toMap()
         val mismatched =
             jp.mapNotNull { (run, n) ->
@@ -74,7 +78,13 @@ class FloorDrillSeasons(
                 n.takeIf { ForecastCalculator.raidId(partner.details) != ForecastCalculator.raidId(run.details) }
             }
         if (mismatched.isNotEmpty()) {
-            log.warn("제약해제결전: the Japanese and Korean rounds {} have other IDs; not paired from there", mismatched)
+            // Once per process and mismatch, not on every page view.
+            if (WARNED.add(mismatched)) {
+                log.warn(
+                    "제약해제결전: the Japanese and Korean rounds {} have other IDs; not paired from there",
+                    mismatched,
+                )
+            }
             val above = mismatched.filter { it >= ANCHOR_SEASON }.minOrNull()
             val below = mismatched.filter { it < ANCHOR_SEASON }.maxOrNull()
             jp.replaceAll { (run, n) ->
@@ -112,8 +122,9 @@ class FloorDrillSeasons(
         val runs =
             ForecastCalculator
                 .merged(records, entries)
-                .map { (obs, entry) -> FloorDrillRun(entry?.span ?: obs!!.span, obs?.details ?: entry!!.details) }
-                .sortedBy { it.span.start }
+                .map { (obs, entry) ->
+                    FloorDrillRun(entry?.span ?: obs!!.span, obs?.details ?: entry!!.details, fromEntry = entry != null)
+                }.sortedBy { it.span.start }
         val out = mutableListOf<FloorDrillRun>()
         for (run in runs) {
             val id = ForecastCalculator.raidId(run.details)
@@ -125,16 +136,15 @@ class FloorDrillSeasons(
             if (at < 0) {
                 out += run
             } else {
+                // An entry's dates win; between records, the first start and the latest known end.
                 val same = out[at]
-                val end =
-                    if (same.span.end == null ||
-                        run.span.end == null
-                    ) {
-                        null
-                    } else {
-                        maxOf(same.span.end, run.span.end)
+                val end = listOfNotNull(same.span.end, run.span.end).maxOrNull()
+                out[at] =
+                    when {
+                        same.fromEntry -> same
+                        run.fromEntry -> run.copy(details = same.details)
+                        else -> same.copy(span = Span(same.span.start, end))
                     }
-                out[at] = same.copy(span = Span(same.span.start, end))
             }
         }
         return out
@@ -149,6 +159,7 @@ class FloorDrillSeasons(
     private fun counted(
         runs: List<FloorDrillRun>,
         anchor: Pair<Int, Instant>,
+        gapForward: Boolean,
     ): List<Pair<FloorDrillRun, Int?>> {
         val at =
             runs.indexOfFirst {
@@ -163,27 +174,45 @@ class FloorDrillSeasons(
             earlier: FloorDrillRun,
             later: FloorDrillRun,
         ) = earlier.span.end.let { it == null || Duration.between(it, later.span.start) <= MAX_GAP }
+
+        fun counts(run: FloorDrillRun) = ForecastCalculator.raidId(run.details) != null
+        var last = runs[at]
+        var number = ANCHOR_SEASON
         for (i in at + 1 until runs.size) {
-            if (!joined(runs[i - 1], runs[i])) break
-            numbers[i] = ANCHOR_SEASON + (i - at)
+            if (!counts(runs[i])) continue
+            if (gapForward && !joined(last, runs[i])) break
+            number += 1
+            numbers[i] = number
+            last = runs[i]
         }
+        last = runs[at]
+        number = ANCHOR_SEASON
         for (i in at - 1 downTo 0) {
-            if (!joined(runs[i], runs[i + 1]) || ANCHOR_SEASON - (at - i) < 1) break
-            numbers[i] = ANCHOR_SEASON - (at - i)
+            if (!counts(runs[i])) continue
+            if (!joined(runs[i], last) || number - 1 < 1) break
+            number -= 1
+            numbers[i] = number
+            last = runs[i]
         }
         return runs.mapIndexed { i, run -> run to numbers[i] }
     }
 
-    /** By number, newest first; a season with no number after them, by its Korean, else Japanese, start. */
+    /**
+     * Newest first by start, Korean else Japanese (a predicted Korean run is Korean); on one start
+     * a season with a number first, then the bigger number (design standard 88.15).
+     */
     private fun newestFirst(seasons: List<FloorDrillSeason>) =
         seasons.sortedWith(
-            compareBy<FloorDrillSeason> { it.season == null }
-                .thenByDescending { it.season }
-                .thenByDescending { (it.kr ?: it.jp)!!.span.start },
+            compareByDescending<FloorDrillSeason> { (it.kr ?: it.jp)!!.span.start }
+                .thenBy { it.season == null }
+                .thenByDescending { it.season },
         )
 
     private companion object {
         const val ANCHOR_SEASON = 30
+
+        /** The mismatches already logged. */
+        val WARNED: MutableSet<List<Int>> = ConcurrentHashMap.newKeySet()
         val FOLD: Duration = Duration.ofDays(14)
         val MAX_GAP: Duration = Duration.ofDays(7)
 

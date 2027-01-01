@@ -21,14 +21,14 @@ class FloorDrillSeasonsTest {
         region: Region,
         details: ScheduleDetails,
         start: String,
-        days: Long,
+        days: Long?,
     ) = StoredObservation(
         nextId++,
         region,
         ScheduleJson.kindOf(details),
         "source",
         offset(start),
-        offset(start).plusDays(days),
+        days?.let { offset(start).plusDays(it) },
         details,
         OffsetDateTime.now(),
     )
@@ -54,25 +54,29 @@ class FloorDrillSeasonsTest {
         type: DungeonType = DungeonType.SHOOTING,
     ) = TimeAttackDetails(id, type, Terrain.STREET, listOf(ArmorType.LIGHT))
 
+    private fun input(
+        jp: List<StoredObservation> = emptyList(),
+        global: List<StoredObservation> = emptyList(),
+        entries: List<StoredEntry> = emptyList(),
+        now: String = "2027-01-01T12:00",
+    ) = ForecastInput(
+        now = offset(now).toInstant(),
+        events = emptyList(),
+        seasons = emptyList(),
+        jpObservations = jp,
+        globalObservations = global,
+        entries = entries,
+        backfillFrom = emptyMap(),
+        firstRecordDay = null,
+        japanOnlyStudents = emptyList(),
+    )
+
     private fun seasons(
         jp: List<StoredObservation> = emptyList(),
         global: List<StoredObservation> = emptyList(),
         entries: List<StoredEntry> = emptyList(),
         forecast: List<ForecastItem> = emptyList(),
-    ) = FloorDrillSeasons(
-        ForecastInput(
-            now = offset("2027-01-01T12:00").toInstant(),
-            events = emptyList(),
-            seasons = emptyList(),
-            jpObservations = jp,
-            globalObservations = global,
-            entries = entries,
-            backfillFrom = emptyMap(),
-            firstRecordDay = null,
-            japanOnlyStudents = emptyList(),
-        ),
-        forecast,
-    )
+    ) = FloorDrillSeasons(input(jp, global, entries), forecast)
 
     private fun predicted(
         details: ScheduleDetails,
@@ -209,7 +213,109 @@ class FloorDrillSeasonsTest {
             ).drills()
 
         assertEquals(
-            listOf("56: 56 / 56 예상", "10: 10 / —", "9: — / 9", "8: 8 / 8", "—: — / null"),
+            // By start, newest first: 10 ran in Japan only, before the entry with no ID ran in Korea.
+            listOf("56: 56 / 56 예상", "9: — / 9", "8: 8 / 8", "—: — / null", "10: 10 / —"),
+            result.lines(),
+        )
+    }
+
+    @Test
+    fun `from round 30 Korea takes the 미래시's number, a run with no ID is not counted, a gap does not stop it`() {
+        val noId = MultiFloorRaidDetails(null, Terrain.OUTDOOR, listOf(ArmorType.HEAVY), null)
+        val input =
+            input(
+                global =
+                    listOf(
+                        observation(Region.GLOBAL, raid(1000002), "2026-12-09T11:00", 14),
+                        observation(Region.GLOBAL, noId, "2026-12-23T11:00", 7),
+                        // 21 days after the last end.
+                        observation(Region.GLOBAL, raid(1000003), "2027-01-20T11:00", 14),
+                    ),
+                now = "2027-01-21T12:00",
+            )
+        val items = ForecastCalculator(input).calculate().items
+        val forecast =
+            items.single {
+                it.kind == ScheduleKind.MULTI_FLOOR_RAID &&
+                    it.details?.let(ForecastCalculator::raidId) == 1000003
+            }
+        val page = FloorDrillSeasons(input, items).multiFloorRaids()
+
+        assertEquals(31, forecast.season)
+        assertEquals(listOf("31: — / 1000003", "—: — / null", "30: — / 1000002"), page.lines())
+    }
+
+    @Test
+    fun `the list goes by start, newest first, and on one start the numbered season and the bigger number first`() {
+        val result =
+            seasons(
+                jp =
+                    listOf(
+                        observation(Region.JP, raid(1000007), "2026-12-20T11:00", 14),
+                        observation(Region.JP, raid(1000008), "2026-12-09T11:00", 14),
+                    ),
+                global = listOf(observation(Region.GLOBAL, raid(1000002), "2026-12-09T11:00", 14)),
+            ).multiFloorRaids()
+
+        assertEquals(listOf("—: 1000007 / —", "30: — / 1000002", "—: 1000008 / —"), result.lines())
+    }
+
+    @Test
+    fun `records of one round keep the entry's end, and a known end wins over none`() {
+        val withEntry =
+            seasons(
+                global =
+                    listOf(
+                        observation(Region.GLOBAL, raid(1000002), "2026-12-09T11:00", 14),
+                        observation(Region.GLOBAL, raid(1000002), "2026-12-10T11:00", 14),
+                    ),
+                entries = listOf(entry(EntryRegion.KR, raid(1000002), "2026-12-09T11:00", "2026-12-23T04:00")),
+            ).multiFloorRaids()
+        val records =
+            seasons(
+                global =
+                    listOf(
+                        observation(Region.GLOBAL, raid(1000002), "2026-12-09T11:00", null),
+                        observation(Region.GLOBAL, raid(1000002), "2026-12-10T11:00", 14),
+                    ),
+            ).multiFloorRaids()
+
+        assertEquals(
+            offset("2026-12-23T04:00").toInstant(),
+            withEntry
+                .single()
+                .kr!!
+                .span.end,
+        )
+        assertEquals(
+            offset("2026-12-24T11:00").toInstant(),
+            records
+                .single()
+                .kr!!
+                .span.end,
+        )
+    }
+
+    @Test
+    fun `a mismatch below 30 unpairs the Japanese run there and those before it`() {
+        val result =
+            seasons(
+                jp =
+                    listOf(
+                        observation(Region.JP, raid(1000000), "2026-07-28T11:00", 14),
+                        observation(Region.JP, raid(1000001), "2026-08-12T11:00", 14),
+                        observation(Region.JP, raid(1000002), "2026-08-27T11:00", 14),
+                    ),
+                global =
+                    listOf(
+                        observation(Region.GLOBAL, raid(1000000), "2026-11-10T11:00", 14),
+                        observation(Region.GLOBAL, raid(1000009), "2026-11-25T11:00", 14),
+                        observation(Region.GLOBAL, raid(1000002), "2026-12-09T11:00", 14),
+                    ),
+            ).multiFloorRaids()
+
+        assertEquals(
+            listOf("30: 1000002 / 1000002", "29: — / 1000009", "28: — / 1000000", "—: 1000001 / —", "—: 1000000 / —"),
             result.lines(),
         )
     }

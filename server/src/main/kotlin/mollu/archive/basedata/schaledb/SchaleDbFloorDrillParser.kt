@@ -52,8 +52,10 @@ data class FloorDrillList<T>(
 /**
  * Reads the 제약해제결전 구간 and the 종합전술시험 단계 from `raids.min.json` (plan
  * 2026-12-28-boss-pages-floor-drill, section 3). A list that is missing is null, and the import
- * keeps what it stored (the schedule part already reports the list); an entry that does not read is
- * a problem line and is kept as stored too.
+ * keeps what it stored (the schedule part already reports the list). So is a list with an entry
+ * without a usable `Id`, or one that gives nothing: a problem line, nothing deleted. An entry that
+ * does not read (a repeated `Id` too) is a problem line and is kept as stored; one out on neither
+ * server (`IsReleased`) is left out, as the page shows only what is out (spec 11.1).
  * [clean] turns a SchaleDB text into ours (the marks named, the formatting tags dropped).
  */
 internal object SchaleDbFloorDrillParser {
@@ -73,7 +75,7 @@ internal object SchaleDbFloorDrillParser {
         problems: MutableList<ScheduleProblem>,
     ): FloorDrillList<SchaleDbMultiFloorRaid>? {
         val list = raids.get("MultiFloorRaid")?.takeIf { it.isArray } ?: return null
-        return readEach(list, MULTI_FLOOR_RAIDS, "RaidFloors", problems) { id, node ->
+        return readEach(list, MULTI_FLOOR_RAIDS, problems) { id, node ->
             val stem = node.text("PathName").substringBefore('_')
             if (!MultiFloorRaidDetails.BOSS_KEY.matches(stem)) fail("PathName has no usable key")
             val terrain =
@@ -83,7 +85,7 @@ internal object SchaleDbFloorDrillParser {
                     ?.takeIf { it.isString }
                     ?.let { Terrain.fromSchaleDb(it.stringValue()) } ?: fail("Terrain is not one terrain")
             val starts = node.ints("DifficultyStartFloor")
-            val floors = node.list("RaidFloors").map { it.get("Level")?.positiveInt() ?: fail("a floor has no Level") }
+            val floors = node.list("RaidFloors").map { it.get("Level")?.level() ?: fail("a floor has no usable Level") }
             val bullets = node.list("BulletType")
             val skillLists = node.list("RaidSkillList")
             // A start past the last floor (125 today) has no floors: it is skipped.
@@ -149,7 +151,7 @@ internal object SchaleDbFloorDrillParser {
                 }?.associateBy { it.get("Id").longValue() }
                 ?: return null
         val list = raids.get("TimeAttack")?.takeIf { it.isArray } ?: return null
-        return readEach(list, DRILL_STEPS, "Level", problems) { _, node ->
+        return readEach(list, DRILL_STEPS, problems) { _, node ->
             val levels = node.ints("Level")
             val seconds = node.ints("BattleDuration")
             val rules = node.list("Rules")
@@ -159,7 +161,7 @@ internal object SchaleDbFloorDrillParser {
             levels.indices.map { i ->
                 SchaleDbDrillStep(
                     step = i + 1,
-                    level = levels[i].takeIf { it > 0 } ?: fail("Level[$i] is not positive"),
+                    level = levels[i].takeIf { it in 1..Short.MAX_VALUE } ?: fail("Level[$i] is not a usable level"),
                     battleSeconds = seconds[i].takeIf { it > 0 } ?: fail("BattleDuration[$i] is not positive"),
                     rules =
                         (rules[i].takeIf { it.isArray } ?: fail("Rules[$i] is not a list")).values().mapNotNull { ref ->
@@ -176,28 +178,52 @@ internal object SchaleDbFloorDrillParser {
         }
     }
 
-    /** Each entry with an `Id` and the field [needs]; one without that field carries none and is left out. */
+    /** Each entry by its `Id`; null, after a problem line, for a list that is not to be trusted. */
     private fun <T> readEach(
         list: JsonNode,
         source: String,
-        needs: String,
         problems: MutableList<ScheduleProblem>,
         read: (Int, JsonNode) -> T,
-    ): FloorDrillList<T> {
+    ): FloorDrillList<T>? {
         val items = sortedMapOf<Int, T>()
         val unread = sortedSetOf<Int>()
+        val seen = mutableSetOf<Int>()
         for (node in list.values()) {
-            if (node.get(needs) == null) continue
-            val id = node.takeIf { it.isObject }?.get("Id")?.positiveInt() ?: continue
+            val id = node.takeIf { it.isObject }?.get("Id")?.positiveInt()
+            if (id == null) {
+                problems += ScheduleProblem(source, "raids: an entry has no usable Id")
+                return null
+            }
+            if (!seen.add(id)) {
+                // Which copy is right cannot be told: neither is written.
+                if (unread.add(id)) problems += ScheduleProblem(source, "raids: $id: Id repeats")
+                items.remove(id)
+                continue
+            }
             try {
+                if (!node.released()) continue
                 items[id] = read(id, node)
             } catch (e: Unreadable) {
                 unread += id
                 problems += ScheduleProblem(source, "raids: $id: ${e.message}")
             }
         }
+        if (items.isEmpty()) {
+            problems += ScheduleProblem(source, "raids: no entry reads")
+            return null
+        }
         return FloorDrillList(items, unread)
     }
+
+    /** `IsReleased` for Japan or Global (slots 0 and 1; China is not read). */
+    private fun JsonNode.released(): Boolean {
+        val slots = list("IsReleased").take(2)
+        if (slots.size < 2 || slots.any { !it.isBoolean }) fail("IsReleased is not a list of true or false")
+        return slots.any { it.booleanValue() }
+    }
+
+    /** A level the smallint columns hold. */
+    private fun JsonNode.level(): Int? = positiveInt()?.takeIf { it <= Short.MAX_VALUE }
 
     private class Unreadable(
         override val message: String,

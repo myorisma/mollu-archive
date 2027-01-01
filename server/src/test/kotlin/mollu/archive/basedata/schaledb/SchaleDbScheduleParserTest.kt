@@ -57,7 +57,14 @@ class SchaleDbScheduleParserTest {
                     Region.JP,
                     1000002,
                     Period(Instant.ofEpochSecond(1800000000), Instant.ofEpochSecond(1802000000)),
-                    MultiFloorRaidDetails(1000002, Terrain.OUTDOOR, listOf(ArmorType.HEAVY), "테스트층보스브라보", "fake"),
+                    MultiFloorRaidDetails(
+                        1000002,
+                        Terrain.OUTDOOR,
+                        listOf(ArmorType.HEAVY),
+                        "테스트층보스브라보",
+                        "fake",
+                        BossAttackType.EXPLOSION,
+                    ),
                 ),
                 SchaleDbOpenRaid(
                     Region.GLOBAL,
@@ -359,8 +366,10 @@ class SchaleDbScheduleParserTest {
             val schedule = parse(raids { it.replace(from, replacement) })
 
             assertNull(schedule.jpOnlyTimeAttacks, replacement)
-            assertEquals(listOf("time_attack/jp_only"), schedule.problems.map { it.source }, replacement)
-            assertTrue(message in schedule.problems.single().message, schedule.problems.single().message)
+            // The boss page's 단계 read the same IsReleased and Id, so that list fails too (V95).
+            val sources = schedule.problems.map { it.source }
+            assertEquals(listOf("time_attack/jp_only", "time_attack/steps"), sources, replacement)
+            assertTrue(message in schedule.problems.first().message, schedule.problems.first().message)
             assertNotNull(schedule.events, "the events are still read")
             assertEquals(3, schedule.openRaids.size, "the open raids are still read")
         }
@@ -392,13 +401,16 @@ class SchaleDbScheduleParserTest {
 
     @Test
     fun `a 제약해제결전 row keeps its highest difficulty's attack type, and a bad list fails the row`() {
-        // The fixture's 1000002 has no BulletType: no attack type, the row is still read.
-        val bravo = parse().openRaids.single { it.sourceId == 1000002 }.details as MultiFloorRaidDetails
+        // Without a BulletType: no attack type, the row is still read.
+        val noBullets = """"BulletType": ["Normal", "Normal", "Explosion"], "Name": "테스트층보스브라보""""
+        val stripped = parse(raids { it.replace(noBullets, """"Name": "테스트층보스브라보"""") })
+        val bravo = stripped.openRaids.single { it.sourceId == 1000002 }.details as MultiFloorRaidDetails
         assertNull(bravo.attackType)
 
-        val list = """"BulletType": ["Normal", "Normal", "Explosion"], """
+        // 1000001's list only.
+        val list = """"LightArmor", "BulletType": ["Normal", "Normal", "Explosion"], """
         for (bad in listOf("[]", """["Normal", "Laser"]""", "\"Explosion\"", "[7]")) {
-            val parsed = parse(raids { it.replace(list, """"BulletType": $bad, """) })
+            val parsed = parse(raids { it.replace(list, """"LightArmor", "BulletType": $bad, """) })
             assertTrue(parsed.openRaids.none { it.sourceId == 1000001 }, bad)
             // The boss page's 구간 read the same list, so they fail too (V95).
             val sources = parsed.problems.map { it.source }

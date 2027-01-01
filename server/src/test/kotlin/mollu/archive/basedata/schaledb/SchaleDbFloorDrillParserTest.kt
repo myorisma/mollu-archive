@@ -20,12 +20,15 @@ class SchaleDbFloorDrillParserTest {
             SchaleDbFloorDrillParser.multiFloorRaids(
                 raids(
                     """{"MultiFloorRaid":[
-                      {"Id":7,"PathName":"fake_heavyarmor","Name":"가짜 층 보스","ArmorType":"HeavyArmor",
+                      {"Id":7,"IsReleased":[true,true,false],"PathName":"fake_heavyarmor","Name":"가짜 층 보스","ArmorType":"HeavyArmor",
                        "Terrain":["Indoor"],"DifficultyStartFloor":[1,4,6,8],"BulletType":["Normal","Normal","Pierce"],
                        "RaidFloors":[$floors],"RaidSkillList":[["A"],["A","B"],[]]},
-                      {"Id":8,"PathName":"fake_lightarmor","Name":"가짜","ArmorType":"LightArmor","Terrain":["Indoor"],
+                      {"Id":8,"IsReleased":[true,false,false],"PathName":"fake_lightarmor","Name":"가짜","ArmorType":"LightArmor","Terrain":["Indoor"],
                        "DifficultyStartFloor":[1],"BulletType":[],"RaidFloors":[{"Level":1}],"RaidSkillList":[]},
-                      {"Id":9,"PathName":"fake_x"}
+                      {"Id":9,"IsReleased":[true,true,true],"PathName":"fake_x","Terrain":["Indoor"]},
+                      {"Id":10,"IsReleased":[false,false,true],"PathName":"fake_cn","Name":"가짜","ArmorType":"LightArmor",
+                       "Terrain":["Indoor"],"DifficultyStartFloor":[1],"BulletType":["Normal"],"RaidFloors":[{"Level":1}],
+                       "RaidSkillList":[]}
                     ]}""",
                 ),
                 skills,
@@ -52,9 +55,12 @@ class SchaleDbFloorDrillParserTest {
             ),
             read.items,
         )
-        // 9 has no floors at all: left out, not a problem.
-        assertEquals(setOf(8), read.unread)
-        assertEquals(listOf("raids: 8: BulletType[0] is not an attack type"), problems.map { it.message })
+        // 9 has no floors: not read, so its stored rows stay. 10 is out on neither server: left out.
+        assertEquals(setOf(8, 9), read.unread)
+        assertEquals(
+            listOf("raids: 8: BulletType[0] is not an attack type", "raids: 9: DifficultyStartFloor is not a list"),
+            problems.map { it.message },
+        )
     }
 
     @Test
@@ -68,10 +74,11 @@ class SchaleDbFloorDrillParserTest {
                       {"Id":2,"Icon":"timeattackgeas_icon_armortype_heavyarmor","Name":"방어","Desc":"방어 설명"},
                       {"Id":5,"Icon":"timeattackgeas_icon_fake","Name":"가짜 규칙","Desc":"<b>가짜</b> 규칙 설명"}],
                      "TimeAttack":[
-                      {"Id":1,"Level":[25,78],"BattleDuration":[180,300],
+                      {"Id":1,"IsReleased":[true,true,true],"Level":[25,78],"BattleDuration":[180,300],
                        "Rules":[[{"Id":3000000000},{"Id":2}],[{"Id":3000000000},{"Id":5}]]},
-                      {"Id":2,"Level":[25],"BattleDuration":[180,240],"Rules":[[]]},
-                      {"Id":3}
+                      {"Id":2,"IsReleased":[true,true,true],"Level":[25],"BattleDuration":[180,240],"Rules":[[]]},
+                      {"Id":3,"IsReleased":[true,true,true]},
+                      {"Id":4,"IsReleased":[true,true,true],"Level":[40000],"BattleDuration":[180],"Rules":[[]]}
                     ]}""",
                 ),
                 { it.replace("<b>", "").replace("</b>", "") },
@@ -93,7 +100,52 @@ class SchaleDbFloorDrillParserTest {
             ),
             read.items,
         )
-        assertEquals(setOf(2), read.unread)
-        assertEquals(1, problems.size)
+        // 3 has no 단계 and 4 a level past the column's range: not read, a problem each.
+        assertEquals(setOf(2, 3, 4), read.unread)
+        assertEquals(3, problems.size)
+    }
+
+    private fun floorRaid(
+        id: String,
+        level: Int = 10,
+    ) = """{"Id":$id,"IsReleased":[true,true,true],"PathName":"fake_a","Name":"가짜","ArmorType":"LightArmor",
+        "Terrain":["Indoor"],"DifficultyStartFloor":[1],"BulletType":["Normal"],"RaidFloors":[{"Level":$level}],
+        "RaidSkillList":[]}"""
+
+    /** What [SchaleDbFloorDrillParser.multiFloorRaids] reads from [entries], and its problem lines. */
+    private fun floorList(vararg entries: String): Pair<FloorDrillList<SchaleDbMultiFloorRaid>?, List<String>> {
+        val problems = mutableListOf<ScheduleProblem>()
+        val read =
+            SchaleDbFloorDrillParser.multiFloorRaids(
+                raids("""{"MultiFloorRaid":[${entries.joinToString(",")}]}"""),
+                skills,
+                { it },
+                problems,
+            )
+        return read to problems.map { it.message }
+    }
+
+    @Test
+    fun `a repeated Id is not read, and a level past the column's range fails its raid only`() {
+        val (read, problems) =
+            floorList(floorRaid("7"), floorRaid("7", level = 0), floorRaid("8", level = 40000), floorRaid("9"))
+
+        assertEquals(setOf(9), read!!.items.keys)
+        assertEquals(setOf(7, 8), read.unread)
+        assertEquals(listOf("raids: 7: Id repeats", "raids: 8: a floor has no usable Level"), problems)
+    }
+
+    @Test
+    fun `a list with an entry without a usable Id, or with no entry read, is not read at all`() {
+        val (badId, badIdProblems) = floorList(floorRaid("7"), floorRaid("\"x\""))
+        val (none, noneProblems) = floorList(floorRaid("8", level = 0))
+        val (empty, emptyProblems) = floorList()
+
+        assertEquals(null, badId)
+        assertEquals(listOf("raids: an entry has no usable Id"), badIdProblems)
+        assertEquals(null, none)
+        assertEquals(listOf("raids: 8: a floor has no usable Level", "raids: no entry reads"), noneProblems)
+        assertEquals(null, empty)
+        assertEquals(listOf("raids: no entry reads"), emptyProblems)
     }
 }

@@ -103,9 +103,6 @@ class SecurityConfig {
                 // The 제약해제결전 and 종합전술시험 boss pages (design standard 88.15): public, as the bosses.
                 authorize(HttpMethod.GET, "/api/v1/multi-floor-raids/*", permitAll)
                 authorize(HttpMethod.GET, "/api/v1/drills/*", permitAll)
-                // The 제약해제결전 and 종합전술시험 boss pages (design standard 88.15): public, as the bosses.
-                authorize(HttpMethod.GET, "/api/v1/multi-floor-raids/*", permitAll)
-                authorize(HttpMethod.GET, "/api/v1/drills/*", permitAll)
                 // One student (Step 12 plan 3.1): public, like the list.
                 authorize(HttpMethod.GET, "/api/v1/students/*", permitAll)
                 // The reverse lookup by student (spec 8, Step 12): public tactics only, for everyone.
@@ -326,8 +323,6 @@ class SecurityConfig {
                 "/api/v1/health",
                 "/api/v1/students",
                 "/api/v1/bosses",
-                "/api/v1/multi-floor-raids",
-                "/api/v1/drills",
                 "/api/v1/multi-floor-raids",
                 "/api/v1/drills",
                 "/api/v1/seasons",
