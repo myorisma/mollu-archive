@@ -175,7 +175,7 @@ export function axisFor(curve: Curve, range: Range, platinumRank: number, fromZe
 }
 
 /**
- * The unzoomed 플래티넘 구간 axis (88.13): 1위 on top and as far below the cut as the cut is below
+ * The unzoomed 플래티넘 구간 axis of a 대결전 (88.13): 1위 on top and as far below the cut as the cut is below
  * 1위, out to round ticks, so 1위 to the cut fills about the upper half. Lower scores run off the
  * plot's bottom, clipped.
  */

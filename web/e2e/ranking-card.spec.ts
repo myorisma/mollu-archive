@@ -161,6 +161,37 @@ test('the card opens on the newest season with data, 플래티넘 구간 first',
   await expect(card(page).locator('.rank-past li')).toHaveCount(2);
 });
 
+test("the 총력전 플래티넘 구간 axis runs from under the band's lowest score to over 1위, unclipped", async ({
+  page,
+}) => {
+  await openCard(page, 1280);
+  const scores = (await plot(page).locator('text.rank-tick').allTextContents())
+    .filter((text) => text.endsWith('만'))
+    .map((text) => Number(text.replace(/[,만]/g, '')) * 10_000)
+    .sort((a, b) => a - b);
+  const step = (scores[1] ?? 0) - (scores[0] ?? 0);
+  // TORMENT's lowest score, the band that holds the cut (88.13: 총력전 keeps this rule).
+  const lowest = 37_210_000;
+  expect(scores[0]).toBeLessThanOrEqual(lowest);
+  expect(scores[0]).toBeGreaterThan(lowest - step);
+  expect(scores.at(-1)).toBeGreaterThanOrEqual(CURVE[0]?.[1] ?? 0);
+  // Every point of the line inside the plot's columns is inside the plot: nothing is clipped. The
+  // one point past each end (88.13 "The line") sits just outside the columns.
+  const outside = await plot(page).evaluate((element) => {
+    const rect = element.querySelector('clipPath rect') as SVGRectElement;
+    const [x0, y0] = [rect.x.baseVal.value, rect.y.baseVal.value];
+    const [x1, y1] = [x0 + rect.width.baseVal.value, y0 + rect.height.baseVal.value];
+    const d = element.querySelector('path.rank-line')?.getAttribute('d') ?? '';
+    return d
+      .split(/[ML]/)
+      .filter(Boolean)
+      .map((pair) => pair.split(' ').map(Number))
+      .filter(([x]) => (x ?? 0) >= x0 + 0.5 && (x ?? 0) <= x1 - 0.5)
+      .filter(([, y]) => (y ?? 0) < y0 - 0.5 || (y ?? 0) > y1 + 0.5).length;
+  });
+  expect(outside).toBe(0);
+});
+
 test('a sideways drag zooms in, fits the score axis, and 처음으로 comes back', async ({ page }) => {
   await openCard(page, 1280);
   const { plot: area } = await boxes(page);

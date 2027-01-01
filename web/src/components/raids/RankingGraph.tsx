@@ -92,7 +92,12 @@ export function RankingGraph({
   const range = zoom ?? base;
   const top = curve[0]?.[1];
   const axis =
-    view === 'platinum' && !zoom && season.cut != null && top !== undefined
+    // 대결전 only (88.13): a 총력전 keeps the axis of its cut's band.
+    season.content === 'grand_assault' &&
+    view === 'platinum' &&
+    !zoom &&
+    season.cut != null &&
+    top !== undefined
       ? platinumAxis(top, season.cut)
       : axisFor(curve, range, season.platinumRank, view === 'whole' && !zoom);
   const plot: Box = {
