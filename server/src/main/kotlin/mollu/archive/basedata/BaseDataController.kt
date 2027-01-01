@@ -57,8 +57,9 @@ class BaseDataController(
         description = "Every student.",
         content = [MediaContent(schema = Schema(implementation = StudentListResponse::class))],
     )
-    // Six statements (aliases, EX step tags, the pickup banners, the stored release dates, the takedown
-    // flags, then students): one snapshot, as for the bosses below.
+    // Nine statements (aliases, EX step tags, the pickup banners, the stored release dates, the Japanese
+    // pickup records and entries, the welfare events, the takedown flags, then students): one snapshot,
+    // as for the bosses below.
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun students(): StudentListResponse =
         studentItems(DSL.noCondition()).let { (rows, anyReleasedOn) ->
@@ -164,8 +165,9 @@ class BaseDataController(
     /**
      * The list items that match [where], by ID, with each one's full-body picture (one mapping for
      * GET /students and GET /students/{id}, Step 12 plan 3.1), and whether any student has a
-     * release date. Six statements (aliases, EX step tags, the pickup banners, the stored release
-     * dates, the takedown flags, then students); the caller holds one snapshot.
+     * release date. Nine statements (aliases, EX step tags, the pickup banners, the stored release
+     * dates, the Japanese pickup records and entries, the welfare events, the takedown flags, then
+     * students); the caller holds one snapshot.
      */
     private fun studentItems(where: Condition): Pair<List<StudentRow>, Boolean> {
         val aliases =

@@ -129,6 +129,8 @@ export function withFormDates<S extends Student>(students: readonly S[]): S[] {
     pair.set(student.id, other);
     if (!pair.has(other.id)) pair.set(other.id, student);
   }
+  // A pair with one 폼 out in Korea: the server gives that 폼 no jpReleasedOn, so the 예정 one
+  // stays undated and stands on top of 최신순; no such pair exists as of 2027-01-01.
   const earlier = (own: string | null | undefined, other: string | null | undefined) =>
     other != null && (own == null || other < own) ? other : own;
   return students.map((student) => {

@@ -315,25 +315,16 @@ class BaseDataApiTest : BaseDataDbTest() {
             .execute()
 
         // 16:00 UTC is 01:00 KST the next day.
-        jpPickup("2026-10-27T16:00:00Z", PickupRunType.FIRST, 91001, 91002, 91003)
-        jpPickup("2026-12-01T02:00:00Z", PickupRunType.FIRST, 91002)
-        jpPickup("2026-01-01T02:00:00Z", PickupRunType.RERUN, 91018)
+        pickup(Region.JP, "2026-10-27T16:00:00Z", PickupRunType.FIRST, 91001, 91002, 91003)
+        pickup(Region.JP, "2026-12-01T02:00:00Z", PickupRunType.FIRST, 91002)
+        pickup(Region.JP, "2026-01-01T02:00:00Z", PickupRunType.RERUN, 91018)
         // A rerun alone gives no day.
-        jpPickup("2026-02-01T02:00:00Z", PickupRunType.RERUN, 91005)
+        pickup(Region.JP, "2026-02-01T02:00:00Z", PickupRunType.RERUN, 91005)
+        // Korean and Global rows do not count.
+        pickupEntry("kr", "2026-03-01T02:00:00Z", 91005)
+        pickup(Region.GLOBAL, "2026-04-01T02:00:00Z", PickupRunType.FIRST, 91005)
+        pickupEntry("jp", "2026-11-25T02:00:00Z", 91018)
         val at = OffsetDateTime.parse("2026-11-01T00:00:00Z")
-        dsl
-            .insertInto(SCHEDULE_ENTRIES)
-            .set(SCHEDULE_ENTRIES.SOURCE_URL, "https://example.com/jp/1")
-            .set(SCHEDULE_ENTRIES.NOTICE_DATE, LocalDate.parse("2026-11-20"))
-            .set(SCHEDULE_ENTRIES.REGION, "jp")
-            .set(SCHEDULE_ENTRIES.KIND, ScheduleKind.PICKUP.code)
-            .set(SCHEDULE_ENTRIES.STARTS_AT, OffsetDateTime.parse("2026-11-25T02:00:00Z"))
-            .set(SCHEDULE_ENTRIES.AFTER_MAINTENANCE, false)
-            .set(
-                SCHEDULE_ENTRIES.DETAILS,
-                JSON.valueOf(ScheduleJson.write(PickupDetails(listOf(91018), PickupRunType.FIRST))),
-            ).set(SCHEDULE_ENTRIES.CREATED_AT, at)
-            .execute()
         for ((runType, start) in listOf("first" to "2026-09-23T02:00:00Z", "rerun" to "2026-08-01T02:00:00Z")) {
             dsl
                 .insertInto(GAME_EVENTS)
@@ -356,10 +347,32 @@ class BaseDataApiTest : BaseDataDbTest() {
         assertEquals("2026-10-28", students.getValue(91003))
         assertEquals("2026-09-23", students.getValue(91004))
         assertEquals("2026-11-25", students.getValue(91018))
-        assertEquals(null, students.getValue(91005), "a rerun only")
+        assertEquals(null, students.getValue(91005), "a Japanese rerun, a Korean entry and a Global record only")
     }
 
-    private fun jpPickup(
+    private fun pickupEntry(
+        region: String,
+        start: String,
+        student: Int,
+    ) {
+        val at = OffsetDateTime.parse("2026-11-01T00:00:00Z")
+        dsl
+            .insertInto(SCHEDULE_ENTRIES)
+            .set(SCHEDULE_ENTRIES.SOURCE_URL, "https://example.com/$region/$student")
+            .set(SCHEDULE_ENTRIES.NOTICE_DATE, LocalDate.parse("2026-01-01"))
+            .set(SCHEDULE_ENTRIES.REGION, region)
+            .set(SCHEDULE_ENTRIES.KIND, ScheduleKind.PICKUP.code)
+            .set(SCHEDULE_ENTRIES.STARTS_AT, OffsetDateTime.parse(start))
+            .set(SCHEDULE_ENTRIES.AFTER_MAINTENANCE, false)
+            .set(
+                SCHEDULE_ENTRIES.DETAILS,
+                JSON.valueOf(ScheduleJson.write(PickupDetails(listOf(student), PickupRunType.FIRST))),
+            ).set(SCHEDULE_ENTRIES.CREATED_AT, at)
+            .execute()
+    }
+
+    private fun pickup(
+        region: Region,
         start: String,
         runType: PickupRunType,
         vararg students: Int,
@@ -367,7 +380,7 @@ class BaseDataApiTest : BaseDataDbTest() {
         val startsAt = OffsetDateTime.parse(start)
         ScheduleObservations(dsl).insertIfAbsent(
             NewObservation(
-                Region.JP,
+                region,
                 students.joinToString("-"),
                 startsAt,
                 startsAt.plusDays(14),
