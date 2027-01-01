@@ -2079,6 +2079,28 @@ describe('the form, after review', () => {
     expect(screen.getByText(/직접 고친 값이에요/).textContent).toContain('의 끝 스택은 45예요.');
   });
 
+  it('follows the start stack field while it is typed (63.5)', async () => {
+    serve({
+      'GET /api/v1/me/recruitment/records/1': () =>
+        Response.json(
+          recordPage({
+            record: record({ banner: SAVED.banner, startStack: 45 }),
+            prefill: { value: 45, fromBannerId: 2 },
+          }),
+        ),
+    });
+    await open('/me/recruitment/1');
+    const start = screen.getByRole('textbox', { name: '시작 스택' });
+    const line = () => document.querySelector('.rr-prefill')?.textContent;
+    fireEvent.change(start, { target: { value: '50' } });
+    expect(line()).toMatch(/^직접 고친 값이에요\. 지난 기록 .+의 끝 스택은 45예요\.$/);
+    fireEvent.change(start, { target: { value: '45' } });
+    expect(line()).toContain('의 끝 스택에서 채웠어요');
+    // An empty field is saved as the filled value.
+    fireEvent.change(start, { target: { value: '' } });
+    expect(line()).toContain('의 끝 스택에서 채웠어요');
+  });
+
   it('claims no fill when the last record of the scope has no end stack', async () => {
     const fresh = banner({ id: 3, pickups: [{ id: 7, name: '코토네' }] });
     serve({
@@ -2442,6 +2464,49 @@ describe('the old-rule period block (direction.md 78.1, plan 12.1)', () => {
     expect(within(oldPeriod()).queryByRole('group', { name: /천장 교환/ })).toBeNull();
     expect(within(oldPeriod()).queryByRole('button', { name: '천장 교환' })).toBeNull();
     expect(oldPeriod().textContent).not.toContain('모집 200회마다 1명');
+  });
+
+  const EVENT_A = { id: 5, name: '시험 이벤트' };
+  const inEvent = (id: number, event: RecruitmentBanner['event']) => {
+    const base = oldRecord();
+    return { ...base, banner: { ...base.banner, id, event, pickups: [{ id, name: `학생${id}` }] } };
+  };
+
+  it.each([
+    ['under the event head when the period has one event (85.3a)', [EVENT_A], 'rr-event-group'],
+    ['under the heading with an event and records with none', [EVENT_A, null], 'rr-period'],
+    ['under the heading with no event at all', [null], 'rr-period'],
+  ] as const)('puts the exchange row %s', async (_, events, parent) => {
+    serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(
+          oldList(
+            block(),
+            events.map((event, i) => inEvent(30 + i, event)),
+          ),
+        ),
+    });
+    await open('/me/recruitment');
+    expect(row().closest('.rr-period, .rr-event-group')?.className).toBe(parent);
+    if (parent === 'rr-event-group') {
+      const head = row().closest('.rr-exchanges')?.previousElementSibling;
+      expect(head?.className).toBe('rr-event-head');
+      expect(row().closest('.rr-exchanges')?.nextElementSibling?.className).toBe('rr-cards');
+    }
+  });
+
+  it('keeps the row under the heading when a search leaves one of the period events', async () => {
+    serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(oldList(block(), [inEvent(30, EVENT_A), inEvent(31, null)])),
+    });
+    await open('/me/recruitment');
+    fireEvent.change(screen.getByRole('textbox', { name: '학생·이벤트 이름 찾기' }), {
+      target: { value: '시험 이벤트' },
+    });
+    const period = row().closest<HTMLElement>('.rr-period, .rr-event-group');
+    expect(period?.className).toBe('rr-period');
+    expect(period?.querySelectorAll('.rr-event-group')).toHaveLength(1);
   });
 
   it('turns New off on the portrait and sends it for that student only', async () => {
