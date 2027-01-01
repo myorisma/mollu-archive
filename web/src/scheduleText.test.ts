@@ -31,6 +31,9 @@ describe('placeOf', () => {
     ['/entries/2/studentIds/1', '항목 3 · studentIds[1]'],
     ['/entries/4/eventBound', '항목 5 · eventBound'],
     ['/coupons/0/rewards/1/amount', '쿠폰 1 · rewards[1].amount'],
+    ['/gift', '접속 선물'],
+    ['/gift/title', '접속 선물 · title'],
+    ['/gift/rewards/0/amount', '접속 선물 · rewards[0].amount'],
   ])('%j reads as %s', (path, words) => {
     expect(placeOf(path)).toBe(words);
   });

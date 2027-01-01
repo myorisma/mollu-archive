@@ -128,6 +128,31 @@ describe('the home 쿠폰 · 접속 선물 box (105)', () => {
     });
     expect(screen.queryByRole('region', { name: '쿠폰 · 접속 선물' })).toBeNull();
   });
+
+  it('moves the focus on its link to the page heading when the box goes and no 픽업 학생 is drawn', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(new Date('2026-12-28T03:00:00Z'));
+    stubFetch([coupon('GOOD1', '2026-12-28T03:00:10Z')]);
+    render(<App />);
+    const region = await box();
+    expect(document.getElementById('home-pickups')).toBeNull();
+    within(region).getByRole('link').focus();
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(screen.queryByRole('region', { name: '쿠폰 · 접속 선물' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+  });
+
+  it('keeps two gifts with the same title and end as two rows', async () => {
+    const end = '2027-01-08T14:59:00Z';
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    stubFetch([gift('새해 선물', end), gift('새해 선물', end)]);
+    render(<App />);
+    expect(rows(await box())).toHaveLength(2);
+    expect(errors.mock.calls.flat().join(' ')).not.toMatch(/same key/);
+    errors.mockRestore();
+  });
 });
 
 describe('offerEnd', () => {
@@ -135,5 +160,13 @@ describe('offerEnd', () => {
   it('writes the date, and 오늘 with the time on the last day (89.2, 102)', () => {
     expect(offerEnd('2027-01-08T14:59:00Z', now)).toBe('2027.01.08까지');
     expect(offerEnd('2026-12-28T14:59:00Z', now)).toBe('오늘 23:59까지');
+  });
+
+  it('reads an end at 00:00 as the day before, as the until line does (89.2)', () => {
+    // 2027-01-09 00:00 in Korea: open through the 8th.
+    expect(offerEnd('2027-01-08T15:00:00Z', now)).toBe('2027.01.08까지');
+    expect(offerEnd('2027-01-08T15:00:00Z', new Date('2027-01-08T03:00:00Z'))).toBe(
+      '오늘 24:00까지',
+    );
   });
 });

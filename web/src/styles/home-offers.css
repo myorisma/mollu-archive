@@ -47,6 +47,7 @@
   align-items: center;
   gap: 0 var(--space-1);
   min-width: 0;
+  max-width: 100%;
 }
 
 .home-offer-code,
@@ -56,9 +57,13 @@
   font-weight: 700;
 }
 
-/* A code never breaks; a title only between its words. */
+/* A code on one line where a size step fits it; if not, the copy button goes under it, then the
+   code breaks where it must, every character shown (89.2; codes have no spaces). A title breaks
+   only between its words. */
 .home-offer-code {
-  white-space: nowrap;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .home-offer-title {
@@ -70,6 +75,8 @@
   display: inline-flex;
   flex-wrap: wrap;
   gap: 0 0.25em;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .home-offer-rewards,
@@ -81,6 +88,13 @@
 .home-offer-reward,
 .home-offer-end {
   white-space: nowrap;
+}
+
+/* One reward longer than the line (a 20-character label) ends in "…", the whole in its title. */
+.home-offer-reward {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Narrow: the code or title, the rewards and the end each on a line of their own. */

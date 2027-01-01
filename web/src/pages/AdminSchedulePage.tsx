@@ -1009,9 +1009,11 @@ function CouponSection() {
       if (next === null) setDone(`받은 그림 키를 초안에 넣지 못했어요. 직접 넣어 주세요: ${key}`);
       else if (next !== text) {
         setText(next);
-        setDone('받은 그림 키를 그림이 없는 쿠폰에 넣었어요. 미리보기를 다시 눌러 주세요.');
+        setDone(
+          '받은 그림 키를 그림이 없는 쿠폰·접속 선물에 넣었어요. 미리보기를 다시 눌러 주세요.',
+        );
       } else {
-        setDone(`그림이 없는 쿠폰이 없어 받은 그림 키를 넣지 않았어요: ${key}`);
+        setDone(`그림이 없는 쿠폰·접속 선물이 없어 받은 그림 키를 넣지 않았어요: ${key}`);
       }
     },
     [text, setDone],
@@ -1057,9 +1059,13 @@ function CouponSection() {
       const count = answer.notice.coupons.length;
       const gift = answer.notice.gift ? ' 접속 선물도 저장했습니다.' : '';
       setDone(
-        (answer.replaced > 0
-          ? `저장했습니다. 이 공지의 쿠폰 ${answer.replaced}개를 새 쿠폰 ${count}개로 바꿨습니다.`
-          : `저장했습니다. 새 공지의 쿠폰 ${count}개입니다.`) + gift,
+        count === 0 && answer.notice.gift
+          ? answer.replaced > 0
+            ? `접속 선물을 저장하고 이 공지의 쿠폰 ${answer.replaced}개를 지웠습니다.`
+            : '접속 선물을 저장했습니다.'
+          : (answer.replaced > 0
+              ? `저장했습니다. 이 공지의 쿠폰 ${answer.replaced}개를 새 쿠폰 ${count}개로 바꿨습니다.`
+              : `저장했습니다. 새 공지의 쿠폰 ${count}개입니다.`) + gift,
       );
       setText('');
       setPreview(null);

@@ -230,6 +230,39 @@ describe('/coupons with 접속 선물 (89.11)', () => {
     expect(cards()).toHaveLength(2);
   });
 
+  it.each([
+    ['a gift', [gift('새해 선물')]],
+    ['no gift', []],
+  ])(
+    'keeps a mark made while the gifts failed through their retry answering %s',
+    async (_, after) => {
+      const held = heldAnswer();
+      let calls = 0;
+      serve([coupon('GOOD1', { redeemed: false })], member(), () =>
+        ++calls === 1 ? problem(500) : held.answer(),
+      );
+      await open();
+      fireEvent.click(screen.getByRole('checkbox', { name: '등록했어요' }));
+      await act(() => settle());
+      fireEvent.click(within(section('접속 선물')).getByRole('button', { name: '다시 불러오기' }));
+      await act(() => settle());
+      // Only the gifts wait: the coupons stay on screen, the tick with them.
+      expect(screen.getByRole('checkbox', { name: '등록했어요' })).toHaveProperty('checked', true);
+      expect(within(section('접속 선물')).getByRole('status').textContent).toBe('불러오는 중');
+      held.release(Response.json(after));
+      await act(() => settle());
+      expect(screen.getByRole('checkbox', { name: '등록했어요' })).toHaveProperty('checked', true);
+    },
+  );
+
+  it('puts 접속 선물 with its panel first when there is no coupon and the gifts fail (89.11)', async () => {
+    serve([], null, () => problem(500));
+    await open();
+    expect(heads()).toEqual(['접속 선물', '쿠폰']);
+    expect(within(section('접속 선물')).getByRole('alert')).toBeTruthy();
+    expect(section('쿠폰').textContent).toContain('지금 쓸 수 있는 쿠폰이 없습니다.');
+  });
+
   it('keeps the gifts when the coupons fail, 쿠폰 first with its panel', async () => {
     serve(() => problem(500), null, [gift('새해 선물')]);
     await open();

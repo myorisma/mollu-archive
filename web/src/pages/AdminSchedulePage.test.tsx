@@ -1375,6 +1375,37 @@ describe('AdminSchedulePage 쿠폰', () => {
     ).toBeTruthy();
   });
 
+  it.each([
+    [0, '접속 선물을 저장했습니다.'],
+    [2, '접속 선물을 저장하고 이 공지의 쿠폰 2개를 지웠습니다.'],
+  ])('words a save of a gift alone (replacing %i coupons)', async (replaced, words) => {
+    const notice: CouponNotice = {
+      ...COUPON_NOTICE,
+      coupons: [],
+      gift: {
+        title: '시험 선물',
+        startsAt: '2026-01-01T10:00+09:00',
+        endsAt: '2026-01-08T23:59+09:00',
+        rewards: [{ item: 'pyroxene', amount: 100 }],
+        pictureKey: null,
+        pictureSourceUrl: null,
+        pictureUrl: null,
+      },
+    };
+    serve({
+      'GET /api/v1/admin/coupons': () => Response.json({ notices: [] }),
+      'POST /api/v1/admin/coupons/preview': () => Response.json(notice),
+      'PUT /api/v1/admin/coupons': () => Response.json({ notice, replaced }),
+    });
+    render(<App />);
+    await screen.findByText('저장한 쿠폰이 없습니다.');
+    fireEvent.change(couponField(), { target: { value: COUPON_DRAFT } });
+    fireEvent.click(button('쿠폰 미리보기'));
+    await screen.findByRole('table', { name: '접속 선물' });
+    fireEvent.click(button('쿠폰 저장'));
+    expect(await screen.findByText(words)).toBeTruthy();
+  });
+
   it('shows a refused coupon draft with its fields, the taken code with its other notice', async () => {
     serve({
       'POST /api/v1/admin/coupons/preview': () =>

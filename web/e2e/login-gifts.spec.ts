@@ -202,6 +202,52 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
+test('105: a 32-character code breaks inside the box, and a 20-character label ends in "…", at 320 and 390', async ({
+  page,
+}) => {
+  const code = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ123456';
+  const label = '가나다라마바사아자차카타파하가나다라마바';
+  const home: Home = {
+    ...HOME,
+    openOffers: [
+      {
+        kind: 'coupon',
+        code,
+        title: null,
+        rewards: [{ item: 'other', label, amount: 5 }],
+        endsAt: '2027-01-05T23:59:00+09:00',
+      },
+    ],
+    openOffersTotal: 1,
+  };
+  for (const width of [320, 390]) {
+    await openHome(page, home, width);
+    const box = page.getByRole('region', { name: '쿠폰 · 접속 선물' });
+    const boxBox = await box.boundingBox();
+    const right = (boxBox?.x ?? 0) + (boxBox?.width ?? 0);
+    const codeText = box.locator('.home-offer-code');
+    // Every character shown, inside the box: nothing cut, the copy button under it.
+    await expect(codeText).toHaveText(code);
+    const codeBox = await codeText.boundingBox();
+    expect((codeBox?.x ?? 0) + (codeBox?.width ?? 0), `${width}`).toBeLessThanOrEqual(right);
+    expect(
+      await codeText.evaluate((each) => each.scrollWidth <= each.clientWidth + 1),
+      `${width}`,
+    ).toBe(true);
+    const copy = await box.getByRole('button', { name: '쿠폰 코드 복사' }).boundingBox();
+    expect((copy?.x ?? 0) + (copy?.width ?? 0), `${width}`).toBeLessThanOrEqual(right);
+    // The label cut with "…" inside the box, the whole in its title.
+    const reward = box.locator('.home-offer-reward');
+    await expect(reward).toHaveAttribute('title', `${label} ×5`);
+    const rewardBox = await reward.boundingBox();
+    expect((rewardBox?.x ?? 0) + (rewardBox?.width ?? 0), `${width}`).toBeLessThanOrEqual(right);
+    expect(await reward.evaluate((each) => each.scrollWidth > each.clientWidth), `${width}`).toBe(
+      true,
+    );
+    expect(await sideways(page), `${width}`).toBe(0);
+  }
+});
+
 test('105: nothing open draws no box', async ({ page }) => {
   await openHome(page, { ...HOME, openOffers: [], openOffersTotal: 0 }, 1280);
   await expect(page.locator('.home-grid')).toBeVisible();

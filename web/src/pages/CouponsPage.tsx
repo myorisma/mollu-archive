@@ -35,7 +35,8 @@ import {
 import { errorMessage } from '../errorMessages';
 import { useArrivalFocus } from '../useArrivalFocus';
 
-type Answer<T> = { status: 'loaded'; items: T[] } | { status: 'failed' };
+/** A list's answer; 'loading' is a retry after a failure, the first ask is null. */
+type Answer<T> = { status: 'loaded'; items: T[] } | { status: 'failed' } | { status: 'loading' };
 
 /** The day the how-to's facts were last read from the official pages (89.5). */
 const CHECKED = '2026년 12월 24일';
@@ -43,7 +44,7 @@ const CHECKED = '2026년 12월 24일';
 /** How often the page looks at the clock, so a coupon that ends shows it (89.2). */
 const TICK_MS = 30_000;
 
-/** One list's answer (null while it loads) and the way to ask again after a failure. */
+/** One list's answer (null while it first loads) and the way to ask again after a failure. */
 function useList<T>(load: (signal: AbortSignal) => Promise<T[]>) {
   const [answer, setAnswer] = useState<Answer<T> | null>(null);
   const [reloads, setReloads] = useState(0);
@@ -61,7 +62,7 @@ function useList<T>(load: (signal: AbortSignal) => Promise<T[]>) {
     return () => controller.abort();
   }, [reloads]);
   const reload = useCallback(() => {
-    setAnswer(null);
+    setAnswer({ status: 'loading' });
     setReloads((count) => count + 1);
   }, []);
   return [answer, reload] as const;
@@ -80,6 +81,8 @@ export function CouponsPage() {
   // Ordered once: a mark keeps the card where it is until the next load (AI pick).
   const [coupons, reloadCoupons] = useList((signal) => fetchCoupons(signal).then(couponOrder));
   const [gifts, reloadGifts] = useList(fetchLoginGifts);
+  // The marks made on this page, so a card drawn again (a retry that changes the layout) keeps them.
+  const marks = useRef(new Map<string, boolean>()).current;
 
   const member = account.status === 'member';
   const guest = account.status === 'visitor';
@@ -109,7 +112,7 @@ export function CouponsPage() {
               <LoginButton />
             </p>
           )}
-          {/* One 「불러오는 중」 until both lists have answered (89.11). */}
+          {/* One 「불러오는 중」 until both lists have first answered (89.11); a retry waits in its own place. */}
           {coupons === null || gifts === null ? (
             <p role="status">불러오는 중</p>
           ) : (
@@ -117,6 +120,7 @@ export function CouponsPage() {
               coupons={coupons}
               gifts={gifts}
               member={member}
+              marks={marks}
               reloadCoupons={again(reloadCoupons)}
               reloadGifts={again(reloadGifts)}
             />
@@ -154,6 +158,14 @@ function Failed({ words, onReload }: { words: string; onReload: () => void }) {
   );
 }
 
+function Loading() {
+  return (
+    <p role="status" className="cp-box">
+      불러오는 중
+    </p>
+  );
+}
+
 const COUPONS_FAILED = '쿠폰을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.';
 const GIFTS_FAILED = '접속 선물을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.';
 
@@ -167,12 +179,14 @@ function Offers({
   coupons,
   gifts,
   member,
+  marks,
   reloadCoupons,
   reloadGifts,
 }: {
   coupons: Answer<Coupon>;
   gifts: Answer<LoginGift>;
   member: boolean;
+  marks: Map<string, boolean>;
   reloadCoupons: () => void;
   reloadGifts: () => void;
 }) {
@@ -183,13 +197,15 @@ function Offers({
     <p className="cp-note">등록 여부는 직접 표시한 것만 남습니다.</p>
   );
   const couponCards = couponItems?.map((coupon) => (
-    <CouponCard key={coupon.code} coupon={coupon} member={member} now={now} />
+    <CouponCard key={coupon.code} coupon={coupon} member={member} marks={marks} now={now} />
   ));
 
   if (giftItems?.length === 0)
     return (
       <>
-        {couponItems === null ? (
+        {coupons.status === 'loading' ? (
+          <Loading />
+        ) : couponItems === null ? (
           <Failed words={COUPONS_FAILED} onReload={reloadCoupons} />
         ) : couponItems.length === 0 ? (
           <div className="list-empty cp-empty">
@@ -207,7 +223,9 @@ function Offers({
 
   const couponSection = (
     <OfferSection key="coupons" title="쿠폰">
-      {couponItems === null ? (
+      {coupons.status === 'loading' ? (
+        <Loading />
+      ) : couponItems === null ? (
         <Failed words={COUPONS_FAILED} onReload={reloadCoupons} />
       ) : couponItems.length === 0 ? (
         <div className="list-empty cp-empty cp-box">
@@ -220,7 +238,9 @@ function Offers({
   );
   const giftSection = (
     <OfferSection key="gifts" title="접속 선물">
-      {giftItems === null ? (
+      {gifts.status === 'loading' ? (
+        <Loading />
+      ) : giftItems === null ? (
         <Failed words={GIFTS_FAILED} onReload={reloadGifts} />
       ) : (
         <ul className="cp-stack">
@@ -315,11 +335,27 @@ function Until({ until }: { until: ReturnType<typeof untilLine> }) {
   );
 }
 
-function CouponCard({ coupon, member, now }: { coupon: Coupon; member: boolean; now: Date }) {
+function CouponCard({
+  coupon,
+  member,
+  marks,
+  now,
+}: {
+  coupon: Coupon;
+  member: boolean;
+  marks: Map<string, boolean>;
+  now: Date;
+}) {
   const codeText = useRef<HTMLSpanElement>(null);
   const copyText = useCopyText();
   const toast = useToast();
-  const [redeemed, setRedeemed] = useState(coupon.redeemed === true);
+  const [redeemed, setRedeemed] = useState(
+    () => marks.get(coupon.code) ?? coupon.redeemed === true,
+  );
+  const show = (value: boolean) => {
+    marks.set(coupon.code, value);
+    setRedeemed(value);
+  };
   const [saving, setSaving] = useState(false);
   const ids = useId();
   const until = untilLine(coupon.endsAt, now);
@@ -331,12 +367,12 @@ function CouponCard({ coupon, member, now }: { coupon: Coupon; member: boolean; 
   async function mark(next: boolean) {
     if (saving || (next && off)) return;
     setSaving(true);
-    setRedeemed(next);
+    show(next);
     try {
       await setCouponRedeemed(coupon.code, next);
       toast('done', next ? '등록함으로 표시했습니다.' : '등록 표시를 지웠습니다.');
     } catch (error) {
-      setRedeemed(!next);
+      show(!next);
       // A coupon that ended in the up to 30 s before the page saw it: 404 couponNotFound reads
       // "등록 표시를 저장하지 못했습니다. 기간이 끝난 쿠폰입니다."
       toast('error', errorMessage(error, '등록 표시를 저장하지 못했습니다.'));
