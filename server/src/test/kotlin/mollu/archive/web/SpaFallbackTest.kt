@@ -1,5 +1,6 @@
 package mollu.archive.web
 
+import mollu.archive.security.SecurityConfig
 import mollu.archive.security.SecurityProblems
 import mollu.archive.security.problem
 import org.hamcrest.Matchers.containsString
@@ -10,8 +11,10 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.post
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -105,6 +108,24 @@ class SpaFallbackTest {
         }
         for (path in listOf("/", "/tactics/abc", "/api/v1/health")) {
             mockMvc.get(path).andExpect { header { string("X-Robots-Tag", "noindex, nofollow") } }
+        }
+    }
+
+    @Test
+    fun `the security filters' own 401 and 403 stay out of the index too`() {
+        // Not a screen, so noindex in every state of the switch (NoIndexFilterTest).
+        val member = user("1").roles(SecurityConfig.MEMBER)
+        mockMvc.get("/api/v1/me").andExpect {
+            problem(401, SecurityProblems.UNAUTHENTICATED)
+            header { string("X-Robots-Tag", "noindex, nofollow") }
+        }
+        mockMvc.get("/api/v1/admin/settings") { with(member) }.andExpect {
+            problem(403, SecurityProblems.FORBIDDEN)
+            header { string("X-Robots-Tag", "noindex, nofollow") }
+        }
+        mockMvc.post("/api/v1/signup").andExpect {
+            problem(403, SecurityProblems.CSRF)
+            header { string("X-Robots-Tag", "noindex, nofollow") }
         }
     }
 }

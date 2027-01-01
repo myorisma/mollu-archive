@@ -140,8 +140,9 @@ class ScreenPages(
             return try {
                 row.page(values)
             } catch (error: RuntimeException) {
-                // No stack trace: with the database down every guest page would print one.
-                log.warn("Could not look up the screen address {}: {}", path, error.toString())
+                // No stack trace: with the database down every guest page would print one. The
+                // pattern, not the raw path: this runs before the firewall, so the path may hold line breaks.
+                log.warn("Could not look up the screen address {}: {}", row.pattern, error.toString())
                 CLOSED
             }
         }

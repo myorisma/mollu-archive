@@ -5,6 +5,8 @@ import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.boot.context.properties.EnableConfigurationProperties
+import org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilterProperties
+import org.springframework.boot.web.servlet.FilterRegistrationBean
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.web.filter.OncePerRequestFilter
@@ -34,7 +36,11 @@ class NoIndexConfig {
     fun noIndexFilter(
         properties: SearchEngineProperties,
         pages: ScreenPages,
-    ): OncePerRequestFilter = NoIndexFilter(properties.indexing, pages::page)
+    ): FilterRegistrationBean<NoIndexFilter> =
+        // Ahead of the security filters, so their own 401 and 403 answers carry the header too.
+        FilterRegistrationBean(NoIndexFilter(properties.indexing, pages::page)).apply {
+            order = SecurityFilterProperties.DEFAULT_FILTER_ORDER - 1
+        }
 }
 
 /**
