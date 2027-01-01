@@ -121,6 +121,18 @@ for (const theme of THEMES) {
   });
 }
 
+test('the rules now come first, in the cards and in the contents', async ({ page }) => {
+  await openAt(page, 390);
+  await expect(page.locator('.guide-card h3')).toHaveText(['11월 10일부터', '11월 10일 전']);
+  await expect(page.getByRole('navigation', { name: '목차' }).getByRole('link')).toHaveText([
+    '11월 10일부터: 모집 스택',
+    '모집 마일리지',
+    '내 모집 기록에서는',
+    '11월 10일 전',
+    '공식 안내',
+  ]);
+});
+
 test('the official links open in a new tab; the contents move to their section', async ({
   page,
 }) => {
