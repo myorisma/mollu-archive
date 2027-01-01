@@ -390,6 +390,34 @@ for (const width of [1920, 1440, 640, 390, 320]) {
   });
 }
 
+// WebKit counted the legend twice in a grid-item fieldset's height, so `align-items: end` lifted
+// the 능력 개방 row 11px into row 1.
+for (const width of [1440, 390]) {
+  test(`능력 개방 sits under row 1 with its legend inside at ${width}`, async ({ page }) => {
+    await serve(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/students/96001');
+    const box = await main(page)
+      .locator('.sd-growth')
+      .evaluate((grid) => {
+        const row = grid.querySelector(':scope > .sd-growth-potential') as Element;
+        const legend = (row.querySelector('legend') as Element).getBoundingClientRect();
+        const above = [...grid.children].filter((e) => e !== row);
+        const own = row.getBoundingClientRect();
+        return {
+          above: Math.max(...above.map((e) => e.getBoundingClientRect().bottom)),
+          top: own.top,
+          bottom: own.bottom,
+          legendTop: legend.top,
+          legendBottom: legend.bottom,
+        };
+      });
+    expect(box.top).toBeGreaterThanOrEqual(box.above);
+    expect(box.legendTop).toBeGreaterThanOrEqual(box.top);
+    expect(box.legendBottom).toBeLessThanOrEqual(box.bottom);
+  });
+}
+
 for (const width of [1920, 1440, 390, 320]) {
   test(`장비 in one row with each tile's own bonuses at ${width}`, async ({ page }, info) => {
     await serve(page);
