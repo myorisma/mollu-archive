@@ -1,6 +1,7 @@
 import type { Member, Party } from '../../api';
+import { detailHref } from '../../studentDetail';
 import { startHpText } from '../../tactic/format';
-import type { TacticNames } from '../../tactic/names';
+import { type TacticNames, UNKNOWN_STUDENT } from '../../tactic/names';
 import { SLOTS, SPECIALS, STRIKERS } from '../../tactic/slots';
 import { hasSpec, shownSpec } from '../../tactic/spec';
 import { RoleName } from '../GameIcons';
@@ -66,6 +67,11 @@ export function PartyLineup({
                           spec={shownSpec(member, student.hasUniqueItem)}
                           assist={member.assist}
                           pick={at >= 0 ? at : null}
+                          nameHref={
+                            student.name === UNKNOWN_STUDENT
+                              ? undefined
+                              : detailHref(student.id, 'stat')
+                          }
                           form={
                             student.formNo === null ? undefined : (
                               <FormMark formNo={student.formNo} />

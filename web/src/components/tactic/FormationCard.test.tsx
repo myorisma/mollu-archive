@@ -1,4 +1,5 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Icons, MemberSpec } from '../../api';
 import { TacticNames } from '../../tactic/names';
@@ -57,6 +58,29 @@ describe('FormPlate', () => {
 });
 
 describe('FormationCard', () => {
+  it("links the base name on the read screen, named from the drawn name on; the editor's card has no link (68.4)", () => {
+    const { container, unmount } = render(
+      <MemoryRouter>
+        <FormationCard student={STUDENT} assist={false} pick={null} nameHref="/students/1" />
+      </MemoryRouter>,
+    );
+    const link = screen.getByRole('link', { name: '시험호시노(무장) 학생 정보' });
+    expect(link.getAttribute('href')).toBe('/students/1');
+    expect(link.querySelector('.fcard-base')?.textContent).toBe('시험호시노');
+    expect(container.querySelector('.fcard-variant')?.closest('a')).toBeNull();
+    unmount();
+
+    const editor = render(
+      <FormationCard
+        student={STUDENT}
+        assist={false}
+        pick={null}
+        press={{ label: '빼기', focusKey: 'k', onPress: () => {} }}
+      />,
+    );
+    expect(editor.container.querySelector('a')).toBeNull();
+  });
+
   it('shows the weapon star when there is one, else the star, and says both', () => {
     expect(shownStar(SPEC)).toEqual({ kind: 'weapon', value: 2 });
     expect(shownStar({ star: 5, weaponStar: 0 })).toEqual({ kind: 'star', value: 5 });

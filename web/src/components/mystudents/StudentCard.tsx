@@ -1,6 +1,8 @@
 import type { CSSProperties } from 'react';
+import { Link } from 'react-router';
 import type { MyStudent, Student } from '../../api';
 import { cardLabel } from '../../myStudents';
+import { detailHref } from '../../studentDetail';
 import { readSpec } from '../../tactic/spec';
 import { useIcons } from '../GameIcons';
 import { usePicture } from '../StudentFace';
@@ -11,7 +13,9 @@ import { PortraitName, PortraitPicture } from '../StudentPortrait';
  * button. Owned in colour with the star row on a translucent band across the portrait's foot (the
  * ★ grade in yellow without a 전용무기, else only the 전용무기 grade in blue); 미보유 in greyscale with
  * no band. No level on the card. The picture is the upper body as on the home and the 미래시,
- * else the face icon, then the CSS shape (5.15).
+ * else the face icon, then the CSS shape (5.15). The button covers the picture and the band; the
+ * name lines under it link to the student (68.4), except while picking, where the whole card is the
+ * toggle (a link would leave the picks).
  */
 export function StudentCard({
   student,
@@ -37,14 +41,30 @@ export function StudentCard({
         onClick={(event) => onPress(event.currentTarget)}
       >
         <PortraitPicture collectionUrl={student.collectionUrl} imageUrl={student.imageUrl} />
-        <PortraitName name={student.name} />
-        {/* Named by its content, so the name starts with the drawn words (WCAG 2.5.3). */}
-        <span className="visually-hidden">
-          {cardLabel(student.name, mine, selecting).slice(student.name.length)}
-        </span>
+        {selecting ? (
+          <>
+            <PortraitName name={student.name} />
+            {/* Named by its content, so the name starts with the drawn words (WCAG 2.5.3). */}
+            <span className="visually-hidden">
+              {cardLabel(student.name, mine, selecting).slice(student.name.length)}
+            </span>
+          </>
+        ) : (
+          // The name is the link under it: the button has no drawn words of its own.
+          <span className="visually-hidden">{cardLabel(student.name, mine)}</span>
+        )}
         {mine && <StarBand spec={mine.spec} />}
         {selecting && <span className="mys-check" aria-hidden="true" />}
       </button>
+      {!selecting && (
+        <Link
+          className="mys-card-name"
+          to={detailHref(student.id, 'stat')}
+          aria-label={`${student.name} 학생 정보`}
+        >
+          <PortraitName name={student.name} />
+        </Link>
+      )}
     </li>
   );
 }
