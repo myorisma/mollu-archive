@@ -168,10 +168,21 @@ test('a cross-year forecast stays inside its card and its season row at 320', as
       Math.max(...[...e.children].map((child) => child.getBoundingClientRect().right)),
     );
     expect.soft(right, `${path}: past the edge`).toBeLessThanOrEqual(edge + 0.5);
-    // A date is never broken.
-    const heights = await dates.evaluate((e) =>
-      [...e.children].map((child) => child.getClientRects().length),
+    // A date is never broken. The parts are flex items (one box each), so count their text's lines.
+    const broken = await dates.evaluate((e) =>
+      [...e.children]
+        .filter((child) => {
+          const range = document.createRange();
+          range.selectNodeContents(child);
+          const rects = [...range.getClientRects()];
+          // A second line starts below the first one's bottom.
+          return (
+            Math.max(...rects.map((rect) => rect.top)) >=
+            Math.min(...rects.map((rect) => rect.bottom)) - 1
+          );
+        })
+        .map((child) => child.textContent),
     );
-    expect.soft(heights, `${path}: a part wraps`).toEqual(heights.map(() => 1));
+    expect.soft(broken, `${path}: a part wraps`).toEqual([]);
   }
 });
