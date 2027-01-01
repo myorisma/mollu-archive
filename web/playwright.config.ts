@@ -211,6 +211,8 @@ const MAIN_STORY = /[\\/]main-story\.spec\.ts$/;
 const ASSET_HOST_DOWN = /[\\/]asset-host-down\.spec\.ts$/;
 /** The served title against the screen's own (plan 2026-12-31-search-opening, S2). */
 const SEARCH_HEAD = /[\\/]search-head\.spec\.ts$/;
+/** 통계 검색's party steps and 학생 사용률 halves (direction.md 88.14). */
+const RANKING_SEARCH = /[\\/]ranking-search\.spec\.ts$/;
 
 export default defineConfig({
   testDir: './e2e',
@@ -283,6 +285,7 @@ export default defineConfig({
         TACTIC_BACK_AND_ROW,
         ASSET_HOST_DOWN,
         SEARCH_HEAD,
+        RANKING_SEARCH,
       ],
     },
     {

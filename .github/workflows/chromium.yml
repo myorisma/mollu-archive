@@ -31,7 +31,7 @@ jobs:
             'e2e/(admin-official-pictures|raids|editor-dnd|editor-block-tools|kind-word|editor-pictures|control-height|account-name|admin-card-pictures|editor-ex-tags|formation-card-name|guest-me|main-story|tactic-back|read-row-fork|editor-target-overlay)\.spec\.ts$'
             'e2e/(future|student-detail|site-frame|editor-spec|sidebar-place|editor-fill|account-settings|inquiry|recruitment-first-copy|recruitment-picks|recruitment-exchange-form|recruitment-banner-name|game-icons|login-return|screens|student-icons|tag-colours)\.spec\.ts$'
             'e2e/(my-students-import|event-page|event-videos|widths|read|boss-rewards|student-book|home-tactics-card|boss-banners|editor-autosave|login-popup-look|raid-skills|year-dates|ranking-card)\.spec\.ts$'
-            'e2e/(asset-host-down|recruitment|list|home-balance|editor-party|rail|admin-schedule|my-info-layout|account|home-campaign|editor-palette|editor-wrap|passkey-add)\.spec\.ts$'
+            'e2e/(asset-host-down|recruitment|list|home-balance|editor-party|rail|admin-schedule|my-info-layout|account|home-campaign|editor-palette|editor-wrap|passkey-add|ranking-search)\.spec\.ts$'
             'e2e/(my-students-save|editor-finish|share|theme|events|treasure|home-update-note|editor-card-side|editor-palette-names|home|display-name-reset|theme-toggle|search-head)\.spec\.ts$'
             'e2e/(editor|my-students|editor-open|font-metrics|editor-steps|coupons|growth-name|recruitment-guide|news-update-tag|news-page|raid-dates|home-tc-terrain|my-students-scrollbar)\.spec\.ts$'
           )

@@ -1149,7 +1149,7 @@ for (const [width, inDrawer] of [
 // since it opened (plan 2026-12-28 6.1). The narrow menu at 390 and the sidebar at 1440, light and
 // dark. 쿠폰 is a top tile, not a row: the tile check above ("a beta tag on a tile …") covers its
 // shape.
-const BETA_ROWS = ['시즌 정보', '보스 정보', '메인 스토리', '이벤트 스토리'];
+const BETA_ROWS = ['시즌 정보', '보스 정보', '통계 검색', '메인 스토리', '이벤트 스토리'];
 for (const theme of ['light', 'dark'] as const) {
   for (const [width, inDrawer] of [
     [390, true],

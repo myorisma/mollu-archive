@@ -3550,7 +3550,7 @@
             "items" : {
               "type" : "integer"
             },
-            "maxItems" : 10
+            "maxItems" : 20
           }
         }, {
           "description" : "From 1.",
@@ -3644,7 +3644,7 @@
             "items" : {
               "type" : "integer"
             },
-            "maxItems" : 10
+            "maxItems" : 20
           }
         } ],
         "responses" : {

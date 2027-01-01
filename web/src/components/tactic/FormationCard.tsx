@@ -308,10 +308,13 @@ export function PreviewCard({
   student,
   assist,
   pick,
+  spec,
 }: {
   student: NamedStudent;
   assist: boolean;
   pick: number | null;
+  /** The big card's star at the bottom left: 통계 검색's fewest card only (direction.md 88.14). */
+  spec?: MemberSpec;
 }) {
   return (
     <div
@@ -319,7 +322,9 @@ export function PreviewCard({
       data-type={student.attackType ?? undefined}
     >
       <div className="fcard-press">
-        <CardFace student={student} over={assist ? <AssistBadge named={false} /> : undefined} />
+        <CardFace student={student} over={assist ? <AssistBadge named={false} /> : undefined}>
+          {spec && <CardStar spec={spec} />}
+        </CardFace>
       </div>
     </div>
   );
