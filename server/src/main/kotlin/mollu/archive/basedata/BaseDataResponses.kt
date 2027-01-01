@@ -63,6 +63,12 @@ data class StudentResponse(
      * started recruitment banner with the student as a pickup; null without either.
      */
     val releasedOn: LocalDate?,
+    /**
+     * A 예정 student's (releasedGlobal false) first run in Japan, the KST day (학생부 최신순,
+     * direction.md 68.1): the earliest Japanese first pickup naming it, or the Japanese start of the
+     * first run of the event that gives it away. Null for a student out in Korea and without either.
+     */
+    val jpReleasedOn: LocalDate?,
     /** The initial ★ (spec 6.2 `star_grade`, 1–3): 내 모집 기록's ★3 picker. Null until the import has it. */
     val starGrade: Int?,
     /** SchaleDB `School` code (학생부's 학교 filter; the screen maps it to the short name). Null until the import has it. */

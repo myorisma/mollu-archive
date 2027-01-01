@@ -61,12 +61,12 @@ const SCHOOL_CODES = [
 ];
 
 /**
- * 40 students: two 예정, one SPECIAL with a short alias, the long names, the rest plain; the plain
- * ones go to every school in turn.
+ * 40 students: two 예정 (the lower id with the newer Japanese day), one SPECIAL with a short
+ * alias, the long names, the rest plain; the plain ones go to every school in turn.
  */
 const STUDENTS: Made[] = [
-  made(95_001, '가나다', { releasedGlobal: false, releasedOn: null }),
-  made(95_002, '라마바', { releasedGlobal: false, releasedOn: null }),
+  made(95_001, '가나다', { releasedGlobal: false, releasedOn: null, jpReleasedOn: '2026-12-23' }),
+  made(95_002, '라마바', { releasedGlobal: false, releasedOn: null, jpReleasedOn: '2026-10-28' }),
   made(95_003, '사아자(수영복)', { role: 'special', aliases: ['수사아'], position: 'back' }),
   ...LONG_NAMES.map((name, at) => made(95_010 + at, name)),
   ...Array.from({ length: 30 }, (_, at) =>
@@ -110,9 +110,10 @@ test('the menu opens 학생부: 예정 first, marked 예정, every card a link',
   await expect(cards(page)).toHaveCount(STUDENTS.length);
   await expect(count(page)).toHaveText(`${STUDENTS.length}명`);
   await expect(main(page).getByText(/학생을 누르면/)).toHaveCount(0);
-  await expect(cards(page).nth(0)).toHaveAccessibleName(/^라마바 ?, 예정$/);
-  await expect(cards(page).nth(1)).toHaveAccessibleName(/^가나다 ?, 예정$/);
-  await expect(cards(page).nth(0)).toHaveAttribute('href', '/students/95002');
+  // 예정 by their first run in Japan, newest first, not by id (68.1 최신순).
+  await expect(cards(page).nth(0)).toHaveAccessibleName(/^가나다 ?, 예정$/);
+  await expect(cards(page).nth(1)).toHaveAccessibleName(/^라마바 ?, 예정$/);
+  await expect(cards(page).nth(0)).toHaveAttribute('href', '/students/95001');
   await expect(main(page).locator('.book-card .portrait-badge')).toHaveText(['예정', '예정']);
   await expect(main(page).locator('.book-card .plate-tag')).toHaveCount(0);
   // Hover turns the name --link-hover (68.1 "Card").

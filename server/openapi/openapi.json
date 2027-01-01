@@ -3587,6 +3587,16 @@
             },
             "description" : "The season with its whole curve, for the graph."
           },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`seasonId` is not a number: Spring's problem+json, without `code`."
+          },
           "404" : {
             "content" : {
               "application/problem+json" : {
@@ -3648,7 +3658,7 @@
             "items" : {
               "type" : "integer"
             },
-            "maxItems" : 10
+            "maxItems" : 20
           }
         }, {
           "description" : "From 1.",
@@ -3679,7 +3689,7 @@
                 }
               }
             },
-            "description" : "`code`: `invalidFilter`: a parameter is not valid, given twice, names a student that does not exist, or a student is in both lists."
+            "description" : "`code`: `invalidFilter`: a parameter is not valid, given twice, names a student that does not exist, or a student is in both lists. Without `code`: `seasonId` is not a number (Spring's problem+json)."
           },
           "404" : {
             "content" : {
@@ -3742,7 +3752,7 @@
             "items" : {
               "type" : "integer"
             },
-            "maxItems" : 10
+            "maxItems" : 20
           }
         } ],
         "responses" : {
@@ -3764,7 +3774,7 @@
                 }
               }
             },
-            "description" : "`code`: `invalidFilter`: a parameter is not valid, given twice, names a student that does not exist, or a student is in both lists."
+            "description" : "`code`: `invalidFilter`: a parameter is not valid, given twice, names a student that does not exist, or a student is in both lists. Without `code`: `seasonId` is not a number (Spring's problem+json)."
           },
           "404" : {
             "content" : {
@@ -3802,6 +3812,16 @@
               }
             },
             "description" : "The seasons where the student was used; none when there is none."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`id` is not a number: Spring's problem+json, without `code`."
           },
           "404" : {
             "content" : {
@@ -9449,6 +9469,10 @@
           "build" : {
             "type" : "string"
           },
+          "opening" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
           "studentId" : {
             "type" : "integer",
             "format" : "int32"
@@ -11463,6 +11487,10 @@
           "imageUrl" : {
             "type" : [ "string", "null" ]
           },
+          "jpReleasedOn" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
           "linkedStudentId" : {
             "type" : [ "integer", "null" ],
             "format" : "int32"
@@ -11756,6 +11784,10 @@
           },
           "imageUrl" : {
             "type" : [ "string", "null" ]
+          },
+          "jpReleasedOn" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
           },
           "linkedStudentId" : {
             "type" : [ "integer", "null" ],

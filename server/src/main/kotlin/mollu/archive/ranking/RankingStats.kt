@@ -170,6 +170,11 @@ data class RankingMember(
     /** `star1` to `weapon4`. */
     val build: String,
     val assist: Boolean,
+    /**
+     * The member's place in the clear's opening skill order, as in [RankingParty.opening]; null when the
+     * file has none or the row was stored before it was kept.
+     */
+    val opening: Int?,
 )
 
 /** `GET /ranking-stats/students/{id}`: where one student was used. */
@@ -220,7 +225,9 @@ data class RankingFilter(
     val filtered get() = include.isNotEmpty() || exclude.isNotEmpty()
 
     companion object {
-        const val MAX_STUDENTS = 10
+        /** As in the tactic list: at most 10 to include, 20 to exclude. */
+        const val MAX_INCLUDE = 10
+        const val MAX_EXCLUDE = 20
 
         fun parse(parameters: Map<String, Array<String>>): RankingFilter {
             fun one(name: String) =
@@ -228,13 +235,16 @@ data class RankingFilter(
                     it.singleOrNull() ?: throw RankingStatsException.invalidFilter("$name is given more than once.")
                 }
 
-            fun students(name: String): List<Int> {
+            fun students(
+                name: String,
+                max: Int,
+            ): List<Int> {
                 val values = parameters[name].orEmpty().map { it.toIntOrNull() ?: throw bad(name) }.distinct()
-                if (values.size > MAX_STUDENTS) throw bad(name)
+                if (values.size > max) throw bad(name)
                 return values
             }
-            val include = students("include")
-            val exclude = students("exclude")
+            val include = students("include", MAX_INCLUDE)
+            val exclude = students("exclude", MAX_EXCLUDE)
             if (include.any { it in exclude }) {
                 throw RankingStatsException.invalidFilter(
                     "A student is in include and exclude.",
@@ -395,7 +405,7 @@ class RankingStatsService(
                         it.rank!!,
                         it.score!!,
                         json.readValue<List<List<StoredMember>>>(it.parties!!.data()).map { party ->
-                            party.map { m -> RankingMember(m.id, m.build, m.assist) }
+                            party.map { m -> RankingMember(m.id, m.build, m.assist, m.opening) }
                         },
                     )
                 }
@@ -569,6 +579,8 @@ class RankingStatsService(
         val id: Int,
         val build: String,
         val assist: Boolean,
+        /** Absent in rows stored before the opening order was kept. */
+        val opening: Int? = null,
     )
 
     companion object {
@@ -610,6 +622,11 @@ class RankingStatsController(
         content = [MediaContent(schema = Schema(implementation = RankingSeasonDetailResponse::class))],
     )
     @ApiResponse(
+        responseCode = "400",
+        description = "`seasonId` is not a number: Spring's problem+json, without `code`.",
+        content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    @ApiResponse(
         responseCode = "404",
         description = "`code`: `rankingSeasonNotFound`.",
         content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = ProblemDetail::class))],
@@ -642,13 +659,13 @@ class RankingStatsController(
             name = "include",
             `in` = ParameterIn.QUERY,
             description = "Student ids, repeated: every one is in the set, as the player's own or as the 조력자.",
-            array = ArraySchema(maxItems = RankingFilter.MAX_STUDENTS, schema = Schema(type = "integer")),
+            array = ArraySchema(maxItems = RankingFilter.MAX_INCLUDE, schema = Schema(type = "integer")),
         ),
         Parameter(
             name = "exclude",
             `in` = ParameterIn.QUERY,
             description = "Student ids, repeated: none of them is in the set.",
-            array = ArraySchema(maxItems = RankingFilter.MAX_STUDENTS, schema = Schema(type = "integer")),
+            array = ArraySchema(maxItems = RankingFilter.MAX_EXCLUDE, schema = Schema(type = "integer")),
         ),
     )
     @Parameter(
@@ -666,7 +683,7 @@ class RankingStatsController(
         responseCode = "400",
         description =
             "`code`: `invalidFilter`: a parameter is not valid, given twice, names a student that does not exist, " +
-                "or a student is in both lists.",
+                "or a student is in both lists. Without `code`: `seasonId` is not a number (Spring's problem+json).",
         content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = ProblemDetail::class))],
     )
     @ApiResponse(
@@ -703,13 +720,13 @@ class RankingStatsController(
             name = "include",
             `in` = ParameterIn.QUERY,
             description = "Student ids, repeated: every one is in the set, as the player's own or as the 조력자.",
-            array = ArraySchema(maxItems = RankingFilter.MAX_STUDENTS, schema = Schema(type = "integer")),
+            array = ArraySchema(maxItems = RankingFilter.MAX_INCLUDE, schema = Schema(type = "integer")),
         ),
         Parameter(
             name = "exclude",
             `in` = ParameterIn.QUERY,
             description = "Student ids, repeated: none of them is in the set.",
-            array = ArraySchema(maxItems = RankingFilter.MAX_STUDENTS, schema = Schema(type = "integer")),
+            array = ArraySchema(maxItems = RankingFilter.MAX_EXCLUDE, schema = Schema(type = "integer")),
         ),
     )
     @ApiResponse(
@@ -721,7 +738,7 @@ class RankingStatsController(
         responseCode = "400",
         description =
             "`code`: `invalidFilter`: a parameter is not valid, given twice, names a student that does not exist, " +
-                "or a student is in both lists.",
+                "or a student is in both lists. Without `code`: `seasonId` is not a number (Spring's problem+json).",
         content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = ProblemDetail::class))],
     )
     @ApiResponse(
@@ -739,6 +756,11 @@ class RankingStatsController(
         responseCode = "200",
         description = "The seasons where the student was used; none when there is none.",
         content = [MediaContent(schema = Schema(implementation = RankingStudentSeasonsResponse::class))],
+    )
+    @ApiResponse(
+        responseCode = "400",
+        description = "`id` is not a number: Spring's problem+json, without `code`.",
+        content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = ProblemDetail::class))],
     )
     @ApiResponse(
         responseCode = "404",

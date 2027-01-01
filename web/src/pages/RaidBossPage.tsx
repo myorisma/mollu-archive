@@ -9,6 +9,7 @@ import { BossRewards } from '../components/raids/BossRewards';
 import { BossSeasons } from '../components/raids/BossSeasons';
 import { BossStats, DifficultyWord } from '../components/raids/BossStats';
 import { DifficultyPicker } from '../components/raids/DifficultyPicker';
+import { RankingCard } from '../components/raids/RankingCard';
 import { usePicture } from '../components/StudentFace';
 import { Tag } from '../components/Tag';
 import { ARMOR_TYPE_LABELS, CONTENT_LABELS, TERRAIN_LABELS, TYPE_COLORS } from '../labels';
@@ -125,12 +126,8 @@ function BossView({
   const terrain = boss.terrains[0] ?? 'street';
   const pictures = bossPictures(boss, 'normal', terrain);
   const both = boss.supportsTotalAssault && boss.supportsGrandAssault;
-  const rows = raidRows(
-    data.seasons.filter((season) => season.bossKey === boss.key),
-    data.bosses,
-    now,
-    data.forecast,
-  );
+  const own = data.seasons.filter((season) => season.bossKey === boss.key);
+  const rows = raidRows(own, data.bosses, now, data.forecast);
   const seasons = rows.filter((row) => content === null || row.season.content === content);
   const contents = (Object.keys(CONTENT_LABELS) as RaidContent[]).filter((each) =>
     each === 'total_assault' ? boss.supportsTotalAssault : boss.supportsGrandAssault,
@@ -289,6 +286,8 @@ function BossView({
           <BossRewards boss={boss} rows={rows} />
         </div>
       </div>
+      {/* Across the page under both columns: the graph needs the width (88.13). */}
+      <RankingCard seasons={own} rows={rows} />
     </div>
   );
 }

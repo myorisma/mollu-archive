@@ -186,13 +186,16 @@ export function bookFilterCount(filter: BookFilter, table = false): number {
 const upcoming = (student: Student) => !student.releasedGlobal;
 
 /**
- * [students] in [order] (68.1): 최신순 puts the 예정 students (not out in Korea) first, the newest
- * id first (the data has no Japanese release date), then the rest by 출시일 as 내 학생; 이름순 is
- * 내 학생's.
+ * [students] in [order] (68.1): 최신순 puts the 예정 students (not out in Korea) first, by their
+ * first Japanese run, newest first, one without a known day before the dated ones and the higher id
+ * first on a tie; then the rest by 출시일 as 내 학생. 이름순 is 내 학생's.
  */
 export function sortBook<S extends Student>(students: readonly S[], order: SortOrder): S[] {
   if (order !== 'latest') return sortStudents(students, NO_ONE, order, false) as S[];
-  const first = students.filter(upcoming).toSorted((a, b) => b.id - a.id);
+  const day = (student: Student) => student.jpReleasedOn ?? '9999-12-31';
+  const first = students
+    .filter(upcoming)
+    .toSorted((a, b) => day(b).localeCompare(day(a)) || b.id - a.id);
   const rest = students.filter((student) => !upcoming(student));
   return [...first, ...(sortStudents(rest, NO_ONE, order, false) as S[])];
 }

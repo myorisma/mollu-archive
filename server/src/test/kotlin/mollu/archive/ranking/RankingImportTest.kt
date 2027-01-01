@@ -249,6 +249,8 @@ class RankingImportTest {
             listOf(insaneFewest.get(1, Int::class.java), insaneFewest.get(2), insaneFewest.get(3)),
         )
         assertTrue(insaneFewest.get(4).toString().contains(""""id": 105, "build": "weapon4", "assist": true"""))
+        // An old file has no opening order: each member's place in it is null.
+        assertTrue(insaneFewest.get(4).toString().contains(""""assist": true, "opening": null"""))
     }
 
     @Test
@@ -512,6 +514,22 @@ class RankingImportTest {
             )
         // The armour type's own score, the season's rank.
         assertEquals(listOf<Any?>("special", "insane", 2, 400), fewest.last().intoList())
+        // The fewest clear keeps each member's place in the opening order (`mulligan`).
+        val lightFewest =
+            dsl
+                .fetchValue(
+                    "select parties::text from ranking_fewest_weapon_clears " +
+                        "where season_id = ? and armor_type = 'light' and difficulty = 'torment'",
+                    seasonId,
+                ).toString()
+        val members =
+            listOf(
+                """"id": 101, "build": "weapon1", "assist": false, "opening": 1""",
+                """"id": 102, "build": "star5", "assist": true, "opening": 0""",
+            )
+        for (member in members) {
+            assertTrue(lightFewest.contains(member), lightFewest)
+        }
         assertEquals(
             """[{"assists": {"102": 1}, "opening": [1, 0], "students": [101, 102], "openingClears": 1}]""",
             dsl.fetchValue(

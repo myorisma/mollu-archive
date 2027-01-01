@@ -43,6 +43,7 @@ import { PreviewPage } from './pages/PreviewPage';
 import { PrivacyPage } from './pages/PrivacyPage';
 import { RaidBossPage } from './pages/RaidBossPage';
 import { RaidsPage } from './pages/RaidsPage';
+import { RankingSearchPage } from './pages/RankingSearchPage';
 import { RecruitmentFormPage } from './pages/RecruitmentFormPage';
 import { RecruitmentGuidePage } from './pages/RecruitmentGuidePage';
 import { RecruitmentPage } from './pages/RecruitmentPage';
@@ -195,6 +196,8 @@ export const routes: RouteObject[] = [
       { path: COUPONS_PATH.slice(1), caseSensitive: true, element: <CouponsPage /> },
       { path: 'stories/events/:eventId', caseSensitive: true, element: <EventRoute /> },
       { path: 'stories/events/:eventId/treasure', caseSensitive: true, element: <TreasureRoute /> },
+      // 통계 검색 (direction.md 88.14): not under /raids, so it never reads as a boss page.
+      { path: 'stats', caseSensitive: true, element: <RankingSearchPage /> },
       { path: 'students', caseSensitive: true, element: <StudentBookPage /> },
       // No key: a 폼 swap keeps the page, which shows the previous 폼 until the new one arrives.
       { path: 'students/:studentId', caseSensitive: true, element: <StudentDetailPage /> },

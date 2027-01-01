@@ -198,6 +198,9 @@ const RAID_DATES = /[\\/]raid-dates\.spec\.ts$/;
 /** 순위 보상 and 점수 보상 (direction.md 88.8 to 88.10): names on one line at 320 and 390, Safari's phone widths. */
 const BOSS_REWARDS = /[\\/]boss-rewards\.spec\.ts$/;
 
+/** 일본 서버 순위 (direction.md 88.13): the drag zoom and the arrows in Safari too. */
+const RANKING_CARD = /[\\/]ranking-card\.spec\.ts$/;
+
 /** A year on every date, one line each (direction.md 102): home, /raids and 미래시. */
 const YEAR_DATES = /[\\/]year-dates\.spec\.ts$/;
 
@@ -211,6 +214,8 @@ const MAIN_STORY = /[\\/]main-story\.spec\.ts$/;
 const ASSET_HOST_DOWN = /[\\/]asset-host-down\.spec\.ts$/;
 /** The served title against the screen's own (plan 2026-12-31-search-opening, S2). */
 const SEARCH_HEAD = /[\\/]search-head\.spec\.ts$/;
+/** 통계 검색's party steps and 학생 사용률 halves (direction.md 88.14). */
+const RANKING_SEARCH = /[\\/]ranking-search\.spec\.ts$/;
 
 export default defineConfig({
   testDir: './e2e',
@@ -278,11 +283,13 @@ export default defineConfig({
         FLOOR_DRILL,
         RAID_DATES,
         BOSS_REWARDS,
+        RANKING_CARD,
         YEAR_DATES,
         MAIN_STORY,
         TACTIC_BACK_AND_ROW,
         ASSET_HOST_DOWN,
         SEARCH_HEAD,
+        RANKING_SEARCH,
       ],
     },
     {
