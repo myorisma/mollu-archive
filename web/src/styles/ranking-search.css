@@ -481,6 +481,8 @@
   .rank-season-date {
     grid-area: date;
     font-size: var(--size-xs);
+    /* Wraps after its 「~」 rather than run under a wide share (320, 「탄력 TORMENT 100.0%」). */
+    white-space: normal;
   }
 
   .rank-season-shares {

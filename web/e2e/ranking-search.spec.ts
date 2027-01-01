@@ -374,6 +374,61 @@ test.describe('통계 검색', () => {
     await expectFits(page, 320, 'one student at 320');
   });
 
+  for (const [clears, share] of [
+    [9_000, '100.0%'],
+    [135, '1.5%'],
+  ] as const) {
+    test(`keeps a 대결전 row's date clear of a ${share} share at 320 to 360`, async ({ page }) => {
+      await serve(page);
+      await page.route('**/api/v1/ranking-stats/students/*', (route) =>
+        route.fulfill({
+          json: {
+            studentId: 10,
+            seasons: [
+              {
+                seasonId: 40,
+                content: 'grand_assault',
+                armorType: 'elastic',
+                difficulty: 'torment',
+                clears,
+                ownClears: clears,
+                assistClears: 0,
+                teamClears: 9_000,
+              },
+            ],
+          },
+        }),
+      );
+      await page.setViewportSize({ width: 320, height: 800 });
+      await page.goto('/stats?view=students');
+      await page.locator('.rank-usage-row').first().click();
+      const row = page.locator('.rank-season-row').first();
+      await expect(row.locator('.rank-season-share')).toContainText(share);
+      for (const width of [320, 340, 360]) {
+        await page.setViewportSize({ width, height: 800 });
+        // The text's own boxes: a grid item's box is its whole column.
+        const apart = await row.evaluate((li) => {
+          const boxes = (selector: string) => {
+            const range = document.createRange();
+            range.selectNodeContents(li.querySelector(selector) as Element);
+            return [...range.getClientRects()];
+          };
+          const shares = boxes('.rank-season-shares');
+          return boxes('.rank-season-date').every((a) =>
+            shares.every(
+              (b) =>
+                a.right <= b.left + 0.5 ||
+                b.right <= a.left + 0.5 ||
+                a.bottom <= b.top + 0.5 ||
+                b.bottom <= a.top + 0.5,
+            ),
+          );
+        });
+        expect(apart, `the date and the share do not overlap at ${width}`).toBe(true);
+      }
+    });
+  }
+
   test('leaves the focus on a filter changed while a student is open, under 64rem', async ({
     page,
   }) => {
