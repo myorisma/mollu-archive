@@ -2804,6 +2804,8 @@ export interface components {
             assist: boolean;
             build: string;
             /** Format: int32 */
+            opening?: number | null;
+            /** Format: int32 */
             studentId: number;
         };
         RankingParty: {

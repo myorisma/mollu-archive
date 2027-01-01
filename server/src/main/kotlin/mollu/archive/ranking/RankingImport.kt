@@ -579,6 +579,8 @@ class RankingImport(
                                                 "id" to it.studentId,
                                                 "build" to it.build.code,
                                                 "assist" to it.assist,
+                                                // Its place in the opening order; null where the file has none.
+                                                "opening" to it.opening,
                                             )
                                         }
                                     },

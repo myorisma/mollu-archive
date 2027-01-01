@@ -12,6 +12,7 @@ import {
   boardOf,
   buildSpec,
   buildWords,
+  fewestOpening,
   openingOrder,
   percent,
 } from '../../rankingSearch';
@@ -80,14 +81,17 @@ function Board({ members, names }: { members: BoardMember[]; names: ResultNames 
   );
 }
 
-/** 「시작 스킬 순서 · 클리어의 86.9%」 and the order as small cards, under its party when opened. */
+/**
+ * 「시작 스킬 순서 · 클리어의 86.9%」 and the order as small cards, under its party when opened. One
+ * clear (the fewest card, [clears] null) says no share.
+ */
 function Opening({
   party,
   clears,
   names,
 }: {
   party: RankingParty;
-  clears: number;
+  clears: number | null;
   names: ResultNames;
 }) {
   const headId = useId();
@@ -96,7 +100,9 @@ function Opening({
   return (
     <div className="rank-opening">
       <p id={headId} className="rank-opening-head">
-        시작 스킬 순서 · 클리어의 {percent(party.openingClears, clears)}
+        {clears === null
+          ? '시작 스킬 순서'
+          : `시작 스킬 순서 · 클리어의 ${percent(party.openingClears, clears)}`}
       </p>
       {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it */}
       <ol className="skill-row rank-skill-row" role="list" aria-labelledby={headId}>
@@ -123,9 +129,9 @@ function Parties({
   clears,
   names,
 }: {
-  parties: { members: BoardMember[]; party?: RankingParty }[];
+  parties: { members: BoardMember[]; party?: RankingParty | null }[];
   open: boolean;
-  clears: number;
+  clears: number | null;
   names: ResultNames;
 }) {
   return (
@@ -235,7 +241,10 @@ export function FewestCard({
     content === 'grand_assault' && armor
       ? [`${rank} (합계)`, `${ARMOR_TYPE_LABELS[armor]} ${count(fewest.score)}점`]
       : [rank, `${count(fewest.score)}점`];
+  const [open, setOpen] = useState(false);
   const parties = fewest.parties.map((party) => ({
+    // Each member's place in the opening order; none in a row stored before it was kept.
+    party: fewestOpening(party),
     members: party.map((member) => ({
       id: member.studentId,
       assist: member.assist,
@@ -253,8 +262,15 @@ export function FewestCard({
           </span>
           <span>{fewest.parties.length}파티</span>
         </span>
+        {parties.some((each) => each.party) && (
+          <FoldButton
+            open={open}
+            name="전용무기를 가장 적게 쓴 클리어"
+            onPress={() => setOpen(!open)}
+          />
+        )}
       </div>
-      <Parties parties={parties} open={false} clears={0} names={names} />
+      <Parties parties={parties} open={open} clears={null} names={names} />
     </li>
   );
 }

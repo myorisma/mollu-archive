@@ -114,6 +114,37 @@ test.describe('통계 검색', () => {
     expect(star?.width ?? 0).toBeLessThanOrEqual(22);
   });
 
+  test('opens the fewest clear’s opening order, with no share of clears', async ({ page }) => {
+    await serve(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/stats');
+    const fewest = page.locator('.rank-item.is-fewest');
+    const open = fewest.getByRole('button', { name: '전용무기를 가장 적게 쓴 클리어 펼치기' });
+    await expect(open).toHaveAttribute('aria-expanded', 'false');
+    await open.click();
+    await expect(
+      fewest.getByRole('button', { name: '전용무기를 가장 적게 쓴 클리어 접기' }),
+    ).toHaveAttribute('aria-expanded', 'true');
+    // One clear: the head names no share.
+    await expect(fewest.locator('.rank-opening-head')).toHaveText([
+      '시작 스킬 순서',
+      '시작 스킬 순서',
+    ]);
+    const first = fewest.locator('.rank-party').first().locator('.rank-skill-row li');
+    await expect(first).toHaveCount(6);
+    await expect(first.first()).toHaveAttribute('title', '쇼쿠호 미사키');
+    for (const width of [390, 320]) await expectFits(page, width, 'the opened fewest card');
+  });
+
+  test('shows no 펼치기 on a fewest clear stored without the order', async ({ page }) => {
+    await serve(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/stats?boss=kaiten');
+    const fewest = page.locator('.rank-item.is-fewest');
+    await expect(fewest).toContainText('전용무기를 가장 적게 쓴 클리어');
+    await expect(fewest.getByRole('button')).toHaveCount(0);
+  });
+
   test('keeps one 방어 타입 pressed in a 대결전', async ({ page }) => {
     await serve(page);
     await page.setViewportSize({ width: 1440, height: 900 });

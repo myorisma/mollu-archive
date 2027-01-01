@@ -104,9 +104,14 @@
   margin-block: -12px;
 }
 
-/* The fewest card: its title, then the rank line on the same line from 40rem (of the window). */
+/* The fewest card: its title, then the rank line on the same line from 40rem (of the window), and
+   「펼치기」 at the end. */
 .rank-item.is-fewest .rank-item-head {
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto 1fr auto;
+}
+
+.rank-item.is-fewest .rank-item-toggle {
+  grid-column: 3;
 }
 
 @media (width < 40rem) {

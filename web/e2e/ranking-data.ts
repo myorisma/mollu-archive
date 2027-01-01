@@ -180,25 +180,31 @@ const COMPOSITIONS = {
   totalPages: 222,
   totalCount: 4_440,
 };
+/** With each member's place in the opening order (`opening`), as an import stores it now. */
 const FEWEST = {
   weapons: 1,
   rank: 6_738,
   score: 39_937_440,
   parties: [
     [
-      { studentId: 10, build: 'star3', assist: false },
-      { studentId: 11, build: 'weapon2', assist: false },
-      { studentId: 12, build: 'star5', assist: true },
-      { studentId: 13, build: 'star4', assist: false },
-      { studentId: 20, build: 'star3', assist: false },
-      { studentId: 21, build: 'star2', assist: false },
+      { studentId: 10, build: 'star3', assist: false, opening: 2 },
+      { studentId: 11, build: 'weapon2', assist: false, opening: 0 },
+      { studentId: 12, build: 'star5', assist: true, opening: 1 },
+      { studentId: 13, build: 'star4', assist: false, opening: 5 },
+      { studentId: 20, build: 'star3', assist: false, opening: 3 },
+      { studentId: 21, build: 'star2', assist: false, opening: 4 },
     ],
     [
-      { studentId: 14, build: 'star3', assist: false },
-      { studentId: 15, build: 'star3', assist: false },
-      { studentId: 22, build: 'star3', assist: false },
+      { studentId: 14, build: 'star3', assist: false, opening: 1 },
+      { studentId: 15, build: 'star3', assist: false, opening: 0 },
+      { studentId: 22, build: 'star3', assist: false, opening: 2 },
     ],
   ],
+};
+/** The 대결전's: stored before the order was kept, so no member has its place (opening null). */
+const FEWEST_WITHOUT_ORDER = {
+  ...FEWEST,
+  parties: FEWEST.parties.map((party) => party.map(({ opening: _, ...member }) => member)),
 };
 const usage = (studentId: number, clears: number) => ({
   studentId,
@@ -208,12 +214,12 @@ const usage = (studentId: number, clears: number) => ({
   ownBuilds: null,
   assistBuilds: null,
 });
-const USAGE = (filtered: boolean, clears: number) => ({
+const USAGE = (filtered: boolean, clears: number, fewest: object = FEWEST) => ({
   clears,
   students: STUDENTS.map((student, at) =>
     usage(student.id, student.id >= 40 ? 500 : Math.max(1, clears - at * 700)),
   ),
-  fewestWeapons: filtered ? null : FEWEST,
+  fewestWeapons: filtered ? null : fewest,
 });
 const STUDENT_SEASONS = {
   studentId: 10,
@@ -269,7 +275,8 @@ export async function serve(page: Page, { failStats = false }: Served = {}) {
     // One made-up student who stands in no clear: the filter that includes them matches nothing.
     if (query.getAll('include').includes('19')) return route.fulfill({ json: USAGE(true, 0) });
     if (query.get('difficulty') === 'lunatic') return route.fulfill({ json: USAGE(filtered, 822) });
-    return route.fulfill({ json: USAGE(filtered, filtered ? 8_628 : 20_247) });
+    const fewest = query.has('armorType') ? FEWEST_WITHOUT_ORDER : FEWEST;
+    return route.fulfill({ json: USAGE(filtered, filtered ? 8_628 : 20_247, fewest) });
   });
   // About as many pages as a real 총력전 season; past the last one the list is empty.
   await page.route('**/api/v1/ranking-stats/seasons/*/compositions?*', (route) => {

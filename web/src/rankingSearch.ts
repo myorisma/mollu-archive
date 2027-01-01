@@ -2,6 +2,7 @@ import type {
   ArmorType,
   Difficulty,
   MemberSpec,
+  RankingMember,
   RankingParty,
   RankingSeason,
   RankingStudentSeason,
@@ -189,6 +190,21 @@ export function boardOf(
   return {
     strikers: students.filter((id) => role(id) === 'striker'),
     specials: students.filter((id) => role(id) === 'special'),
+  };
+}
+
+/**
+ * The fewest clear's party as a party with its opening order, for [openingOrder]; null unless every
+ * member has its place (a file without the order, or a row stored before it was kept).
+ */
+export function fewestOpening(members: readonly RankingMember[]): RankingParty | null {
+  const opening = members.map((member) => member.opening);
+  if (opening.some((place) => place == null)) return null;
+  return {
+    students: members.map((member) => member.studentId),
+    opening: opening as number[],
+    assists: [],
+    openingClears: 1,
   };
 }
 
