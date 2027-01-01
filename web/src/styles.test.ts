@@ -315,6 +315,8 @@ describe('the type', () => {
       '@media (width < 40rem) .read-player.is-dock .ig-sub.is-compact: var(--size-2xs)',
       // 보스 정보's 능력치 heads on a phone (design on PR 557).
       '@container raids (inline-size < 30rem) .raid-stat-table thead th: var(--size-2xs)',
+      // 일본 서버 순위's axis words, band words, 축 맞춤 and the cut's labels (direction.md 88.13).
+      '.rank-tick, .rank-band, .rank-fit, .rank-cut-name, .rank-cut-value, .rank-pick-label text: var(--size-2xs)',
       // 쿠폰: a code of 25 characters or more on a card about a 320 window wide (89.2).
       '@container cp-card (max-width: 19.99rem) .cp-code.is-long: var(--size-2xs)',
       // The rail flyout's group name (direction.md 31.2).

@@ -195,6 +195,9 @@ const RAID_DATES = /[\\/]raid-dates\.spec\.ts$/;
 /** 순위 보상 and 점수 보상 (direction.md 88.8 to 88.10): names on one line at 320 and 390, Safari's phone widths. */
 const BOSS_REWARDS = /[\\/]boss-rewards\.spec\.ts$/;
 
+/** 일본 서버 순위 (direction.md 88.13): the drag zoom and the arrows in Safari too. */
+const RANKING_CARD = /[\\/]ranking-card\.spec\.ts$/;
+
 /** A year on every date, one line each (direction.md 102): home, /raids and 미래시. */
 const YEAR_DATES = /[\\/]year-dates\.spec\.ts$/;
 
@@ -274,6 +277,7 @@ export default defineConfig({
         BOSS_SKILLS,
         RAID_DATES,
         BOSS_REWARDS,
+        RANKING_CARD,
         YEAR_DATES,
         MAIN_STORY,
         TACTIC_BACK_AND_ROW,

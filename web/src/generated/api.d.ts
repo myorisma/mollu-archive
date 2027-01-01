@@ -7193,6 +7193,15 @@ export interface operations {
                     "application/json": components["schemas"]["RankingSeasonDetailResponse"];
                 };
             };
+            /** @description `seasonId` is not a number: Spring's problem+json, without `code`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description `code`: `rankingSeasonNotFound`. */
             404: {
                 headers: {
@@ -7235,7 +7244,7 @@ export interface operations {
                     "application/json": components["schemas"]["RankingCompositionsResponse"];
                 };
             };
-            /** @description `code`: `invalidFilter`: a parameter is not valid, given twice, names a student that does not exist, or a student is in both lists. */
+            /** @description `code`: `invalidFilter`: a parameter is not valid, given twice, names a student that does not exist, or a student is in both lists. Without `code`: `seasonId` is not a number (Spring's problem+json). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -7284,7 +7293,7 @@ export interface operations {
                     "application/json": components["schemas"]["RankingStudentsResponse"];
                 };
             };
-            /** @description `code`: `invalidFilter`: a parameter is not valid, given twice, names a student that does not exist, or a student is in both lists. */
+            /** @description `code`: `invalidFilter`: a parameter is not valid, given twice, names a student that does not exist, or a student is in both lists. Without `code`: `seasonId` is not a number (Spring's problem+json). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -7322,6 +7331,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RankingStudentSeasonsResponse"];
+                };
+            };
+            /** @description `id` is not a number: Spring's problem+json, without `code`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description `code`: `studentNotFound`. */

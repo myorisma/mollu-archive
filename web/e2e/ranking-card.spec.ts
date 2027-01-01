@@ -1,0 +1,255 @@
+import { expect, type Page, test } from '@playwright/test';
+import { expectFits } from './editor';
+import { serve } from './raids-data';
+import { applyDarkTheme } from './theme-attribute';
+
+// 일본 서버 순위 on the boss page and the cut's line on /raids (direction.md 88.13; plan 7), in
+// Chromium and WebKit, on made-up seasons and curves served by the test: the card, the drag zoom,
+// 「+」 「−」 and 처음으로, the arrows across a wide gap, the value box inside the plot, 표로 보기,
+// and no sideways scroll at 320, 390, 1280 and 1920, light and dark.
+
+type Point = [number, number];
+
+/** A made-up 총력전 curve: 1위 to 100위 each, then every 200 ranks, a drop at 21,070, a thin tail. */
+function curve(): Point[] {
+  const points: Point[] = [];
+  for (let rank = 1; rank <= 100; rank++) points.push([rank, 52_000_000 - rank * 50_000]);
+  for (let rank = 300; rank <= 21_000; rank += 200)
+    points.push([rank, Math.round(46_000_000 - (rank / 21_000) * 8_700_000)]);
+  points.push([21_069, 37_210_000], [21_070, 30_000_000]);
+  for (let rank = 30_000; rank < 284_374; rank += 30_000)
+    points.push([rank, Math.round(30_000_000 * (1 - rank / 284_374))]);
+  points.push([284_374, 1_000]);
+  return points;
+}
+
+const CURVE = curve();
+const cutScore = (CURVE.find((point) => point[0] === 20_100) as Point)[1];
+
+const band = (
+  difficulty: string,
+  rankFrom: number,
+  rankTo: number,
+  scoreFrom: number,
+  scoreTo: number,
+) => ({
+  armorType: null,
+  difficulty,
+  runs: rankTo - rankFrom + 1,
+  teamClears: 0,
+  rankFrom,
+  rankTo,
+  scoreFrom,
+  scoreTo,
+});
+
+/** 드럼통 게's 총력전 seasons 121 (일본 시즌 22) and 118 (19) in raids-data.ts. */
+const ranking = (seasonId: number, cut: number) => ({
+  seasonId,
+  content: 'total_assault',
+  source: 'plana',
+  runs: 284_374,
+  teamRuns: 20_000,
+  teamsCompleteToRank: 20_000,
+  hasOpeningOrder: true,
+  platinumRank: 20_100,
+  cut,
+  difficulties: [
+    band('torment', 1, 21_069, 37_210_000, 52_000_000),
+    band('insane', 21_070, 284_374, 1_000, 30_000_000),
+  ],
+  importedAt: '2026-12-10T00:00:00Z',
+});
+
+const LIST = [ranking(121, cutScore), ranking(118, 35_000_000)];
+
+async function serveRanking(page: Page) {
+  await serve(page);
+  await page.route('**/api/v1/ranking-stats/seasons', (route) =>
+    route.fulfill({ json: { seasons: LIST } }),
+  );
+  await page.route('**/api/v1/ranking-stats/seasons/*', (route) => {
+    const id = Number(new URL(route.request().url()).pathname.split('/').at(-1));
+    const season = LIST.find((each) => each.seasonId === id);
+    return season
+      ? route.fulfill({ json: { season, curve: CURVE } })
+      : route.fulfill({
+          status: 404,
+          contentType: 'application/problem+json',
+          json: { status: 404 },
+        });
+  });
+}
+
+const card = (page: Page) => page.locator('section.rank-card');
+const plot = (page: Page) => card(page).locator('.rank-plot');
+const note = (page: Page) => card(page).locator('.filter-note');
+
+async function openCard(page: Page, width: number) {
+  await serveRanking(page);
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto('/raids/drum');
+  await expect(card(page).getByRole('heading', { level: 2 })).toHaveText('일본 서버 순위');
+  await expect(plot(page).locator('svg path.rank-line')).toHaveCount(1);
+  await plot(page).scrollIntoViewIfNeeded();
+}
+
+/** The plot's box and the value box, in page pixels. */
+async function boxes(page: Page) {
+  return plot(page).evaluate((element) => {
+    const clip = element.querySelector('clipPath rect') as SVGRectElement;
+    const svg = element.querySelector('svg') as SVGSVGElement;
+    const origin = svg.getBoundingClientRect();
+    const box = element.querySelector('.rank-box')?.getBoundingClientRect() ?? null;
+    return {
+      plot: {
+        left: origin.left + clip.x.baseVal.value,
+        top: origin.top + clip.y.baseVal.value,
+        right: origin.left + clip.x.baseVal.value + clip.width.baseVal.value,
+        bottom: origin.top + clip.y.baseVal.value + clip.height.baseVal.value,
+      },
+      box: box && { left: box.left, top: box.top, right: box.right, bottom: box.bottom },
+    };
+  });
+}
+
+test('the card opens on the newest season with data, 플래티넘 구간 first', async ({ page }) => {
+  await openCard(page, 1280);
+  await expect(card(page).getByRole('combobox', { name: '시즌' })).toContainText('일본 시즌 22');
+  await expect(card(page).getByRole('button', { name: '플래티넘 구간' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(plot(page)).toHaveAttribute('role', 'group');
+  await expect(plot(page)).toHaveAttribute(
+    'aria-label',
+    `일본 시즌 22 순위별 점수, 플래티넘 컷 20,100위 ${cutScore.toLocaleString('en-US')}점`,
+  );
+  // The band words above the plot, the cut's line and its two labels.
+  await expect(plot(page).locator('.rank-band')).toHaveText(['TORMENT']);
+  await expect(plot(page).locator('.rank-cut')).toHaveCount(1);
+  await expect(plot(page).locator('.rank-cut-name')).toHaveText('플래티넘 컷');
+  // A sideways drag on the plot leaves its page alone (88.13 "One gesture").
+  await expect(plot(page).locator('svg')).toHaveCSS('touch-action', 'pan-y');
+  await expect(card(page).locator('.rank-past li')).toHaveCount(2);
+});
+
+test('a sideways drag zooms in, fits the score axis, and 처음으로 comes back', async ({ page }) => {
+  await openCard(page, 1280);
+  const { plot: area } = await boxes(page);
+  const y = (area.top + area.bottom) / 2;
+  await page.mouse.move(area.left + (area.right - area.left) * 0.1, y);
+  await page.mouse.down();
+  await page.mouse.move(area.left + (area.right - area.left) * 0.3, y, { steps: 8 });
+  await expect(plot(page).locator('.rank-pick')).toHaveCount(1);
+  await expect(plot(page).locator('.rank-box')).toHaveCount(0);
+  await page.mouse.up();
+
+  await expect(note(page)).toHaveText(
+    /^[\d,]+~[\d,]+위를 크게 보는 중이에요\. 점수 축도 이 구간에 맞췄어요\.$/,
+  );
+  await expect(plot(page).locator('.rank-fit')).toHaveText('축 맞춤');
+  await expect(card(page).getByRole('button', { name: '축소' })).not.toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+  await card(page).getByRole('button', { name: '처음으로' }).click();
+  await expect(note(page)).toHaveText('그래프를 옆으로 끌면 그 구간을 크게 볼 수 있어요.');
+  await expect(plot(page).locator('.rank-fit')).toHaveCount(0);
+  await expect(card(page).getByRole('button', { name: '처음으로' })).toHaveCount(0);
+});
+
+test('「+」 and 「−」 zoom without a drag, and a pick under 100 ranks is widened', async ({
+  page,
+}) => {
+  await openCard(page, 1280);
+  const minus = card(page).getByRole('button', { name: '축소' });
+  const plus = card(page).getByRole('button', { name: '확대' });
+  await expect(minus).toHaveAttribute('aria-disabled', 'true');
+  // Off stays drawn (88.13), not hidden as the editor's off buttons are.
+  await expect(minus).toHaveCSS('opacity', '1');
+  for (let press = 0; press < 12; press++)
+    if ((await plus.getAttribute('aria-disabled')) !== 'true') await plus.click();
+  await expect(plus).toHaveAttribute('aria-disabled', 'true');
+  const [from, to] =
+    ((await note(page).textContent()) ?? '').replace(/,/g, '').match(/\d+/g)?.map(Number) ?? [];
+  expect((to ?? 0) - (from ?? 0)).toBe(100);
+  await minus.click();
+  await expect(plus).not.toHaveAttribute('aria-disabled', 'true');
+  // 전체 leaves the zoom and shows its whole range.
+  await card(page).getByRole('button', { name: '전체' }).click();
+  await expect(minus).toHaveAttribute('aria-disabled', 'true');
+  await expect(plot(page).locator('.rank-band')).toHaveText(['TORMENT', 'INSANE']);
+});
+
+test('the arrows move the point and never stick across a wide gap', async ({ page }) => {
+  await openCard(page, 1280);
+  await card(page).getByRole('button', { name: '전체' }).click();
+  await plot(page).focus();
+  const live = card(page).locator('.rank-live .visually-hidden');
+  await page.keyboard.press('Home');
+  await expect(live).toHaveText(/^1위, 51,950,000점, TORMENT|^1위, 51,950,000점, 토먼트/);
+  const seen = [] as string[];
+  for (let press = 0; press < 8; press++) {
+    await page.keyboard.press('ArrowRight');
+    seen.push((await live.textContent()) ?? '');
+  }
+  // Each press lands somewhere new, across the 30,000-rank gaps of the tail too.
+  expect(new Set(seen).size).toBe(seen.length);
+  await page.keyboard.press('End');
+  await expect(live).toHaveText(/^284,374위, 1,000점/);
+  // At both ends the value box stays inside the plot.
+  for (const key of ['Home', 'End']) {
+    await page.keyboard.press(key);
+    const { plot: area, box } = await boxes(page);
+    expect(box).not.toBeNull();
+    if (!box) continue;
+    expect(box.left).toBeGreaterThanOrEqual(area.left - 0.5);
+    expect(box.right).toBeLessThanOrEqual(area.right + 0.5);
+    expect(box.top).toBeGreaterThanOrEqual(area.top - 0.5);
+    expect(box.bottom).toBeLessThanOrEqual(area.bottom + 0.5);
+  }
+});
+
+test('표로 보기 reads every band, with the cut by its line', async ({ page }) => {
+  await openCard(page, 390);
+  await card(page).getByRole('button', { name: '표로 보기' }).click();
+  const rows = card(page).locator('.rank-table tbody tr');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first().locator('.rank-cut-line')).toBeVisible();
+  await expect(rows.first().locator('.rank-cut-line')).toHaveText('플래티넘 컷 20,100위');
+  // At 390 the 순위 column goes and its range goes under the word.
+  await expect(rows.first().locator('td.rank-col')).toBeHidden();
+  await expect(rows.first().locator('.stat-level-line')).toBeVisible();
+  await card(page).getByRole('button', { name: '그래프로 보기' }).click();
+  await expect(plot(page)).toBeVisible();
+});
+
+test('the season cards of /raids end with their own Japanese cut', async ({ page }) => {
+  await serveRanking(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/raids?boss=drum');
+  const lines = page.locator('.raid-jpcut');
+  await expect(lines.first()).toBeVisible();
+  await expect(lines).toHaveText([
+    `일본 플래티넘 컷${cutScore.toLocaleString('en-US')}점`,
+    '일본 플래티넘 컷35,000,000점',
+  ]);
+});
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`no sideways scroll at 320, 390, 1280 and 1920 (${theme})`, async ({ page }) => {
+    if (theme === 'dark') await applyDarkTheme(page);
+    await openCard(page, 1280);
+    for (const width of [320, 390, 1280, 1920]) {
+      await expectFits(page, width, `일본 서버 순위 ${width} ${theme}`);
+      // Every axis label is at least 12px.
+      const sizes = await plot(page)
+        .locator('text')
+        .evaluateAll((texts) =>
+          texts.map((text) => Number.parseFloat(getComputedStyle(text).fontSize)),
+        );
+      expect(Math.min(...sizes)).toBeGreaterThanOrEqual(12);
+    }
+  });
+}
