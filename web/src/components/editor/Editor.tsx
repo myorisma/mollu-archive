@@ -526,6 +526,10 @@ export function Editor({
     if ([CONFLICT_RELOAD, REJECTED_PANEL, FAILED_PANEL].includes(focusKey)) {
       element?.scrollIntoView?.({ block: 'nearest' });
     }
+    // WebKit stops the focus scroll at the input's edge: its message below stays out of the window.
+    if (element?.classList.contains('clear-time-input')) {
+      element.closest('.steps-closing')?.scrollIntoView?.({ block: 'nearest' });
+    }
   }, [focusKey]);
 
   const dirty = !sameContent(saved, edited);

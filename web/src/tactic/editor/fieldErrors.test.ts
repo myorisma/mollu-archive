@@ -55,4 +55,16 @@ describe('stillRefused for a party clear time', () => {
       stillRefused(refusedTime, withTimes('0:52.300', LONG, '1:00'), withTimes('0:52.300', '1:00')),
     ).toBe(false);
   });
+
+  // QA of PR 653 r3: two parties refused, the first put right: one left, and it is the second.
+  it('leaves the other refused party once one is put right', () => {
+    const first: FieldError = {
+      ...refusedTime,
+      field: { area: 'party', party: 0, field: 'clearTime' },
+    };
+    const both = withTimes(LONG, LONG);
+    const now = withTimes('0:52.300', LONG);
+    const left = [first, refusedTime].filter((each) => stillRefused(each, both, now));
+    expect(problemsOf([], left)).toEqual([refusedTime]);
+  });
 });

@@ -304,22 +304,33 @@ test('"수정할 곳" goes to the refused clear time of another party (38.5)', a
       ],
     },
   });
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await openEditor(page, publicId);
-  await page.getByRole('tab', { name: '2파티' }).click();
-  const time = page.getByRole('textbox', { name: '2파티 클리어 타임' });
-  await time.fill('W'.repeat(31));
-  await page.getByRole('tab', { name: '1파티' }).click();
-  await page.getByRole('button', { name: '저장', exact: true }).click();
-  await expect(page.getByText(/^2파티 · 클리어 타임/)).toBeVisible();
-  await page.getByRole('button', { name: '수정할 곳 1곳' }).click();
-  await expect(page.getByRole('tab', { name: '2파티' })).toHaveAttribute('aria-selected', 'true');
-  await expect(time).toBeFocused();
-  await expect(time).toHaveAttribute('aria-invalid', 'true');
-  // Review of PR 653 r3: a shorter time is no longer the refused one, before any save.
-  await time.press('Backspace');
-  await expect(page.locator('.editor-state .problems')).toHaveCount(0);
-  await expect(time).not.toHaveAttribute('aria-invalid', 'true');
+  // QA of PR 653 r3: WebKit left the field at the window's edge and its message below it.
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await openEditor(page, publicId);
+    await page.getByRole('tab', { name: '2파티' }).click();
+    const time = page.getByRole('textbox', { name: '2파티 클리어 타임' });
+    await time.fill('W'.repeat(31));
+    await page.getByRole('tab', { name: '1파티' }).click();
+    await page.getByRole('button', { name: '저장', exact: true }).click();
+    await expect(page.getByText(/^2파티 · 클리어 타임/)).toBeVisible();
+    await page.getByRole('button', { name: '수정할 곳 1곳' }).click();
+    await expect(page.getByRole('tab', { name: '2파티' })).toHaveAttribute('aria-selected', 'true');
+    await expect(time).toBeFocused();
+    await expect(time).toHaveAttribute('aria-invalid', 'true');
+    const message = page.locator('.party-panel:not([hidden]) .steps-closing .field-error');
+    await expect(time, `at ${width}`).toBeInViewport({ ratio: 1 });
+    await expect(message, `at ${width}`).toBeInViewport({ ratio: 1 });
+    // Review of PR 653 r3: a shorter time is no longer the refused one, before any save.
+    await time.press('Backspace');
+    await expect(page.locator('.editor-state .problems')).toHaveCount(0);
+    await expect(time).not.toHaveAttribute('aria-invalid', 'true');
+    // Back to the saved content, so the next round opens the editor without asking.
+    await time.fill('');
+  }
 });
 
 test('an empty party shows faded examples, gone with the first card (T10)', async ({
