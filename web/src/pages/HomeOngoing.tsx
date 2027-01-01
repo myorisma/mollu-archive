@@ -4,7 +4,7 @@ import type { ForecastItem, HomeCampaign } from '../api';
 import { ExternalIcon } from '../components/icons';
 import { isRaidContent, KindWord } from '../components/KindWord';
 import { useFace } from '../components/StudentFace';
-import { RunTag, Tag } from '../components/Tag';
+import { ForecastTag, RunTag, Tag } from '../components/Tag';
 import {
   dDay,
   eventName,
@@ -78,15 +78,6 @@ export function HomePanel({
       </div>
       {children}
     </section>
-  );
-}
-
-/** "예상" after a kind tag or a title: the shared tag, soft, muted (design 79.4). */
-function Guess() {
-  return (
-    <Tag tone="muted" look="soft" size="s">
-      예상
-    </Tag>
   );
 }
 
@@ -330,7 +321,7 @@ export function HomePickups({ items, now }: { items: ForecastItem[]; now: Date }
                 {next.some((group) => group.state === 'forecast') && (
                   <>
                     {' '}
-                    <Guess />
+                    <ForecastTag />
                   </>
                 )}
               </span>
@@ -379,7 +370,7 @@ function SlotDate({ item, now }: { item: ForecastItem | null; now: Date }) {
         <b>{slotUntilLabel(item.endsAt, !item.tacticalChallenge?.endForecast)}</b>{' '}
         {item.tacticalChallenge?.endForecast && (
           <>
-            <Guess />{' '}
+            <ForecastTag />{' '}
           </>
         )}
         <small className="is-now">{timeLeft(item.endsAt, now)}</small>
@@ -439,7 +430,7 @@ function Slot({
       <SlotDate item={item} now={now} />
       <p className="future-kind">
         <SlotKind kind={kind} />
-        {item.state === 'forecast' && <Guess />}
+        {item.state === 'forecast' && <ForecastTag />}
       </p>
       {!card && <SlotTbdBox item={item} />}
       {card &&

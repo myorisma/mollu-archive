@@ -10,7 +10,7 @@ import { useGameButton } from '../components/GameButton';
 import { TerrainIcon, useIcons } from '../components/GameIcons';
 import { useLoginPopup } from '../components/LoginPopup';
 import { usePicture } from '../components/StudentFace';
-import { Tag } from '../components/Tag';
+import { ForecastTag, Tag } from '../components/Tag';
 import { type BonusRates, bonusAdded, isBonusReward } from '../eventBonus';
 import {
   bonusLabel,
@@ -286,11 +286,7 @@ function RunDetails({
         <>
           <p className="ev-rates">
             <span className="ev-rates-basis">
-              {bonus.forecast && (
-                <Tag tone="muted" look="soft" size="s">
-                  예상
-                </Tag>
-              )}
+              {bonus.forecast && <ForecastTag />}
               <Tag tone="muted" look="soft" size="s">
                 {rates.basis === 'party' ? '균형 파티 기준' : '최대 배율 기준'}
               </Tag>

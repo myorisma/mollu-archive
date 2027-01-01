@@ -5,7 +5,7 @@ import { StageArmorIcon, TerrainIcon } from '../components/GameIcons';
 import { useLoginPopup } from '../components/LoginPopup';
 import { StudentFace, useFace } from '../components/StudentFace';
 import { PortraitName } from '../components/StudentPortrait';
-import { RunTag, Tag } from '../components/Tag';
+import { ForecastTag, RunTag, Tag } from '../components/Tag';
 import { TogglePlate } from '../components/TogglePlate';
 import { partySlots } from '../eventBonus';
 import {
@@ -134,11 +134,7 @@ export function BalancedParty({ bonus, students }: { bonus: StageBonus; students
     <section className="ev-currency ev-party" aria-labelledby="ev-party-head">
       <h3 id="ev-party-head">균형 파티</h3>
       <p className="ev-party-total">
-        {bonus.forecast && (
-          <Tag tone="muted" look="soft" size="s">
-            예상
-          </Tag>
-        )}
+        {bonus.forecast && <ForecastTag />}
         {/* The check's rate form: a long name ends in "…", the rate stays whole, and the line
             breaks only between currencies (the comma stays with the rate before it). */}
         {bonus.currencies.map((currency, index) => (
@@ -237,9 +233,7 @@ function PickupRuns({ panels }: { panels: PickupPanel[] }) {
             <p className="ev-pickup-line">
               {panel.forecast ? (
                 <>
-                  <Tag tone="muted" look="soft" size="s">
-                    예상
-                  </Tag>
+                  <ForecastTag />
                   <span>일본 서버 기준</span>
                 </>
               ) : (

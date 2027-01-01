@@ -14,7 +14,7 @@ import { HelpButton } from '../components/HelpButton';
 import { isRaidContent, KindWord } from '../components/KindWord';
 import { useFace } from '../components/StudentFace';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
-import { RunTag, Tag } from '../components/Tag';
+import { ForecastTag, RunTag, Tag } from '../components/Tag';
 import { BandArt, BandWhere } from '../components/tactic/ArtBand';
 import { useToggletip } from '../components/useToggletip';
 import type { PanelStudent } from '../events';
@@ -235,8 +235,8 @@ export function DateText({ part }: { part: DatePart }) {
 
 /**
  * One row (direction.md 43.1, 43.5): a card with the kind strip, the date cell, then the content,
- * stacked: the kind, the 확정 badge (a forecast has none: its dashed border says it, and hidden
- * text says "예상") and the next assault's badge, an event's banner, the name line, an assault's
+ * stacked: the kind, the 확정 or 예상 tag (80.3; a forecast's border is dashed too) and the next
+ * assault's badge, an event's banner, the name line, an assault's
  * boss picture and its tactics link, the pickups, then the notes. The DOM keeps the reading order.
  */
 function ForecastRow({ item, now, next }: { item: ForecastItem; now: Date; next: boolean }) {
@@ -282,7 +282,7 @@ function ForecastRow({ item, now, next }: { item: ForecastItem; now: Date; next:
             </Tag>
           )}
           {forecast ? (
-            <span className="visually-hidden">{STATE_LABELS.forecast}</span>
+            <ForecastTag />
           ) : (
             <Tag tone="good" look="soft" glyph="check" size="s">
               {STATE_LABELS.confirmed}

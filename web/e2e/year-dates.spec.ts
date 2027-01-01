@@ -111,7 +111,9 @@ for (const width of WIDTHS) {
     await page.goto('/raids');
     const main = page.getByRole('main');
     await expect(main.locator('.raid-row').first()).toBeVisible();
-    for (const date of await expectDatesOneLine(main.locator('.raid-date'), `raids ${width}`))
+    // Each part on one line: on a narrow card the 예상 tag goes whole under the date (PR 689).
+    await expectDatesOneLine(main.locator('.raid-date > *'), `raids ${width}`);
+    for (const date of await main.locator('.raid-date').allTextContents())
       expect(date).toMatch(/^한국\d{4}\.\d{2}\.\d{2} ~ (\d{4}\.)?\d{2}\.\d{2}/);
     for (const date of await expectDatesOneLine(main.locator('.raid-jp'), `raids jp ${width}`))
       expect(date).toMatch(/^일본 \d{4}\.\d{2}\.\d{2} ~/);

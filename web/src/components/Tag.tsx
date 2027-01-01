@@ -143,6 +143,15 @@ export function SoonTag({ size }: { size?: 'm' | 's' }) {
   );
 }
 
+/** "예상": a date worked out from Japan's. Soft, muted, size s everywhere (direction.md 79.4, 80.3). */
+export function ForecastTag() {
+  return (
+    <Tag tone="muted" look="soft" size="s">
+      예상
+    </Tag>
+  );
+}
+
 /** The server or region (direction.md 69): 한국 info, 일본 warn, soft, no glyph. */
 export function ServerTag({
   region,

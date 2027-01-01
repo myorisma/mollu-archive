@@ -142,3 +142,47 @@ for (const theme of ['light', 'dark'] as const) {
     }
   });
 }
+
+test('a cross-year forecast stays inside its card and its season row at 320', async ({ page }) => {
+  await serve(page);
+  await page.setViewportSize({ width: 320, height: 900 });
+  for (const [path, line, box] of [
+    ['/raids', '.raid-row.is-forecast .raid-date', '.raid-row.is-forecast'],
+    ['/raids/shirokuro', 'li.is-forecast .raid-dated-kr', '.raid-seasons li.is-forecast'],
+  ] as const) {
+    await page.goto(path);
+    const dates = main(page).locator(line);
+    await expect(dates).toContainText('예상');
+    const edge = await main(page)
+      .locator(box)
+      .evaluate((e) => {
+        const style = getComputedStyle(e);
+        return (
+          e.getBoundingClientRect().right -
+          Number.parseFloat(style.paddingRight) -
+          Number.parseFloat(style.borderRightWidth)
+        );
+      });
+    // Every part of the line (label, date, tag), wherever it wraps.
+    const right = await dates.evaluate((e) =>
+      Math.max(...[...e.children].map((child) => child.getBoundingClientRect().right)),
+    );
+    expect.soft(right, `${path}: past the edge`).toBeLessThanOrEqual(edge + 0.5);
+    // A date is never broken. The parts are flex items (one box each), so count their text's lines.
+    const broken = await dates.evaluate((e) =>
+      [...e.children]
+        .filter((child) => {
+          const range = document.createRange();
+          range.selectNodeContents(child);
+          const rects = [...range.getClientRects()];
+          // A second line starts below the first one's bottom.
+          return (
+            Math.max(...rects.map((rect) => rect.top)) >=
+            Math.min(...rects.map((rect) => rect.bottom)) - 1
+          );
+        })
+        .map((child) => child.textContent),
+    );
+    expect.soft(broken, `${path}: a part wraps`).toEqual([]);
+  }
+});

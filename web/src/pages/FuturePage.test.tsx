@@ -231,7 +231,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(unknown.querySelector('a')).toBeNull();
   });
 
-  it('marks only confirmed rows with the 확정 badge; a forecast says 예상 in hidden text', async () => {
+  it('marks only confirmed rows with the 확정 badge; a forecast has the 예상 tag', async () => {
     stubFetch(json(sampleForecast()));
     const { container } = render(<App />);
     await screen.findByRole('region', { name: '진행 중' });
@@ -254,7 +254,11 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     const forecasts = [...container.querySelectorAll('.future-row.is-forecast')];
     expect(forecasts).toHaveLength(5);
     for (const row of forecasts) {
-      expect(row.querySelector('.future-kind .visually-hidden')?.textContent).toBe('예상');
+      // 80.3: the shared tag, soft, muted, s, read once.
+      expect(row.querySelector('.future-kind .plate-tag.is-muted')?.className).toBe(
+        'plate-tag is-muted is-soft is-s is-plain',
+      );
+      expect(row.querySelector('.future-kind')?.textContent?.match(/예상/g)).toHaveLength(1);
       expect(row.querySelector('.plate-tag.is-good')).toBeNull();
     }
     expect(container.querySelector('.future-date time')?.getAttribute('datetime')).toBe(

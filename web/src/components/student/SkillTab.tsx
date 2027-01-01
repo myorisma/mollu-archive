@@ -93,7 +93,7 @@ export function SkillTab({
   );
 }
 
-/** A skill row (68.7): icon, kind (and cost), name, description at the level, level stepper. */
+/** A skill row (68.7): icon, kind (and cost and range), name, description at the level, level stepper. */
 function SkillItem({
   row,
   student,
@@ -109,6 +109,8 @@ function SkillItem({
   const max = row.kind === 'ex' ? TACTIC_LIMITS.EX_SKILL_MAX : TACTIC_LIMITS.SKILL_MAX;
   const cost = row.kind === 'ex' && level !== null ? skillCost(row.skill, level) : null;
   const kindLabel = SKILL_KIND_LABELS[row.kind];
+  // The normal attack's line below already says its 사거리.
+  const range = row.kind === 'normal' ? null : row.skill.range;
   return (
     <li className="sd-skill">
       {row.kind === 'normal' ? (
@@ -125,7 +127,8 @@ function SkillItem({
       <div className="sd-skill-text">
         <p className="sd-skill-kind">
           {kindLabel}
-          {cost !== null && <span className="sd-skill-cost">코스트 {cost}</span>}
+          {cost !== null && <span className="sd-skill-fact sd-skill-cost">코스트 {cost}</span>}
+          {range != null && <span className="sd-skill-fact">사거리 {range}</span>}
           {row.plus && <span className="sd-skill-plus">{row.plus}</span>}
         </p>
         {row.skill.name && <h3 className="sd-skill-name">{row.skill.name}</h3>}
