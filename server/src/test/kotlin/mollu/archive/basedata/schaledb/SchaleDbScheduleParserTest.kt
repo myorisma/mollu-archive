@@ -366,8 +366,9 @@ class SchaleDbScheduleParserTest {
             val schedule = parse(raids { it.replace(from, replacement) })
 
             assertNull(schedule.jpOnlyTimeAttacks, replacement)
-            // The boss page's 단계 read the same IsReleased and Id, so that list fails too (V95).
-            val sources = schedule.problems.map { it.source }
+            // The boss page's 단계 read the same IsReleased and Id, so that list fails too (V95); with
+            // both drills as Id 1 it has two lines, the repeat and then nothing read.
+            val sources = schedule.problems.map { it.source }.distinct()
             assertEquals(listOf("time_attack/jp_only", "time_attack/steps"), sources, replacement)
             assertTrue(message in schedule.problems.first().message, schedule.problems.first().message)
             assertNotNull(schedule.events, "the events are still read")
