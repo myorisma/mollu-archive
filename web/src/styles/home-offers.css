@@ -106,7 +106,20 @@
   }
 }
 
-/* About a 320 window: a code one size down, as 89.2 does by the card's width. */
+/* A code one size down by its length and the box's width, as 89.2 does by the card's: a long one
+   in the narrow form, a mid one from about a 390 window, every one at about 320. */
+@container home-offers (max-width: 39.99rem) {
+  .home-offer-code.is-long {
+    font-size: var(--size-xs);
+  }
+}
+
+@container home-offers (max-width: 23.99rem) {
+  .home-offer-code.is-mid {
+    font-size: var(--size-xs);
+  }
+}
+
 @container home-offers (max-width: 19.99rem) {
   .home-offer-code {
     font-size: var(--size-xs);

@@ -1,5 +1,5 @@
-import { expect, type Page, test } from '@playwright/test';
-import type { Home } from '../src/api';
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import type { Home, HomeOffer } from '../src/api';
 import { applyDarkTheme } from './theme-attribute';
 
 // 접속 선물 in the browser (direction.md 89.11, 105): on 쿠폰 the two sections side by side with
@@ -58,6 +58,15 @@ async function sideways(page: Page): Promise<number> {
     const x = window.scrollX;
     window.scrollTo(0, window.scrollY);
     return x;
+  });
+}
+
+/** How many lines the element's text takes: the rects of a range over it, by their tops. */
+function lines(element: Locator): Promise<number> {
+  return element.evaluate((each) => {
+    const range = document.createRange();
+    range.selectNodeContents(each);
+    return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
   });
 }
 
@@ -187,7 +196,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(box.locator('.home-offer-end')).toHaveText(['2027.01.05까지', '2027.01.08까지']);
       // The 16-character code on one line inside the box, whatever the width.
       const code = box.locator('.home-offer-code');
-      expect(await code.evaluate((each) => each.getClientRects().length), `${width}`).toBe(1);
+      expect(await lines(code), `${width}`).toBe(1);
       const [codeBox, boxBox] = await Promise.all([code.boundingBox(), box.boundingBox()]);
       expect((codeBox?.x ?? 0) + (codeBox?.width ?? 0), `${width}`).toBeLessThanOrEqual(
         (boxBox?.x ?? 0) + (boxBox?.width ?? 0),
@@ -236,6 +245,11 @@ test('105: a 32-character code breaks inside the box, and a 20-character label e
     ).toBe(true);
     const copy = await box.getByRole('button', { name: '쿠폰 코드 복사' }).boundingBox();
     expect((copy?.x ?? 0) + (copy?.width ?? 0), `${width}`).toBeLessThanOrEqual(right);
+    // The copy button under the code, not beside it (its face: the button's hit area reaches out).
+    const face = await box.locator('.copy-face').boundingBox();
+    expect(face?.y ?? 0, `${width}`).toBeGreaterThanOrEqual(
+      (codeBox?.y ?? 0) + (codeBox?.height ?? 0) - 1,
+    );
     // The label cut with "…" inside the box, the whole in its title.
     const reward = box.locator('.home-offer-reward');
     await expect(reward).toHaveAttribute('title', `${label} ×5`);
@@ -244,6 +258,32 @@ test('105: a 32-character code breaks inside the box, and a 20-character label e
     expect(await reward.evaluate((each) => each.scrollWidth > each.clientWidth), `${width}`).toBe(
       true,
     );
+    expect(await sideways(page), `${width}`).toBe(0);
+  }
+});
+
+test('105: a code of 25 or more characters goes one size down in the narrow box at 390 and 480', async ({
+  page,
+}) => {
+  const code = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  for (const width of [390, 480]) {
+    await openHome(
+      page,
+      {
+        ...HOME,
+        openOffers: [{ ...(HOME.openOffers[0] as HomeOffer), code }],
+        openOffersTotal: 1,
+      },
+      width,
+    );
+    const box = page.getByRole('region', { name: '쿠폰 · 접속 선물' });
+    const codeText = box.locator('.home-offer-code');
+    // xs is tried at every narrow width (89.2 order: sm, xs, the copy button under it, then a break).
+    const [size, xs] = await codeText.evaluate((each) => [
+      getComputedStyle(each).fontSize,
+      getComputedStyle(document.querySelector('.home-offer-end') as Element).fontSize,
+    ]);
+    expect(size, `${width}`).toBe(xs);
     expect(await sideways(page), `${width}`).toBe(0);
   }
 });

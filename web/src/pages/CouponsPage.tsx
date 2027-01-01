@@ -81,8 +81,6 @@ export function CouponsPage() {
   // Ordered once: a mark keeps the card where it is until the next load (AI pick).
   const [coupons, reloadCoupons] = useList((signal) => fetchCoupons(signal).then(couponOrder));
   const [gifts, reloadGifts] = useList(fetchLoginGifts);
-  // The marks made on this page, so a card drawn again (a retry that changes the layout) keeps them.
-  const marks = useRef(new Map<string, boolean>()).current;
 
   const member = account.status === 'member';
   const guest = account.status === 'visitor';
@@ -120,7 +118,6 @@ export function CouponsPage() {
               coupons={coupons}
               gifts={gifts}
               member={member}
-              marks={marks}
               reloadCoupons={again(reloadCoupons)}
               reloadGifts={again(reloadGifts)}
             />
@@ -179,14 +176,12 @@ function Offers({
   coupons,
   gifts,
   member,
-  marks,
   reloadCoupons,
   reloadGifts,
 }: {
   coupons: Answer<Coupon>;
   gifts: Answer<LoginGift>;
   member: boolean;
-  marks: Map<string, boolean>;
   reloadCoupons: () => void;
   reloadGifts: () => void;
 }) {
@@ -197,46 +192,33 @@ function Offers({
     <p className="cp-note">등록 여부는 직접 표시한 것만 남습니다.</p>
   );
   const couponCards = couponItems?.map((coupon) => (
-    <CouponCard key={coupon.code} coupon={coupon} member={member} marks={marks} now={now} />
+    <CouponCard key={coupon.code} coupon={coupon} member={member} now={now} />
   ));
 
-  if (giftItems?.length === 0)
-    return (
-      <>
-        {coupons.status === 'loading' ? (
-          <Loading />
-        ) : couponItems === null ? (
-          <Failed words={COUPONS_FAILED} onReload={reloadCoupons} />
-        ) : couponItems.length === 0 ? (
-          <div className="list-empty cp-empty">
-            <p>지금 쓸 수 있는 쿠폰이 없습니다.</p>
-            <p>
-              <ExternalLink href={COUPON_BOARD_URL}>공식 공지 보기</ExternalLink>
-            </p>
-          </div>
-        ) : (
-          <ul className="cp-grid">{couponCards}</ul>
-        )}
-        {note}
-      </>
-    );
-
+  // With no gift the page is as before: no heads and no gift section, the same tree otherwise, so
+  // a card stays mounted (its mark, its save, the focus) when the gift list changes.
+  const heads = giftItems?.length !== 0;
   const couponSection = (
-    <OfferSection key="coupons" title="쿠폰">
+    <OfferSection key="coupons" title={heads ? '쿠폰' : null}>
       {coupons.status === 'loading' ? (
         <Loading />
       ) : couponItems === null ? (
         <Failed words={COUPONS_FAILED} onReload={reloadCoupons} />
       ) : couponItems.length === 0 ? (
-        <div className="list-empty cp-empty cp-box">
+        <div className={heads ? 'list-empty cp-empty cp-box' : 'list-empty cp-empty'}>
           <p>지금 쓸 수 있는 쿠폰이 없습니다.</p>
+          {!heads && (
+            <p>
+              <ExternalLink href={COUPON_BOARD_URL}>공식 공지 보기</ExternalLink>
+            </p>
+          )}
         </div>
       ) : (
-        <ul className="cp-stack">{couponCards}</ul>
+        <ul className={heads ? 'cp-stack' : 'cp-grid'}>{couponCards}</ul>
       )}
     </OfferSection>
   );
-  const giftSection = (
+  const giftSection = heads && (
     <OfferSection key="gifts" title="접속 선물">
       {gifts.status === 'loading' ? (
         <Loading />
@@ -256,7 +238,7 @@ function Offers({
   const grid = { '--cp-cards': rows, '--cp-rows': rows + 1 } as CSSProperties;
   return (
     <>
-      <div className="cp-sections" style={grid}>
+      <div className={heads ? 'cp-sections' : undefined} style={heads ? grid : undefined}>
         {couponItems?.length === 0 ? [giftSection, couponSection] : [couponSection, giftSection]}
       </div>
       {note}
@@ -264,11 +246,15 @@ function Offers({
   );
 }
 
-function OfferSection({ title, children }: { title: string; children: ReactNode }) {
+/** A section with its head; without a [title] (the page with no gift) a plain block. */
+function OfferSection({ title, children }: { title: string | null; children: ReactNode }) {
   const id = useId();
   return (
-    <section className="cp-section" aria-labelledby={id}>
-      <h2 id={id}>{title}</h2>
+    <section
+      className={title === null ? undefined : 'cp-section'}
+      aria-labelledby={title === null ? undefined : id}
+    >
+      {title !== null && <h2 id={id}>{title}</h2>}
       {children}
     </section>
   );
@@ -335,27 +321,11 @@ function Until({ until }: { until: ReturnType<typeof untilLine> }) {
   );
 }
 
-function CouponCard({
-  coupon,
-  member,
-  marks,
-  now,
-}: {
-  coupon: Coupon;
-  member: boolean;
-  marks: Map<string, boolean>;
-  now: Date;
-}) {
+function CouponCard({ coupon, member, now }: { coupon: Coupon; member: boolean; now: Date }) {
   const codeText = useRef<HTMLSpanElement>(null);
   const copyText = useCopyText();
   const toast = useToast();
-  const [redeemed, setRedeemed] = useState(
-    () => marks.get(coupon.code) ?? coupon.redeemed === true,
-  );
-  const show = (value: boolean) => {
-    marks.set(coupon.code, value);
-    setRedeemed(value);
-  };
+  const [redeemed, setRedeemed] = useState(coupon.redeemed === true);
   const [saving, setSaving] = useState(false);
   const ids = useId();
   const until = untilLine(coupon.endsAt, now);
@@ -367,12 +337,12 @@ function CouponCard({
   async function mark(next: boolean) {
     if (saving || (next && off)) return;
     setSaving(true);
-    show(next);
+    setRedeemed(next);
     try {
       await setCouponRedeemed(coupon.code, next);
       toast('done', next ? '등록함으로 표시했습니다.' : '등록 표시를 지웠습니다.');
     } catch (error) {
-      show(!next);
+      setRedeemed(!next);
       // A coupon that ended in the up to 30 s before the page saw it: 404 couponNotFound reads
       // "등록 표시를 저장하지 못했습니다. 기간이 끝난 쿠폰입니다."
       toast('error', errorMessage(error, '등록 표시를 저장하지 못했습니다.'));

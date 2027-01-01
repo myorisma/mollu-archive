@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import type { HomeOffer } from '../api';
 import { CopyButton, useCopyText } from '../components/CopyButton';
-import { COUPONS_PATH, rewardLabel, untilLine } from '../coupons';
+import { COUPONS_PATH, codeLength, rewardLabel, untilLine } from '../coupons';
 import { dateText } from '../tactic/format';
 
 /** How often the box looks at the clock, so a row goes when its end passes (105). */
@@ -92,7 +92,7 @@ function Row({ offer, now }: { offer: HomeOffer; now: Date }) {
       <span className="home-offer-what">
         {offer.code ? (
           <span className="home-offer-code-row">
-            <span ref={code} className="home-offer-code num">
+            <span ref={code} className={`home-offer-code num is-${codeLength(offer.code)}`}>
               {offer.code}
             </span>
             <CopyButton

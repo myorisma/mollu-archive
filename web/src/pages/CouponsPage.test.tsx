@@ -255,6 +255,38 @@ describe('/coupons with 접속 선물 (89.11)', () => {
     },
   );
 
+  it('keeps the same coupon card through a gifts retry answering no gift: a failed save in flight puts its box back, the focus stays', async () => {
+    const gifts = heldAnswer();
+    const put = heldAnswer();
+    let calls = 0;
+    const server = fakeServer({
+      'GET /api/v1/me': () => Response.json(member()),
+      'GET /api/v1/signup': () => Response.json(signupStatus()),
+      'GET /api/v1/coupons': () => Response.json([coupon('GOOD1', { redeemed: false })]),
+      'GET /api/v1/login-gifts': () => (++calls === 1 ? problem(500) : gifts.answer()),
+      'PUT /api/v1/me/coupons/GOOD1': () => put.answer(),
+    });
+    await open();
+    const card = cards()[0];
+    const box = screen.getByRole('checkbox', { name: '등록했어요' });
+    fireEvent.click(within(section('접속 선물')).getByRole('button', { name: '다시 불러오기' }));
+    await act(() => settle());
+    fireEvent.click(box);
+    box.focus();
+    await act(() => settle());
+    gifts.release(Response.json([]));
+    await act(() => settle());
+    expect(cards()[0]).toBe(card);
+    expect(document.activeElement).toBe(box);
+    // Still saving: a second press sends nothing.
+    fireEvent.click(box);
+    await act(() => settle());
+    expect(server.sent.filter((each) => each.method === 'PUT')).toHaveLength(1);
+    put.release(problem(500));
+    await act(() => settle());
+    expect(box).toHaveProperty('checked', false);
+  });
+
   it('puts 접속 선물 with its panel first when there is no coupon and the gifts fail (89.11)', async () => {
     serve([], null, () => problem(500));
     await open();

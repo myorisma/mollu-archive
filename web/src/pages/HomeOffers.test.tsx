@@ -1,9 +1,9 @@
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
-import type { Home, HomeOffer } from '../api';
+import type { ForecastItem, Home, HomeOffer } from '../api';
 import { notLoggedIn, openAt } from '../testing/fakeServer';
-import { sampleForecast } from '../testing/forecastFixtures';
+import { item, pickup, sampleForecast, student } from '../testing/forecastFixtures';
 import { offerEnd } from './HomeOffers';
 
 // 쿠폰 · 접속 선물 on the home (design standard 105), with made-up codes and gifts, on
@@ -40,7 +40,11 @@ const gift = (title: string, endsAt: string): HomeOffer => ({
   endsAt,
 });
 
-function stubFetch(openOffers: HomeOffer[], openOffersTotal = openOffers.length) {
+function stubFetch(
+  openOffers: HomeOffer[],
+  openOffersTotal = openOffers.length,
+  items: ForecastItem[] = [],
+) {
   const home: Home = {
     birthdays: [],
     updateNews: { kr: [], jp: [] },
@@ -52,7 +56,7 @@ function stubFetch(openOffers: HomeOffer[], openOffersTotal = openOffers.length)
   };
   const answers: Record<string, () => Response> = {
     '/api/v1/me': notLoggedIn,
-    '/api/v1/forecast': () => Response.json(sampleForecast({ items: [] })),
+    '/api/v1/forecast': () => Response.json(sampleForecast({ items })),
     '/api/v1/home': () => Response.json(home),
   };
   vi.stubGlobal(
@@ -127,6 +131,35 @@ describe('the home 쿠폰 · 접속 선물 box (105)', () => {
       vi.advanceTimersByTime(30_000);
     });
     expect(screen.queryByRole('region', { name: '쿠폰 · 접속 선물' })).toBeNull();
+  });
+
+  it('moves the focus on its link to the 픽업 학생 heading when the box goes', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(new Date('2026-12-28T03:00:00Z'));
+    const running = item({
+      group: 'ongoing',
+      kind: 'pickup',
+      startsAt: '2026-12-22T02:00:00Z',
+      endsAt: '2027-01-05T02:00:00Z',
+      pickups: [
+        pickup({
+          startsAt: '2026-12-22T02:00:00Z',
+          endsAt: '2027-01-05T02:00:00Z',
+          students: [student(1, '가나')],
+        }),
+      ],
+      students: [student(1, '가나')],
+    });
+    stubFetch([coupon('GOOD1', '2026-12-28T03:00:10Z')], 1, [running]);
+    render(<App />);
+    const region = await box();
+    const heading = await screen.findByRole('heading', { level: 3, name: '픽업 학생' });
+    within(region).getByRole('link').focus();
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(screen.queryByRole('region', { name: '쿠폰 · 접속 선물' })).toBeNull();
+    expect(document.activeElement).toBe(heading);
   });
 
   it('moves the focus on its link to the page heading when the box goes and no 픽업 학생 is drawn', async () => {
