@@ -320,6 +320,25 @@ test('표로 보기 reads every band, with the cut by its line', async ({ page }
   await expect(plot(page)).toBeVisible();
 });
 
+test('6 「−」 after 6 「+」 show the whole view again, in both views of a 대결전', async ({
+  page,
+}) => {
+  await openCard(page, 390, 'kaiten');
+  const minus = card(page).getByRole('button', { name: '축소' });
+  const plus = card(page).getByRole('button', { name: '확대' });
+  for (const view of ['플래티넘 구간', '전체']) {
+    await card(page).getByRole('button', { name: view }).click();
+    for (let press = 0; press < 6; press++) await plus.click();
+    for (let press = 0; press < 6; press++) {
+      await expect(minus).not.toHaveAttribute('aria-disabled', 'true');
+      await minus.click();
+    }
+    await expect(minus).toHaveAttribute('aria-disabled', 'true');
+    await expect(card(page).getByRole('button', { name: '처음으로' })).toHaveCount(0);
+    await expect(note(page)).toHaveText('그래프를 옆으로 끌면 그 구간을 크게 볼 수 있어요.');
+  }
+});
+
 test('a 대결전: the sum of three armours, 1위와 차이, the table marks and the axes', async ({
   page,
 }) => {

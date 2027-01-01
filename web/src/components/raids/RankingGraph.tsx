@@ -81,6 +81,9 @@ export function RankingGraph({
   const hasCut = season.cut != null;
   const [view, setView] = useState<RankView>(hasCut ? 'platinum' : 'whole');
   const [zoom, setZoom] = useState<Range | null>(null);
+  // The ranges each 「+」 left, so 「−」 goes back through them exactly: halving and doubling
+  // rounded ranks drifts, and n 「−」 after n 「+」 could stop short of the whole view.
+  const [back, setBack] = useState<(Range | null)[]>([]);
   const [pointer, setPointer] = useState<(Pointer & { hover: boolean }) | null>(null);
   const [band, setBand] = useState<Range | null>(null);
   const drag = useRef<{ id: number; x: number; y: number; rank: number; on: boolean } | null>(null);
@@ -115,9 +118,10 @@ export function RankingGraph({
     );
 
   const shown = pointer && pointer.rank >= range.from && pointer.rank <= range.to ? pointer : null;
-  const show = (next: Range | null, nextView = view) => {
+  const show = (next: Range | null, nextView = view, nextBack: (Range | null)[] = []) => {
     setView(nextView);
     setZoom(next);
+    setBack(nextBack);
     setPointer((now) => {
       if (!now || !next || now.rank < next.from || now.rank > next.to) return null;
       // A rounded point may have a stored one in the new view.
@@ -284,7 +288,12 @@ export function RankingGraph({
             className="card-move-button rank-zoom-button"
             aria-label="축소"
             aria-disabled={zoom ? undefined : 'true'}
-            onClick={() => zoom && show(zoomOut(zoom, base))}
+            onClick={() => {
+              if (!zoom) return;
+              // After a drag there is no way back stored: twice the shown ranks.
+              if (back.length === 0) show(zoomOut(zoom, base));
+              else show(back[back.length - 1] ?? null, view, back.slice(0, -1));
+            }}
           >
             −
           </button>
@@ -295,7 +304,10 @@ export function RankingGraph({
             aria-disabled={canZoomIn(range) ? undefined : 'true'}
             onClick={() =>
               canZoomIn(range) &&
-              show(zoomIn(range, shown?.rank ?? (range.from + range.to) / 2, base))
+              show(zoomIn(range, shown?.rank ?? (range.from + range.to) / 2, base), view, [
+                ...back,
+                zoom,
+              ])
             }
           >
             +

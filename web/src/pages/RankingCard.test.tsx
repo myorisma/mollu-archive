@@ -206,6 +206,27 @@ describe('일본 서버 순위 on the boss page', () => {
     expect(cells(card())[0]).toEqual(['플래티넘 컷 (20,000위)', '30,000,000점']);
   });
 
+  it('comes back to the whole view with as many 「−」 as 「+」, in both views', async () => {
+    serve(BOTH);
+    await open('/raids/solo', '가짜 혼자');
+    const button = (name: string) => within(card()).getByRole('button', { name });
+    const on = (name: string) => button(name).getAttribute('aria-disabled') === null;
+
+    for (const view of ['플래티넘 구간', '전체']) {
+      for (let n = 1; n <= 10; n++) {
+        fireEvent.click(button(view));
+        let zooms = 0;
+        for (; zooms < n && on('확대'); zooms++) fireEvent.click(button('확대'));
+        for (let step = 1; step <= zooms; step++) {
+          expect(on('축소'), `${view} n=${n}, before 「−」 ${step}`).toBe(true);
+          fireEvent.click(button('축소'));
+        }
+        expect(on('축소'), `${view} n=${n}, after ${zooms} 「−」`).toBe(false);
+        expect(within(card()).queryByRole('button', { name: '처음으로' })).toBeNull();
+      }
+    }
+  });
+
   it('says why a season has no figures', async () => {
     serve(BOTH);
     await open('/raids/solo', '가짜 혼자');
