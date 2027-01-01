@@ -52,7 +52,7 @@ type Mark = {
  * Where a difficulty name stands over [under], the ranks below the whole word (88.13 "전체"):
  * 7px over the line's highest point there, clear of the rank scale's row under [top]; without that
  * room, inside the fill, 16px under the line's lowest point there and 4px over the foot [floor];
- * else nowhere (null).
+ * else nowhere (null). [inside] names get a halo, as the fill may be dark under them.
  */
 export function nameBaseline(
   curve: Curve,
@@ -60,12 +60,12 @@ export function nameBaseline(
   y: (score: number) => number,
   top: number,
   floor: number,
-): number | null {
+): { y: number; inside: boolean } | null {
   const { lo, hi } = scoresIn(curve, under);
   const over = y(hi) - 7;
-  if (over >= top + 16) return over;
+  if (over >= top + 16) return { y: over, inside: false };
   const inside = y(lo) + 16;
-  return inside <= floor - 4 ? inside : null;
+  return inside <= floor - 4 ? { y: inside, inside: true } : null;
 }
 
 /**
@@ -227,7 +227,7 @@ export function RankingGraph({
     const half = textWidth(word) / 2;
     const under = { from: rankAtX(center - half), to: rankAtX(center + half) };
     const baseline = nameBaseline(curve, under, y, plot.y, floor);
-    return baseline === null ? [] : [{ word, x: center, y: baseline }];
+    return baseline === null ? [] : [{ word, x: center, ...baseline }];
   });
 
   const svgPoint = (event: PointerEvent<SVGSVGElement>) => {
@@ -423,7 +423,7 @@ export function RankingGraph({
             {names.map((each) => (
               <text
                 key={each.word}
-                className="rank-label is-cut"
+                className={each.inside ? 'rank-label is-cut is-inside' : 'rank-label is-cut'}
                 x={each.x}
                 y={each.y}
                 textAnchor="middle"

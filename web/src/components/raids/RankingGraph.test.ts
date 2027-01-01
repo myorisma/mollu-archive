@@ -14,8 +14,8 @@ describe('a difficulty name on 전체', () => {
       [3_000, 10_000_000],
     ];
     const baseline = nameBaseline(sloped, { from: 500, to: 2_000 }, y, TOP, FLOOR);
-    expect(baseline).toBe(y(scoreAt(sloped, 500)) - 7);
-    expect(baseline).toBeLessThan(y(scoreAt(sloped, 1_250)) - 7);
+    expect(baseline).toEqual({ y: y(scoreAt(sloped, 500)) - 7, inside: false });
+    expect(baseline?.y).toBeLessThan(y(scoreAt(sloped, 1_250)) - 7);
   });
 
   it('goes inside the fill under the top step of a raid without LUNATIC, 16px under its lowest point', () => {
@@ -25,7 +25,10 @@ describe('a difficulty name on 전체', () => {
       [20_000, 51_000_000],
       [30_000, 30_000_000],
     ];
-    expect(nameBaseline(flat, { from: 1, to: 20_000 }, y, TOP, FLOOR)).toBe(y(51_000_000) + 16);
+    expect(nameBaseline(flat, { from: 1, to: 20_000 }, y, TOP, FLOOR)).toEqual({
+      y: y(51_000_000) + 16,
+      inside: true,
+    });
   });
 
   it('is left out with room neither over the line nor inside the fill above the foot', () => {

@@ -77,7 +77,11 @@ const BARS = {
   ],
 };
 
-function serve(list: RankingSeason[], scoreBars: typeof BARS | null = BARS) {
+function serve(
+  list: RankingSeason[],
+  scoreBars: typeof BARS | null = BARS,
+  curve: readonly (readonly number[])[] = CURVE,
+) {
   return fakeServer({
     'GET /api/v1/me': notLoggedIn,
     'GET /api/v1/signup': () => Response.json(signupStatus()),
@@ -118,9 +122,9 @@ function serve(list: RankingSeason[], scoreBars: typeof BARS | null = BARS) {
       Response.json({ rankRewards: [], trophies: [], scoreRewards: [] }),
     'GET /api/v1/ranking-stats/seasons': () => Response.json({ seasons: list }),
     'GET /api/v1/ranking-stats/seasons/11': () =>
-      Response.json({ season: list.find((each) => each.seasonId === 11), curve: CURVE, scoreBars }),
+      Response.json({ season: list.find((each) => each.seasonId === 11), curve, scoreBars }),
     'GET /api/v1/ranking-stats/seasons/12': () =>
-      Response.json({ season: list.find((each) => each.seasonId === 12), curve: CURVE, scoreBars }),
+      Response.json({ season: list.find((each) => each.seasonId === 12), curve, scoreBars }),
   });
 }
 
@@ -266,6 +270,34 @@ describe('일본 서버 순위 on the boss page', () => {
         '21,069위3,721만 점 · TORMENT',
       );
       expect(card().querySelector('p[aria-live]')?.textContent).toBe('3,721만 점은 21,069위예요.');
+    } finally {
+      if (width) Object.defineProperty(HTMLElement.prototype, 'clientWidth', width);
+    }
+  });
+
+  it('halos a difficulty name on 전체 placed inside the fill, and not one over the line', async () => {
+    // TORMENT runs flat just under 1위, with no room over it under the rank row: inside the fill.
+    // INSANE slopes down low on the plot, with room over the line.
+    const flatTop = [
+      [1, 52_873_152],
+      [20_000, 52_500_000],
+      [21_069, 52_400_000],
+      [21_070, 30_000_000],
+      [284_374, 0],
+    ];
+    serve(BOTH, BARS, flatTop);
+    const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+      configurable: true,
+      get: () => 2000,
+    });
+    try {
+      await open('/raids/solo', '가짜 혼자');
+      fireEvent.click(within(card()).getByRole('button', { name: '전체' }));
+      const name = (word: string) =>
+        [...card().querySelectorAll('svg text')].find((text) => text.textContent === word);
+      expect(name('TORMENT')?.getAttribute('class')).toBe('rank-label is-cut is-inside');
+      expect(name('INSANE')?.getAttribute('class')).toBe('rank-label is-cut');
     } finally {
       if (width) Object.defineProperty(HTMLElement.prototype, 'clientWidth', width);
     }
