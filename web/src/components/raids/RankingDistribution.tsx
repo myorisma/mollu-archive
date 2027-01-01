@@ -78,7 +78,7 @@ const RANK_TICKS = [
 const SCORE_STEPS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000];
 
 /** About how wide a Bold label is, to keep labels apart. */
-const textWidth = (text: string, size = 12) =>
+export const textWidth = (text: string, size = 12) =>
   [...text].reduce(
     (sum, char) =>
       sum + (/[가-힣]/.test(char) ? size : /[0-9]/.test(char) ? size * 0.62 : size * 0.6),
@@ -506,11 +506,7 @@ export function RankingDistribution({
                 </span>
               </span>
             ) : (
-              <span className="rank-read-hint">
-                {width > 0 && width < 300
-                  ? '누르면 그 점수의 순위가 나와요.'
-                  : '누르거나 올려 두면 그 점수의 순위가 나와요.'}
-              </span>
+              <PickHint width={width} />
             )}
           </div>
           {/* biome-ignore lint/a11y/useSemanticElements: the plot is one focusable group (88.13). */}
@@ -654,7 +650,7 @@ export function RankingDistribution({
                 />
                 {plot.cutX !== null && (
                   <line
-                    className="rank-cut-line"
+                    className="rank-cut-dash"
                     x1={plot.cutX}
                     x2={plot.cutX}
                     y1={plot.top0}
@@ -689,7 +685,7 @@ export function RankingDistribution({
 }
 
 /** [element]'s width, followed as it changes; 0 until measured. */
-function useWidth(element: HTMLElement | null): number {
+export function useWidth(element: HTMLElement | null): number {
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
     if (!element) return;
@@ -701,4 +697,15 @@ function useWidth(element: HTMLElement | null): number {
     return () => observer.disconnect();
   }, [element]);
   return width;
+}
+
+/** The value line before a pick; the short words on a plot under 300px (88.13). */
+export function PickHint({ width }: { width: number }) {
+  return (
+    <span className="rank-read-hint">
+      {width > 0 && width < 300
+        ? '누르면 그 점수의 순위가 나와요.'
+        : '누르거나 올려 두면 그 점수의 순위가 나와요.'}
+    </span>
+  );
 }

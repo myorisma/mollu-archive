@@ -1,16 +1,8 @@
-import {
-  type KeyboardEvent,
-  type PointerEvent,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import { type KeyboardEvent, type PointerEvent, useId, useRef, useState } from 'react';
 import type { RankingSeason } from '../../api';
-import { DIFFICULTY_GAME_WORDS, DIFFICULTY_LABELS } from '../../labels';
+import { DIFFICULTY_GAME_WORDS } from '../../labels';
 import {
   axisFor,
-  type Box,
   bandAt,
   bands,
   type Curve,
@@ -18,42 +10,28 @@ import {
   clampRange,
   lineThrough,
   manText,
+  niceStep,
   numberText,
-  overlaps,
   type Pointer,
-  placeBox,
-  platinumAxis,
-  platinumRange,
   pointerAt,
-  pointerScoreText,
   type Range,
   rankTick,
-  rankTicks,
+  scoreAt,
   stepPointer,
   wholeRange,
   zoomIn,
-  zoomOut,
 } from '../../rankingCurve';
+import { useGameButton } from '../GameButton';
 import { TogglePlate } from '../TogglePlate';
+import { PickHint, RANK_VIEWS, textWidth, useWidth } from './RankingDistribution';
 
-type RankView = 'platinum' | 'whole';
-
-const VIEWS = [
-  { value: 'platinum' as const, label: '플래티넘 구간' },
-  { value: 'whole' as const, label: '전체' },
-];
-
-/** Room around the plot: the score ticks at the left, the band words above, the rank ticks below. */
-const MARGIN = { left: 64, right: 12, top: 26, bottom: 28 };
-const HEIGHT: Record<RankView, number> = { platinum: 230, whole: 250 };
 /** A drag starts after this many pixels sideways (and more sideways than up or down). */
 const DRAG_START = 6;
-/** The value box's dot radius. */
-const DOT = 5;
-
-/** About how wide a 12px Bold word or a 14px line is, to place words and the value box. */
-const wordWidth = (text: string, size: number) =>
-  [...text].reduce((sum, char) => sum + (/[가-힣]/.test(char) ? size : size * 0.6), 0);
+const RIGHT = 8;
+const TOP = 30;
+const BOTTOM = 26;
+/** The round ranks on the scale after the cut and the last rank, by priority (88.13 "전체"). */
+const RANK_MARKS = [100_000, 200_000, 50_000, 150_000, 250_000];
 
 /** Sideways past [DRAG_START], and more sideways than up or down. */
 const isDrag = (start: { x: number; y: number }, px: number, py: number) => {
@@ -61,13 +39,14 @@ const isDrag = (start: { x: number; y: number }, px: number, py: number) => {
   return dx > DRAG_START && dx >= dy;
 };
 
-const rangeText = (range: Range) => `${numberText(range.from)}~${numberText(range.to)}위`;
+type Mark = { x: number; text: string; anchor: 'start' | 'middle' | 'end'; cut?: boolean };
 
 /**
- * The rank curve of 일본 서버 순위 (direction.md 88.13): the view switch with the zoom's buttons, the
- * plot (one tab stop) and the hint or zoom line. A sideways drag picks ranks to zoom into; hover, tap
- * and the arrows read a stored point. Without a cut only 전체 shows, with no tint, no dashed line and
- * no switch. Keyed by season by the caller, so a new season leaves the zoom.
+ * 전체 of 일본 서버 순위 (direction.md 88.13 "전체"): the rank curve, rank across from 1위 to the last,
+ * score up from 0, through the stored points; the 1위 side of the cut on the platinum ground. Reading
+ * and zoom go by rank (plan 7): hover, a tap and the arrows take the nearest stored point into the
+ * value line; a sideways drag or 「+」 zooms into ranks, 「−」 goes back a step. Without a cut there is
+ * no switch, ground or cut line. Keyed by season by the caller, so a new season leaves the zoom.
  */
 export function RankingGraph({
   season,
@@ -78,51 +57,53 @@ export function RankingGraph({
   season: RankingSeason;
   curve: Curve;
   name: string;
-  /** Given, this is 전체 alone and 플래티넘 구간 is the score curve: its segment calls this. */
+  /** Given, the switch shows and its 플래티넘 구간 calls this. */
   onPlatinum?: () => void;
 }) {
-  const hasCut = season.cut != null;
-  const [view, setView] = useState<RankView>(hasCut && !onPlatinum ? 'platinum' : 'whole');
   const [zoom, setZoom] = useState<Range | null>(null);
-  // The ranges each 「+」 left, so 「−」 goes back through them exactly: halving and doubling
-  // rounded ranks drifts, and n 「−」 after n 「+」 could stop short of the whole view.
+  // The ranges before each zoom, so 「−」 goes back one step at a time, a drag being one too.
   const [back, setBack] = useState<(Range | null)[]>([]);
   const [pointer, setPointer] = useState<(Pointer & { hover: boolean }) | null>(null);
   const [band, setBand] = useState<Range | null>(null);
   const drag = useRef<{ id: number; x: number; y: number; rank: number; on: boolean } | null>(null);
   const [plotBox, setPlotBox] = useState<HTMLDivElement | null>(null);
   const width = useWidth(plotBox);
-  const clip = `rank-clip-${useId().replace(/[^\w-]/g, '')}`;
+  const id = `rank-${useId().replace(/[^\w-]/g, '')}`;
+  const minus = useGameButton('sub', { small: true, className: 'rank-zoom-button' });
+  const plus = useGameButton('sub', { small: true, className: 'rank-zoom-button' });
 
-  const base = view === 'platinum' ? platinumRange(season, curve) : wholeRange(curve);
-  const range = zoom ?? base;
-  const top = curve[0]?.[1];
-  const axis =
-    // 대결전 only (88.13): a 총력전 keeps the axis of its cut's band.
-    season.content === 'grand_assault' &&
-    view === 'platinum' &&
-    !zoom &&
-    season.cut != null &&
-    top !== undefined
-      ? platinumAxis(top, season.cut)
-      : axisFor(curve, range, season.platinumRank, view === 'whole' && !zoom);
-  const plot: Box = {
-    x: MARGIN.left,
-    y: MARGIN.top,
-    w: Math.max(0, width - MARGIN.left - MARGIN.right),
-    h: HEIGHT[view],
+  const narrow = width < 560;
+  const height = narrow ? 260 : 300;
+  const left = narrow ? 50 : 56;
+  const plot = {
+    x: left,
+    y: TOP,
+    w: Math.max(0, width - left - RIGHT),
+    h: height - TOP - BOTTOM,
   };
+  const floor = plot.y + plot.h;
+  const base = wholeRange(curve);
+  const range = zoom ?? base;
+  const top = curve[0]?.[1] ?? 0;
+  // Whole: from 0, lines every 1,000만 (2,000만 when narrow); zoomed: fitted to the shown part.
+  const step = narrow ? 20_000_000 : 10_000_000;
+  const axis = zoom
+    ? axisFor(curve, range, season.platinumRank, false)
+    : {
+        lo: 0,
+        hi: top * 1.06,
+        ticks: Array.from({ length: Math.floor(top / step) + 1 }, (_, at) => at * step),
+      };
   const span = Math.max(1, range.to - range.from);
   const x = (rank: number) => plot.x + ((rank - range.from) / span) * plot.w;
-  const y = (score: number) => plot.y + plot.h - ((score - axis.lo) / (axis.hi - axis.lo)) * plot.h;
+  const y = (score: number) => floor - ((score - axis.lo) / (axis.hi - axis.lo)) * plot.h;
   const rankAtX = (px: number) =>
     Math.round(
       Math.min(range.to, Math.max(range.from, range.from + ((px - plot.x) / plot.w) * span)),
     );
 
   const shown = pointer && pointer.rank >= range.from && pointer.rank <= range.to ? pointer : null;
-  const show = (next: Range | null, nextView = view, nextBack: (Range | null)[] = []) => {
-    setView(nextView);
+  const zoomTo = (next: Range | null, nextBack: (Range | null)[]) => {
     setZoom(next);
     setBack(nextBack);
     setPointer((now) => {
@@ -132,64 +113,82 @@ export function RankingGraph({
     });
   };
 
-  const line = lineThrough(curve, range).map((point) => [x(point[0]), y(point[1])] as const);
-  const path = line
-    .map(([px, py], at) => `${at === 0 ? 'M' : 'L'}${px.toFixed(1)} ${py.toFixed(1)}`)
+  const c = (value: number) => value.toFixed(1);
+  const line = lineThrough(curve, range)
+    .map((point, at) => `${at === 0 ? 'M' : 'L'}${c(x(point[0]))} ${c(y(point[1]))}`)
     .join('');
+  const firstX = c(x(Math.max(range.from, curve[0]?.[0] ?? 1)));
+  const area = `${line}L${c(x(range.to))} ${floor}L${firstX} ${floor}Z`;
 
+  const hasCut = season.cut != null;
   const cutRank = season.platinumRank;
-  const cutShown = hasCut && cutRank >= range.from && cutRank <= range.to;
-  const cutX = x(cutRank);
-  const cutWords = ['플래티넘 컷', `${numberText(cutRank)}위, ${manText(season.cut ?? 0)}`];
-  const cutWidth = Math.max(...cutWords.map((word) => wordWidth(word, 12)));
-  const cutLeft = cutX + 6 + cutWidth > plot.x + plot.w;
-  const cutLabel: Box = {
-    x: cutLeft ? cutX - 6 - cutWidth : cutX + 6,
-    y: plot.y + 2,
-    w: cutWidth,
-    h: 30,
-  };
-  const cutLine: Box = { x: cutX - 1, y: plot.y, w: 2, h: plot.h };
+  const cutX = hasCut && cutRank >= range.from && cutRank <= range.to ? x(cutRank) : null;
+  // The 1위 side of the cut: all of a zoom above it, none of one below it.
+  const ground = !hasCut
+    ? null
+    : cutX !== null
+      ? cutX
+      : range.to < cutRank
+        ? plot.x + plot.w
+        : null;
 
-  const seasonBands = season.content === 'total_assault' ? bands(season) : [];
-  const shownBands = seasonBands.filter((each) => each.to >= range.from && each.from <= range.to);
-
-  const bandOf = (rank: number) => (seasonBands.length > 0 ? bandAt(season, rank) : null);
-  const box = shown && !band && plot.w > 0 ? valueBox(shown, bandOf(shown.rank)) : null;
-  const place = box?.place;
-  // The box with no clear spot on the plot goes to the zoom row (88.13).
-  const outside = box && !place ? box : null;
-  function valueBox(at: Pointer, difficulty: ReturnType<typeof bandOf>) {
-    // A score under the 플래티넘 구간 axis: the dot sits whole on the plot's bottom edge at its rank,
-    // with no drop line; the box keeps the real rank and score (88.13).
-    const under = y(at.score) > plot.y + plot.h;
-    const point = [x(at.rank), under ? plot.y + plot.h - DOT : y(at.score)] as const;
-    const blocks = cutShown ? [cutLine, cutLabel] : [];
-    const lines = [`${numberText(at.rank)}위`, pointerScoreText(at)];
-    const sized = (words: string[]) => ({
-      w: Math.ceil(Math.max(...words.map((word) => wordWidth(word, 14)))) + 20,
-      h: words.length * 18 + 12,
+  // The rank scale: the cut, the last rank, then the round ranks where they stand 12px clear.
+  const marks: Mark[] = [];
+  const fits = (left: number, w: number) =>
+    left >= 0 &&
+    left + w <= width &&
+    !marks.some((mark) => {
+      const mw = textWidth(mark.text);
+      const ml =
+        mark.anchor === 'start' ? mark.x : mark.anchor === 'end' ? mark.x - mw : mark.x - mw / 2;
+      return left < ml + mw + 12 && ml < left + w + 12;
     });
-    const full = difficulty ? [...lines, DIFFICULTY_GAME_WORDS[difficulty]] : lines;
-    // Without room for three lines, the band line goes and the spots are tried again (88.13).
-    for (const words of difficulty ? [full, lines] : [lines]) {
-      const placed = placeBox(sized(words), point, plot, line, blocks);
-      if (placed) return { place: placed, words, point, under };
-    }
-    const small = sized(lines);
-    // Narrow: a spot that may touch the line but never the cut line or its labels (88.13), the
-    // plot's lower right corner last.
-    const lowerRight = {
-      x: plot.x + plot.w - small.w - 4,
-      y: plot.y + plot.h - small.h - 4,
-      ...small,
-    };
-    const clearOfCut =
-      placeBox(small, point, plot, [], blocks) ??
-      (blocks.some((block) => overlaps(block, lowerRight)) ? null : lowerRight);
-    // With no spot clear of the cut either (320), the box leaves the plot for the zoom row.
-    return { place: clearOfCut, words: lines, point, under };
-  }
+  const mark = (each: Mark) => {
+    const w = textWidth(each.text);
+    const l =
+      each.anchor === 'start' ? each.x : each.anchor === 'end' ? each.x - w : each.x - w / 2;
+    if (fits(l, w)) marks.push(each);
+  };
+  if (cutX !== null)
+    mark({
+      x: cutX + 3,
+      text: narrow ? `${numberText(cutRank)}위` : `플래티넘 컷 ${numberText(cutRank)}위`,
+      anchor: 'start',
+      cut: true,
+    });
+  mark({ x: plot.x + plot.w, text: rankTick(range.to), anchor: 'end' });
+  const rounds = zoom
+    ? (() => {
+        const each = niceStep(span, Math.max(2, Math.floor(plot.w / 110)));
+        const out: number[] = [];
+        for (let rank = Math.ceil(range.from / each) * each; rank < range.to; rank += each)
+          if (rank > range.from) out.push(rank);
+        return out;
+      })()
+    : RANK_MARKS;
+  for (const rank of rounds)
+    if (rank > range.from && rank < range.to && rank !== cutRank)
+      mark({ x: x(rank), text: rankTick(rank), anchor: 'middle' });
+
+  // 총력전's names on their own step, where the word fits with 4px each side, clear of the cut.
+  const names = (season.content === 'total_assault' ? bands(season) : []).flatMap((each) => {
+    const from = Math.max(range.from, each.from);
+    const to = Math.min(range.to, each.to);
+    if (from >= to) return [];
+    const [a, b] = [x(from), x(to)];
+    const sides: [number, number][] =
+      cutX !== null && a < cutX && b > cutX
+        ? [
+            [a, cutX],
+            [cutX, b],
+          ]
+        : [[a, b]];
+    const side = sides.sort((p, q) => q[1] - q[0] - (p[1] - p[0]))[0] as [number, number];
+    const word = DIFFICULTY_GAME_WORDS[each.difficulty];
+    if (side[1] - side[0] < textWidth(word) + 8) return [];
+    const middle = Math.round((from + to) / 2);
+    return [{ word, x: (side[0] + side[1]) / 2, y: y(scoreAt(curve, middle)) - 7 }];
+  });
 
   const svgPoint = (event: PointerEvent<SVGSVGElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -197,7 +196,7 @@ export function RankingGraph({
   };
   const onPointerDown = (event: PointerEvent<SVGSVGElement>) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
-    // A second finger does not restart the drag (pinch zoom is the page's).
+    // A second finger does not restart the drag.
     if (drag.current) return;
     const { px, py } = svgPoint(event);
     drag.current = { id: event.pointerId, x: px, y: py, rank: rankAtX(px), on: false };
@@ -223,13 +222,12 @@ export function RankingGraph({
     if (!now || event.pointerId !== now.id) return;
     drag.current = null;
     setBand(null);
-    // From the start and the release point, not the band drawn last: a quick flick may end before
-    // its last move is drawn.
+    // From the start and the release point: a quick flick may end before its last move is drawn.
     const { px, py } = svgPoint(event);
     if (now.on || isDrag(now, px, py)) {
       const picked = clampRange(now.rank, rankAtX(px), base);
       // A pick over the whole view is no zoom.
-      show(picked.from <= base.from && picked.to >= base.to ? null : picked);
+      if (picked.from > base.from || picked.to < base.to) zoomTo(picked, [...back, zoom]);
       return;
     }
     setPointer({ ...pointerAt(curve, rankAtX(px), range), hover: event.pointerType === 'mouse' });
@@ -242,6 +240,11 @@ export function RankingGraph({
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     // Alt+← and → are the browser's back and forward.
     if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === 'Escape') {
+      if (pointer) event.preventDefault();
+      setPointer(null);
+      return;
+    }
     const from =
       shown ?? pointerAt(curve, event.key === 'ArrowLeft' ? range.to : range.from, range);
     let next: Pointer | null = null;
@@ -254,79 +257,46 @@ export function RankingGraph({
     setPointer({ ...next, hover: false });
   };
 
-  const scoreTicks = axis.ticks;
-  const ranks = rankTicks(range, Math.max(2, Math.floor(plot.w / 110)));
-  const pointerBand = shown ? bandOf(shown.rank) : null;
+  const difficulty =
+    shown && season.content === 'total_assault' ? bandAt(season, shown.rank) : null;
+  const split = ground ?? plot.x;
 
   return (
     <>
       <div className="rank-controls">
-        {hasCut && (
+        {hasCut && onPlatinum && (
           <TogglePlate
             role="group"
             aria-label="그래프 범위"
-            parts={VIEWS}
-            isOn={(value) => value === view}
-            onPress={(value) =>
-              value === 'platinum' && onPlatinum ? onPlatinum() : show(null, value)
-            }
+            parts={RANK_VIEWS}
+            isOn={(value) => value === 'whole'}
+            onPress={(value) => value === 'platinum' && onPlatinum()}
           />
         )}
         <span className="rank-zoom">
-          <span className={zoom ? 'rank-zoom-in is-zoomed' : 'rank-zoom-in'}>
-            {/* Zoomed, an empty one keeps the box's line on a narrow row, so nothing moves. */}
-            {(zoom || outside) && (
-              // Read by the live region below, as the plot's box is.
-              <span
-                className={outside ? 'rank-zoom-value' : 'rank-zoom-value is-empty'}
-                aria-hidden="true"
-              >
-                {outside && (
-                  <>
-                    {/* Wrapped, the 「 · 」 ends the first line. */}
-                    <span>
-                      <b>{outside.words[0]}</b> ·{' '}
-                    </span>
-                    <span>{outside.words[1]}</span>
-                  </>
-                )}
-              </span>
-            )}
-            {zoom && (
-              <button
-                type="button"
-                className="text-action"
-                onClick={() => {
-                  show(null);
-                  // The button goes with the zoom; focus goes to the plot, not to the page.
-                  plotBox?.focus();
-                }}
-              >
-                처음으로
-              </button>
-            )}
+          {zoom && (
+            <span className="rank-zoom-range">
+              {numberText(zoom.from)} ~ {numberText(zoom.to)}위
+            </span>
+          )}
+          <span className="rank-zoom-in">
             <button
               type="button"
-              className="card-move-button rank-zoom-button"
+              {...minus}
               aria-label="축소"
               aria-disabled={zoom ? undefined : 'true'}
-              onClick={() => {
-                if (!zoom) return;
-                // After a drag there is no way back stored: twice the shown ranks.
-                if (back.length === 0) show(zoomOut(zoom, base));
-                else show(back[back.length - 1] ?? null, view, back.slice(0, -1));
-              }}
+              onClick={() => zoom && zoomTo(back.at(-1) ?? null, back.slice(0, -1))}
             >
               −
             </button>
             <button
               type="button"
-              className="card-move-button rank-zoom-button"
+              {...plus}
               aria-label="확대"
               aria-disabled={canZoomIn(range) ? undefined : 'true'}
               onClick={() =>
                 canZoomIn(range) &&
-                show(zoomIn(range, shown?.rank ?? (range.from + range.to) / 2, base), view, [
+                zoomTo(zoomIn(range, shown?.rank ?? (range.from + range.to) / 2, base), [
                   ...back,
                   zoom,
                 ])
@@ -337,10 +307,23 @@ export function RankingGraph({
           </span>
         </span>
       </div>
+      <div className="rank-read">
+        {shown ? (
+          // Read by the live line below.
+          <span className="rank-read-box" aria-hidden="true">
+            <b>{numberText(shown.rank)}위</b>
+            <span>
+              {manText(shown.score)} 점{difficulty && ` · ${DIFFICULTY_GAME_WORDS[difficulty]}`}
+            </span>
+          </span>
+        ) : (
+          <PickHint width={width} />
+        )}
+      </div>
       {/* biome-ignore lint/a11y/useSemanticElements: the plot is one focusable group (88.13). */}
       <div
         ref={setPlotBox}
-        className="rank-plot"
+        className="rank-plot rank-dist"
         role="group"
         aria-label={name}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: the one tab stop of the arrows (88.13).
@@ -351,7 +334,7 @@ export function RankingGraph({
           <svg
             aria-hidden="true"
             width={width}
-            height={plot.y + plot.h + MARGIN.bottom}
+            height={height}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
@@ -359,204 +342,115 @@ export function RankingGraph({
             onPointerLeave={() => setPointer((now) => (now?.hover && !drag.current ? null : now))}
           >
             <defs>
-              <clipPath id={clip}>
+              <clipPath id={`${id}-plot`}>
                 <rect x={plot.x} y={plot.y} width={plot.w} height={plot.h} />
               </clipPath>
+              <clipPath id={`${id}-plat`}>
+                <rect x={plot.x} y={plot.y} width={Math.max(0, split - plot.x)} height={plot.h} />
+              </clipPath>
             </defs>
-            {cutShown && (
+            {ground !== null && (
               <rect
-                className="rank-cut-tint"
+                className="rank-ground"
                 x={plot.x}
                 y={plot.y}
-                width={Math.max(0, cutX - plot.x)}
+                width={Math.max(0, ground - plot.x)}
                 height={plot.h}
               />
             )}
-            {scoreTicks.map((tick) => (
+            {axis.ticks.map((tick) => (
               <g key={tick}>
                 <line
-                  className="rank-grid"
+                  className="rank-scale"
                   x1={plot.x}
                   x2={plot.x + plot.w}
                   y1={y(tick)}
                   y2={y(tick)}
                 />
-                <text
-                  className="rank-tick"
-                  x={plot.x - 6}
-                  y={y(tick)}
-                  textAnchor="end"
-                  dominantBaseline="middle"
-                >
-                  {manText(tick)}
+                <text className="rank-label" x={plot.x - 6} y={y(tick) + 4} textAnchor="end">
+                  {tick === 0 ? '0' : manText(tick)}
                 </text>
               </g>
             ))}
-            {zoom && (
-              <text className="rank-fit" x={plot.x - 6} y={plot.y - 12} textAnchor="end">
-                축 맞춤
-              </text>
-            )}
-            {ranks.map((tick, at) => (
+            <g clipPath={`url(#${id}-plot)`}>
+              <path className="rank-area is-rest" d={area} />
+              <path className="rank-area is-plat" d={area} clipPath={`url(#${id}-plat)`} />
+            </g>
+            {names.map((each) => (
               <text
-                key={tick}
-                className="rank-tick"
-                x={x(tick)}
-                y={plot.y + plot.h + 18}
-                textAnchor={at === 0 ? 'start' : at === ranks.length - 1 ? 'end' : 'middle'}
+                key={each.word}
+                className="rank-label is-cut"
+                x={each.x}
+                y={each.y}
+                textAnchor="middle"
+                lang="en"
               >
-                {rankTick(tick)}
+                {each.word}
               </text>
             ))}
-            {shownBands.map((each) => {
-              const left = x(Math.max(range.from, each.from));
-              const right = x(Math.min(range.to, each.to));
-              const word = DIFFICULTY_GAME_WORDS[each.difficulty];
+            <line className="rank-scale" x1={plot.x} x2={plot.x + plot.w} y1={plot.y} y2={plot.y} />
+            {marks.map((each) => {
+              const at =
+                each.cut && cutX !== null ? cutX : each.anchor === 'end' ? plot.x + plot.w : each.x;
               return (
-                <g key={each.difficulty}>
-                  {each.to < range.to && (
-                    <line
-                      className="rank-border"
-                      x1={right}
-                      x2={right}
-                      y1={plot.y}
-                      y2={plot.y + plot.h}
-                    />
-                  )}
-                  {right - left >= wordWidth(word, 12) + 6 && (
-                    <text
-                      className="rank-band"
-                      x={(left + right) / 2}
-                      y={plot.y - 8}
-                      textAnchor="middle"
-                      lang="en"
-                    >
-                      {word}
-                    </text>
-                  )}
+                <g key={each.text}>
+                  <line
+                    className={each.cut ? 'rank-mark is-cut' : 'rank-mark'}
+                    x1={at}
+                    x2={at}
+                    y1={plot.y - 6}
+                    y2={plot.y}
+                  />
+                  <text
+                    className={each.cut ? 'rank-label is-cut' : 'rank-label'}
+                    x={each.x}
+                    y={plot.y - 10}
+                    textAnchor={each.anchor}
+                  >
+                    {each.text}
+                  </text>
                 </g>
               );
             })}
-            <path className="rank-line" d={path} clipPath={`url(#${clip})`} />
-            {cutShown && (
-              <g>
-                <line className="rank-cut" x1={cutX} x2={cutX} y1={plot.y} y2={plot.y + plot.h} />
-                <text
-                  className="rank-cut-name"
-                  x={cutLeft ? cutX - 6 : cutX + 6}
-                  y={plot.y + 14}
-                  textAnchor={cutLeft ? 'end' : 'start'}
-                >
-                  {cutWords[0]}
-                </text>
-                <text
-                  className="rank-cut-value"
-                  x={cutLeft ? cutX - 6 : cutX + 6}
-                  y={plot.y + 29}
-                  textAnchor={cutLeft ? 'end' : 'start'}
-                >
-                  {cutWords[1]}
-                </text>
-              </g>
+            <text className="rank-label is-cut" x={plot.x - 6} y={plot.y - 10} textAnchor="end">
+              ↑ 점수
+            </text>
+            <line className="rank-axis" x1={plot.x} x2={plot.x + plot.w} y1={floor} y2={floor} />
+            <text className="rank-label" x={plot.x} y={floor + 18}>
+              {rankTick(range.from)}
+            </text>
+            <text className="rank-label is-cut" x={plot.x + plot.w} y={floor + 18} textAnchor="end">
+              순위 →
+            </text>
+            {cutX !== null && (
+              <line className="rank-cut-dash" x1={cutX} x2={cutX} y1={plot.y} y2={floor} />
             )}
             {band && (
-              <g className="rank-pick">
-                <rect
-                  x={x(band.from)}
-                  y={plot.y}
-                  width={Math.max(1, x(band.to) - x(band.from))}
-                  height={plot.h}
-                />
-                <line x1={x(band.from)} x2={x(band.from)} y1={plot.y} y2={plot.y + plot.h} />
-                <line x1={x(band.to)} x2={x(band.to)} y1={plot.y} y2={plot.y + plot.h} />
-                <PickLabel
-                  text={rangeText(band)}
-                  middle={(x(band.from) + x(band.to)) / 2}
-                  plot={plot}
-                />
-              </g>
+              <rect
+                className="rank-pick-band"
+                x={x(band.from)}
+                y={plot.y}
+                width={Math.max(1, x(band.to) - x(band.from))}
+                height={plot.h}
+              />
             )}
-            {box && (
-              <g className="rank-pointer">
-                {!box.under && (
-                  <line
-                    x1={box.point[0]}
-                    x2={box.point[0]}
-                    y1={box.point[1]}
-                    y2={plot.y + plot.h}
-                  />
-                )}
-                <circle cx={box.point[0]} cy={box.point[1]} r={DOT} />
-                {place && (
-                  <>
-                    <rect
-                      className="rank-box"
-                      x={place.x}
-                      y={place.y}
-                      width={place.w}
-                      height={place.h}
-                      rx={4}
-                    />
-                    {box.words.map((word, at) => (
-                      <text
-                        key={word}
-                        className={at === 0 ? 'rank-box-rank' : 'rank-box-line'}
-                        x={place.x + 10}
-                        y={place.y + 6 + 18 * at + 13}
-                        lang={at === 2 ? 'en' : undefined}
-                      >
-                        {word}
-                      </text>
-                    ))}
-                  </>
-                )}
+            {shown && !band && (
+              <g className="rank-pick-at">
+                <line
+                  x1={x(shown.rank)}
+                  x2={x(shown.rank)}
+                  y1={Math.min(floor, y(shown.score))}
+                  y2={floor}
+                />
+                <circle cx={x(shown.rank)} cy={Math.min(floor, y(shown.score))} r={5} />
               </g>
             )}
           </svg>
         )}
       </div>
-      <div className="rank-live" aria-live="polite">
-        {shown && (
-          <span className="visually-hidden">
-            {numberText(shown.rank)}위, {pointerScoreText(shown)}
-            {pointerBand && `, ${DIFFICULTY_LABELS[pointerBand]}`}
-          </span>
-        )}
-        <p className="filter-note">
-          {zoom
-            ? `${rangeText(zoom)}를 크게 보는 중이에요. 점수 축도 이 구간에 맞췄어요.`
-            : '그래프를 옆으로 끌면 그 구간을 크게 볼 수 있어요.'}
-        </p>
-      </div>
+      <p className="visually-hidden" aria-live="polite">
+        {shown && `${manText(shown.score)} 점은 ${numberText(shown.rank)}위예요.`}
+      </p>
     </>
   );
-}
-
-/** 「2,000~12,000위」 at the top of the picked band, kept inside the plot. */
-function PickLabel({ text, middle, plot }: { text: string; middle: number; plot: Box }) {
-  const w = wordWidth(text, 12) + 12;
-  const left = Math.min(plot.x + plot.w - w, Math.max(plot.x, middle - w / 2));
-  return (
-    <g className="rank-pick-label">
-      <rect x={left} y={plot.y + 4} width={w} height={20} rx={4} />
-      <text x={left + w / 2} y={plot.y + 18} textAnchor="middle">
-        {text}
-      </text>
-    </g>
-  );
-}
-
-/** [element]'s width, followed as it changes; 0 until measured. */
-function useWidth(element: HTMLElement | null): number {
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    if (!element) return;
-    const measure = () => setWidth(element.clientWidth);
-    measure();
-    if (typeof ResizeObserver !== 'function') return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [element]);
-  return width;
 }

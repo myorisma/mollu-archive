@@ -8,17 +8,12 @@ import {
   canZoomIn,
   clampRange,
   manText,
-  placeBox,
-  platinumAxis,
-  platinumRange,
   pointerAt,
   rankTick,
-  rankTicks,
   scoreAt,
   stepPointer,
   wholeRange,
   zoomIn,
-  zoomOut,
 } from './rankingCurve';
 
 // Made-up seasons and curves (direction.md 88.13; plan 7).
@@ -91,51 +86,15 @@ describe('the line', () => {
 });
 
 describe('the views', () => {
-  it('runs 플래티넘 구간 of a 총력전 to the end of the band that holds the cut', () => {
+  it('names the 총력전 band that holds a rank', () => {
     const total = season({
       difficulties: [
         band('torment', 1, 21_069, 37_210_000, 40_180_000),
         band('insane', 21_070, 60_000, 0, 30_000_000),
       ],
     });
-    expect(platinumRange(total, CURVE)).toEqual({ from: 1, to: 21_069 });
     expect(bandAt(total, 20_000)).toBe('torment');
     expect(bandAt(total, 30_000)).toBe('insane');
-  });
-
-  it('ends 플래티넘 구간 of a 대결전 just before the first drop past the cut, its axis above the drop', () => {
-    const grand = season({ content: 'grand_assault' });
-    const range = platinumRange(grand, CURVE);
-    expect(range).toEqual({ from: 1, to: 25_870 });
-    // The axis holds 1위 to 25,870위 only: 38,900,000 and up, not the 30,000,000 after the drop.
-    const axis = axisFor(CURVE, range, grand.platinumRank, false);
-    expect(axis.lo).toBeGreaterThan(30_000_000);
-    expect(axis.lo).toBeLessThanOrEqual(38_900_000);
-    expect(axis.hi).toBeGreaterThanOrEqual(40_000_000);
-  });
-
-  it('puts the cut about halfway down the 플래티넘 구간 axis: 1위 on top, as far again below the cut', () => {
-    // S40-like: 1위 105,178,306, the cut 104,888,897, a gap of 289,409 (88.13).
-    const axis = platinumAxis(105_178_306, 104_888_897);
-    expect(axis.hi).toBeGreaterThanOrEqual(105_178_306);
-    expect(axis.hi).toBeLessThanOrEqual(105_300_000);
-    expect(axis.lo).toBeLessThanOrEqual(104_599_488);
-    expect(axis.lo).toBeGreaterThanOrEqual(104_400_000);
-    const cutDown = (axis.hi - 104_888_897) / (axis.hi - axis.lo);
-    expect(cutDown).toBeGreaterThan(0.25);
-    expect(cutDown).toBeLessThan(0.6);
-  });
-
-  it('runs 플래티넘 구간 of a 대결전 with no drop to twice the cut rank', () => {
-    const smooth: Curve = [
-      [1, 40_000_000],
-      [20_000, 39_000_000],
-      [60_000, 38_000_000],
-    ];
-    expect(platinumRange(season({ content: 'grand_assault' }), smooth)).toEqual({
-      from: 1,
-      to: 40_000,
-    });
   });
 
   it('runs 전체 over every rank, its scores from 0', () => {
@@ -145,14 +104,6 @@ describe('the views', () => {
 });
 
 describe('the zoom', () => {
-  it('leaves the zoom when 「−」 after 「+」 reaches the whole view, rounding or not', () => {
-    const view = { from: 1, to: 30_000 };
-    for (const around of [1, 7_777, 15_000, 20_001, 30_000]) {
-      const zoomed = zoomIn(view, around, view);
-      expect(zoomOut(zoomed, view)).toBeNull();
-    }
-  });
-
   const view = { from: 1, to: 60_000 };
 
   it('widens a pick under 100 ranks around its middle and keeps it inside the data', () => {
@@ -169,11 +120,9 @@ describe('the zoom', () => {
     expect(near.ticks.every((tick) => tick % 10_000 === 0)).toBe(true);
   });
 
-  it('halves around the pointer with +, doubles with − and stops at the limits', () => {
+  it('halves around the pointer with + and stops at the limits', () => {
     expect(zoomIn({ from: 1, to: 20_001 }, 5_000, view)).toEqual({ from: 1, to: 10_001 });
     expect(zoomIn({ from: 1, to: 20_001 }, 15_000, view)).toEqual({ from: 10_000, to: 20_000 });
-    expect(zoomOut({ from: 10_000, to: 20_000 }, view)).toEqual({ from: 5_000, to: 25_000 });
-    expect(zoomOut({ from: 1, to: 40_000 }, view)).toBeNull();
     expect(canZoomIn({ from: 1, to: 101 })).toBe(false);
     expect(canZoomIn({ from: 1, to: 102 })).toBe(true);
   });
@@ -210,38 +159,5 @@ describe('the pointer', () => {
     const gap = { from: 40_000, to: 41_000 };
     const moved = stepPointer(CURVE, { rank: 40_990, score: 0, exact: false }, 1, gap);
     expect(moved).toEqual({ rank: 41_000, score: scoreAt(CURVE, 41_000), exact: false });
-  });
-});
-
-describe('the ticks', () => {
-  it('names both ends and round steps between', () => {
-    expect(rankTicks({ from: 2_000, to: 12_000 }, 5)).toEqual([
-      2_000, 4_000, 6_000, 8_000, 10_000, 12_000,
-    ]);
-    expect(rankTicks({ from: 1, to: 21_069 }, 4)[0]).toBe(1);
-  });
-});
-
-describe('the value box', () => {
-  const plot = { x: 0, y: 0, w: 400, h: 200 };
-  const size = { w: 80, h: 40 };
-
-  it('goes right and above the point when that is clear', () => {
-    expect(placeBox(size, [100, 150], plot, [], [])).toEqual({ x: 110, y: 100, ...size });
-  });
-
-  it('skips a spot the line crosses anywhere over its width, and one inside a block', () => {
-    // A line along y 120 crosses the first spot (y 100 to 140); the block covers the second and
-    // the lower left corner: the top right corner is left.
-    const line = [
-      [0, 120],
-      [400, 120],
-    ] as const;
-    const block = { x: 0, y: 150, w: 100, h: 50 };
-    expect(placeBox(size, [100, 150], plot, line, [block])).toEqual({ x: 316, y: 4, ...size });
-  });
-
-  it('gives up when every spot is taken', () => {
-    expect(placeBox(size, [100, 150], plot, [], [{ x: 0, y: 0, w: 400, h: 200 }])).toBeNull();
   });
 });

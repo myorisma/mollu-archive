@@ -32,10 +32,6 @@ export const rankTick = (rank: number) =>
 export const approxText = (score: number) =>
   score < 10_000 ? '1만 점 미만' : `약 ${manText(score)} 점`;
 
-/** The pointer's score: the real one, or the rounded one between stored points. */
-export const pointerScoreText = (pointer: Pointer) =>
-  pointer.exact ? `${numberText(pointer.score)}점` : approxText(pointer.score);
-
 /** A round step that cuts [span] into about [count] parts: 1, 2 or 5 times a power of ten. */
 export function niceStep(span: number, count: number): number {
   const raw = Math.max(span, 1) / Math.max(count, 1);
@@ -130,34 +126,6 @@ export function bandAt(season: RankingSeason, rank: number): Difficulty | null {
   return bands(season).find((band) => band.from <= rank && rank <= band.to)?.difficulty ?? null;
 }
 
-/** A drop this much of the cut between two neighbouring ranks ends 플래티넘 구간 of a 대결전. */
-const DROP_SHARE = 0.01;
-
-/**
- * 플래티넘 구간 (88.13 "Ranges"): from 1위 to the end of the band that holds the cut, the scores
- * from that band's lowest to the 1위 score. Without bands (대결전), to the rank just before the first
- * drop after the cut (a fall of [DROP_SHARE] of the cut between two neighbouring ranks), so the axis
- * fits 1위 to the cut and leaves the drop to 전체; with none, to twice the platinum rank. Never past
- * the last rank.
- */
-export function platinumRange(season: RankingSeason, curve: Curve): Range {
-  const last = curve.at(-1)?.[0] ?? 1;
-  const band = bands(season).find(
-    (each) => each.from <= season.platinumRank && season.platinumRank <= each.to,
-  );
-  if (band) return { from: 1, to: Math.min(band.to, last) };
-  const cut = season.cut ?? 0;
-  let end = season.platinumRank * 2;
-  for (let at = firstAtOrAfter(curve, season.platinumRank); at + 1 < curve.length; at++) {
-    const [here, next] = [curve[at], curve[at + 1]];
-    if (here && next && next[0] - here[0] <= 1 && here[1] - next[1] >= cut * DROP_SHARE) {
-      end = here[0];
-      break;
-    }
-  }
-  return { from: 1, to: Math.min(end, last) };
-}
-
 /** 전체: every rank. */
 export const wholeRange = (curve: Curve): Range => ({ from: 1, to: curve.at(-1)?.[0] ?? 1 });
 
@@ -173,13 +141,6 @@ export function axisFor(curve: Curve, range: Range, platinumRank: number, fromZe
   const { lo, hi } = scoresIn(curve, range);
   return scoreAxis(fromZero ? 0 : lo, hi, fromZero ? 0 : minScoreSpan(range, platinumRank));
 }
-
-/**
- * The unzoomed 플래티넘 구간 axis of a 대결전 (88.13): 1위 on top and as far below the cut as the cut is below
- * 1위, out to round ticks, so 1위 to the cut fills about the upper half. Lower scores run off the
- * plot's bottom, clipped.
- */
-export const platinumAxis = (top: number, cut: number): Axis => scoreAxis(cut - (top - cut), top);
 
 /** A picked range, at least [MIN_RANKS] wide around its middle and inside [view]. */
 export function clampRange(from: number, to: number, view: Range): Range {
@@ -198,17 +159,6 @@ export function clampRange(from: number, to: number, view: Range): Range {
 export function zoomIn(range: Range, around: number, view: Range): Range {
   const half = (range.to - range.from) / 4;
   return clampRange(around - half, around + half, view);
-}
-
-/**
- * 「−」: twice the shown ranks around the middle; null once that reaches the whole view (88.13: at
- * most the whole view, and off there), a rank short from rounding included.
- */
-export function zoomOut(range: Range, view: Range): Range | null {
-  const span = range.to - range.from;
-  const middle = (range.from + range.to) / 2;
-  const next = clampRange(middle - span, middle + span, view);
-  return next.to - next.from >= view.to - view.from - 2 ? null : next;
 }
 
 export const canZoomIn = (range: Range) => range.to - range.from > MIN_RANKS;
@@ -242,77 +192,4 @@ export function stepPointer(curve: Curve, from: Pointer, direction: -1 | 1, rang
   return stored
     ? { rank, score: stored[1], exact: true }
     : { rank, score: scoreAt(curve, rank), exact: false };
-}
-
-/** Rank ticks over [range]: its two ends and round steps between, none crowding an end. */
-export function rankTicks(range: Range, count: number): number[] {
-  const step = niceStep(range.to - range.from, Math.max(count, 1));
-  const ticks = [range.from];
-  for (let tick = Math.ceil(range.from / step) * step; tick < range.to; tick += step)
-    if (tick - range.from > step / 2 && range.to - tick > step / 2) ticks.push(tick);
-  ticks.push(range.to);
-  return ticks;
-}
-
-/** A box on the plot, in pixels. */
-export type Box = { x: number; y: number; w: number; h: number };
-
-const crosses = (a: number, b: number, lo: number, hi: number) =>
-  Math.max(a, b) >= lo && Math.min(a, b) <= hi;
-
-/** Whether the segment from [p] to [q] touches [box]: clipped to the box's columns, then compared. */
-export function segmentHits(
-  p: readonly [number, number],
-  q: readonly [number, number],
-  box: Box,
-): boolean {
-  const [x0, x1] = [box.x, box.x + box.w];
-  if (!crosses(p[0], q[0], x0, x1)) return false;
-  const yAt = (x: number) =>
-    q[0] === p[0] ? p[1] : p[1] + ((q[1] - p[1]) * (x - p[0])) / (q[0] - p[0]);
-  const a = Math.max(Math.min(p[0], q[0]), x0);
-  const b = Math.min(Math.max(p[0], q[0]), x1);
-  const ys = q[0] === p[0] ? [p[1], q[1]] : [yAt(a), yAt(b)];
-  return crosses(ys[0] as number, ys[1] as number, box.y, box.y + box.h);
-}
-
-/** Whether two boxes share any pixel. */
-export const overlaps = (a: Box, b: Box) =>
-  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-
-/**
- * The value box's place (88.13 "Its place"): right and above the point, left and below it, the
- * plot's lower left corner, its top right corner; the first that stays inside the plot and touches
- * neither the line ([line], in pixels) nor [blocks] (the cut line and its labels). Null when none is
- * clear.
- */
-export function placeBox(
-  size: { w: number; h: number },
-  point: readonly [number, number],
-  plot: Box,
-  line: readonly (readonly [number, number])[],
-  blocks: readonly Box[],
-): Box | null {
-  const gap = 10;
-  const inset = 4;
-  const spots: Box[] = [
-    { x: point[0] + gap, y: point[1] - gap - size.h, ...size },
-    { x: point[0] - gap - size.w, y: point[1] + gap, ...size },
-    { x: plot.x + inset, y: plot.y + plot.h - size.h - inset, ...size },
-    { x: plot.x + plot.w - size.w - inset, y: plot.y + inset, ...size },
-  ];
-  return (
-    spots.find(
-      (box) =>
-        box.x >= plot.x &&
-        box.y >= plot.y &&
-        box.x + box.w <= plot.x + plot.w &&
-        box.y + box.h <= plot.y + plot.h &&
-        !blocks.some((block) => overlaps(block, box)) &&
-        !line.some((p, at) => {
-          const q = line[at + 1];
-          return q !== undefined && segmentHits(p, q, box);
-        }),
-    ) ?? null
-  );
 }
