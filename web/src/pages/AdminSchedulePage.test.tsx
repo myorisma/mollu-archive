@@ -1339,6 +1339,42 @@ describe('AdminSchedulePage 쿠폰', () => {
     ).toBeTruthy();
   });
 
+  it('lists a saved gift, and says before a save that a draft without one removes it', async () => {
+    const gift = {
+      title: '시험 선물',
+      startsAt: '2026-01-01T10:00+09:00',
+      endsAt: '2026-01-08T23:59+09:00',
+      rewards: [{ item: 'pyroxene' as const, amount: 100 }],
+      pictureKey: null,
+      pictureSourceUrl: null,
+      pictureUrl: null,
+    };
+    serve({
+      'GET /api/v1/admin/coupons': () =>
+        Response.json({ notices: [{ ...COUPON_NOTICE, gift, savedAt: '2026-01-01T00:00:00Z' }] }),
+      'POST /api/v1/admin/coupons/preview': () => Response.json(COUPON_NOTICE),
+    });
+    render(<App />);
+    const table = await screen.findByRole('table', { name: '접속 선물' });
+    expect(
+      within(table)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    ).toEqual([
+      '시험 선물',
+      '청휘석 ×100',
+      '2026년 1월 1일 (목) 10:00 ~ 2026년 1월 8일 (목) 23:59',
+      '—없음',
+    ]);
+    fireEvent.change(couponField(), { target: { value: COUPON_DRAFT } });
+    fireEvent.click(button('쿠폰 미리보기'));
+    expect(
+      await screen.findByText(
+        '이 공지 주소로 저장한 쿠폰 1개와 접속 선물이 있습니다. 저장하면 모두 이 초안으로 바뀝니다. 이 초안에는 접속 선물이 없어 저장한 접속 선물은 지워집니다.',
+      ),
+    ).toBeTruthy();
+  });
+
   it('shows a refused coupon draft with its fields, the taken code with its other notice', async () => {
     serve({
       'POST /api/v1/admin/coupons/preview': () =>
@@ -1412,6 +1448,16 @@ describe('공식 그림 받기', () => {
     expect(withCouponPicture('not json', KEY, PAGE)).toBe('not json');
     // A repeated field the rewrite would drop.
     expect(withCouponPicture('{"coupons":[{"code":"A","code":"B"}]}', KEY, PAGE)).toBeNull();
+  });
+
+  it('puts the done key into the gift too, when it has no picture (spec 11.1 접속 선물 pictures)', () => {
+    const draft = JSON.stringify({ coupons: [], gift: { title: '시험 선물' } });
+    expect(JSON.parse(withCouponPicture(draft, KEY, PAGE) ?? '')).toEqual({
+      coupons: [],
+      gift: { title: '시험 선물', pictureKey: KEY, pictureSourceUrl: PAGE },
+    });
+    const kept = JSON.stringify({ coupons: [], gift: { title: '시험 선물', pictureKey: 'k' } });
+    expect(withCouponPicture(kept, KEY, PAGE)).toBe(kept);
   });
 
   it('sends a coupon request and puts the done key into the coupon draft', async () => {

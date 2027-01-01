@@ -15,6 +15,7 @@ import {
 import { useArrivalFocus } from '../useArrivalFocus';
 import { useScrollPlace } from '../useScrollPlace';
 import { HomeBirthdays, HomeLinks, HomeMainStory, HomeNews, HomeUpdates } from './HomeMonth';
+import { HomeOffers } from './HomeOffers';
 import {
   HomeBattle,
   HomeCampaigns,
@@ -26,8 +27,8 @@ import {
 
 /**
  * `/` (direction.md 5.7 "홈", 50, 62, spec 7): a hidden h1, then 지금 진행 중 (the visible title
- * and the notice left on 2026-12-23; the notice stays in the footer): the maintenance line and the
- * event hero (62.2), then the panels in the order of 71.1: 픽업 학생; the battle row (전투 콘텐츠
+ * and the notice left on 2026-12-23; the notice stays in the footer): the maintenance line, the
+ * event hero (62.2) and 쿠폰 · 접속 선물 (105), then the panels in the order of 71.1: 픽업 학생; the battle row (전투 콘텐츠
  * and 전술 대회 left, 메인 스토리, 몰루 아카이브 소식 and 업데이트 소식 right, 71.2); the bottom
  * row (이번 달 생일 left, 공식 링크 right, on the battle row's two columns, 71.3). The open items
  * come from `GET /forecast`, 소식 from the bundled files, the rest from `GET /home`. 캠페인 waits
@@ -179,6 +180,8 @@ function HomeBody({
         )}
         {maintenance && <MaintenanceNote line={maintenance} />}
         {items && <HomeHeroes items={items} now={now} />}
+        {/* 쿠폰 · 접속 선물 (105): under the hero, above 픽업 학생, only while one is open. */}
+        {home && <HomeOffers offers={home.openOffers} total={home.openOffersTotal} />}
       </section>
       <div className="home-grid">
         {items && <HomePickups items={items} now={now} />}

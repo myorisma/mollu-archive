@@ -25,8 +25,8 @@ import java.time.Instant
 import java.time.temporal.ChronoUnit
 
 /**
- * 쿠폰 (spec 8; design standard 89): the open coupons for everyone, and a member's own "등록했어요"
- * marks (SecurityConfig). The marks are a private note, so writing is not refused while suspended.
+ * 쿠폰 (spec 8; design standard 89): the open coupons and 접속 선물 for everyone, and a member's own
+ * "등록했어요" marks (SecurityConfig). The marks are a private note, so writing is not refused while suspended.
  * `Cache-Control: no-store` comes from Spring Security, as for every API answer.
  */
 @RestController
@@ -48,6 +48,15 @@ class CouponController(
     )
     @Transactional(readOnly = true)
     fun openCoupons(): List<CouponItem> = coupons.open(Instant.now(), current.id())
+
+    @GetMapping("/login-gifts")
+    @ApiResponse(
+        responseCode = "200",
+        description = "The 접속 선물 open now, soonest end first. The same for everyone.",
+        content = [Content(array = ArraySchema(schema = Schema(implementation = LoginGiftItem::class)))],
+    )
+    @Transactional(readOnly = true)
+    fun openGifts(): List<LoginGiftItem> = coupons.openGifts(Instant.now())
 
     @PutMapping("/me/coupons/{code}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

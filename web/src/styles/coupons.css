@@ -32,6 +32,7 @@
 }
 
 .cp-main {
+  container: cp-main / inline-size;
   min-width: 0;
 }
 
@@ -52,6 +53,56 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* 쿠폰 and 접속 선물 (89.11): one above the other, 32px apart, each card its own height. */
+.cp-sections {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.page .cp-section > h2 {
+  margin: 0 0 var(--space-3);
+}
+
+.cp-stack {
+  display: grid;
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Side by side where two 20rem cards and the 24px gap fit: one outer grid whose rows both
+   sections share (subgrid), so the nth coupon and the nth gift are equally high and the shorter
+   list leaves its last rows empty. --cp-cards is the longer list's length, --cp-rows one more for
+   the heads. Margins, not gaps, so both sections' rows stay alike. */
+@container cp-main (min-width: 41.5rem) {
+  .cp-sections {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 var(--space-5);
+  }
+
+  .cp-section {
+    display: grid;
+    grid-row: span var(--cp-rows);
+    grid-template-rows: subgrid;
+  }
+
+  .cp-section > .cp-stack {
+    grid-row: span var(--cp-cards);
+    grid-template-rows: subgrid;
+    gap: 0;
+  }
+
+  .cp-stack > li + li {
+    margin-top: var(--space-5);
+  }
+
+  /* The empty line's box and an error panel do not stretch. */
+  .cp-section > .cp-box {
+    align-self: start;
+  }
 }
 
 /* A card, not a raised section: 8px and the surface ring. Its own width sets the code's size. */
@@ -176,6 +227,18 @@
   .cp-code.is-long {
     font-size: var(--size-2xs);
   }
+}
+
+/* A gift's title (89.11): md Bold, no copy button. */
+.cp-gift-title {
+  color: var(--ink-deep);
+  font-size: var(--size-md);
+  font-weight: 700;
+}
+
+.cp-gift-note {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
 }
 
 /* Side by side, breaking only between rewards (89.2). */

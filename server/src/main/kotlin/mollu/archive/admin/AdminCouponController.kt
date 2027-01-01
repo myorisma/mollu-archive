@@ -39,7 +39,7 @@ import io.swagger.v3.oas.annotations.media.Content as MediaContent
 
 /**
  * The coupon entry (spec 8 `/admin/coupons`), shown on `/admin/schedule` as its own 쿠폰 section:
- * check a pasted draft, save it (every coupon of the notice address replaced), list and delete by
+ * check a pasted draft, save it (every coupon and the gift of the notice address replaced), list and delete by
  * notice. Admins only, with CSRF on the writes, as AdminScheduleController. The body is read by the
  * strict schedule mapper; only the checked values are stored.
  */
@@ -83,7 +83,8 @@ class AdminCouponController(
     @ApiResponse(
         responseCode = "200",
         description =
-            "Saved: every coupon of the same `sourceUrl` was replaced; the marks of the codes it dropped are deleted.",
+            "Saved: every coupon and the gift of the same `sourceUrl` were replaced (a draft without a gift " +
+                "removes a stored one); the marks of the codes it dropped are deleted.",
         content = [MediaContent(schema = Schema(implementation = CouponSaveResponse::class))],
     )
     @ApiResponse(
@@ -115,7 +116,7 @@ class AdminCouponController(
     @GetMapping
     @ApiResponse(
         responseCode = "200",
-        description = "Every stored coupon, by notice.",
+        description = "Every stored coupon and gift, by notice.",
         content = [MediaContent(schema = Schema(implementation = CouponListResponse::class))],
     )
     @ApiResponse(
@@ -128,10 +129,13 @@ class AdminCouponController(
 
     @DeleteMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @ApiResponse(responseCode = "204", description = "The notice's coupons and their codes' marks are deleted.")
+    @ApiResponse(
+        responseCode = "204",
+        description = "The notice's coupons, its gift and the coupons' marks are deleted.",
+    )
     @ApiResponse(
         responseCode = "404",
-        description = "`code`: `couponNoticeNotFound`. No coupon has that `sourceUrl`.",
+        description = "`code`: `couponNoticeNotFound`. No coupon or gift has that `sourceUrl`.",
         content = [
             MediaContent(
                 mediaType = PROBLEM_JSON,

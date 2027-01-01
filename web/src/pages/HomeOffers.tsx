@@ -1,0 +1,103 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
+import type { HomeOffer } from '../api';
+import { CopyButton, useCopyText } from '../components/CopyButton';
+import { COUPONS_PATH, rewardLabel, untilLine } from '../coupons';
+import { dateText } from '../tactic/format';
+
+/** How often the box looks at the clock, so a row goes when its end passes (105). */
+const TICK_MS = 30_000;
+
+/** The end (105): 「2027.01.08까지」, and on the last day 「오늘 23:59까지」 as on 쿠폰 (89.2). */
+export function offerEnd(endsAt: string, now: Date): string {
+  const until = untilLine(endsAt, now);
+  return until.left === null && !until.ended ? until.text : `${dateText(endsAt)}까지`;
+}
+
+/**
+ * 「쿠폰 · 접속 선물」 (design standard 105): the coupons and gifts open now, one row each, soonest
+ * end first, at most three, with the link to 쿠폰. Drawn only while one is open; a row goes when its
+ * end passes, and the box with the last one. The focus on a row that goes moves to the link, or,
+ * when the box goes, to the 픽업 학생 heading.
+ */
+export function HomeOffers({ offers, total }: { offers: HomeOffer[]; total: number }) {
+  const [now, setNow] = useState(() => new Date());
+  const box = useRef<HTMLElement>(null);
+  const link = useRef<HTMLAnchorElement>(null);
+  const lostFocus = useRef(false);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const next = new Date();
+      const row = document.activeElement?.closest<HTMLElement>('.home-offer');
+      if (row && box.current?.contains(row) && Date.parse(row.dataset.end ?? '') <= next.getTime())
+        lostFocus.current = true;
+      setNow(next);
+    }, TICK_MS);
+    return () => clearInterval(timer);
+  }, []);
+  const open = offers.filter((offer) => Date.parse(offer.endsAt) > now.getTime());
+  useLayoutEffect(() => {
+    if (!lostFocus.current) return;
+    lostFocus.current = false;
+    (link.current ?? document.getElementById('home-pickups'))?.focus();
+  });
+  if (open.length === 0) return null;
+  const more = total - offers.length;
+  return (
+    <section ref={box} className="home-panel home-offers" aria-labelledby="home-offers">
+      <div className="home-panel-head">
+        <h3 id="home-offers">쿠폰 · 접속 선물</h3>
+        <span className="home-panel-note">
+          <Link ref={link} to={COUPONS_PATH}>
+            {more > 0 ? `쿠폰 페이지 · 외 ${more}개 ›` : '쿠폰 페이지 ›'}
+          </Link>
+        </span>
+      </div>
+      <ul className="home-offers-rows">
+        {open.map((offer) => (
+          <Row
+            key={`${offer.kind}-${offer.code ?? offer.title}-${offer.endsAt}`}
+            offer={offer}
+            now={now}
+          />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Row({ offer, now }: { offer: HomeOffer; now: Date }) {
+  const code = useRef<HTMLSpanElement>(null);
+  const copyText = useCopyText();
+  return (
+    <li className="home-offer" data-end={offer.endsAt}>
+      <span className="home-offer-label">{offer.kind === 'coupon' ? '쿠폰' : '접속 선물'}</span>
+      <span className="home-offer-what">
+        {offer.code ? (
+          <span className="home-offer-code-row">
+            <span ref={code} className="home-offer-code num">
+              {offer.code}
+            </span>
+            <CopyButton
+              label="쿠폰 코드 복사"
+              copy={() => copyText(offer.code ?? '', code.current, '쿠폰 코드를 복사했습니다.')}
+            />
+          </span>
+        ) : (
+          <span className="home-offer-title">{offer.title}</span>
+        )}
+        <span className="home-offer-rewards">
+          {offer.rewards.map((reward, at) => (
+            // A notice may list the same item twice; the list never changes order.
+            // biome-ignore lint/suspicious/noArrayIndexKey: see above
+            <span key={at} className="home-offer-reward">
+              {at > 0 && ' · '}
+              {rewardLabel(reward)}
+            </span>
+          ))}
+        </span>
+        <span className="home-offer-end">{offerEnd(offer.endsAt, now)}</span>
+      </span>
+    </li>
+  );
+}

@@ -180,8 +180,8 @@ const NEWS_TAG = /[\\/]news-(update-tag|page)\.spec\.ts$/;
  */
 const EVENTS = /[\\/]event(s|-page|-videos)\.spec\.ts$/;
 
-/** 쿠폰 (direction.md 89): a code's line at 320 differs in WebKit, whose glyphs run wider. */
-const COUPONS = /[\\/]coupons\.spec\.ts$/;
+/** 쿠폰 and its 접속 선물 (direction.md 89, 89.11): a code's line at 320 differs in WebKit, whose glyphs run wider. */
+const COUPONS = /[\\/](coupons|login-gifts)\.spec\.ts$/;
 
 /** The 총력전·대결전 kind word (direction.md 88.7): one line in its ink, in WebKit too. */
 const KIND_WORD = /[\\/]kind-word\.spec\.ts$/;

@@ -6,6 +6,8 @@ import mollu.archive.assets.AssetPrefixes
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
 import mollu.archive.assets.StoryPictureKind
+import mollu.archive.coupon.CouponReward
+import mollu.archive.coupon.Coupons
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.schedule.CampaignArea
 import mollu.archive.schedule.CampaignDetails
@@ -22,6 +24,7 @@ import mollu.archive.schedule.ScheduleRegion
 import mollu.archive.schedule.UpdateNoticeView
 import mollu.archive.schedule.UpdateNotices
 import mollu.archive.schedule.entryView
+import mollu.archive.tactic.document.CodeValue
 import org.jooq.DSLContext
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -30,6 +33,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import java.time.Instant
+import java.time.OffsetDateTime
 import java.time.ZoneId
 import io.swagger.v3.oas.annotations.media.Content as MediaContent
 
@@ -47,6 +51,32 @@ data class HomeResponse(
      * that start next, together at the same time; empty when there are none.
      */
     val campaigns: List<HomeCampaign>,
+    /**
+     * The box 「쿠폰 · 접속 선물」 (spec 8, design standard 105): the coupons and gifts open now, as
+     * `GET /coupons` and `GET /login-gifts`, soonest end first across both (coupons first at the same
+     * end), at most three. Never `redeemed`: the same for everyone.
+     */
+    val openOffers: List<HomeOffer>,
+    /** How many coupons and gifts are open now, also past the three of [openOffers]. */
+    val openOffersTotal: Int,
+)
+
+enum class HomeOfferKind(
+    override val code: String,
+) : CodeValue {
+    COUPON("coupon"),
+    GIFT("gift"),
+}
+
+data class HomeOffer(
+    val kind: HomeOfferKind,
+    /** A coupon's code; null for a gift. */
+    val code: String?,
+    /** A gift's title; null for a coupon. */
+    val title: String?,
+    val rewards: List<CouponReward>,
+    @field:Schema(format = "date-time")
+    val endsAt: String,
 )
 
 data class HomeCampaign(
@@ -120,7 +150,7 @@ data class HomeStudentFace(
 
 /**
  * `GET /api/v1/home` (spec 8, home plan 7): the home's birthdays, update news, latest main
- * story chapters and campaigns. The open items come from `GET /forecast`.
+ * story chapters, campaigns and the open coupons and gifts. The open items come from `GET /forecast`.
  * Anyone may read it, signed in or not.
  */
 @RestController
@@ -133,7 +163,7 @@ class HomeController(
         responseCode = "200",
         description =
             "This Korean month's birthdays, the latest three update notices per server, the latest main story " +
-                "chapter per region and the running and next campaigns.",
+                "chapter per region, the running and next campaigns and the open coupons and gifts.",
         content = [MediaContent(schema = Schema(implementation = HomeResponse::class))],
     )
     fun home(): HomeResponse = home.home(Instant.now())
@@ -148,13 +178,25 @@ class HomeService(
     fun home(now: Instant): HomeResponse {
         val entries = ScheduleEntries(dsl)
         val rows = entries.read()
+        val offers = openOffers(now)
         return HomeResponse(
             birthdays(now),
             updateNews(entries, rows),
             mainStory(rows, now),
             officialMarks(dsl, assets),
             campaigns(rows, now),
+            offers.take(OFFERS),
+            offers.size,
         )
+    }
+
+    /** The open coupons, then the gifts, in one list by end; a stable sort keeps coupons first at a tie. */
+    private fun openOffers(now: Instant): List<HomeOffer> {
+        val coupons = Coupons(dsl, assets)
+        val offers =
+            coupons.open(now, null).map { HomeOffer(HomeOfferKind.COUPON, it.code, null, it.rewards, it.endsAt) } +
+                coupons.openGifts(now).map { HomeOffer(HomeOfferKind.GIFT, null, it.title, it.rewards, it.endsAt) }
+        return offers.sortedBy { OffsetDateTime.parse(it.endsAt).toInstant() }
     }
 
     /**
@@ -306,6 +348,9 @@ class HomeService(
     companion object {
         private val KST: ZoneId = ZoneId.of("Asia/Seoul")
         private const val NEWS = 3
+
+        /** The rows of the box 「쿠폰 · 접속 선물」 (design standard 105). */
+        private const val OFFERS = 3
         private val COSTUME = Regex("""^(.+)\((.+)\)$""")
     }
 }

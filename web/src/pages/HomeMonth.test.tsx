@@ -14,6 +14,8 @@ function stubFetch(changes: Partial<Home>) {
     mainStory: { kr: null, jp: null },
     officialMarks: { xBlackUrl: null, xWhiteUrl: null, youtubeUrl: null },
     campaigns: [],
+    openOffers: [],
+    openOffersTotal: 0,
     ...changes,
   };
   const answers: Record<string, () => Response> = {

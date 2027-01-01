@@ -1,7 +1,22 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { Link } from 'react-router';
 import { useAccount } from '../account';
-import { type Coupon, fetchCoupons, setCouponRedeemed } from '../api';
+import {
+  type Coupon,
+  type CouponReward,
+  fetchCoupons,
+  fetchLoginGifts,
+  type LoginGift,
+  setCouponRedeemed,
+} from '../api';
 import { CopyButton, useCopyText } from '../components/CopyButton';
 import { LoginButton } from '../components/Guards';
 import { ExternalIcon } from '../components/icons';
@@ -20,7 +35,7 @@ import {
 import { errorMessage } from '../errorMessages';
 import { useArrivalFocus } from '../useArrivalFocus';
 
-type Answer = { status: 'loaded'; coupons: Coupon[] } | { status: 'failed' };
+type Answer<T> = { status: 'loaded'; items: T[] } | { status: 'failed' };
 
 /** The day the how-to's facts were last read from the official pages (89.5). */
 const CHECKED = '2026년 12월 24일';
@@ -28,36 +43,51 @@ const CHECKED = '2026년 12월 24일';
 /** How often the page looks at the clock, so a coupon that ends shows it (89.2). */
 const TICK_MS = 30_000;
 
-/**
- * `/coupons`, 쿠폰 (spec 7, direction.md 89; beta): the coupons open now, read by hand from the
- * Korean official notices, each with its picture, code, rewards, until line and notice; a member's
- * own 등록했어요 mark; and how to redeem per platform. Everyone sees it.
- */
-export function CouponsPage() {
-  const heading = useRef<HTMLHeadingElement>(null);
-  useArrivalFocus(heading);
-  const { account } = useAccount();
-  const [answer, setAnswer] = useState<Answer | null>(null);
+/** One list's answer (null while it loads) and the way to ask again after a failure. */
+function useList<T>(load: (signal: AbortSignal) => Promise<T[]>) {
+  const [answer, setAnswer] = useState<Answer<T> | null>(null);
   const [reloads, setReloads] = useState(0);
-
-  // [reloads] is in the list to ask again after a failure.
+  // [reloads] is in the list to ask again after a failure; [load] is read once per ask.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useEffect(() => {
     const controller = new AbortController();
-    fetchCoupons(controller.signal)
-      .then((coupons) => {
-        // Ordered once: a mark keeps the card where it is until the next load (AI pick).
-        if (!controller.signal.aborted)
-          setAnswer({ status: 'loaded', coupons: couponOrder(coupons) });
+    load(controller.signal)
+      .then((items) => {
+        if (!controller.signal.aborted) setAnswer({ status: 'loaded', items });
       })
       .catch(() => {
         if (!controller.signal.aborted) setAnswer({ status: 'failed' });
       });
     return () => controller.abort();
   }, [reloads]);
+  const reload = useCallback(() => {
+    setAnswer(null);
+    setReloads((count) => count + 1);
+  }, []);
+  return [answer, reload] as const;
+}
+
+/**
+ * `/coupons`, 쿠폰 (spec 7, direction.md 89; beta): the coupons open now, read by hand from the
+ * Korean official notices, each with its picture, code, rewards, until line and notice; a member's
+ * own 등록했어요 mark; the 접속 선물 open now beside them (89.11); and how to redeem per platform.
+ * Everyone sees it.
+ */
+export function CouponsPage() {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useArrivalFocus(heading);
+  const { account } = useAccount();
+  // Ordered once: a mark keeps the card where it is until the next load (AI pick).
+  const [coupons, reloadCoupons] = useList((signal) => fetchCoupons(signal).then(couponOrder));
+  const [gifts, reloadGifts] = useList(fetchLoginGifts);
 
   const member = account.status === 'member';
   const guest = account.status === 'visitor';
+  // The pressed button goes with its panel: the focus waits on the h1.
+  const again = (reload: () => void) => () => {
+    heading.current?.focus();
+    reload();
+  };
 
   return (
     <div className="coupons">
@@ -79,39 +109,18 @@ export function CouponsPage() {
               <LoginButton />
             </p>
           )}
-          {answer === null && <p role="status">불러오는 중</p>}
-          {answer?.status === 'failed' && (
-            <div className="list-failed">
-              <p role="alert" className="error">
-                쿠폰을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.
-              </p>
-              <p>
-                <button
-                  type="button"
-                  className="text-action"
-                  onClick={() => {
-                    // The pressed button goes with the panel: the focus waits on the h1.
-                    heading.current?.focus();
-                    setAnswer(null);
-                    setReloads((count) => count + 1);
-                  }}
-                >
-                  다시 불러오기
-                </button>
-              </p>
-            </div>
+          {/* One 「불러오는 중」 until both lists have answered (89.11). */}
+          {coupons === null || gifts === null ? (
+            <p role="status">불러오는 중</p>
+          ) : (
+            <Offers
+              coupons={coupons}
+              gifts={gifts}
+              member={member}
+              reloadCoupons={again(reloadCoupons)}
+              reloadGifts={again(reloadGifts)}
+            />
           )}
-          {answer?.status === 'loaded' &&
-            (answer.coupons.length === 0 ? (
-              <div className="list-empty cp-empty">
-                <p>지금 쓸 수 있는 쿠폰이 없습니다.</p>
-                <p>
-                  <ExternalLink href={COUPON_BOARD_URL}>공식 공지 보기</ExternalLink>
-                </p>
-              </div>
-            ) : (
-              <CouponList coupons={answer.coupons} member={member} />
-            ))}
         </div>
         <HowTo memberCode={member ? (account.me.memberCode ?? null) : undefined} />
       </div>
@@ -119,22 +128,190 @@ export function CouponsPage() {
   );
 }
 
-/** The cards, with the clock they read; for a member the line that the mark is their own (89.3). */
-function CouponList({ coupons, member }: { coupons: Coupon[]; member: boolean }) {
+/** The clock the cards read, so one that ends while the page is open shows it (89.2). */
+function useNow(): Date {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), TICK_MS);
     return () => clearInterval(timer);
   }, []);
+  return now;
+}
+
+/** A list that did not load, with its own 「다시 불러오기」 (89.9). */
+function Failed({ words, onReload }: { words: string; onReload: () => void }) {
+  return (
+    <div className="list-failed cp-box">
+      <p role="alert" className="error">
+        {words}
+      </p>
+      <p>
+        <button type="button" className="text-action" onClick={onReload}>
+          다시 불러오기
+        </button>
+      </p>
+    </div>
+  );
+}
+
+const COUPONS_FAILED = '쿠폰을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.';
+const GIFTS_FAILED = '접속 선물을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.';
+
+/**
+ * The coupons and the gifts (89.11). With no gift the page is as before, without section heads.
+ * Otherwise two sections, 쿠폰 first (접속 선물 first when there is no coupon), side by side where
+ * two cards fit, the nth cards of both in one row of equal height; a failed list shows its own
+ * error panel and is never drawn as empty.
+ */
+function Offers({
+  coupons,
+  gifts,
+  member,
+  reloadCoupons,
+  reloadGifts,
+}: {
+  coupons: Answer<Coupon>;
+  gifts: Answer<LoginGift>;
+  member: boolean;
+  reloadCoupons: () => void;
+  reloadGifts: () => void;
+}) {
+  const now = useNow();
+  const couponItems = coupons.status === 'loaded' ? coupons.items : null;
+  const giftItems = gifts.status === 'loaded' ? gifts.items : null;
+  const note = member && couponItems !== null && couponItems.length > 0 && (
+    <p className="cp-note">등록 여부는 직접 표시한 것만 남습니다.</p>
+  );
+  const couponCards = couponItems?.map((coupon) => (
+    <CouponCard key={coupon.code} coupon={coupon} member={member} now={now} />
+  ));
+
+  if (giftItems?.length === 0)
+    return (
+      <>
+        {couponItems === null ? (
+          <Failed words={COUPONS_FAILED} onReload={reloadCoupons} />
+        ) : couponItems.length === 0 ? (
+          <div className="list-empty cp-empty">
+            <p>지금 쓸 수 있는 쿠폰이 없습니다.</p>
+            <p>
+              <ExternalLink href={COUPON_BOARD_URL}>공식 공지 보기</ExternalLink>
+            </p>
+          </div>
+        ) : (
+          <ul className="cp-grid">{couponCards}</ul>
+        )}
+        {note}
+      </>
+    );
+
+  const couponSection = (
+    <OfferSection key="coupons" title="쿠폰">
+      {couponItems === null ? (
+        <Failed words={COUPONS_FAILED} onReload={reloadCoupons} />
+      ) : couponItems.length === 0 ? (
+        <div className="list-empty cp-empty cp-box">
+          <p>지금 쓸 수 있는 쿠폰이 없습니다.</p>
+        </div>
+      ) : (
+        <ul className="cp-stack">{couponCards}</ul>
+      )}
+    </OfferSection>
+  );
+  const giftSection = (
+    <OfferSection key="gifts" title="접속 선물">
+      {giftItems === null ? (
+        <Failed words={GIFTS_FAILED} onReload={reloadGifts} />
+      ) : (
+        <ul className="cp-stack">
+          {giftItems.map((gift) => (
+            <GiftCard key={gift.sourceUrl} gift={gift} now={now} />
+          ))}
+        </ul>
+      )}
+    </OfferSection>
+  );
+  // A panel or an empty box takes one row.
+  const rows = Math.max(couponItems?.length || 1, giftItems?.length || 1);
+  const grid = { '--cp-cards': rows, '--cp-rows': rows + 1 } as CSSProperties;
   return (
     <>
-      <ul className="cp-grid">
-        {coupons.map((coupon) => (
-          <CouponCard key={coupon.code} coupon={coupon} member={member} now={now} />
-        ))}
-      </ul>
-      {member && <p className="cp-note">등록 여부는 직접 표시한 것만 남습니다.</p>}
+      <div className="cp-sections" style={grid}>
+        {couponItems?.length === 0 ? [giftSection, couponSection] : [couponSection, giftSection]}
+      </div>
+      {note}
     </>
+  );
+}
+
+function OfferSection({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section className="cp-section" aria-labelledby={id}>
+      <h2 id={id}>{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+/** A 접속 선물 card (89.11): the coupon card with the title for the code, and no mark. */
+function GiftCard({ gift, now }: { gift: LoginGift; now: Date }) {
+  const until = untilLine(gift.endsAt, now);
+  return (
+    <li className="cp-card">
+      <CouponPicture
+        url={gift.pictureUrl}
+        alt="접속 선물 안내 그림"
+        word="선물"
+        line={gift.title}
+      />
+      <div className="cp-body">
+        <p className="cp-gift-title">{gift.title}</p>
+        <Rewards rewards={gift.rewards} />
+        <Until until={until} />
+        <p className="cp-gift-note">기간 안에 한 번 접속하면 우편으로 와요.</p>
+      </div>
+      <div className="cp-foot">
+        <ExternalLink href={gift.sourceUrl} className="text-action cp-source">
+          공지 보기
+        </ExternalLink>
+      </div>
+    </li>
+  );
+}
+
+/** Side by side, breaking only between rewards (89.2). */
+function Rewards({ rewards }: { rewards: CouponReward[] }) {
+  return (
+    <ul className="cp-rewards" aria-label="보상">
+      {rewards.map((reward, at) => (
+        // A notice may list the same item twice; the list never changes order.
+        // biome-ignore lint/suspicious/noArrayIndexKey: see above
+        <li key={at} title={rewardLabel(reward)}>
+          {rewardLabel(reward)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The until line (89.2): the end, the days left in Bold, and 「종료」 once it has passed. */
+function Until({ until }: { until: ReturnType<typeof untilLine> }) {
+  return (
+    <p className={until.ended ? 'cp-until is-ended' : 'cp-until'}>
+      {until.text}
+      {until.left && (
+        <>
+          {' · '}
+          <b>{until.left}</b>
+        </>
+      )}
+      {until.ended && (
+        <Tag tone="muted" look="soft">
+          종료
+        </Tag>
+      )}
+    </p>
   );
 }
 
@@ -170,7 +347,13 @@ function CouponCard({ coupon, member, now }: { coupon: Coupon; member: boolean; 
 
   return (
     <li className="cp-card">
-      <CouponPicture url={coupon.pictureUrl} code={coupon.code} />
+      <CouponPicture
+        url={coupon.pictureUrl}
+        alt="쿠폰 안내 그림"
+        word="쿠폰"
+        line={coupon.code}
+        code
+      />
       <div className="cp-body">
         <p className="cp-code-row">
           <span
@@ -190,29 +373,8 @@ function CouponCard({ coupon, member, now }: { coupon: Coupon; member: boolean; 
             </Tag>
           )}
         </p>
-        <ul className="cp-rewards" aria-label="보상">
-          {coupon.rewards.map((reward, at) => (
-            // A notice may list the same item twice; the list never changes order.
-            // biome-ignore lint/suspicious/noArrayIndexKey: see above
-            <li key={at} title={rewardLabel(reward)}>
-              {rewardLabel(reward)}
-            </li>
-          ))}
-        </ul>
-        <p className={until.ended ? 'cp-until is-ended' : 'cp-until'}>
-          {until.text}
-          {until.left && (
-            <>
-              {' · '}
-              <b>{until.left}</b>
-            </>
-          )}
-          {until.ended && (
-            <Tag tone="muted" look="soft">
-              종료
-            </Tag>
-          )}
-        </p>
+        <Rewards rewards={coupon.rewards} />
+        <Until until={until} />
       </div>
       <div className="cp-foot">
         {member && (
@@ -243,19 +405,33 @@ function CouponCard({ coupon, member, now }: { coupon: Coupon; member: boolean; 
 }
 
 /**
- * The notice's coupon picture, whole in its 39:22 box (89.2); without one, or once it fails, the
- * CSS card in the same box, for the eye only: the code line below says it.
+ * The notice's picture, whole in its 39:22 box (89.2, 89.11); without one, or once it fails, the
+ * CSS card in the same box with [word] and [line] (the code, or a gift's title), for the eye only:
+ * the card's own lines say it.
  */
-function CouponPicture({ url, code }: { url: string | null | undefined; code: string }) {
+function CouponPicture({
+  url,
+  alt,
+  word,
+  line,
+  code = false,
+}: {
+  url: string | null | undefined;
+  alt: string;
+  word: string;
+  line: string;
+  /** [line] is a code, in figures. */
+  code?: boolean;
+}) {
   const picture = useFace(url);
   return (
     <div className="cp-picture">
       {picture.src !== null ? (
-        <img src={picture.src} alt="쿠폰 안내 그림" onError={picture.fail} />
+        <img src={picture.src} alt={alt} onError={picture.fail} />
       ) : (
         <div className="cp-fallback" aria-hidden="true">
-          <span className="cp-fallback-word">쿠폰</span>
-          <span className="cp-fallback-code num">{code}</span>
+          <span className="cp-fallback-word">{word}</span>
+          <span className={code ? 'cp-fallback-code num' : 'cp-fallback-code'}>{line}</span>
         </div>
       )}
     </div>

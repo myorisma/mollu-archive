@@ -18,6 +18,8 @@ function stubFetch() {
         updateNews: { kr: [], jp: [] },
         mainStory: { kr: null, jp: null },
         campaigns: [],
+        openOffers: [],
+        openOffersTotal: 0,
       }),
   };
   vi.stubGlobal(

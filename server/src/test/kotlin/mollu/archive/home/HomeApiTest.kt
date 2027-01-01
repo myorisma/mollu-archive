@@ -1,8 +1,14 @@
 package mollu.archive.home
 
+import mollu.archive.coupon.CouponReward
+import mollu.archive.coupon.CouponRewardItem
+import mollu.archive.jooq.tables.references.COUPONS
+import mollu.archive.jooq.tables.references.LOGIN_GIFTS
 import mollu.archive.schedule.MainStoryHalf
 import mollu.archive.schedule.kind
+import mollu.archive.schedule.kstText
 import org.jooq.DSLContext
+import org.jooq.JSON
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -10,9 +16,12 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
+import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
@@ -273,6 +282,40 @@ class HomeApiTest {
         assertEquals(emptyList(), home.home(Instant.parse("2027-02-01T00:00:00Z")).campaigns)
     }
 
+    /** Spec 8, design standard 105: the box 「쿠폰 · 접속 선물」. */
+    @Test
+    fun `the open coupons and gifts are one list by end, coupons first at the same end, at most three`() {
+        dsl.execute("truncate table coupons, member_coupon_checks, login_gifts")
+        val now = Instant.now().truncatedTo(ChronoUnit.MINUTES)
+        offer("https://example.invalid/notice/1", "LATECODE", now - days(1), now + days(5))
+        offer("https://example.invalid/notice/1", "TIECODE", now - days(1), now + days(2))
+        offer("https://example.invalid/notice/2", null, now - days(1), now + days(2), title = "같은 끝 선물")
+        offer("https://example.invalid/notice/3", null, now - days(1), now + days(1), title = "이른 선물")
+        // Not yet open and already ended: left out, also from the count.
+        offer("https://example.invalid/notice/4", "NOTYET", now + days(1), now + days(2))
+        offer("https://example.invalid/notice/5", null, now - days(2), now - days(1), title = "지난 선물")
+
+        val answer = home.home(now)
+        assertEquals(
+            listOf("gift 이른 선물", "coupon TIECODE", "gift 같은 끝 선물"),
+            answer.openOffers.map { "${it.kind.code} ${it.code ?: it.title}" },
+        )
+        assertEquals(4, answer.openOffersTotal)
+        assertEquals(kstText((now + days(1)).atOffset(ZoneOffset.UTC)), answer.openOffers[0].endsAt)
+        assertEquals(listOf(CouponReward(CouponRewardItem.PYROXENE, 100)), answer.openOffers[0].rewards)
+        mockMvc.get("/api/v1/home").andExpect {
+            jsonPath("$.openOffers[0].kind") { value("gift") }
+            jsonPath("$.openOffers[0].title") { value("이른 선물") }
+            jsonPath("$.openOffers[1].kind") { value("coupon") }
+            jsonPath("$.openOffersTotal") { value(4) }
+        }
+
+        // Nothing open: an empty list.
+        val later = home.home(now + days(30))
+        assertEquals(emptyList(), later.openOffers)
+        assertEquals(0, later.openOffersTotal)
+    }
+
     @Test
     fun `anyone may read the home, signed in or not`() {
         mockMvc.get("/api/v1/home").andExpect {
@@ -319,6 +362,44 @@ class HomeApiTest {
         start = start,
         region = region,
     )
+
+    private fun days(count: Long): Duration = Duration.ofDays(count)
+
+    /** A made-up coupon ([code]) or gift ([title]) with one pyroxene reward. */
+    private fun offer(
+        url: String,
+        code: String?,
+        startsAt: Instant,
+        endsAt: Instant,
+        title: String? = null,
+    ) {
+        val rewards = JSON.valueOf("""[{"item": "pyroxene", "amount": 100}]""")
+        val (from, to) = startsAt.atOffset(ZoneOffset.UTC) to endsAt.atOffset(ZoneOffset.UTC)
+        val day = LocalDate.parse("2026-01-01")
+        if (code != null) {
+            dsl
+                .insertInto(COUPONS)
+                .set(COUPONS.SOURCE_URL, url)
+                .set(COUPONS.NOTICE_DATE, day)
+                .set(COUPONS.CODE, code)
+                .set(COUPONS.REWARDS, rewards)
+                .set(COUPONS.STARTS_AT, from)
+                .set(COUPONS.ENDS_AT, to)
+                .set(COUPONS.CREATED_AT, from)
+                .execute()
+        } else {
+            dsl
+                .insertInto(LOGIN_GIFTS)
+                .set(LOGIN_GIFTS.SOURCE_URL, url)
+                .set(LOGIN_GIFTS.NOTICE_DATE, day)
+                .set(LOGIN_GIFTS.TITLE, title)
+                .set(LOGIN_GIFTS.REWARDS, rewards)
+                .set(LOGIN_GIFTS.STARTS_AT, from)
+                .set(LOGIN_GIFTS.ENDS_AT, to)
+                .set(LOGIN_GIFTS.CREATED_AT, from)
+                .execute()
+        }
+    }
 
     private fun campaign(
         thread: String,
