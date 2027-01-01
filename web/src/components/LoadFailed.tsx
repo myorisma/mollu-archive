@@ -40,7 +40,9 @@ export function LoadFailed({
           type="button"
           className="text-action"
           aria-disabled={retrying || undefined}
-          onClick={() => {
+          onClick={(event) => {
+            // WebKit gives a pressed button no focus, and what happens to it next depends on it.
+            event.currentTarget.focus();
             if (!retrying) onRetry();
           }}
         >

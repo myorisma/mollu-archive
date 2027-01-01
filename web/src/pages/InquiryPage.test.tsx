@@ -266,7 +266,6 @@ describe('보낸 문의', () => {
     fireEvent.click(screen.getByRole('button', { name: '더 보기' }));
     await act(() => settle());
     const retry = screen.getByRole('button', { name: '다시 불러오기' });
-    retry.focus();
     fireEvent.click(retry);
     await act(() => settle());
 

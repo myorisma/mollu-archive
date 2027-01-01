@@ -736,6 +736,27 @@ async function boxOf(target: Locator) {
 
 // "저장" is pressed in the sticky bar, so it can be pressed far below the top, where the panel that
 // says why it was refused appears (plan 4.5).
+// A press gives WebKit's button no focus of its own: the panel must take it, or it is lost.
+test('다시 불러오기 keeps the focus through a second failure, then puts it on 저장', async ({
+  page,
+}) => {
+  await startWriting(page);
+  const publicId = await makeOnNewScreen(page);
+  let reads = 0;
+  await page.route(`**/api/v1/tactics/${publicId}/edit`, (route) =>
+    reads++ < 2 ? route.fulfill({ status: 500 }) : route.continue(),
+  );
+  await page.reload();
+
+  const retry = page.getByRole('button', { name: '다시 불러오기' });
+  await retry.click();
+  await expect.poll(() => reads).toBe(2);
+  await expect(retry).toBeFocused();
+
+  await retry.click();
+  await expect(saveButton(page)).toBeFocused();
+});
+
 test('a save refused further down shows its panel', async ({ page, context }) => {
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const publicId = await createTactic(context, page, BUSY_TACTIC);

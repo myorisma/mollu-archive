@@ -2098,6 +2098,35 @@ describe('모집 횟수 from 2026-11-10: one total and the period’s 청휘석 
 });
 
 describe('the banner picker', () => {
+  it('focuses the first new period when a later page is read again, with no 더 보기 beside the failure', async () => {
+    let reads = 0;
+    const period = (id: number, of: typeof FRESH) => ({
+      id,
+      startsAt: of.startsAt,
+      endsAt: of.endsAt,
+      banners: [of],
+    });
+    serve({
+      'GET /api/v1/me/recruitment/banners?*': (request) => {
+        if (!request.url.includes('page=1'))
+          return Response.json({ hasMore: true, periods: [period(10, FRESH)] });
+        return reads++ === 0
+          ? problem(500)
+          : Response.json({ hasMore: false, periods: [period(20, OLD)] });
+      },
+    });
+    await open('/me/recruitment/new');
+    await click(screen.getByRole('button', { name: '이전 기간 더 보기' }));
+    expect(screen.queryByRole('button', { name: '이전 기간 더 보기' })).toBeNull();
+
+    await click(screen.getByRole('button', { name: '다시 불러오기' }));
+    await act(() => new Promise((done) => setTimeout(done)));
+
+    const radios = within(screen.getByRole('radiogroup', { name: '배너' })).getAllByRole('radio');
+    expect(radios).toHaveLength(2);
+    expect(document.activeElement).toBe(radios[1]);
+  });
+
   it('reads the banners again from 다시 불러오기, and focuses the list', async () => {
     let reads = 0;
     serve({
@@ -2113,7 +2142,6 @@ describe('the banner picker', () => {
     });
     await open('/me/recruitment/new');
     const retry = screen.getByRole('button', { name: '다시 불러오기' });
-    retry.focus();
     await click(retry);
     await act(() => new Promise((done) => setTimeout(done)));
 

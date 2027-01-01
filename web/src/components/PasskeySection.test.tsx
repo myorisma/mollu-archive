@@ -123,7 +123,6 @@ describe('PasskeySection (내 정보)', () => {
     const retry = () => within(section()).getByRole('button', { name: '다시 불러오기' });
 
     // A second failure keeps the button, and the focus on it.
-    retry().focus();
     fireEvent.click(retry());
     await act(() => settle());
     expect(document.activeElement).toBe(retry());

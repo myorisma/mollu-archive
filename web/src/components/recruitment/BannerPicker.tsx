@@ -174,7 +174,12 @@ export function BannerPicker({
           message={errorMessage(failed, '배너를 불러오지 못했습니다.')}
           retrying={loading}
           onRetry={() => setAttempt((count) => count + 1)}
-          after={() => list.current}
+          // A later page: the first period it brought. [periods] is still the list from before it.
+          after={() =>
+            (page > 0
+              ? list.current?.querySelectorAll('.rr-period')[periods.length]?.querySelector('input')
+              : null) ?? list.current
+          }
         />
       )}
       {onCancel && (
@@ -184,7 +189,7 @@ export function BannerPicker({
           </button>
         </p>
       )}
-      {!loading && hasMore && (
+      {!loading && hasMore && failed === null && (
         <p className="rr-more">
           <button type="button" className="text-action" onClick={() => setPage(pages.length)}>
             이전 기간 더 보기

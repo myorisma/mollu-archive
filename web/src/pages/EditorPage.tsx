@@ -132,8 +132,12 @@ function MemberEditor({ publicId }: { publicId: string }) {
               setState({ ...state, retrying: true });
               setAttempt((count) => count + 1);
             }}
-            // 저장, where the editor's other 다시 불러오기 leaves the focus (direction.md 5.8).
-            after={() => document.querySelector<HTMLElement>('[data-focus="save"]')}
+            // 저장, where the editor's other 다시 불러오기 leaves the focus (direction.md 5.8); the
+            // h1 when the answer is that there is nothing to edit.
+            after={() =>
+              document.querySelector<HTMLElement>('[data-focus="save"]') ??
+              document.querySelector<HTMLElement>('main h1')
+            }
           />
         </>
       );
@@ -156,7 +160,7 @@ function Gone({ publicId, why }: { publicId: string; why: EditorGone }) {
     return (
       <>
         <title>{`수정할 수 없는 택틱 · ${SITE}`}</title>
-        <h1>이 택틱을 수정할 수 없습니다</h1>
+        <h1 tabIndex={-1}>이 택틱을 수정할 수 없습니다</h1>
         <p>작성자만 수정할 수 있습니다.</p>
         <p>
           <a className="standalone-link" href={`/tactics/${encodeURIComponent(publicId)}`}>
@@ -169,7 +173,7 @@ function Gone({ publicId, why }: { publicId: string; why: EditorGone }) {
   return (
     <>
       <title>{`없는 택틱 · ${SITE}`}</title>
-      <h1>없는 택틱입니다</h1>
+      <h1 tabIndex={-1}>없는 택틱입니다</h1>
       <p>주소를 다시 확인해 주세요.</p>
       <p>
         <a className="standalone-link" href="/">
