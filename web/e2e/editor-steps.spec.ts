@@ -281,6 +281,43 @@ test('a 30-letter score keeps the closing line inside the steps box (38.5)', asy
   }
 });
 
+// QA of PR 653: a clear time the server refused has no live rule, yet "수정할 곳" goes to it, on
+// the party's own tab (38.5).
+test('"수정할 곳" goes to the refused clear time of another party (38.5)', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const [party] = SMALL_DOCUMENT.parties;
+  const publicId = await createTactic(context, page, {
+    document: {
+      schemaVersion: 2,
+      parties: [
+        { ...party, name: '1파티' },
+        {
+          name: '2파티',
+          members: [{ slot: 'striker1', studentId: 10002, assist: false }],
+          startSkills: [],
+          startHp: { bars: 111, man: 1000 },
+          steps: [],
+        },
+      ],
+    },
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openEditor(page, publicId);
+  await page.getByRole('tab', { name: '2파티' }).click();
+  const time = page.getByRole('textbox', { name: '2파티 클리어 타임' });
+  await time.fill('W'.repeat(31));
+  await page.getByRole('tab', { name: '1파티' }).click();
+  await page.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(page.getByText(/^2파티 · 클리어 타임/)).toBeVisible();
+  await page.getByRole('button', { name: '수정할 곳 1곳' }).click();
+  await expect(page.getByRole('tab', { name: '2파티' })).toHaveAttribute('aria-selected', 'true');
+  await expect(time).toBeFocused();
+  await expect(time).toHaveAttribute('aria-invalid', 'true');
+});
+
 test('an empty party shows faded examples, gone with the first card (T10)', async ({
   page,
   context,

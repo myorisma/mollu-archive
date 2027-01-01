@@ -43,6 +43,7 @@ import {
   type FieldError,
   fieldParty,
   fieldPlace,
+  problemsOf,
   ruleErrors,
   serverErrors,
   stillRefused,
@@ -549,15 +550,7 @@ export function Editor({
         : live,
     [live, result, edited],
   );
-  // "고칠 곳": the live rules, and the spec values the server refused that no live rule says: their
-  // cells are in the growth table (direction.md 5.8 "성장 표").
-  const problems = useMemo(() => {
-    const value = ({ field }: FieldError) =>
-      field?.area === 'member' && field.spec ? `${field.party} ${field.slot} ${field.spec}` : null;
-    const said = new Set(live.map(value));
-    const refused = errors.slice(live.length);
-    return [...live, ...refused.filter((each) => value(each) !== null && !said.has(value(each)))];
-  }, [live, errors]);
+  const problems = useMemo(() => problemsOf(live, errors.slice(live.length)), [live, errors]);
 
   // The content as the last edit left it, ahead of the render: each edit applies to it, so edits in
   // one event follow each other and the history sees what each one changed.

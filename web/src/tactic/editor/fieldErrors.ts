@@ -156,6 +156,25 @@ export function stillRefused(error: FieldError, sent: TacticContent, now: Tactic
   );
 }
 
+/**
+ * "고칠 곳": the [live] rules, and of the server's [refused] errors, the spec values no live rule
+ * says (their cells are in the growth table, direction.md 5.8 "성장 표") and the party clear times,
+ * which no live rule checks (38.5).
+ */
+export function problemsOf(live: FieldError[], refused: FieldError[]): FieldError[] {
+  const value = ({ field }: FieldError) =>
+    field?.area === 'member' && field.spec ? `${field.party} ${field.slot} ${field.spec}` : null;
+  const said = new Set(live.map(value));
+  return [
+    ...live,
+    ...refused.filter(
+      (each) =>
+        (value(each) !== null && !said.has(value(each))) ||
+        (each.field?.area === 'party' && each.field.field === 'clearTime'),
+    ),
+  ];
+}
+
 const COVER_NAMES: Record<Extract<EditorField, { area: 'cover' }>['field'], string> = {
   title: '제목',
   description: '설명',
