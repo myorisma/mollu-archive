@@ -829,6 +829,36 @@ for (const width of [1920, 1440, 1280, 1024]) {
   });
 }
 
+// 71.2a, 79.6 (plan and design, 2027-01-01): a notice opening moves nothing on the left. With a taller
+// right stack the grown left column keeps, while a notice is open, the top and the height of every
+// panel it has with every notice closed: the 전투 콘텐츠 cards, 전술 대회's card and 캠페인.
+test('71.2a at 1440: opening and closing a notice keeps every left panel in place and size', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await open(page, home(15, 'none', CAMPAIGNS), tactical(true));
+  await expect(page.locator('.home-battle-row')).toHaveAttribute('data-grow', '');
+  const boxes = () =>
+    page.evaluate(() =>
+      [
+        ...document.querySelectorAll(
+          '.home-left .home-panel, .home-left .home-slot, .home-left .future-card',
+        ),
+      ].map((each) => {
+        const box = each.getBoundingClientRect();
+        return `${each.className.split(' ')[0]} ${Math.round(box.top + window.scrollY)} ${Math.round(box.height)}`;
+      }),
+    );
+  const closed = await boxes();
+  const toggle = page.locator('.home-note-toggle').first();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(await boxes(), 'open').toEqual(closed);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(await boxes(), 'closed again').toEqual(closed);
+});
+
 async function expectNoSidewaysScroll(page: Page): Promise<void> {
   const x = await page.evaluate(() => {
     window.scrollTo(9999, window.scrollY);

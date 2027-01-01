@@ -1,0 +1,43 @@
+/* Home row heights (direction.md 71.2a) ------------------------------------------------------- */
+
+@container home (inline-size >= 60rem) {
+  /* A taller right stack (71.2; homeGrowth.ts sets --grow and data-grow): each 전투 콘텐츠 card row
+     grows by --grow (at most 3rem) and 전술 대회's card fills its panel, 8rem to 20rem, the rest
+     under it. Only the pictures follow the height; every word and icon keeps its size and place.
+     While a notice is open the left column keeps its height with every notice closed (--left-h),
+     so nothing on the left moves or changes size (71.2a, 79.6). */
+  .home-battle-row[data-grow] > .home-left > :first-child .home-slot .future-card {
+    --card-h: calc(8rem + var(--grow));
+  }
+
+  .home-battle-row[data-grow] > .home-left > :first-child .home-slot-none {
+    height: calc(8rem + var(--grow));
+  }
+
+  .home-battle-row[data-grow] .home-tac-row > :first-child .home-slots.is-one .home-slot {
+    align-self: stretch;
+  }
+
+  .home-battle-row[data-grow] .home-tac-row > :first-child .home-slot > :last-child {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 8rem;
+    max-height: 20rem;
+  }
+
+  .home-battle-row[data-grow] .home-tac-row > :first-child .home-slot-link > .future-card {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 8rem;
+  }
+
+  /* Measuring the left column's own height (homeGrowth.ts): nothing stretched. */
+  .home-battle-row[data-measuring] > .home-left {
+    align-self: start;
+  }
+
+  .home-battle-row[data-measuring] > .home-left > .home-tac-row {
+    flex: none;
+  }
+}

@@ -13,10 +13,11 @@ export function battleGrowth(stackHeight: number, leftHeight: number): number {
 }
 
 /**
- * Keeps [row]'s (the home battle row's) `--grow` and `data-grow` (71.2): measured with the growth
+ * Keeps [row]'s (the home battle row's) `--grow`, `data-grow` and `--left-h` (71.2a): measured with the growth
  * off and the left column at its own height (`data-measuring`), again whenever a side changes size.
  * The CSS uses them only side by side (from 60rem). While a 업데이트 소식 notice is open nothing is
- * measured, so no left panel moves (71.6, 79.6). Measured in a script: the left column's own height
+ * measured and the left column keeps `--left-h`, its height with every notice closed, so no left
+ * panel moves or changes size (71.2a, 79.6); a width change then waits for the notices to close. Measured in a script: the left column's own height
  * is not a length CSS can compare with the stack's. [drawn] changes when the panels in the row do
  * (an answer came), so the new ones are watched too.
  */
@@ -24,7 +25,6 @@ export function useBattleGrowth(
   row: RefObject<HTMLElement | null>,
   drawn: readonly unknown[],
 ): void {
-  // biome-ignore lint/correctness/useExhaustiveDependencies: [drawn] is the trigger itself
   useLayoutEffect(() => {
     const element = row.current;
     if (!element || typeof ResizeObserver !== 'function') return;
@@ -45,6 +45,8 @@ export function useBattleGrowth(
         element.dataset.grow = '';
         if (before !== `${share}px`) element.style.setProperty('--grow', `${share}px`);
       } else element.style.removeProperty('--grow');
+      // The height a notice opening keeps (71.2a, 79.6).
+      element.style.setProperty('--left-h', `${left.getBoundingClientRect().height}px`);
     };
     measure();
     const observer = new ResizeObserver(measure);
