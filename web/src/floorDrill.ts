@@ -1,6 +1,7 @@
 import type { BossAttackType, FloorDrillRun } from './api';
 import { BOSS_ATTACK_LABELS } from './labels';
 import { RAIDS_PATH } from './raids';
+import { objectOf } from './tactic/particles';
 
 // The 제약해제결전 and 종합전술시험 boss pages (direction.md 88.15). Pure, so the tests check it by hand.
 
@@ -24,14 +25,27 @@ const runOf = (season: PageSeason) => (season.kr ?? season.jp) as FloorDrillRun;
 
 const time = (value: string) => Date.parse(value);
 
-export function seasonState(season: PageSeason, now: Date): SeasonState {
+/**
+ * [all] is the page's seasons: a run with no known end runs on only until a later one of them has
+ * started (a Japan-only round from months ago is not 진행 중).
+ */
+export function seasonState(
+  season: PageSeason,
+  now: Date,
+  all: readonly PageSeason[] = [],
+): SeasonState {
   const run = runOf(season);
   const today = now.getTime();
+  const start = time(run.startsAt);
   // A forecast stays 예정 until it is confirmed, as on the 총력전·대결전 page (88.2).
-  if (run.forecast || time(run.startsAt) > today) return 'soon';
-  return run.endsAt === null || run.endsAt === undefined || today < time(run.endsAt)
-    ? 'now'
-    : 'past';
+  if (run.forecast || start > today) return 'soon';
+  if (run.endsAt !== null && run.endsAt !== undefined)
+    return today < time(run.endsAt) ? 'now' : 'past';
+  const overtaken = all.some((each) => {
+    const other = time(runOf(each).startsAt);
+    return other > start && other <= today;
+  });
+  return overtaken ? 'past' : 'now';
 }
 
 /**
@@ -45,7 +59,8 @@ export function featuredSeason<T extends PageSeason>(
   const korean = seasons.filter((each) => each.kr);
   const list = korean.length > 0 ? korean : seasons;
   const start = (each: T) => time(runOf(each).startsAt);
-  const of = (state: SeasonState) => list.filter((each) => seasonState(each, now) === state);
+  const of = (state: SeasonState) =>
+    list.filter((each) => seasonState(each, now, seasons) === state);
   return (
     of('now').sort((a, b) => start(b) - start(a))[0] ??
     of('soon').sort((a, b) => start(a) - start(b))[0] ??
@@ -81,3 +96,7 @@ export function readSeasonParam(search: string): number | null {
   const value = new URLSearchParams(search).get('season');
   return value && /^[1-9][0-9]*$/.test(value) ? Number(value) : null;
 }
+
+/** The live line for a picked season with no 단계 (88.15): [season] is 「시즌 N」 or 「{date} 시즌」. */
+export const noStepsLine = (season: string) =>
+  `${objectOf(season)} 보여 줘요. 이 시즌은 단계 정보가 아직 없어요.`;

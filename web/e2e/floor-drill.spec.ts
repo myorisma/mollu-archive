@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { expectFits } from './editor';
 import { serve as serveRaids } from './raids-data';
 import { applyDarkTheme } from './theme-attribute';
@@ -29,7 +29,7 @@ const SECTIONS = [1, 25, 50, 75, 100].map((from, at) => ({
   skills: [
     {
       name: `가짜 스킬 ${at + 1}`,
-      description: '가짜 설명입니다.',
+      description: '<b:공격력>이 오르는 가짜 설명입니다.',
       kind: null,
       iconUrl: '/e2e-floor/skill.png',
     },
@@ -105,7 +105,7 @@ const drillSeason = (
         : [
             {
               name: `${rule} ${n}단계 가짜 규칙`,
-              description: '가짜 규칙 설명입니다.',
+              description: '<d:방어력>이 내려가는 가짜 규칙 설명입니다.',
               iconUrl: null,
             },
           ],
@@ -260,6 +260,8 @@ test('제약해제결전: the highest 구간 first, its row marked; picking 1~24
   await expect(skills.locator('.raid-skill-icon.is-tile')).toHaveCount(1);
   await expect(skills.locator('.raid-skill-icon')).toHaveCount(2);
   await expect(main(page).locator('.raid-facts')).toContainText('50단계부터, 그 아래는 일반');
+  // SchaleDB's marks read as their words.
+  await expect(skills.locator('li p').first()).toHaveText('공격력이 오르는 가짜 설명입니다.');
 
   // A user presses the visible plate: the clipped radio under it takes no click of its own.
   await main(page).getByRole('radiogroup', { name: '단계' }).getByText('1~24').click();
@@ -313,6 +315,14 @@ test('종합전술시험: pressing the other season changes facts, rules and the
   const picker = main(page).getByRole('radiogroup', { name: '단계' });
   await picker.getByText('1단계', { exact: true }).click();
   await expect(rules).toContainText('이 단계에는 지형과 방어 타입 말고 다른 규칙이 없어요.');
+  // Muted as the page's other muted lines (88.15).
+  const look = (node: Element) => {
+    const style = getComputedStyle(node);
+    return `${style.color} ${style.fontSize} ${style.fontWeight}`;
+  };
+  expect(await rules.locator('p.raid-muted').evaluate(look)).toBe(
+    await main(page).locator('.floor-drill-hint').evaluate(look),
+  );
   await picker.getByText('2단계', { exact: true }).click();
   await expect(main(page).getByRole('radio', { name: '2단계' })).toBeChecked();
 
@@ -326,6 +336,9 @@ test('종합전술시험: pressing the other season changes facts, rules and the
     '2026.10.01 시즌 · 2단계 기준 · 지형과 방어 타입 말고',
   );
   await expect(rules.getByRole('heading', { level: 3 })).toHaveText('옛 2단계 가짜 규칙');
+  await expect(rules.locator('li p')).toHaveText('방어력이 내려가는 가짜 규칙 설명입니다.');
+  // The old Japan-only round has no known end, but a later season has started: not 진행 중.
+  await expect(buttons.nth(1)).not.toContainText('진행 중');
   await expect(facts).toContainText('방어 타입탄력');
   await expect(facts).toContainText('시가지');
   await expect(facts).toContainText('일본');
@@ -341,6 +354,29 @@ test('종합전술시험: pressing the other season changes facts, rules and the
   await expect(rules.locator('.raid-basis')).toContainText('시즌 57');
 });
 
+test('종합전술시험: from 46.125rem of the list each cell of a button row stands under its head', async ({
+  page,
+}) => {
+  await serve(page);
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await page.goto('/raids/drill/shooting');
+  const head = main(page).locator('.raid-dated-head');
+  await expect(head).toBeVisible();
+  expect(
+    await main(page)
+      .locator('.raid-seasons')
+      .evaluate((node) => node.clientWidth),
+  ).toBeGreaterThanOrEqual(738);
+  const lefts = (selector: string) =>
+    main(page)
+      .locator(selector)
+      .evaluateAll((list) => list.map((each) => Math.round(each.getBoundingClientRect().left)));
+  for (const row of [0, 1])
+    expect(await lefts(`.floor-drill-row >> nth=${row} >> xpath=./*`)).toEqual(
+      await lefts('.raid-dated-head > span'),
+    );
+});
+
 test('종합전술시험 with one season: no hint, no button rows', async ({ page }) => {
   await serve(page, { ...DRILL, seasons: DRILL.seasons.slice(0, 1) });
   await page.setViewportSize({ width: 390, height: 900 });
@@ -349,6 +385,13 @@ test('종합전술시험 with one season: no hint, no button rows', async ({ pag
   await expect(main(page).locator('.floor-drill-hint')).toHaveCount(0);
   await expect(main(page).locator('.floor-drill-row')).toHaveCount(0);
   await expect(main(page).locator('.raid-dated-row.is-picked')).toHaveCount(0);
+  // A rule with no picture is the empty shape on the head card, not a bare white tile.
+  const tile = main(page).locator('.future-rule');
+  await expect(tile).toHaveCount(1);
+  await expect(tile).toHaveClass(/is-empty/);
+  expect(await tile.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe(
+    'rgba(0, 0, 0, 0)',
+  );
 });
 
 test('/bosses lists the two contents after the 총력전·대결전 bosses, while no 콘텐츠 is pressed', async ({
@@ -356,7 +399,9 @@ test('/bosses lists the two contents after the 총력전·대결전 bosses, whil
 }) => {
   await serveRaids(page);
   await page.route('**/api/v1/multi-floor-raids', (route) =>
-    route.fulfill({ json: { bosses: [FLOOR.boss] } }),
+    route.fulfill({
+      json: { bosses: [FLOOR.boss, { ...FLOOR.boss, bossKey: 'set', name: '세트의 분노' }] },
+    }),
   );
   await page.route('**/api/v1/drills', (route) =>
     route.fulfill({
@@ -368,13 +413,96 @@ test('/bosses lists the two contents after the 총력전·대결전 bosses, whil
   await page.goto('/bosses');
   const floor = main(page).getByRole('region', { name: '제약해제결전' });
   const drill = main(page).getByRole('region', { name: '종합전술시험' });
-  await expect(floor.locator('.boss-card')).toHaveCount(1);
+  await expect(floor.locator('.boss-card')).toHaveCount(2);
   await expect(drill.getByRole('heading', { level: 3 })).toHaveText(['사격 시험', '호위 시험']);
+  // The name keeps its space under it, as on the 총력전·대결전 cards.
+  const under = (card: Locator) =>
+    card.evaluate((node) => {
+      const name = node.querySelector('.boss-card-name') as HTMLElement;
+      const next = name.nextElementSibling as HTMLElement;
+      return Math.round(next.getBoundingClientRect().top - name.getBoundingClientRect().bottom);
+    });
+  expect(await under(floor.locator('.boss-card').first())).toBe(
+    await under(main(page).locator('.boss-cards').first().locator('.boss-card').first()),
+  );
   await expectFits(page, 390, 'bosses with the two groups');
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    if (SHOTS)
+      await page.screenshot({ path: `${SHOTS}/bosses-${width}-light.png`, fullPage: true });
+  }
+  await page.setViewportSize({ width: 390, height: 900 });
   await main(page).getByRole('button', { name: '총력전' }).click();
   await expect(floor).toHaveCount(0);
   await main(page).getByRole('button', { name: '총력전' }).click();
-  await floor.getByRole('link').click();
+  await floor.getByRole('link').first().click();
   await expect(page).toHaveURL('/raids/floor/fake');
   await expect(main(page).getByRole('heading', { level: 1, name: '가짜 층 보스' })).toBeFocused();
+});
+
+test('/bosses keeps the other cards when the drill list fails, with the error in its group', async ({
+  page,
+}) => {
+  await serveRaids(page);
+  await page.route('**/api/v1/multi-floor-raids', (route) =>
+    route.fulfill({ json: { bosses: [FLOOR.boss] } }),
+  );
+  let fail = true;
+  await page.route('**/api/v1/drills', (route) =>
+    fail
+      ? route.fulfill({ status: 500, contentType: 'application/problem+json', json: {} })
+      : route.fulfill({ json: { drills: [DRILL.drill] } }),
+  );
+  await serve(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/bosses');
+  const drill = main(page).getByRole('region', { name: '종합전술시험' });
+  await expect(drill.getByRole('alert')).toBeVisible();
+  await expect(main(page).locator('.boss-cards').first().locator('.boss-card')).not.toHaveCount(0);
+  await expect(
+    main(page).getByRole('region', { name: '제약해제결전' }).locator('.boss-card'),
+  ).toHaveCount(1);
+  fail = false;
+  await drill.getByRole('button', { name: '다시 불러오기' }).click();
+  await expect(drill.locator('.boss-card')).toHaveCount(1);
+});
+
+// A season with no 단계 (no ID yet): one empty box in place of picker, rules and table (88.15).
+const NO_STEPS = { ...drillSeason(56, 'heavy', 'indoor', '2026-12-01', '빈'), steps: [] };
+
+test('종합전술시험 at 390: a picked season with no 단계 shows the empty box and says so', async ({
+  page,
+}) => {
+  await serve(page, { ...DRILL, seasons: [DRILL.seasons[0], NO_STEPS, DRILL.seasons[1]] });
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/raids/drill/shooting');
+  await expect(main(page).getByRole('radiogroup', { name: '단계' })).toBeVisible();
+  await main(page).locator('.floor-drill-row').nth(1).click();
+  const box = main(page).locator('.floor-drill-empty');
+  await expect(box.locator('p')).toHaveText([
+    '이 시즌은 단계 정보가 아직 없어요.',
+    '시즌 목록에서 다른 시즌을 누르면 그 시즌의 규칙을 볼 수 있어요.',
+  ]);
+  await expect(main(page).getByRole('radiogroup', { name: '단계' })).toHaveCount(0);
+  await expect(main(page).locator('.raid-picker-label')).toHaveCount(0);
+  await expect(main(page).locator('section.raid-skills')).toHaveCount(0);
+  await expect(main(page).locator('.raid-stat-table')).toHaveCount(0);
+  await expect(main(page).locator('.raids > p[aria-live="polite"]')).toHaveText(
+    '시즌 56을 보여 줘요. 이 시즌은 단계 정보가 아직 없어요.',
+  );
+  // The facts still follow the pick.
+  await expect(main(page).locator('.raid-facts')).toContainText('방어 타입중장');
+  await expect(main(page).locator('.raid-facts')).toContainText('시즌 56');
+  await expectFits(page, 390, 'drill with no 단계');
+  await page.screenshot({
+    path: `${SHOTS ?? 'test-results'}/drill-no-steps-390-light.png`,
+    fullPage: true,
+  });
+
+  // With one season the row is no button: no line about pressing another.
+  await serve(page, { ...DRILL, seasons: [NO_STEPS] });
+  await page.reload();
+  await expect(main(page).locator('.floor-drill-empty p')).toHaveText([
+    '이 시즌은 단계 정보가 아직 없어요.',
+  ]);
 });

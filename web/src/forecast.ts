@@ -354,6 +354,15 @@ export const DRILL_FACES: Record<
 /** The 제약해제결전 boss whose picture is square art, placed as the drills' (52.3). */
 const SQUARE_ART_BOSS = 'set';
 
+/** A 제약해제결전 card's square-art placing, for the boss whose picture is square art. */
+export const squareArtOf = (
+  bossKey: string | null | undefined,
+  face: { x: number; y: number; scale: number } | null | undefined,
+): Pick<RaidCard, 'squareArt'> =>
+  bossKey === SQUARE_ART_BOSS
+    ? { squareArt: { fx: face?.x ?? 50, fy: face?.y ?? 50, k: face?.scale ?? 1 } }
+    : {};
+
 /** [home]: the home card, where a 전술 대회 terrain with no map key drops the 「?」 map (81.2). */
 export function raidCard(item: ForecastItem, { home = false } = {}): RaidCard | null {
   if (kindOnly(item) || item.startsBy) return null;
@@ -382,14 +391,8 @@ export function raidCard(item: ForecastItem, { home = false } = {}): RaidCard | 
           portraitFace: raid.portraitFace,
         },
         rules: [],
-        ...(item.kind === 'multi_floor_raid' && item.multiFloorRaid?.bossKey === SQUARE_ART_BOSS
-          ? {
-              squareArt: {
-                fx: raid.portraitFace?.x ?? 50,
-                fy: raid.portraitFace?.y ?? 50,
-                k: raid.portraitFace?.scale ?? 1,
-              },
-            }
+        ...(item.kind === 'multi_floor_raid'
+          ? squareArtOf(item.multiFloorRaid?.bossKey, raid.portraitFace)
           : {}),
       };
     }

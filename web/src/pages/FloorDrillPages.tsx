@@ -30,12 +30,13 @@ import {
   featuredSeason,
   floorRange,
   levelRange,
+  noStepsLine,
   type PageSeason,
   readSeasonParam,
   seasonState,
   timeLimit,
 } from '../floorDrill';
-import { DRILL_FACES, type RaidCard } from '../forecast';
+import { DRILL_FACES, type RaidCard, squareArtOf } from '../forecast';
 import {
   ARMOR_TYPE_LABELS,
   BOSS_ATTACK_COLORS,
@@ -44,9 +45,11 @@ import {
   TERRAIN_LABELS,
   TYPE_COLORS,
 } from '../labels';
+import { useMediaQuery } from '../navRail';
 import { BOSSES_PATH, PAGE_SIZE } from '../raids';
-import { dateRangeText } from '../tactic/format';
-import { useArrivalFocus } from '../useArrivalFocus';
+import { describeSkill } from '../studentDetail';
+import { dateRangeText, dateText } from '../tactic/format';
+import { useArrivalFocus, useArrivalFocusOnData } from '../useArrivalFocus';
 import { useFitsWindow } from '../useFitsWindow';
 import { RaidCardView } from './FuturePage';
 import { RaidsFailed } from './RaidsPage';
@@ -90,7 +93,8 @@ function Back() {
 /** Loading, the error panel and the not-found heading, as the 총력전·대결전 page (88.3). */
 function PageState({ answer, onRetry }: { answer: Answer<unknown> | null; onRetry: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  useArrivalFocus(heading);
+  // The heading comes after the answer, so the focus waits for it.
+  useArrivalFocusOnData(heading, answer?.status === 'missing');
   return (
     <div className="raids">
       <Back />
@@ -112,6 +116,12 @@ function PageState({ answer, onRetry }: { answer: Answer<unknown> | null; onRetr
     </div>
   );
 }
+
+/** SchaleDB's marks as their words, as the 총력전·대결전 page reads boss texts (88.12). */
+const plainText = (text: string) =>
+  describeSkill(text, null, 1)
+    .map((part) => part.text)
+    .join('');
 
 /** "—" for the eye, [word] for a screen reader (rules §12). */
 function None({ word = '없음' }: { word?: string }) {
@@ -187,23 +197,6 @@ function Layout({ side, children }: { side: ReactNode; children: ReactNode }) {
   );
 }
 
-const PHONE_320 = '(width < 22.5rem)';
-
-/** Whether the window is a 320px phone, following changes. */
-function useNarrow(): boolean {
-  const query = () =>
-    typeof window.matchMedia === 'function' && window.matchMedia(PHONE_320).matches;
-  const [narrow, setNarrow] = useState(query);
-  useEffect(() => {
-    if (typeof window.matchMedia !== 'function') return;
-    const list = window.matchMedia(PHONE_320);
-    const update = () => setNarrow(list.matches);
-    list.addEventListener('change', update);
-    return () => list.removeEventListener('change', update);
-  }, []);
-  return narrow;
-}
-
 /**
  * 「단계」 over the joined plate (88.15), all parts on one row; at 320 five parts (「100~124」) do not
  * fit, so they go in rows of three, as the 총력전 난이도 picker breaks into rows there (88.12).
@@ -218,7 +211,7 @@ function StepPicker<T extends string>({
   onChange: (value: T) => void;
 }) {
   const name = useId();
-  const narrow = useNarrow();
+  const narrow = useMediaQuery('(width < 22.5rem)');
   return (
     <div className="raid-picker">
       <span id={`${name}-label`} className="raid-picker-label">
@@ -352,7 +345,7 @@ function SeasonList({
       {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it */}
       <ol ref={listRef} className="raid-dated" role="list">
         {list.map((season) => {
-          const state = seasonState(season, now);
+          const state = seasonState(season, now, seasons);
           const cells = (
             <>
               <span className="raid-dated-season">
@@ -470,15 +463,7 @@ function FloorView({ data }: { data: MultiFloorRaid }) {
       portraitFace: boss.portraitFace,
     },
     rules: [],
-    ...(boss.bossKey === 'set'
-      ? {
-          squareArt: {
-            fx: boss.portraitFace.x,
-            fy: boss.portraitFace.y,
-            k: boss.portraitFace.scale,
-          },
-        }
-      : {}),
+    ...squareArtOf(boss.bossKey, boss.portraitFace),
   };
   return (
     <div className="raids">
@@ -550,7 +535,7 @@ function FloorView({ data }: { data: MultiFloorRaid }) {
                         </Tag>
                       )}
                     </div>
-                    <p>{skill.description}</p>
+                    <p>{plainText(skill.description)}</p>
                   </div>
                 </li>
               ))}
@@ -607,10 +592,7 @@ const seasonId = (season: DrillSeason, at: number) =>
 function seasonWord(season: DrillSeason): string {
   if (season.season) return `시즌 ${season.season}`;
   const run = season.kr ?? season.jp;
-  const date = run
-    ? new Date(Date.parse(run.startsAt) + 9 * 3600_000).toISOString().slice(0, 10)
-    : '';
-  return `${date.replaceAll('-', '.')} 시즌`;
+  return `${run ? dateText(run.startsAt) : ''} 시즌`;
 }
 
 function DrillView({ data }: { data: Drill }) {
@@ -637,7 +619,11 @@ function DrillView({ data }: { data: Drill }) {
     if (!next) return;
     setPickedId(id);
     setAnnounce(
-      next.season ? `시즌 ${next.season} 규칙을 보여 줘요` : '번호 없는 시즌 규칙을 보여 줘요',
+      next.steps.length === 0
+        ? noStepsLine(seasonWord(next))
+        : next.season
+          ? `시즌 ${next.season} 규칙을 보여 줘요`
+          : '번호 없는 시즌 규칙을 보여 줘요',
     );
     const query = next.season ? `?season=${next.season}` : '';
     navigate({ search: query }, { replace: true, preventScrollReset: true });
@@ -718,6 +704,17 @@ function DrillView({ data }: { data: Drill }) {
           </>
         }
       >
+        {season && steps.length === 0 && (
+          // One box where picker, rules and table stand (88.15); no 「단계」 label over it.
+          <div className="list-empty floor-drill-empty">
+            <p className="list-empty-title">이 시즌은 단계 정보가 아직 없어요.</p>
+            {seasons.length > 1 && (
+              <p className="list-empty-hint">
+                시즌 목록에서 다른 시즌을 누르면 그 시즌의 규칙을 볼 수 있어요.
+              </p>
+            )}
+          </div>
+        )}
         {step && (
           <StepPicker
             parts={steps.map((each) => ({ value: String(each.step), label: `${each.step}단계` }))}
@@ -739,7 +736,7 @@ function DrillView({ data }: { data: Drill }) {
                     <Picture url={rule.iconUrl} tile={false} />
                     <div className="raid-skill-body">
                       <h3>{rule.name}</h3>
-                      {rule.description && <p>{rule.description}</p>}
+                      {rule.description && <p>{plainText(rule.description)}</p>}
                     </div>
                   </li>
                 ))}

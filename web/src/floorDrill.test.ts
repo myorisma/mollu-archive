@@ -6,6 +6,7 @@ import {
   floorPagePath,
   floorRange,
   levelRange,
+  noStepsLine,
   type PageSeason,
   readSeasonParam,
   seasonState,
@@ -47,6 +48,14 @@ describe('floorDrill', () => {
     expect(attackFromLine([])).toBeNull();
   });
 
+  it('says a picked season with no 단계, with 을 or 를 by the last sound', () => {
+    expect(noStepsLine('시즌 55')).toBe('시즌 55를 보여 줘요. 이 시즌은 단계 정보가 아직 없어요.');
+    expect(noStepsLine('시즌 56')).toBe('시즌 56을 보여 줘요. 이 시즌은 단계 정보가 아직 없어요.');
+    expect(noStepsLine('2025.06.10 시즌')).toBe(
+      '2025.06.10 시즌을 보여 줘요. 이 시즌은 단계 정보가 아직 없어요.',
+    );
+  });
+
   it('reads ?season= as a positive number only', () => {
     expect(readSeasonParam('?season=57')).toBe(57);
     expect(readSeasonParam('?season=0')).toBeNull();
@@ -69,6 +78,24 @@ describe('floorDrill', () => {
       kr: null,
     };
     expect(seasonState(japanOnly, NOW)).toBe('past');
+  });
+
+  it('ends a run with no end once a later season has started', () => {
+    // A Japan-only round with no known end, long before the running one: not 진행 중.
+    const old: PageSeason = { season: null, jp: run('2026-10-01T00:00:00Z', null), kr: null };
+    const running: PageSeason = {
+      season: 57,
+      jp: null,
+      kr: run('2027-01-06T00:00:00Z', '2027-01-13T00:00:00Z'),
+    };
+    const all = [running, old];
+    expect(seasonState(old, NOW, all)).toBe('past');
+    expect(seasonState(running, NOW, all)).toBe('now');
+    // Alone, or with only later seasons still to come, it runs on.
+    expect(seasonState(old, NOW, [old])).toBe('now');
+    const coming: PageSeason = { season: 58, jp: null, kr: run('2027-02-01T00:00:00Z', null) };
+    expect(seasonState(old, NOW, [old, coming])).toBe('now');
+    expect(featuredSeason([old, running], NOW)).toBe(running);
   });
 
   it('features the running season, else the nearest coming, else the latest past', () => {

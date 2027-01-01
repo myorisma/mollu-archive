@@ -371,21 +371,28 @@ export function RaidCardView({ card }: { card: RaidCard }) {
         {card.rules.length > 0 && (
           <div className="future-rules">
             {card.rules.map((rule, index) => (
-              <span
-                // biome-ignore lint/suspicious/noArrayIndexKey: two rules may share a name, and a card's list never reorders.
-                key={index}
-                className="future-rule"
-                role="img"
-                aria-label={rule.name}
-                title={rule.name}
-              >
-                {rule.iconUrl && <img src={rule.iconUrl} alt="" />}
-              </span>
+              // biome-ignore lint/suspicious/noArrayIndexKey: two rules may share a name, and a card's list never reorders.
+              <RuleTile key={index} name={rule.name} url={rule.iconUrl} />
             ))}
           </div>
         )}
       </div>
     </div>
+  );
+}
+
+/** A rule's 30px white tile with its icon (52.3); without one, or once it fails, the empty shape. */
+function RuleTile({ name, url }: { name: string; url: string | null | undefined }) {
+  const { src, fail } = useFace(url);
+  return (
+    <span
+      className={src ? 'future-rule' : 'future-rule is-empty'}
+      role="img"
+      aria-label={name}
+      title={name}
+    >
+      {src && <img src={src} alt="" onError={fail} />}
+    </span>
   );
 }
 

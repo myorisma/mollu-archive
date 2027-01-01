@@ -525,11 +525,21 @@
 }
 
 @container seasons (inline-size >= 46.125rem) {
+  /* The row keeps the head's 12px, so its tracks stand under the head's; the button reaches back
+     over it, so the whole row stays pressable. */
+  .raid-dated-row.is-pickable {
+    padding: 0 0 0 12px;
+  }
+
   .floor-drill-row {
     display: grid;
     grid-template-columns: subgrid;
     grid-column: 1 / -1;
+    /* The parent rows have no gap: a subgrid's own 8px would move each cell 4px into its track. */
+    gap: 0;
+    width: auto;
     min-height: 44px;
+    margin-inline-start: -12px;
     padding: 0 0 0 12px;
   }
 }
@@ -549,11 +559,22 @@
   font-size: var(--size-md);
 }
 
-.page .boss-group .boss-card-name {
-  margin: 0;
-}
-
 /* 「제약해제결전」 and 「종합전술시험」 in --ink, no strip piece (88.15). */
 .kind-word.is-plain {
   color: var(--ink);
+}
+
+/* 「이 단계에는 …」 (88.15) is muted: .raid-skills p would make it body text. */
+.raid-skills > p.raid-muted {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+/* A rule tile with no picture (52.3; the boss page head card and the 미래시 share it): the empty
+   shape of a missing picture (as .skill-empty-box), not a bare white tile. Here, as future.css is full. */
+.future-rule.is-empty {
+  box-sizing: border-box;
+  border: 2px solid var(--skill-empty-edge);
+  background: none;
 }

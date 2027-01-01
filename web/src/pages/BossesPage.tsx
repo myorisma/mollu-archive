@@ -1,14 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import {
-  type ArmorType,
-  type Boss,
-  type DrillSummary,
-  fetchDrills,
-  fetchMultiFloorRaids,
-  type MultiFloorRaidBoss,
-  type Terrain,
-} from '../api';
+import { type ArmorType, type Boss, fetchDrills, fetchMultiFloorRaids, type Terrain } from '../api';
 import { TerrainIcon, useIcons } from '../components/GameIcons';
 import { KindWord } from '../components/KindWord';
 import { Toggles } from '../components/list/FilterPanel';
@@ -34,19 +26,17 @@ const CONTENTS = (Object.keys(CONTENT_LABELS) as RaidContent[]).map((value) => (
   label: CONTENT_LABELS[value],
 }));
 
-type FloorDrill = { floors: MultiFloorRaidBoss[]; drills: DrillSummary[] };
-
-/** The 제약해제결전 bosses and the drill kinds (88.15), asked again after a failure; null while loading. */
-function useFloorDrill(reloads: number) {
-  const [answer, setAnswer] = useState<FloorDrill | 'failed' | null>(null);
-  // [reloads] is in the list to ask again after a failure.
+/** One list of /bosses (88.15), asked again when [reloads] changes; null while loading. */
+function useList<T>(load: (signal: AbortSignal) => Promise<T[]>, reloads: number) {
+  const [answer, setAnswer] = useState<T[] | 'failed' | null>(null);
+  // [reloads] is in the list to ask again after a failure; [load] is a module function.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useEffect(() => {
     const controller = new AbortController();
     setAnswer(null);
-    Promise.all([fetchMultiFloorRaids(controller.signal), fetchDrills(controller.signal)])
-      .then(([floors, drills]) => {
-        if (!controller.signal.aborted) setAnswer({ floors, drills });
+    load(controller.signal)
+      .then((list) => {
+        if (!controller.signal.aborted) setAnswer(list);
       })
       .catch(() => {
         if (!controller.signal.aborted) setAnswer('failed');
@@ -54,6 +44,33 @@ function useFloorDrill(reloads: number) {
     return () => controller.abort();
   }, [reloads]);
   return answer;
+}
+
+/** A group of /bosses: its heading over its cards, or over the error panel for its own list. */
+function Group<T>({
+  id,
+  title,
+  list,
+  onRetry,
+  card,
+}: {
+  id: string;
+  title: string;
+  list: T[] | 'failed' | null;
+  onRetry: () => void;
+  card: (each: T) => ReactNode;
+}) {
+  if (list === null || (list !== 'failed' && list.length === 0)) return null;
+  return (
+    <section className="boss-group" aria-labelledby={id}>
+      <h2 id={id}>{title}</h2>
+      {list === 'failed' ? (
+        <RaidsFailed onRetry={onRetry} />
+      ) : (
+        <ul className="boss-cards">{list.map(card)}</ul>
+      )}
+    </section>
+  );
 }
 
 const supports = (boss: Boss, content: RaidContent) =>
@@ -68,15 +85,12 @@ export function BossesPage() {
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocus(heading);
   const [reloads, setReloads] = useState(0);
-  const raids = useRaidData(reloads);
-  const more = useFloorDrill(reloads);
-  // One answer for the page: failed if either failed, loading until both came.
-  const answer =
-    raids?.status === 'failed' || more === 'failed'
-      ? ({ status: 'failed' } as const)
-      : raids && more
-        ? { ...raids, more }
-        : null;
+  const answer = useRaidData(reloads);
+  // The two new lists load on their own: a failed one shows its error in its own group.
+  const [floorReloads, setFloorReloads] = useState(0);
+  const [drillReloads, setDrillReloads] = useState(0);
+  const floors = useList(fetchMultiFloorRaids, floorReloads);
+  const drills = useList(fetchDrills, drillReloads);
   const [content, setContent] = useState<RaidContent | null>(null);
   const now = new Date();
 
@@ -120,50 +134,48 @@ export function BossesPage() {
       {/* The two contents with no 콘텐츠 filter part: shown while none is pressed (88.15; AI). */}
       {answer?.status === 'loaded' && content === null && (
         <>
-          {answer.more.floors.length > 0 && (
-            <section className="boss-group" aria-labelledby="boss-group-floor">
-              <h2 id="boss-group-floor">제약해제결전</h2>
-              <ul className="boss-cards">
-                {answer.more.floors.map((boss) => (
-                  <FloorDrillCard
-                    key={boss.bossKey}
-                    to={floorPagePath(boss.bossKey)}
-                    name={boss.name}
-                    band={{ ...boss, name: boss.name }}
-                    terrain={boss.terrains[0] ?? 'street'}
-                    armors={boss.armorTypes}
-                    terrains={boss.terrains}
-                  />
-                ))}
-              </ul>
-            </section>
-          )}
-          {answer.more.drills.length > 0 && (
-            <section className="boss-group" aria-labelledby="boss-group-drill">
-              <h2 id="boss-group-drill">종합전술시험</h2>
-              <ul className="boss-cards">
-                {answer.more.drills.map((drill) => {
-                  const name = DRILL_NAMES[drill.dungeonType];
-                  return (
-                    <FloorDrillCard
-                      key={drill.dungeonType}
-                      to={drillPagePath(drill.dungeonType)}
-                      name={name}
-                      band={{
-                        name,
-                        portraitUrl: drill.artUrl ?? null,
-                        lobbyBgUrl: drill.groundUrl ?? null,
-                        portraitFace: { x: 50, y: 50, scale: 1 },
-                      }}
-                      terrain="street"
-                      armors={[]}
-                      terrains={[]}
-                    />
-                  );
-                })}
-              </ul>
-            </section>
-          )}
+          <Group
+            id="boss-group-floor"
+            title="제약해제결전"
+            list={floors}
+            onRetry={() => setFloorReloads((n) => n + 1)}
+            card={(boss) => (
+              <FloorDrillCard
+                key={boss.bossKey}
+                to={floorPagePath(boss.bossKey)}
+                name={boss.name}
+                band={{ ...boss, name: boss.name }}
+                terrain={boss.terrains[0] ?? 'street'}
+                armors={boss.armorTypes}
+                terrains={boss.terrains}
+              />
+            )}
+          />
+          <Group
+            id="boss-group-drill"
+            title="종합전술시험"
+            list={drills}
+            onRetry={() => setDrillReloads((n) => n + 1)}
+            card={(drill) => {
+              const name = DRILL_NAMES[drill.dungeonType];
+              return (
+                <FloorDrillCard
+                  key={drill.dungeonType}
+                  to={drillPagePath(drill.dungeonType)}
+                  name={name}
+                  band={{
+                    name,
+                    portraitUrl: drill.artUrl ?? null,
+                    lobbyBgUrl: drill.groundUrl ?? null,
+                    portraitFace: { x: 50, y: 50, scale: 1 },
+                  }}
+                  terrain="street"
+                  armors={[]}
+                  terrains={[]}
+                />
+              );
+            }}
+          />
         </>
       )}
     </div>

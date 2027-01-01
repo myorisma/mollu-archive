@@ -68,6 +68,12 @@ class OpenSearchEngineFilesTest : TacticDbTest() {
                 "(972, 'first', '2026-01-01T02:00:00Z', '2026-01-15T02:00:00Z', null, now(), now()), " +
                 "(973, 'first', '2090-01-01T02:00:00Z', '2090-01-15T02:00:00Z', '먼 이벤트', now(), now())",
         )
+        // Two raid IDs of one 제약해제결전 boss: one page.
+        dsl.execute(
+            "insert into multi_floor_raids (raid_id, boss_key, name, armor_type, terrain) " +
+                "values (990011, 'sitemap-floor', '가짜 층 보스', 'heavy', 'indoor'), " +
+                "(990012, 'sitemap-floor', '가짜 층 보스', 'light', 'street')",
+        )
         val author = insertMember("sitemap-author")
         val public = tactics.save(newTactic(author)).publicId
         setVisibility(public, Visibility.PUBLIC)
@@ -98,6 +104,10 @@ class OpenSearchEngineFilesTest : TacticDbTest() {
         }
         for (student in TacticTestData.STUDENT_ROWS) assertTrue("/students/${student.id}" in urls)
         assertTrue("/raids/${TacticTestData.ALPHA}" in urls)
+        assertTrue("/raids/floor/sitemap-floor" in urls)
+        for (type in listOf("shooting", "defense", "destruction", "escort")) {
+            assertTrue("/raids/drill/$type" in urls, type)
+        }
         assertTrue("/stories/events/971" in urls)
         assertTrue("/tactics/$public" in urls)
         // Closed or unknown: not listed.
@@ -107,6 +117,7 @@ class OpenSearchEngineFilesTest : TacticDbTest() {
         assertFalse("/tactics/$link" in urls)
         assertFalse("/tactics/$private" in urls)
         assertEquals(urls.size, urls.toSet().size)
+        dsl.execute("delete from multi_floor_raids where raid_id in (990011, 990012)")
         // lastmod only for the tactic, from its last change.
         assertEquals(
             listOf("2026-12-20T09:30:00Z"),
