@@ -9510,6 +9510,26 @@
         },
         "required" : [ "assists", "openingClears", "students" ]
       },
+      "RankingScoreBarsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "bars" : {
+            "type" : "array",
+            "items" : {
+              "type" : "array",
+              "items" : {
+                "type" : "integer",
+                "format" : "int32"
+              }
+            }
+          },
+          "width" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "bars", "width" ]
+      },
       "RankingSeason" : {
         "type" : "object",
         "properties" : {
@@ -9572,6 +9592,13 @@
                 "format" : "int32"
               }
             }
+          },
+          "scoreBars" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/RankingScoreBarsResponse"
+            }, {
+              "type" : "null"
+            } ]
           },
           "season" : {
             "$ref" : "#/components/schemas/RankingSeason"

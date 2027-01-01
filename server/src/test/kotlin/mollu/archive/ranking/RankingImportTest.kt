@@ -164,7 +164,7 @@ class RankingImportTest {
         """.trimIndent()
 
     @Test
-    fun `a 총력전 raid is stored with its cut, curve, difficulties, sets, usage and the fewest 전용무기`() {
+    fun `a 총력전 raid is stored with its cut, curve, score bars, difficulties, sets, usage and the fewest 전용무기`() {
         val (db, runs) = totalAssault("s43", teams)
         val seasonId =
             import.import(
@@ -198,6 +198,11 @@ class RankingImportTest {
                 .toString()
                 .replace(" ", "")
                 .startsWith("[[1,99999],[2,99998]"),
+        )
+        // Every rank counted, by its 10,000 points: 4 runs under 100,000 and 8 under 50,000.
+        assertEquals(
+            """{"bars":[[40000,8],[90000,4]],"width":10000}""",
+            raid.get("score_bars").toString().replace(" ", ""),
         )
 
         val difficulties =

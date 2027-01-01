@@ -46,7 +46,12 @@ class RankingStatsApiTest : AccountDbTest() {
             )
         }
         raid(ta, cut = null, curve = "[[1, 99999], [12, 49988]]")
-        raid(ga, cut = 104888897, curve = "[[1, 120000000], [20000, 104888897], [30000, 90000000]]")
+        raid(
+            ga,
+            cut = 104888897,
+            curve = "[[1, 120000000], [20000, 104888897], [30000, 90000000]]",
+            scoreBars = """{"width": 10000, "bars": [[90000000, 10000], [104880000, 9999], [120000000, 1]]}""",
+        )
         difficulty(ta, null, "insane", 4, 3, "1, 4, 99996, 99999")
         difficulty(ta, null, "extreme", 8, 2, "5, 12, 49988, 49995")
         difficulty(ga, "light", "torment", 10, 1, "null, null, null, null")
@@ -140,14 +145,17 @@ class RankingStatsApiTest : AccountDbTest() {
         season: Long,
         cut: Int?,
         curve: String,
+        scoreBars: String? = null,
     ) = dsl.execute(
         "insert into ranking_raids (season_id, source, manifest_entry, db_sha256, runs_sha256, runs, team_runs, " +
-            "teams_complete_to_rank, has_opening_order, platinum_rank, cut, curve, first_imported_at, imported_at) " +
+            "teams_complete_to_rank, has_opening_order, platinum_rank, cut, curve, score_bars, first_imported_at, " +
+            "imported_at) " +
             "values (?, 'plana', '{}', repeat('a', 64), repeat('b', 64), 12, 5, 3, true, 20000, ?, " +
-            "cast(? as jsonb), '2026-12-28T00:00:00Z', '2026-12-28T01:00:00Z')",
+            "cast(? as jsonb), cast(? as jsonb), '2026-12-28T00:00:00Z', '2026-12-28T01:00:00Z')",
         season,
         cut,
         curve,
+        scoreBars,
     )
 
     private fun difficulty(
@@ -253,7 +261,7 @@ class RankingStatsApiTest : AccountDbTest() {
     }
 
     @Test
-    fun `one season has its whole curve, and a season without data is 404`() {
+    fun `one season has its whole curve and score bars, and a season without data is 404`() {
         val body = read("/api/v1/ranking-stats/seasons/$ga")
         assertEquals(ga, body["season"]["seasonId"].longValue())
         assertEquals(
@@ -262,6 +270,13 @@ class RankingStatsApiTest : AccountDbTest() {
                 p.values().map { it.intValue() }
             },
         )
+        assertEquals(10000, body["scoreBars"]["width"].intValue())
+        assertEquals(
+            listOf(listOf(90000000, 10000), listOf(104880000, 9999), listOf(120000000, 1)),
+            body["scoreBars"]["bars"].values().map { b -> b.values().map { it.intValue() } },
+        )
+        // A raid stored before the score bars has none.
+        assertTrue(read("/api/v1/ranking-stats/seasons/$ta")["scoreBars"].isNull)
         mockMvc.get("/api/v1/ranking-stats/seasons/999999").andExpect { problem(404, "rankingSeasonNotFound") }
     }
 
