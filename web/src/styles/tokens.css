@@ -282,6 +282,8 @@
      dark drops the stroke (.pickup-word). */
   --pickup-word: #fff;
   --pickup-stroke: #1c3d6b;
+  /* A boss skill glyph's navy tile on the 제약해제결전 page (direction.md 88.15): white glyphs. */
+  --skill-tile: light-dark(#2b3e5a, #35527d);
 
   /* A skill piece's kind (direction.md 2.6, 4.2 "Label tabs", 5.8 "Palette rows"): the filled
      tabs and tags, the same in both themes as they sit on the face or their own plate. 7.2:1,

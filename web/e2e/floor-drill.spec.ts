@@ -1,0 +1,380 @@
+import { expect, type Page, test } from '@playwright/test';
+import { expectFits } from './editor';
+import { serve as serveRaids } from './raids-data';
+import { applyDarkTheme } from './theme-attribute';
+
+// The 제약해제결전 and 종합전술시험 boss pages (direction.md 88.15), in Chromium and WebKit, on
+// made-up answers served by the test: at 320 to 1440, light and dark, no sideways scroll and the
+// names on one line; the 단계 picker starts on the highest and marks its 능력치 row; the 보스 스킬
+// tiles; a drill's season picking (facts, rules and the address together); 「—」 for a season with
+// no number; 더 보기 with 「20 / {total}」.
+
+/** A folder for the width shots, set only on a local run; CI takes none. */
+const SHOTS = process.env.FLOOR_DRILL_SHOTS;
+
+const NOW = new Date('2027-01-10T03:00:00Z');
+
+const run = (startsAt: string, endsAt: string | null, forecast = false) => ({
+  startsAt,
+  endsAt,
+  forecast,
+});
+
+const SECTIONS = [1, 25, 50, 75, 100].map((from, at) => ({
+  fromFloor: from,
+  toFloor: at === 4 ? 124 : from + 24 - (at === 0 ? 1 : 0),
+  minLevel: 10 + at * 10,
+  maxLevel: 19 + at * 10,
+  attackType: at >= 2 ? 'mystic' : 'normal',
+  skills: [
+    {
+      name: `가짜 스킬 ${at + 1}`,
+      description: '가짜 설명입니다.',
+      kind: null,
+      iconUrl: '/e2e-floor/skill.png',
+    },
+    {
+      name: '그림 없는 가짜 스킬',
+      description: '그림이 없는 가짜 설명입니다.',
+      kind: 'ex',
+      iconUrl: null,
+    },
+  ],
+}));
+
+// 25 seasons, so the list opens with 20 and 더 보기; the oldest has no number.
+const FLOOR_SEASONS = Array.from({ length: 25 }, (_, at) => {
+  const number = 40 - at;
+  const start = new Date(Date.UTC(2027, 0, 5) - at * 28 * 86400_000);
+  const end = new Date(start.getTime() + 7 * 86400_000);
+  return {
+    season: at === 24 ? null : number,
+    multiFloorRaidId: 1,
+    armorType: at % 2 ? 'heavy' : 'special',
+    terrain: 'indoor',
+    jp: run(
+      new Date(start.getTime() - 100 * 86400_000).toISOString(),
+      new Date(end.getTime() - 100 * 86400_000).toISOString(),
+    ),
+    kr: run(start.toISOString(), end.toISOString()),
+  };
+});
+
+const FLOOR = {
+  boss: {
+    bossKey: 'fake',
+    name: '가짜 층 보스',
+    armorTypes: ['heavy', 'special'],
+    terrains: ['indoor'],
+    portraitUrl: null,
+    lobbyBgUrl: null,
+    portraitFace: { x: 50, y: 50, scale: 1 },
+  },
+  sections: SECTIONS,
+  seasons: FLOOR_SEASONS,
+};
+
+const step = (
+  n: number,
+  rules: { name: string; description: string | null; iconUrl: string | null }[],
+) => ({
+  step: n,
+  level: [25, 40, 65, 78][n - 1],
+  battleSeconds: 180 + n * 30,
+  rules,
+});
+
+const drillSeason = (
+  season: number | null,
+  armorType: string,
+  terrain: string,
+  start: string,
+  rule: string,
+) => ({
+  season,
+  armorType,
+  terrain,
+  attackType: 'normal',
+  jp: run(`${start}T02:00:00Z`, null),
+  kr: null,
+  steps: [1, 2, 3, 4].map((n) =>
+    step(
+      n,
+      n === 1
+        ? []
+        : [
+            {
+              name: `${rule} ${n}단계 가짜 규칙`,
+              description: '가짜 규칙 설명입니다.',
+              iconUrl: null,
+            },
+          ],
+    ),
+  ),
+});
+
+const DRILL = {
+  drill: { dungeonType: 'shooting', artUrl: null, groundUrl: null },
+  seasons: [
+    {
+      ...drillSeason(57, 'light', 'outdoor', '2027-01-06', '새'),
+      kr: run('2027-01-06T02:00:00Z', '2027-01-13T02:00:00Z'),
+    },
+    drillSeason(null, 'elastic', 'street', '2026-10-01', '옛'),
+  ],
+};
+
+async function serve(page: Page, drill = DRILL) {
+  await page.clock.setFixedTime(NOW);
+  await page.route('**/api/v1/multi-floor-raids/*', (route) => {
+    const key = new URL(route.request().url()).pathname.split('/')[4];
+    return key === 'fake'
+      ? route.fulfill({ json: FLOOR })
+      : route.fulfill({ status: 404, contentType: 'application/problem+json', json: {} });
+  });
+  await page.route('**/api/v1/drills/*', (route) => route.fulfill({ json: drill }));
+  await page.route('**/e2e-floor/*.png', (route) =>
+    route.fulfill({
+      contentType: 'image/png',
+      body: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+        'base64',
+      ),
+    }),
+  );
+}
+
+const main = (page: Page) => page.getByRole('main');
+
+/** Whether the h1 and every season row's cells keep to one line. */
+async function namesOnOneLine(page: Page) {
+  return main(page)
+    .locator('h1, .raid-skills h3:not(.floor-drill-rules h3), .raid-dated-season')
+    .evaluateAll((list) =>
+      list.every(
+        (each) => (each as HTMLElement).scrollWidth <= (each as HTMLElement).clientWidth + 1,
+      ),
+    );
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    test(`제약해제결전 at ${width} ${scheme}: fits, the picker in its rows, the table on one line`, async ({
+      page,
+    }) => {
+      if (scheme === 'dark') await applyDarkTheme(page);
+      await serve(page);
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/raids/floor/fake');
+      await expect(main(page).getByRole('heading', { level: 1 })).toHaveText('가짜 층 보스');
+      await page.evaluate(() => document.fonts.ready);
+      await expect(
+        main(page).getByRole('radiogroup', { name: '단계' }).getByRole('radio'),
+      ).toHaveCount(5);
+      const tops = await main(page)
+        .locator('.raid-picker label')
+        .evaluateAll((list) => list.map((each) => Math.round(each.getBoundingClientRect().top)));
+      // One row from 390; at 320 rows of three (3 + 2), as the 난이도 picker breaks there.
+      expect(new Set(tops).size, 'the picker rows').toBe(width < 360 ? 2 : 1);
+      // Each part's words inside its own part: 「100~124」 ran past its edge on one row at 320.
+      const outside = await main(page)
+        .locator('.raid-picker label')
+        .evaluateAll((list) =>
+          list.flatMap((each) => {
+            const part = each.getBoundingClientRect();
+            const walker = document.createTreeWalker(each, NodeFilter.SHOW_TEXT);
+            const out: string[] = [];
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+              if (node.parentElement?.closest('.visually-hidden')) continue;
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              const words = range.getBoundingClientRect();
+              if (words.left < part.left - 0.5 || words.right > part.right + 0.5)
+                out.push(
+                  `${node.textContent} ${Math.round(words.right - words.left)} in ${Math.round(part.right - part.left)}`,
+                );
+            }
+            return out;
+          }),
+        );
+      expect(outside, 'the words inside their parts').toEqual([]);
+      // Each cell's text on one line: its text boxes share one top (within a few px for mixed fonts).
+      const rows = await main(page)
+        .locator('.raid-stat-table tbody tr')
+        .evaluateAll((list) =>
+          list.every((row) =>
+            [...row.children].every((cell) => {
+              const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+              const tops: number[] = [];
+              for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                if (node.parentElement?.closest('.visually-hidden')) continue;
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                for (const box of range.getClientRects()) tops.push(box.top);
+              }
+              return tops.length > 0 && Math.max(...tops) - Math.min(...tops) < 8;
+            }),
+          ),
+        );
+      expect(rows, 'three columns on one line').toBe(true);
+      expect(await namesOnOneLine(page), 'names on one line').toBe(true);
+      await expectFits(page, width, `floor ${width} ${scheme}`);
+      if (SHOTS)
+        await page.screenshot({
+          path: `${SHOTS}/floor-${width}-${scheme}.png`,
+          fullPage: true,
+        });
+    });
+
+    test(`종합전술시험 at ${width} ${scheme}: fits, names on one line`, async ({ page }) => {
+      if (scheme === 'dark') await applyDarkTheme(page);
+      await serve(page);
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/raids/drill/shooting');
+      await expect(main(page).getByRole('heading', { level: 1 })).toHaveText('사격 시험');
+      await page.evaluate(() => document.fonts.ready);
+      expect(await namesOnOneLine(page), 'names on one line').toBe(true);
+      await expectFits(page, width, `drill ${width} ${scheme}`);
+      if (SHOTS)
+        await page.screenshot({
+          path: `${SHOTS}/drill-${width}-${scheme}.png`,
+          fullPage: true,
+        });
+    });
+  }
+}
+
+test('제약해제결전: the highest 구간 first, its row marked; picking 1~24 changes skills and row', async ({
+  page,
+}) => {
+  await serve(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/raids/floor/fake');
+  const skills = main(page).locator('section.raid-skills');
+  await expect(skills.locator('.raid-basis')).toHaveText('100~124단계 기준');
+  await expect(main(page).getByRole('radio', { name: /^100~124/ })).toBeChecked();
+  await expect(main(page).locator('.raid-stat-table tbody.is-picked th')).toContainText(
+    '100~124단계',
+  );
+  // Every picture has its navy tile; the one without a picture keeps an empty column.
+  await expect(skills.locator('.raid-skill-icon.is-tile')).toHaveCount(1);
+  await expect(skills.locator('.raid-skill-icon')).toHaveCount(2);
+  await expect(main(page).locator('.raid-facts')).toContainText('50단계부터, 그 아래는 일반');
+
+  // A user presses the visible plate: the clipped radio under it takes no click of its own.
+  await main(page).getByRole('radiogroup', { name: '단계' }).getByText('1~24').click();
+  await expect(main(page).getByRole('radio', { name: /^1~24/ })).toBeChecked();
+  await expect(skills.locator('.raid-basis')).toHaveText('1~24단계 기준');
+  await expect(skills.getByRole('heading', { level: 3 }).first()).toHaveText('가짜 스킬 1');
+  await expect(main(page).locator('.raid-stat-table tbody.is-picked th')).toContainText('1~24단계');
+});
+
+test('제약해제결전: 20 seasons then 더 보기, and a season with no number reads 「—」', async ({
+  page,
+}) => {
+  await serve(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/raids/floor/fake');
+  const rows = main(page).locator('.raid-dated-row');
+  await expect(rows).toHaveCount(20);
+  await expect(main(page).locator('.raid-count')).toHaveText('20 / 25');
+  await main(page).getByRole('button', { name: '더 보기' }).click();
+  await expect(rows).toHaveCount(25);
+  await expect(rows.last().locator('.raid-dated-season')).toContainText('번호 없음');
+  await expect(rows.last().locator('.raid-dated-season [aria-hidden="true"]')).toHaveText('—');
+  // No season picking on this page.
+  await expect(main(page).locator('.floor-drill-row')).toHaveCount(0);
+});
+
+test('an unknown 제약해제결전 boss is not found', async ({ page }) => {
+  await serve(page);
+  await page.goto('/raids/floor/nobody');
+  await expect(main(page).getByRole('heading', { level: 1 })).toHaveText('없는 보스입니다.');
+});
+
+test('종합전술시험: pressing the other season changes facts, rules and the address together', async ({
+  page,
+}) => {
+  await serve(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/raids/drill/shooting');
+  const facts = main(page).locator('.raid-facts');
+  const rules = main(page).locator('section.raid-skills');
+  // Opens on the running season, at 4단계.
+  await expect(rules.locator('.raid-basis')).toHaveText(
+    '시즌 57 · 4단계 기준 · 지형과 방어 타입 말고',
+  );
+  await expect(facts).toContainText('방어 타입경장');
+  await expect(main(page).locator('.floor-drill-hint')).toBeVisible();
+  const buttons = main(page).locator('.floor-drill-row');
+  await expect(buttons.first()).toHaveAttribute('aria-pressed', 'true');
+
+  // 1단계 stays picked across the season change; it has no other rule.
+  const picker = main(page).getByRole('radiogroup', { name: '단계' });
+  await picker.getByText('1단계', { exact: true }).click();
+  await expect(rules).toContainText('이 단계에는 지형과 방어 타입 말고 다른 규칙이 없어요.');
+  await picker.getByText('2단계', { exact: true }).click();
+  await expect(main(page).getByRole('radio', { name: '2단계' })).toBeChecked();
+
+  // Scrolled to the row first, so the click itself scrolls nothing: the pick must not either.
+  await buttons.nth(1).scrollIntoViewIfNeeded();
+  const scroll = await page.evaluate(() => window.scrollY);
+  await buttons.nth(1).click();
+  await expect(page).toHaveURL(/\/raids\/drill\/shooting$/);
+  await expect(buttons.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(rules.locator('.raid-basis')).toHaveText(
+    '2026.10.01 시즌 · 2단계 기준 · 지형과 방어 타입 말고',
+  );
+  await expect(rules.getByRole('heading', { level: 3 })).toHaveText('옛 2단계 가짜 규칙');
+  await expect(facts).toContainText('방어 타입탄력');
+  await expect(facts).toContainText('시가지');
+  await expect(facts).toContainText('일본');
+  // The page's own live line (the frame has another).
+  await expect(main(page).locator('.raids > p[aria-live="polite"]')).toHaveText(
+    '번호 없는 시즌 규칙을 보여 줘요',
+  );
+  expect(await page.evaluate(() => window.scrollY), 'the scroll stays').toBe(scroll);
+
+  await buttons.first().click();
+  await expect(page).toHaveURL(/\?season=57$/);
+  await page.reload();
+  await expect(rules.locator('.raid-basis')).toContainText('시즌 57');
+});
+
+test('종합전술시험 with one season: no hint, no button rows', async ({ page }) => {
+  await serve(page, { ...DRILL, seasons: DRILL.seasons.slice(0, 1) });
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/raids/drill/shooting');
+  await expect(main(page).getByRole('heading', { level: 1 })).toHaveText('사격 시험');
+  await expect(main(page).locator('.floor-drill-hint')).toHaveCount(0);
+  await expect(main(page).locator('.floor-drill-row')).toHaveCount(0);
+  await expect(main(page).locator('.raid-dated-row.is-picked')).toHaveCount(0);
+});
+
+test('/bosses lists the two contents after the 총력전·대결전 bosses, while no 콘텐츠 is pressed', async ({
+  page,
+}) => {
+  await serveRaids(page);
+  await page.route('**/api/v1/multi-floor-raids', (route) =>
+    route.fulfill({ json: { bosses: [FLOOR.boss] } }),
+  );
+  await page.route('**/api/v1/drills', (route) =>
+    route.fulfill({
+      json: { drills: [DRILL.drill, { dungeonType: 'escort', artUrl: null, groundUrl: null }] },
+    }),
+  );
+  await serve(page);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/bosses');
+  const floor = main(page).getByRole('region', { name: '제약해제결전' });
+  const drill = main(page).getByRole('region', { name: '종합전술시험' });
+  await expect(floor.locator('.boss-card')).toHaveCount(1);
+  await expect(drill.getByRole('heading', { level: 3 })).toHaveText(['사격 시험', '호위 시험']);
+  await expectFits(page, 390, 'bosses with the two groups');
+  await main(page).getByRole('button', { name: '총력전' }).click();
+  await expect(floor).toHaveCount(0);
+  await main(page).getByRole('button', { name: '총력전' }).click();
+  await floor.getByRole('link').click();
+  await expect(page).toHaveURL('/raids/floor/fake');
+  await expect(main(page).getByRole('heading', { level: 1, name: '가짜 층 보스' })).toBeFocused();
+});

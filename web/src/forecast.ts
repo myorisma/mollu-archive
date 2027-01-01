@@ -341,7 +341,7 @@ export type RaidCard = {
 const CENTER_FACE = { x: 50, y: 50, scale: 1 };
 
 /** Each drill enemy's face point and scale in its square art (52.3). */
-const DRILL_FACES: Record<
+export const DRILL_FACES: Record<
   NonNullable<ForecastItem['timeAttack']>['dungeonType'],
   { fx: number; fy: number; k: number }
 > = {

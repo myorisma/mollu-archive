@@ -3,6 +3,7 @@ package mollu.archive.web
 import mollu.archive.basedata.Difficulty
 import mollu.archive.event.EventService
 import mollu.archive.jooq.tables.references.BOSSES
+import mollu.archive.jooq.tables.references.MULTI_FLOOR_RAIDS
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.jooq.tables.references.TACTICS
 import mollu.archive.tactic.TacticRules
@@ -100,6 +101,10 @@ class ScreenPages(
             Row("/raids", fixed("시즌 정보", "블루 아카이브 총력전·대결전 시즌 일정과 보스. $UNOFFICIAL")),
             Row("/bosses", fixed("보스 정보", "블루 아카이브 보스 목록과 보스별 정보. $UNOFFICIAL")),
             Row("/raids/{bossKey}") { (key) -> boss(key) },
+            Row("/raids/floor/{bossKey}") { (key) -> multiFloorRaid(key) },
+            Row("/raids/drill/{dungeonType}") { (type) ->
+                DRILL_NAMES[type]?.let { open(it, "블루 아카이브 종합전술시험 ${it}의 정보. $UNOFFICIAL") } ?: UNKNOWN
+            },
             Row("/stories/events", fixed("이벤트 스토리", "블루 아카이브 이벤트 목록과 이벤트별 정보. $UNOFFICIAL")),
             // On to the newest event's simulator.
             Row("/stories/events/treasure", closed),
@@ -163,6 +168,20 @@ class ScreenPages(
         return if (name == null) UNKNOWN else open(name, "블루 아카이브 보스 ${name}의 정보. $UNOFFICIAL")
     }
 
+    /** The newest raid ID's name, as the page shows it. */
+    private fun multiFloorRaid(key: String): ScreenPage {
+        val r = MULTI_FLOOR_RAIDS
+        val name =
+            dsl
+                .select(r.NAME)
+                .from(r)
+                .where(r.BOSS_KEY.eq(key))
+                .orderBy(r.RAID_ID.desc())
+                .limit(1)
+                .fetchOne(r.NAME)
+        return if (name == null) UNKNOWN else open(name, "블루 아카이브 제약해제결전 ${name}의 정보. $UNOFFICIAL")
+    }
+
     private fun student(id: String): ScreenPage {
         if (!ID.matches(id)) return UNKNOWN
         val name =
@@ -216,6 +235,10 @@ class ScreenPages(
 
         private val CLOSED = ScreenPage(ScreenAnswer.CLOSED)
         private val UNKNOWN = ScreenPage(ScreenAnswer.UNKNOWN)
+
+        /** The screen's drill names by dungeon type code (web/src/labels.ts DRILL_NAMES). */
+        private val DRILL_NAMES =
+            mapOf("shooting" to "사격 시험", "defense" to "방어 시험", "destruction" to "돌파 시험", "escort" to "호위 시험")
 
         /** The screen's difficulty words (web/src/labels.ts DIFFICULTY_LABELS). */
         private val DIFFICULTY_WORDS =
