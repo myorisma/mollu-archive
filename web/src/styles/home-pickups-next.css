@@ -1,0 +1,16 @@
+/* The opened 다음 모집 예정 (direction.md 62.7) ------------------------------------------------ */
+
+/* A scroll box from 60rem (home.css) cuts what is drawn outside it: 4px of padding, taken back by
+   the margin, holds the focus rings of the summary and the portraits (2px, 2px out) with nothing
+   moved, and the scroll padding keeps that room under a portrait the focus scrolls to. */
+@container home (inline-size >= 60rem) {
+  .home-pickups-next {
+    margin: -4px;
+    padding: 4px;
+    scroll-padding: 4px;
+  }
+
+  .home-pickups-now + .home-pickups-next {
+    margin-left: 0;
+  }
+}
