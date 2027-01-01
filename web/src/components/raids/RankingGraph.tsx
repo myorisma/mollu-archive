@@ -73,13 +73,16 @@ export function RankingGraph({
   season,
   curve,
   name,
+  onPlatinum,
 }: {
   season: RankingSeason;
   curve: Curve;
   name: string;
+  /** Given, this is 전체 alone and 플래티넘 구간 is the score curve: its segment calls this. */
+  onPlatinum?: () => void;
 }) {
   const hasCut = season.cut != null;
-  const [view, setView] = useState<RankView>(hasCut ? 'platinum' : 'whole');
+  const [view, setView] = useState<RankView>(hasCut && !onPlatinum ? 'platinum' : 'whole');
   const [zoom, setZoom] = useState<Range | null>(null);
   // The ranges each 「+」 left, so 「−」 goes back through them exactly: halving and doubling
   // rounded ranks drifts, and n 「−」 after n 「+」 could stop short of the whole view.
@@ -264,7 +267,9 @@ export function RankingGraph({
             aria-label="그래프 범위"
             parts={VIEWS}
             isOn={(value) => value === view}
-            onPress={(value) => show(null, value)}
+            onPress={(value) =>
+              value === 'platinum' && onPlatinum ? onPlatinum() : show(null, value)
+            }
           />
         )}
         <span className="rank-zoom">

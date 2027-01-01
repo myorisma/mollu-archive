@@ -411,3 +411,174 @@
     min-width: 20rem;
   }
 }
+
+/* ---- 플래티넘 구간 as a score curve (88.13, from 2027-01-01) ---- */
+
+/* The h2 and its 「?」; the head row is the bubble's box. */
+.rank-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.rank-title > h2 {
+  margin: 0;
+}
+
+/* The range of a zoom at the start of the buttons' row; under a 40rem card on its own line. */
+.rank-zoom:has(> .rank-zoom-range) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) 12px;
+}
+
+.rank-zoom-range {
+  margin-right: auto;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+@container rank-card (inline-size < 40rem) {
+  .rank-zoom-range {
+    flex: 1 0 100%;
+  }
+}
+
+/* The squares stay 32px: `ig-sub is-small` is wider by itself. */
+.rank-zoom-in > .rank-zoom-button.ig-sub {
+  min-width: 2rem;
+}
+
+/* The value line: always 40px, so the plot never moves. */
+.rank-read {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  margin-top: var(--space-2);
+}
+
+.rank-read-hint {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.rank-read-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  height: 38px;
+  padding: 0 12px;
+  border: 1.5px solid var(--ink-deep);
+  border-radius: 6px;
+  background: var(--paper);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rank-read-box > b {
+  color: var(--ink-deep);
+  font-size: 17px;
+}
+
+.rank-read-box > span {
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.rank-dist {
+  margin-top: var(--space-1);
+}
+
+/* Up and down stays the page's; a sideways drag zooms (88.13). */
+.rank-dist > svg {
+  touch-action: pan-y;
+}
+
+.rank-ground {
+  fill: color-mix(in srgb, var(--sky) 22%, transparent);
+}
+
+.rank-area {
+  fill: color-mix(in srgb, var(--ink-muted) 28%, transparent);
+  stroke: var(--ink-muted);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.rank-area.is-plat {
+  fill: color-mix(in srgb, var(--link) 38%, transparent);
+  stroke: var(--link);
+  stroke-width: 2;
+}
+
+.rank-axis,
+.rank-mark {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.rank-scale {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.rank-mark.is-cut {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.rank-label,
+.rank-gap {
+  fill: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.rank-label.is-cut {
+  fill: var(--ink);
+}
+
+.rank-label.is-count {
+  font-size: 11px;
+}
+
+.rank-gap {
+  font-size: 16px;
+}
+
+.rank-cut-line {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+.rank-pick-band {
+  fill: color-mix(in srgb, var(--link) 14%, transparent);
+}
+
+.rank-pick-at > line {
+  stroke: var(--ink-deep);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+
+.rank-pick-at > circle {
+  fill: var(--paper);
+  stroke: var(--ink-deep);
+  stroke-width: 2;
+}
+
+@media (forced-colors: active) {
+  .rank-ground,
+  .rank-pick-band {
+    fill: none;
+  }
+}

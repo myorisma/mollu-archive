@@ -64,7 +64,20 @@ const CURVE = [
   [284_374, 0],
 ];
 
-function serve(list: RankingSeason[]) {
+/** Made-up score bars for 284,374 runs: 1위 in 5,287만, the cut's bar 3,936만. */
+const BARS = {
+  width: 10_000,
+  bars: [
+    [29_990_000, 263_305],
+    [37_210_000, 500],
+    [38_000_000, 800],
+    [39_360_000, 15_000],
+    [40_000_000, 3_000],
+    [52_870_000, 1_769],
+  ],
+};
+
+function serve(list: RankingSeason[], scoreBars: typeof BARS | null = BARS) {
   return fakeServer({
     'GET /api/v1/me': notLoggedIn,
     'GET /api/v1/signup': () => Response.json(signupStatus()),
@@ -105,9 +118,9 @@ function serve(list: RankingSeason[]) {
       Response.json({ rankRewards: [], trophies: [], scoreRewards: [] }),
     'GET /api/v1/ranking-stats/seasons': () => Response.json({ seasons: list }),
     'GET /api/v1/ranking-stats/seasons/11': () =>
-      Response.json({ season: list.find((each) => each.seasonId === 11), curve: CURVE }),
+      Response.json({ season: list.find((each) => each.seasonId === 11), curve: CURVE, scoreBars }),
     'GET /api/v1/ranking-stats/seasons/12': () =>
-      Response.json({ season: list.find((each) => each.seasonId === 12), curve: CURVE }),
+      Response.json({ season: list.find((each) => each.seasonId === 12), curve: CURVE, scoreBars }),
   });
 }
 
@@ -152,9 +165,11 @@ describe('일본 서버 순위 on the boss page', () => {
       ['1위', '52,873,152점'],
     ]);
     expect(within(card()).getByRole('group', { name: '그래프 범위' })).toBeTruthy();
-    expect(card().querySelector('.filter-note')?.textContent).toBe(
-      '그래프를 옆으로 끌면 그 구간을 크게 볼 수 있어요.',
-    );
+    // 플래티넘 구간 is the score curve, its words in the 「?」 by the title.
+    expect(
+      within(card()).getByRole('group', { name: /^일본 시즌 93 점수 분포, 플래티넘 컷 20,000위/ }),
+    ).toBeTruthy();
+    expect(within(card()).getByRole('button', { name: '일본 서버 순위 도움말' })).toBeTruthy();
     // Whole, so 「−」 is off; 「+」 is on.
     expect(within(card()).getByRole('button', { name: '축소' }).getAttribute('aria-disabled')).toBe(
       'true',
@@ -227,6 +242,34 @@ describe('일본 서버 순위 on the boss page', () => {
     }
   });
 
+  it('opens a season without score bars on 전체, with the dotted box on 플래티넘 구간', async () => {
+    serve(BOTH, null);
+    await open('/raids/solo', '가짜 혼자');
+    const button = (name: string) => within(card()).getByRole('button', { name });
+    expect(button('전체').getAttribute('aria-pressed')).toBe('true');
+    expect(within(card()).getByRole('group', { name: /^일본 시즌 93 순위별 점수/ })).toBeTruthy();
+    fireEvent.click(within(card()).getByRole('button', { name: '일본 서버 순위 도움말' }));
+    expect(within(card()).getByRole('note').textContent).toContain('가로는 순위, 세로는 점수예요.');
+
+    fireEvent.click(button('플래티넘 구간'));
+    expect(card().querySelector('.list-empty')?.textContent).toBe(
+      '이 시즌은 점수 분포가 아직 없어요.「전체」를 누르면 이 시즌의 순위 곡선을 볼 수 있어요.',
+    );
+    expect(within(card()).queryByRole('button', { name: '확대' })).toBeNull();
+    expect(within(card()).queryByRole('button', { name: '일본 서버 순위 도움말' })).toBeNull();
+    // The numbers and 표로 보기 stay.
+    expect(cells(card())[0]).toEqual(['플래티넘 컷 (20,000위)', '39,366,880점']);
+    fireEvent.click(button('표로 보기'));
+    expect(card().querySelector('.rank-table')).not.toBeNull();
+  });
+
+  it('shows a season with score bars and no cut as the score curve alone, with no switch', async () => {
+    serve([ranking(11, { cut: null, runs: 12_000 }), ranking(12, { cut: 30_000_000 })]);
+    await open('/raids/solo', '가짜 혼자');
+    expect(within(card()).queryByRole('group', { name: '그래프 범위' })).toBeNull();
+    expect(within(card()).getByRole('group', { name: '일본 시즌 93 점수 분포' })).toBeTruthy();
+  });
+
   it('says why a season has no figures', async () => {
     serve(BOTH);
     await open('/raids/solo', '가짜 혼자');
@@ -241,8 +284,8 @@ describe('일본 서버 순위 on the boss page', () => {
     );
   });
 
-  it('shows a file shorter than its cut rank as 전체 alone, with no switch and no past row', async () => {
-    serve([ranking(11, { cut: null, runs: 12_000 }), ranking(12, { cut: 30_000_000 })]);
+  it('shows a season with neither a cut nor score bars as the rank curve alone, with no switch', async () => {
+    serve([ranking(11, { cut: null, runs: 12_000 }), ranking(12, { cut: 30_000_000 })], null);
     await open('/raids/solo', '가짜 혼자');
 
     expect(cells(card())).toEqual([

@@ -18,9 +18,18 @@ import {
 } from '../../rankingCurve';
 import { dateRangeText, dateText } from '../../tactic/format';
 import { Dropdown } from '../Dropdown';
+import { InlineHelp } from '../InlineHelp';
 import { TableScroll } from '../TableScroll';
 import { DifficultyWord } from './BossStats';
+import { DISTRIBUTION_HELP, RankingDistribution } from './RankingDistribution';
 import { RankingGraph } from './RankingGraph';
+
+/** The 「?」 on 전체 (88.13): the score curve's words do not fit the rank curve. */
+const WHOLE_HELP = [
+  '가로는 순위, 세로는 점수예요.',
+  '평평한 곳은 점수가 비슷한 기록이 많은 곳이에요.',
+  '옆으로 끌면 그 순위 구간을 크게 봐요. −를 누르면 돌아가요.',
+];
 
 /** Seasons that started before this have no ranking files (88.13 "No data"). */
 const FIRST_FILES = Date.parse('2022-12-01T00:00:00+09:00');
@@ -95,6 +104,8 @@ function RankingCardBody({
   const [reloads, setReloads] = useState(0);
   const [fetched, setFetched] = useState<Detail>({ status: 'loading' });
   const [asTable, setAsTable] = useState(false);
+  // The view picked for a season: 전체 (the rank curve) or 플래티넘 구간 (the score curve).
+  const [viewOf, setViewOf] = useState<{ seasonId: number; whole: boolean } | null>(null);
   // [reloads] is in the list to ask again after a failure.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useEffect(() => {
@@ -119,14 +130,34 @@ function RankingCardBody({
   const grand = picked.content === 'grand_assault';
   const loaded = stats && detail.status === 'loaded' ? detail.data : null;
   const curve = (loaded?.curve ?? []) as unknown as Curve;
+  // Seasons stored before the bars have none (undefined from an older server, too).
+  const scoreBars = loaded?.scoreBars ?? null;
+  const hasCut = stats?.cut != null;
+  // A season without score bars opens on 전체, which needs only the curve (88.13). Without a cut
+  // there is one view: the score curve, or the rank curve without bars.
+  const whole =
+    stats !== null &&
+    (hasCut ? (viewOf?.seasonId === stats.seasonId ? viewOf.whole : !scoreBars) : !scoreBars);
+  const pickView = (next: boolean) => stats && setViewOf({ seasonId: stats.seasonId, whole: next });
+  const help =
+    asTable || !loaded ? null : whole ? WHOLE_HELP : scoreBars ? DISTRIBUTION_HELP : null;
+  const graphName = (what: string) =>
+    `${japanSeasonName(picked)} ${what}${
+      stats?.cut != null
+        ? `, 플래티넘 컷 ${numberText(stats.platinumRank)}위 ${numberText(stats.cut)}점`
+        : ''
+    }`;
   const base = `일본 서버 기준${grand ? ', 세 장갑 점수 합계' : ''}${
     row?.forecast ? ` (한국 예상 ${dateText(row.startsAt)})` : ''
   }`;
 
   return (
     <section className="surface rank-card" aria-labelledby="rank-card-title">
-      <div className="raid-seasons-head">
-        <h2 id="rank-card-title">일본 서버 순위</h2>
+      <div className={help ? 'raid-seasons-head has-help' : 'raid-seasons-head'}>
+        <div className="rank-title">
+          <h2 id="rank-card-title">일본 서버 순위</h2>
+          {help && <InlineHelp label="일본 서버 순위" lines={help} />}
+        </div>
         {loaded && curve.length > 0 && (
           <button type="button" className="text-action" onClick={() => setAsTable(!asTable)}>
             {asTable ? '그래프로 보기' : '표로 보기'}
@@ -168,16 +199,22 @@ function RankingCardBody({
           <Numbers season={stats} curve={curve} />
           {asTable ? (
             <RankTable season={stats} curve={curve} />
-          ) : (
+          ) : whole ? (
             <RankingGraph
               key={stats.seasonId}
               season={stats}
               curve={curve}
-              name={`${japanSeasonName(picked)} 순위별 점수${
-                stats.cut != null
-                  ? `, 플래티넘 컷 ${numberText(stats.platinumRank)}위 ${numberText(stats.cut)}점`
-                  : ''
-              }`}
+              name={graphName('순위별 점수')}
+              onPlatinum={hasCut ? () => pickView(false) : undefined}
+            />
+          ) : (
+            <RankingDistribution
+              key={stats.seasonId}
+              season={stats}
+              scoreBars={scoreBars}
+              top={curve[0]?.[1] ?? null}
+              name={graphName('점수 분포')}
+              onView={() => pickView(true)}
             />
           )}
           <PastCuts japan={japan} picked={picked} list={list} />
