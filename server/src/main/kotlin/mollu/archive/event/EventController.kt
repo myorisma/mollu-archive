@@ -151,7 +151,8 @@ data class EventCurrencyResponse(
     /** Bonus high to low, then student ID. */
     val students: List<EventBonusStudentResponse>,
     /**
-     * `items/currency/<item ID>.png` (11.1 "Currency pictures"), a fixed key with no row: a file not
+     * `items/currency/<item ID>.webp` (11.1 "Currency pictures"; banner WebP plan 6.2, converted by
+     * `mollu currency-webp`), a fixed key with no row: a file not
      * uploaded yet answers 404 and the screen draws its square. Null while the prefix is taken down or
      * while the event has no Korean run.
      */
@@ -361,7 +362,7 @@ class EventService(
                                 .sortedWith(compareBy({ -it.bonusBp!! }, { it.studentId }))
                                 .map { EventBonusStudentResponse(it.studentId!!, it.bonusBp!!) },
                         pictureUrl =
-                            assets.urlOf("${AssetPrefixes.ITEM_CURRENCY}${currency.itemId}.png").takeIf { pictures },
+                            assets.urlOf("${AssetPrefixes.ITEM_CURRENCY}${currency.itemId}.webp").takeIf { pictures },
                     )
                 }
         return EventDetailResponse(

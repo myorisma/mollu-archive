@@ -397,7 +397,7 @@ class DetailPictureFillTest : BaseDataDbTest() {
     @Test
     fun `each kind stores its PNG at the setting design picked for it`() {
         // Design, 2027-01-01 (banner WebP plan, 6.2): q90 for the larger pictures, q95 with sharp YUV for
-        // the small flat icons, and the emblems, skill and grade icons and furniture stay PNG.
+        // the small flat icons and the furniture, and the emblems, skill and grade icons stay PNG.
         val banner = setOf(DetailPictureKind.WEAPON, DetailPictureKind.ENEMY, DetailPictureKind.PICKUP)
         val icon =
             setOf(
@@ -407,6 +407,7 @@ class DetailPictureFillTest : BaseDataDbTest() {
                 DetailPictureKind.REWARD_ITEM,
                 DetailPictureKind.REWARD_EQUIPMENT,
                 DetailPictureKind.REWARD_CURRENCY,
+                DetailPictureKind.REWARD_FURNITURE,
             )
         val png = TestPng.bytes(7)
         for (kind in DetailPictureKind.entries) {
@@ -420,8 +421,7 @@ class DetailPictureFillTest : BaseDataDbTest() {
             assertTrue(stored.contentEquals(expected), kind.value)
             val prefix = AssetPrefixes.prefixOf("${kind.prefix}x-000000000000.png")!!
             val webp = "image/webp" in AssetPrefixes.contentTypes.getValue(prefix)
-            // The reward kinds share items/reward/, so the furniture's prefix takes WebP too.
-            if (kind != DetailPictureKind.REWARD_FURNITURE) assertEquals(expected != null, webp, kind.value)
+            assertEquals(expected != null, webp, kind.value)
         }
         // A pickup JPEG stays the JPEG it is.
         assertNull(DetailPicture.ofFile(DetailPictureKind.PICKUP, "1000001-10001.jpg", "0".repeat(64)).convert)

@@ -200,8 +200,8 @@ object AssetPrefixes {
 
     /**
      * The reward item pictures (spec 11.1 "Exception: reward item pictures"), one folder per SchaleDB
-     * reward kind (`items/reward/<kind>/`), and the rank grade pictures of the 순위 보상 block. PNG, but
-     * WebP for the item, equipment and currency rewards ([DetailPictureKind.webp]; older keys PNG).
+     * reward kind (`items/reward/<kind>/`), and the rank grade pictures of the 순위 보상 block. WebP for
+     * every reward kind ([DetailPictureKind.webp]; older keys PNG), PNG for the grade pictures.
      * Uploaded and filled as the detail pictures ([DetailPictureUpload]); the server role may only read
      * and list them.
      */
@@ -210,7 +210,8 @@ object AssetPrefixes {
 
     /**
      * The event page's currency pictures (spec 11.1 "Currency pictures"), at fixed keys
-     * `<item ID>.png` with no row, uploaded by hand; the server only reads it.
+     * `<item ID>.webp` (older `.png`) with no row, converted by [EventCurrencyConvert] and uploaded by
+     * hand; the server only reads it.
      */
     const val ITEM_CURRENCY = "items/currency/"
 
@@ -283,7 +284,7 @@ object AssetPrefixes {
             ITEM_EQUIPMENT to setOf("image/png", "image/webp"),
             ITEM_GEAR to setOf("image/png", "image/webp"),
             ITEM_GIFT to setOf("image/png", "image/webp"),
-            ITEM_CURRENCY to setOf("image/png"),
+            ITEM_CURRENCY to setOf("image/png", "image/webp"),
             ITEM_REWARD to setOf("image/png", "image/webp"),
             UI_RAID_GRADE to setOf("image/png"),
             BOSS_SKILL_ICON to setOf("image/png"),
