@@ -8,6 +8,7 @@ import { ServerTag, Tag, type TagTone } from '../components/Tag';
 import { homeBirthdays, mainStoryLines } from '../forecast';
 import { MAIN_STORY_PATH, mainStoryHref, mainStoryOpen } from '../mainStory';
 import { KIND_LABEL, KIND_TAG, NEWS, NEWS_PATH, NEWS_TITLE, newsLine } from '../news';
+import { portraitHref } from '../studentDetail';
 import { dateText } from '../tactic/format';
 import { type NoteRow, noteBody, type UpdateNewsItem } from '../updateNote';
 import { HomePanel } from './HomeOngoing';
@@ -15,7 +16,8 @@ import { HomePanel } from './HomeOngoing';
 /**
  * 이번 달 생일 (design 62.4, home plan 4): the 미래시 list portraits, each with three lines: the
  * name, the date, the D-day ("오늘" on a strip). A past one keeps its third line empty so the rows
- * line up; nothing fades. Not a link until the 학생부 detail exists. No birthday draws no panel.
+ * line up; nothing fades. Each portrait, its lines too, links to the student (68.4). No birthday
+ * draws no panel.
  */
 export function HomeBirthdays({ birthdays, now }: { birthdays: HomeBirthday[]; now: Date }) {
   if (birthdays.length === 0) return null;
@@ -34,6 +36,7 @@ export function HomeBirthdays({ birthdays, now }: { birthdays: HomeBirthday[]; n
             collectionUrl={birthday.collectionUrl}
             imageUrl={birthday.imageUrl}
             size="list"
+            to={portraitHref(birthday)}
             caption={
               <>
                 <span className="birthday-date">

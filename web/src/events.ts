@@ -252,7 +252,7 @@ type PickupKnown = KnownStudent & { recruitKind?: Student['recruitKind'] };
 /**
  * The 픽업 학생 panels (90.8): one per run when the runs' students differ, with the run's Korean
  * dates (or 「예상」 for a forecast); one panel without them when they are the same. A student the
- * list lacks is "학생 {ID}" without pictures. Each student's band is its own run and New the server's
+ * list lacks has no name (the portrait draws "학생 {ID}" and no link) and no pictures. Each student's band is its own run and New the server's
  * (docs PR 746); a joined panel takes first and New when any of its runs gives them. The older runs
  * (`olderRuns`, plan 9) count in that rule; when they differ they follow, newest first, with
  * `older` set and their dates only.
@@ -271,7 +271,7 @@ export function pickupPanels(
       const seen = joined.flatMap((each) => each.students.filter((one) => one.id === id));
       return {
         id,
-        name: studentName(student ?? { id }),
+        name: student?.name ?? null,
         runType: seen.some((one) => one.runType === 'first') ? 'first' : 'rerun',
         isNew: seen.some((one) => one.isNew),
         collectionUrl: student?.collectionUrl ?? null,

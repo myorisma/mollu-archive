@@ -580,6 +580,19 @@ describe('the event page (90.2, 90.3)', () => {
     expect(runs[0].textContent).toContain('신규');
     expect(runs[1].textContent).toContain('복각');
     expect(runs[1].textContent).toContain('학생 9');
+    // Each portrait links to its student (68.4); not the one the list lacks.
+    const links = (run: Element) =>
+      [...run.querySelectorAll('.portrait')].map(
+        (one) => one.querySelector('a')?.getAttribute('href') ?? null,
+      );
+    expect(runs.flatMap(links).filter((href) => href === null)).toHaveLength(1);
+    expect(runs.flatMap(links).filter((href) => href?.startsWith('/students/'))).toHaveLength(3);
+    expect(
+      within(runs[1] as HTMLElement)
+        .getByText('학생 9')
+        .closest('.portrait')
+        ?.querySelector('a'),
+    ).toBeNull();
     // Without older runs of its own nothing folds, however many panels (90.8).
     expect(region.querySelector('details')).toBeNull();
   });

@@ -39,6 +39,19 @@
   --portrait-width: 4.5rem;
 }
 
+/* A portrait with a detail (68.4): the whole card is one link, laid out as the card was; its words
+   keep their own colours, and the hover turns the name --link-hover, as the 학생부 card's. It is
+   not positioned, so the band and the sticker still sit on the card. */
+.portrait-link {
+  display: flex;
+  flex-direction: column;
+  color: inherit;
+}
+
+.portrait-link:hover .portrait-base {
+  color: var(--link-hover);
+}
+
 /* The slanted panel: the rim is the panel's own ground, the picture a frame 2px inside it with the
    same slant. Light: white to --sky; dark: #3c6a9e to #1d3452. */
 .portrait-pic {

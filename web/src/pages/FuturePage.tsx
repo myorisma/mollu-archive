@@ -47,7 +47,9 @@ import {
 } from '../forecast';
 import { DRILL_NAMES, KIND_LABELS } from '../labels';
 import { mainStoryLabel } from '../scheduleText';
+import { portraitHref } from '../studentDetail';
 import { useArrivalFocus } from '../useArrivalFocus';
+import { useScrollPlace } from '../useScrollPlace';
 import { FutureTimeline } from './FutureTimeline';
 
 type Answer = { status: 'loaded'; forecast: Forecast } | { status: 'failed' };
@@ -76,6 +78,8 @@ export function FuturePage() {
       });
     return () => controller.abort();
   }, [reloads]);
+  // Back from a student the pickups link to finds the list where it was (68.4).
+  useScrollPlace(answer !== null);
 
   const now = new Date();
   const status = answer?.status === 'loaded' ? statusLine(answer.forecast) : null;
@@ -393,7 +397,7 @@ export function RaidCardView({ card }: { card: RaidCard }) {
  * The pickups (43.5 item 6) in their zone (design standard 55): a pink panel labelled "Pick Up!",
  * list portraits 72px wide wrapping 8px apart, each with its band, 신규 first with the "New" sticker.
  * A 리콜렉트·앙코르 run's [candidates] keep the notice's order, each band the kind alone, with no
- * sticker (plan 4.8).
+ * sticker (plan 4.8). Each portrait links to its student (68.4), except one the base data lacks.
  */
 export function PickupPortraits({
   students,
@@ -423,6 +427,7 @@ export function PickupPortraits({
             band={pickupBand(student, candidates) || null}
             rim={rimOf(student.kind)}
             size="list"
+            to={portraitHref(student)}
             // Silent: the band already says 신규.
             sticker={
               !candidates &&

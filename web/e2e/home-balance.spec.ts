@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { ForecastItem, Home } from '../src/api';
 import { item, sampleForecast } from '../src/testing/forecastFixtures';
-import { hideAriaReflection } from './editor';
+import { hideAriaReflection, seriousViolations } from './editor';
 import { applyDarkTheme } from './theme-attribute';
 
 // The home of direction.md 71 (Chromium): both columns of the battle row end at the same pixel,
@@ -764,3 +764,77 @@ test('74.4: the panel turns two columns at 28rem of its own width', async ({ pag
   expect(wide.nameBeside).toBe(true);
   expect(wide.wrapped).toEqual([]);
 });
+
+// 71.2 (user 2027-01-01, "보스카드 글자를 키울 필요는 없는데"): with a taller right stack the left
+// column's card rows grow, the pictures only. Every word, icon and the 예상 mark of a grown card keeps
+// the size and the place inside its card of the same card at its own height.
+for (const width of [1920, 1440, 1280, 1024]) {
+  test(`71.2 at ${width}: a grown card keeps its words and icons as at its own height`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await open(page, home(15, 'none'), tactical(true));
+    const row = page.locator('.home-battle-row');
+    const sideBySide = width >= 1280;
+    if (!sideBySide) {
+      // Under 60rem of content nothing grows.
+      await expect(row.locator('.home-left .future-card').first()).toHaveCSS('height', '128px');
+      await expectNoSidewaysScroll(page);
+      return;
+    }
+    await expect(row).toHaveAttribute('data-grow', '');
+    // Both reads in one go: the growth script puts data-grow back at the next resize.
+    const { grown, natural } = await row.evaluate((element) => {
+      const read = () =>
+        [...element.querySelectorAll('.home-left > :first-child .home-slot')].map((slot) => {
+          const card = slot.querySelector('.future-card');
+          const top = (card ?? slot).getBoundingClientRect().top;
+          return {
+            height: Math.round(card?.getBoundingClientRect().height ?? 0),
+            parts: [
+              ...slot.querySelectorAll(
+                '.ig-boss-name, .future-season, .ig-meta, .ig-meta .game-icon, .future-rule, .future-rule img, .future-kind .plate-tag',
+              ),
+            ].map((part) => {
+              const box = part.getBoundingClientRect();
+              return [
+                part.className,
+                getComputedStyle(part).fontSize,
+                Math.round((box.top - top) * 10) / 10,
+                Math.round(box.width * 10) / 10,
+                Math.round(box.height * 10) / 10,
+              ].join(' ');
+            }),
+          };
+        });
+      const grown = read();
+      delete (element as HTMLElement).dataset.grow;
+      const natural = read();
+      (element as HTMLElement).dataset.grow = '';
+      return { grown, natural };
+    });
+    expect(grown.map((slot) => slot.parts)).toEqual(natural.map((slot) => slot.parts));
+    expect(grown.flatMap((slot) => slot.parts).length).toBeGreaterThan(4);
+    const cards = grown.filter((slot) => slot.height > 0);
+    expect(cards.length).toBeGreaterThan(0);
+    for (const [index, slot] of grown.entries()) {
+      if (slot.height === 0) continue;
+      expect(slot.height, `card ${index} grew`).toBeGreaterThan(natural[index].height);
+      expect(slot.height - natural[index].height, `card ${index} at most 3rem`).toBeLessThanOrEqual(
+        48,
+      );
+    }
+    await expectNoSidewaysScroll(page);
+    expect(await seriousViolations(page)).toEqual([]);
+  });
+}
+
+async function expectNoSidewaysScroll(page: Page): Promise<void> {
+  const x = await page.evaluate(() => {
+    window.scrollTo(9999, window.scrollY);
+    const moved = window.scrollX;
+    window.scrollTo(0, window.scrollY);
+    return moved;
+  });
+  expect(x, 'no sideways scroll').toBe(0);
+}
