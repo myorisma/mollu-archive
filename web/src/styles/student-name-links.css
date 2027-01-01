@@ -2,17 +2,27 @@
 
 /*
  * Where a student card has a press of its own, the name under it is the link to the student:
- * --link, --link-hover on hover, the focus ring. The read screen's 편성 card: the base name, its hit
- * area 12px above and below (the clip is on the inner span), the variant line muted as before.
+ * --link, --link-hover on hover, the focus ring, painted over the picture above so the ring is whole.
+ * The read screen's 편성 card: the base name (the clip is on the inner span), the variant line muted
+ * as before.
  */
 .fcard-name-link {
+  position: relative;
+  z-index: 1;
   grid-area: base;
   display: block;
   min-width: 0;
   max-width: 100%;
-  margin-block: -12px;
-  padding-block: 12px;
   color: var(--link);
+}
+
+/* The press area: from the name down, 44px at least (rules 2), into the space under the card and
+   never over the picture. */
+.fcard-name-link::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: max(100%, 44px);
 }
 
 .fcard-name-link:hover {
@@ -32,6 +42,8 @@
 }
 
 .mys-card-name {
+  position: relative;
+  z-index: 1;
   display: block;
   margin-bottom: -9px;
   padding-bottom: 9px;
