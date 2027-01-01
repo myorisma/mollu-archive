@@ -740,6 +740,7 @@ async function boxOf(target: Locator) {
 test('다시 불러오기 keeps the focus through a second failure, then puts it on 저장', async ({
   page,
 }) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
   await startWriting(page);
   const publicId = await makeOnNewScreen(page);
   let reads = 0;
