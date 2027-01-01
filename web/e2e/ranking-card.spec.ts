@@ -306,6 +306,79 @@ test('at 390 on 전체 the value box never covers the cut line', async ({ page }
   }
 });
 
+/** Whether the plot's value box covers the cut line or its labels. */
+const onCut = (page: Page) =>
+  plot(page).evaluate((element) => {
+    const box = element.querySelector('.rank-box')?.getBoundingClientRect();
+    if (!box) return false;
+    return ['line.rank-cut', '.rank-cut-name', '.rank-cut-value'].some((selector) => {
+      const cut = element.querySelector(selector)?.getBoundingClientRect();
+      return (
+        !!cut &&
+        box.left < cut.right &&
+        cut.left < box.right &&
+        box.top < cut.bottom &&
+        cut.top < box.bottom
+      );
+    });
+  });
+
+test('at 320 on a 대결전 플래티넘 구간 with no clear spot, the value box leaves the plot for the zoom row', async ({
+  page,
+  browserName,
+}) => {
+  // WebKit lays this made-up curve out with a clear spot at 320; Chromium has none.
+  test.skip(browserName === 'webkit', 'a clear spot in WebKit');
+  await openCard(page, 320, 'kaiten');
+  const controls = card(page).locator('.rank-controls');
+  const height = (await controls.boundingBox())?.height;
+  const outside = card(page).locator('.rank-zoom-value');
+  const live = card(page).locator('.rank-live .visually-hidden');
+  await plot(page).focus();
+  await page.keyboard.press('Home');
+  let moved = 0;
+  for (let press = 0; press < 20; press++) {
+    expect(await onCut(page), `press ${press}`).toBe(false);
+    if ((await outside.count()) > 0) {
+      moved++;
+      // The same rank and score as the live text, which reads as before.
+      const [rank, score] = ((await live.textContent()) ?? '').split(', ');
+      await expect(outside).toHaveText(`${rank} · ${score}`);
+      await expect(outside.locator('b')).toHaveText(rank ?? '');
+      // One line keeps the row's height; only a box wrapped at 「 · 」 may grow it.
+      const lines = await outside.evaluate((element) => {
+        const [first, second] = [...element.children].map((part) => part.getBoundingClientRect());
+        return first && second && second.top >= first.bottom - 1 ? 2 : 1;
+      });
+      if (lines === 1) expect((await controls.boundingBox())?.height).toBe(height);
+      // The dot stays on the plot.
+      await expect(plot(page).locator('.rank-pointer circle')).toHaveCount(1);
+    }
+    await page.keyboard.press('ArrowRight');
+  }
+  expect(moved).toBeGreaterThan(0);
+  await page.keyboard.press('End');
+  await expect(outside).toHaveText(/^25,870위 · /);
+  await page.evaluate(() => window.scrollTo(9999, 0));
+  expect(await page.evaluate(() => window.scrollX)).toBe(0);
+});
+
+for (const width of [360, 390]) {
+  test(`at ${width} on a 대결전 플래티넘 구간 the value box stays on the plot, off the cut`, async ({
+    page,
+  }) => {
+    await openCard(page, width, 'kaiten');
+    await plot(page).focus();
+    await page.keyboard.press('Home');
+    for (let press = 0; press < 20; press++) {
+      await expect(plot(page).locator('.rank-box')).toHaveCount(1);
+      expect(await onCut(page), `press ${press}`).toBe(false);
+      await expect(card(page).locator('.rank-zoom-value')).toHaveCount(0);
+      await page.keyboard.press('ArrowRight');
+    }
+  });
+}
+
 test('표로 보기 reads every band, with the cut by its line', async ({ page }) => {
   await openCard(page, 390);
   await card(page).getByRole('button', { name: '표로 보기' }).click();

@@ -50,7 +50,37 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
   margin-inline-start: auto;
+}
+
+/* The value box with no clear spot on the plot (88.13, 320): one line as tall as the buttons, so
+   the row keeps its height; it wraps at 「 · 」 only when even that does not fit. */
+.rank-zoom-value {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.3em;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 2rem;
+  padding: 5px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--size-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.rank-zoom-value b {
+  color: var(--ink-deep);
+  font-weight: 700;
+}
+
+.rank-zoom-value > span {
+  white-space: nowrap;
 }
 
 /* Drawn 32px, pressed 44px (rules 2): 12px between the squares, so the press areas meet. */

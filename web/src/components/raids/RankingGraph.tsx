@@ -153,6 +153,7 @@ export function RankingGraph({
 
   const bandOf = (rank: number) => (seasonBands.length > 0 ? bandAt(season, rank) : null);
   const box = shown && !band && plot.w > 0 ? valueBox(shown, bandOf(shown.rank)) : null;
+  const place = box?.place;
   function valueBox(at: Pointer, difficulty: ReturnType<typeof bandOf>) {
     // A score under the 플래티넘 구간 axis: the dot sits whole on the plot's bottom edge at its rank,
     // with no drop line; the box keeps the real rank and score (88.13).
@@ -181,13 +182,8 @@ export function RankingGraph({
     const clearOfCut =
       placeBox(small, point, plot, [], blocks) ??
       (blocks.some((block) => overlaps(block, lowerRight)) ? null : lowerRight);
-    if (clearOfCut) return { place: clearOfCut, words: lines, point, under };
-    return {
-      place: { x: plot.x + 4, y: plot.y + plot.h - small.h - 4, ...small },
-      words: lines,
-      point,
-      under,
-    };
+    // With no spot clear of the cut either (320), the box leaves the plot for the zoom row.
+    return { place: clearOfCut, words: lines, point, under };
   }
 
   const svgPoint = (event: PointerEvent<SVGSVGElement>) => {
@@ -270,6 +266,16 @@ export function RankingGraph({
           />
         )}
         <span className="rank-zoom">
+          {box && !place && (
+            // Read by the live region below, as the plot's box is.
+            <span className="rank-zoom-value" aria-hidden="true">
+              {/* Wrapped, the 「 · 」 ends the first line. */}
+              <span>
+                <b>{box.words[0]}</b> ·{' '}
+              </span>
+              <span>{box.words[1]}</span>
+            </span>
+          )}
           {zoom && (
             <button
               type="button"
@@ -464,25 +470,29 @@ export function RankingGraph({
                   />
                 )}
                 <circle cx={box.point[0]} cy={box.point[1]} r={DOT} />
-                <rect
-                  className="rank-box"
-                  x={box.place.x}
-                  y={box.place.y}
-                  width={box.place.w}
-                  height={box.place.h}
-                  rx={4}
-                />
-                {box.words.map((word, at) => (
-                  <text
-                    key={word}
-                    className={at === 0 ? 'rank-box-rank' : 'rank-box-line'}
-                    x={box.place.x + 10}
-                    y={box.place.y + 6 + 18 * at + 13}
-                    lang={at === 2 ? 'en' : undefined}
-                  >
-                    {word}
-                  </text>
-                ))}
+                {place && (
+                  <>
+                    <rect
+                      className="rank-box"
+                      x={place.x}
+                      y={place.y}
+                      width={place.w}
+                      height={place.h}
+                      rx={4}
+                    />
+                    {box.words.map((word, at) => (
+                      <text
+                        key={word}
+                        className={at === 0 ? 'rank-box-rank' : 'rank-box-line'}
+                        x={place.x + 10}
+                        y={place.y + 6 + 18 * at + 13}
+                        lang={at === 2 ? 'en' : undefined}
+                      >
+                        {word}
+                      </text>
+                    ))}
+                  </>
+                )}
               </g>
             )}
           </svg>
