@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
 import { applyDarkTheme } from './theme-attribute';
 
@@ -26,7 +26,7 @@ const PICKUP = 90_001;
 const OTHER = 90_002;
 const LONG_A = 90_003;
 const LONG_B = 90_004;
-// Made-up names as long as the longest real ones.
+// Student names with a costume, as long as the longest.
 const NAMES: Record<number, string> = {
   [PICKUP]: '세리나(크리스마스)',
   [OTHER]: '코토네',
@@ -252,14 +252,31 @@ async function expectCardsAndStripFit(page: Page, what: string) {
           const next = card.nextElementSibling;
           return next && next.getBoundingClientRect().top < card.getBoundingClientRect().bottom;
         }).length,
-        // No wider than the record cards beside it (50rem, rules §8).
-        beyond: cards.filter((card) => {
-          const right = Math.max(
-            ...[...(card.parentElement?.querySelectorAll('.rr-card') ?? [])].map(
-              (each) => each.getBoundingClientRect().right,
-            ),
-          );
-          return Number.isFinite(right) && card.getBoundingClientRect().right > right + 0.5;
+        // Edges as on the sheets (85.3b): from two record columns flush with the grid; in one column
+        // flush with the record card under it (the period's top card: from the period's start, at
+        // most 50rem, as its records are indented under their event).
+        unflush: cards.filter((card) => {
+          const near = (a: number, b: number) => Math.abs(a - b) < 1;
+          const box = card.getBoundingClientRect();
+          const grid = card.parentElement as HTMLElement;
+          const style = getComputedStyle(grid);
+          const outer = grid.getBoundingClientRect();
+          const left =
+            outer.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
+          const right =
+            outer.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight);
+          const anyCards = document.querySelector('.rr-cards');
+          const two =
+            !!anyCards && getComputedStyle(anyCards).gridTemplateColumns.split(' ').length > 1;
+          if (two) return !(near(box.left, left) && near(box.right, right));
+          const record = grid.classList.contains('rr-cards')
+            ? grid.querySelector('.rr-card')
+            : null;
+          if (record) {
+            const under = record.getBoundingClientRect();
+            return !(near(box.left, under.left) && near(box.right, under.right));
+          }
+          return !(near(box.left, left) && near(box.width, Math.min(right - left, 800)));
         }).length,
         // Under 40rem the button stays on the title's line; the students go under it.
         titleAndButton: cards.map((card) => {
@@ -274,7 +291,7 @@ async function expectCardsAndStripFit(page: Page, what: string) {
     expect.soft(found.wrapped, `${at}: one line each`).toEqual([]);
     expect.soft(found.outside, `${at}: nothing outside its card`).toEqual([]);
     expect.soft(found.titleAndButton, `${at}: the button on the title's line`).not.toContain(false);
-    expect.soft(found.beyond, `${at}: no card past the record cards`).toBe(0);
+    expect.soft(found.unflush, `${at}: the card's edges as on the sheets`).toBe(0);
     expect.soft(found.ownRow, `${at}: the card on a row of its own`).toBe(0);
     if (found.column >= 40) {
       expect
@@ -367,21 +384,30 @@ for (const scheme of ['light', 'dark'] as const) {
     const card = page.locator('.rr-exchange-card');
     await expect(card.locator('.rr-exchange-name')).toHaveCount(3);
     await expect(card.locator('.pickup-new')).toHaveCount(3);
-    const lines = await card.evaluate((box) => {
-      const students = [...box.querySelectorAll('.rr-exchange-student')];
-      const top = (each: Element) => Math.round(each.getBoundingClientRect().top);
-      return students.map((each) => {
-        const name = each.querySelector('.rr-exchange-name') as HTMLElement;
-        return {
-          name: name.title || name.textContent,
-          together: students.filter((other) => top(other) === top(each)).length,
-          cut: name.scrollWidth > name.clientWidth,
-        };
-      });
-    });
-    // Each student on a line of its own, and "…" never on a line shared with another student.
+    const lines = await namesAt(card);
+    // Each student on a line of its own; a name ends in "…" only when the student alone is wider
+    // than the card's list.
     expect(lines.map((line) => line.together)).toEqual([1, 1, 1]);
-    expect(lines.filter((line) => line.cut && line.together > 1)).toEqual([]);
+    expect(lines.map((line) => line.cut)).toEqual(lines.map((line) => line.wider));
+    expect(await sideways(page)).toBe(0);
+  });
+
+  test(`at 320 the period's top card with a long name fits, "…" only when wider (85.3b, ${scheme})`, async ({
+    page,
+  }) => {
+    if (scheme === 'dark') await applyDarkTheme(page);
+    await signUp(page, MEMBER_SUBJECT, '모집회원');
+    // No event group has this exchange's event: it goes to the period's top.
+    await serve(page, 500, 500, {
+      events: [EVENT_A, EVENT_A],
+      exchanged: [{ id: LONG_A, eventId: null, isNew: true }],
+    });
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.goto('/me/recruitment');
+    const card = page.locator('.rr-period > .rr-exchange-card');
+    await expect(card.locator('.rr-exchange-name')).toHaveText(NAMES[LONG_A]);
+    const lines = await namesAt(card);
+    expect(lines.map((line) => line.cut)).toEqual(lines.map((line) => line.wider));
     expect(await sideways(page)).toBe(0);
   });
 
@@ -451,6 +477,24 @@ test('a save moves nothing at 390 and 320: 「바꾸는 중」 is read out, the 
   release();
   await expect(group).not.toHaveAttribute('aria-busy', 'true');
 });
+
+/** Each student of [card]: how many share its line, whether its name is cut, and whether it alone
+ * is wider than the list (its width with the whole name). */
+const namesAt = (card: Locator) =>
+  card.evaluate((box) => {
+    const list = box.querySelector('.rr-exchange-card-list') as HTMLElement;
+    const students = [...box.querySelectorAll('.rr-exchange-student')];
+    const top = (each: Element) => Math.round(each.getBoundingClientRect().top);
+    return students.map((each) => {
+      const name = each.querySelector('.rr-exchange-name') as HTMLElement;
+      const whole = each.getBoundingClientRect().width + name.scrollWidth - name.clientWidth;
+      return {
+        together: students.filter((other) => top(other) === top(each)).length,
+        cut: name.scrollWidth > name.clientWidth,
+        wider: whole > list.clientWidth + 0.5,
+      };
+    });
+  });
 
 const sideways = (page: Page) =>
   page.evaluate(() => {

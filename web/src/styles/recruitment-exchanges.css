@@ -116,6 +116,9 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
   background: color-mix(in srgb, var(--fog) 70%, var(--paper));
+  /* Its width comes from the grid, not from its whole nowrap names, so a long name ends in "…"
+     instead of widening a single auto column past a 320px screen (review of PR 715). */
+  contain: inline-size;
 }
 
 .rr-exchange-card-title {
@@ -139,14 +142,10 @@
   list-style: none;
 }
 
-/* Its own width as its basis, so the list breaks lines at full names; only a student alone on a
-   line and still wider than the card shrinks its name to "…" (design, review of PR 715). */
 .rr-exchange-student {
   display: inline-flex;
-  flex: 0 1 auto;
   align-items: center;
   gap: 8px;
-  min-width: 0;
   max-width: 100%;
 }
 
@@ -198,8 +197,6 @@
 
 /* One line; a name too long for the card ends in "…" (its title says it), the badges kept. */
 .rr-exchange-name {
-  /* Shrinks to its "…" instead of widening the student past a 320px card (CI, 3 students). */
-  min-width: 0;
   overflow: hidden;
   color: var(--ink);
   font-size: var(--size-sm);
@@ -231,18 +228,11 @@
   margin-inline-start: auto;
 }
 
-/* As wide as a record card: at most 50rem in one column (rules §8); from 100rem, where the record
-   cards stand in two columns 12px apart, one column's width (an event with one record ended short
-   of it in CI at 1920). */
+/* Across the whole record grid (85.3b); in one column as wide as the record card under it, at most
+   50rem (rules §8). */
 @container rr (inline-size < 100rem) {
   .rr-exchange-card {
     max-width: 50rem;
-  }
-}
-
-@container rr (inline-size >= 100rem) {
-  .rr-exchange-card {
-    max-width: calc((100% - 12px) / 2);
   }
 }
 
