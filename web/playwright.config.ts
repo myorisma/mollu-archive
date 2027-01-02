@@ -185,6 +185,9 @@ const EVENTS = /[\\/]event(s|-page|-videos)\.spec\.ts$/;
 const COUPONS = /[\\/](coupons|login-gifts)\.spec\.ts$/;
 const PICKUPS = /[\\/]pickups\.spec\.ts$/;
 
+/** 보스 통계 joined 시즌 정보 (direction.md 88.19): the card's cut line, the grid and the back link. */
+const MENU_MERGE = /[\\/]menu-merge\.spec\.ts$/;
+
 /** The 총력전·대결전 kind word (direction.md 88.7): one line in its ink, in WebKit too. */
 const KIND_WORD = /[\\/]kind-word\.spec\.ts$/;
 
@@ -288,6 +291,7 @@ export default defineConfig({
         NEWS_TAG,
         COUPONS,
         PICKUPS,
+        MENU_MERGE,
         KIND_WORD,
         EVENTS,
         BOSS_SKILLS,

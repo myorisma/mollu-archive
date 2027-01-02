@@ -1,5 +1,5 @@
 import { type FormEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate, useNavigationType } from 'react-router';
+import { useLocation, useNavigationType } from 'react-router';
 import {
   type ArmorType,
   type Boss,
@@ -19,6 +19,7 @@ import {
   type Season,
   type Student,
 } from '../api';
+import { BackLink } from '../components/BackLink';
 import { BossPicker } from '../components/BossPicker';
 import { Dropdown } from '../components/Dropdown';
 import { StudentPicker } from '../components/editor/StudentPicker';
@@ -57,6 +58,7 @@ import {
   TABS,
 } from '../rankingSearch';
 import { difficultyAt, handedParties, newTacticHref, tacticSearchHref } from '../rankingStats';
+import { keepOrigin, statsBack, statsOrigin, useStatsNavigate } from '../statsOrigin';
 import { TacticNames } from '../tactic/names';
 import { useArrivalFocus } from '../useArrivalFocus';
 import { TabList } from './StudentDetailPage';
@@ -151,7 +153,7 @@ function resolve(state: SearchState, base: Base): Resolved {
  */
 export function BossStatsPage() {
   const location = useLocation();
-  const navigate = useNavigate();
+  const navigate = useStatsNavigate();
   const navigationType = useNavigationType();
   const state = useMemo(() => readSearch(location.search), [location.search]);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -235,9 +237,14 @@ export function BossStatsPage() {
 
   const tabLabel = TABS.find((each) => each.value === state.tab)?.label ?? '요약';
   const pageWord = state.page === 1 ? '' : ` ${state.page}페이지`;
+  const back = statsBack(statsOrigin(location.state));
   return (
     <div className="list-page rank-page stats-page">
       <title>{`보스 통계${state.tab === 'summary' ? '' : ` · ${tabLabel}`}${pageWord} · ${SITE}`}</title>
+      {/* The page that opened it (direction.md 88.19): a link, never a step back in history. */}
+      <BackLink path={back.path} entry={back.entry}>
+        {back.label}
+      </BackLink>
       <div className="raid-title">
         <h1 ref={heading} tabIndex={-1}>
           보스 통계
@@ -712,7 +719,8 @@ function Results({
   focusHeading,
   names,
 }: PanelProps & { names: ResultNames }) {
-  const navigate = useNavigate();
+  const navigate = useStatsNavigate();
+  const kept = keepOrigin(useLocation().state);
   const { choice } = resolved;
   const seasonId = choice.season.id;
   const query = countedQuery(resolved, state);
@@ -824,7 +832,12 @@ function Results({
             ))}
           </ol>
           {sets.totalPages > 1 && (
-            <Pager page={sets.page} totalPages={sets.totalPages} addressOf={addressOf} />
+            <Pager
+              page={sets.page}
+              totalPages={sets.totalPages}
+              addressOf={addressOf}
+              state={kept}
+            />
           )}
           {/* Says which page came after a pager move; always here, so a screen reader hears it. */}
           <p className="visually-hidden" aria-live="polite">
@@ -863,7 +876,8 @@ function RankPanel({
   names: ResultNames;
   footFor: (at: { rank: number; score: number }) => (parties: HandedParty[]) => ReactNode;
 }) {
-  const navigate = useNavigate();
+  const navigate = useStatsNavigate();
+  const kept = keepOrigin(useLocation().state);
   const { choice, armor } = resolved;
   const seasonId = choice.season.id;
   const key = `${seasonId} ${armor} ${state.page}`;
@@ -1004,7 +1018,12 @@ function RankPanel({
             ))}
           </ol>
           {current.totalPages > 1 && (
-            <Pager page={current.page} totalPages={current.totalPages} addressOf={addressOf} />
+            <Pager
+              page={current.page}
+              totalPages={current.totalPages}
+              addressOf={addressOf}
+              state={kept}
+            />
           )}
           <p className="visually-hidden" aria-live="polite">
             {paged && current.totalPages > 1

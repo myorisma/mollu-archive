@@ -25,14 +25,17 @@ export function Pager({
   page,
   totalPages,
   addressOf,
+  state,
 }: {
   page: number;
   totalPages: number;
   addressOf: (page: number) => string;
+  /** The entry state each page's link hands on (보스 통계's origin, direction.md 88.19). */
+  state?: unknown;
 }) {
   const step = (label: string, to: number) =>
     to >= 1 && to <= totalPages ? (
-      <Link className="pager-item" to={addressOf(to)}>
+      <Link className="pager-item" to={addressOf(to)} state={state}>
         {label}
       </Link>
     ) : (

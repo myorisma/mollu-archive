@@ -176,7 +176,7 @@ export const RANKINGS = [
   }),
 ];
 
-const EXTRA_SEASONS = [
+export const EXTRA_SEASONS = [
   { id: 92, bossKey: 'binah', jp: ['92', '2026-10-01', '2026-10-08'] },
   { id: 39, bossKey: 'kaiten', jp: ['39', '2026-06-01', '2026-06-08'] },
 ].map(({ id, bossKey, jp: [display, start, end] }) => ({

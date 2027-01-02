@@ -19,7 +19,6 @@ const TOP = [
     '모집 추천 /pickups',
     '시즌 정보 /raids',
     '보스 정보 /bosses',
-    '보스 통계 /stats',
     '택틱 /tactics',
     '학생부 /students',
     '메인 스토리 /stories/main',
@@ -84,7 +83,6 @@ describe('SITE_NAV', () => {
     expect(items.filter((item) => item.beta).map((item) => item.href)).toEqual([
       '/raids',
       '/bosses',
-      '/stats',
       '/stories/main',
       '/stories/events',
       '/coupons',
@@ -136,7 +134,7 @@ describe('comingSoonScreens', () => {
 });
 
 describe('isCurrentItem', () => {
-  const tactics = SITE_NAV[0].items[6];
+  const tactics = SITE_NAV[0].items[5];
 
   it.each([
     ['/tactics', true],
@@ -161,6 +159,8 @@ describe('isCurrentItem below another address', () => {
     ['/bosses', 'bosses'],
     ['/raidsx', null],
     ['/bosses/binah', null],
+    // 보스 통계 joined 시즌 정보 (direction.md 88.19).
+    ['/stats', 'raids'],
   ])('on %s marks %s', (path, current) => {
     expect([raids?.label, bosses?.label]).toEqual(['시즌 정보', '보스 정보']);
     expect(raids && isCurrentItem(raids, path)).toBe(current === 'raids');

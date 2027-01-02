@@ -302,11 +302,11 @@ describe("the menu list's cue", () => {
   };
 
   it('shows at each edge with hidden rows, on scroll, with the answer and with a fold', async () => {
-    // A guest's two groups, 8 rows of 352px, fit 354px.
-    room = 354;
+    // A guest's two groups, 7 rows of 308px, fit 310px.
+    room = 310;
     const frame = frameAt('/future');
     expect(cueOf(frame.list)).toBe('');
-    // 나의 집무실 adds 6 rows: 616px.
+    // 나의 집무실 adds 6 rows: 572px.
     await frame.answer(Response.json(member()));
     expect(cueOf(frame.list)).toBe('has-end');
     scrollTo(frame.list, 100);
@@ -314,7 +314,7 @@ describe("the menu list's cue", () => {
     scrollTo(frame.list, 262);
     expect(cueOf(frame.list)).toBe('has-start');
     scrollTo(frame.list, 0);
-    room = 616;
+    room = 572;
     frame.press('스토리');
     expect(cueOf(frame.list)).toBe('');
   });
@@ -335,8 +335,8 @@ describe("the menu list's cue", () => {
 });
 
 describe("the current page's row", () => {
-  // 내 학생 is the 11th of a member's 14 rows: 440 to 484px, so 200px down shows it 16px clear.
-  const STUDENTS = 484 + 16 - 300;
+  // 내 학생 is the 10th of a member's 13 rows: 396 to 440px, so 156px down shows it 16px clear.
+  const STUDENTS = 440 + 16 - 300;
 
   it('comes into view when the answer adds it, and the person keeps the scroll after', async () => {
     const frame = frameAt('/me/students');
@@ -351,12 +351,12 @@ describe("the current page's row", () => {
   });
 
   it('comes into view on the first draw and on another page, by the least', async () => {
-    // 택틱 is the 5th row, 176 to 220px: 136px down in a room of 100px.
+    // 택틱 is the 4th row, 132 to 176px: 92px down in a room of 100px.
     room = 100;
     const frame = frameAt('/tactics');
-    expect(frame.list.scrollTop).toBe(136);
+    expect(frame.list.scrollTop).toBe(92);
     await frame.answer(Response.json(member()));
-    expect(frame.list.scrollTop).toBe(136);
+    expect(frame.list.scrollTop).toBe(92);
     // Up again: 시즌 정보 is the 2nd, 44px, less the 16px kept clear.
     frame.moveTo('/raids');
     expect(frame.list.scrollTop).toBe(28);

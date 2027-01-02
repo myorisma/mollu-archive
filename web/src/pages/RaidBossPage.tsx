@@ -51,6 +51,7 @@ import {
 } from '../raids';
 import { numberText } from '../rankingCurve';
 import { readSearch, searchAddress } from '../rankingSearch';
+import { statsFrom } from '../statsOrigin';
 import { describeSkill } from '../studentDetail';
 import { bossPictures } from '../tactic/editor/preview';
 import { dateRangeText } from '../tactic/format';
@@ -175,6 +176,7 @@ function BossView({
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocus(heading);
   const icons = useIcons();
+  const location = useLocation();
   const [content, setContent] = useState<RaidContent | null>(null);
   const tall = usePicture(boss.portraitUrl, 'background');
   const ranking = useRankingList();
@@ -314,6 +316,7 @@ function BossView({
               <Link
                 className="text-action"
                 to={searchAddress({ ...readSearch(''), boss: boss.key })}
+                state={statsFrom(location)}
               >
                 보스 통계 ›
               </Link>
