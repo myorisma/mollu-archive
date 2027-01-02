@@ -226,7 +226,7 @@ class RankingImportTest {
         assertEquals(1, insane.get("party_count", Int::class.java))
         assertEquals(1, insane.get("best_rank"))
         assertEquals(
-            """[{"assists": {"105": 2}, "opening": null, "students": [101, 102, 105], "openingClears": 0}]""",
+            """[{"assists": {"105": 2}, "students": [101, 102, 105]}]""",
             insane.get("parties").toString(),
         )
         val extreme = sets.filter { it.get("difficulty") == "extreme" }.map { it.get("clears") }
@@ -253,9 +253,7 @@ class RankingImportTest {
             listOf<Any?>(0, 2, 99998),
             listOf(insaneFewest.get(1, Int::class.java), insaneFewest.get(2), insaneFewest.get(3)),
         )
-        assertTrue(insaneFewest.get(4).toString().contains(""""id": 105, "build": "weapon4", "assist": true"""))
-        // An old file has no opening order: each member's place in it is null.
-        assertTrue(insaneFewest.get(4).toString().contains(""""assist": true, "opening": null"""))
+        assertTrue(insaneFewest.get(4).toString().contains(""""id": 105, "build": "weapon4", "assist": true}"""))
     }
 
     @Test
@@ -513,7 +511,8 @@ class RankingImportTest {
             ),
             rows.map { it.intoList() },
         )
-        assertEquals(true, dsl.fetchValue("select has_opening_order from ranking_raids where season_id = ?", seasonId))
+        // The opening order is no longer read (spec 8, 보스 통계), even from a file that has it.
+        assertEquals(false, dsl.fetchValue("select has_opening_order from ranking_raids where season_id = ?", seasonId))
         val fewest =
             dsl.fetch(
                 "select armor_type, difficulty, rank, score from ranking_fewest_weapon_clears where season_id = ? order by armor_type, difficulty",
@@ -521,7 +520,7 @@ class RankingImportTest {
             )
         // The armour type's own score, the season's rank.
         assertEquals(listOf<Any?>("special", "insane", 2, 400), fewest.last().intoList())
-        // The fewest clear keeps each member's place in the opening order (`mulligan`).
+        // The fewest clear keeps no opening order (`mulligan`), and no set does.
         val lightFewest =
             dsl
                 .fetchValue(
@@ -531,14 +530,14 @@ class RankingImportTest {
                 ).toString()
         val members =
             listOf(
-                """"id": 101, "build": "weapon1", "assist": false, "opening": 1""",
-                """"id": 102, "build": "star5", "assist": true, "opening": 0""",
+                """"id": 101, "build": "weapon1", "assist": false}""",
+                """"id": 102, "build": "star5", "assist": true}""",
             )
         for (member in members) {
             assertTrue(lightFewest.contains(member), lightFewest)
         }
         assertEquals(
-            """[{"assists": {"102": 1}, "opening": [1, 0], "students": [101, 102], "openingClears": 1}]""",
+            """[{"assists": {"102": 1}, "students": [101, 102]}]""",
             dsl.fetchValue(
                 "select parties::text from ranking_compositions where season_id = ? and difficulty = 'torment'",
                 seasonId,

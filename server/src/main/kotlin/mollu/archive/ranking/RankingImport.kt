@@ -59,7 +59,6 @@ class RaidData(
     val runs: Int,
     val teamRuns: Int,
     val teamsCompleteToRank: Int,
-    val hasOpeningOrder: Boolean,
     /** Why the team tables are empty; null when they are kept. */
     val teamsLeftOut: String?,
     val platinumRank: Int,
@@ -405,7 +404,6 @@ class RankingImport(
             runs = scores.size,
             teamRuns = teamRanks.size,
             teamsCompleteToRank = completeTo,
-            hasOpeningOrder = teamArmors.any { files.hasOpening(it) },
             teamsLeftOut = leftOutReason,
             platinumRank = platinum,
             cut = RankingCurve.cut(scores, platinum),
@@ -566,7 +564,8 @@ class RankingImport(
                 .set(RANKING_RAIDS.RUNS, data.runs)
                 .set(RANKING_RAIDS.TEAM_RUNS, data.teamRuns)
                 .set(RANKING_RAIDS.TEAMS_COMPLETE_TO_RANK, data.teamsCompleteToRank)
-                .set(RANKING_RAIDS.HAS_OPENING_ORDER, data.hasOpeningOrder)
+                // The opening order is no longer read (spec 8, 보스 통계): the column stays, always false.
+                .set(RANKING_RAIDS.HAS_OPENING_ORDER, false)
                 .set(RANKING_RAIDS.TEAMS_LEFT_OUT, data.teamsLeftOut)
                 .set(RANKING_RAIDS.PLATINUM_RANK, data.platinumRank)
                 .set(RANKING_RAIDS.CUT, data.cut)
@@ -661,8 +660,6 @@ class RankingImport(
                                                 "id" to it.studentId,
                                                 "build" to it.build.code,
                                                 "assist" to it.assist,
-                                                // Its place in the opening order; null where the file has none.
-                                                "opening" to it.opening,
                                             )
                                         }
                                     },
@@ -724,12 +721,9 @@ class RankingImport(
     private fun compositionParties(set: CompositionTally): List<Map<String, Any?>> {
         val assists = set.assists
         return set.parties.mapIndexed { index, students ->
-            val opening = set.opening(index)
             mapOf(
                 "students" to students,
                 "assists" to assists[index].toSortedMap().mapKeys { it.key.toString() },
-                "opening" to opening?.first,
-                "openingClears" to (opening?.second ?: 0),
             )
         }
     }

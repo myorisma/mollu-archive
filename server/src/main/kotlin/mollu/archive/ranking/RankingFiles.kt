@@ -180,13 +180,6 @@ class RankingFiles(
         return query("select rank from f.complete_runs order by rank") { it.int(1, "rank") }.toIntArray()
     }
 
-    /** The file has the opening skill order: `mulligan` as numbers (old files have a BOOLEAN that is always false). */
-    fun hasOpening(armor: ArmorType?): Boolean =
-        query(
-            "select data_type from information_schema.columns where table_catalog = 'f' and table_schema = 'main' " +
-                "and table_name = '${studentsTable(armor)}' and column_name = 'mulligan'",
-        ) { it.text(1, "data type") }.singleOrNull().let { it != null && it != "BOOLEAN" }
-
     /** The rows of the runs table for [armor] (null: 총력전). */
     fun runCount(armor: ArmorType?): Long = cappedTable(runsTable(armor))
 
@@ -211,12 +204,10 @@ class RankingFiles(
             throw RaidRefusedException("$dbName table ${runsTable(armor)} has $runs rows, more than $maxRows")
         }
         if (runs != distinct) throw RaidRefusedException("$dbName table ${runsTable(armor)} has a runid twice")
-        val opening = hasOpening(armor)
         val score = if (armor == null) "c.point" else "c.\"${fileName(armor)}_point\""
         val sql =
             "select c.rank, $score, cast(c.crunid as bigint), r.runid, " +
-                "s.sid, cast(s.build as varchar), s.slot, cast(s.assist as boolean), " +
-                (if (opening) "s.mulligan" else "null") +
+                "s.sid, cast(s.build as varchar), s.slot, cast(s.assist as boolean)" +
                 " from f.${runsTable(armor)} r join f.${studentsTable(armor)} s on s.runid = r.runid " +
                 "join f.complete_runs c on cast(c.crunid as bigint) = cast(r.crunid as bigint) " +
                 "order by c.rank, c.crunid, r.runid, s.slot"
@@ -274,7 +265,6 @@ class RankingFiles(
                             build = Build.fromFile(rows.text(6, "build")),
                             slot = rows.int(7, "slot"),
                             assist = rows.bool(8, "assist"),
-                            opening = if (opening) rows.intOrNull(9, "mulligan") else null,
                         )
                 }
                 endClear()

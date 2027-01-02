@@ -12,7 +12,7 @@ import { useMediaQuery } from '../../navRail';
 import { percent, studentSeasonRows } from '../../rankingSearch';
 import { useGameButton } from '../GameButton';
 import { DifficultyWord } from '../raids/BossStats';
-import { japanSeasonName } from '../raids/RankingCard';
+import { japanSeasonName } from '../raids/rankingSeasons';
 import { StudentChip } from '../StudentChip';
 import type { ResultNames } from './RankingResults';
 

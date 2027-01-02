@@ -201,8 +201,8 @@ const BOSS_REWARDS = /[\\/]boss-rewards\.spec\.ts$/;
 /** The boss page by content width (direction.md 88.16): the three forms in Safari too. */
 const BOSS_LAYOUT = /[\\/]boss-page-layout\.spec\.ts$/;
 
-/** 일본 서버 순위 (direction.md 88.13): the drag zoom and the arrows in Safari too. */
-const RANKING_CARD = /[\\/]ranking-card\.spec\.ts$/;
+/** 보스 통계's graphs (direction.md 88.13): the drag zoom and the arrows in Safari too. */
+const STATS_GRAPH = /[\\/]boss-stats-graph\.spec\.ts$/;
 
 /** A year on every date, one line each (direction.md 102): home, /raids and 미래시. */
 const YEAR_DATES = /[\\/]year-dates\.spec\.ts$/;
@@ -220,8 +220,10 @@ const TREASURE = /[\\/]treasure\.spec\.ts$/;
 const ASSET_HOST_DOWN = /[\\/]asset-host-down\.spec\.ts$/;
 /** The served title against the screen's own (plan 2026-12-31-search-opening, S2). */
 const SEARCH_HEAD = /[\\/]search-head\.spec\.ts$/;
-/** 통계 검색's party steps and 학생 사용률 halves (direction.md 88.14). */
+/** 보스 통계's party steps and 학생 사용률 halves (direction.md 88.14). */
 const RANKING_SEARCH = /[\\/]ranking-search\.spec\.ts$/;
+/** 보스 통계's 요약 and 순위별 at 320 to 1920 (direction.md 88.17). */
+const BOSS_STATS = /[\\/]boss-stats\.spec\.ts$/;
 
 export default defineConfig({
   testDir: './e2e',
@@ -290,7 +292,7 @@ export default defineConfig({
         BOSS_LAYOUT,
         RAID_DATES,
         BOSS_REWARDS,
-        RANKING_CARD,
+        STATS_GRAPH,
         YEAR_DATES,
         MAIN_STORY,
         TREASURE,
@@ -298,6 +300,7 @@ export default defineConfig({
         ASSET_HOST_DOWN,
         SEARCH_HEAD,
         RANKING_SEARCH,
+        BOSS_STATS,
       ],
     },
     {

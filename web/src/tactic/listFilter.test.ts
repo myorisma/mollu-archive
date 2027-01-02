@@ -255,11 +255,11 @@ describe('the pickers', () => {
   });
 
   it('turn off the rest at the limit, never a picked one', () => {
-    const ten = filter({
-      include: Array.from({ length: 10 }, (_, at) => ({ id: at + 1, grade: null })),
+    const full = filter({
+      include: Array.from({ length: 20 }, (_, at) => ({ id: at + 1, grade: null })),
     });
-    expect(pickOff(ten, 'include', 11)).toBe('10명까지 고를 수 있습니다.');
-    expect(pickOff(ten, 'include', 10)).toBeUndefined();
+    expect(pickOff(full, 'include', 21)).toBe('20명까지 고를 수 있습니다.');
+    expect(pickOff(full, 'include', 20)).toBeUndefined();
     const twenty = filter({ exclude: Array.from({ length: 20 }, (_, at) => at + 1) });
     expect(pickOff(twenty, 'exclude', 21)).toBe('20명까지 고를 수 있습니다.');
   });

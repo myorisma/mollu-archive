@@ -3404,7 +3404,7 @@
             "items" : {
               "type" : "string"
             },
-            "maxItems" : 10
+            "maxItems" : 20
           }
         }, {
           "description" : "Student ids, repeated. None of them is in the tactic, in any slot.",
@@ -4378,7 +4378,7 @@
             "items" : {
               "type" : "string"
             },
-            "maxItems" : 10
+            "maxItems" : 20
           }
         }, {
           "description" : "Student ids, repeated. None of them is in the tactic, in any slot.",
@@ -9939,10 +9939,6 @@
           "build" : {
             "type" : "string"
           },
-          "opening" : {
-            "type" : [ "integer", "null" ],
-            "format" : "int32"
-          },
           "studentId" : {
             "type" : "integer",
             "format" : "int32"
@@ -9979,17 +9975,6 @@
               "$ref" : "#/components/schemas/RankingAssist"
             }
           },
-          "opening" : {
-            "type" : [ "array", "null" ],
-            "items" : {
-              "type" : "integer",
-              "format" : "int32"
-            }
-          },
-          "openingClears" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
           "students" : {
             "type" : "array",
             "items" : {
@@ -9998,7 +9983,7 @@
             }
           }
         },
-        "required" : [ "assists", "openingClears", "students" ]
+        "required" : [ "assists", "students" ]
       },
       "RankingPartyCount" : {
         "type" : "object",
@@ -10088,9 +10073,6 @@
               "$ref" : "#/components/schemas/RankingDifficulty"
             }
           },
-          "hasOpeningOrder" : {
-            "type" : "boolean"
-          },
           "importedAt" : {
             "type" : "string",
             "format" : "date-time"
@@ -10125,7 +10107,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "armorCuts", "content", "difficulties", "hasOpeningOrder", "importedAt", "platinumRank", "platinumTeamClears", "runs", "seasonId", "source", "teamRuns", "teamsCompleteToRank" ]
+        "required" : [ "armorCuts", "content", "difficulties", "importedAt", "platinumRank", "platinumTeamClears", "runs", "seasonId", "source", "teamRuns", "teamsCompleteToRank" ]
       },
       "RankingSeasonDetailResponse" : {
         "type" : "object",

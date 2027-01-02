@@ -144,7 +144,7 @@ class RankingStatsApiTest : AccountDbTest() {
                 [60, 99000, [[[302, "weapon1", false]]]]]""",
         )
         page(ta, 2, 70, 90, """[[90, 98000, [[[303, "star3", false]]]]]""")
-        // A row stored with the opening order: each member's place in it.
+        // A row stored with the opening order, before it left the answers: it is not read.
         dsl.execute(
             "insert into ranking_fewest_weapon_clears (season_id, armor_type, difficulty, weapons, rank, score, " +
                 "parties) values (?, 'light', 'torment', 1, 3, 5000, " +
@@ -357,7 +357,7 @@ class RankingStatsApiTest : AccountDbTest() {
     }
 
     @Test
-    fun `compositions come most clears first, with their 조력자 and opening order`() {
+    fun `compositions come most clears first, with their 조력자 and no opening order`() {
         val body = read("/api/v1/ranking-stats/seasons/$ta/compositions?difficulty=insane")
         assertEquals(2, body["totalCount"].intValue())
         assertEquals(1, body["totalPages"].intValue())
@@ -368,9 +368,8 @@ class RankingStatsApiTest : AccountDbTest() {
         assertEquals(listOf(301, 302), party["students"].values().map { it.intValue() })
         assertEquals(302, party["assists"][0]["studentId"].intValue())
         assertEquals(1, party["assists"][0]["clears"].intValue())
-        assertEquals(listOf(1, 2), party["opening"].values().map { it.intValue() })
-        assertEquals(2, party["openingClears"].intValue())
-        assertTrue(first["parties"][1]["opening"].isNull)
+        // Stored rows still hold it; the answer leaves it out (spec 8, 보스 통계).
+        assertEquals(setOf("students", "assists"), party.propertyNames().toSet())
         assertEquals(listOf(302, 304), second["parties"][0]["students"].values().map { it.intValue() })
         // Another bucket of the same season, and a 대결전 armour type.
         assertEquals(
@@ -406,10 +405,11 @@ class RankingStatsApiTest : AccountDbTest() {
     }
 
     @Test
-    fun `the fewest clear carries each member's place in the opening order when it was stored`() {
+    fun `the fewest clear leaves out the opening order a row stored before still holds`() {
         val path = "/api/v1/ranking-stats/seasons/$ga/students?armorType=light&difficulty=torment"
-        val fewest = read(path)["fewestWeapons"]
-        assertEquals(listOf(1, 0), fewest["parties"][0].values().map { it["opening"].intValue() })
+        val members = read(path)["fewestWeapons"]["parties"][0].values()
+        assertEquals(listOf(301, 302), members.map { it["studentId"].intValue() })
+        assertTrue(members.none { it.has("opening") })
     }
 
     @Test
@@ -426,8 +426,6 @@ class RankingStatsApiTest : AccountDbTest() {
         assertEquals(301, fewest["parties"][0][1]["studentId"].intValue())
         assertEquals("weapon2", fewest["parties"][0][1]["build"].stringValue())
         assertTrue(fewest["parties"][0][1]["assist"].booleanValue())
-        // A row stored before the opening order was kept has none.
-        assertTrue(fewest["parties"][0][1]["opening"].isNull)
         assertTrue(read("/api/v1/ranking-stats/seasons/$ta/students?difficulty=extreme")["fewestWeapons"].isNull)
     }
 

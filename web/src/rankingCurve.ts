@@ -18,9 +18,20 @@ export type Pointer = { rank: number; score: number; exact: boolean };
 const NUMBER = new Intl.NumberFormat('ko-KR');
 export const numberText = (value: number) => NUMBER.format(value);
 
-/** 「4,000만」: a score in 만, for the ticks and the cut's label; under 1만 in full. */
-export const manText = (score: number) =>
-  score < 10_000 ? numberText(score) : `${numberText(Math.round(score / 10_000))}만`;
+/**
+ * 「4,000만」: a score in 만, for the ticks and the cut's label; under 1만 in full. [digits] after the
+ * point for bars finer than 1만 (「2,610.62만」, 88.17 "Steps").
+ */
+export const manText = (score: number, digits = 0) =>
+  score < 10_000
+    ? numberText(score)
+    : digits > 0
+      ? `${(score / 10_000).toLocaleString('ko-KR', { maximumFractionDigits: digits })}만`
+      : `${numberText(Math.round(score / 10_000))}만`;
+
+/** The digits after the point a bar of [width] points needs in 만: 0 for 1만, 1 for 2,000, 2 for 200. */
+export const manDigits = (width: number) =>
+  width >= 10_000 ? 0 : Math.ceil(Math.log10(10_000 / width) - 1e-9);
 
 /** 「1위」, 「100,000위」: a rank on a scale, always in full with commas (88.13). */
 export const rankTick = (rank: number) => `${numberText(rank)}위`;

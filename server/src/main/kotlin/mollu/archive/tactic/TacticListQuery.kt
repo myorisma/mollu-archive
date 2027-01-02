@@ -65,7 +65,7 @@ data class TacticListQuery(
         get() = (include.map { it.studentId } + exclude + listOfNotNull(assist?.studentId)).toSet()
 
     companion object {
-        const val MAX_INCLUDE = 10
+        const val MAX_INCLUDE = 20
         const val MAX_EXCLUDE = 20
 
         /** Stars 1 to 5, then the unique weapon's stars. */
