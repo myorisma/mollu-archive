@@ -44,6 +44,14 @@ const SEASONS = [
     armorTypes: [],
     jp: run('2026-11-04T02:00:00Z', '2026-11-11T10:00:00Z', '94'),
   },
+  {
+    id: 4,
+    content: 'total_assault',
+    bossKey: 'b-long',
+    terrain: 'street',
+    armorTypes: [],
+    jp: run('2026-10-07T02:00:00Z', '2026-10-14T10:00:00Z', '93'),
+  },
 ];
 
 const difficulty = (armorType: string | null, name: string, teamClears: number) => ({
@@ -67,7 +75,7 @@ const ranking = (seasonId: number, content: string, extra: object) => ({
   teamsCompleteToRank: 20_000,
   ...extra,
 });
-// Season 3 has no file.
+// Season 3 has no file; season 4 has no row of the student.
 const RANKINGS = [
   ranking(1, 'grand_assault', {
     difficulties: [difficulty('light', 'torment', 9000), difficulty('elastic', 'torment', 7000)],
@@ -82,6 +90,12 @@ const RANKINGS = [
   }),
   ranking(2, 'total_assault', {
     difficulties: [difficulty(null, 'lunatic', 300), difficulty(null, 'torment', 9700)],
+    platinumTeamClears: [{ armorType: null, clears: 20_000 }],
+    top1000TeamClears: [{ armorType: null, clears: 1000 }],
+  }),
+  // Nobody used the student here: 0% and no 육성.
+  ranking(4, 'total_assault', {
+    difficulties: [difficulty(null, 'torment', 500)],
     platinumTeamClears: [{ armorType: null, clears: 20_000 }],
     top1000TeamClears: [{ armorType: null, clears: 1000 }],
   }),
@@ -184,6 +198,32 @@ const cutLines = (lines: Locator) =>
       .map((e) => e.textContent),
   );
 
+/**
+ * The pairs of a row's drawn parts (season, date, boss, type, values, note) whose boxes cross; the
+ * 육성 button is left out, as its 44px press area reaches into the next line on purpose.
+ */
+const overlaps = (rows: Locator) =>
+  rows.evaluateAll((all) =>
+    all.flatMap((row) => {
+      const parts = [
+        ...row.querySelectorAll<HTMLElement>(
+          '.sr-name, .sr-date, .sr-boss-name, .sr-type, .sr-share, .sr-value-label, .sr-none',
+        ),
+      ]
+        .map((e) => ({ text: e.textContent ?? '', box: e.getBoundingClientRect() }))
+        .filter(({ box }) => box.width > 0 && box.height > 0);
+      const found: string[] = [];
+      parts.forEach((a, i) => {
+        for (const b of parts.slice(i + 1)) {
+          const x = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
+          const y = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
+          if (x > 1 && y > 1) found.push(`${a.text} × ${b.text}`);
+        }
+      });
+      return found;
+    }),
+  );
+
 const sideways = (page: Page) =>
   page.evaluate(() => {
     window.scrollTo(9999, window.scrollY);
@@ -211,7 +251,7 @@ for (const width of [320, 390, 1280, 1440, 1920]) {
 
     const panel = main(page).getByRole('tabpanel');
     await expect(panel.getByRole('heading', { name: '최근 1년' })).toBeVisible();
-    await expect(panel.getByText('일본 서버 2026.01.02 ~ 2027.01.01, 시즌 2개')).toBeVisible();
+    await expect(panel.getByText('일본 서버 2026.01.02 ~ 2027.01.01, 시즌 3개')).toBeVisible();
     const cards = panel.locator('.sr-card');
     await expect(cards).toHaveCount(4);
     // LUNATIC: 290/300 own and 40/300 borrowed, together past the share (never parts of it).
@@ -229,6 +269,8 @@ for (const width of [320, 390, 1280, 1440, 1920]) {
       '.sr-card-label, .sr-part, .sr-name, .sr-date, .sr-boss-name, .sr-type, .sr-value-label, .sr-share, .sr-grow-button',
     );
     expect(await cutLines(names)).toEqual([]);
+    // No part of a row drawn over another: rows with and without 육성, and the 자료 없음 row.
+    expect(await overlaps(panel.locator('.sr-row'))).toEqual([]);
     expect(await sideways(page)).toBe(0);
   });
 }
@@ -275,7 +317,7 @@ test('before the rank groups are read, 1,000위 안 and 플래티넘 안 say 자
   const cards = main(page).getByRole('tabpanel').locator('.sr-card');
   await expect(cards.nth(0)).toContainText('자료 준비 중');
   await expect(cards.nth(1)).toContainText('자료 준비 중');
-  await expect(cards.nth(3)).toContainText('시즌 2개');
+  await expect(cards.nth(3)).toContainText('시즌 3개');
 });
 
 test('a student with no season yet shows the empty box with its day', async ({ page }) => {
