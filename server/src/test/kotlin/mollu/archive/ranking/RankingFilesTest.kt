@@ -178,7 +178,6 @@ class RankingFilesTest {
                     .single()
                     .members
             assertEquals(listOf(false, true), members.map { it.assist })
-            assertEquals(listOf(null, 2), members.map { it.opening })
         }
     }
 

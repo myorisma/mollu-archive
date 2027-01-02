@@ -112,7 +112,7 @@ describe('FilterPanel', () => {
         .getAttribute('aria-describedby');
       return document.getElementById(id ?? '')?.textContent;
     };
-    expect(note('포함 학생 선택')).toBe('모두 들어 있는 택틱(조력자 포함)입니다. 최대 10명');
+    expect(note('포함 학생 선택')).toBe('모두 들어 있는 택틱(조력자 포함)입니다. 최대 20명');
     expect(note('조력자 선택')).toBe('이 학생을 조력자로 쓴 택틱만 찾습니다.');
   });
 

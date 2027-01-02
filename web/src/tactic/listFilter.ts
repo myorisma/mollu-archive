@@ -93,7 +93,7 @@ export const EMPTY_FILTER: ListFilter = {
 };
 
 /** The server's limits on the students of one list (plan 4). */
-export const INCLUDE_LIMIT = 10;
+export const INCLUDE_LIMIT = 20;
 export const EXCLUDE_LIMIT = 20;
 /** Parties with a student: 1 to 20 (plan 4). */
 export const PARTY_COUNTS = Array.from({ length: 20 }, (_, at) => at + 1);

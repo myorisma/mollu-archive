@@ -1,5 +1,6 @@
 package mollu.archive.ranking
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.Parameters
 import io.swagger.v3.oas.annotations.enums.ParameterIn
@@ -65,8 +66,6 @@ data class RankingSeason(
     val teamRuns: Int,
     /** Every run up to this rank has teams in the file; 0 when rank 1 has none. */
     val teamsCompleteToRank: Int,
-    /** The file has the opening skill order. */
-    val hasOpeningOrder: Boolean,
     val platinumRank: Int,
     /** The score at [platinumRank]; null when the file has fewer runs. */
     val cut: Int?,
@@ -219,10 +218,6 @@ data class RankingParty(
     val students: List<Int>,
     /** How often each student of this party was the 조력자, over the set's clears; none: never. */
     val assists: List<RankingAssist>,
-    /** The most common opening skill order, aligned with [students]; null when the file has none. */
-    val opening: List<Int>?,
-    /** The set's clears that used [opening] for this party. */
-    val openingClears: Int,
 )
 
 data class RankingAssist(
@@ -270,11 +265,6 @@ data class RankingMember(
     /** `star1` to `weapon4`. */
     val build: String,
     val assist: Boolean,
-    /**
-     * The member's place in the clear's opening skill order, as in [RankingParty.opening]; null when the
-     * file has none or the row was stored before it was kept.
-     */
-    val opening: Int?,
 )
 
 /** `GET /ranking-stats/students/{id}`: where one student was used. */
@@ -707,7 +697,7 @@ class RankingStatsService(
                             it.rank!!,
                             it.score!!,
                             json.readValue<List<List<StoredMember>>>(it.parties!!.data()).map { party ->
-                                party.map { m -> RankingMember(m.id, m.build, m.assist, m.opening) }
+                                party.map { m -> RankingMember(m.id, m.build, m.assist) }
                             },
                         )
                     }
@@ -875,7 +865,6 @@ class RankingStatsService(
                 r.RUNS,
                 r.TEAM_RUNS,
                 r.TEAMS_COMPLETE_TO_RANK,
-                r.HAS_OPENING_ORDER,
                 r.PLATINUM_RANK,
                 r.CUT,
                 r.IMPORTED_AT,
@@ -893,7 +882,6 @@ class RankingStatsService(
                     runs = it.get(r.RUNS)!!,
                     teamRuns = it.get(r.TEAM_RUNS)!!,
                     teamsCompleteToRank = it.get(r.TEAMS_COMPLETE_TO_RANK)!!,
-                    hasOpeningOrder = it.get(r.HAS_OPENING_ORDER)!!,
                     platinumRank = it.get(r.PLATINUM_RANK)!!,
                     cut = it.get(r.CUT),
                     difficulties = difficulties[id].orEmpty().sortedWith(DIFFICULTY_ORDER),
@@ -986,25 +974,24 @@ class RankingStatsService(
             RankingParty(
                 students = p.students,
                 assists = p.assists.map { (id, clears) -> RankingAssist(id.toInt(), clears) },
-                opening = p.opening,
-                openingClears = p.openingClears,
             )
         }
 
-    /** The shapes the import writes (V91). */
+    /**
+     * The shapes the import writes (V91). Rows stored before the opening order left the answers (spec 8,
+     * 보스 통계) still hold `opening` and `openingClears`; they are not read.
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
     private data class StoredParty(
         val students: List<Int>,
         val assists: Map<String, Int>,
-        val opening: List<Int>?,
-        val openingClears: Int,
     )
 
+    @JsonIgnoreProperties(ignoreUnknown = true)
     private data class StoredMember(
         val id: Int,
         val build: String,
         val assist: Boolean,
-        /** Absent in rows stored before the opening order was kept. */
-        val opening: Int? = null,
     )
 
     companion object {

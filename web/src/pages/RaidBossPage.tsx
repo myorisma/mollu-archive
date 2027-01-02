@@ -27,7 +27,7 @@ import {
 } from '../components/raids/BossShell';
 import { BossStats, DifficultyWord } from '../components/raids/BossStats';
 import { DifficultyPicker } from '../components/raids/DifficultyPicker';
-import { japanNewestFirst, RankingCard, useRankingList } from '../components/raids/RankingCard';
+import { japanNewestFirst, useRankingList } from '../components/raids/rankingSeasons';
 import { usePicture } from '../components/StudentFace';
 import { ForecastTag, SoonTag, Tag } from '../components/Tag';
 import {
@@ -427,8 +427,6 @@ function BossView({
           )}
           {tab === 'rewards' && <BossRewards boss={boss} rows={rows} answer={rewards} />}
         </div>
-        {/* Kept under the tabs until 보스 통계 takes it (88.13, 88.16). */}
-        <RankingCard seasons={own} rows={rows} list={ranking} />
       </BossLayout>
     </div>
   );

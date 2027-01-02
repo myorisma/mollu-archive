@@ -661,14 +661,15 @@ class TacticListApiTest : TacticDbTest() {
     }
 
     @Test
-    fun `ten included and twenty excluded students are the most`() {
-        val extra = (30001..30032).toList()
+    fun `twenty included and twenty excluded students are the most`() {
+        // 20 to include from 보스 통계's 「이 편성 택틱 찾기」 (spec 8, 보스 통계); 10 until then.
+        val extra = (30001..30042).toList()
         extra.forEach { insertStudent(it) }
-        val included = extra.take(11).map { "include" to "$it" }
-        val excluded = extra.drop(11).map { "exclude" to "$it" }
+        val included = extra.take(21).map { "include" to "$it" }
+        val excluded = extra.drop(21).map { "exclude" to "$it" }
         assertEquals(21, excluded.size)
 
-        list(*(included.take(10) + excluded.take(20)).toTypedArray())
+        list(*(included.take(20) + excluded.take(20)).toTypedArray())
         refused("invalidFilter", included)
         refused("invalidFilter", excluded)
     }

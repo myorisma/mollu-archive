@@ -25,6 +25,7 @@ import { AdminReportsPage } from './pages/AdminReportsPage';
 import { AdminSchedulePage } from './pages/AdminSchedulePage';
 import { AdminSettingsPage } from './pages/AdminSettingsPage';
 import { BossesPage } from './pages/BossesPage';
+import { BossStatsPage } from './pages/BossStatsPage';
 import { CouponsPage } from './pages/CouponsPage';
 import { EditorPage } from './pages/EditorPage';
 import { EventPage } from './pages/EventPage';
@@ -43,7 +44,6 @@ import { PreviewPage } from './pages/PreviewPage';
 import { PrivacyPage } from './pages/PrivacyPage';
 import { RaidBossPage } from './pages/RaidBossPage';
 import { RaidsPage } from './pages/RaidsPage';
-import { RankingSearchPage } from './pages/RankingSearchPage';
 import { RecruitmentFormPage } from './pages/RecruitmentFormPage';
 import { RecruitmentGuidePage } from './pages/RecruitmentGuidePage';
 import { RecruitmentPage } from './pages/RecruitmentPage';
@@ -196,8 +196,8 @@ export const routes: RouteObject[] = [
       { path: COUPONS_PATH.slice(1), caseSensitive: true, element: <CouponsPage /> },
       { path: 'stories/events/:eventId', caseSensitive: true, element: <EventRoute /> },
       { path: 'stories/events/:eventId/treasure', caseSensitive: true, element: <TreasureRoute /> },
-      // 통계 검색 (direction.md 88.14): not under /raids, so it never reads as a boss page.
-      { path: 'stats', caseSensitive: true, element: <RankingSearchPage /> },
+      // 보스 통계 (direction.md 88.17): not under /raids, so it never reads as a boss page.
+      { path: 'stats', caseSensitive: true, element: <BossStatsPage /> },
       { path: 'students', caseSensitive: true, element: <StudentBookPage /> },
       // No key: a 폼 swap keeps the page, which shows the previous 폼 until the new one arrives.
       { path: 'students/:studentId', caseSensitive: true, element: <StudentDetailPage /> },

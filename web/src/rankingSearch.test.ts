@@ -7,8 +7,6 @@ import {
   buildSpec,
   buildWords,
   difficultyChoices,
-  fewestOpening,
-  openingOrder,
   percent,
   readSearch,
   searchAddress,
@@ -57,7 +55,6 @@ const ranking = (seasonId: number, changes: Partial<RankingSeason> = {}): Rankin
     group('lunatic', 822),
     group('torment', 20_247, { rankFrom: 823, rankTo: 21_069 }),
   ],
-  hasOpeningOrder: true,
   importedAt: '2026-12-28T00:00:00Z',
   armorCuts: [],
   platinumTeamClears: [],
@@ -71,18 +68,25 @@ const ranking = (seasonId: number, changes: Partial<RankingSeason> = {}): Rankin
 });
 
 describe('seasonChoices', () => {
-  it('lists the boss seasons with team data, newest first, by their Japanese name', () => {
-    const seasons = [season(93), season(90), season(80, { bossKey: 'hod' }), season(85)];
+  it('lists every Japanese season of the boss, newest first, with its ranking data or none', () => {
+    const seasons = [
+      season(90, { jp: jp('90', '2026-06-01') }),
+      season(93, { jp: jp('93', '2026-09-30') }),
+      season(80, { bossKey: 'hod' }),
+      season(85, { jp: jp('85', '2026-03-01') }),
+      season(70, { jp: null }),
+    ];
     const rankings = [
       ranking(93),
-      ranking(90),
       ranking(80),
       ranking(85, { difficulties: [group('torment', 0)] }),
     ];
     const choices = seasonChoices(rankings, seasons, 'binah');
-    expect(choices.map((each) => each.label)).toEqual([
-      '일본 시즌 93 · 2026.09.30 ~',
-      '일본 시즌 90 · 2026.09.30 ~',
+    expect(choices.map((each) => [each.label, each.ranking?.seasonId ?? null])).toEqual([
+      ['일본 시즌 93 · 2026.09.30 ~', 93],
+      ['일본 시즌 90 · 2026.06.01 ~', null],
+      // A cut without teams stays: 요약 shows it (88.17).
+      ['일본 시즌 85 · 2026.03.01 ~', 85],
     ]);
   });
 });
@@ -167,36 +171,11 @@ describe('the parties', () => {
     });
   });
 
-  it('reads the fewest clear’s opening order from its members, none when one is missing', () => {
-    const member = (studentId: number, opening?: number | null) => ({
-      studentId,
-      build: 'star3',
-      assist: false,
-      opening,
-    });
-    const party = fewestOpening([member(1, 2), member(2, 0), member(3, 1)]);
-    expect(party && openingOrder(party)).toEqual([2, 3, 1]);
-    // A row stored before the order was kept, or a file without it.
-    expect(fewestOpening([member(1), member(2)])).toBeNull();
-    expect(fewestOpening([member(1, 0), member(2, null)])).toBeNull();
-  });
-
-  it('reads the opening order from each student’s place in it', () => {
-    expect(
-      openingOrder({ students: [1, 2, 3], opening: [2, 0, 1], assists: [], openingClears: 1 }),
-    ).toEqual([2, 3, 1]);
-    expect(
-      openingOrder({ students: [1], opening: null, assists: [], openingClears: 0 }),
-    ).toBeNull();
-  });
-
   it('marks the set’s most borrowed student, summed over its parties, where it was borrowed most', () => {
     const parties = [
       {
         students: [1, 2],
         assists: [{ studentId: 2, clears: 30 }],
-        opening: null,
-        openingClears: 0,
       },
       {
         students: [3, 2, 5],
@@ -204,8 +183,6 @@ describe('the parties', () => {
           { studentId: 2, clears: 35 },
           { studentId: 5, clears: 50 },
         ],
-        opening: null,
-        openingClears: 0,
       },
     ];
     // 2 is borrowed in 65 clears of the set, 5 in 50.
@@ -270,7 +247,7 @@ describe('studentSeasonRows', () => {
 describe('the address', () => {
   it('reads and writes the search', () => {
     const state = readSearch(
-      '?boss=binah&season=93&difficulty=torment&include=1,2&exclude=3&view=students&page=2',
+      '?boss=binah&season=93&difficulty=torment&include=1,2&exclude=3&tab=comps&page=2',
     );
     expect(state).toEqual({
       boss: 'binah',
@@ -279,25 +256,34 @@ describe('the address', () => {
       difficulty: 'torment',
       include: [1, 2],
       exclude: [3],
-      view: 'students',
+      tab: 'comps',
       page: 2,
     });
     expect(searchAddress(state)).toBe(
-      '/stats?boss=binah&season=93&difficulty=torment&include=1%2C2&exclude=3&view=students&page=2',
+      '/stats?boss=binah&season=93&difficulty=torment&include=1%2C2&exclude=3&tab=comps&page=2',
     );
+    expect(readSearch('?view=compositions&page=3').page).toBe(1);
     expect(searchAddress(readSearch(''))).toBe('/stats');
   });
 
-  it('keeps 10 to include and 20 to exclude, as the tactic list', () => {
+  it('keeps 10 to include and 20 to exclude, the ranking API’s limits', () => {
     const list = (from: number) => Array.from({ length: 25 }, (_, at) => from + at).join(',');
     const state = readSearch(`?include=${list(1)}&exclude=${list(101)}`);
     expect(state.include).toHaveLength(10);
     expect(state.exclude).toHaveLength(20);
   });
 
+  it('opens the released view links on their tabs (88.17 "Old links")', () => {
+    expect(readSearch('?view=students').tab).toBe('usage');
+    expect(readSearch('?view=compositions').tab).toBe('summary');
+    expect(readSearch('').tab).toBe('summary');
+    expect(readSearch('?tab=rank&view=students').tab).toBe('rank');
+    expect(searchAddress(readSearch('?view=compositions&boss=binah'))).toBe('/stats?boss=binah');
+  });
+
   it('drops what it cannot read', () => {
-    expect(readSearch('?season=x&armor=wood&difficulty=easy&include=a,4&page=0&view=x')).toEqual(
-      readSearch('?include=4'),
-    );
+    expect(
+      readSearch('?season=x&armor=wood&difficulty=easy&include=a,4&page=0&view=x&tab=x'),
+    ).toEqual(readSearch('?include=4'));
   });
 });

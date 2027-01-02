@@ -18,7 +18,7 @@ const TOP = [
     '미래시 /future',
     '시즌 정보 /raids',
     '보스 정보 /bosses',
-    '통계 검색 /stats',
+    '보스 통계 /stats',
     '택틱 /tactics',
     '학생부 /students',
     '메인 스토리 /stories/main',

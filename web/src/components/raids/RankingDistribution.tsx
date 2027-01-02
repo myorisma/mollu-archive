@@ -35,7 +35,7 @@ import {
   withClear,
   zoomIn,
 } from '../../rankingBars';
-import { bands, manText, numberText } from '../../rankingCurve';
+import { bands, manDigits, manText, numberText } from '../../rankingCurve';
 import { useGameButton } from '../GameButton';
 import { TogglePlate } from '../TogglePlate';
 
@@ -59,20 +59,16 @@ const DRAG_START = 6;
 /** Room left and right of the plot, and under it for the score labels. */
 const SIDE = 6;
 const BOTTOM = 26;
-/** The rank ticks after the cut, 1위 and the view's last rank, by priority (§6). */
+/**
+ * The rank ticks after the cut, 1위 and the view's last rank, by priority (88.17 "Rank labels"), then
+ * every 1,000위, which fill a zoom (88.13).
+ */
 const RANK_TICKS = [
   10_000,
-  100_000,
-  50_000,
-  5_000,
-  200_000,
-  1_000,
   15_000,
-  150_000,
-  2_000,
-  500,
-  100,
-  250_000,
+  5_000,
+  22_000,
+  1_000,
   ...Array.from({ length: 23 }, (_, at) => (at + 1) * 1_000),
 ];
 const SCORE_STEPS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000];
@@ -166,7 +162,9 @@ function draw(
   top: number | null,
   zoom: Window | null,
   width: number,
+  small: boolean,
 ) {
+  const digits = manDigits(t.width);
   const limit = Math.min(t.total, Math.round(season.platinumRank * PLATINUM_SHARE));
   const base = baseWindow(t, limit);
   const win = zoom ?? base;
@@ -250,14 +248,14 @@ function draw(
       t.width * (SCORE_STEPS.find((m) => ((t.width * m) / range) * span.w >= 64) ?? 2000);
     const ticks: Label[] = [];
     for (let v = Math.ceil(span.part.lo / step) * step; v <= span.part.hi; v += step)
-      ticks.push({ x: xIn(span, v), text: manText(v) });
+      ticks.push({ x: xIn(span, v), text: manText(v, digits) });
     return ticks;
   });
   // 「점수 →」 at the axis's right end, placed after the cut and before every other score label.
   const arrow: Label = { x: width - SIDE - textWidth('점수 →') / 2, text: '점수 →', word: true };
   const scoreLabels = placeLabels(
     [
-      cutX !== null && cut !== null ? { x: cutX, text: manText(cut), cut: true } : null,
+      cutX !== null && cut !== null ? { x: cutX, text: manText(cut, digits), cut: true } : null,
       arrow,
       ...scoreTicks,
     ],
@@ -277,7 +275,15 @@ function draw(
   const rankLabels = placeLabels(
     [
       cutX !== null
-        ? { x: cutX, text: narrow ? `${platinum}위` : `플래티넘 컷 ${platinum}위`, cut: true }
+        ? {
+            x: cutX,
+            text: small
+              ? `컷 ${platinum}위`
+              : narrow
+                ? `${platinum}위`
+                : `플래티넘 컷 ${platinum}위`,
+            cut: true,
+          }
         : null,
       topX !== null ? { x: topX, text: '1위' } : null,
       ...[...new Set([zoom ? 0 : limit, ...RANK_TICKS])]
@@ -321,7 +327,8 @@ function draw(
  * filled under a smooth line, score across, the platinum cut as a dashed line on the platinum ground,
  * the rank scale on top. Hover, a tap or the arrows read the rank at a score into the line over the
  * plot; a sideways drag or 「+」 zooms into scores, 「−」 goes back a step. 전체 is the rank curve
- * ([onView]). Keyed by season by the caller, so a new season leaves the zoom and the pick.
+ * ([onView]). Keyed by season by the caller, so a new season leaves the zoom and the pick. A [small]
+ * graph (요약 · 종합's three types, 88.17) has no switch and no zoom: no buttons, no drag.
  */
 export function RankingDistribution({
   season,
@@ -329,12 +336,14 @@ export function RankingDistribution({
   top,
   name,
   onView,
+  small = false,
 }: {
   season: RankingSeason;
   scoreBars: ScoreBars | null;
   top: number | null;
   name: string;
   onView: (view: RankView) => void;
+  small?: boolean;
 }) {
   const [zoom, setZoom] = useState<Window | null>(null);
   // The windows before each zoom, so 「−」 goes back one step at a time.
@@ -354,10 +363,11 @@ export function RankingDistribution({
   const zoomOut = useGameButton('sub', { small: true, className: 'rank-zoom-button' });
   const zoomIn_ = useGameButton('sub', { small: true, className: 'rank-zoom-button' });
   const limit = Math.min(t.total, Math.round(season.platinumRank * PLATINUM_SHARE));
+  const digits = manDigits(t.width);
   const base = useMemo(() => baseWindow(t, limit), [t, limit]);
   const plot = useMemo(
-    () => (t.total > 0 && width > 0 ? draw(t, season, top, zoom, width) : null),
-    [t, season, top, zoom, width],
+    () => (t.total > 0 && width > 0 ? draw(t, season, top, zoom, width, small) : null),
+    [t, season, top, zoom, width, small],
   );
 
   const zoomTo = (next: Window | null, nextBack: (Window | null)[]) => {
@@ -421,7 +431,7 @@ export function RankingDistribution({
     const { px, py } = svgPoint(event);
     if (drag) {
       if (event.pointerId === drag.id)
-        setDrag({ ...drag, to: px, on: drag.on || isDrag(drag, px, py) });
+        setDrag({ ...drag, to: px, on: !small && (drag.on || isDrag(drag, px, py)) });
       return;
     }
     if (event.pointerType === 'mouse') setPick({ score: barAtX(px), hover: true });
@@ -431,7 +441,7 @@ export function RankingDistribution({
     setDrag(null);
     // From the start and the release point: a quick flick may end before its last move is drawn.
     const { px, py } = svgPoint(event);
-    if (drag.on || isDrag(drag, px, py)) {
+    if (!small && (drag.on || isDrag(drag, px, py))) {
       const picked = withClear(
         t,
         clampWindow(scoreAtX(drag.x), scoreAtX(px), base, t.width),
@@ -481,7 +491,7 @@ export function RankingDistribution({
 
   return (
     <>
-      <div className="rank-controls">
+      <div className="rank-controls" hidden={small}>
         {season.cut != null && (
           <TogglePlate
             role="group"
@@ -495,7 +505,7 @@ export function RankingDistribution({
           <span className="rank-zoom">
             {zoom && (
               <span className="rank-zoom-range">
-                {manText(zoom.lo)} ~ {manText(zoom.hi)} 점
+                {manText(zoom.lo, digits)} ~ {manText(zoom.hi, digits)} 점
               </span>
             )}
             <span className="rank-zoom-in">
@@ -541,7 +551,7 @@ export function RankingDistribution({
               <span className="rank-read-box" aria-hidden="true">
                 <b>{numberText(shown.rank)}위</b>
                 <span>
-                  {manText(shown.score)} 점{shown.band && ` · ${shown.band}`}
+                  {manText(shown.score, digits)} 점{shown.band && ` · ${shown.band}`}
                 </span>
               </span>
             ) : (
@@ -707,7 +717,7 @@ export function RankingDistribution({
             )}
           </div>
           <p className="visually-hidden" aria-live="polite">
-            {shown && `${manText(shown.score)} 점은 ${numberText(shown.rank)}위예요.`}
+            {shown && `${manText(shown.score, digits)} 점은 ${numberText(shown.rank)}위예요.`}
           </p>
         </>
       )}

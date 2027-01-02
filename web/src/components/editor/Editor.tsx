@@ -18,6 +18,7 @@ import {
   fetchBossGimmicks,
   fetchTacticForEdit,
   type Gimmick,
+  type Member,
   type Season,
   type Student,
   type TacticContent,
@@ -35,6 +36,7 @@ import {
 import {
   addBlock,
   addParty,
+  handParties,
   newId,
   removeParty,
   SLOTS,
@@ -251,11 +253,14 @@ function withoutGonePictures(
 export function Editor({
   data,
   videoUrl,
+  handed,
   onGone,
 }: {
   data: EditorData;
   /** A reference video from the new tactic screen, put in as an edit not saved yet (4.2). */
   videoUrl?: string;
+  /** A composition's parties from 보스 통계 (spec 11.2), put in as an edit not saved yet. */
+  handed?: Member[][];
   onGone: (why: EditorGone) => void;
 }) {
   const { account, setSessionEnded } = useAccount();
@@ -298,11 +303,14 @@ export function Editor({
   const [givenUp, setGivenUp] = useState(opening.givenUp);
   const [saved, setSaved] = useState(opening.saved);
   // The hand-over only on an editor that accepts edits: a locked one has none (spec 6.1).
-  const [edited, setEdited] = useState(() =>
-    videoUrl && !locks(opening.notice) && opening.edited.videoUrl == null
-      ? setCover(opening.edited, 'videoUrl', videoUrl)
-      : opening.edited,
-  );
+  const [edited, setEdited] = useState(() => {
+    if (locks(opening.notice)) return opening.edited;
+    const withVideo =
+      videoUrl && opening.edited.videoUrl == null
+        ? setCover(opening.edited, 'videoUrl', videoUrl)
+        : opening.edited;
+    return handed ? handParties(withVideo, handed) : withVideo;
+  });
   const [notice, setNotice] = useState<DraftNotice>(opening.notice);
   const locked = locks(notice);
   // The backstop of the lock, which does not depend on `inert`: edit() and the drop read it.

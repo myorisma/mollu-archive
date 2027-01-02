@@ -535,6 +535,115 @@ test('종합전술시험 at 390: a picked season with no 단계 shows the empty 
   ]);
 });
 
+// 「예상」 stands beside the end date; across two years, where that part is too wide with it, beside
+// the start date.
+for (const [years, startsAt, endsAt, beside] of [
+  ['one year', '2027-01-06T02:00:00Z', '2027-01-13T02:00:00Z', 'end'],
+  ['two years', '2027-12-29T02:00:00Z', '2028-01-05T02:00:00Z', 'start'],
+] as const)
+  test(`종합전술시험 at 320, ${years}: the range breaks only before 「~」, 「예상」 beside its ${beside}`, async ({
+    page,
+  }) => {
+    const [first, ...rest] = DRILL.seasons;
+    await serve(page, {
+      ...DRILL,
+      seasons: [{ ...first, kr: run(startsAt, endsAt, true) }, ...rest],
+    } as typeof DRILL);
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.goto('/raids/drill/shooting');
+    const dates = main(page).locator('.raid-facts .floor-drill-note').first();
+    await expect(dates).toContainText('~');
+    await page.evaluate(() => document.fonts.ready);
+    // The characters that start a new line inside the date range, how far the 「예상」 tag's middle
+    // is from the middle of the start's and of the end's characters, and how far the words and the
+    // tag run past the value cell.
+    const { starts, tagOff, past } = await dates.evaluate((element) => {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      const starts: string[] = [];
+      const boxes: DOMRect[] = [];
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.parentElement?.closest('.plate-tag')) continue;
+        const text = node.textContent ?? '';
+        for (let at = 0; at < text.length; at++) {
+          if (text[at] === ' ') continue;
+          const range = document.createRange();
+          range.setStart(node, at);
+          range.setEnd(node, at + 1);
+          const box = range.getBoundingClientRect();
+          const last = boxes.at(-1);
+          if (last && box.top > last.top + 8) starts.push(text[at] as string);
+          boxes.push(box);
+        }
+      }
+      const drawn = [...element.querySelectorAll('.plate-tag')].filter(
+        (each) => each.getClientRects().length > 0,
+      );
+      const tag = drawn.length === 1 ? drawn[0]?.getBoundingClientRect() : undefined;
+      const middle = (box?: DOMRect) => (box ? box.top + box.height / 2 : Number.NaN);
+      const right = (element.closest('dd') as HTMLElement).getBoundingClientRect().right;
+      return {
+        starts,
+        tagOff: {
+          start: Math.abs(middle(tag) - middle(boxes[0])),
+          end: Math.abs(middle(tag) - middle(boxes.at(-1))),
+        },
+        past: Math.max(...boxes.map((box) => box.right), tag?.right ?? Number.NaN) - right,
+      };
+    });
+    expect(starts).toEqual(['~']);
+    expect(tagOff[beside], `the tag on the ${beside} date line`).toBeLessThan(8);
+    expect(past, 'inside the value cell').toBeLessThanOrEqual(0.5);
+  });
+
+for (const [width, years, startsAt, endsAt] of [
+  [375, 'two years', '2027-12-29T02:00:00Z', '2028-01-05T02:00:00Z'],
+  [390, 'two years', '2027-12-29T02:00:00Z', '2028-01-05T02:00:00Z'],
+  [1280, 'one year', '2027-01-06T02:00:00Z', '2027-01-13T02:00:00Z'],
+  [1280, 'two years', '2027-12-29T02:00:00Z', '2028-01-05T02:00:00Z'],
+] as const)
+  test(`종합전술시험 at ${width}, ${years}: 「예상」 6px after the end date, inside the cell`, async ({
+    page,
+  }) => {
+    const [first, ...rest] = DRILL.seasons;
+    await serve(page, {
+      ...DRILL,
+      seasons: [{ ...first, kr: run(startsAt, endsAt, true) }, ...rest],
+    } as typeof DRILL);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/raids/drill/shooting');
+    const dates = main(page).locator('.raid-facts .floor-drill-note').first();
+    await expect(dates).toContainText('~');
+    await page.evaluate(() => document.fonts.ready);
+    // The drawn tag against the end date's last character, and against the value cell.
+    const { drawn, off, gap, past } = await dates.evaluate((element) => {
+      const tags = [...element.querySelectorAll('.plate-tag')].filter(
+        (each) => each.getClientRects().length > 0,
+      );
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      let last = new DOMRect();
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const end = (node.textContent ?? '').trimEnd().length;
+        if (end === 0 || node.parentElement?.closest('.plate-tag')) continue;
+        range.setStart(node, end - 1);
+        range.setEnd(node, end);
+        last = range.getBoundingClientRect();
+      }
+      const tag = tags[0]?.getBoundingClientRect() ?? new DOMRect();
+      const right = (element.closest('dd') as HTMLElement).getBoundingClientRect().right;
+      return {
+        drawn: tags.length,
+        off: Math.abs(tag.top + tag.height / 2 - (last.top + last.height / 2)),
+        gap: tag.left - last.right,
+        past: tag.right - right,
+      };
+    });
+    expect(drawn, 'one tag drawn').toBe(1);
+    expect(off, 'the tag on the end date line').toBeLessThan(8);
+    expect(Math.abs(gap - 6), `gap ${gap}px`).toBeLessThanOrEqual(1);
+    expect(past, 'inside the value cell').toBeLessThanOrEqual(0.5);
+  });
+
 // direction.md 88.16: 제약해제결전 in the two tabs, 종합전술시험 without; neither has 「보스 통계 ›」.
 test('제약해제결전 has the 스킬·능력치 | 시즌 tabs, 종합전술시험 none, and neither links to 보스 통계', async ({
   page,
