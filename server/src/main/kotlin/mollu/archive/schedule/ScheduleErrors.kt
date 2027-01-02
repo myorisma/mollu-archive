@@ -80,6 +80,11 @@ enum class ScheduleReason(
 
     /** A `pictureKey` that is not a WebP key under `coupons/picture/` (spec 11.1 "쿠폰 pictures"). */
     INVALID_PICTURE_KEY("invalidPictureKey"),
+
+    // An OST draft (plan 2026-12-26-ost-menu 8).
+
+    /** A lobby BGM video of that hour is stored under another draft, or twice in this one. */
+    BGM_TAKEN("bgmTaken"),
 }
 
 /** One refusal: [path] is a JSON Pointer from the root of the request body, "" for the body. */
@@ -109,6 +114,8 @@ enum class ScheduleProblemCode(
     UPDATE_NOTICE_NOT_FOUND(HttpStatus.NOT_FOUND, "updateNoticeNotFound", "No update notice of that ID."),
     COUPON_REJECTED(HttpStatus.BAD_REQUEST, "couponRejected", "The coupon draft breaks the rules."),
     COUPON_NOTICE_NOT_FOUND(HttpStatus.NOT_FOUND, "couponNoticeNotFound", "No coupons of that notice."),
+    OST_REJECTED(HttpStatus.BAD_REQUEST, "ostRejected", "The OST draft breaks the rules."),
+    OST_NOT_FOUND(HttpStatus.NOT_FOUND, "ostNotFound", "No OST draft, track or video of that name or ID."),
 }
 
 /**
