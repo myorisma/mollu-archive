@@ -151,8 +151,8 @@ for (const theme of THEMES) {
       main.getByRole('heading', { level: 2 }).filter({ hasNotText: /^영상$/ }),
     ).toHaveText(['픽업 학생', '재화 보너스 학생', '스테이지']);
     const stageTabs = main.getByRole('tablist', { name: '스테이지 종류' });
-    const questTab = stageTabs.getByRole('tab', { name: '퀘스트12개' });
-    const challengeTab = stageTabs.getByRole('tab', { name: '챌린지3개' });
+    const questTab = stageTabs.getByRole('tab', { name: '퀘스트 12개' });
+    const challengeTab = stageTabs.getByRole('tab', { name: '챌린지 3개' });
     await expect(questTab).toHaveAttribute('aria-selected', 'true');
     const pickups = main.getByRole('region', { name: '픽업 학생' });
     await expect(pickups.locator('.ev-pickup-line')).toHaveText([
@@ -632,7 +632,7 @@ for (const theme of THEMES) {
     }
     // A chosen 챌린지 with its name taken down: its quiet words read on the chosen fill (axe).
     await page.setViewportSize({ width: 390, height: 900 });
-    await stages.getByRole('tab', { name: '챌린지3개' }).click();
+    await stages.getByRole('tab', { name: '챌린지 3개' }).click();
     await stages.getByRole('button', { name: '챌린지 3', exact: true }).click();
     await expect(stages.locator('.ev-challenge.is-chosen')).toHaveCount(1);
     expect.soft(await seriousViolations(page), `chosen 챌린지 ${theme}: axe`).toEqual([]);
@@ -689,11 +689,11 @@ test('the stage tabs move by arrows, Home and End, and put ?stage in place of th
   await page.goto('/stories/events/801');
   const stages = page.getByRole('region', { name: '스테이지', exact: true });
   const list = stages.getByRole('tablist', { name: '스테이지 종류' });
-  const quest = list.getByRole('tab', { name: '퀘스트12개' });
-  const challenge = list.getByRole('tab', { name: '챌린지3개' });
+  const quest = list.getByRole('tab', { name: '퀘스트 12개' });
+  const challenge = list.getByRole('tab', { name: '챌린지 3개' });
   // No guide for the made-up event: 퀘스트 first, and no ?stage until a press.
   await expect(quest).toHaveAttribute('aria-selected', 'true');
-  await expect(stages.getByRole('tabpanel', { name: '퀘스트12개' })).toBeVisible();
+  await expect(stages.getByRole('tabpanel', { name: '퀘스트 12개' })).toBeVisible();
   await expect(stages.getByRole('heading', { level: 3 })).toHaveText(['퀘스트']);
   expect(new URL(page.url()).search).toBe('');
   const entries = await page.evaluate(() => history.length);
@@ -738,7 +738,7 @@ test('the stage tab labels stay whole on one line at 320', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 900 });
   await page.goto('/stories/events/801');
   const tabs = page.getByRole('tablist', { name: '스테이지 종류' }).getByRole('tab');
-  await expect(tabs).toHaveText(['퀘스트12개', '챌린지12개']);
+  await expect(tabs).toHaveText(['퀘스트 12개', '챌린지 12개']);
   await page.evaluate(() => document.fonts.ready);
   const broken = await tabs.evaluateAll((all) =>
     all
@@ -779,14 +779,14 @@ test('an event with a challenge guide opens on 챌린지', async ({ page }) => {
   });
   await page.goto(`/stories/events/${GUIDE.eventId}`);
   const list = page.getByRole('tablist', { name: '스테이지 종류' });
-  await expect(list.getByRole('tab', { name: '챌린지1개' })).toHaveAttribute(
+  await expect(list.getByRole('tab', { name: '챌린지 1개' })).toHaveAttribute(
     'aria-selected',
     'true',
   );
   await expect(page.locator('.ev-guide-plate').first()).toBeVisible();
   // ?stage still wins over the default.
   await page.goto(`/stories/events/${GUIDE.eventId}?stage=quest`);
-  await expect(list.getByRole('tab', { name: '퀘스트12개' })).toHaveAttribute(
+  await expect(list.getByRole('tab', { name: '퀘스트 12개' })).toHaveAttribute(
     'aria-selected',
     'true',
   );

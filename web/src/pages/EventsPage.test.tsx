@@ -775,8 +775,8 @@ describe('the event page (90.2, 90.3)', () => {
         .getAllByRole('tab')
         .map((tab) => [tab.textContent, tab.getAttribute('aria-selected')]),
     ).toEqual([
-      ['퀘스트3개', 'true'],
-      ['챌린지2개', 'false'],
+      ['퀘스트 3개', 'true'],
+      ['챌린지 2개', 'false'],
     ]);
     const rows = [...region.querySelectorAll('.ev-stage')];
     expect(rows.map((row) => row.querySelector('.ev-stage-name')?.textContent)).toEqual([
@@ -794,7 +794,7 @@ describe('the event page (90.2, 90.3)', () => {
     );
     expect(rows.some((row) => row.textContent?.includes('★'))).toBe(false);
     expect(region.querySelector('.ev-challenge')).toBeNull();
-    fireEvent.click(within(region).getByRole('tab', { name: '챌린지2개' }));
+    fireEvent.click(within(region).getByRole('tab', { name: '챌린지 2개' }));
     expect(region.querySelector('.ev-stage')).toBeNull();
     const cards = [...region.querySelectorAll('.ev-challenge')];
     expect(
@@ -1543,7 +1543,7 @@ describe('the stage details (90.9)', () => {
     await within(under(region)).findByRole('alert');
     expect(document.activeElement).toBe(head());
     // Another stage chosen by keyboard keeps the focus on its press.
-    fireEvent.click(within(region).getByRole('tab', { name: '챌린지1개' }));
+    fireEvent.click(within(region).getByRole('tab', { name: '챌린지 1개' }));
     const other = within(region).getByRole('button', { name: '챌린지 1' });
     other.focus();
     fireEvent.click(other);
@@ -1564,17 +1564,17 @@ describe('the stage details (90.9)', () => {
       render(<App />);
       const region = await screen.findByRole('region', { name: '스테이지' });
       expect(tabs(region)).toEqual([
-        ['퀘스트1개', 'false'],
-        ['챌린지1개', 'true'],
+        ['퀘스트 1개', 'false'],
+        ['챌린지 1개', 'true'],
       ]);
-      const panel = within(region).getByRole('tabpanel', { name: '챌린지1개' });
+      const panel = within(region).getByRole('tabpanel', { name: '챌린지 1개' });
       // The panel's h3 names the open tab, for screen readers alone.
       const h3s = within(region).getAllByRole('heading', { level: 3 });
       expect(h3s.map((h) => [h.textContent, h.className])).toEqual([['챌린지', 'visually-hidden']]);
       expect(panel.contains(h3s[0])).toBe(true);
-      fireEvent.click(within(region).getByRole('tab', { name: '퀘스트1개' }));
+      fireEvent.click(within(region).getByRole('tab', { name: '퀘스트 1개' }));
       expect(within(region).getByRole('heading', { level: 3 }).textContent).toBe('퀘스트');
-      fireEvent.click(within(region).getByRole('tab', { name: '챌린지1개' }));
+      fireEvent.click(within(region).getByRole('tab', { name: '챌린지 1개' }));
       expect(panel.querySelectorAll('.ev-challenge').length).toBe(1);
       expect(panel.querySelector('.ev-stage')).toBeNull();
     });
@@ -1591,17 +1591,17 @@ describe('the stage details (90.9)', () => {
       render(<App />);
       const region = await screen.findByRole('region', { name: '스테이지' });
       expect(tabs(region)).toEqual([
-        ['퀘스트1개', 'true'],
-        ['챌린지1개', 'false'],
+        ['퀘스트 1개', 'true'],
+        ['챌린지 1개', 'false'],
       ]);
       const entries = window.history.length;
-      fireEvent.click(within(region).getByRole('tab', { name: '챌린지1개' }));
+      fireEvent.click(within(region).getByRole('tab', { name: '챌린지 1개' }));
       expect(window.location.search).toBe('?stage=challenge');
       expect(window.history.length).toBe(entries);
       expect(window.history.state?.usr).toEqual({ from: 'list' });
       expect(tabs(region)).toEqual([
-        ['퀘스트1개', 'false'],
-        ['챌린지1개', 'true'],
+        ['퀘스트 1개', 'false'],
+        ['챌린지 1개', 'true'],
       ]);
     });
 
