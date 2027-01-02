@@ -314,14 +314,14 @@ function RunParts({ run }: { run: FloorDrillRun }) {
       <span>
         {from}
         {to === undefined && tag}
-        {twoYears && <span className="floor-drill-tag-start">{tag}</span>}
+        {twoYears && <span className="floor-drill-at-start">{tag}</span>}
       </span>
       {to !== undefined && (
         <>
           {' '}
           <span>
             ~{to}
-            {twoYears ? <span className="floor-drill-tag-end">{tag}</span> : tag}
+            {twoYears ? <span className="floor-drill-at-end">{tag}</span> : tag}
           </span>
         </>
       )}
