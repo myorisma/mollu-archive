@@ -1,4 +1,5 @@
 import type { EventStage } from './events';
+import { sameStudentOf } from './tactic/editor/rules';
 
 // The videos of an event page (rework plan 7.4; direction.md 90.8): checked by hand and entered
 // here, so a new video ships with a release. No table, no API field, no script that collects them.
@@ -34,6 +35,10 @@ export type GuideSourceVideo = {
   language: 'ko' | 'ja' | 'other';
   /** The server the clear was played on. */
   server: 'kr' | 'jp' | 'global';
+  /** The link text. */
+  title: string;
+  /** The second at which the challenge begins in the video, for the link. */
+  start?: number;
 };
 
 /** One student of a guide's 편성, with an optional short role line in our own words. */
@@ -44,6 +49,8 @@ export type GuideParty = {
   slots: (GuideMember | null)[];
   /** The video, one of the guide's, the 편성 was read from. */
   videoId: string;
+  /** One line in our own words: growth the video shows, or how the 편성 plays. */
+  note?: string;
 };
 
 /** Students a video shows or names for one slot of one 편성 (indexes from 0); never our own pick. */
@@ -350,8 +357,12 @@ export function videoListProblems(
   return problems;
 }
 
-/** What the check needs of a student: its class and its other 폼, if any. */
-export type GuideStudent = { role: 'striker' | 'special'; linkedStudentId?: number | null };
+/** What the check needs of a student (as `GET /api/v1/students` gives it): its class and its other 폼. */
+export type GuideStudent = {
+  id: number;
+  role: 'striker' | 'special';
+  linkedStudentId?: number | null;
+};
 
 const GUIDE_FIELDS = [
   'eventId',
@@ -364,6 +375,13 @@ const GUIDE_FIELDS = [
   'videos',
   'checkedOn',
 ];
+/** The field names of each level; anything else is a typo, as the JSON files are not type-checked. */
+const LEVEL_FIELDS = {
+  party: ['slots', 'videoId', 'note'],
+  member: ['studentId', 'role'],
+  video: ['videoId', 'channel', 'language', 'server', 'title', 'start'],
+  substitute: ['party', 'slot', 'studentIds'],
+};
 const LANGUAGES = ['ko', 'ja', 'other'];
 const SERVERS = ['kr', 'jp', 'global'];
 /** Slots 0 to 3 take strikers, 4 and 5 specials. */
@@ -384,26 +402,27 @@ const dayOk = (day: unknown) =>
  */
 export function guideListProblems(
   guides: readonly ChallengeGuide[],
-  students?: ReadonlyMap<number, GuideStudent>,
+  students?: readonly GuideStudent[],
 ): string[] {
   const problems: string[] = [];
+  const byId = students && new Map(students.map((student) => [student.id, student]));
+  const same = sameStudentOf(students ?? []);
+  const strangers = (entry: object, fields: string[], at: string) => {
+    const extra = Object.keys(entry).filter((key) => !fields.includes(key));
+    if (extra.length > 0) problems.push(`${at}: unknown field ${extra.join(', ')}`);
+  };
   const seen = new Set<string>();
   const studentProblem = (id: number, slot: number) => {
     if (!studentIdOk(id)) return 'not a student ID';
-    if (!students) return null;
-    const student = students.get(id);
+    if (!byId) return null;
+    const student = byId.get(id);
     if (!student) return `unknown student ${id}`;
     if (student.role !== slotRole(slot)) return `${id} is not a ${slotRole(slot)}`;
     return null;
   };
-  const same = (id: number) => {
-    const other = students?.get(id)?.linkedStudentId;
-    return other != null ? Math.min(id, other) : id;
-  };
   guides.forEach((guide, index) => {
     const where = `guide ${index} (${guide.eventId} ${guide.number})`;
-    const extra = Object.keys(guide).filter((key) => !GUIDE_FIELDS.includes(key));
-    if (extra.length > 0) problems.push(`${where}: unknown field ${extra.join(', ')}`);
+    strangers(guide, GUIDE_FIELDS, where);
     if (!eventIdOk(guide.eventId)) problems.push(`${where}: not an event ID`);
     if (![1, 2, 3, 'ex'].includes(guide.number)) problems.push(`${where}: not a challenge number`);
     if (guide.run !== 'first' && guide.run !== 'rerun') problems.push(`${where}: unknown run`);
@@ -420,11 +439,15 @@ export function guideListProblems(
     const videos = guide.videos ?? [];
     if (videos.length < 1 || videos.length > 2) problems.push(`${where}: not 1 or 2 videos`);
     videos.forEach((video, v) => {
+      strangers(video, LEVEL_FIELDS.video, `${where} video ${v}`);
       if (!VIDEO_ID.test(video.videoId)) problems.push(`${where} video ${v}: not a video ID`);
       if (!words(video.channel)) problems.push(`${where} video ${v}: no channel`);
       if (!LANGUAGES.includes(video.language))
         problems.push(`${where} video ${v}: unknown language`);
       if (!SERVERS.includes(video.server)) problems.push(`${where} video ${v}: unknown server`);
+      if (!words(video.title)) problems.push(`${where} video ${v}: no title`);
+      if (video.start !== undefined && !(Number.isInteger(video.start) && video.start >= 0))
+        problems.push(`${where} video ${v}: start is not a second`);
     });
     const videoIds = videos.map((video) => video.videoId);
     if (new Set(videoIds).size !== videoIds.length) problems.push(`${where}: a video twice`);
@@ -433,12 +456,15 @@ export function guideListProblems(
     if (parties.length === 0) problems.push(`${where}: no 편성`);
     parties.forEach((party, p) => {
       const at = `${where} 편성 ${p}`;
+      strangers(party, LEVEL_FIELDS.party, at);
       if (!videoIds.includes(party.videoId)) problems.push(`${at}: not one of the guide's videos`);
+      if (party.note !== undefined && !words(party.note)) problems.push(`${at}: empty note`);
       if (party.slots.length !== 6) problems.push(`${at}: not 6 slots`);
       if (party.slots.every((member) => member === null)) problems.push(`${at}: no student`);
       const ones = new Set<number>();
       party.slots.forEach((member, slot) => {
         if (member === null) return;
+        strangers(member, LEVEL_FIELDS.member, `${at} slot ${slot}`);
         const problem = studentProblem(member.studentId, slot);
         if (problem) problems.push(`${at} slot ${slot}: ${problem}`);
         if (member.role !== undefined && !words(member.role))
@@ -450,6 +476,7 @@ export function guideListProblems(
     });
     (guide.substitutes ?? []).forEach((substitute, s) => {
       const at = `${where} substitute ${s}`;
+      strangers(substitute, LEVEL_FIELDS.substitute, at);
       if (!parties[substitute.party]) problems.push(`${at}: no such 편성`);
       if (!Number.isInteger(substitute.slot) || substitute.slot < 0 || substitute.slot > 5)
         problems.push(`${at}: no such slot`);

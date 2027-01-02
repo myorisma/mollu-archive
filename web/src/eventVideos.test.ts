@@ -165,19 +165,27 @@ describe('guideListProblems', () => {
         videoId: 'ggggggggggg',
       },
     ],
-    videos: [{ videoId: 'ggggggggggg', channel: '가짜 채널', language: 'ko', server: 'kr' }],
+    videos: [
+      {
+        videoId: 'ggggggggggg',
+        channel: '가짜 채널',
+        language: 'ko',
+        server: 'kr',
+        title: '가짜 제목',
+      },
+    ],
     checkedOn: '2027-01-03',
     ...more,
   });
-  const students = new Map<number, GuideStudent>([
-    [1, { role: 'striker' }],
-    [2, { role: 'striker', linkedStudentId: 5 }],
-    [3, { role: 'striker' }],
-    [4, { role: 'striker' }],
-    [5, { role: 'striker', linkedStudentId: 2 }],
-    [11, { role: 'special' }],
-    [12, { role: 'special' }],
-  ]);
+  const students: GuideStudent[] = [
+    { id: 1, role: 'striker' },
+    { id: 2, role: 'striker', linkedStudentId: 5 },
+    { id: 3, role: 'striker' },
+    { id: 4, role: 'striker' },
+    { id: 5, role: 'striker', linkedStudentId: 2 },
+    { id: 11, role: 'special' },
+    { id: 12, role: 'special' },
+  ];
 
   it('passes well-formed guides, with or without the students', () => {
     const guides = [
@@ -186,14 +194,30 @@ describe('guideListProblems', () => {
         number: 'ex',
         run: 'rerun',
         moments: ['가짜 순간'],
+        parties: [
+          {
+            slots: [member(1), null, null, null, member(11), null],
+            videoId: 'ggggggggggg',
+            note: '가짜 육성 한 줄',
+          },
+        ],
         substitutes: [{ party: 0, slot: 3, studentIds: [4] }],
         videos: [
-          { videoId: 'ggggggggggg', channel: '가짜 채널', language: 'ja', server: 'jp' },
+          {
+            videoId: 'ggggggggggg',
+            channel: '가짜 채널',
+            language: 'ja',
+            server: 'jp',
+            title: '가짜 제목',
+            start: 0,
+          },
           {
             videoId: 'h_h-hhhhhhh',
             channel: '다른 가짜 채널',
             language: 'other',
             server: 'global',
+            title: '다른 가짜 제목',
+            start: 120,
           },
         ],
       }),
@@ -211,9 +235,28 @@ describe('guideListProblems', () => {
       written({
         number: 2,
         videos: [
-          { videoId: 'short', channel: ' ', language: 'en' as never, server: 'cn' as never },
-          { videoId: 'short', channel: '가짜 채널', language: 'ko', server: 'kr' },
-          { videoId: 'iiiiiiiiiii', channel: '가짜 채널', language: 'ko', server: 'kr' },
+          {
+            videoId: 'short',
+            channel: ' ',
+            language: 'en' as never,
+            server: 'cn' as never,
+            title: ' ',
+            start: -1,
+          },
+          {
+            videoId: 'short',
+            channel: '가짜 채널',
+            language: 'ko',
+            server: 'kr',
+            title: '가짜 제목',
+          },
+          {
+            videoId: 'iiiiiiiiiii',
+            channel: '가짜 채널',
+            language: 'ko',
+            server: 'kr',
+            title: '가짜 제목',
+          },
         ],
       }),
       written({}),
@@ -235,6 +278,8 @@ describe('guideListProblems', () => {
       'guide 4 (801 2) video 0: no channel',
       'guide 4 (801 2) video 0: unknown language',
       'guide 4 (801 2) video 0: unknown server',
+      'guide 4 (801 2) video 0: no title',
+      'guide 4 (801 2) video 0: start is not a second',
       'guide 4 (801 2) video 1: not a video ID',
       'guide 4 (801 2): a video twice',
       "guide 4 (801 2) 편성 0: not one of the guide's videos",
@@ -249,6 +294,7 @@ describe('guideListProblems', () => {
         {
           slots: [member(11), member(2), member(5), member(9), member(1, ' '), member(0)],
           videoId: 'ggggggggggg',
+          note: ' ',
         },
         { slots: [null, null, null, null, null], videoId: 'ggggggggggg' },
       ],
@@ -259,6 +305,7 @@ describe('guideListProblems', () => {
       ],
     });
     expect(guideListProblems([bad])).toEqual([
+      'guide 0 (801 1) 편성 0: empty note',
       'guide 0 (801 1) 편성 0 slot 4: empty role',
       'guide 0 (801 1) 편성 0 slot 5: not a student ID',
       'guide 0 (801 1) 편성 1: not 6 slots',
@@ -268,6 +315,7 @@ describe('guideListProblems', () => {
       'guide 0 (801 1) substitute 1: no student',
     ]);
     expect(guideListProblems([bad], students)).toEqual([
+      'guide 0 (801 1) 편성 0: empty note',
       'guide 0 (801 1) 편성 0 slot 0: 11 is not a striker',
       'guide 0 (801 1) 편성 0 slot 2: a student twice',
       'guide 0 (801 1) 편성 0 slot 3: unknown student 9',
@@ -280,6 +328,58 @@ describe('guideListProblems', () => {
       'guide 0 (801 1) substitute 0: no such slot',
       'guide 0 (801 1) substitute 1: no student',
       'guide 0 (801 1) substitute 2: 3 is not a special',
+    ]);
+  });
+
+  it('counts two 폼 as one when only the lower ID names the link', () => {
+    const oneSided: GuideStudent[] = [
+      { id: 7, role: 'striker', linkedStudentId: 8 },
+      { id: 8, role: 'striker' },
+      { id: 11, role: 'special' },
+    ];
+    const party = written({
+      parties: [
+        { slots: [member(8), member(7), null, null, member(11), null], videoId: 'ggggggggggg' },
+      ],
+    });
+    expect(guideListProblems([party], oneSided)).toEqual([
+      'guide 0 (801 1) 편성 0 slot 1: a student twice',
+    ]);
+  });
+
+  it('names a stranger field in a video, a 편성, a slot and a substitute', () => {
+    const typo = written({
+      parties: [
+        {
+          slots: [
+            { studentId: 1, roles: '가짜 역할' } as never,
+            member(2),
+            member(3),
+            null,
+            member(11),
+            null,
+          ],
+          videoId: 'ggggggggggg',
+          video: 'no',
+        } as never,
+      ],
+      substitutes: [{ party: 0, slot: 3, studentIds: [4], student: 4 } as never],
+      videos: [
+        {
+          videoId: 'ggggggggggg',
+          channel: '가짜 채널',
+          language: 'ko',
+          server: 'kr',
+          title: '가짜 제목',
+          link: 'x',
+        },
+      ] as never,
+    });
+    expect(guideListProblems([typo])).toEqual([
+      'guide 0 (801 1) video 0: unknown field link',
+      'guide 0 (801 1) 편성 0: unknown field video',
+      'guide 0 (801 1) 편성 0 slot 0: unknown field roles',
+      'guide 0 (801 1) substitute 0: unknown field student',
     ]);
   });
 });
