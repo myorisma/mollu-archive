@@ -285,6 +285,42 @@ function StepTable({
 const runText = (run: FloorDrillRun) =>
   dateRangeText(Date.parse(run.startsAt), run.endsAt ? Date.parse(run.endsAt) : null);
 
+/**
+ * [run]'s dates in two whole parts, the second from 「~」, so a narrow line breaks only there. A
+ * forecast's 「예상」 is in the last part, so the tag is never alone on a line. In a range across two
+ * years that part with the tag is too wide at 320: the tag is then in both parts, and the styles
+ * show the first part's in the narrow form and the last part's elsewhere.
+ */
+function RunParts({ run }: { run: FloorDrillRun }) {
+  const [from, to] = runText(run).split(' ~');
+  // The end has its year only when it differs from the start's.
+  const twoYears = /\d{4}/.test(to ?? '');
+  const tag = run.forecast && (
+    <>
+      {' '}
+      <ForecastTag />
+    </>
+  );
+  return (
+    <>
+      <span>
+        {from}
+        {to === undefined && tag}
+        {twoYears && <span className="floor-drill-at-start">{tag}</span>}
+      </span>
+      {to !== undefined && (
+        <>
+          {' '}
+          <span>
+            ~{to}
+            {twoYears ? <span className="floor-drill-at-end">{tag}</span> : tag}
+          </span>
+        </>
+      )}
+    </>
+  );
+}
+
 type ListSeason = PageSeason & { armorType: ArmorType; terrain: Terrain; id: string };
 
 /**
@@ -701,16 +737,15 @@ function DrillView({ data }: { data: Drill }) {
       {season.kr ? (
         <span className="floor-drill-note">
           {' '}
-          {runText(season.kr)}
-          {season.kr.forecast && (
-            <>
-              {' '}
-              <ForecastTag />
-            </>
-          )}
+          <RunParts run={season.kr} />
         </span>
       ) : (
-        season.jp && <span className="floor-drill-note"> 일본 {runText(season.jp)}</span>
+        season.jp && (
+          <span className="floor-drill-note">
+            {' '}
+            일본 <RunParts run={season.jp} />
+          </span>
+        )
       )}
     </>
   );
