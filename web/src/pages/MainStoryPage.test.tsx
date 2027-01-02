@@ -372,12 +372,13 @@ describe('메인 스토리 (direction.md 91, 91.4)', () => {
         },
       ],
     });
-    // The 전반 out in Korea, the 후반 only in Japan: the Korean title alone.
+    // Both halves only in Japan: the Japanese original under the title.
     stubFetch('admin', () => Response.json(page({ kr: null, jp: at('2024-09-01') })));
     openPage();
     await screen.findByRole('heading', { level: 2, name: '1부' });
     expect(document.querySelector('.ms-original')?.textContent).toBe('日本の題');
     cleanup();
+    // The 전반 out in Korea, the 후반 only in Japan: the Korean title alone.
     stubFetch('admin', () =>
       Response.json({
         parts: [

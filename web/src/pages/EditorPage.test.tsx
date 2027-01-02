@@ -2034,6 +2034,32 @@ describe('EditorPage with the automatic draft', () => {
     await waitFor(() => expect(document.querySelector('.toast.is-error')).toBeNull());
   });
 
+  it('takes a failed "버리기" away once a lost save is found to have landed', async () => {
+    const store = serveStore(DRAFTED);
+    await openEditor();
+    await press('이어서 편집');
+    store.troubles.push(500);
+    await confirmDiscard();
+    const failed = () =>
+      [...document.querySelectorAll('.toast.is-error .toast-text')].filter((each) =>
+        each.textContent?.startsWith('임시저장본을 버리지 못했습니다.'),
+      );
+    expect(failed()).toHaveLength(1);
+
+    // The save lands but its answer is lost; the next draft meets 409, reads, and finds it ours.
+    holdClock();
+    typeTitle('저장한 글');
+    store.troubles.push('lost');
+    fireEvent.click(saveButton());
+    await wait(0);
+    typeTitle('그 뒤');
+    await wait(2_000);
+    expect(store.row.tactic.title).toBe('저장한 글');
+    // Past the toast's fade out.
+    await wait(200);
+    expect(failed()).toHaveLength(0);
+  });
+
   it('says how long to wait when "버리기" is over the write limits', async () => {
     const store = serveStore(DRAFTED);
     await openEditor();

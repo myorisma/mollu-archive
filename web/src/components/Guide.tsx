@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { type CSSProperties, type ReactNode, useEffect } from 'react';
 import { ExternalIcon } from './icons';
 
 /**
@@ -20,6 +20,12 @@ export function GuidePage({
   contents: readonly { id: string; title: string }[];
   children: ReactNode;
 }) {
+  // An address opened with a section's # lands on that section, as on a page drawn at once: the
+  // browser looked for it before the page was drawn. The ids are plain ASCII: no decoding to fail.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (id) document.getElementById(id)?.scrollIntoView?.();
+  }, []);
   return (
     <div className="guide">
       <div className="guide-in">

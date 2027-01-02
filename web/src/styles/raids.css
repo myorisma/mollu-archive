@@ -217,6 +217,14 @@
   margin: 0;
 }
 
+/* The narrow card's banner band grows with its width, so the card grows with it (future.css):
+   10rem would cut its last line at the 30rem card of the wide layout (design, 2027-01-02). */
+@container card-column (inline-size < 34rem) {
+  .raid-head .future-card {
+    --card-h: auto;
+  }
+}
+
 /* Forced colors turn a boss card's words CanvasText and drop the navy fade, a gradient, which
    leaves them on the boss picture, here, on the home and on the 미래시: a Canvas plate
    as wide as the words, its edge an outline so nothing moves. Never wider than the words' own

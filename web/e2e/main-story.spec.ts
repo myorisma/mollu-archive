@@ -141,6 +141,12 @@ for (const width of [320, 390, 1280, 1440, 1920])
     await expect(page.locator('.ms-row')).toHaveCount(22);
     expect(await sideways(page)).toBe(0);
     await expect(page.locator('.ms').getByText(/비공식/)).toHaveCount(0);
+    // The two tabs are equal halves of the plate (91.4).
+    const halves = await tabs
+      .locator('label')
+      .evaluateAll((all) => all.map((label) => label.getBoundingClientRect().width));
+    expect(halves).toHaveLength(2);
+    expect(Math.abs(halves[0] - halves[1])).toBeLessThan(0.5);
 
     // The range line stays on one line.
     const range = page.locator('.ms-half-line').first();
@@ -159,7 +165,11 @@ for (const width of [320, 390, 1280, 1440, 1920])
     await expect(page.locator('.ms-head .plate-tag')).toHaveCount(5);
 
     // From 40rem of list the two date columns sit side by side on one line, line up on every row,
-    // and each date fits its column, 「한국 예상」 too; under that they stack.
+    // and each date fits its column, 「한국 예상」 too; under that they stack. Measured in the
+    // page's font, not the fallback drawn before it loads.
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
     const dates = await page.locator('.ms-dates').evaluateAll((all) =>
       all.map((ul) => {
         const box = (li: Element | null) => {

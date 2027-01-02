@@ -277,3 +277,62 @@ for (const [width, tall] of [
     expect(at.cut.y, 'under the head card').toBeGreaterThanOrEqual(bottom(at.head));
     expect(Math.round(right(at.cut))).toBe(Math.round(right(at.tabs)));
   });
+
+/** A made-up 20 × 20 picture standing in for the terrain and type icons. */
+const ICON = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="20" height="20" fill="#888"/></svg>`;
+
+// With neither picture the head card is the card of 52.1. In the narrow form (a column under
+// 34rem) its banner band grows with the card's width, so the card grows too: at the 30rem card of
+// the wide layout (from about 1750) no terrain, armour or attack word or icon goes below its
+// bottom (qa of PR 704), with the words alone and with the icons.
+for (const width of [1280, 1750, 1920, 2560])
+  for (const icons of [false, true])
+    test(`at ${width} the head card of 52.1 holds its last line whole${icons ? ', with icons' : ''}`, async ({
+      page,
+    }) => {
+      await serve(page);
+      if (icons) {
+        await page.route('**/api/v1/icons', async (route) => {
+          const response = await route.fetch();
+          const body = await response.json();
+          body.terrain = {
+            street: '/e2e-head-icon.svg',
+            outdoor: '/e2e-head-icon.svg',
+            indoor: '/e2e-head-icon.svg',
+          };
+          body.type = { ...body.type, defense: '/e2e-head-icon.svg', attack: '/e2e-head-icon.svg' };
+          await route.fulfill({ response, json: body });
+        });
+        await page.route('**/e2e-head-icon.svg', (route) =>
+          route.fulfill({ contentType: 'image/svg+xml', body: ICON }),
+        );
+      }
+      await page.setViewportSize({ width, height: 1080 });
+      const iconServed = icons ? page.waitForResponse(/e2e-head-icon\.svg/) : null;
+      await page.goto('/raids/drum');
+      const card = page.locator('.raid-head .future-card');
+      await expect(card).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      // The icons are CSS masks: wait until the picture they use has come.
+      if (icons) await iconServed;
+      const at = await card.evaluate((element) => {
+        const bottom = element.getBoundingClientRect().bottom;
+        return {
+          over: [...element.querySelectorAll('*')]
+            .filter((each) => each.getBoundingClientRect().bottom > bottom + 0.5)
+            .map((each) => each.className),
+          below: [...element.querySelectorAll('.ig-where > .icon-name')]
+            .filter((each) => each.getBoundingClientRect().bottom > bottom + 0.5)
+            .map((each) => each.textContent),
+        };
+      });
+      expect(at.below, 'words below the card').toEqual([]);
+      // Not scrollHeight: the words' navy fade (a ::before) runs 2rem past the card, which clips it.
+      expect(at.over, 'nothing inside the card past its bottom').toEqual([]);
+      if (width === 1920) {
+        // The left column still fits the window, so it stays sticky.
+        const side = page.locator('.raid-side');
+        await expect(side).toHaveClass(/\bis-sticky\b/);
+        expect((await side.boundingBox())?.height ?? 0).toBeLessThanOrEqual(1080);
+      }
+    });

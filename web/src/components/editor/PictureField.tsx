@@ -165,7 +165,7 @@ export function PictureField({ party, step }: { party: number; step: CardStep })
   // A failed upload on a registered card is a failed replace: the slot stays registered and its
   // reason shows under the row. Only a failed first upload gives the failed slot, and so does a
   // draft's picture the worker gave up on (plan 5.1), until the next pick.
-  const givenUp = upload.kind === 'idle' && !known && pictures.givenUp(step.id);
+  const givenUp = upload.kind === 'idle' && pictures.givenUp(step);
   const failedFirst = (upload.kind === 'failed' && !known) || givenUp;
   const failedReason = upload.kind === 'failed' ? upload.reason : GIVEN_UP_PICTURE;
   const failedReplace = upload.kind === 'failed' && known ? upload.reason : null;

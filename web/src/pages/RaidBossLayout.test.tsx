@@ -173,7 +173,7 @@ describe('the tabs', () => {
     expect(router.state.location.search).toBe('?tab=nothing');
   });
 
-  it('waits for the rewards only when the address opens on 보상', async () => {
+  it('waits for the rewards only when the address opens on 보상, or when 시즌 would be alone', async () => {
     serve({ rewards: () => new Promise<Response>(() => undefined) });
     await open();
     expect(screen.getByRole('tab', { name: '스킬·능력치' })).toBeTruthy();
@@ -183,6 +183,13 @@ describe('the tabs', () => {
     render(
       <App router={createMemoryRouter(routes, { initialEntries: ['/raids/a?tab=rewards'] })} />,
     );
+    await act(() => settle());
+    expect(screen.getByRole('status').textContent).toBe('불러오는 중입니다.');
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+    cleanup();
+    // With no skills and no 능력치 too: 시즌 alone would get a whole tab row above it later.
+    serve({ skills: [], rewards: () => new Promise<Response>(() => undefined) });
+    render(<App router={createMemoryRouter(routes, { initialEntries: ['/raids/a'] })} />);
     await act(() => settle());
     expect(screen.getByRole('status').textContent).toBe('불러오는 중입니다.');
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull();

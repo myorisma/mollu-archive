@@ -243,6 +243,7 @@ test('a name that fitted measures again at a new width: opened at 390, then 320'
   await open(page);
   const name = page.getByRole('combobox', { name: '이벤트' }).locator('.tr-fit');
   await expect(name).toHaveText(REAL_LENGTH);
+  await expect(name).not.toHaveClass(/\bis-small\b/);
   await page.setViewportSize({ width: 320, height: 800 });
   // Stepped down, or cut with its title; never clipped as it was.
   await expect(name).toHaveClass(/\bis-small\b/);

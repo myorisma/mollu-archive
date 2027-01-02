@@ -94,6 +94,8 @@ export function TreasurePage({ preset }: { preset: TreasurePreset }) {
   const [turned, setTurned] = useState(false);
   /** What the last turn or refused placement said, for the live line; any other step clears it. */
   const [note, setNote] = useState('');
+  /** Counts refusals, so the same refusal twice writes the live line anew and is read again. */
+  const [refusals, setRefusals] = useState(0);
   const [chosen, pick] = useState<Chosen>(null);
   /** A new choice, a let-go included, clears the note, so the same words are read again. */
   function setChosen(next: Chosen) {
@@ -261,7 +263,9 @@ export function TreasurePage({ preset }: { preset: TreasurePreset }) {
         </div>
       </div>
       <p className="visually-hidden" role="status">
-        {[said.line, said.problem, note, bestLine].filter(Boolean).join('. ')}
+        <span key={refusals}>
+          {[said.line, said.problem, note, bestLine].filter(Boolean).join('. ')}
+        </span>
       </p>
       <div className="tr-cols">
         <section className="surface tr-board-sec" aria-label="판">
@@ -313,7 +317,10 @@ export function TreasurePage({ preset }: { preset: TreasurePreset }) {
               setPlaced((old) => old.filter((o) => o !== p));
               setNote('');
             }}
-            onRefuse={(r, c) => setNote(`${place(r, c)}에는 놓을 수 없습니다`)}
+            onRefuse={(r, c) => {
+              setNote(`${place(r, c)}에는 놓을 수 없습니다`);
+              setRefusals((n) => n + 1);
+            }}
             onTurn={turn}
             onLetGo={() => setChosen(null)}
           />
@@ -586,9 +593,9 @@ function Board({
   }
 
   // R turns the chosen treasure and Escape lets it go, wherever the focus is (92.6), not inside a
-  // field, a list or a dialog, nor when something else took the key. R is the letter r or ㄱ, or the
-  // R key when the layout writes no Latin letter there (a Korean input source says "Process"; a
-  // Dvorak layout's p is not R). A held R turns once.
+  // field, a list or a dialog, nor while a dialog is open, nor when something else took the key.
+  // R is the letter r or ㄱ, or the R key when the layout writes no Latin letter there (a Korean
+  // input source says "Process"; a Dvorak layout's p is not R). A held R turns once.
   const holding = chosen !== null;
   useEffect(() => {
     if (!holding) return;
@@ -602,8 +609,9 @@ function Board({
       if (!r && e.key !== 'Escape') return;
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
       if (
-        target instanceof Element &&
-        target.closest('input, textarea, dialog, [role="combobox"], [role="listbox"]')
+        document.querySelector('dialog[open]') ||
+        (target instanceof Element &&
+          target.closest('input, textarea, dialog, [role="combobox"], [role="listbox"]'))
       )
         return;
       if (r && e.repeat) return;

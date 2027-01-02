@@ -78,7 +78,8 @@ export function MainStoryPage() {
   // Each jump (a new location key) scrolls to its item, the same one twice included, and takes the
   // focus there, so Tab and a screen reader go on from it; the focus scrolls nothing again (91.2).
   // Pressing the menu item further down (a new entry with no hash) goes back to the top and the h1,
-  // as /news does. Back and Forward to a place already scrolled keep it. A tab press or the `?part=`
+  // as /news does. Back and Forward to a place already scrolled keep it, except to a chapter of the
+  // other 부, which goes to that chapter, not to where the reader was. A tab press or the `?part=`
   // written above (a replace) moves nothing, so the focus stays on the tab.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the key is the trigger, the type is read for it
   useEffect(() => {

@@ -150,3 +150,13 @@ test('the official links open in a new tab; the contents move to their section',
   await expect(page).toHaveURL(/#mileage$/);
   await expect(page.locator('#mileage')).toBeInViewport();
 });
+
+// A shared link with a section's # opens at that section, as a page the browser draws at once.
+for (const width of [390, 1440])
+  test(`at ${width} an address with a section's # opens at that section`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/guides/recruitment#record');
+    await expect(page.getByRole('heading', { level: 1, name: '모집 규칙 정리' })).toBeAttached();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await expect(page.locator('#record-title')).toBeInViewport();
+  });

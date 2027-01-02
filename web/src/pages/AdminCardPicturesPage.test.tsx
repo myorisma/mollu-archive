@@ -205,5 +205,8 @@ describe('AdminCardPicturesPage', () => {
     expect(alert.textContent).toBe('이미 지워진 그림입니다.');
     expect(alert.closest('.toast.is-error')).not.toBeNull();
     expect(screen.getByRole('img', { name: '찾은 그림' })).toBeTruthy();
+    // A new find makes that failure stale: its toast goes.
+    await findAddress();
+    await waitFor(() => expect(screen.queryByRole('alert')).toBe(null));
   });
 });
