@@ -589,3 +589,40 @@ for (const [years, startsAt, endsAt, beside] of [
     expect(tagOff[beside], `the tag on the ${beside} date line`).toBeLessThan(8);
     expect(past, 'inside the value cell').toBeLessThanOrEqual(0.5);
   });
+
+for (const [years, startsAt, endsAt] of [
+  ['one year', '2027-01-06T02:00:00Z', '2027-01-13T02:00:00Z'],
+  ['two years', '2027-12-29T02:00:00Z', '2028-01-05T02:00:00Z'],
+] as const)
+  test(`종합전술시험 at 1280, ${years}: 「예상」 keeps the usual 6px before it`, async ({
+    page,
+  }) => {
+    const [first, ...rest] = DRILL.seasons;
+    await serve(page, {
+      ...DRILL,
+      seasons: [{ ...first, kr: run(startsAt, endsAt, true) }, ...rest],
+    } as typeof DRILL);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/raids/drill/shooting');
+    const dates = main(page).locator('.raid-facts .floor-drill-note').first();
+    await expect(dates).toContainText('~');
+    await page.evaluate(() => document.fonts.ready);
+    // From the right edge of the last character before the tag to the tag.
+    const gap = await dates.evaluate((element) => {
+      const tag = element.querySelector('.plate-tag') as HTMLElement;
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      let right = Number.NaN;
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!(node.compareDocumentPosition(tag) & Node.DOCUMENT_POSITION_FOLLOWING)) break;
+        if (tag.contains(node)) break;
+        const end = (node.textContent ?? '').trimEnd().length;
+        if (end === 0) continue;
+        const range = document.createRange();
+        range.setStart(node, end - 1);
+        range.setEnd(node, end);
+        right = range.getBoundingClientRect().right;
+      }
+      return tag.getBoundingClientRect().left - right;
+    });
+    expect(Math.abs(gap - 6), `gap ${gap}px`).toBeLessThanOrEqual(1);
+  });

@@ -499,10 +499,17 @@
   white-space: nowrap;
 }
 
-/* 2px off the space before the tag: 「2027.12.29 예상」 is 114.4px and the value cell 113px at 320
-   beside a scroll bar. */
+/* The space and 3px: the usual 6px before a tag (as 미래시 and the /raids rows). */
 .floor-drill-note .plate-tag {
-  margin-inline-start: -2px;
+  margin-inline-start: 3px;
+}
+
+/* The narrow form, where the range takes two lines: 「2027.12.29 예상」 is 114.4px with the space
+   alone and the value cell 113px at 320 beside a scroll bar. */
+@container raids (inline-size < 20.5rem) {
+  .floor-drill-note .plate-tag {
+    margin-inline-start: -2px;
+  }
 }
 
 .raid-facts .raid-muted.floor-drill-note {
