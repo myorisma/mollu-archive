@@ -510,3 +510,8 @@
     border-color: Highlight;
   }
 }
+
+/* The 퀘스트 | 챌린지 tabs (90.9, 2027-01-03): the count 4px after the word. */
+.sd-tab > .ev-count {
+  margin-inline-start: var(--space-1);
+}
