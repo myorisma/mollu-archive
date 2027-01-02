@@ -170,7 +170,8 @@ function sendFailure(error: unknown): string {
   if (error instanceof ApiError && error.status === 429 && (error.retryAfter ?? 0) > 60) {
     return '오늘은 더 보낼 수 없습니다. 내일 다시 보내 주세요.';
   }
-  return errorMessage(error, '보내지 못했습니다. 다시 시도해 주세요.');
+  // The lead only: each reason already says what to do next.
+  return errorMessage(error, '보내지 못했습니다.');
 }
 
 function MemberInquiry({

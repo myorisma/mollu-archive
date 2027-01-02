@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../App';
@@ -1779,6 +1779,38 @@ describe('after the save: New students and 내 학생 (72.7; old-rule plan 7.3)'
     );
     // Read once: a reload does not bring the notice back (review minor 4).
     expect(router.state.location.state?.added).toBeUndefined();
+  });
+
+  it('takes a failed 되돌리기 away when the raised 되돌리기 then works', async () => {
+    let deletes = 0;
+    serve({
+      ...saving({ offered: [7], added: [mine(7, 'T1')] }),
+      'GET /api/v1/me/students': () => Response.json({ students: [mine(7, 'T1')] }),
+      'DELETE /api/v1/me/students/7': () =>
+        new Response(null, { status: deletes++ === 0 ? 500 : 204 }),
+    });
+    await open('/me/recruitment/3');
+    type('모집', '10');
+    await add('코토네');
+    await click(screen.getByRole('button', { name: '저장' }));
+    const undo = () =>
+      within(
+        screen
+          .getByText('코토네를 내 학생에 추가했어요.', { selector: '.toast-text' })
+          .closest('.toast') as HTMLElement,
+      ).getByRole('button', { name: '되돌리기' });
+    await click(undo());
+    const failed = () =>
+      [...document.querySelectorAll('.toast.is-error:not(.is-leaving) .toast-text')].map(
+        (each) => each.textContent,
+      );
+    expect(failed()).toEqual([expect.stringMatching(/^되돌리지 못했습니다\./)]);
+
+    await click(undo());
+    expect(
+      screen.getByText('내 학생에서 다시 뺐습니다.', { selector: '.toast-text' }),
+    ).toBeTruthy();
+    await waitFor(() => expect(document.querySelector('.toast.is-error')).toBeNull());
   });
 
   it('with nothing to offer opens the list as before', async () => {

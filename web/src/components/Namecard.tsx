@@ -76,7 +76,8 @@ export function useSaveMe(): SaveMe {
  */
 export function Namecard({ me }: { me: Me }) {
   const titleId = useId();
-  const toast = useToast();
+  // A failed pick goes at the next pick, or once one works.
+  const pickFailed = useFailureToast();
   const send = useSaveMe();
   const [students, setStudents] = useState<Students | null>(null);
   const [studentsFailed, setStudentsFailed] = useState(false);
@@ -144,7 +145,7 @@ export function Namecard({ me }: { me: Me }) {
           load={loadStudents}
           onPick={async (student) => {
             const failed = await send({ dutyStudentId: student.id }, '당번 학생을 변경했습니다.');
-            if (failed !== null) toast('error', failed.text);
+            pickFailed(failed?.text ?? null);
           }}
         />
         <p className="namecard-name-row">

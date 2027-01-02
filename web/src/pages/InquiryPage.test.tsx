@@ -185,6 +185,17 @@ describe('the member form', () => {
     expect(errorsOf(body())).toEqual([]);
   });
 
+  it('says a failed send once, with what to do next only from its reason', async () => {
+    const own = `${window.location.origin}/tactics/AbC123`;
+    await open({ [SEND]: () => problem(500) }, undefined, { report: own });
+    fireEvent.click(screen.getAllByRole('radio', { name: '스팸·도배' })[0]);
+    fireEvent.click(sendButton());
+    await act(() => settle());
+    expect(screen.getByRole('alert').textContent).toBe(
+      '보내지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 500)',
+    );
+  });
+
   it('says a report of the same address is waiting (409) and the day is full (429)', async () => {
     const own = `${window.location.origin}/tactics/AbC123`;
     let answer = () =>
