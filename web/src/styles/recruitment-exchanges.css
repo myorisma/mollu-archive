@@ -139,8 +139,11 @@
   list-style: none;
 }
 
+/* Its own width as its basis, so the list breaks lines at full names; only a student alone on a
+   line and still wider than the card shrinks its name to "…" (design, review of PR 715). */
 .rr-exchange-student {
   display: inline-flex;
+  flex: 0 1 auto;
   align-items: center;
   gap: 8px;
   min-width: 0;

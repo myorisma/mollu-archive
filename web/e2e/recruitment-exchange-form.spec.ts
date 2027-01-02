@@ -24,7 +24,15 @@ const PIXEL = Buffer.from(
 const PERIOD = { startsAt: '2026-10-27T02:00:00Z', endsAt: '2026-11-10T02:00:00Z' };
 const PICKUP = 90_001;
 const OTHER = 90_002;
-const NAMES: Record<number, string> = { [PICKUP]: '세리나(크리스마스)', [OTHER]: '코토네' };
+const LONG_A = 90_003;
+const LONG_B = 90_004;
+// Made-up names as long as the longest real ones.
+const NAMES: Record<number, string> = {
+  [PICKUP]: '세리나(크리스마스)',
+  [OTHER]: '코토네',
+  [LONG_A]: '카즈사(크리스마스)',
+  [LONG_B]: '아이리(크리스마스)',
+};
 
 const student = (id: number) => ({
   id,
@@ -106,7 +114,9 @@ async function serve(
   const points = otherPulls + (ownPulls ?? 0);
   await page.route(`**${ART}`, (route) => route.fulfill({ contentType: 'image/png', body: PIXEL }));
   await page.route('**/api/v1/students', (route) =>
-    route.fulfill({ json: { students: [student(PICKUP), student(OTHER)], anyReleasedOn: false } }),
+    route.fulfill({
+      json: { students: Object.keys(NAMES).map((id) => student(Number(id))), anyReleasedOn: false },
+    }),
   );
   await page.route('**/api/v1/me/students', (route) => route.fulfill({ json: { students: [] } }));
   await page.route('**/api/v1/me/recruitment', (route) =>
@@ -237,6 +247,11 @@ async function expectCardsAndStripFit(page: Page, what: string) {
           const middle = title.top + title.height / 2;
           return list.left >= title.right && middle >= list.top && middle <= list.bottom;
         }),
+        // On a row of its own at the start of its event: the next record starts below it.
+        ownRow: cards.filter((card) => {
+          const next = card.nextElementSibling;
+          return next && next.getBoundingClientRect().top < card.getBoundingClientRect().bottom;
+        }).length,
         // No wider than the record cards beside it (50rem, rules §8).
         beyond: cards.filter((card) => {
           const right = Math.max(
@@ -260,6 +275,7 @@ async function expectCardsAndStripFit(page: Page, what: string) {
     expect.soft(found.outside, `${at}: nothing outside its card`).toEqual([]);
     expect.soft(found.titleAndButton, `${at}: the button on the title's line`).not.toContain(false);
     expect.soft(found.beyond, `${at}: no card past the record cards`).toBe(0);
+    expect.soft(found.ownRow, `${at}: the card on a row of its own`).toBe(0);
     if (found.column >= 40) {
       expect
         .soft(found.studentsBeside, `${at}: the students beside the title`)
@@ -331,6 +347,42 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(card.locator('.first-mark')).toHaveCount(2);
     await expect(card.getByRole('link', { name: '천장 교환', exact: true })).toBeVisible();
     await expectCardsAndStripFit(page, `three students ${scheme}`);
+  });
+
+  test(`at 320 long names with New and 초회 take a line each; "…" only on a line alone (85.3b, ${scheme})`, async ({
+    page,
+  }) => {
+    if (scheme === 'dark') await applyDarkTheme(page);
+    await signUp(page, MEMBER_SUBJECT, '모집회원');
+    await serve(page, 500, 500, {
+      events: [EVENT_A, EVENT_A],
+      exchanged: [
+        { id: PICKUP, eventId: EVENT_A.id, isNew: true },
+        { id: LONG_A, eventId: EVENT_A.id, isNew: true },
+        { id: LONG_B, eventId: EVENT_A.id, isNew: true },
+      ],
+    });
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.goto('/me/recruitment');
+    const card = page.locator('.rr-exchange-card');
+    await expect(card.locator('.rr-exchange-name')).toHaveCount(3);
+    await expect(card.locator('.pickup-new')).toHaveCount(3);
+    const lines = await card.evaluate((box) => {
+      const students = [...box.querySelectorAll('.rr-exchange-student')];
+      const top = (each: Element) => Math.round(each.getBoundingClientRect().top);
+      return students.map((each) => {
+        const name = each.querySelector('.rr-exchange-name') as HTMLElement;
+        return {
+          name: name.title || name.textContent,
+          together: students.filter((other) => top(other) === top(each)).length,
+          cut: name.scrollWidth > name.clientWidth,
+        };
+      });
+    });
+    // Each student on a line of its own, and "…" never on a line shared with another student.
+    expect(lines.map((line) => line.together)).toEqual([1, 1, 1]);
+    expect(lines.filter((line) => line.cut && line.together > 1)).toEqual([]);
+    expect(await sideways(page)).toBe(0);
   });
 
   test(`with no exchange and one event the button stands alone under the event head, no box (85.3b, ${scheme})`, async ({
