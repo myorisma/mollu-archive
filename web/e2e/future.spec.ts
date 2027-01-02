@@ -2269,6 +2269,84 @@ test('a forecast main story mark dashes its tick alone and is read as 공개 예
   ]);
 });
 
+// A permanent event with no end (43.6, user 2027-01-02 「C」): the 3px edge on its day (solid, or
+// dashed for a forecast), a ground that fades out, no end; it runs to the next bar of its sub-row
+// less 4px, or to the span's end; placed as 14 days; opened before the span it has 「‹ 」 and no edge.
+const permanent = (eventId: number, name: string, startsAt: string, state = 'confirmed') =>
+  item({
+    group: 'ongoing',
+    state: state as ForecastItem['state'],
+    kind: 'event',
+    startsAt,
+    event: { eventId, runType: 'permanent', name, bannerUrl: null, enterUrl: null },
+  });
+for (const width of [390, 1280, 1440, 1920]) {
+  test(`at ${width} a permanent event is an edge and a fading ground with no end`, async ({
+    page,
+  }) => {
+    const forecast = sampleForecast();
+    forecast.items = forecast.items.filter((each) => each.kind !== 'event');
+    const event = (eventId: number, name: string, startsAt: string, endsAt: string) =>
+      item({
+        kind: 'event',
+        startsAt,
+        endsAt,
+        event: { eventId, runType: 'first', name, bannerUrl: null, enterUrl: null },
+      });
+    forecast.items.push(
+      permanent(901, '시험 상시 이전', '2026-11-20T02:00:00Z'),
+      permanent(902, '시험 상시 하나', '2026-12-08T02:00:00Z'),
+      event(903, '시험 사이', '2026-12-15T02:00:00Z', '2026-12-29T02:00:00Z'),
+      event(904, '시험 다음', '2026-12-22T02:00:00Z', '2027-01-05T02:00:00Z'),
+      permanent(905, '시험 상시 예상', '2027-01-12T02:00:00Z', 'forecast'),
+    );
+    await serveForecast(page);
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/future');
+    await waitForRows(page);
+    const lane = timelineOf(page).locator('.future-lane').first();
+    const open = lane.locator('.future-bar.is-open');
+    await expect(open).toHaveCount(3);
+    await expect(open.locator('.visually-hidden')).toHaveText([
+      '(이벤트 상시 개방, 2026년 11월 20일부터)',
+      '(이벤트 상시 개방, 2026년 12월 8일부터)',
+      '(이벤트 상시 개방, 2027년 1월 12일부터 예상)',
+    ]);
+    await expect(open.first().locator('.future-bar-label')).toHaveText('‹ 시험 상시 이전');
+    // Placed as 14 days, the lane keeps two sub-rows.
+    expect(Math.round((await lane.boundingBox())?.height ?? 0)).toBe(56);
+    const shapes = await lane.evaluate((element) => {
+      const track = (element.querySelector('.future-track') as HTMLElement).getBoundingClientRect();
+      return [...element.querySelectorAll<HTMLElement>('.future-bar')].map((bar) => {
+        const style = getComputedStyle(bar);
+        const box = bar.getBoundingClientRect();
+        return {
+          name: bar.querySelector('.future-bar-label')?.textContent,
+          edge: `${style.borderLeftWidth} ${style.borderLeftStyle}`,
+          outline: style.outlineStyle,
+          fades: style.backgroundImage.startsWith('linear-gradient'),
+          left: box.left,
+          right: box.right,
+          trackRight: track.right - 1,
+        };
+      });
+    });
+    const by = (name: string) => shapes.find((each) => each.name?.endsWith(name));
+    const [before, one, next, guess] = ['상시 이전', '상시 하나', '시험 다음', '상시 예상'].map(
+      (name) =>
+        by(name) ?? { edge: '', outline: '', fades: false, left: 0, right: 0, trackRight: 0 },
+    );
+    expect(before.edge).toMatch(/^0px /);
+    expect([one.edge, one.outline, one.fades]).toEqual(['3px solid', 'none', true]);
+    expect([guess.edge, guess.outline, guess.fades]).toEqual(['3px dashed', 'none', true]);
+    // Cut 4px before the next bar of its sub-row; with none after, to the span's end.
+    expect(Math.abs(next.left - one.right - 4)).toBeLessThan(0.6);
+    expect(Math.abs(guess.trackRight - guess.right)).toBeLessThan(1);
+    await expectNoSidewaysScroll(page, `the permanent events at ${width}`);
+  });
+}
+
 test('at 390 the timeline starts at today, scrolls inside itself, keeps the lane names in place', async ({
   page,
 }) => {

@@ -83,11 +83,15 @@ export function FutureTimeline({ items, now }: Props) {
                     <span
                       // biome-ignore lint/suspicious/noArrayIndexKey: the bars never move while the screen is open
                       key={index}
-                      className={`future-bar k-${kindTone(each.item.kind)}${each.item.state === 'forecast' ? ' is-forecast' : ''}${each.before ? ' is-before' : ''}${each.after ? ' is-after' : ''}`}
+                      className={`future-bar k-${kindTone(each.item.kind)}${each.item.state === 'forecast' ? ' is-forecast' : ''}${each.before ? ' is-before' : ''}${each.after ? ' is-after' : ''}${each.open ? ' is-open' : ''}`}
                       style={
                         {
                           left: `${each.from * 100}%`,
-                          width: `${(each.to - each.from) * 100}%`,
+                          // A permanent event stops 4px before the next bar of its sub-row (43.6).
+                          width:
+                            each.open && each.to < 1
+                              ? `calc(${(each.to - each.from) * 100}% - 4px)`
+                              : `${(each.to - each.from) * 100}%`,
                           '--row': each.row,
                         } as unknown as CSSProperties
                       }

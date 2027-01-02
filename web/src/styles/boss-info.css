@@ -415,6 +415,21 @@
   display: none;
 }
 
+/* A picture of its own shape (88.18): --s × the band high at its own width, its face point (--fx,
+   --fy) at 55% + 1.25rem across with no right clamp, the top as the raid rule; both side edges fade
+   over 32px, so no straight picture edge shows. */
+.boss-card-band.is-own-shape .ig-boss {
+  left: calc(55% + 1.25rem);
+  transform: translateX(calc(var(--fx) * -1%));
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black 32px,
+    black calc(100% - 32px),
+    transparent
+  );
+}
+
 .boss-card-body {
   padding: 10px 12px 12px;
 }

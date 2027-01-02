@@ -327,6 +327,81 @@ describe('the name line', () => {
   });
 });
 
+describe('timeline: a permanent event with no end (43.6, user 2027-01-02)', () => {
+  const event = (eventId: number, startsAt: string, changes: Partial<ForecastItem> = {}) =>
+    item({
+      kind: 'event',
+      startsAt,
+      event: {
+        eventId,
+        runType: 'permanent',
+        name: `시험 상시 ${eventId}`,
+        bannerUrl: null,
+        enterUrl: null,
+      },
+      ...changes,
+    });
+  const bars = (items: ForecastItem[]) => timeline(items, NOW).lanes[0];
+
+  it('runs to the span end when nothing follows in its sub-row', () => {
+    // The span is 11-30 ~ 01-24; 12-08 is day 8.
+    const {
+      bars: [open],
+      rows,
+    } = bars([event(1, '2026-12-08T02:00:00Z')]);
+    expect(open.open).toBe(true);
+    expect(open.from).toBeCloseTo(8 / 56);
+    expect(open.to).toBe(1);
+    expect(rows).toBe(1);
+  });
+
+  it('counts 14 days for the sub-rows and stops at the next bar of its row', () => {
+    const inside = item({
+      kind: 'event',
+      startsAt: '2026-12-15T02:00:00Z',
+      endsAt: '2026-12-29T02:00:00Z',
+    });
+    const after = item({
+      kind: 'event',
+      startsAt: '2026-12-22T02:00:00Z',
+      endsAt: '2027-01-05T02:00:00Z',
+    });
+    const { bars: drawn, rows } = bars([event(1, '2026-12-08T02:00:00Z'), inside, after]);
+    // 12-15 is within the 14 days: a second row. 12-22 is the 14th day: it shares the first row.
+    expect(rows).toBe(2);
+    const open = drawn.find((bar) => bar.open);
+    expect(open?.row).toBe(0);
+    expect(open?.to).toBeCloseTo(22 / 56);
+    expect(drawn.find((bar) => bar.item === after)?.row).toBe(0);
+    expect(drawn.find((bar) => bar.item === inside)?.row).toBe(1);
+  });
+
+  it('shows one opened before the span only while that was fewer than 14 days before', () => {
+    const {
+      bars: [early],
+    } = bars([event(1, '2026-11-20T02:00:00Z')]);
+    expect([early.from, early.to, early.before]).toEqual([0, 1, true]);
+    expect(bars([event(2, '2026-11-16T02:00:00Z')]).bars).toEqual([]);
+  });
+
+  it('keeps an event with an end an ordinary bar', () => {
+    const {
+      bars: [ended],
+    } = bars([event(1, '2026-12-08T02:00:00Z', { endsAt: '2026-12-22T02:00:00Z' })]);
+    expect(ended.open).toBeUndefined();
+    expect(ended.to).toBeCloseTo(22 / 56);
+  });
+
+  it('is read as 상시 개방 from its day, and 예상 for a forecast', () => {
+    expect(barLabel(event(1, '2026-12-29T02:00:00Z'))).toBe(
+      '이벤트 상시 개방, 2026년 12월 29일부터',
+    );
+    expect(barLabel(event(1, '2027-02-02T02:00:00Z', { state: 'forecast' }))).toBe(
+      '이벤트 상시 개방, 2027년 2월 2일부터 예상',
+    );
+  });
+});
+
 describe('timeline (43.5 item 5)', () => {
   it('is 8 weeks from this Monday in Korea: each Monday, the month at its first week, the span', () => {
     // 2026-12-04 is a Friday; its Monday is 11-30.
