@@ -260,7 +260,10 @@ class BucketTally(
     }
 }
 
-/** One page of clears as stored: its first and last rank, how many, and the clears as JSON text. */
+/**
+ * One page of clears as stored: its first and last rank, how many, and the clears as JSON text,
+ * each `[rank, score, total, parties]` (total: the 대결전 total score, null in a 총력전).
+ */
 class ClearPage(
     val firstRank: Int,
     val lastRank: Int,

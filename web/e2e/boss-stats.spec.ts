@@ -202,20 +202,26 @@ test.describe('보스 통계', () => {
     await expect(page.locator('.rank-item-title').first()).toHaveText(
       '1위 · 경장 39,999,900점 · 총점 104,999,700점',
     );
-    await expectFits(page, 390, '대결전 순위별');
-    // At 320 the head wraps, and a wrapped line never starts with 「·」 (105).
-    await page.setViewportSize({ width: 320, height: 900 });
-    const parts = page.locator('.rank-item-title').first().locator(':scope > span');
-    const tops = await parts.evaluateAll((each) =>
-      each.map((part) => Math.round(part.getBoundingClientRect().top)),
-    );
-    expect(new Set(tops).size).toBeGreaterThan(1);
-    // Each part that starts a line follows a part ending in 「·」, and none starts with one.
-    const texts = await parts.allTextContents();
-    for (let at = 1; at < texts.length; at++) {
-      expect(texts[at]?.trim().startsWith('·')).toBe(false);
-      if ((tops[at] as number) > (tops[at - 1] as number))
-        expect(texts[at - 1]?.trim().endsWith('·')).toBe(true);
+    // At 390 and 320 (88.17, 105): no sideways scroll; a wrapped line ends with its 「·」 and never
+    // starts with one; 「n파티」 reads after the last score part, never beside an earlier line.
+    for (const width of [390, 320]) {
+      await expectFits(page, width, '대결전 순위별');
+      const head = page.locator('.rank-item.is-clear').first();
+      const parts = head.locator('.rank-item-title > span');
+      const tops = await parts.evaluateAll((each) =>
+        each.map((part) => Math.round(part.getBoundingClientRect().top)),
+      );
+      const texts = await parts.allTextContents();
+      for (let at = 1; at < texts.length; at++) {
+        expect(texts[at]?.trim().startsWith('·'), `${width}`).toBe(false);
+        if ((tops[at] as number) > (tops[at - 1] as number))
+          expect(texts[at - 1]?.trim().endsWith('·'), `${width}`).toBe(true);
+      }
+      const parties = await head
+        .locator('.rank-item-meta')
+        .evaluate((meta) => Math.round(meta.getBoundingClientRect().top));
+      expect(parties, `${width}`).toBeGreaterThanOrEqual(tops.at(-1) as number);
+      if (width === 320) expect(new Set(tops).size).toBeGreaterThan(1);
     }
   });
 

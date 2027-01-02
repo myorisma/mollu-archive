@@ -240,19 +240,22 @@ export function ClearCard({
   return (
     <li className="surface rank-item is-clear">
       <div className="rank-item-head">
-        <span className="rank-item-title">
-          {parts.map((part, at) => (
-            <Fragment key={part}>
-              <span>
-                {part}
-                {at < parts.length - 1 && ' ·'}
-              </span>
-              {at < parts.length - 1 && ' '}
-            </Fragment>
-          ))}
-        </span>
-        <span className="rank-item-meta">
-          <span>{clear.parties.length}파티</span>
+        {/* One wrapping line, so 「n파티」 always reads after the last score part (88.17). */}
+        <span className="rank-item-line">
+          <span className="rank-item-title">
+            {parts.map((part, at) => (
+              <Fragment key={part}>
+                <span>
+                  {part}
+                  {at < parts.length - 1 && ' ·'}
+                </span>
+                {at < parts.length - 1 && ' '}
+              </Fragment>
+            ))}
+          </span>
+          <span className="rank-item-meta">
+            <span>{clear.parties.length}파티</span>
+          </span>
         </span>
         <FoldButton open={open} name={rank} onPress={() => setOpen(!open)} />
       </div>

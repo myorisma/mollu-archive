@@ -249,7 +249,7 @@ class RankingFiles(
                         inClear = 0
                         rank = rows.int(1, "rank")
                         points = rows.int(2, "point")
-                        totalPoints = if (armor == null) null else rows.int(9, "point")
+                        totalPoints = if (armor == null) null else rows.int(9, "total point")
                         run = null
                     }
                     // One crafted clear could hold the whole table before the cap on sets is reached.

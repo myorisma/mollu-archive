@@ -643,6 +643,24 @@ class RankingImportTest {
     }
 
     @Test
+    fun `a 대결전 clear with an empty total leaves the teams out, with a log line`(output: CapturedOutput) {
+        val (db, runs) =
+            grandAssault(
+                "empty-total",
+                "insert into combined_difficulty_stats values (['Insane', 'Torment'], 2, 0, 0, 0), " +
+                    "(['Insane', 'Insane'], 2, 0, 0, 0), (['Extreme', 'Insane'], 1, 0, 0, 0), (['Extreme', 'None'], 1, 0, 0, 0)",
+            )
+        duck(db.path) { execute("update complete_runs set point = null where rank = 3") }
+        val seasonId = import.import(raid(Content.GRAND_ASSAULT, "S40", "2026-12-16", tops), db, runs)
+        assertEquals(
+            "a total point is empty",
+            dsl.fetchValue("select teams_left_out from ranking_raids where season_id = ?", seasonId),
+        )
+        assertEquals(0, dsl.fetchCount(dsl.selectFrom("ranking_clear_pages").where("season_id = ?", seasonId)))
+        assertTrue(output.all.lines().any { " WARN " in it && "team tables left out, a total point is empty" in it })
+    }
+
+    @Test
     fun `an empty students table is teams left out, in a 총력전 and for a 대결전 type with runs`() {
         val (db, runs) = totalAssault("no-students", "$teams\ndelete from students")
         val seasonId = import.import(raid(Content.TOTAL_ASSAULT, "S43", "2022-12-07"), db, runs)
