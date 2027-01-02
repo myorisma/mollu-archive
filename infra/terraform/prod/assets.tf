@@ -1,6 +1,6 @@
 # Asset CDN: one private bucket for every kind of asset, served at assets.<domain>. Kinds are split
 # by key prefix (students/icon/, students/collection/, students/portrait/, ui/terrain/, ui/type/,
-# ui/class/, ui/sprite/, ui/coming-soon/, ui/gacha/, ui/gift-grade/, ui/icons/terrain-aptitude/, brand/, bosses/banner/, bosses/banner-insane/, bosses/lobby-bg/,
+# ui/class/, ui/sprite/, ui/coming-soon/, ui/gacha/, ui/gift-grade/, ui/icons/terrain-aptitude/, brand/, bosses/banner/, bosses/banner-insane/, bosses/lobby-bg/, bosses/portrait/,
 # events/banner/, events/enter/, events/main/, events/logo/, events/key-art/, events/treasure/, ost/cover/, multi-floor-raids/,
 # enemies/drill/, ui/timeattack-rules/, ui/arena-maps/, stories/main-volume/, stories/main-chapter/, ui/school/, students/weapon/,
 # students/skill-icon/, items/equipment/, items/gear/, items/gift/, coupons/picture/, ui/stack-help/, items/currency/, items/reward/, ui/raid-grade/, bosses/skill-icon/,
@@ -78,6 +78,7 @@ locals {
     "bosses/banner/",
     "bosses/banner-insane/",
     "bosses/lobby-bg/",
+    "bosses/portrait/",
     "events/banner/",
     "events/enter/",
     "events/main/",
@@ -124,6 +125,7 @@ locals {
     "bosses/banner/",
     "bosses/banner-insane/",
     "bosses/lobby-bg/",
+    "bosses/portrait/",
     "events/banner/",
     "events/enter/",
     "events/main/",
