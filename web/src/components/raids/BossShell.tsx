@@ -178,8 +178,13 @@ export function SkillsAndStats({
       setStackedAt(null);
     }
   };
+  // A pair beside is judged on the pick too, before the observer: a stack set inside its callback
+  // resizes what it observes, which the browser reports as a ResizeObserver loop.
   // biome-ignore lint/correctness/useExhaustiveDependencies: judged on a new pick only
-  useLayoutEffect(() => reconsider.current(), [pick]);
+  useLayoutEffect(() => {
+    reconsider.current();
+    judgeNow.current();
+  }, [pick]);
   // A judgement in the fallback font is not the real one: judge again once the fonts load. A
   // table that scrolled beside cannot be tried on a copy (능력치 picks its own form), so that pair
   // is judged afresh; this happens once, while the page loads.
