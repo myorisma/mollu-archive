@@ -305,7 +305,7 @@ function RunDetails({
             ))}
           </p>
           {bonusItems.size > 1 && (
-            <p className="ev-rates-note">재화마다 파티가 달라 한 번에 모두 얻을 수는 없어요.</p>
+            <p className="ev-rates-note">재화마다 파티가 달라 한 번에 모두 얻지 못할 수 있어요.</p>
           )}
           {bonus.guest && (
             <p className="ev-bonus-login">
