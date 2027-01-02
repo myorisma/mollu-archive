@@ -111,6 +111,7 @@ class RankingStatsApiTest : AccountDbTest() {
         // three times, 301 own, 306 borrowed once), and a 대결전 armour type by its own scores.
         partyCount(ta, null, 100, 1, 1)
         partyCount(ta, null, 1_000, 1, 1)
+        partyCount(ta, null, 1_000, 2, 1)
         partyCount(ta, null, 20_000, 1, 2)
         partyCount(ta, null, 20_000, 2, 1)
         partyCount(ga, "light", 20_000, 1, 5)
@@ -726,7 +727,7 @@ class RankingStatsApiTest : AccountDbTest() {
         val body = read("/api/v1/ranking-stats/students/301")
         assertEquals(3, body["seasons"].size())
         assertEquals(
-            listOf(listOf<Any?>(ta, null, "top1000", 1, 1, 0, 1), listOf<Any?>(ta, null, "platinum", 3, 3, 0, 3)),
+            listOf(listOf<Any?>(ta, null, "top1000", 1, 1, 0, 2), listOf<Any?>(ta, null, "platinum", 3, 3, 0, 3)),
             body["rankGroups"].values().map {
                 listOf(
                     it["seasonId"].longValue(),
@@ -767,11 +768,22 @@ class RankingStatsApiTest : AccountDbTest() {
     }
 
     @Test
+    fun `a known first run in Japan wins even when it is after the first stored season with the student`() {
+        // 302 is first used in S43 (2022-12-07); its first pickup is recorded later.
+        dsl.execute(
+            "insert into schedule_observations (region, kind, source_id, starts_at, ends_at, details, observed_at) " +
+                "values ('jp', 'pickup', 'rankapi-302', '2023-06-01T02:00:00Z', '2023-06-08T02:00:00Z', " +
+                "cast('{\"studentIds\": [302], \"runType\": \"first\"}' as jsonb), now())",
+        )
+        assertEquals("2023-06-01", read("/api/v1/ranking-stats/students/302")["jpReleasedOn"].stringValue())
+    }
+
+    @Test
     fun `the seasons carry the base of the group down to rank 1,000, empty where it is not stored`() {
         val seasons =
             read("/api/v1/ranking-stats/seasons")["seasons"].values().associateBy { it["seasonId"].longValue() }
         assertEquals(
-            listOf(null to 1),
+            listOf(null to 2),
             seasons.getValue(ta)["top1000TeamClears"].values().map { text(it["armorType"]) to it["clears"].intValue() },
         )
         assertEquals(0, seasons.getValue(ga)["top1000TeamClears"].size())

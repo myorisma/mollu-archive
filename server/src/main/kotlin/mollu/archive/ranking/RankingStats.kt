@@ -79,7 +79,10 @@ data class RankingSeason(
     val armorCuts: List<RankingArmorCut>,
     /** The clears with teams down to [platinumRank], per armour type: the base of `within=platinum`. */
     val platinumTeamClears: List<RankingTeamClears>,
-    /** The same down to rank 1,000: the base of `top1000`. Empty when the teams stop before it. */
+    /**
+     * The same down to rank 1,000: the base of `top1000`. Empty when the teams stop before it, and for a
+     * season stored before the rank rows (V99) and not imported again.
+     */
     val top1000TeamClears: List<RankingTeamClears>,
 )
 
