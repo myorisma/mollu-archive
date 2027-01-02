@@ -10,7 +10,7 @@
 }
 
 /* 내 최고 파티 (90.4, from 2027-01-03): the head md Bold with the total --link, then the formation
-   board with the portraits only, then the list's count. */
+   board with the portraits only, then the note (or one line in its place). */
 .ev-best {
   margin: var(--space-4) 0 0;
 }

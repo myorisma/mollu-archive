@@ -125,7 +125,8 @@ const BEST_PARTY_HELP = ['내 학생에 기록된 학생 중 이 재화의 보�
  * member's best party for that currency with its total, the stage check's rate (one function,
  * [bonusRates]); the formation board with nothing on the cards, each named in `title` and to a
  * screen reader with its rate, an empty slot the formation's EMPTY. A currency none of the owned
- * students raises has one line instead. Only a member with a party; never 「예상」 (spec 7).
+ * students raises has one line instead. Only a member with a party; never 「예상」 (design
+ * direction 90.4).
  */
 export function BestParty({
   bonus,
