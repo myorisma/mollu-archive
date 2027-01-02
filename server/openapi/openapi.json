@@ -3632,6 +3632,133 @@
         "tags" : [ "ranking-stats-controller" ]
       }
     },
+    "/api/v1/ranking-stats/seasons/{seasonId}/armors/{armorType}" : {
+      "get" : {
+        "operationId" : "rankingArmor",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "seasonId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "armorType",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RankingArmorDetailResponse"
+                }
+              }
+            },
+            "description" : "One 대결전 armour type by its own scores: its cut, curve and score bars."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `invalidFilter`: `armorType` is not one we know. Without `code`: `seasonId` is not a number (Spring's problem+json)."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `rankingSeasonNotFound`, or `rankingArmorNotFound` when the type has no row."
+          }
+        },
+        "tags" : [ "ranking-stats-controller" ]
+      }
+    },
+    "/api/v1/ranking-stats/seasons/{seasonId}/clears" : {
+      "get" : {
+        "operationId" : "rankingClears",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "seasonId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "description" : "대결전 only; none is the 총력전 list.",
+          "in" : "query",
+          "name" : "armorType",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+          }
+        }, {
+          "description" : "From 1; not with `rank`.",
+          "in" : "query",
+          "name" : "page",
+          "schema" : {
+            "type" : "integer",
+            "default" : 1,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "The page that holds this rank or the next one stored; past the last, the last page.",
+          "in" : "query",
+          "name" : "rank",
+          "schema" : {
+            "type" : "integer",
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RankingClearsResponse"
+                }
+              }
+            },
+            "description" : "One page of 50 clears by rank, down to the platinum rank."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `invalidFilter`: a parameter is not valid or given twice, or `page` and `rank` together. Without `code`: `seasonId` is not a number (Spring's problem+json)."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `rankingSeasonNotFound`."
+          }
+        },
+        "tags" : [ "ranking-stats-controller" ]
+      }
+    },
     "/api/v1/ranking-stats/seasons/{seasonId}/compositions" : {
       "get" : {
         "operationId" : "rankingCompositions",
@@ -3658,6 +3785,14 @@
           "schema" : {
             "type" : "string",
             "enum" : [ "normal", "hard", "very_hard", "hardcore", "extreme", "insane", "torment", "lunatic" ]
+          }
+        }, {
+          "description" : "`platinum`: the clears down to the season's platinum rank, over all difficulties; not with `difficulty`.",
+          "in" : "query",
+          "name" : "within",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "platinum" ]
           }
         }, {
           "description" : "Student ids, repeated: every one is in the set, as the player's own or as the 조력자.",
@@ -3752,6 +3887,14 @@
           "schema" : {
             "type" : "string",
             "enum" : [ "normal", "hard", "very_hard", "hardcore", "extreme", "insane", "torment", "lunatic" ]
+          }
+        }, {
+          "description" : "`platinum`: the clears down to the season's platinum rank, over all difficulties; not with `difficulty`.",
+          "in" : "query",
+          "name" : "within",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "platinum" ]
           }
         }, {
           "description" : "Student ids, repeated: every one is in the set, as the player's own or as the 조력자.",
@@ -9543,6 +9686,55 @@
         },
         "required" : [ "content", "grades", "server" ]
       },
+      "RankingArmorCut" : {
+        "type" : "object",
+        "properties" : {
+          "armorType" : {
+            "type" : "string",
+            "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+          },
+          "cut" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "runs" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "armorType", "runs" ]
+      },
+      "RankingArmorDetailResponse" : {
+        "type" : "object",
+        "properties" : {
+          "armorType" : {
+            "type" : "string",
+            "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+          },
+          "curve" : {
+            "type" : "array",
+            "items" : {
+              "type" : "array",
+              "items" : {
+                "type" : "integer",
+                "format" : "int32"
+              }
+            }
+          },
+          "cut" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "runs" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "scoreBars" : {
+            "$ref" : "#/components/schemas/RankingScoreBarsResponse"
+          }
+        },
+        "required" : [ "armorType", "curve", "runs", "scoreBars" ]
+      },
       "RankingAssist" : {
         "type" : "object",
         "properties" : {
@@ -9556,6 +9748,69 @@
           }
         },
         "required" : [ "clears", "studentId" ]
+      },
+      "RankingClear" : {
+        "type" : "object",
+        "properties" : {
+          "parties" : {
+            "type" : "array",
+            "items" : {
+              "type" : "array",
+              "items" : {
+                "$ref" : "#/components/schemas/RankingClearMember"
+              }
+            }
+          },
+          "rank" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "score" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "parties", "rank", "score" ]
+      },
+      "RankingClearMember" : {
+        "type" : "object",
+        "properties" : {
+          "assist" : {
+            "type" : "boolean"
+          },
+          "build" : {
+            "type" : "string"
+          },
+          "studentId" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "assist", "build", "studentId" ]
+      },
+      "RankingClearsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RankingClear"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "items", "page", "totalCount", "totalPages" ]
       },
       "RankingComposition" : {
         "type" : "object",
@@ -9590,6 +9845,12 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "partyCounts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RankingPartyCount"
+            }
+          },
           "totalCount" : {
             "type" : "integer",
             "format" : "int32"
@@ -9599,7 +9860,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "items", "page", "totalCount", "totalPages" ]
+        "required" : [ "items", "page", "partyCounts", "totalCount", "totalPages" ]
       },
       "RankingDifficulty" : {
         "type" : "object",
@@ -9686,6 +9947,26 @@
         },
         "required" : [ "assist", "build", "studentId" ]
       },
+      "RankingNearBarsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "bars" : {
+            "type" : "array",
+            "items" : {
+              "type" : "array",
+              "items" : {
+                "type" : "integer",
+                "format" : "int32"
+              }
+            }
+          },
+          "width" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "bars", "width" ]
+      },
       "RankingParty" : {
         "type" : "object",
         "properties" : {
@@ -9716,6 +9997,44 @@
         },
         "required" : [ "assists", "openingClears", "students" ]
       },
+      "RankingPartyCount" : {
+        "type" : "object",
+        "properties" : {
+          "clears" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "parties" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "clears", "parties" ]
+      },
+      "RankingRankPartyCount" : {
+        "type" : "object",
+        "properties" : {
+          "armorType" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "light", "heavy", "special", "elastic", "composite", null ]
+          },
+          "clears" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "counts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RankingPartyCount"
+            }
+          },
+          "rankTo" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "clears", "counts", "rankTo" ]
+      },
       "RankingScoreBarsResponse" : {
         "type" : "object",
         "properties" : {
@@ -9729,6 +10048,13 @@
               }
             }
           },
+          "near" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/RankingNearBarsResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "width" : {
             "type" : "integer",
             "format" : "int32"
@@ -9739,6 +10065,12 @@
       "RankingSeason" : {
         "type" : "object",
         "properties" : {
+          "armorCuts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RankingArmorCut"
+            }
+          },
           "content" : {
             "type" : "string",
             "enum" : [ "total_assault", "grand_assault" ]
@@ -9764,6 +10096,12 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "platinumTeamClears" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RankingTeamClears"
+            }
+          },
           "runs" : {
             "type" : "integer",
             "format" : "int32"
@@ -9784,7 +10122,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "content", "difficulties", "hasOpeningOrder", "importedAt", "platinumRank", "runs", "seasonId", "source", "teamRuns", "teamsCompleteToRank" ]
+        "required" : [ "armorCuts", "content", "difficulties", "hasOpeningOrder", "importedAt", "platinumRank", "platinumTeamClears", "runs", "seasonId", "source", "teamRuns", "teamsCompleteToRank" ]
       },
       "RankingSeasonDetailResponse" : {
         "type" : "object",
@@ -9799,6 +10137,12 @@
               }
             }
           },
+          "rankPartyCounts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RankingRankPartyCount"
+            }
+          },
           "scoreBars" : {
             "oneOf" : [ {
               "$ref" : "#/components/schemas/RankingScoreBarsResponse"
@@ -9810,7 +10154,7 @@
             "$ref" : "#/components/schemas/RankingSeason"
           }
         },
-        "required" : [ "curve", "season" ]
+        "required" : [ "curve", "rankPartyCounts", "season" ]
       },
       "RankingSeasonListResponse" : {
         "type" : "object",
@@ -9823,6 +10167,44 @@
           }
         },
         "required" : [ "seasons" ]
+      },
+      "RankingStudentRankGroup" : {
+        "type" : "object",
+        "properties" : {
+          "armorType" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "light", "heavy", "special", "elastic", "composite", null ]
+          },
+          "assistClears" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "clears" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "content" : {
+            "type" : "string",
+            "enum" : [ "total_assault", "grand_assault" ]
+          },
+          "ownClears" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seasonId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "teamClears" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "within" : {
+            "type" : "string",
+            "enum" : [ "top1000", "platinum" ]
+          }
+        },
+        "required" : [ "assistClears", "clears", "content", "ownClears", "seasonId", "teamClears", "within" ]
       },
       "RankingStudentSeason" : {
         "type" : "object",
@@ -9865,6 +10247,12 @@
       "RankingStudentSeasonsResponse" : {
         "type" : "object",
         "properties" : {
+          "rankGroups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RankingStudentRankGroup"
+            }
+          },
           "seasons" : {
             "type" : "array",
             "items" : {
@@ -9876,7 +10264,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "seasons", "studentId" ]
+        "required" : [ "rankGroups", "seasons", "studentId" ]
       },
       "RankingStudentUsage" : {
         "type" : "object",
@@ -9936,6 +10324,20 @@
           }
         },
         "required" : [ "clears", "students" ]
+      },
+      "RankingTeamClears" : {
+        "type" : "object",
+        "properties" : {
+          "armorType" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "light", "heavy", "special", "elastic", "composite", null ]
+          },
+          "clears" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "clears" ]
       },
       "RecollectEntry" : {
         "type" : "object",

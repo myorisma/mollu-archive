@@ -1,9 +1,11 @@
 package mollu.archive.ranking
 
+import mollu.archive.basedata.ArmorType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 /** Folding, the student-twice check and the tallies (plan 7), made-up clears only. */
 class RankingTeamsTest {
@@ -116,6 +118,57 @@ class RankingTeamsTest {
         val used = usedAfterGc() - before
         assertEquals(sets, tally.compositions.size)
         assert(used < MAX_TALLY_BYTES) { "the tallies of $sets sets take ${used shr 20} MB" }
+    }
+
+    /** Rank [rank]: one party up to rank 100, two below; student 7 borrowed in the second. */
+    private fun ranked(rank: Int) =
+        Clear(
+            rank,
+            1_000_000 - rank,
+            listOfNotNull(party(m(6, 0), m(5, 1)), if (rank > 100) party(m(7, 0, assist = true)) else null),
+        )
+
+    private fun all(rankTo: Int): Pair<ArmorType?, Int> = null to rankTo
+
+    @Test
+    fun `the rows by rank count each band and group only down to the last rank with teams`() {
+        val tally = RankTally(platinum = 10_000, completeTo = 10_500)
+        // Rank 7 is left out, as a clear left out of the sets would be.
+        val sets = (1..12_000).filter { it != 7 }.sumOf { tally.add(null, ranked(it)) }
+        // Two sets, of the platinum group: they count towards the limit of the raid.
+        assertEquals(2, sets)
+        assertEquals(listOf(100, 500, 1_000, 2_000, 5_000, 10_000), tally.partyCounts.keys.map { it.second })
+        assertEquals(mapOf(1 to 99), tally.partyCounts.getValue(all(100)).toMap())
+        assertEquals(mapOf(1 to 99, 2 to 400), tally.partyCounts.getValue(all(500)).toMap())
+        assertEquals(mapOf(1 to 99, 2 to 9_900), tally.partyCounts.getValue(all(10_000)).toMap())
+        // The usage to rank 1,000 keeps no sets; the platinum group has the two sets.
+        val top = tally.groupTallies.getValue(null to 1_000)
+        assertEquals(999, top.clears)
+        assertEquals(0, top.compositions.size)
+        assertEquals(900, top.usage.getValue(7).assistClears)
+        val platinum = tally.groupTallies.getValue(null to 10_000)
+        assertEquals(9_999, platinum.clears)
+        assertEquals(listOf(99, 9_900), platinum.compositions.values.map { it.clears })
+        assertEquals(setOf(all(1_000), all(10_000)), tally.groupTallies.keys)
+    }
+
+    @Test
+    fun `the clears down to the platinum rank go into pages of 50, written as text`() {
+        val tally = RankTally(platinum = 10_000, completeTo = 0)
+        for (rank in 1..12_000) if (rank != 7) tally.add(ArmorType.LIGHT, ranked(rank))
+        // Teams that stop at once: no band and no group, but the pages all the same.
+        assertTrue(tally.partyCounts.isEmpty())
+        assertTrue(tally.groupTallies.isEmpty())
+        val pages = tally.pages().getValue(ArmorType.LIGHT)
+        assertEquals(200, pages.size)
+        assertEquals(listOf(1, 51, 50), pages.first().let { listOf(it.firstRank, it.lastRank, it.clears) })
+        assertEquals(listOf(9_952, 10_000, 49), pages.last().let { listOf(it.firstRank, it.lastRank, it.clears) })
+        assertTrue(pages.first().items.startsWith("""[[1,999999,[[[6,"star5",false],[5,"star5",false]]]],"""))
+        assertTrue(
+            pages.last().items.endsWith(
+                """[10000,990000,[[[6,"star5",false],[5,"star5",false]],[[7,"star5",true]]]]]""",
+            ),
+        )
     }
 
     private fun usedAfterGc(): Long {

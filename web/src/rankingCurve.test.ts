@@ -31,6 +31,8 @@ const season = (changes: Partial<RankingSeason>): RankingSeason => ({
   cut: 39_000_000,
   difficulties: [],
   importedAt: '2026-12-28T00:00:00Z',
+  armorCuts: [],
+  platinumTeamClears: [],
   ...changes,
 });
 

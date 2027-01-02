@@ -10,9 +10,12 @@ import jakarta.servlet.http.HttpServletRequest
 import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
+import mollu.archive.jooq.tables.references.RANKING_ARMOR_SCORES
+import mollu.archive.jooq.tables.references.RANKING_CLEAR_PAGES
 import mollu.archive.jooq.tables.references.RANKING_COMPOSITIONS
 import mollu.archive.jooq.tables.references.RANKING_DIFFICULTIES
 import mollu.archive.jooq.tables.references.RANKING_FEWEST_WEAPON_CLEARS
+import mollu.archive.jooq.tables.references.RANKING_PARTY_COUNTS
 import mollu.archive.jooq.tables.references.RANKING_RAIDS
 import mollu.archive.jooq.tables.references.RANKING_STUDENT_USAGE
 import mollu.archive.jooq.tables.references.SEASONS
@@ -36,6 +39,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.readValue
 import java.time.Instant
@@ -68,6 +72,24 @@ data class RankingSeason(
     /** By armour type, then difficulty from the highest. */
     val difficulties: List<RankingDifficulty>,
     val importedAt: Instant,
+    /** 대결전: the cut of each armour type by its own scores (plan 11); empty for 총력전 and until imported again. */
+    val armorCuts: List<RankingArmorCut>,
+    /** The clears with teams down to [platinumRank], per armour type: the base of `within=platinum`. */
+    val platinumTeamClears: List<RankingTeamClears>,
+)
+
+/** One armour type by its own scores, without the zeros. It is no grade of the game. */
+data class RankingArmorCut(
+    val armorType: ArmorType,
+    val runs: Int,
+    /** The score at the season's platinum rank in that order; null with fewer [runs]. */
+    val cut: Int?,
+)
+
+data class RankingTeamClears(
+    /** Null for 총력전. */
+    val armorType: ArmorType?,
+    val clears: Int,
 )
 
 /**
@@ -97,12 +119,74 @@ data class RankingSeasonDetailResponse(
     val curve: List<List<Int>>,
     /** The clears in steps of 10,000 points (plan 7 "The score bars"); null for a raid stored before them. */
     val scoreBars: RankingScoreBarsResponse?,
+    /** The clears with teams from rank 1 to each band, by number of parties; only bands with data. */
+    val rankPartyCounts: List<RankingRankPartyCount>,
 )
 
 /** `width`: the points of one step. `bars`: `[from, count]` with the lowest score first, only steps with a clear. */
 data class RankingScoreBarsResponse(
     val width: Int,
     val bars: List<List<Int>>,
+    /**
+     * The same in finer steps, from 1위 down to 1.2 times the platinum rank (plan 11). Null where 10,000
+     * points are fine enough, without a cut, and for a season imported before it.
+     */
+    val near: RankingNearBarsResponse?,
+)
+
+data class RankingNearBarsResponse(
+    val width: Int,
+    val bars: List<List<Int>>,
+)
+
+data class RankingRankPartyCount(
+    /** Null for 총력전. */
+    val armorType: ArmorType?,
+    /** The band: from rank 1 to this rank, by the season's own rank. */
+    val rankTo: Int,
+    /** The band's clears with teams for this armour type: the base of [counts]. */
+    val clears: Int,
+    /** By number of parties, fewest first. */
+    val counts: List<RankingPartyCount>,
+)
+
+data class RankingPartyCount(
+    val parties: Int,
+    val clears: Int,
+)
+
+/** `GET /ranking-stats/seasons/{seasonId}/armors/{armorType}`: one 대결전 armour type by its own scores. */
+data class RankingArmorDetailResponse(
+    val armorType: ArmorType,
+    val runs: Int,
+    val cut: Int?,
+    /** `[place, score]` pairs by the place in this armour type's own order. */
+    val curve: List<List<Int>>,
+    val scoreBars: RankingScoreBarsResponse,
+)
+
+/** `GET /ranking-stats/seasons/{seasonId}/clears`: one page of the clears by rank, down to the platinum rank. */
+data class RankingClearsResponse(
+    /** By the season's rank (in a 대결전 the total's); a rank can be missing. Empty past the last page. */
+    val items: List<RankingClear>,
+    /** From 1. */
+    val page: Int,
+    val totalPages: Int,
+    val totalCount: Int,
+)
+
+data class RankingClear(
+    val rank: Int,
+    /** In a 대결전 the armour type's own score. */
+    val score: Int,
+    val parties: List<List<RankingClearMember>>,
+)
+
+data class RankingClearMember(
+    val studentId: Int,
+    /** `star1` to `weapon4`. */
+    val build: String,
+    val assist: Boolean,
 )
 
 /** `GET /ranking-stats/seasons/{seasonId}/compositions`: one page of sets of parties. */
@@ -113,6 +197,8 @@ data class RankingCompositionsResponse(
     val page: Int,
     val totalPages: Int,
     val totalCount: Int,
+    /** The clears that match by number of parties, fewest first. */
+    val partyCounts: List<RankingPartyCount>,
 )
 
 /** One set of parties that cleared: the same whatever the order of the parties or their students. */
@@ -190,6 +276,22 @@ data class RankingStudentSeasonsResponse(
     val studentId: Int,
     /** Newest Japanese start first, then armour type and difficulty from the highest. */
     val seasons: List<RankingStudentSeason>,
+    /** Over all difficulties; newest Japanese start first, then armour type, `top1000` first. */
+    val rankGroups: List<RankingStudentRankGroup>,
+)
+
+data class RankingStudentRankGroup(
+    val seasonId: Long,
+    val content: Content,
+    val armorType: ArmorType?,
+    /** `top1000`: down to rank 1,000; `platinum`: down to the season's platinum rank. */
+    @field:Schema(allowableValues = ["top1000", "platinum"])
+    val within: String,
+    val clears: Int,
+    val ownClears: Int,
+    val assistClears: Int,
+    /** The group's clears with teams: the base of the three above. */
+    val teamClears: Int,
 )
 
 data class RankingStudentSeason(
@@ -218,6 +320,9 @@ class RankingStatsException(
         fun seasonNotFound() =
             RankingStatsException(HttpStatus.NOT_FOUND, "rankingSeasonNotFound", "This season has no ranking data.")
 
+        fun armorNotFound() =
+            RankingStatsException(HttpStatus.NOT_FOUND, "rankingArmorNotFound", "This armour type has no ranking data.")
+
         fun invalidFilter(detail: String) = RankingStatsException(HttpStatus.BAD_REQUEST, "invalidFilter", detail)
     }
 }
@@ -229,6 +334,8 @@ data class RankingFilter(
     val include: List<Int>,
     val exclude: List<Int>,
     val page: Int,
+    /** `within=platinum`: the rank group down to the season's platinum rank, in place of a difficulty (plan 11). */
+    val platinum: Boolean = false,
 ) {
     val filtered get() = include.isNotEmpty() || exclude.isNotEmpty()
 
@@ -258,16 +365,52 @@ data class RankingFilter(
                     "A student is in include and exclude.",
                 )
             }
+            val difficulty = one("difficulty")?.let { Difficulty.fromCode(it) ?: throw bad("difficulty") }
+            val platinum = one("within")?.let { if (it == "platinum") true else throw bad("within") } ?: false
+            if (platinum && difficulty != null) {
+                throw RankingStatsException.invalidFilter("within and difficulty are given together.")
+            }
             return RankingFilter(
-                armorType = one("armorType")?.let { ArmorType.fromCode(it) ?: throw bad("armorType") },
-                difficulty = one("difficulty")?.let { Difficulty.fromCode(it) ?: throw bad("difficulty") },
+                armorType = armorType(one("armorType")),
+                difficulty = difficulty,
                 include = include,
                 exclude = exclude,
                 page = one("page")?.let { p -> p.toIntOrNull()?.takeIf { it >= 1 } ?: throw bad("page") } ?: 1,
+                platinum = platinum,
             )
         }
 
+        fun armorType(code: String?): ArmorType? = code?.let { ArmorType.fromCode(it) ?: throw bad("armorType") }
+
         private fun bad(name: String) = RankingStatsException.invalidFilter("$name is not valid.")
+    }
+}
+
+/** The query of `/clears`: an armour type, and a page or a rank, not both. */
+data class RankingClearsQuery(
+    val armorType: ArmorType?,
+    val page: Int?,
+    val rank: Int?,
+) {
+    companion object {
+        fun parse(parameters: Map<String, Array<String>>): RankingClearsQuery {
+            fun one(name: String) =
+                parameters[name]?.let {
+                    it.singleOrNull() ?: throw RankingStatsException.invalidFilter("$name is given more than once.")
+                }
+
+            fun positive(name: String) =
+                one(name)?.let { v ->
+                    v.toIntOrNull()?.takeIf { it >= 1 }
+                        ?: throw RankingStatsException.invalidFilter("$name is not valid.")
+                }
+            val query =
+                RankingClearsQuery(RankingFilter.armorType(one("armorType")), positive("page"), positive("rank"))
+            if (query.page != null && query.rank != null) {
+                throw RankingStatsException.invalidFilter("page and rank are given together.")
+            }
+            return query
+        }
     }
 }
 
@@ -294,16 +437,111 @@ class RankingStatsService(
                 .from(RANKING_RAIDS)
                 .where(RANKING_RAIDS.SEASON_ID.eq(seasonId))
                 .fetchSingle()
+        val p = RANKING_PARTY_COUNTS
+        val bands =
+            dsl
+                .select(p.ARMOR_TYPE, p.RANK_TO, p.PARTIES, p.CLEARS)
+                .from(p)
+                .where(p.SEASON_ID.eq(seasonId))
+                .fetch()
+                .groupBy { it.value1() to it.value2()!! }
+                .map { (key, rows) ->
+                    val counts =
+                        rows
+                            .map {
+                                RankingPartyCount(
+                                    it.value3()!!.toInt(),
+                                    it.value4()!!,
+                                )
+                            }.sortedBy { it.parties }
+                    RankingRankPartyCount(
+                        key.first?.let { ArmorType.fromCode(it) },
+                        key.second,
+                        counts.sumOf { it.clears },
+                        counts,
+                    )
+                }.sortedWith(
+                    compareBy<RankingRankPartyCount, ArmorType?>(nullsFirst()) { it.armorType }.thenBy { it.rankTo },
+                )
         return RankingSeasonDetailResponse(
             season,
             json.readValue<List<List<Int>>>(curve!!.data()),
-            bars?.let { json.readTree(it.data()) }?.let { node ->
-                RankingScoreBarsResponse(
-                    node["width"].intValue(),
-                    node["bars"].values().map { bar -> bar.values().map { it.intValue() } },
-                )
-            },
+            bars?.let { scoreBars(it) },
+            bands,
         )
+    }
+
+    /** One armour type of a 대결전 by its own scores (plan 11). */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun armor(
+        seasonId: Long,
+        armorType: String,
+    ): RankingArmorDetailResponse {
+        val armor = RankingFilter.armorType(armorType)!!
+        platinumRank(seasonId)
+        val a = RANKING_ARMOR_SCORES
+        val row =
+            dsl
+                .selectFrom(a)
+                .where(a.SEASON_ID.eq(seasonId), a.ARMOR_TYPE.eq(armor.code))
+                .fetchOne() ?: throw RankingStatsException.armorNotFound()
+        return RankingArmorDetailResponse(
+            armor,
+            row.runs!!,
+            row.cut,
+            json.readValue<List<List<Int>>>(row.curve!!.data()),
+            scoreBars(row.scoreBars!!),
+        )
+    }
+
+    /** The clears by rank, one page (plan 11): by `page`, or the page that holds `rank` or the next one stored. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun clears(
+        seasonId: Long,
+        query: RankingClearsQuery,
+    ): RankingClearsResponse {
+        platinumRank(seasonId)
+        val p = RANKING_CLEAR_PAGES
+        val where =
+            p.SEASON_ID.eq(seasonId).and(query.armorType?.let { p.ARMOR_TYPE.eq(it.code) } ?: p.ARMOR_TYPE.isNull)
+        val (pages, total) =
+            dsl
+                .select(DSL.count(), DSL.coalesce(DSL.sum(p.CLEARS), DSL.inline(0.toBigDecimal())))
+                .from(p)
+                .where(where)
+                .fetchSingle()
+        val page =
+            query.rank?.let { rank ->
+                dsl
+                    .select(DSL.min(p.PAGE))
+                    .from(p)
+                    .where(where, p.LAST_RANK.ge(rank))
+                    .fetchSingle()
+                    .value1() ?: maxOf(pages, 1)
+            } ?: query.page ?: 1
+        val items =
+            dsl
+                .select(p.ITEMS)
+                .from(p)
+                .where(where, p.PAGE.eq(page))
+                .fetchOne()
+                ?.value1()
+                ?.let { text ->
+                    json.readTree(text).values().map { clear ->
+                        val (rank, score, parties) = clear.values().toList()
+                        RankingClear(
+                            rank.intValue(),
+                            score.intValue(),
+                            parties.values().map { party ->
+                                party.values().map { m ->
+                                    val (id, build, assist) = m.values().toList()
+                                    RankingClearMember(id.intValue(), build.stringValue(), assist.booleanValue())
+                                }
+                            },
+                        )
+                    }
+                }.orEmpty()
+        return RankingClearsResponse(items, page, pages, total.toInt())
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -314,6 +552,14 @@ class RankingStatsService(
         val where = compositionsOf(seasonId, filter)
         val c = RANKING_COMPOSITIONS
         val total = dsl.fetchCount(c, where)
+        val partyCounts =
+            dsl
+                .select(c.PARTY_COUNT, DSL.sum(c.CLEARS))
+                .from(c)
+                .where(where)
+                .groupBy(c.PARTY_COUNT)
+                .orderBy(c.PARTY_COUNT)
+                .fetch { RankingPartyCount(it.value1()!!.toInt(), it.value2()!!.toInt()) }
         val items =
             dsl
                 .select(c.PARTIES, c.CLEARS, c.BEST_RANK)
@@ -323,7 +569,13 @@ class RankingStatsService(
                 .limit(PAGE_SIZE)
                 .offset((filter.page - 1).toLong() * PAGE_SIZE)
                 .fetch { RankingComposition(parties(it.value1()!!), it.value2()!!, it.value3()!!) }
-        return RankingCompositionsResponse(items, filter.page, (total + PAGE_SIZE - 1) / PAGE_SIZE, total)
+        return RankingCompositionsResponse(
+            items,
+            filter.page,
+            (total + PAGE_SIZE - 1) / PAGE_SIZE,
+            total,
+            partyCounts,
+        )
     }
 
     /**
@@ -338,7 +590,7 @@ class RankingStatsService(
     ): RankingStudentsResponse {
         val where = compositionsOf(seasonId, filter)
         val c = RANKING_COMPOSITIONS
-        if (!filter.filtered) return unfiltered(seasonId, filter)
+        if (!filter.filtered) return unfiltered(seasonId, filter, rankTo(seasonId, filter))
         val clears =
             dsl
                 .select(
@@ -385,20 +637,33 @@ class RankingStatsService(
     private fun unfiltered(
         seasonId: Long,
         filter: RankingFilter,
+        rankTo: Int?,
     ): RankingStudentsResponse {
         val d = RANKING_DIFFICULTIES
+        val p = RANKING_PARTY_COUNTS
         val clears =
-            dsl
-                .select(d.TEAM_CLEARS)
-                .from(d)
-                .where(d.SEASON_ID.eq(seasonId), bucket(d.ARMOR_TYPE, d.DIFFICULTY, filter))
-                .fetchOne()
-                ?.value1() ?: 0
+            if (rankTo == null) {
+                dsl
+                    .select(d.TEAM_CLEARS)
+                    .from(d)
+                    .where(d.SEASON_ID.eq(seasonId), bucket(d.ARMOR_TYPE, d.DIFFICULTY, filter))
+                    .fetchOne()
+                    ?.value1() ?: 0
+            } else {
+                // The base of a rank group is its band in ranking_party_counts (plan 11).
+                dsl
+                    .select(DSL.coalesce(DSL.sum(p.CLEARS), DSL.inline(0.toBigDecimal())))
+                    .from(p)
+                    .where(p.SEASON_ID.eq(seasonId), armor(p.ARMOR_TYPE, filter), p.RANK_TO.eq(rankTo))
+                    .fetchSingle()
+                    .value1()!!
+                    .toInt()
+            }
         val u = RANKING_STUDENT_USAGE
         val students =
             dsl
                 .selectFrom(u)
-                .where(u.SEASON_ID.eq(seasonId), bucket(u.ARMOR_TYPE, u.DIFFICULTY, filter))
+                .where(u.SEASON_ID.eq(seasonId), bucket(u.ARMOR_TYPE, u.DIFFICULTY, filter), rank(u.RANK_TO, rankTo))
                 .fetch {
                     RankingStudentUsage(
                         it.studentId!!,
@@ -410,20 +675,25 @@ class RankingStatsService(
                     )
                 }
         val f = RANKING_FEWEST_WEAPON_CLEARS
+        // Not kept for the rank groups.
         val fewest =
-            dsl
-                .selectFrom(f)
-                .where(f.SEASON_ID.eq(seasonId), bucket(f.ARMOR_TYPE, f.DIFFICULTY, filter))
-                .fetchOne {
-                    RankingFewestWeapons(
-                        it.weapons!!.toInt(),
-                        it.rank!!,
-                        it.score!!,
-                        json.readValue<List<List<StoredMember>>>(it.parties!!.data()).map { party ->
-                            party.map { m -> RankingMember(m.id, m.build, m.assist, m.opening) }
-                        },
-                    )
-                }
+            if (rankTo != null) {
+                null
+            } else {
+                dsl
+                    .selectFrom(f)
+                    .where(f.SEASON_ID.eq(seasonId), bucket(f.ARMOR_TYPE, f.DIFFICULTY, filter))
+                    .fetchOne {
+                        RankingFewestWeapons(
+                            it.weapons!!.toInt(),
+                            it.rank!!,
+                            it.score!!,
+                            json.readValue<List<List<StoredMember>>>(it.parties!!.data()).map { party ->
+                                party.map { m -> RankingMember(m.id, m.build, m.assist, m.opening) }
+                            },
+                        )
+                    }
+            }
         return RankingStudentsResponse(clears, students.sortedWith(USAGE_ORDER), fewest)
     }
 
@@ -452,7 +722,7 @@ class RankingStatsService(
                     d.SEASON_ID.eq(u.SEASON_ID),
                     d.ARMOR_TYPE.isNotDistinctFrom(u.ARMOR_TYPE),
                     d.DIFFICULTY.isNotDistinctFrom(u.DIFFICULTY),
-                ).where(u.STUDENT_ID.eq(studentId))
+                ).where(u.STUDENT_ID.eq(studentId), u.RANK_TO.isNull)
                 .fetch()
                 .sortedWith(
                     compareByDescending<Record> { it.get(SEASONS.STARTS_AT) }
@@ -472,7 +742,55 @@ class RankingStatsService(
                         teamClears = it.get(d.TEAM_CLEARS) ?: 0,
                     )
                 }
-        return RankingStudentSeasonsResponse(studentId, rows)
+        val r = RANKING_RAIDS
+        val p = RANKING_PARTY_COUNTS
+        val base =
+            DSL.field(
+                DSL
+                    .select(DSL.sum(p.CLEARS))
+                    .from(p)
+                    .where(
+                        p.SEASON_ID.eq(u.SEASON_ID),
+                        p.ARMOR_TYPE.isNotDistinctFrom(u.ARMOR_TYPE),
+                        p.RANK_TO.eq(u.RANK_TO),
+                    ),
+            )
+        val groups =
+            dsl
+                .select(
+                    u.SEASON_ID,
+                    SEASONS.CONTENT,
+                    SEASONS.STARTS_AT,
+                    u.ARMOR_TYPE,
+                    u.RANK_TO,
+                    u.CLEARS,
+                    u.OWN_CLEARS,
+                    u.ASSIST_CLEARS,
+                    base,
+                ).from(u)
+                .join(SEASONS)
+                .on(SEASONS.ID.eq(u.SEASON_ID))
+                .where(u.STUDENT_ID.eq(studentId), u.RANK_TO.isNotNull)
+                .fetch()
+                .sortedWith(
+                    compareByDescending<Record> { it.get(SEASONS.STARTS_AT) }
+                        .thenBy { it.get(u.SEASON_ID) }
+                        .thenBy(nullsFirst()) { it.get(u.ARMOR_TYPE)?.let { a -> ArmorType.fromCode(a)?.ordinal } }
+                        .thenBy { it.get(u.RANK_TO) },
+                ).map {
+                    RankingStudentRankGroup(
+                        seasonId = it.get(u.SEASON_ID)!!,
+                        content = Content.fromCode(it.get(SEASONS.CONTENT)!!)!!,
+                        armorType = it.get(u.ARMOR_TYPE)?.let { a -> ArmorType.fromCode(a) },
+                        within = if (it.get(u.RANK_TO) == RankTally.TOP_GROUP) "top1000" else "platinum",
+                        clears = it.get(u.CLEARS)!!,
+                        ownClears = it.get(u.OWN_CLEARS)!!,
+                        assistClears = it.get(u.ASSIST_CLEARS)!!,
+                        // Written with the usage in the same transaction.
+                        teamClears = it.get(base)?.toInt() ?: 0,
+                    )
+                }
+        return RankingStudentSeasonsResponse(studentId, rows, groups)
     }
 
     private fun seasonsWhere(condition: Condition): List<RankingSeason> {
@@ -494,6 +812,26 @@ class RankingStatsService(
                         scoreFrom = it.scoreFrom,
                         scoreTo = it.scoreTo,
                     )
+                }
+        val a = RANKING_ARMOR_SCORES
+        val armorCuts =
+            dsl
+                .selectFrom(a)
+                .where(a.SEASON_ID.`in`(DSL.select(r.SEASON_ID).from(r).where(condition)))
+                .fetch()
+                .groupBy({ it.seasonId!! }) { RankingArmorCut(ArmorType.fromCode(it.armorType!!)!!, it.runs!!, it.cut) }
+        val p = RANKING_PARTY_COUNTS
+        val platinumClears =
+            dsl
+                .select(p.SEASON_ID, p.ARMOR_TYPE, DSL.sum(p.CLEARS))
+                .from(p)
+                .join(r)
+                .on(r.SEASON_ID.eq(p.SEASON_ID), p.RANK_TO.eq(r.PLATINUM_RANK))
+                .where(condition)
+                .groupBy(p.SEASON_ID, p.ARMOR_TYPE)
+                .fetch()
+                .groupBy({ it.value1()!! }) {
+                    RankingTeamClears(it.value2()?.let { x -> ArmorType.fromCode(x) }, it.value3()!!.toInt())
                 }
         return dsl
             .select(
@@ -526,22 +864,34 @@ class RankingStatsService(
                     cut = it.get(r.CUT),
                     difficulties = difficulties[id].orEmpty().sortedWith(DIFFICULTY_ORDER),
                     importedAt = it.get(r.IMPORTED_AT)!!.toInstant(),
+                    armorCuts = armorCuts[id].orEmpty().sortedBy { c -> c.armorType },
+                    platinumTeamClears =
+                        platinumClears[id].orEmpty().sortedWith(compareBy(nullsFirst()) { c -> c.armorType }),
                 )
             }
     }
+
+    /** The season's platinum rank, or [RankingStatsException.seasonNotFound]. */
+    private fun platinumRank(seasonId: Long): Int =
+        dsl
+            .select(RANKING_RAIDS.PLATINUM_RANK)
+            .from(RANKING_RAIDS)
+            .where(RANKING_RAIDS.SEASON_ID.eq(seasonId))
+            .fetchOne()
+            ?.value1() ?: throw RankingStatsException.seasonNotFound()
+
+    /** The rank group the filter names: the platinum rank with `within=platinum`, else none (by difficulty). */
+    private fun rankTo(
+        seasonId: Long,
+        filter: RankingFilter,
+    ): Int? = platinumRank(seasonId).takeIf { filter.platinum }
 
     /** The season's bucket and the students, after checking that both exist. */
     private fun compositionsOf(
         seasonId: Long,
         filter: RankingFilter,
     ): Condition {
-        if (!dsl.fetchExists(
-                RANKING_RAIDS,
-                RANKING_RAIDS.SEASON_ID.eq(seasonId),
-            )
-        ) {
-            throw RankingStatsException.seasonNotFound()
-        }
+        val rankTo = rankTo(seasonId, filter)
         val named = filter.include + filter.exclude
         if (dsl.fetchCount(STUDENTS, STUDENTS.ID.`in`(named)) != named.size) {
             throw RankingStatsException.invalidFilter("A student does not exist.")
@@ -551,6 +901,7 @@ class RankingStatsService(
             c.SEASON_ID
                 .eq(seasonId)
                 .and(bucket(c.ARMOR_TYPE, c.DIFFICULTY, filter))
+                .and(rank(c.RANK_TO, rankTo))
         // The 조력자 counts as part of the set (plan 8): `students` holds every student of it once.
         if (filter.include.isNotEmpty()) where = where.and(c.STUDENTS.contains(ids(filter.include)))
         if (filter.exclude.isNotEmpty()) where = where.andNot(DSL.arrayOverlap(c.STUDENTS, ids(filter.exclude)))
@@ -569,8 +920,30 @@ class RankingStatsService(
         difficulty: Field<String?>,
         filter: RankingFilter,
     ): Condition =
-        (filter.armorType?.let { armorType.eq(it.code) } ?: armorType.isNull)
+        armor(armorType, filter)
             .and(filter.difficulty?.let { difficulty.eq(it.code) } ?: difficulty.isNull)
+
+    private fun armor(
+        armorType: Field<String?>,
+        filter: RankingFilter,
+    ): Condition = filter.armorType?.let { armorType.eq(it.code) } ?: armorType.isNull
+
+    /** Every query names its rank group: none is the rows by difficulty (plan 11). */
+    private fun rank(
+        rankTo: Field<Int?>,
+        value: Int?,
+    ): Condition = value?.let { rankTo.eq(it) } ?: rankTo.isNull
+
+    private fun scoreBars(stored: JSON): RankingScoreBarsResponse {
+        val node = json.readTree(stored.data())
+
+        fun bars(of: JsonNode) = of["bars"].values().map { bar -> bar.values().map { it.intValue() } }
+        return RankingScoreBarsResponse(
+            node["width"].intValue(),
+            bars(node),
+            node["near"]?.let { RankingNearBarsResponse(it["width"].intValue(), bars(it)) },
+        )
+    }
 
     private fun parties(stored: JSON): List<RankingParty> =
         json.readValue<List<StoredParty>>(stored.data()).map { p ->
@@ -671,6 +1044,14 @@ class RankingStatsController(
                 ),
         ),
         Parameter(
+            name = "within",
+            `in` = ParameterIn.QUERY,
+            description =
+                "`platinum`: the clears down to the season's platinum rank, over all difficulties; " +
+                    "not with `difficulty`.",
+            schema = Schema(type = "string", allowableValues = ["platinum"]),
+        ),
+        Parameter(
             name = "include",
             `in` = ParameterIn.QUERY,
             description = "Student ids, repeated: every one is in the set, as the player's own or as the 조력자.",
@@ -732,6 +1113,14 @@ class RankingStatsController(
                 ),
         ),
         Parameter(
+            name = "within",
+            `in` = ParameterIn.QUERY,
+            description =
+                "`platinum`: the clears down to the season's platinum rank, over all difficulties; " +
+                    "not with `difficulty`.",
+            schema = Schema(type = "string", allowableValues = ["platinum"]),
+        ),
+        Parameter(
             name = "include",
             `in` = ParameterIn.QUERY,
             description = "Student ids, repeated: every one is in the set, as the player's own or as the 조력자.",
@@ -765,6 +1154,77 @@ class RankingStatsController(
         @PathVariable seasonId: Long,
         request: HttpServletRequest,
     ): RankingStudentsResponse = service.students(seasonId, RankingFilter.parse(request.parameterMap))
+
+    @GetMapping("/seasons/{seasonId}/armors/{armorType}")
+    @Parameter(
+        name = "armorType",
+        `in` = ParameterIn.PATH,
+        schema = Schema(type = "string", allowableValues = ["light", "heavy", "special", "elastic", "composite"]),
+    )
+    @ApiResponse(
+        responseCode = "200",
+        description = "One 대결전 armour type by its own scores: its cut, curve and score bars.",
+        content = [MediaContent(schema = Schema(implementation = RankingArmorDetailResponse::class))],
+    )
+    @ApiResponse(
+        responseCode = "400",
+        description =
+            "`code`: `invalidFilter`: `armorType` is not one we know. Without `code`: `seasonId` is not a number " +
+                "(Spring's problem+json).",
+        content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    @ApiResponse(
+        responseCode = "404",
+        description = "`code`: `rankingSeasonNotFound`, or `rankingArmorNotFound` when the type has no row.",
+        content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    fun rankingArmor(
+        @PathVariable seasonId: Long,
+        @PathVariable armorType: String,
+    ): RankingArmorDetailResponse = service.armor(seasonId, armorType)
+
+    @GetMapping("/seasons/{seasonId}/clears")
+    @Parameters(
+        Parameter(
+            name = "armorType",
+            `in` = ParameterIn.QUERY,
+            description = "대결전 only; none is the 총력전 list.",
+            schema = Schema(type = "string", allowableValues = ["light", "heavy", "special", "elastic", "composite"]),
+        ),
+        Parameter(
+            name = "page",
+            `in` = ParameterIn.QUERY,
+            description = "From 1; not with `rank`.",
+            schema = Schema(type = "integer", minimum = "1", defaultValue = "1"),
+        ),
+        Parameter(
+            name = "rank",
+            `in` = ParameterIn.QUERY,
+            description = "The page that holds this rank or the next one stored; past the last, the last page.",
+            schema = Schema(type = "integer", minimum = "1"),
+        ),
+    )
+    @ApiResponse(
+        responseCode = "200",
+        description = "One page of ${RankTally.PAGE_SIZE} clears by rank, down to the platinum rank.",
+        content = [MediaContent(schema = Schema(implementation = RankingClearsResponse::class))],
+    )
+    @ApiResponse(
+        responseCode = "400",
+        description =
+            "`code`: `invalidFilter`: a parameter is not valid or given twice, or `page` and `rank` together. " +
+                "Without `code`: `seasonId` is not a number (Spring's problem+json).",
+        content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    @ApiResponse(
+        responseCode = "404",
+        description = "`code`: `rankingSeasonNotFound`.",
+        content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    fun rankingClears(
+        @PathVariable seasonId: Long,
+        request: HttpServletRequest,
+    ): RankingClearsResponse = service.clears(seasonId, RankingClearsQuery.parse(request.parameterMap))
 
     @GetMapping("/students/{id}")
     @ApiResponse(

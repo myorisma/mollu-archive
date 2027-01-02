@@ -34,6 +34,8 @@ const ranking = (seasonId: number, changes: Partial<RankingSeason> = {}): Rankin
     band('insane', 21_070, 284_374, 0, 30_000_000),
   ],
   importedAt: '2026-12-10T00:00:00Z',
+  armorCuts: [],
+  platinumTeamClears: [],
   ...changes,
 });
 
