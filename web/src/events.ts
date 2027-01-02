@@ -86,25 +86,29 @@ function placeOf(
   forecast: readonly ForecastItem[],
   now: number,
 ): Pick<EventCard, 'state' | 'sortsAt'> | null {
-  // 상시 개방 never decides the section or the order: only a first run or a rerun does.
+  // A first run or rerun started in Korea places the card; a permanent opening only when neither
+  // has, and then a started one counts as a run (90.1): it never meets 「예정」.
   const runs = event.runs.filter((run) => run.runType !== 'permanent');
   const korean = runs.flatMap((run) => (run.global ? [run.global] : []));
   const started = korean.map((period) => time(period.startsAt)).filter((start) => start <= now);
   if (started.length > 0) return { state: 'ran', sortsAt: Math.max(...started) };
+  const opened = event.runs
+    .flatMap((run) => (run.runType === 'permanent' && run.global ? [time(run.global.startsAt)] : []))
+    .filter((start) => start <= now);
+  if (opened.length > 0) return { state: 'ran', sortsAt: Math.max(...opened) };
   // Coming: a Korean start ahead, or a run seen only in Japan; the next of them sorts the card.
   const coming = runs
     .filter((run) => (run.global ? time(run.global.startsAt) > now : run.jp))
     .map((run) => comingStart(event, run, forecast))
     .filter((start) => !Number.isNaN(start));
   if (coming.length > 0) return { state: 'soon', sortsAt: Math.min(...coming) };
-  // With no first run or rerun in Korea, the permanent opening dates the card. One not open yet is
-  // 예정, as a run not yet in Korea is (AI pick, review of code PR 521).
+  // Nothing else ahead: a permanent opening not open yet is 예정, as a run not yet in Korea is (AI
+  // pick, review of code PR 521).
   const starts = event.runs
     .flatMap((r) => (r.global ? [time(r.global.startsAt)] : []))
     .filter((start) => !Number.isNaN(start));
   if (starts.length === 0) return null;
-  if (Math.min(...starts) > now) return { state: 'soon', sortsAt: Math.min(...starts) };
-  return { state: 'ran', sortsAt: Math.max(...starts) };
+  return { state: 'soon', sortsAt: Math.min(...starts) };
 }
 
 /**

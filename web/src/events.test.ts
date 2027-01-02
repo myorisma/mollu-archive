@@ -192,8 +192,9 @@ describe('eventCards (90.1)', () => {
     expect(tags(cards)).toEqual(['soon', 'soon', null, null, null, null]);
   });
 
-  it('tags 예정 on every 예정 card, over 상시 개방, and nothing else', () => {
+  it('tags 예정 only where nothing opened in Korea: a started permanent opening counts as a run', () => {
     const events = [
+      // Opened for good in Korea, its first run seen only in Japan: 상시 개방, by the opening.
       event(31, [
         { runType: 'first', global: null, jp: span('2026-11-01T02:00:00Z') },
         { runType: 'permanent', global: span('2026-11-01T02:00:00Z') },
@@ -202,6 +203,11 @@ describe('eventCards (90.1)', () => {
       event(33, [
         { runType: 'rerun', global: span('2026-12-01T02:00:00Z', '2026-12-15T02:00:00Z') },
       ]),
+      // Opened for good in 2025-02, a Korean first run ahead: no 예정, by the opening.
+      event(35, [
+        { runType: 'first', global: span('2027-01-20T02:00:00Z') },
+        { runType: 'permanent', global: span('2025-02-01T02:00:00Z') },
+      ]),
       // A permanent opening that has ended: no tag.
       event(34, [
         { runType: 'first', global: span('2024-05-01T02:00:00Z', '2024-05-15T02:00:00Z') },
@@ -209,8 +215,8 @@ describe('eventCards (90.1)', () => {
       ]),
     ];
     const cards = eventCards(events, [], NOW);
-    expect(ids(cards)).toEqual([31, 32, 33, 34]);
-    expect(tags(cards)).toEqual(['soon', 'soon', null, null]);
+    expect(ids(cards)).toEqual([32, 33, 31, 35, 34]);
+    expect(tags(cards)).toEqual(['soon', null, 'permanent', 'permanent', null]);
   });
 
   it('places a run with the reviewed end among those that ran (the 854 shape, the server fills the end)', () => {
