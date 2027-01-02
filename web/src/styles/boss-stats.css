@@ -236,8 +236,8 @@
 }
 
 /* 대표 학생: six equal columns wherever the widest line fits in one: the portrait (80px) is wider
-   than the longest name (65px), 의상 (52px) and 「조력 100.0%」 (78px), so six of it and five 8px
-   gaps, 520px = 32.5rem. Under it 3 + 3, at most 22rem, centred. */
+   than the longest name (65px), 의상 (52px) and 「조력 100.0%」 (78px), so six of it and five 4px
+   gaps, 500px = 31.25rem: a 종합 block beside two others (511px at the frame's width) fits. Under it 3 + 3, at most 22rem, centred. */
 .stat-faces {
   container: stat-faces / inline-size;
 }
@@ -256,9 +256,10 @@
   white-space: nowrap;
 }
 
-@container stat-faces (inline-size >= 32.5rem) {
+@container stat-faces (inline-size >= 31.25rem) {
   .stat-faces .portraits {
     grid-template-columns: repeat(6, minmax(0, 1fr));
+    column-gap: var(--space-1);
     max-width: none;
   }
 }

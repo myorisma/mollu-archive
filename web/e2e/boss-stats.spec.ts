@@ -400,7 +400,7 @@ test.describe('보스 통계', () => {
                 (block) =>
                   block.centred &&
                   block.even &&
-                  block.rows.join() === (block.width >= 520 ? '6' : '3,3'),
+                  block.rows.join() === (block.width >= 500 ? '6' : '3,3'),
               ),
             { message: `${label} at ${width}` },
           )
@@ -421,11 +421,28 @@ test.describe('보스 통계', () => {
           expect(new Set(beside.map((block) => Math.round(block.width))).size).toBeLessThan(2);
           expect(new Set(beside.map((block) => block.rows.join())).size).toBeLessThan(2);
         }
+        // 종합 at 1920: one row in all three blocks, with a scroll bar's room and without it.
+        if (address === '/stats?boss=kaiten')
+          for (const [gutter, overflow] of [
+            ['stable', 'scroll'],
+            ['auto', 'hidden'],
+          ] as const) {
+            await page.evaluate(
+              ([gutter, overflow]) => {
+                document.documentElement.style.scrollbarGutter = gutter;
+                document.documentElement.style.overflowY = overflow;
+              },
+              [gutter, overflow] as const,
+            );
+            await check(1920, `${address} ${overflow}`);
+            expect((await measure()).map((block) => block.rows)).toEqual([[6], [6], [6]]);
+            await page.evaluate(() => document.documentElement.removeAttribute('style'));
+          }
         // The narrowest one row, and just under it. The frame changes with the window, so the
         // window is sized in a few steps.
         for (const [wanted, rows] of [
-          [522, [6]],
-          [516, [3, 3]],
+          [502, [6]],
+          [496, [3, 3]],
         ] as const) {
           let width = 900;
           for (let step = 0; step < 4; step++) {
