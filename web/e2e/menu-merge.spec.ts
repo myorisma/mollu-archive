@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { EXTRA_SEASONS, serve as serveStats } from './boss-stats-data';
 import { expectFits } from './editor';
 import { SEASONS } from './ranking-data';
@@ -49,6 +49,14 @@ async function serve(page: Page) {
   await page.route('**/api/v1/bosses/*/rewards', (route) =>
     route.fulfill({ json: { rankRewards: [], trophies: [], scoreRewards: [] } }),
   );
+}
+
+/** Scrolls [target] to the window's top and gives the place, which must be below the top. */
+async function scrollToTop(target: Locator): Promise<number> {
+  await target.evaluate((element) => element.scrollIntoView({ block: 'start' }));
+  const place = await target.page().evaluate(() => window.scrollY);
+  expect(place, 'a place below the top').toBeGreaterThan(0);
+  return place;
 }
 
 async function openRaids(page: Page, address = '/raids') {
@@ -160,11 +168,11 @@ test('the list has one column at 390 and 1280 and two at 1920, the running card 
 test.describe('the back link of 보스 통계', () => {
   test('names 시즌 정보 and opens /raids as it was, after picker changes', async ({ page }) => {
     await serve(page);
-    await page.setViewportSize({ width: 1280, height: 700 });
+    await page.setViewportSize({ width: 1280, height: 400 });
     await openRaids(page, '/raids?content=grand_assault');
-    await page.evaluate(() => window.scrollTo(0, 200));
-    const place = await page.evaluate(() => window.scrollY);
-    await rowOf(page, '37').getByRole('link', { name: '통계 보기' }).click();
+    const way = rowOf(page, '37').getByRole('link', { name: '통계 보기' });
+    const place = await scrollToTop(way);
+    await way.click();
     await expect(page).toHaveURL(/\/stats\?boss=kaiten&season=40$/);
     await expect(back(page)).toHaveText('‹ 시즌 정보');
     // A tab (replaces) and a type (pushes) keep the origin.
@@ -183,7 +191,7 @@ test.describe('the back link of 보스 통계', () => {
 
   test('names 보스 정보 from /bosses and from a boss page', async ({ page }) => {
     await serve(page);
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.setViewportSize({ width: 1280, height: 400 });
     await page.goto('/bosses');
     await main(page).locator('.raid-title').getByRole('link', { name: '보스 통계 ›' }).click();
     await expect(page).toHaveURL(/\/stats$/);
@@ -192,12 +200,20 @@ test.describe('the back link of 보스 통계', () => {
     await expect(back(page)).toHaveAttribute('href', '/bosses');
 
     await page.goto('/raids/binah');
-    await main(page).getByRole('link', { name: '보스 통계 ›' }).click();
+    const way = main(page).getByRole('link', { name: '보스 통계 ›' });
+    // Once the cut card is in, as the page puts its place back then.
+    await expect(main(page).locator('.raid-glance-cut')).toBeVisible();
+    const place = await scrollToTop(way);
+    await way.click();
     await expect(page).toHaveURL(/\/stats\?boss=binah$/);
     await expect(back(page)).toHaveText('‹ 보스 정보');
     await expect(back(page)).toHaveAttribute('href', '/raids/binah');
     await back(page).click();
     await expect(page).toHaveURL(/\/raids\/binah$/);
+    await expect(main(page).locator('.raid-glance-cut')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(place);
+    // The h1 takes the focus without scrolling to the top.
+    await expect(main(page).getByRole('heading', { level: 1 })).toBeFocused();
   });
 
   test('names 시즌 정보 to /raids without a page of ours before', async ({ page }) => {
@@ -244,3 +260,34 @@ for (const width of [1280, 390]) {
     expect(link?.height ?? 0, 'the 44px target').toBeGreaterThanOrEqual(44);
   });
 }
+
+// At 1440 two cards share a row (88.19): a 총력전 card beside a 대결전 one grows, its words staying
+// inside its picture, and both cut lines end at the same bottom.
+test('at 1440 two cards in a row keep their words inside and end their cut lines together', async ({
+  page,
+}) => {
+  await serve(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openRaids(page);
+  const cards = await main(page)
+    .locator('.raid-list:not(.is-single) > .raid-row')
+    .evaluateAll((all) =>
+      all.map((row) => {
+        const card = (row.querySelector('.future-card') as Element).getBoundingClientRect();
+        const words = (
+          row.querySelector('.future-card .ig-text') as Element
+        ).getBoundingClientRect();
+        const cut = row.querySelector('.raid-jpcut')?.getBoundingClientRect() ?? null;
+        return {
+          top: Math.round(row.getBoundingClientRect().top),
+          inside: words.top >= card.top - 0.5 && words.bottom <= card.bottom + 0.5,
+          cut: cut && cut.bottom,
+        };
+      }),
+    );
+  // 비나 92 (총력전) beside KAITEN 40 (대결전), both with a cut line.
+  const [first, second] = cards;
+  expect(first?.top).toBe(second?.top);
+  expect(cards.map((card) => card.inside)).toEqual(cards.map(() => true));
+  expect(Math.abs((first?.cut ?? 0) - (second?.cut ?? -99))).toBeLessThan(1);
+});

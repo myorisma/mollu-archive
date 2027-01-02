@@ -189,6 +189,16 @@
   --art-h: 100cqh;
 }
 
+/* The stacked card (future.css, under 34rem) keeps its words at the foot as it grows beside a
+   taller card, so they stay inside and end where the card ends. */
+@container card-column (inline-size < 34rem) {
+  .raid-row > .future-card:not(.is-square-art) {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+}
+
 /* 대결전: the open difficulty per armor, under the card (88.2), each item whole. */
 .raid-open {
   display: flex;

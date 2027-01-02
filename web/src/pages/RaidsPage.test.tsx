@@ -5,6 +5,7 @@ import { App, routes } from '../App';
 import type { BossSkill, Season } from '../api';
 import { fakeServer, notLoggedIn, settle, signupStatus } from '../testing/fakeServer';
 import { boss, season } from '../testing/raidFixtures';
+import { forgetEntryState } from '../useScrollPlace';
 
 // 시즌·보스 정보 (direction.md 88.2, 88.3, 88.5): made-up seasons and bosses on 2026-12-18.
 
@@ -16,6 +17,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   cleanup();
+  forgetEntryState();
 });
 
 const DAY = 86_400_000;
@@ -147,6 +149,21 @@ describe('/raids', () => {
     fireEvent.click(screen.getByRole('button', { name: '더 보기' }));
     expect(rowsOf('지난 시즌')).toHaveLength(25);
     expect(screen.queryByRole('button', { name: '더 보기' })).toBeNull();
+  });
+
+  // Back to the list (or its 「‹ 시즌 정보」 from 보스 통계, 88.19) finds the rows it showed, so the
+  // scroll place can be put back.
+  it('keeps the rows 더 보기 added when the reader comes back', async () => {
+    serve();
+    const router = await open('/raids', '시즌 정보');
+    fireEvent.click(screen.getByRole('button', { name: '더 보기' }));
+    expect(rowsOf('지난 시즌')).toHaveLength(25);
+    await act(() => router.navigate('/raids/drum'));
+    await screen.findByRole('heading', { level: 1, name: '드럼통 게' });
+    await act(() => router.navigate(-1));
+    await screen.findByRole('heading', { level: 1, name: '시즌 정보' });
+    await act(() => settle());
+    expect(rowsOf('지난 시즌')).toHaveLength(25);
   });
 
   // direction.md 88.7: the kind is a word in its kind ink, not a tag; the state stays a tag.

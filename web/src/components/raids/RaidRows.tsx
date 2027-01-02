@@ -18,6 +18,7 @@ import { readSearch, searchAddress } from '../../rankingSearch';
 import { statsFrom } from '../../statsOrigin';
 import { bossPictures } from '../../tactic/editor/preview';
 import { dateRangeText } from '../../tactic/format';
+import { useEntryState } from '../../useScrollPlace';
 import { useGameButton } from '../GameButton';
 import { BossArmorIcon } from '../GameIcons';
 import { KindWord } from '../KindWord';
@@ -42,7 +43,8 @@ export function RaidGroups({
   rows: readonly RaidRow[];
   cuts: ReadonlyMap<number, number> | null;
 }) {
-  const [shown, setShown] = useState(PAGE_SIZE);
+  // Per history entry, so Back (or 보스 통계's 「‹ 시즌 정보」) finds the rows it showed (88.19).
+  const [shown, setShown] = useEntryState('raids-shown', PAGE_SIZE);
   const more = useGameButton('sub');
   const groups = groupRows(rows);
   return (
@@ -65,7 +67,7 @@ export function RaidGroups({
                   type="button"
                   className={more.className}
                   style={more.style}
-                  onClick={() => setShown((count) => count + PAGE_SIZE)}
+                  onClick={() => setShown(shown + PAGE_SIZE)}
                 >
                   더 보기
                 </button>
