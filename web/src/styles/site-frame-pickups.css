@@ -47,12 +47,17 @@
       row-gap: 4px;
     }
 
-    /* With 4px between rows a beta tag 6px above its tile would lie 2px over the tile above (86.3):
-       it stands 2px above instead, 2px clear of the tile above, its 2px shadow just meeting it. */
+    /* With 4px between rows a beta tag 6px above its tile would lie over the tile above (86.3). It
+       stands 1px above instead, its 2px shadow 1px clear of the tile above. So low, it would sit on
+       the tile's icon, 12.6px down (68px tile, 22px icon + 4px + a 16.8px word, centred): it moves
+       14px out past the tile's end instead, into the list's 10px and the sidebar's 10px end
+       padding. The tile is 95px ((218px − 16px − 12px) / 2), the icon ends at 58.5px, and the
+       tag (about 44px) starts near 65px, 6px clear of the sidebar's edge. */
     .frame-side[data-nav="tiles"]:not([data-collapsed])
       .frame-nav-group[data-group="top"]
       .frame-beta {
-      inset-block-start: -2px;
+      inset-block-start: -1px;
+      inset-inline-end: -14px;
     }
 
     .frame-side:not([data-collapsed]) .frame-nav-scroll {
