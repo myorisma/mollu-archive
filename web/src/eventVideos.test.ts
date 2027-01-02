@@ -194,6 +194,13 @@ describe('guideListProblems', () => {
     ]);
   });
 
+  it('names a guide that leaves out parties: the page maps over them (an empty list passes)', () => {
+    const { parties: _, ...without } = written({});
+    expect(guideListProblems([without as ChallengeGuide])).toEqual([
+      'guide 0 (801 1): parties is not a list',
+    ]);
+  });
+
   it('passes well-formed guides, with or without the students', () => {
     const guides = [
       written({}),

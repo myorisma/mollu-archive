@@ -453,7 +453,9 @@ export function guideListProblems(
     const videoIds = videos.map((video) => video.videoId);
     if (new Set(videoIds).size !== videoIds.length) problems.push(`${where}: a video twice`);
 
-    const parties = guide.parties ?? [];
+    // Always a list, empty for a guide with no 편성: the page maps over it.
+    if (!Array.isArray(guide.parties)) problems.push(`${where}: parties is not a list`);
+    const parties = Array.isArray(guide.parties) ? guide.parties : [];
     parties.forEach((party, p) => {
       const at = `${where} 편성 ${p}`;
       strangers(party, LEVEL_FIELDS.party, at);
