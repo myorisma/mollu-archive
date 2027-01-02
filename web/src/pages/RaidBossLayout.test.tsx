@@ -201,23 +201,28 @@ describe('the tabs', () => {
     expect(document.activeElement).toBe(screen.getByRole('tab', { name: '스킬·능력치' }));
   });
 
-  it('leaves out 스킬·능력치 with neither, and opens on 시즌', async () => {
-    serve({ skills: [] });
-    const router = await open();
-    expect(screen.queryByRole('tab', { name: '스킬·능력치' })).toBeNull();
-    expect(screen.getByRole('tab', { name: '시즌' }).getAttribute('aria-selected')).toBe('true');
-    expect(screen.getByRole('heading', { level: 2, name: '시즌' })).toBeTruthy();
-    expect(router.state.location.search).toBe('');
-    // 일본 서버 순위 keeps its place under the tab panel (88.13).
-    const panel = document.getElementById('raid-panel') as HTMLElement;
-    expect(panel.nextElementSibling?.classList.contains('rank-card')).toBe(true);
+  it('leaves out 스킬·능력치 with neither: 시즌 first, also for an old ?tab=skills', async () => {
+    // A failed 보상 keeps its tab (rules §12), so two tabs are left.
+    for (const at of ['/raids/a', '/raids/a?tab=skills']) {
+      serve({ skills: [], rewards: () => problem(500) });
+      await open(at);
+      expect(screen.getAllByRole('tab').map((each) => each.textContent)).toEqual(['시즌', '보상']);
+      expect(screen.getByRole('tab', { name: '시즌' }).getAttribute('aria-selected')).toBe('true');
+      cleanup();
+    }
   });
 
-  it('falls back to 시즌 for an old ?tab=skills with neither', async () => {
+  it('draws no tab row when 시즌 is alone, the 시즌 panel under its h2 and 일본 서버 순위 after it', async () => {
     serve({ skills: [] });
-    await open('/raids/a?tab=skills');
-    expect(screen.queryByRole('tab', { name: '스킬·능력치' })).toBeNull();
-    expect(screen.getByRole('tab', { name: '시즌' }).getAttribute('aria-selected')).toBe('true');
+    const router = await open();
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(screen.queryByRole('tabpanel')).toBeNull();
+    const title = screen.getByRole('heading', { level: 2, name: '시즌' });
+    const panel = title.closest('.raid-panel') as HTMLElement;
+    expect(panel).toBeTruthy();
+    expect(router.state.location.search).toBe('');
+    // 일본 서버 순위 keeps its place right after the panel (88.13).
+    expect(panel.nextElementSibling?.classList.contains('rank-card')).toBe(true);
   });
 
   it('gives 보스 스킬 the whole panel when there are no 능력치', async () => {

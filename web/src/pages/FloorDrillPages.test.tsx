@@ -24,7 +24,7 @@ describe('the 제약해제결전 page', () => {
     expect(document.activeElement).toBe(heading);
   });
 
-  it('leaves out 스킬·능력치 with no 구간, and opens on 시즌 also for an old ?tab=skills', async () => {
+  it('with no 구간 draws no tab row: the 시즌 panel alone, also for an old ?tab=skills', async () => {
     const floor: MultiFloorRaid = {
       boss: {
         bossKey: 'fake',
@@ -48,10 +48,11 @@ describe('the 제약해제결전 page', () => {
       render(<App router={router} />);
       await screen.findByRole('heading', { level: 1, name: '가짜 층 보스' });
       await act(() => settle());
-      expect(screen.queryByRole('tab', { name: '스킬·능력치' }), at).toBeNull();
-      expect(screen.getByRole('tab', { name: '시즌' }).getAttribute('aria-selected'), at).toBe(
-        'true',
-      );
+      expect(screen.queryByRole('tablist'), at).toBeNull();
+      expect(
+        screen.getByRole('heading', { level: 2, name: '시즌' }).closest('.raid-panel'),
+        at,
+      ).toBeTruthy();
       expect(screen.getByText('이 보스의 시즌이 아직 없습니다.')).toBeTruthy();
       cleanup();
     }

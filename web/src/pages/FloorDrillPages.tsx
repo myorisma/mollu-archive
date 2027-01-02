@@ -509,19 +509,24 @@ function FloorView({ data }: { data: MultiFloorRaid }) {
           </dl>
         }
       >
-        <TabList
-          tabs={tabs}
-          tab={tab}
-          onSelect={setTab}
-          panelId="raid-panel"
-          label="보스 정보 탭"
-          idPrefix="raid-tab"
-        />
+        {/* With 시즌 alone, no tab row: the panel stands alone as on 종합전술시험 (88.16). */}
+        {tabs.length > 1 && (
+          <TabList
+            tabs={tabs}
+            tab={tab}
+            onSelect={setTab}
+            panelId="raid-panel"
+            label="보스 정보 탭"
+            idPrefix="raid-tab"
+          />
+        )}
         <div
           className="raid-panel"
-          role="tabpanel"
-          id="raid-panel"
-          aria-labelledby={`raid-tab-${tab}`}
+          {...(tabs.length > 1 && {
+            role: 'tabpanel',
+            id: 'raid-panel',
+            'aria-labelledby': `raid-tab-${tab}`,
+          })}
         >
           {tab === 'skills' && section && (
             <StepPicker

@@ -195,14 +195,14 @@ function BossView({
   );
   const [tab, setTab] = useAddressTab(tabs);
   // A retry that answers with no rewards takes the tab and its panel away under the focus: the
-  // focus goes to the first tab (rules §12).
+  // focus goes to the first tab, or to the h1 when no tab row is left (rules §12).
   const hadRewards = useRef(withRewards);
   const firstTab = tabs[0]?.value;
   useLayoutEffect(() => {
     const lost = hadRewards.current && !withRewards;
     hadRewards.current = withRewards;
     if (lost && (document.activeElement === null || document.activeElement === document.body))
-      document.getElementById(`raid-tab-${firstTab}`)?.focus();
+      (document.getElementById(`raid-tab-${firstTab}`) ?? heading.current)?.focus();
   }, [withRewards, firstTab]);
   const latest = featuredRow(rows);
   const cutSeason = japanNewestFirst(own).find((season) => ranking?.get(season.id)?.cut != null);
@@ -331,19 +331,24 @@ function BossView({
           )
         }
       >
-        <TabList
-          tabs={tabs}
-          tab={tab}
-          onSelect={setTab}
-          panelId="raid-panel"
-          label="보스 정보 탭"
-          idPrefix="raid-tab"
-        />
+        {/* With 시즌 alone, no tab row: the panel stands alone as on 종합전술시험 (88.16). */}
+        {tabs.length > 1 && (
+          <TabList
+            tabs={tabs}
+            tab={tab}
+            onSelect={setTab}
+            panelId="raid-panel"
+            label="보스 정보 탭"
+            idPrefix="raid-tab"
+          />
+        )}
         <div
           className="raid-panel"
-          role="tabpanel"
-          id="raid-panel"
-          aria-labelledby={`raid-tab-${tab}`}
+          {...(tabs.length > 1 && {
+            role: 'tabpanel',
+            id: 'raid-panel',
+            'aria-labelledby': `raid-tab-${tab}`,
+          })}
         >
           {tab === 'skills' && (
             <>
