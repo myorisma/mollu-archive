@@ -205,9 +205,11 @@ class RankingFiles(
         }
         if (runs != distinct) throw RaidRefusedException("$dbName table ${runsTable(armor)} has a runid twice")
         val score = if (armor == null) "c.point" else "c.\"${fileName(armor)}_point\""
+        // 대결전: the total as well, the score the season's rank goes by.
+        val total = if (armor == null) "" else ", c.point"
         val sql =
             "select c.rank, $score, cast(c.crunid as bigint), r.runid, " +
-                "s.sid, cast(s.build as varchar), s.slot, cast(s.assist as boolean)" +
+                "s.sid, cast(s.build as varchar), s.slot, cast(s.assist as boolean)$total" +
                 " from f.${runsTable(armor)} r join f.${studentsTable(armor)} s on s.runid = r.runid " +
                 "join f.complete_runs c on cast(c.crunid as bigint) = cast(r.crunid as bigint) " +
                 "order by c.rank, c.crunid, r.runid, s.slot"
@@ -216,6 +218,7 @@ class RankingFiles(
                 var current: Long? = null
                 var rank = 0
                 var points = 0
+                var totalPoints: Int? = null
                 val parties = mutableListOf<Party>()
                 var members = mutableListOf<Member>()
                 var run: Long? = null
@@ -229,7 +232,7 @@ class RankingFiles(
 
                 fun endClear() {
                     endParty()
-                    if (parties.isNotEmpty()) consume(Clear(rank, points, parties.toList()))
+                    if (parties.isNotEmpty()) consume(Clear(rank, points, parties.toList(), totalPoints))
                     parties.clear()
                 }
                 while (rows.next()) {
@@ -246,6 +249,7 @@ class RankingFiles(
                         inClear = 0
                         rank = rows.int(1, "rank")
                         points = rows.int(2, "point")
+                        totalPoints = if (armor == null) null else rows.int(9, "point")
                         run = null
                     }
                     // One crafted clear could hold the whole table before the cap on sets is reached.

@@ -103,6 +103,7 @@ class RankingTeamsTest {
             rank,
             1_000_000 - rank,
             listOfNotNull(party(m(6, 0), m(5, 1)), if (rank > 100) party(m(7, 0, assist = true)) else null),
+            total = 3_000_000 - rank,
         )
 
     private fun all(rankTo: Int): Pair<ArmorType?, Int> = null to rankTo
@@ -140,10 +141,10 @@ class RankingTeamsTest {
         assertEquals(200, pages.size)
         assertEquals(listOf(1, 51, 50), pages.first().let { listOf(it.firstRank, it.lastRank, it.clears) })
         assertEquals(listOf(9_952, 10_000, 49), pages.last().let { listOf(it.firstRank, it.lastRank, it.clears) })
-        assertTrue(pages.first().items.startsWith("""[[1,999999,[[[6,"star5",false],[5,"star5",false]]]],"""))
+        assertTrue(pages.first().items.startsWith("""[[1,999999,2999999,[[[6,"star5",false],[5,"star5",false]]]],"""))
         assertTrue(
             pages.last().items.endsWith(
-                """[10000,990000,[[[6,"star5",false],[5,"star5",false]],[[7,"star5",true]]]]]""",
+                """[10000,990000,2990000,[[[6,"star5",false],[5,"star5",false]],[[7,"star5",true]]]]]""",
             ),
         )
     }

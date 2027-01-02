@@ -178,6 +178,8 @@ data class RankingClear(
     val rank: Int,
     /** In a 대결전 the armour type's own score. */
     val score: Int,
+    /** In a 대결전 the total score, which the rank goes by; null in a 총력전, whose [score] is the total. */
+    val totalScore: Int?,
     val parties: List<List<RankingClearMember>>,
 )
 
@@ -518,10 +520,11 @@ class RankingStatsService(
                 ?.value1()
                 ?.let { text ->
                     json.readTree(text).values().map { clear ->
-                        val (rank, score, parties) = clear.values().toList()
+                        val (rank, score, total, parties) = clear.values().toList()
                         RankingClear(
                             rank.intValue(),
                             score.intValue(),
+                            total.takeUnless { it.isNull }?.intValue(),
                             parties.values().map { party ->
                                 party.values().map { m ->
                                     val (id, build, assist) = m.values().toList()

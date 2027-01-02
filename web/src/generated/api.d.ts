@@ -3060,6 +3060,8 @@ export interface components {
             rank: number;
             /** Format: int32 */
             score: number;
+            /** Format: int32 */
+            totalScore?: number | null;
         };
         RankingClearMember: {
             assist: boolean;

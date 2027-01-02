@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { Fragment, type ReactNode, useState } from 'react';
 import { Link } from 'react-router';
 import type {
   ArmorType,
@@ -212,7 +212,7 @@ const builtMembers = (party: readonly { studentId: number; build: string; assist
   }));
 
 /**
- * One record of 순위별 (88.17 "순위별 tab"): 「n위 · 경장 N점 · n파티」 (총력전 「n위 · N점 · n파티」),
+ * One record of 순위별 (88.17 "순위별 tab"): 「n위 · 경장 N점 · 총점 N점 · n파티」 (총력전 「n위 · N점 · n파티」),
  * the small boards with stars or 전용무기 and 「A」, and, open, the two tactic links.
  */
 export function ClearCard({
@@ -231,11 +231,22 @@ export function ClearCard({
   const [open, setOpen] = useState(opened);
   const rank = `${count(clear.rank)}위`;
   const score = `${armor ? `${ARMOR_TYPE_LABELS[armor]} ` : ''}${count(clear.score)}점`;
+  // Each part stays on one line; on a phone the head breaks only between them.
+  const parts = [
+    rank,
+    score,
+    ...(clear.totalScore == null ? [] : [`총점 ${count(clear.totalScore)}점`]),
+  ];
   return (
     <li className="surface rank-item is-clear">
       <div className="rank-item-head">
         <span className="rank-item-title">
-          {rank} · {score}
+          {parts.map((part, at) => (
+            <Fragment key={part}>
+              {at > 0 && ' · '}
+              <span>{part}</span>
+            </Fragment>
+          ))}
         </span>
         <span className="rank-item-meta">
           <span>{clear.parties.length}파티</span>

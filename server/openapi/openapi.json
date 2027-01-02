@@ -9768,6 +9768,10 @@
           "score" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "totalScore" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
           }
         },
         "required" : [ "parties", "rank", "score" ]

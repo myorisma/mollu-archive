@@ -140,10 +140,11 @@ class RankingStatsApiTest : AccountDbTest() {
             1,
             1,
             60,
-            """[[1, 99999, [[[301, "star5", false]], [[306, "star4", true]]]],
-                [60, 99000, [[[302, "weapon1", false]]]]]""",
+            """[[1, 99999, null, [[[301, "star5", false]], [[306, "star4", true]]]],
+                [60, 99000, null, [[[302, "weapon1", false]]]]]""",
         )
-        page(ta, 2, 70, 90, """[[90, 98000, [[[303, "star3", false]]]]]""")
+        page(ta, 2, 70, 90, """[[90, 98000, null, [[[303, "star3", false]]]]]""")
+        page(ga, 1, 2, 2, """[[2, 39000000, 104000000, [[[301, "weapon3", false]]]]]""", armor = "light")
         // A row stored with the opening order, before it left the answers: it is not read.
         dsl.execute(
             "insert into ranking_fewest_weapon_clears (season_id, armor_type, difficulty, weapons, rank, score, " +
@@ -258,10 +259,12 @@ class RankingStatsApiTest : AccountDbTest() {
         first: Int,
         last: Int,
         items: String,
+        armor: String? = null,
     ) = dsl.execute(
         "insert into ranking_clear_pages (season_id, armor_type, page, first_rank, last_rank, clears, items) " +
-            "values (?, null, ?, ?, ?, ?, ?)",
+            "values (?, ?, ?, ?, ?, ?, ?)",
         season,
+        armor,
         page,
         first,
         last,
@@ -657,6 +660,13 @@ class RankingStatsApiTest : AccountDbTest() {
             ),
         )
         assertEquals(99999, first["items"][0]["score"].intValue())
+        // A 총력전 has one score; a 대결전 clear has the type's score and the total.
+        assertTrue(first["items"][0]["totalScore"].isNull)
+        val light = read("/api/v1/ranking-stats/seasons/$ga/clears?armorType=light")["items"][0]
+        assertEquals(
+            listOf(2, 39000000, 104000000),
+            listOf("rank", "score", "totalScore").map { light[it].intValue() },
+        )
         // A rank on a page, one between two pages, and one past the last.
         for ((rank, page) in listOf(60 to 1, 65 to 2, 90 to 2, 999 to 2, 1 to 1)) {
             assertEquals(page, clears("?rank=$rank")["page"].intValue(), "rank $rank")

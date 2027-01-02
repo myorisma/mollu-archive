@@ -198,7 +198,10 @@ test.describe('보스 통계', () => {
     await expect(page.locator('.stats-rank-bar .filter-note')).toHaveText(
       '경장 · 1위부터 20,000위까지, 한 쪽에 50개. 순위는 총점 순위라 경장 점수가 순서대로 줄지 않을 수 있습니다.',
     );
-    await expect(page.locator('.rank-item-title').first()).toHaveText('1위 · 경장 39,999,900점');
+    // The head names the total too, the score the list is ordered by.
+    await expect(page.locator('.rank-item-title').first()).toHaveText(
+      '1위 · 경장 39,999,900점 · 총점 104,999,700점',
+    );
     await expectFits(page, 390, '대결전 순위별');
   });
 
