@@ -50,67 +50,73 @@
   color: var(--link);
 }
 
-/* The formation board (5.8) without its plate, as 통계 검색's, made small by the zoom so it fills the
-   block and never clips: the six cards and their gaps with 8px of inline padding for the first
-   card's lean are about 40rem at full size, so each step keeps one row (about 85px a card from 37rem
-   of content, about 50px at 390, about 41px at 320). */
-.ev-best-board.fboard {
-  zoom: 0.9;
+/* A party's board (EventPartyBoard: 내 최고 파티, a guide's 추천 편성): the formation board (5.8)
+   without its plate, as 통계 검색's, made small by the zoom so it fills its box and never clips: the
+   six cards and their gaps with 8px of inline padding for the first card's lean are about 40rem at
+   full size, so each step of the box keeps one row (about 85px a card from 37rem, about 50px at
+   390, about 41px at 320). */
+.ev-board-box {
+  container: ev-board / inline-size;
   margin: var(--space-3) 0 0;
+}
+
+.ev-board.fboard {
+  zoom: 0.9;
+  margin: 0;
   padding-inline: 8px;
   flex-wrap: nowrap;
 }
 
-@container events (inline-size < 37rem) {
-  .ev-best-board.fboard {
+@container ev-board (inline-size < 37rem) {
+  .ev-board.fboard {
     zoom: 0.8;
   }
 }
 
-@container events (inline-size < 33rem) {
-  .ev-best-board.fboard {
+@container ev-board (inline-size < 33rem) {
+  .ev-board.fboard {
     zoom: 0.7;
   }
 }
 
-@container events (inline-size < 29rem) {
-  .ev-best-board.fboard {
+@container ev-board (inline-size < 29rem) {
+  .ev-board.fboard {
     zoom: 0.6;
   }
 }
 
-@container events (inline-size < 25rem) {
-  .ev-best-board.fboard {
+@container ev-board (inline-size < 25rem) {
+  .ev-board.fboard {
     zoom: 0.53;
   }
 }
 
-@container events (inline-size < 22rem) {
-  .ev-best-board.fboard {
+@container ev-board (inline-size < 22rem) {
+  .ev-board.fboard {
     zoom: 0.44;
   }
 }
 
-.ev-best-board .fgroup,
-.ev-best-board .fcard,
-.ev-best-board .fcard-empty {
+.ev-board .fgroup,
+.ev-board .fcard,
+.ev-board .fcard-empty {
   --fc-w: 5.9rem;
   --fc-h: 5.5rem;
 }
 
 /* As in .mine-party: under the zoom WebKit scales container query units twice. */
-.ev-best-board .fcard-card,
-.ev-best-board .fcard-over {
+.ev-board .fcard-card,
+.ev-board .fcard-over {
   --fc-cw: calc((var(--fc-w) - 2 * var(--fc-rim)) / 100);
   --fc-ch: calc((var(--fc-h) - 2 * var(--fc-rim)) / 100);
 }
 
 /* An empty slot is the formation's EMPTY plate, not pressable here. */
-.ev-best-board .fcard-empty {
+.ev-board .fcard-empty {
   cursor: default;
 }
 
-.ev-best-board .fcard-empty:hover .fcard-empty-box {
+.ev-board .fcard-empty:hover .fcard-empty-box {
   background: var(--slot-empty-ground);
 }
 

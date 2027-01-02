@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { eventVideoHalves, GUIDE_VIDEOS, OFFICIAL_VIDEOS } from '../src/eventVideos';
+import { eventVideoHalves, OFFICIAL_VIDEOS } from '../src/eventVideos';
 import { seriousViolations } from './editor';
 
 // 영상 on the event page (direction.md 90.8, 90.9; rework plan 7.4) at 390 and 1280: nothing of
@@ -207,71 +207,3 @@ for (const width of [320, 390, 1440, 1920] as const) {
     expect(youTube, 'nothing goes to YouTube before the press').toEqual([]);
   });
 }
-
-const GUIDE = GUIDE_VIDEOS[0];
-
-// An open guide spans its 챌린지 card and no more: no sideways scroll, its close on the screen.
-for (const width of [320, 390] as const) {
-  test(`an open guide fits its card (${width})`, async ({ page }) => {
-    test.skip(!GUIDE, 'no guide video entered yet');
-    const challenge = {
-      ...stage(1),
-      stageId: 900,
-      kind: 'challenge',
-      mark: GUIDE.number === 'ex' ? 'ex' : null,
-      number: GUIDE.number === 'ex' ? 1 : GUIDE.number,
-      name: '가짜 챌린지',
-    };
-    await serve(page, GUIDE.eventId, [], [challenge]);
-    await page.setViewportSize({ width, height: 800 });
-    await page.goto(`/stories/events/${GUIDE.eventId}`);
-    await page.locator('.ev-guide-plate').first().click();
-    await expect(page.locator('iframe.video-player')).toHaveCount(1);
-    const sideways = await page.evaluate(() => {
-      window.scrollTo(9999, window.scrollY);
-      return window.scrollX;
-    });
-    expect(sideways, 'no sideways scroll').toBe(0);
-    const close = page.getByRole('button', { name: '영상 닫기' });
-    await close.scrollIntoViewIfNeeded();
-    const box = await close.boundingBox();
-    const right = await page.evaluate(() => document.documentElement.getBoundingClientRect().width);
-    const onScreen = !!box && box.x >= 0 && box.x + box.width <= right;
-    expect(onScreen, 'the close is on the screen').toBe(true);
-  });
-}
-
-// Switching between two open guides keeps the pressed plate where it was on the screen: the hold
-// owns the scroll, and the new player takes the focus without scrolling (FIX r1).
-const PAIR = GUIDE_VIDEOS.filter((guide) => guide.eventId === GUIDE?.eventId)
-  .filter((guide, index, all) => all.findIndex((other) => other.number === guide.number) === index)
-  .slice(0, 2);
-test('a switch between guides keeps the pressed plate in place (1920)', async ({ page }) => {
-  test.skip(PAIR.length < 2, 'fewer than two guide videos entered for one event');
-  const challenges = PAIR.map((guide, index) => ({
-    ...stage(1),
-    stageId: 900 + index,
-    kind: 'challenge',
-    mark: guide.number === 'ex' ? 'ex' : null,
-    number: guide.number === 'ex' ? 1 : guide.number,
-    name: `가짜 챌린지 ${index + 1}`,
-  }));
-  await serve(page, PAIR[0].eventId, [], challenges);
-  await page.setViewportSize({ width: 1920, height: 1000 });
-  await page.goto(`/stories/events/${PAIR[0].eventId}`);
-  const rows = page.locator('li.ev-guide');
-  await expect(rows).toHaveCount(2);
-  for (const [press, index] of [0, 1, 0, 1].entries()) {
-    const row = rows.nth(index);
-    await row.evaluate((element) => element.scrollIntoView({ block: 'center' }));
-    const before = await row.evaluate((element) => element.getBoundingClientRect().top);
-    await row.locator('.ev-guide-plate').click();
-    await expect(row.locator('iframe.video-player')).toHaveCount(1);
-    await page.evaluate(
-      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-    );
-    const after = await row.evaluate((element) => element.getBoundingClientRect().top);
-    // Sub-pixel rounding of the layout can move the row by under a pixel.
-    expect(Math.abs(after - before), `press ${press + 1} keeps its row`).toBeLessThanOrEqual(1);
-  }
-});

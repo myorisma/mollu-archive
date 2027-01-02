@@ -1,0 +1,195 @@
+[
+  {
+    "eventId": 862,
+    "number": 1,
+    "run": "first",
+    "gimmick": [
+      "늘어선 스위퍼 가운데 여덟 대가 잠깐 검은색으로 보였다가 모두 노란색으로 바뀌어요. 검은색이던 자리를 기억해 두세요.",
+      "안나의 EX 스킬로 그 여덟 대를 하나씩 맞히세요. 맞으면 다시 검은색이 돼요.",
+      "자리를 잊었다면 뒤쪽의 허수아비를 EX 스킬로 공격하세요. 검은색 자리를 다시 보여 줘요.",
+      "여덟 대를 모두 찾으면 다른 배치로 한 번 더 해요. 두 번째도 모두 찾으면 끝나요."
+    ],
+    "parties": [
+      {
+        "slots": [{ "studentId": 10151 }, null, null, null, null, null],
+        "videoId": "FHWxolpKQIU",
+        "note": "두 영상 모두 안나 혼자 클리어했어요."
+      }
+    ],
+    "videos": [
+      {
+        "videoId": "FHWxolpKQIU",
+        "channel": "おもちチャンネル",
+        "language": "ja",
+        "server": "jp",
+        "title": "【It’s our Engine! ～183号を脱出せよ！～】チャレンジクエスト攻略解説【ブルーアーカイブ】",
+        "start": 0
+      },
+      {
+        "videoId": "YFOcEt3S9nc",
+        "channel": "ネムシ",
+        "language": "ja",
+        "server": "jp",
+        "title": "【ブルアカ】It’s our Engine! ～183号を脱出せよ！～ チャレンジ & EX 星3 ミッションクリア Challenge",
+        "start": 2
+      }
+    ],
+    "checkedOn": "2027-01-03"
+  },
+  {
+    "eventId": 862,
+    "number": 2,
+    "run": "first",
+    "gimmick": [
+      "특별한 기믹 없이 학생들과 싸우는 전투예요.",
+      "에리나는 스페셜이라 쓰러뜨리지 않아도 돼요. 안나와 용역부원 두 명만 쓰러뜨리면 끝나요.",
+      "적이 경장갑이라 폭발 속성의 강한 단일 공격이 잘 통해요."
+    ],
+    "parties": [
+      {
+        "slots": [
+          { "studentId": 10011 },
+          { "studentId": 10123 },
+          { "studentId": 10045, "role": "강화" },
+          { "studentId": 10086, "role": "공격" },
+          { "studentId": 20027 },
+          { "studentId": 20048, "role": "강화" }
+        ],
+        "videoId": "FHWxolpKQIU",
+        "note": "히나(드레스)는 전무 3이에요. 다른 영상에서는 전무 4였어요."
+      }
+    ],
+    "moments": [
+      "시작하면 호시노(수영복), 나기사(수영복) 순서로 EX 스킬을 쓰세요.",
+      "이어서 히나(드레스)의 EX 스킬을 두 번 쓰고, 두 번째는 안나를 노리세요."
+    ],
+    "videos": [
+      {
+        "videoId": "FHWxolpKQIU",
+        "channel": "おもちチャンネル",
+        "language": "ja",
+        "server": "jp",
+        "title": "【It’s our Engine! ～183号を脱出せよ！～】チャレンジクエスト攻略解説【ブルーアーカイブ】",
+        "start": 120
+      },
+      {
+        "videoId": "YFOcEt3S9nc",
+        "channel": "ネムシ",
+        "language": "ja",
+        "server": "jp",
+        "title": "【ブルアカ】It’s our Engine! ～183号を脱出せよ！～ チャレンジ & EX 星3 ミッションクリア Challenge",
+        "start": 224
+      }
+    ],
+    "checkedOn": "2027-01-03"
+  },
+  {
+    "eventId": 862,
+    "number": 3,
+    "run": "first",
+    "gimmick": [
+      "굴삭기를 부수면 끝나요. 마리나는 쓰러뜨리지 않아도 돼요.",
+      "초록색 장치는 한 번에 받는 대미지가 아주 적지만, 부수면 아군이 회복해요. 여러 번 맞히는 스킬이 좋아요.",
+      "마리나가 EX 스킬을 쓰는 동안 큰 대미지를 주면 기절해요. 막지 못하면 미노리가 강한 범위 공격을 해요.",
+      "두 영상 모두 기믹이 시작되기 전에 굴삭기부터 부쉈어요. 굴삭기는 중장갑이라 관통 속성의 단일 공격이 잘 통해요."
+    ],
+    "parties": [
+      {
+        "slots": [
+          { "studentId": 10140 },
+          { "studentId": 10123, "role": "강화" },
+          { "studentId": 10111, "role": "공격" },
+          { "studentId": 10085, "role": "강화" },
+          { "studentId": 20027 },
+          { "studentId": 20048, "role": "강화" }
+        ],
+        "videoId": "FHWxolpKQIU",
+        "note": "네루(교복)는 전무 2예요. 다른 영상에서는 전무 4였어요."
+      }
+    ],
+    "moments": [
+      "시작하면 바로 네루(교복)의 첫 EX 스킬로 굴삭기를 지정하세요.",
+      "나기사(수영복)의 EX 스킬을 쓰고, 이어서 하레(캠핑)와 세이아(수영복)의 EX 스킬을 네루(교복)에게 쓰세요.",
+      "네루(교복)의 다음 EX 스킬로 굴삭기를 부수세요."
+    ],
+    "videos": [
+      {
+        "videoId": "FHWxolpKQIU",
+        "channel": "おもちチャンネル",
+        "language": "ja",
+        "server": "jp",
+        "title": "【It’s our Engine! ～183号を脱出せよ！～】チャレンジクエスト攻略解説【ブルーアーカイブ】",
+        "start": 154
+      },
+      {
+        "videoId": "YFOcEt3S9nc",
+        "channel": "ネムシ",
+        "language": "ja",
+        "server": "jp",
+        "title": "【ブルアカ】It’s our Engine! ～183号を脱出せよ！～ チャレンジ & EX 星3 ミッションクリア Challenge",
+        "start": 313
+      }
+    ],
+    "checkedOn": "2027-01-03"
+  },
+  {
+    "eventId": 862,
+    "number": "ex",
+    "run": "first",
+    "gimmick": [
+      "오른쪽에는 탱크가 있고, 왼쪽에서는 친위대가 끝없이 나와요.",
+      "친위대를 쓰러뜨릴수록 탱크가 받는 대미지가 늘어나고, 효과가 쌓여요.",
+      "그래서 범위 공격으로 친위대를 먼저 쓰러뜨리고 나서 탱크를 공격하세요. 지금까지 쌓인 수는 탱크 HP 바 위의 아이콘에 나와요."
+    ],
+    "parties": [
+      {
+        "slots": [
+          { "studentId": 10105, "role": "회복" },
+          { "studentId": 10059, "role": "탱크 공격" },
+          { "studentId": 10140, "role": "앞에서 버티기(다른 탱커도 가능)" },
+          { "studentId": 10074, "role": "친위대 처치" },
+          { "studentId": 20060, "role": "강화" },
+          { "studentId": 20041, "role": "강화" }
+        ],
+        "videoId": "FHWxolpKQIU",
+        "note": "미카, 하나코(수영복), 마리(아이돌), 리오가 전무 2예요."
+      },
+      {
+        "slots": [
+          { "studentId": 10017 },
+          { "studentId": 10110 },
+          { "studentId": 10111 },
+          { "studentId": 10105 },
+          { "studentId": 20060 },
+          { "studentId": 20041 }
+        ],
+        "videoId": "YFOcEt3S9nc",
+        "note": "네루(교복)로 탱크를 일찍부터 공격해요. 네루(교복)는 전무 4, 리오는 전무 3이고, 체리노는 3성이에요. 스킬 순서가 길어서 영상을 보고 따라 하는 편이 좋아요."
+      }
+    ],
+    "moments": [
+      "첫 번째 편성은 이부키(수영복)와 리오로 강화하면서 하나코(수영복)의 EX 스킬로 친위대를 계속 쓰러뜨리세요. 체력이 줄면 마리(아이돌)로 회복하세요.",
+      "쌓인 수가 50쯤 되면 미카의 EX 스킬로 탱크를 공격하세요. 이때도 친위대는 계속 쓰러뜨리세요.",
+      "탱크의 체력이 얼마 남지 않으면 리오까지 더해 미카로 끝내세요."
+    ],
+    "videos": [
+      {
+        "videoId": "FHWxolpKQIU",
+        "channel": "おもちチャンネル",
+        "language": "ja",
+        "server": "jp",
+        "title": "【It’s our Engine! ～183号を脱出せよ！～】チャレンジクエスト攻略解説【ブルーアーカイブ】",
+        "start": 209
+      },
+      {
+        "videoId": "YFOcEt3S9nc",
+        "channel": "ネムシ",
+        "language": "ja",
+        "server": "jp",
+        "title": "【ブルアカ】It’s our Engine! ～183号を脱出せよ！～ チャレンジ & EX 星3 ミッションクリア Challenge",
+        "start": 448
+      }
+    ],
+    "checkedOn": "2027-01-03"
+  }
+]

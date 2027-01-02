@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import type { EventDetail } from '../api';
-import { GUIDE_VIDEOS, OFFICIAL_VIDEOS } from '../eventVideos';
+import { OFFICIAL_VIDEOS } from '../eventVideos';
 import { notLoggedIn, openAt } from '../testing/fakeServer';
 
 // 영상 and the 챌린지 guides on the event page (direction.md 90.8, 90.9; rework plan 7.4), with
@@ -77,11 +77,10 @@ const h2s = () =>
 const frames = () => [...document.querySelectorAll('iframe')];
 
 // The lists as entered, kept aside: each test puts in its own made-up videos.
-const entered = { official: [...OFFICIAL_VIDEOS], guides: [...GUIDE_VIDEOS] };
+const entered = { official: [...OFFICIAL_VIDEOS] };
 
 beforeEach(() => {
   OFFICIAL_VIDEOS.length = 0;
-  GUIDE_VIDEOS.length = 0;
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-12-10T03:00:00Z'));
 });
@@ -94,16 +93,15 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   OFFICIAL_VIDEOS.splice(0, Infinity, ...entered.official);
-  GUIDE_VIDEOS.splice(0, Infinity, ...entered.guides);
   openAt('/');
 });
 
 describe('영상 (90.8)', () => {
-  it('is absent for an event with no video, and every challenge says it has no guide', async () => {
+  it('is absent for an event with no video, and no challenge card has a video (90.8, 2027-01-03)', async () => {
     OFFICIAL_VIDEOS.push({ eventIds: [802], region: 'kr', kind: 'pv', videoId: 'aaaaaaaaaaa' });
     await openEvent();
     expect(h2s()).toEqual(['재화 보너스 학생', '스테이지']);
-    expect(screen.getAllByText('아직 고른 공략 영상이 없어요.')).toHaveLength(3);
+    expect(document.body.textContent).not.toContain('아직 고른 공략 영상이 없어요.');
     expect(frames()).toHaveLength(0);
   });
 
@@ -199,33 +197,6 @@ describe('영상 (90.8)', () => {
   });
 });
 
-describe('챌린지 guides (90.8)', () => {
-  it('shows a challenge its own guides with the channel, the Ex one by its mark', async () => {
-    GUIDE_VIDEOS.push(
-      { eventId: 801, number: 2, videoId: 'ggggggggggg', channel: '가짜 채널' },
-      { eventId: 801, number: 'ex', videoId: 'hhhhhhhhhhh', channel: '다른 가짜 채널' },
-      { eventId: 802, number: 1, videoId: 'iiiiiiiiiii', channel: '남의 채널' },
-    );
-    await openEvent();
-    const card = (name: string) =>
-      screen.getByRole('heading', { level: 4, name }).closest('li') as HTMLElement;
-    expect(card('가짜 챌린지 1').textContent).toContain('아직 고른 공략 영상이 없어요.');
-    const second = card('가짜 챌린지 2');
-    expect(second.querySelector('.ev-guide-credit')?.textContent).toBe('공략 영상가짜 채널');
-    expect(card('가짜 챌린지 ex').querySelector('.ev-guide-credit')?.textContent).toBe(
-      '공략 영상다른 가짜 채널',
-    );
-    expect(frames()).toHaveLength(0);
-
-    fireEvent.click(within(second).getByRole('button', { name: '영상 재생: 공략 영상 가짜 채널' }));
-    expect(frames().map((frame) => frame.src)).toEqual([
-      'https://www.youtube-nocookie.com/embed/ggggggggggg?autoplay=1',
-    ]);
-    // The guide's press is not the stage's: the card is not chosen.
-    expect(second.className).toBe('ev-challenge');
-  });
-});
-
 /**
  * Made-up boxes for jsdom, which lays nothing out: each element of [boxes] gives its first box on
  * the first read and its second on every later one (before and after a change of the page).
@@ -292,50 +263,7 @@ describe('the page stays put (review of code PR 603)', () => {
   });
 });
 
-describe('a guide on a run switch (review of code PR 603)', () => {
-  it('closes with its card and does not come back playing', async () => {
-    const only = (runs: string[], more: object) => ({ ...stage('challenge', 1), runs, ...more });
-    const detail = {
-      ...DETAIL,
-      runs: [
-        { runType: 'first', global: span('2024-03-05T02:00:00Z', '2024-03-19T02:00:00Z') },
-        { runType: 'rerun', global: span('2026-12-03T02:00:00Z', '2026-12-17T02:00:00Z') },
-      ],
-      stages: [
-        only(['rerun'], { stageId: 201 }),
-        only(['first', 'rerun'], { stageId: 202, number: 2, name: '가짜 챌린지 2' }),
-      ],
-      rerunDiffers: true,
-    } as unknown as EventDetail;
-    GUIDE_VIDEOS.push({ eventId: 801, number: 1, videoId: 'ggggggggggg', channel: '가짜 채널' });
-    await openEvent(detail);
-    fireEvent.click(screen.getByRole('button', { name: '영상 재생: 공략 영상 가짜 채널' }));
-    expect(frames()).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: '원본' }));
-    expect(frames()).toHaveLength(0);
-    fireEvent.click(screen.getByRole('button', { name: '복각' }));
-    expect(frames()).toHaveLength(0);
-    screen.getByRole('button', { name: '영상 재생: 공략 영상 가짜 채널' });
-  });
-});
-
 describe('small points (review of code PR 603; design, 2026-12-27)', () => {
-  it('opens one player for one of two Ex challenges with the same guide', async () => {
-    const detail = {
-      ...DETAIL,
-      stages: [
-        { ...stage('challenge', 1, 'ex'), stageId: 251 },
-        { ...stage('challenge', 2, 'ex'), stageId: 252, name: '다른 가짜 Ex' },
-      ],
-    } as unknown as EventDetail;
-    GUIDE_VIDEOS.push({ eventId: 801, number: 'ex', videoId: 'ggggggggggg', channel: '가짜 채널' });
-    await openEvent(detail);
-    const plates = screen.getAllByRole('button', { name: '영상 재생: 공략 영상 가짜 채널' });
-    expect(plates).toHaveLength(2);
-    fireEvent.click(plates[0]);
-    expect(frames()).toHaveLength(1);
-  });
-
   it('shows the plain plate, not the name card, for an event with no picture', async () => {
     OFFICIAL_VIDEOS.push({ eventIds: [801], region: 'kr', kind: 'pv', videoId: 'aaaaaaaaaaa' });
     await openEvent({ ...DETAIL, bannerUrl: null, keyArtUrl: null });

@@ -488,7 +488,7 @@ export function EventPage({ eventId }: { eventId: string }) {
           <CurrencyLists currencies={currencies} students={students} owned={owned} bonus={bonus} />
         )}
       </section>
-      <EventStages event={event} bonus={bonus} eventVideo={eventVideo} />
+      <EventStages event={event} bonus={bonus} eventVideo={eventVideo} students={students} />
     </div>
   );
 }

@@ -113,6 +113,7 @@ export function StageDetails({
   run,
   state,
   bonus,
+  guide = null,
   onRetry,
 }: {
   stage: EventStage;
@@ -120,6 +121,8 @@ export function StageDetails({
   run: 'first' | 'rerun';
   state: StageDetailState;
   bonus: StageBonus | null;
+  /** A challenge's written guide, drawn in the panel (90.8). */
+  guide?: ReactNode;
   onRetry: () => void;
 }) {
   const id = useId();
@@ -147,15 +150,55 @@ export function StageDetails({
       ) : answer?.status !== 'loaded' ? (
         <p role="status">불러오는 중입니다.</p>
       ) : (
-        <RunDetails
-          run={
-            answer.detail.runs.find((each) => each.runType === run) ?? answer.detail.runs[0] ?? null
-          }
-          state={state}
-          bonus={bonus}
-        />
+        <>
+          <RunFacts run={shownRun(answer.detail, run)} />
+          {/* A challenge's guide (90.8): first, or from 44rem of panel the left column, 3fr to 2fr. */}
+          <div className="ev-detail-body">
+            <div className={guide ? 'ev-detail-cols' : undefined}>
+              {guide}
+              <div className="ev-detail-rest">
+                <RunDetails run={shownRun(answer.detail, run)} state={state} bonus={bonus} />
+              </div>
+            </div>
+          </div>
+        </>
       )}
     </section>
+  );
+}
+
+const shownRun = (detail: { runs: StageRun[] }, run: 'first' | 'rerun') =>
+  detail.runs.find((each) => each.runType === run) ?? detail.runs[0] ?? null;
+
+/** Under the h4 the enemies' armour, then 추천 레벨, 지형 and 입장 비용 (90.9). */
+function RunFacts({ run }: { run: StageRun | null }) {
+  if (!run) return null;
+  return (
+    <>
+      {/* Under the h4 only the enemies' armour (docs 726); level, terrain and the goal are below. */}
+      {run.armorTypes.length > 0 && (
+        <ul className="ev-facts">
+          <StageArmors armorTypes={run.armorTypes} />
+        </ul>
+      )}
+      <dl className="ev-detail-facts">
+        <div>
+          <dt>추천 레벨</dt>
+          <dd>Lv.{run.level}</dd>
+        </div>
+        <div>
+          <dt>지형</dt>
+          <dd className="icon-name">
+            <TerrainIcon terrain={run.terrain} />
+            {TERRAIN_LABELS[run.terrain]}
+          </dd>
+        </div>
+        <div>
+          <dt>입장 비용</dt>
+          <dd className="ev-cost">{entryCost(run.entryCost)}</dd>
+        </div>
+      </dl>
+    </>
   );
 }
 
@@ -200,29 +243,6 @@ function RunDetails({
   const bonusOn = state.bonusOn && rates !== null;
   return (
     <>
-      {/* Under the h4 only the enemies' armour (docs 726); level, terrain and the goal are below. */}
-      {run.armorTypes.length > 0 && (
-        <ul className="ev-facts">
-          <StageArmors armorTypes={run.armorTypes} />
-        </ul>
-      )}
-      <dl className="ev-detail-facts">
-        <div>
-          <dt>추천 레벨</dt>
-          <dd>Lv.{run.level}</dd>
-        </div>
-        <div>
-          <dt>지형</dt>
-          <dd className="icon-name">
-            <TerrainIcon terrain={run.terrain} />
-            {TERRAIN_LABELS[run.terrain]}
-          </dd>
-        </div>
-        <div>
-          <dt>입장 비용</dt>
-          <dd className="ev-cost">{entryCost(run.entryCost)}</dd>
-        </div>
-      </dl>
       {/* A map stage has no ★ part and no empty heading (plan 8.3); its 도전과제 keeps its line. */}
       {run.starSeconds != null && (
         <>

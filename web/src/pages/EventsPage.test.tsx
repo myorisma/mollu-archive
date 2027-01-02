@@ -3,7 +3,8 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import type { EventDetail, EventItem } from '../api';
-import { GUIDE_VIDEOS, OFFICIAL_VIDEOS } from '../eventVideos';
+import { type ChallengeGuide, type GuideSourceVideo, OFFICIAL_VIDEOS } from '../eventVideos';
+import { GUIDES } from '../guides';
 import {
   clearCsrfCookie,
   member,
@@ -70,12 +71,11 @@ const PAST = (index: number): EventItem => ({
 });
 
 // The video lists as entered, kept aside: these made-up events show none (EventVideos.test.tsx does).
-const entered = { official: [...OFFICIAL_VIDEOS], guides: [...GUIDE_VIDEOS] };
+const entered = { official: [...OFFICIAL_VIDEOS] };
 
 beforeEach(() => {
   forgetEntryState();
   OFFICIAL_VIDEOS.length = 0;
-  GUIDE_VIDEOS.length = 0;
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-12-10T03:00:00Z'));
 });
@@ -85,7 +85,6 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   OFFICIAL_VIDEOS.splice(0, Infinity, ...entered.official);
-  GUIDE_VIDEOS.splice(0, Infinity, ...entered.guides);
   openAt('/');
 });
 
@@ -811,9 +810,9 @@ describe('the event page (90.2, 90.3)', () => {
         .getAllByRole('heading', { level: 4 })
         .map((h) => h.textContent),
     ).toEqual(['가짜 챌린지', '챌린지 2']);
-    // A challenge without a goal shows none; no guide picked yet.
+    // A challenge without a goal shows none; without a guide no tag and no empty line (90.8).
     expect(cards[0].querySelector('.ev-goal')).toBeNull();
-    expect(cards[0].textContent).toContain('아직 고른 공략 영상이 없어요.');
+    expect(cards[0].textContent).not.toContain('공략');
     // The ★ time at the card head end, read as "별 조건: 180초"; none without starSeconds.
     expect(cards[0].querySelector('.ev-head-star')).toBeNull();
     const star = cards[1].querySelector('.ev-challenge-head > .ev-head-star');
@@ -1090,6 +1089,204 @@ describe('the stage details (90.9)', () => {
   /** The details under the chosen row (both places are drawn; the stylesheet shows one). */
   const under = (region: HTMLElement) =>
     region.querySelector('.ev-detail-place.is-under') as HTMLElement;
+
+  describe('a challenge’s written guide (90.8, from 2027-01-03)', () => {
+    const video = (videoId: string, more: Partial<GuideSourceVideo> = {}): GuideSourceVideo => ({
+      videoId,
+      channel: '가짜 채널',
+      language: 'ja',
+      server: 'jp',
+      title: '가짜 영상 제목',
+      ...more,
+    });
+    const guide = (more: Partial<ChallengeGuide> = {}): ChallengeGuide => ({
+      eventId: 801,
+      number: 1,
+      run: 'first',
+      gimmick: ['가짜 기믹 한 줄', '가짜 기믹 두 줄'],
+      parties: [],
+      videos: [video('aaaaaaaaaaa')],
+      checkedOn: '2027-01-03',
+      ...more,
+    });
+    const people = {
+      anyReleasedOn: false,
+      students: [
+        { id: 1, name: '하나', role: 'striker', releasedGlobal: true },
+        { id: 2, name: '두리', role: 'striker', releasedGlobal: false },
+        { id: 3, name: '세리', role: 'striker', releasedGlobal: true },
+        { id: 11, name: '미나', role: 'special', releasedGlobal: true },
+      ],
+    };
+    const entered = [...GUIDES];
+    afterEach(() => {
+      GUIDES.splice(0, Infinity, ...entered);
+    });
+
+    async function openChallenge(...guides: ChallengeGuide[]) {
+      GUIDES.splice(0, Infinity, ...guides);
+      serveStages(
+        { stages: [stage('challenge', 1, '가짜 챌린지'), stage('challenge', 2, '가짜 둘째')] },
+        undefined,
+        {
+          '/api/v1/students': () => Response.json(people),
+          '/api/v1/events/801/stages/201': () =>
+            Response.json({ stageId: 201, runs: [run('first')] }),
+          '/api/v1/events/801/stages/202': () =>
+            Response.json({ stageId: 202, runs: [run('first')] }),
+        },
+      );
+      render(<App />);
+      const region = await screen.findByRole('region', { name: '스테이지' });
+      return region;
+    }
+    const heads = (root: Element) =>
+      [...root.querySelectorAll('.ev-detail-part')].map((each) => each.textContent);
+    const quiet = (root: Element) =>
+      [...root.querySelectorAll('.ev-guide-quiet')].map((each) => each.textContent);
+
+    it('tags the card of a challenge with a guide 「공략」, and only that one', async () => {
+      const region = await openChallenge(guide());
+      const [first, second] = [...region.querySelectorAll('.ev-challenge')];
+      expect(
+        within(first as HTMLElement)
+          .getByText('공략')
+          .closest('.ev-facts'),
+      ).toBeTruthy();
+      expect(second.textContent).not.toContain('공략');
+      // The guide videos and the empty line left every card.
+      expect(region.textContent).not.toContain('아직 고른 공략 영상이 없어요.');
+      expect(region.querySelector('.ev-challenge .ev-guide-block')).toBeNull();
+    });
+
+    it('puts the guide in the panel after the facts, before ★ 조건, 보상 and 적 정보', async () => {
+      const region = await openChallenge(
+        guide({
+          moments: ['가짜 순간 하나'],
+          parties: [
+            {
+              slots: [
+                { studentId: 1, role: '가짜 역할' },
+                { studentId: 2 },
+                null,
+                null,
+                null,
+                null,
+              ],
+              videoId: 'aaaaaaaaaaa',
+              note: '가짜 메모 한 줄',
+            },
+            {
+              slots: [{ studentId: 3 }, null, null, null, { studentId: 11 }, null],
+              videoId: 'bbbbbbbbbbb',
+            },
+          ],
+          substitutes: [{ party: 0, slot: 0, studentIds: [3] }],
+          videos: [
+            video('aaaaaaaaaaa', { start: 30 }),
+            video('bbbbbbbbbbb', {
+              channel: '가짜 채널 2',
+              language: 'ko',
+              server: 'kr',
+              title: '아주 길고 긴 가짜 영상 제목',
+            }),
+          ],
+        }),
+      );
+      fireEvent.click(within(region).getByRole('button', { name: '가짜 챌린지' }));
+      const details = under(region);
+      await within(details).findByText('모든 적 격파');
+      expect(heads(details)).toEqual([
+        '기믹',
+        '주요 순간',
+        '추천 편성',
+        '참고 영상',
+        '★ 조건',
+        '보상 5개',
+        '적 정보 13종',
+      ]);
+      const block = details.querySelector('.ev-guide-block') as HTMLElement;
+      expect(
+        (details.querySelector('.ev-detail-facts') as HTMLElement).compareDocumentPosition(block) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(
+        [...block.querySelectorAll('.ev-guide-lines > li')].map((li) => li.textContent),
+      ).toEqual(['가짜 기믹 한 줄', '가짜 기믹 두 줄', '가짜 순간 하나']);
+      // Two boards, the second labelled 「편성 2」; nothing on the cards, each slot read by name.
+      const boards = [...block.querySelectorAll('.ev-guide-party')] as HTMLElement[];
+      expect(boards).toHaveLength(2);
+      expect(boards[0].querySelector('.ev-guide-label')).toBeNull();
+      expect(boards[1].querySelector('.ev-guide-label')?.textContent).toBe('편성 2');
+      const strikers = within(boards[0]).getByRole('list', { name: '스트라이커' });
+      expect(
+        within(strikers)
+          .getAllByRole('listitem')
+          .map((li) => li.querySelector('.visually-hidden')?.textContent),
+      ).toEqual(['하나', '두리', '빈 자리', '빈 자리']);
+      expect(within(block).queryAllByRole('link')).toHaveLength(0);
+      // Under the first board: 출시 예정, the note, the roles, the 대체 학생, its own credit.
+      expect(boards[0].querySelector('.ev-guide-note')?.textContent).toBe('가짜 메모 한 줄');
+      expect(boards[0].querySelector('.ev-guide-roles')?.textContent).toBe('하나: 가짜 역할');
+      expect(boards[0].querySelector('.ev-guide-sub')?.textContent).toBe('하나 대신 세리');
+      expect(quiet(boards[0])).toEqual([
+        '한국 출시 예정: 두리',
+        '이 편성은 가짜 채널 영상을 보고 적었어요.',
+      ]);
+      expect(quiet(boards[1])).toEqual(['이 편성은 가짜 채널 2 영상을 보고 적었어요.']);
+      // Boards from two videos: the gimmick's source once, after the last board.
+      expect(block.querySelector(':scope > .ev-guide-quiet')?.textContent).toBe(
+        '기믹은 아래 영상을 보고 적었어요.',
+      );
+      // 참고 영상: the title a one-line text press, full in title; the channel line under it.
+      const titles = within(block).getAllByRole('button', { name: /가짜 영상 제목/ });
+      expect(titles.map((each) => each.getAttribute('title'))).toEqual([
+        '가짜 영상 제목',
+        '아주 길고 긴 가짜 영상 제목',
+      ]);
+      expect(
+        [...block.querySelectorAll('.ev-guide-video > .ev-guide-quiet')].map((p) => p.textContent),
+      ).toEqual(['가짜 채널 · 일본어 · 일본 서버', '가짜 채널 2 · 한국어']);
+      // A press opens the player in the title's place, from the video's start second; closing the
+      // panel closes it, and it does not come back playing.
+      fireEvent.click(titles[0]);
+      expect([...document.querySelectorAll('iframe')].map((frame) => frame.src)).toEqual([
+        'https://www.youtube-nocookie.com/embed/aaaaaaaaaaa?autoplay=1&start=30',
+      ]);
+      const press = within(region).getByRole('button', { name: '가짜 챌린지' });
+      fireEvent.click(press);
+      expect(document.querySelectorAll('iframe')).toHaveLength(0);
+      fireEvent.click(press);
+      await within(under(region)).findByText('모든 적 격파');
+      expect(document.querySelectorAll('iframe')).toHaveLength(0);
+    });
+
+    it('credits one video once; a guide with no party has no 추천 편성 and credits the gimmick', async () => {
+      const region = await openChallenge(
+        guide({
+          parties: [
+            { slots: [{ studentId: 1 }, null, null, null, null, null], videoId: 'aaaaaaaaaaa' },
+          ],
+        }),
+        guide({ number: 2 }),
+      );
+      fireEvent.click(within(region).getByRole('button', { name: '가짜 챌린지' }));
+      let block = (await within(under(region)).findByText('가짜 기믹 한 줄')).closest(
+        '.ev-guide-block',
+      ) as HTMLElement;
+      expect(quiet(block)).toEqual([
+        '편성과 기믹은 아래 영상을 보고 적었어요.',
+        '가짜 채널 · 일본어 · 일본 서버',
+      ]);
+      fireEvent.click(within(region).getByRole('button', { name: '가짜 둘째' }));
+      block = (await within(under(region)).findByText('가짜 기믹 한 줄')).closest(
+        '.ev-guide-block',
+      ) as HTMLElement;
+      expect(heads(block)).toEqual(['기믹', '참고 영상']);
+      expect(block.querySelector('.fboard')).toBeNull();
+      expect(quiet(block)[0]).toBe('기믹은 아래 영상을 보고 적었어요.');
+    });
+  });
 
   it('opens a stage on its press: the facts, the ★ conditions, rewards and enemies', async () => {
     const fetchMock = serveStages({}, () => Response.json({ stageId: 101, runs: [run('first')] }));
