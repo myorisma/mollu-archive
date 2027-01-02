@@ -7,6 +7,7 @@ import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
 import mollu.archive.assets.EventPictureHashes
 import mollu.archive.assets.EventPictureKind
+import mollu.archive.assets.RaidPictureKind
 import mollu.archive.basedata.BaseDataCode
 import mollu.archive.basedata.EVENT_STAGES_SCOPE
 import mollu.archive.basedata.GAME_TEXT_HIDDEN
@@ -23,6 +24,7 @@ import mollu.archive.jooq.tables.references.EVENT_STAGES
 import mollu.archive.jooq.tables.references.EVENT_STAGE_RERUNS
 import mollu.archive.jooq.tables.references.GAME_EVENTS
 import mollu.archive.jooq.tables.references.OPERATION_FLAGS
+import mollu.archive.jooq.tables.references.RAID_PICTURES
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.schedule.EventRunType
 import mollu.archive.schedule.ForecastService
@@ -181,6 +183,20 @@ data class EventDetailResponse(
     val rerunDiffers: Boolean,
     /** The entered main story chapters the event's story goes with (links plan 5); empty when none. */
     val mainStoryChapters: List<EventMainStoryChapter>,
+    /**
+     * The 보물찾기 treasure pictures (spec 8, 11.1), one item per size with a recorded picture, by width then
+     * height; empty when the event has none. The web joins each to its preset by the size.
+     */
+    val treasures: List<EventTreasureResponse>,
+)
+
+data class EventTreasureResponse(
+    val width: Int,
+    val height: Int,
+    /** The picture on the board; null while not filled or while the prefix is taken down. */
+    val boardUrl: String?,
+    /** The small picture for lists; null while not filled or while the prefix is taken down. */
+    val iconUrl: String?,
 )
 
 /** What a stage's number box reads in place of its number (spec 7, 90.8): 「Ex」 or 「필드」. */
@@ -381,7 +397,36 @@ class EventService(
             stages(eventId),
             rerunDiffers(eventId),
             mainStory.chaptersOf(eventId),
+            treasures(eventId),
         )
+    }
+
+    /** [EventDetailResponse.treasures], from the `treasure` rows named `<eventId>-<w>x<h>-<board|icon>`. */
+    private fun treasures(eventId: Int): List<EventTreasureResponse> {
+        val served = !AssetTakedown.isTakenDown(dsl, RaidPictureKind.TREASURE.prefix)
+        return dsl
+            .select(RAID_PICTURES.NAME, RAID_PICTURES.STORAGE_KEY)
+            .from(RAID_PICTURES)
+            .where(RAID_PICTURES.KIND.eq(RaidPictureKind.TREASURE.value))
+            .and(RAID_PICTURES.NAME.startsWith("$eventId-"))
+            .and(RAID_PICTURES.TAKEN_DOWN.isFalse)
+            .and(RAID_PICTURES.STORAGE_KEY.isNotNull)
+            .fetch()
+            .mapNotNull { (name, key) ->
+                RaidPictureKind.TREASURE_NAME
+                    .matchEntire(name!!)
+                    ?.destructured
+                    ?.let { (_, w, h, which) -> Triple(w.toInt() to h.toInt(), which, key!!) }
+            }.groupBy({ it.first }, { it.second to it.third })
+            .map { (size, files) ->
+                val keys = files.toMap()
+                EventTreasureResponse(
+                    size.first,
+                    size.second,
+                    assets.urlOf(keys["board"]).takeIf { served },
+                    assets.urlOf(keys["icon"]).takeIf { served },
+                )
+            }.sortedWith(compareBy({ it.width }, { it.height }))
     }
 
     /** [EventDetailResponse.rerunDiffers]. */

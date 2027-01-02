@@ -16,6 +16,8 @@ package mollu.archive.assets
  *   tile.
  * - [MAIN_VOLUME]: the home's main story volume banners by our slug (spec 11.1 v1.209), by the SHA-256
  *   of the lossless WebP the upload makes; a `main_story` entry names one by its `pictureKey` (v1.219).
+ * - [TREASURE]: the 보물찾기 treasure pictures by `<event ID>-<width>x<height>-<board|icon>`, by the
+ *   SHA-256 of the lossy WebP the upload makes.
  */
 object RaidPictureHashes {
     val MULTI_FLOOR_RAID: Map<String, String> =
@@ -184,4 +186,7 @@ object RaidPictureHashes {
             "vol-5" to "2119bc11ba0661ac5339e1fd0456ab73142901d11143cf444287721a7a4f9baa",
             "vol-6" to "33de566d51f12af7adf3509d80b7b4fee7d10b9fa532d345920cb6128055b45d",
         )
+
+    // The pins come with the upload of the approved pictures; until then nothing is accepted.
+    val TREASURE: Map<String, String> = emptyMap()
 }

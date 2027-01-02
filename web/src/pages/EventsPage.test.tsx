@@ -267,6 +267,7 @@ const DETAIL: EventDetail = {
   stages: [],
   rerunDiffers: false,
   mainStoryChapters: [],
+  treasures: [],
 };
 
 const STUDENTS = {

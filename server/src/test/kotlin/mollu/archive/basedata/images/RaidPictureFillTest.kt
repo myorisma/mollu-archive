@@ -227,6 +227,30 @@ class RaidPictureFillTest : BaseDataDbTest() {
     }
 
     @Test
+    fun `a treasure picture goes up flat under events treasure as lossy WebP, and the fill records it`() {
+        val pictures = folder(RaidPictureKind.TREASURE, "840-3x2-board", "840-3x2-icon")
+        assertEquals("840-3x2-board.png", pictures.first().fileName)
+
+        assertEquals(0, upload(RaidPictureKind.TREASURE, pictures), lines.toString())
+
+        val keys = store.list(AssetPrefixes.TREASURE).sorted()
+        assertEquals(2, keys.size, keys.toString())
+        val treasureKey = Regex("^events/treasure/840-3x2-(board|icon)-[0-9a-f]{12}\\.webp$")
+        assertTrue(keys.all { treasureKey.matches(it) }, "$keys")
+        val stored = store.read(keys.first())!!
+        assertEquals("RIFF", String(stored, 0, 4))
+        assertEquals("WEBP", String(stored, 8, 4))
+
+        val result = filler.run(store) { if (it == RaidPictureKind.TREASURE) pictures else emptyList() }
+
+        assertEquals(0, result.exitCode, result.toString())
+        assertEquals(2, result.filled(RaidPictureKind.TREASURE))
+        assertEquals(keys.first(), row(RaidPictureKind.TREASURE, "840-3x2-board")!!.storageKey)
+        assertEquals(RaidPictureKind.TREASURE, RaidPictureKind.of("treasure"))
+        assertEquals(setOf("image/webp"), AssetPrefixes.contentTypes[AssetPrefixes.TREASURE])
+    }
+
+    @Test
     fun `the drill ground goes up as the JPEG it is, next to the drill enemies`() {
         val drills = folder(RaidPictureKind.DRILL_ENEMY, "escort", RaidPictureKind.DRILL_GROUND)
         assertEquals(0, upload(RaidPictureKind.DRILL_ENEMY, drills), lines.toString())
@@ -365,7 +389,7 @@ class RaidPictureFillTest : BaseDataDbTest() {
     @Test
     fun `every pinned picture is a distinct file, and the rule icons and maps are the ones the cards use`() {
         val all = RaidPictureKind.entries.flatMap { it.pictures }
-        assertEquals(listOf(4, 5, 57, 14, 7), RaidPictureKind.entries.map { it.pictures.size })
+        assertEquals(listOf(4, 5, 57, 14, 7, 0), RaidPictureKind.entries.map { it.pictures.size })
         assertEquals(all.size, all.map { it.sha256 }.toSet().size)
         assertTrue(all.all { it.sha256.matches(Regex("[0-9a-f]{64}")) })
         assertEquals(

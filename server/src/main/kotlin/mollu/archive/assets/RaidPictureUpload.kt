@@ -22,7 +22,8 @@ data class RaidPicture(
     /**
      * What is stored: PNG, but WebP for the pre-cropped 제약해제결전 background and JPEG for the drill
      * background, stored as the file it is (design standard 52.3), lossless WebP for a main story
-     * volume banner, and lossy WebP for a 제약해제결전 boss picture and a 전술 대회 map (banner WebP plan),
+     * volume banner, lossy WebP with sharp YUV for a treasure picture, and lossy WebP for a 제약해제결전 boss
+     * picture and a 전술 대회 map (banner WebP plan),
      * all converted from their PNG by the upload ([converted]).
      */
     val format: ImageFormat
@@ -42,6 +43,7 @@ data class RaidPicture(
         get() =
             when {
                 kind == RaidPictureKind.MAIN_VOLUME -> EventMainPicture::lossless
+                kind == RaidPictureKind.TREASURE -> EventMainPicture::icon
                 kind == RaidPictureKind.MULTI_FLOOR_RAID && !isLobbyBg -> EventMainPicture::banner
                 kind == RaidPictureKind.ARENA_MAP -> EventMainPicture::banner
                 else -> null

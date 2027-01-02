@@ -151,6 +151,7 @@ class AssetKeysTest {
                 "ui/arena-maps/" to setOf("image/png", "image/webp"),
                 "stories/main-volume/" to setOf("image/webp"),
                 "stories/main-chapter/" to setOf("image/webp"),
+                "events/treasure/" to setOf("image/webp"),
                 "ui/school/" to setOf("image/png"),
                 "students/weapon/" to setOf("image/png", "image/webp"),
                 "students/skill-icon/" to setOf("image/png"),

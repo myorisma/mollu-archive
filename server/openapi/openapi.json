@@ -6656,9 +6656,15 @@
             "items" : {
               "$ref" : "#/components/schemas/EventStageResponse"
             }
+          },
+          "treasures" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EventTreasureResponse"
+            }
           }
         },
-        "required" : [ "currencies", "eventId", "mainStoryChapters", "olderRuns", "pickups", "rerunDiffers", "runs", "stages" ]
+        "required" : [ "currencies", "eventId", "mainStoryChapters", "olderRuns", "pickups", "rerunDiffers", "runs", "stages", "treasures" ]
       },
       "EventEntry" : {
         "type" : "object",
@@ -6981,6 +6987,26 @@
           }
         },
         "required" : [ "armorTypes", "kind", "level", "number", "runs", "stageId", "terrain" ]
+      },
+      "EventTreasureResponse" : {
+        "type" : "object",
+        "properties" : {
+          "boardUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "height" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "iconUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "width" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "height", "width" ]
       },
       "ExBlock" : {
         "type" : "object",
