@@ -71,7 +71,16 @@ async function storedTactic(publicId: string) {
 const saveButton = (page: Page) => page.getByRole('button', { name: '저장', exact: true });
 
 async function save(page: Page): Promise<void> {
-  await saveButton(page).click();
+  // Its own answer, not the toast alone: an earlier save's toast is still up for a while (PR 701),
+  // and would let the test read the row before this save reaches it.
+  await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PUT' &&
+        /^\/api\/v1\/tactics\/[^/]+$/.test(new URL(response.url()).pathname),
+    ),
+    saveButton(page).click(),
+  ]);
   await expect(page.locator('.toasts').getByText('저장했습니다.', { exact: true })).toBeVisible();
   await expect(page.getByText('저장하지 않은 편집 내용이 있습니다')).toHaveCount(0);
 }
