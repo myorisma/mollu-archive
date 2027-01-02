@@ -749,17 +749,22 @@ test('the stage tab labels stay whole on one line at 320', async ({ page }) => {
   const broken = await tabs.evaluateAll((all) =>
     all
       .filter((tab) => {
-        // The word and the count are each one line box, side by side (their sizes differ, so
-        // their tops do; their middles do not).
-        const middles = [tab.firstChild, tab.querySelector('.ev-count')?.firstChild].map((node) => {
+        // Every text node (the word, the number and 「개」) is one line box, all side by side: the
+        // sizes differ, so their tops do; their middles do not.
+        const walker = document.createTreeWalker(tab, NodeFilter.SHOW_TEXT);
+        const middles: number[] = [];
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          if (!node.textContent?.trim()) continue;
           const text = document.createRange();
-          text.selectNodeContents(node as Node);
-          const rects = [...text.getClientRects()];
-          return rects.length === 1 ? rects[0].top + rects[0].height / 2 : Number.NaN;
-        });
+          text.selectNodeContents(node);
+          const rects = [...text.getClientRects()].filter((r) => r.width > 0);
+          middles.push(rects.length === 1 ? rects[0].top + rects[0].height / 2 : Number.NaN);
+        }
+        const oneLine =
+          middles.length >= 3 && middles.every((middle) => Math.abs(middle - middles[0]) < 4);
         const room = tab.parentElement?.getBoundingClientRect();
         const box = tab.getBoundingClientRect();
-        return !(Math.abs(middles[0] - middles[1]) < 4) || !room || box.right > room.right + 0.5;
+        return !oneLine || !room || box.right > room.right + 0.5;
       })
       .map((tab) => tab.textContent),
   );
