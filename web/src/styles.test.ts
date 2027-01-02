@@ -266,11 +266,12 @@ describe('the type', () => {
       '.future-card .ig-meta: var(--size-2xs)',
       '.future-tl-span: var(--size-2xs)',
       '.future-weeks: var(--size-2xs)',
-      // 보물찾기: the legend swatch letter, the % sign, 「추천」 and a small cell's text (direction.md 92.3).
-      '.tr-swatch.is-small: var(--size-2xs)',
+      // 보물찾기 (direction.md 92.6): an event name too wide for its room, the % sign, the ★ and a
+      // narrow board's cells.
+      '.tr-fit.is-small: var(--size-2xs)',
       '.tr-pct small: var(--size-2xs)',
-      '.tr-top-word: var(--size-2xs)',
-      '@container (width < 2.5rem) .tr-pct, .tr-cell.is-hit .tr-face, .tr-cell.is-item .tr-face: var(--size-2xs)',
+      '.tr-star: var(--size-2xs)',
+      '@container tr (inline-size < 40rem) .tr-cell: var(--size-2xs)',
       '.ev-detail-facts dt, .ev-stats dt: var(--size-2xs)',
       '.ev-reward-name: var(--size-2xs)',
       '.ev-tiles.is-small .ev-tile: var(--size-2xs)',

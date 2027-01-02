@@ -113,6 +113,9 @@
   --sun: #ffd83d;
   --on-sun: light-dark(#153757, #0b1a2e);
   --sun-edge: light-dark(#2d4664, #ffd83d);
+  /* 보물찾기 추천 cell (direction.md 92.6): --sun at 55% on --paper; 30% in dark, where 55% leaves
+     --ink at 3.1:1 (--ink on it: 8.0:1 light, 6.5:1 dark). */
+  --sun-best: light-dark(#ffea94, #545333);
 
   --focus: light-dark(#0b6fd6, #8dd0ff);
   /* The same as --focus now that the band is paper: 4.93:1 on paper and 4.62:1 on the hover fog,
@@ -541,6 +544,7 @@
     --on-sky: #153757;
     --on-sun: #153757;
     --sun-edge: #2d4664;
+    --sun-best: #ffea94;
     --focus: #0b6fd6;
     --focus-on-band: #0b6fd6;
     --error: #c0283f;

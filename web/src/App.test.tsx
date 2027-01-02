@@ -305,18 +305,25 @@ describe('the 준비 중 pages and the guards (spec 7)', () => {
     }
   });
 
-  it("serves the 보물찾기 시뮬레이터 per event with a preset (direction.md 92.2), the event's name under the h1", async () => {
+  it("serves the 보물찾기 시뮬레이터 per event with a preset (direction.md 92.2), the event's name in its box", async () => {
     openAt('/stories/events/861/treasure');
     stubFetch({
       '/api/v1/events/861': () =>
-        Response.json({ eventId: 861, name: '가짜 바다 이벤트', runs: [], currencies: [] }),
+        Response.json({
+          eventId: 861,
+          name: '가짜 바다 이벤트',
+          runs: [],
+          currencies: [],
+          treasures: [],
+        }),
+      '/api/v1/events': () => Response.json({ events: [] }),
     });
     render(<App />);
-    const h1 = await screen.findByRole('heading', { level: 1, name: '보물찾기 시뮬레이터' });
+    await screen.findByRole('heading', { level: 1, name: '보물찾기 시뮬레이터' });
     expect(window.location.pathname).toBe('/stories/events/861/treasure');
     expect(screen.queryByText(MISSING)).toBeNull();
     await waitFor(() =>
-      expect(h1.closest('.tr-page')?.querySelector('.tr-event')?.textContent).toBe(
+      expect(screen.getByRole('combobox', { name: '이벤트' }).textContent).toContain(
         '가짜 바다 이벤트',
       ),
     );
