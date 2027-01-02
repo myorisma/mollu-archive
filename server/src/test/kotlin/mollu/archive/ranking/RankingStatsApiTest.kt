@@ -156,6 +156,7 @@ class RankingStatsApiTest : AccountDbTest() {
 
     @AfterEach
     fun cleanUp() {
+        dsl.execute("delete from schedule_observations where source_id like 'rankapi-%'")
         dsl.execute("delete from ranking_raids where season_id in (select id from seasons where boss_key = 'rankapi')")
         dsl.execute("delete from seasons where boss_key = 'rankapi'")
         dsl.execute("delete from bosses where key = 'rankapi'")
@@ -739,5 +740,40 @@ class RankingStatsApiTest : AccountDbTest() {
             },
         )
         assertEquals(0, read("/api/v1/ranking-stats/students/305")["rankGroups"].size())
+    }
+
+    @Test
+    fun `one student's rows carry the builds, own and 조력자 apart`() {
+        val body = read("/api/v1/ranking-stats/students/301")
+        val insane = body["seasons"][1]
+        assertEquals(2, insane["ownBuilds"]["star5"].intValue())
+        assertEquals(2, insane["assistBuilds"]["weapon2"].intValue())
+        val platinum = read("/api/v1/ranking-stats/students/306")["rankGroups"][0]
+        assertEquals(2, platinum["ownBuilds"]["star5"].intValue())
+        assertEquals(1, platinum["assistBuilds"]["star4"].intValue())
+    }
+
+    @Test
+    fun `a student's start in Japan is the first run there, else the first stored season with the student`() {
+        // 301: a Japanese first pickup before its first stored season; 302: none, so S43's day; 305: neither.
+        dsl.execute(
+            "insert into schedule_observations (region, kind, source_id, starts_at, ends_at, details, observed_at) " +
+                "values ('jp', 'pickup', 'rankapi-301', '2020-01-01T15:30:00Z', '2020-01-08T02:00:00Z', " +
+                "cast('{\"studentIds\": [301], \"runType\": \"first\"}' as jsonb), now())",
+        )
+        assertEquals("2020-01-02", read("/api/v1/ranking-stats/students/301")["jpReleasedOn"].stringValue())
+        assertEquals("2022-12-07", read("/api/v1/ranking-stats/students/302")["jpReleasedOn"].stringValue())
+        assertTrue(read("/api/v1/ranking-stats/students/305")["jpReleasedOn"].isNull)
+    }
+
+    @Test
+    fun `the seasons carry the base of the group down to rank 1,000, empty where it is not stored`() {
+        val seasons =
+            read("/api/v1/ranking-stats/seasons")["seasons"].values().associateBy { it["seasonId"].longValue() }
+        assertEquals(
+            listOf(null to 1),
+            seasons.getValue(ta)["top1000TeamClears"].values().map { text(it["armorType"]) to it["clears"].intValue() },
+        )
+        assertEquals(0, seasons.getValue(ga)["top1000TeamClears"].size())
     }
 }

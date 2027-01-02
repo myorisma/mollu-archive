@@ -10120,9 +10120,15 @@
           "teamsCompleteToRank" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "top1000TeamClears" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RankingTeamClears"
+            }
           }
         },
-        "required" : [ "armorCuts", "content", "difficulties", "hasOpeningOrder", "importedAt", "platinumRank", "platinumTeamClears", "runs", "seasonId", "source", "teamRuns", "teamsCompleteToRank" ]
+        "required" : [ "armorCuts", "content", "difficulties", "hasOpeningOrder", "importedAt", "platinumRank", "platinumTeamClears", "runs", "seasonId", "source", "teamRuns", "teamsCompleteToRank", "top1000TeamClears" ]
       },
       "RankingSeasonDetailResponse" : {
         "type" : "object",
@@ -10175,6 +10181,13 @@
             "type" : [ "string", "null" ],
             "enum" : [ "light", "heavy", "special", "elastic", "composite", null ]
           },
+          "assistBuilds" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
           "assistClears" : {
             "type" : "integer",
             "format" : "int32"
@@ -10186,6 +10199,13 @@
           "content" : {
             "type" : "string",
             "enum" : [ "total_assault", "grand_assault" ]
+          },
+          "ownBuilds" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
           },
           "ownClears" : {
             "type" : "integer",
@@ -10204,7 +10224,7 @@
             "enum" : [ "top1000", "platinum" ]
           }
         },
-        "required" : [ "assistClears", "clears", "content", "ownClears", "seasonId", "teamClears", "within" ]
+        "required" : [ "assistBuilds", "assistClears", "clears", "content", "ownBuilds", "ownClears", "seasonId", "teamClears", "within" ]
       },
       "RankingStudentSeason" : {
         "type" : "object",
@@ -10212,6 +10232,13 @@
           "armorType" : {
             "type" : [ "string", "null" ],
             "enum" : [ "light", "heavy", "special", "elastic", "composite", null ]
+          },
+          "assistBuilds" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
           },
           "assistClears" : {
             "type" : "integer",
@@ -10229,6 +10256,13 @@
             "type" : [ "string", "null" ],
             "enum" : [ "normal", "hard", "very_hard", "hardcore", "extreme", "insane", "torment", "lunatic", null ]
           },
+          "ownBuilds" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
           "ownClears" : {
             "type" : "integer",
             "format" : "int32"
@@ -10242,11 +10276,15 @@
             "format" : "int32"
           }
         },
-        "required" : [ "assistClears", "clears", "content", "ownClears", "seasonId", "teamClears" ]
+        "required" : [ "assistBuilds", "assistClears", "clears", "content", "ownBuilds", "ownClears", "seasonId", "teamClears" ]
       },
       "RankingStudentSeasonsResponse" : {
         "type" : "object",
         "properties" : {
+          "jpReleasedOn" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
           "rankGroups" : {
             "type" : "array",
             "items" : {

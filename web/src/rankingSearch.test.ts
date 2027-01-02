@@ -61,6 +61,7 @@ const ranking = (seasonId: number, changes: Partial<RankingSeason> = {}): Rankin
   importedAt: '2026-12-28T00:00:00Z',
   armorCuts: [],
   platinumTeamClears: [],
+  top1000TeamClears: [],
   platinumRank: 20_000,
   runs: 284_374,
   source: 'plana',
@@ -240,6 +241,8 @@ describe('studentSeasonRows', () => {
     ownClears: 80,
     assistClears: 1,
     teamClears: 100,
+    ownBuilds: {},
+    assistBuilds: {},
     ...changes,
   });
 

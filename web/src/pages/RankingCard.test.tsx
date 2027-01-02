@@ -36,6 +36,7 @@ const ranking = (seasonId: number, changes: Partial<RankingSeason> = {}): Rankin
   importedAt: '2026-12-10T00:00:00Z',
   armorCuts: [],
   platinumTeamClears: [],
+  top1000TeamClears: [],
   ...changes,
 });
 

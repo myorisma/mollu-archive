@@ -10,6 +10,7 @@ import jakarta.servlet.http.HttpServletRequest
 import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
+import mollu.archive.basedata.jpReleaseDays
 import mollu.archive.jooq.tables.references.RANKING_ARMOR_SCORES
 import mollu.archive.jooq.tables.references.RANKING_CLEAR_PAGES
 import mollu.archive.jooq.tables.references.RANKING_COMPOSITIONS
@@ -20,6 +21,7 @@ import mollu.archive.jooq.tables.references.RANKING_RAIDS
 import mollu.archive.jooq.tables.references.RANKING_STUDENT_USAGE
 import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.STUDENTS
+import mollu.archive.schedule.KST
 import mollu.archive.stats.StudentNotFoundException
 import org.jooq.Condition
 import org.jooq.DSLContext
@@ -43,6 +45,7 @@ import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.readValue
 import java.time.Instant
+import java.time.LocalDate
 import io.swagger.v3.oas.annotations.media.Content as MediaContent
 
 /** `GET /ranking-stats/seasons`: every season with Japan ranking data (japan ranking stats plan 8). */
@@ -76,6 +79,8 @@ data class RankingSeason(
     val armorCuts: List<RankingArmorCut>,
     /** The clears with teams down to [platinumRank], per armour type: the base of `within=platinum`. */
     val platinumTeamClears: List<RankingTeamClears>,
+    /** The same down to rank 1,000: the base of `top1000`. Empty when the teams stop before it. */
+    val top1000TeamClears: List<RankingTeamClears>,
 )
 
 /** One armour type by its own scores, without the zeros. It is no grade of the game. */
@@ -274,6 +279,11 @@ data class RankingMember(
 /** `GET /ranking-stats/students/{id}`: where one student was used. */
 data class RankingStudentSeasonsResponse(
     val studentId: Int,
+    /**
+     * The KST day of the student's first run in Japan, also once out in Korea; where that is not known,
+     * the day of the first stored season that used the student. Null when neither is.
+     */
+    val jpReleasedOn: LocalDate?,
     /** Newest Japanese start first, then armour type and difficulty from the highest. */
     val seasons: List<RankingStudentSeason>,
     /** Over all difficulties; newest Japanese start first, then armour type, `top1000` first. */
@@ -292,6 +302,9 @@ data class RankingStudentRankGroup(
     val assistClears: Int,
     /** The group's clears with teams: the base of the three above. */
     val teamClears: Int,
+    /** Build code (`star1` to `weapon4`) to how often. */
+    val ownBuilds: Map<String, Int>,
+    val assistBuilds: Map<String, Int>,
 )
 
 data class RankingStudentSeason(
@@ -304,6 +317,9 @@ data class RankingStudentSeason(
     val assistClears: Int,
     /** The bucket's clears with teams: the base of the three above. */
     val teamClears: Int,
+    /** Build code (`star1` to `weapon4`) to how often. */
+    val ownBuilds: Map<String, Int>,
+    val assistBuilds: Map<String, Int>,
 )
 
 /** Written by Spring MVC's problem+json handling, as [StudentNotFoundException]. */
@@ -714,6 +730,8 @@ class RankingStatsService(
                     u.OWN_CLEARS,
                     u.ASSIST_CLEARS,
                     d.TEAM_CLEARS,
+                    u.OWN_BUILDS,
+                    u.ASSIST_BUILDS,
                 ).from(u)
                 .join(SEASONS)
                 .on(SEASONS.ID.eq(u.SEASON_ID))
@@ -740,6 +758,8 @@ class RankingStatsService(
                         assistClears = it.get(u.ASSIST_CLEARS)!!,
                         // Written with the usage in the same transaction; 0 only if a row is missing.
                         teamClears = it.get(d.TEAM_CLEARS) ?: 0,
+                        ownBuilds = json.readValue(it.get(u.OWN_BUILDS)!!.data()),
+                        assistBuilds = json.readValue(it.get(u.ASSIST_BUILDS)!!.data()),
                     )
                 }
         val p = RANKING_PARTY_COUNTS
@@ -766,6 +786,8 @@ class RankingStatsService(
                     u.OWN_CLEARS,
                     u.ASSIST_CLEARS,
                     base,
+                    u.OWN_BUILDS,
+                    u.ASSIST_BUILDS,
                 ).from(u)
                 .join(SEASONS)
                 .on(SEASONS.ID.eq(u.SEASON_ID))
@@ -787,9 +809,22 @@ class RankingStatsService(
                         assistClears = it.get(u.ASSIST_CLEARS)!!,
                         // Written with the usage in the same transaction.
                         teamClears = it.get(base)?.toInt() ?: 0,
+                        ownBuilds = json.readValue(it.get(u.OWN_BUILDS)!!.data()),
+                        assistBuilds = json.readValue(it.get(u.ASSIST_BUILDS)!!.data()),
                     )
                 }
-        return RankingStudentSeasonsResponse(studentId, rows, groups)
+        // Plan 5: where the first run is not known, the first stored season that used the student.
+        val firstSeason =
+            dsl
+                .select(DSL.min(SEASONS.STARTS_AT))
+                .from(u)
+                .join(SEASONS)
+                .on(SEASONS.ID.eq(u.SEASON_ID))
+                .where(u.STUDENT_ID.eq(studentId))
+                .fetchSingle()
+                .value1()
+        val released = dsl.jpReleaseDays()[studentId] ?: firstSeason?.atZoneSameInstant(KST)?.toLocalDate()
+        return RankingStudentSeasonsResponse(studentId, released, rows, groups)
     }
 
     private fun seasonsWhere(condition: Condition): List<RankingSeason> {
@@ -824,18 +859,22 @@ class RankingStatsService(
                     RankingArmorCut(ArmorType.fromCode(it.value2()!!)!!, it.value3()!!, it.value4())
                 }
         val p = RANKING_PARTY_COUNTS
-        val platinumClears =
+
+        // The clears with teams from rank 1 to [rankTo], per season and armour type.
+        fun teamClearsTo(rankTo: Field<Int?>) =
             dsl
                 .select(p.SEASON_ID, p.ARMOR_TYPE, DSL.sum(p.CLEARS))
                 .from(p)
                 .join(r)
-                .on(r.SEASON_ID.eq(p.SEASON_ID), p.RANK_TO.eq(r.PLATINUM_RANK))
+                .on(r.SEASON_ID.eq(p.SEASON_ID), p.RANK_TO.eq(rankTo))
                 .where(condition)
                 .groupBy(p.SEASON_ID, p.ARMOR_TYPE)
                 .fetch()
                 .groupBy({ it.value1()!! }) {
                     RankingTeamClears(it.value2()?.let { x -> ArmorType.fromCode(x) }, it.value3()!!.toInt())
                 }
+        val platinumClears = teamClearsTo(r.PLATINUM_RANK)
+        val top1000Clears = teamClearsTo(DSL.inline(RankTally.TOP_GROUP))
         return dsl
             .select(
                 r.SEASON_ID,
@@ -870,6 +909,8 @@ class RankingStatsService(
                     armorCuts = armorCuts[id].orEmpty().sortedBy { c -> c.armorType },
                     platinumTeamClears =
                         platinumClears[id].orEmpty().sortedWith(compareBy(nullsFirst()) { c -> c.armorType }),
+                    top1000TeamClears =
+                        top1000Clears[id].orEmpty().sortedWith(compareBy(nullsFirst()) { c -> c.armorType }),
                 )
             }
     }

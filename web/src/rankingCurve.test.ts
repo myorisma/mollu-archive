@@ -33,6 +33,7 @@ const season = (changes: Partial<RankingSeason>): RankingSeason => ({
   importedAt: '2026-12-28T00:00:00Z',
   armorCuts: [],
   platinumTeamClears: [],
+  top1000TeamClears: [],
   ...changes,
 });
 
