@@ -533,36 +533,56 @@ test('종합전술시험 at 390: a picked season with no 단계 shows the empty 
   ]);
 });
 
-test('종합전술시험 at 320: the 보는 시즌 date range breaks only before 「~」', async ({ page }) => {
-  const [first, ...rest] = DRILL.seasons;
-  await serve(page, {
-    ...DRILL,
-    seasons: [{ ...first, kr: run('2027-01-06T02:00:00Z', '2027-01-13T02:00:00Z', true) }, ...rest],
-  } as typeof DRILL);
-  await page.setViewportSize({ width: 320, height: 900 });
-  await page.goto('/raids/drill/shooting');
-  const dates = main(page).locator('.raid-facts .floor-drill-note').first();
-  await expect(dates).toContainText('~');
-  await page.evaluate(() => document.fonts.ready);
-  // The characters that start a new line inside the date range (the 「예상」 tag left out).
-  const starts = await dates.evaluate((element) => {
-    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-    const found: string[] = [];
-    let top: number | null = null;
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (node.parentElement !== element && node.parentElement?.closest('.plate-tag')) continue;
-      const text = node.textContent ?? '';
-      for (let at = 0; at < text.length; at++) {
-        if (text[at] === ' ') continue;
-        const range = document.createRange();
-        range.setStart(node, at);
-        range.setEnd(node, at + 1);
-        const box = range.getBoundingClientRect();
-        if (top !== null && box.top > top + 8) found.push(text[at] as string);
-        top = box.top;
+for (const [years, endsAt] of [
+  ['one year', '2027-01-13T02:00:00Z'],
+  ['two years', '2028-01-05T02:00:00Z'],
+] as const)
+  test(`종합전술시험 at 320, ${years}: the range breaks only before 「~」, 「예상」 beside its end`, async ({
+    page,
+  }) => {
+    const [first, ...rest] = DRILL.seasons;
+    await serve(page, {
+      ...DRILL,
+      seasons: [{ ...first, kr: run('2027-01-06T02:00:00Z', endsAt, true) }, ...rest],
+    } as typeof DRILL);
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.goto('/raids/drill/shooting');
+    const dates = main(page).locator('.raid-facts .floor-drill-note').first();
+    await expect(dates).toContainText('~');
+    await page.evaluate(() => document.fonts.ready);
+    // The characters that start a new line inside the date range, and how far the 「예상」 tag's
+    // middle is from the middle of the range's last character.
+    const { starts, tagOff } = await dates.evaluate((element) => {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      const starts: string[] = [];
+      let last: DOMRect | null = null;
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.parentElement?.closest('.plate-tag')) continue;
+        const text = node.textContent ?? '';
+        for (let at = 0; at < text.length; at++) {
+          if (text[at] === ' ') continue;
+          const range = document.createRange();
+          range.setStart(node, at);
+          range.setEnd(node, at + 1);
+          const box = range.getBoundingClientRect();
+          if (last && box.top > last.top + 8) starts.push(text[at] as string);
+          last = box;
+        }
       }
-    }
-    return found;
+      const tag = element.querySelector('.plate-tag')?.getBoundingClientRect();
+      const middle = (box?: DOMRect | null) => (box ? box.top + box.height / 2 : Number.NaN);
+      return { starts, tagOff: Math.abs(middle(tag) - middle(last)) };
+    });
+    expect(starts.filter((each) => each !== '~')).toEqual([]);
+    expect(tagOff, 'the tag on the end date line').toBeLessThan(8);
+    const sideways = await page.evaluate(() => {
+      window.scrollTo(9999, 0);
+      return window.scrollX;
+    });
+    expect(sideways).toBe(0);
+    const over = await dates.evaluate((element) => {
+      const cell = element.closest('dd') as HTMLElement;
+      return cell.scrollWidth - cell.clientWidth;
+    });
+    console.log(`drill 320 ${years}: the cell overflows by ${over}px`);
   });
-  expect(starts.filter((each) => each !== '~')).toEqual([]);
-});

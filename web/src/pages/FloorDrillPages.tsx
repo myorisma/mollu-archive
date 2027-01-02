@@ -293,18 +293,32 @@ function StepTable({
 const runText = (run: FloorDrillRun) =>
   dateRangeText(Date.parse(run.startsAt), run.endsAt ? Date.parse(run.endsAt) : null);
 
-/** [run]'s dates in two whole parts, the second from 「~」, so a narrow line breaks only there. */
+/**
+ * [run]'s dates in two whole parts, the second from 「~」, so a narrow line breaks only there. A
+ * forecast's 「예상」 is in the last part, so the tag is never alone on a line.
+ */
 function RunParts({ run }: { run: FloorDrillRun }) {
   const [from, to] = runText(run).split(' ~');
+  const tag = run.forecast && (
+    <>
+      {' '}
+      <ForecastTag />
+    </>
+  );
+  if (to === undefined)
+    return (
+      <span>
+        {from}
+        {tag}
+      </span>
+    );
   return (
     <>
-      <span>{from}</span>
-      {to !== undefined && (
-        <>
-          {' '}
-          <span>~{to}</span>
-        </>
-      )}
+      <span>{from}</span>{' '}
+      <span>
+        ~{to}
+        {tag}
+      </span>
     </>
   );
 }
@@ -670,12 +684,6 @@ function DrillView({ data }: { data: Drill }) {
         <span className="floor-drill-note">
           {' '}
           <RunParts run={season.kr} />
-          {season.kr.forecast && (
-            <>
-              {' '}
-              <ForecastTag />
-            </>
-          )}
         </span>
       ) : (
         season.jp && (

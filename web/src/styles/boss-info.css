@@ -494,7 +494,7 @@
   font-weight: 700;
 }
 
-/* A date range breaks only before 「~」: each part, and the tag, stays whole. */
+/* A date range breaks only before 「~」: each part, the tag with the last one, stays whole. */
 .floor-drill-note > span {
   white-space: nowrap;
 }
