@@ -3124,8 +3124,6 @@ export interface components {
             assist: boolean;
             build: string;
             /** Format: int32 */
-            opening?: number | null;
-            /** Format: int32 */
             studentId: number;
         };
         RankingNearBarsResponse: {
@@ -3135,9 +3133,6 @@ export interface components {
         };
         RankingParty: {
             assists: components["schemas"]["RankingAssist"][];
-            opening?: number[] | null;
-            /** Format: int32 */
-            openingClears: number;
             students: number[];
         };
         RankingPartyCount: {
@@ -3168,7 +3163,6 @@ export interface components {
             /** Format: int32 */
             cut?: number | null;
             difficulties: components["schemas"]["RankingDifficulty"][];
-            hasOpeningOrder: boolean;
             /** Format: date-time */
             importedAt: string;
             /** Format: int32 */

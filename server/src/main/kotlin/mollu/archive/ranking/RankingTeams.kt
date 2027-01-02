@@ -34,13 +34,12 @@ enum class Build(
     }
 }
 
-/** One student of one party. [opening] is `mulligan`, the opening skill order; null where the file has none. */
+/** One student of one party. */
 data class Member(
     val studentId: Int,
     val build: Build,
     val slot: Int,
     val assist: Boolean,
-    val opening: Int?,
 )
 
 /** One party, students in slot order. */
@@ -133,12 +132,6 @@ class CompositionTally(
     /** How often the student at each place of [ids] was the 조력자. */
     private val assisted = IntArray(ids.size)
 
-    /**
-     * Per party: its opening orders (aligned with [parties]) in the order first seen, so a full tie keeps
-     * the first; made at the first one, old files have none.
-     */
-    private val openings = arrayOfNulls<LinkedHashMap<Opening, Opening>>(ordered.size)
-
     var clears = 0
         private set
     var bestRank = first.rank
@@ -176,38 +169,10 @@ class CompositionTally(
             for (member in party.members) {
                 if (member.assist) assisted[places.first { ids[it] == member.studentId }]++
             }
-            val order = IntArray(places.count())
-            for ((i, at) in places.withIndex()) {
-                order[i] = party.members.lastOrNull { it.studentId == ids[at] }?.opening ?: return@forEachIndexed
-            }
-            val map = openings[index] ?: LinkedHashMap<Opening, Opening>(2).also { openings[index] = it }
-            val key = Opening(order)
-            val opening = map.getOrPut(key) { key }
-            opening.clears++
-            opening.best = minOf(opening.best, clear.rank)
         }
     }
 
-    /** The most common opening order of one party and its clears; a tie goes to the better rank. */
-    fun opening(index: Int): Pair<List<Int>, Int>? =
-        openings[index]
-            ?.keys
-            ?.minWithOrNull(compareByDescending<Opening> { it.clears }.thenBy { it.best })
-            ?.let { it.order.toList() to it.clears }
-
     private fun places(index: Int) = (if (index == 0) 0 else ends[index - 1]) until ends[index]
-
-    /** One opening order of one party, with its clears and the best rank that used it. */
-    private class Opening(
-        val order: IntArray,
-    ) {
-        var clears = 0
-        var best = Int.MAX_VALUE
-
-        override fun equals(other: Any?) = other is Opening && order.contentEquals(other.order)
-
-        override fun hashCode() = order.contentHashCode()
-    }
 }
 
 /** A set of parties as a key: each party's students sorted, led by their number, the parties in the set's order. */

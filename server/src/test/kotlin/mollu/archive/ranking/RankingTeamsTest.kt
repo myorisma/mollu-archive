@@ -14,8 +14,7 @@ class RankingTeamsTest {
         slot: Int,
         build: Build = Build.STAR5,
         assist: Boolean = false,
-        opening: Int? = slot,
-    ) = Member(id, build, slot, assist, opening)
+    ) = Member(id, build, slot, assist)
 
     private fun party(vararg members: Member) = Party(members.toList())
 
@@ -67,28 +66,6 @@ class RankingTeamsTest {
     }
 
     @Test
-    fun `the opening order is the most common one, a tie going to the better rank`() {
-        val tally = BucketTally()
-        tally.add(Clear(9, 100, listOf(party(m(1, 0, opening = 1), m(2, 1, opening = 0)))))
-        tally.add(Clear(4, 100, listOf(party(m(1, 0, opening = 0), m(2, 1, opening = 1)))))
-        val set = tally.compositions.values.single()
-        assertEquals(listOf(0, 1) to 1, set.opening(0))
-        tally.add(Clear(12, 100, listOf(party(m(2, 0, opening = 0), m(1, 1, opening = 1)))))
-        assertEquals(listOf(1, 0) to 2, set.opening(0))
-    }
-
-    @Test
-    fun `a file without the opening order stores none`() {
-        val tally = BucketTally()
-        tally.add(Clear(1, 100, listOf(party(m(1, 0, opening = null)))))
-        assertNull(
-            tally.compositions.values
-                .single()
-                .opening(0),
-        )
-    }
-
-    @Test
     fun `the clear with the fewest 전용무기 counts own students only, a tie going to the best rank`() {
         val tally = BucketTally()
         tally.add(Clear(8, 100, listOf(party(m(1, 0, Build.WEAPON2), m(2, 1, Build.WEAPON4, assist = true)))))
@@ -102,7 +79,7 @@ class RankingTeamsTest {
     @Test
     fun `the tallies of the most sets of parties stay small on the heap`() {
         // Made-up: each set one clear of four parties of six from a pool of 200 students per party,
-        // with an opening order and one 조력자, as the largest raids have.
+        // with one 조력자, as the largest raids have.
         val sets = RankingImport.MAX_SETS
         val before = usedAfterGc()
         val tally = BucketTally()
