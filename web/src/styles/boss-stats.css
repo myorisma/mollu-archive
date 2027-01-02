@@ -442,7 +442,10 @@
   background: color-mix(in srgb, var(--sky) 16%, transparent);
 }
 
+/* Its words on the column's left edge, with the head and the lines under it: the 12px padding
+   of its 44px target goes out to the left (88.17). */
 .stat-past-season {
+  margin-inline-start: -12px;
   font-weight: 700;
 }
 

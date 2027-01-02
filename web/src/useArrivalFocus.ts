@@ -9,15 +9,15 @@ import { useLocation, useNavigationType } from 'react-router';
  *
  * Only a new path counts: a move on the same screen (a search, a pager) is the screen's own
  * business. A new path counts even when the router keeps the component, as it does between two
- * 준비 중 pages.
+ * 준비 중 pages. [keepScroll]: a page that puts its scroll place back focuses without scrolling.
  */
-export function useArrivalFocus(heading: RefObject<HTMLElement | null>): void {
+export function useArrivalFocus(heading: RefObject<HTMLElement | null>, keepScroll = false): void {
   const { pathname } = useLocation();
   const navigationType = useNavigationType();
   // [pathname] alone: the type of a later move on the same path must not bring the focus back.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useEffect(() => {
-    if (navigationType === 'PUSH') heading.current?.focus();
+    if (navigationType === 'PUSH') heading.current?.focus({ preventScroll: keepScroll });
   }, [pathname]);
 }
 

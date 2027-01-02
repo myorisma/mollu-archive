@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { fetchRankingSeasons } from '../../api';
 import { ARMOR_TYPE_LABELS } from '../../labels';
 import { RaidCardView } from '../../pages/FuturePage';
@@ -14,8 +14,11 @@ import {
   seasonDates,
 } from '../../raids';
 import { numberText } from '../../rankingCurve';
+import { readSearch, searchAddress } from '../../rankingSearch';
+import { statsFrom } from '../../statsOrigin';
 import { bossPictures } from '../../tactic/editor/preview';
 import { dateRangeText } from '../../tactic/format';
+import { useEntryState } from '../../useScrollPlace';
 import { useGameButton } from '../GameButton';
 import { BossArmorIcon } from '../GameIcons';
 import { KindWord } from '../KindWord';
@@ -38,9 +41,10 @@ export function RaidGroups({
   cuts,
 }: {
   rows: readonly RaidRow[];
-  cuts: ReadonlyMap<number, number>;
+  cuts: ReadonlyMap<number, number> | null;
 }) {
-  const [shown, setShown] = useState(PAGE_SIZE);
+  // Per history entry, so Back (or 보스 통계's 「‹ 시즌 정보」) finds the rows it showed (88.19).
+  const [shown, setShown] = useEntryState('raids-shown', PAGE_SIZE);
   const more = useGameButton('sub');
   const groups = groupRows(rows);
   return (
@@ -54,7 +58,7 @@ export function RaidGroups({
             <h2 className="future-month">{title}</h2>
             <ul className={`raid-list${state === 'now' && list.length === 1 ? ' is-single' : ''}`}>
               {list.map((row) => (
-                <RaidRowView key={row.season.id} row={row} cut={cuts.get(row.season.id) ?? null} />
+                <RaidRowView key={row.season.id} row={row} cut={cuts?.get(row.season.id) ?? null} />
               ))}
             </ul>
             {list.length < all.length && (
@@ -63,7 +67,7 @@ export function RaidGroups({
                   type="button"
                   className={more.className}
                   style={more.style}
-                  onClick={() => setShown((count) => count + PAGE_SIZE)}
+                  onClick={() => setShown(shown + PAGE_SIZE)}
                 >
                   더 보기
                 </button>
@@ -80,11 +84,12 @@ export function RaidGroups({
 }
 
 /**
- * Each season's Japanese platinum cut by season id (88.13 "The season card"), empty until the
- * answer comes and when it fails: the line is extra on the card.
+ * Each season's Japanese platinum cut by season id (88.13 "The season card"), the seasons with
+ * ranking data (88.19): null until the answer comes, empty when it fails, as the line is extra on
+ * the card.
  */
-export function useRankingCuts(): ReadonlyMap<number, number> {
-  const [cuts, setCuts] = useState<ReadonlyMap<number, number>>(new Map());
+export function useRankingCuts(): ReadonlyMap<number, number> | null {
+  const [cuts, setCuts] = useState<ReadonlyMap<number, number> | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     fetchRankingSeasons(controller.signal)
@@ -98,7 +103,9 @@ export function useRankingCuts(): ReadonlyMap<number, number> {
           ),
         );
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!controller.signal.aborted) setCuts(new Map());
+      });
     return () => controller.abort();
   }, []);
   return cuts;
@@ -111,6 +118,7 @@ function RaidRowView({ row, cut }: { row: RaidRow; cut: number | null }) {
   const classes = ['raid-row', grand ? 'k-grand' : 'k-total', row.forecast && 'is-forecast'];
   const { jp, kr } = seasonDates(row);
   const text = (run: RunSpan) => dateRangeText(run.startsAt, run.endsAt);
+  const location = useLocation();
   return (
     <li className={classes.filter(Boolean).join(' ')}>
       <p className="raid-kind">
@@ -170,11 +178,20 @@ function RaidRowView({ row, cut }: { row: RaidRow; cut: number | null }) {
           이 보스 택틱 보기
         </Link>
       </p>
-      {/* The card's last row: its own Japanese run's cut (88.13); none without one. */}
+      {/* The card's last row: its own Japanese run's cut (88.13) and the way into its statistics
+          (88.19); none without a stored cut. */}
       {cut !== null && (
         <p className="raid-jpcut">
           <span className="raid-muted">일본 플래티넘 컷</span>
           <b>{numberText(cut)}점</b>
+          <Link
+            className="text-action raid-stats-card-link"
+            to={searchAddress({ ...readSearch(''), boss: boss.key, season: season.id })}
+            state={statsFrom(location)}
+          >
+            통계 보기{'\u00a0'}
+            <span aria-hidden="true">›</span>
+          </Link>
         </p>
       )}
     </li>

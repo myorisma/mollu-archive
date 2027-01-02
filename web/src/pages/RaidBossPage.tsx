@@ -51,10 +51,12 @@ import {
 } from '../raids';
 import { numberText } from '../rankingCurve';
 import { readSearch, searchAddress } from '../rankingSearch';
+import { statsFrom } from '../statsOrigin';
 import { describeSkill } from '../studentDetail';
 import { bossPictures } from '../tactic/editor/preview';
 import { dateRangeText } from '../tactic/format';
 import { useArrivalFocus } from '../useArrivalFocus';
+import { useScrollPlace } from '../useScrollPlace';
 import { type RaidData, RaidsFailed, useRaidData } from './RaidsPage';
 import { TabList, TypeBadge } from './StudentDetailPage';
 
@@ -173,11 +175,14 @@ function BossView({
   back: ReactNode;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  useArrivalFocus(heading);
   const icons = useIcons();
+  const location = useLocation();
   const [content, setContent] = useState<RaidContent | null>(null);
   const tall = usePicture(boss.portraitUrl, 'background');
   const ranking = useRankingList();
+  // 보스 통계's 「‹ 보스 정보」 or Back comes to the same place (88.19), once the cut card is in.
+  const restores = useScrollPlace(ranking !== null);
+  useArrivalFocus(heading, restores);
   const now = new Date();
   const terrain = boss.terrains[0] ?? 'street';
   const pictures = bossPictures(boss, 'normal', terrain);
@@ -314,6 +319,7 @@ function BossView({
               <Link
                 className="text-action"
                 to={searchAddress({ ...readSearch(''), boss: boss.key })}
+                state={statsFrom(location)}
               >
                 보스 통계 ›
               </Link>

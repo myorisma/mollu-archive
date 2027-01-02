@@ -3567,6 +3567,24 @@
         "tags" : [ "floor-drill-controller" ]
       }
     },
+    "/api/v1/ranking-stats/pickups" : {
+      "get" : {
+        "operationId" : "rankingPickups",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PickupsResponse"
+                }
+              }
+            },
+            "description" : "모집 추천: the students of the coming and running Korean pickups and runs, with the figures of the four groups in Japan's seasons."
+          }
+        },
+        "tags" : [ "ranking-pickups-controller" ]
+      }
+    },
     "/api/v1/ranking-stats/seasons" : {
       "get" : {
         "operationId" : "rankingSeasons",
@@ -9488,6 +9506,31 @@
         },
         "required" : [ "provider", "reason" ]
       },
+      "PickupBest" : {
+        "type" : "object",
+        "properties" : {
+          "armorType" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "light", "heavy", "special", "elastic", "composite", null ]
+          },
+          "base" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "bossKey" : {
+            "type" : "string"
+          },
+          "ownClears" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seasonId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "base", "bossKey", "ownClears", "seasonId" ]
+      },
       "PickupEntry" : {
         "type" : "object",
         "properties" : {
@@ -9523,6 +9566,172 @@
           }
         },
         "required" : [ "kind", "runType", "startsAt", "studentIds" ]
+      },
+      "PickupGroupFigures" : {
+        "type" : "object",
+        "properties" : {
+          "best" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/PickupBest"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "coming" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/PickupRates"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "group" : {
+            "type" : "string",
+            "enum" : [ "top1000", "platinum", "lunatic", "tormentUp" ]
+          },
+          "halfSeasons" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "lastYear" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/PickupRates"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "mostlyBorrowed" : {
+            "type" : "boolean"
+          },
+          "seasons" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "verdict" : {
+            "type" : "string",
+            "enum" : [ "recommended", "below", "fewSeasons", "noData" ]
+          }
+        },
+        "required" : [ "group", "halfSeasons", "mostlyBorrowed", "seasons", "verdict" ]
+      },
+      "PickupRange" : {
+        "type" : "object",
+        "properties" : {
+          "from" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "to" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "from", "to" ]
+      },
+      "PickupRates" : {
+        "type" : "object",
+        "properties" : {
+          "assistRate" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "ownRate" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "seasons" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "assistRate", "ownRate", "seasons" ]
+      },
+      "PickupRun" : {
+        "type" : "object",
+        "properties" : {
+          "endsAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "event" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ForecastEventResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "forecast" : {
+            "type" : "boolean"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "pickup", "recollect", "encore" ]
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "running", "coming" ]
+          },
+          "students" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PickupRunStudent"
+            }
+          }
+        },
+        "required" : [ "forecast", "kind", "startsAt", "state", "students" ]
+      },
+      "PickupRunStudent" : {
+        "type" : "object",
+        "properties" : {
+          "groups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PickupGroupFigures"
+            }
+          },
+          "jpReleasedOn" : {
+            "type" : [ "string", "null" ],
+            "format" : "date",
+            "description" : "The day from which the student's Japanese seasons count. Not a release date; never show it as one."
+          },
+          "jpStartsAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "student" : {
+            "$ref" : "#/components/schemas/ForecastStudentResponse"
+          }
+        },
+        "required" : [ "groups", "student" ]
+      },
+      "PickupsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "pickups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PickupRun"
+            }
+          },
+          "ranges" : {
+            "$ref" : "#/components/schemas/PickupRange"
+          },
+          "recordsUntil" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "storedGroups" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "top1000", "platinum", "lunatic", "tormentUp" ]
+            }
+          }
+        },
+        "required" : [ "pickups", "ranges", "storedGroups" ]
       },
       "PictureRemoval" : {
         "type" : "object",

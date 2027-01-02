@@ -134,7 +134,7 @@ async function adminIcons(page: Page): Promise<Locator[]> {
     .locator('[data-group="top"] a, .frame-nav-head, .frame-inquiry-link, .frame-foot button')
     .filter({ visible: true })
     .all();
-  expect(icons).toHaveLength(13);
+  expect(icons).toHaveLength(14);
   return icons;
 }
 
@@ -238,7 +238,6 @@ test('a flyout closes when the rail scrolls, and its keys work inside it', async
   // The focus goes through its items without moving the rail.
   await focusNextLink(page, sideOf(page).getByRole('link', { name: '시즌 정보' }));
   await focusNextLink(page, sideOf(page).getByRole('link', { name: '보스 정보' }));
-  await focusNextLink(page, sideOf(page).getByRole('link', { name: '보스 통계' }));
   await focusNextLink(page, sideOf(page).getByRole('link', { name: '택틱' }));
   await expect(raids).toHaveAttribute('aria-expanded', 'true');
 

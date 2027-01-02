@@ -85,6 +85,7 @@ class ScreenPages(
         listOf(
             Row("/") { ScreenPage(ScreenAnswer.OPEN, SITE, GENERAL) },
             Row("/future", fixed("미래시", "블루 아카이브 한국 서버의 픽업과 이벤트 예상 일정. $UNOFFICIAL")),
+            Row("/pickups", fixed("모집 추천", "다가오는 한국 픽업 학생을 일본 총력전·대결전 기록으로 추천. $UNOFFICIAL")),
             Row("/me", closed),
             Row("/me/tactics", closed),
             Row("/me/students", closed),

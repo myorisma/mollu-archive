@@ -10,6 +10,7 @@ import {
 import { seasonDates } from '../../labels';
 import { useMediaQuery } from '../../navRail';
 import { percent, studentSeasonRows } from '../../rankingSearch';
+import { keepOrigin } from '../../statsOrigin';
 import { useGameButton } from '../GameButton';
 import { DifficultyWord } from '../raids/BossStats';
 import { japanSeasonName } from '../raids/rankingSeasons';
@@ -141,7 +142,10 @@ export function StudentUsage({
                         return;
                       }
                       listPlace.current = window.scrollY;
-                      navigate(location, { state: { student: usage.studentId } });
+                      // The origin of 보스 통계 rides along (direction.md 88.19).
+                      navigate(location, {
+                        state: { ...keepOrigin(location.state), student: usage.studentId },
+                      });
                     }}
                   >
                     <span className="rank-usage-who">

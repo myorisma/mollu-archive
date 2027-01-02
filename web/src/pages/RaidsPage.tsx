@@ -22,7 +22,10 @@ import {
   raidRows,
   readRaidFilter,
 } from '../raids';
+import { STATS_PATH } from '../rankingSearch';
+import { statsFrom } from '../statsOrigin';
 import { useArrivalFocus } from '../useArrivalFocus';
+import { useScrollPlace } from '../useScrollPlace';
 
 export type RaidData = { seasons: Season[]; bosses: Boss[]; forecast: ForecastItem[] };
 
@@ -90,10 +93,13 @@ export function RaidsPage() {
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocus(heading);
   const navigate = useNavigate();
-  const filter = readRaidFilter(useLocation().search);
+  const location = useLocation();
+  const filter = readRaidFilter(location.search);
   const [reloads, setReloads] = useState(0);
   const answer = useRaidData(reloads);
   const cuts = useRankingCuts();
+  // Back from 보스 통계's 「‹ 시즌 정보」 or Back comes to the same place, once the cut lines are in.
+  useScrollPlace(answer?.status === 'loaded' && cuts !== null);
   const set = (next: RaidFilter) =>
     navigate(`${RAIDS_PATH}${raidFilterQuery(next)}`, { replace: true });
   const reset = () => {
@@ -114,6 +120,7 @@ export function RaidsPage() {
         <Tag tone="info" look="soft" size="s">
           beta
         </Tag>
+        <StatsHeadLink />
       </div>
       <div className="filter-row raid-filters">
         <Toggles
@@ -152,6 +159,19 @@ export function RaidsPage() {
   );
 }
 
+/**
+ * 「보스 통계 ›」 at the h1 row's end on /raids and /bosses (direction.md 88.19): `/stats` with no
+ * query, as the menu item was, remembering this page for its back link.
+ */
+export function StatsHeadLink() {
+  const location = useLocation();
+  return (
+    <Link className="text-action raid-stats-link" to={STATS_PATH} state={statsFrom(location)}>
+      보스 통계 ›
+    </Link>
+  );
+}
+
 function RaidList({
   data,
   filter,
@@ -163,7 +183,7 @@ function RaidList({
   filter: RaidFilter;
   now: Date;
   onReset: () => void;
-  cuts: ReadonlyMap<number, number>;
+  cuts: ReadonlyMap<number, number> | null;
 }) {
   const all = raidRows(data.seasons, data.bosses, now, data.forecast);
   if (all.length === 0)

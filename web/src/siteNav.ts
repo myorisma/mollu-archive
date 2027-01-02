@@ -63,10 +63,19 @@ export const SITE_NAV: readonly SiteNavGroup[] = [
         icon: 'M3.5 5h13v11.5h-13z M3.5 8.5h13 M7 3v4 M13 3v4 M7 12h2 M11 12h2',
       },
       {
+        // 모집 추천 (direction.md 106.1): right after 미래시.
+        href: '/pickups',
+        label: '모집 추천',
+        // A five-point star.
+        icon: 'M10 2.5l2.3 4.7 5.2.8-3.75 3.65.9 5.15L10 14.35 5.35 16.8l.9-5.15L2.5 8l5.2-.8z',
+      },
+      {
         href: '/raids',
         // Called "총력전·대결전" until 2026-12-07, now its group's name (31.1); 시즌·보스 정보
         // until 2026-12-26, when 보스 정보 got its own item (88.12).
         label: '시즌 정보',
+        // 보스 통계 joined it (direction.md 88.19): no item of its own, reached from the seasons.
+        alsoCurrentOn: ['/stats'],
         // A shield with a line across.
         icon: 'M10 2.5l6 2.5v4.5c0 4-2.6 6.6-6 8-3.4-1.4-6-4-6-8V5z M4.5 9.5h11',
         // Built in beta (direction.md 86.3, 88).
@@ -79,14 +88,6 @@ export const SITE_NAV: readonly SiteNavGroup[] = [
         icon: 'M5 3.5l2.2 4.3 M15 3.5l-2.2 4.3 M10 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z M8 11.5v1 M12 11.5v1',
         // Every boss page /raids/{key} (direction.md 88.12).
         currentBelow: '/raids',
-        beta: true,
-      },
-      {
-        // 보스 통계, Japan's ranking data (direction.md 88.17), after 보스 정보 and before 택틱.
-        href: '/stats',
-        label: '보스 통계',
-        // A magnifier over three bars.
-        icon: 'M3.5 16.5v-4 M7 16.5v-7 M10.5 16.5v-5 M13.5 9.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M15.7 8.2l2.3 2.3',
         beta: true,
       },
       {

@@ -11,7 +11,7 @@ export type FrameNavGroupId = 'top' | 'raids' | 'story' | 'office' | 'admin';
 
 export type FrameNavGroup = {
   id: FrameNavGroupId;
-  /** The group's name; the four top items have none. */
+  /** The group's name; the five top items have none. */
   label?: string;
   /** The group's 20px line drawing, path data in a 20×20 box (the rail's icon, 31.2). */
   icon?: string;
@@ -42,7 +42,7 @@ export const FRAME_NAV: readonly FrameNavGroup[] = [
   {
     id: 'top',
     audience: 'everyone',
-    items: [item('/'), item('/future'), item('/students'), item('/coupons')],
+    items: [item('/'), item('/future'), item('/pickups'), item('/students'), item('/coupons')],
   },
   {
     id: 'raids',
@@ -50,7 +50,7 @@ export const FRAME_NAV: readonly FrameNavGroup[] = [
     // A shield with a line across (the /raids item's drawing).
     icon: raidsIcon,
     audience: 'everyone',
-    items: [raidsItem, item('/bosses'), item('/stats'), item('/tactics')],
+    items: [raidsItem, item('/bosses'), item('/tactics')],
   },
   {
     id: 'story',

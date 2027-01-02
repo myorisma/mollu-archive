@@ -34,6 +34,8 @@ class ForecastCalculator(
     /** Lag per kind: its own when it has a pair, else null. */
     private val ownLags = mutableMapOf<ScheduleKind, Duration>()
     private var borrowed: Duration? = null
+    private val pickupJapanStarts = mutableMapOf<Pair<PickupStudent, Instant>, Instant>()
+    private val runJapanStarts = mutableMapOf<Pair<RecollectMode, Instant>, Instant>()
 
     private val kr = input.entries.filter { it.region == EntryRegion.KR }
     private val jp = input.entries.filter { it.region == EntryRegion.JP }
@@ -59,7 +61,7 @@ class ForecastCalculator(
         drillSeasons()
         japanOnlyTimeAttacks()
         japanOnlyStudents()
-        return ForecastResult(collectingSince(), hidden.toList(), arrange())
+        return ForecastResult(collectingSince(), hidden.toList(), arrange(), pickupJapanStarts, runJapanStarts)
     }
 
     // -----------------------------------------------------------------------------------------
@@ -450,6 +452,10 @@ class ForecastCalculator(
         val base = baseStart(kind)
         val pairing = pairKind(kind, japan, korea, { _, _ -> true }, RecordRules(base), wholeKind = false)
         if (pairing == null) return
+        for ((k, j) in pairing.pairs) {
+            val (id, runType) = k.group as Pair<*, *>
+            pickupJapanStarts[PickupStudent(id as Int, runType as PickupRunType) to k.start] = j.span.start
+        }
         logDroppedPickups(japan, pairing, base)
         val lag = lagOf(kind) ?: return
         val japanRuns = input.events.filter { it.jp != null }
@@ -503,6 +509,9 @@ class ForecastCalculator(
                 (b as RecollectDetails).mode
         }
         val pairing = pairKind(kind, japan, korea, sameMode, RecordRules(null))
+        pairing?.pairs?.forEach { (k, j) ->
+            runJapanStarts[(k.details as RecollectDetails).mode to k.start] = j.span.start
+        }
         val lag = borrowed ?: return
         pairing?.upcoming?.forEach { rows += Row.forecast(kind, it.span.shifted(lag), it.span.start, it.details) }
     }
@@ -599,7 +608,8 @@ class ForecastCalculator(
 
     /**
      * Pairs [korea] with [japan], each [JRound.group] apart, in Korea's start order. Null when the
-     * kind is hidden (4.5); otherwise the Japan rounds to forecast and those without a date.
+     * kind is hidden (4.5); otherwise the Japan rounds to forecast and those without a date, and the
+     * pairs it made.
      *
      * A broken order hides the whole kind, unless [wholeKind] is false (pickups, paired per student
      * and run type): then only that group's rounds are left out, the kind is not in [hidden], and a
@@ -616,6 +626,7 @@ class ForecastCalculator(
         val japanByGroup = japan.sortedBy { it.span.start }.groupBy { it.group }
         val states = mutableMapOf<Any, GroupState>()
         val paired = mutableSetOf<JRound>()
+        val pairs = mutableListOf<Pair<KRound, JRound>>()
         var ownLag: Duration? = null
 
         fun lagFits(
@@ -630,6 +641,7 @@ class ForecastCalculator(
             fun take(index: Int) {
                 val j = rounds[index]
                 paired += j
+                pairs += k to j
                 state.last = index
                 state.lastEver = maxOf(state.lastEver, index)
                 state.hidden = false
@@ -699,7 +711,7 @@ class ForecastCalculator(
                 }
             }
         }
-        return Pairing(upcoming, leftOut)
+        return Pairing(upcoming, leftOut, pairs)
     }
 
     /** Adds [kind]'s forecasts; none when it has no lag to use. */
@@ -965,6 +977,8 @@ class ForecastCalculator(
         val upcoming: List<JRound>,
         /** The unpaired rounds of the groups whose order broke ([wholeKind] false only). */
         val leftOut: List<JRound> = emptyList(),
+        /** Every pair made, each Korean round with its Japan round. */
+        val pairs: List<Pair<KRound, JRound>> = emptyList(),
     )
 
     /** How a pickup row finds the event row it belongs to (4.6). */

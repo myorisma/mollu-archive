@@ -19,7 +19,7 @@ import { bossPictures } from '../tactic/editor/preview';
 import { dateRangeText } from '../tactic/format';
 import { useArrivalFocus } from '../useArrivalFocus';
 import { useEntryState, useScrollPlace } from '../useScrollPlace';
-import { RaidsFailed, useRaidData } from './RaidsPage';
+import { RaidsFailed, StatsHeadLink, useRaidData } from './RaidsPage';
 import { TypeBadge } from './StudentDetailPage';
 
 const CONTENTS = (Object.keys(CONTENT_LABELS) as RaidContent[]).map((value) => ({
@@ -134,6 +134,7 @@ export function BossesPage() {
         <Tag tone="info" look="soft" size="s">
           beta
         </Tag>
+        <StatsHeadLink />
       </div>
       <div className="filter-row raid-filters">
         <Toggles label="콘텐츠" value={content} options={CONTENTS} onChange={setContent} />

@@ -147,6 +147,31 @@ describe('the season cards of /raids', () => {
       (row) => row.querySelector('.raid-jpcut')?.textContent ?? null,
     );
     // 진행 중 season 89 (Japan 93), then 지난 시즌 88 (no Japanese run) and 77 (Japan 80).
-    expect(lines).toEqual(['일본 플래티넘 컷39,366,880점', null, '일본 플래티넘 컷30,000,000점']);
+    expect(lines).toEqual([
+      '일본 플래티넘 컷39,366,880점통계 보기\u00a0›',
+      null,
+      '일본 플래티넘 컷30,000,000점통계 보기\u00a0›',
+    ]);
+  });
+
+  // direction.md 88.19: 「통계 보기 ›」 opens the season's statistics, and only where the stored list
+  // has the season; the › is not read.
+  it('lead into 보스 통계 for the season, only for a season with ranking data', async () => {
+    serve([ranking(12, { cut: 30_000_000 })]);
+    await open('/raids', '시즌 정보');
+
+    const links = screen.getAllByRole('link', { name: '통계 보기' });
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/stats?boss=solo&season=12']);
+    expect(document.querySelectorAll('.raid-jpcut')).toHaveLength(1);
+  });
+
+  it('put 「보스 통계 ›」 at the end of the head, to /stats with no query', async () => {
+    serve(BOTH);
+    await open('/raids', '시즌 정보');
+
+    const head = document.querySelector('.raid-title');
+    const link = screen.getByRole('link', { name: '보스 통계 ›' });
+    expect(head?.lastElementChild).toBe(link);
+    expect(link.getAttribute('href')).toBe('/stats');
   });
 });

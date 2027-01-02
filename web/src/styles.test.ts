@@ -188,6 +188,8 @@ describe('the type', () => {
       '.rank-read-box > span: 13px',
       '.rank-label.is-count: 11px',
       '.rank-gap: 16px',
+      // The short window's 쿠폰 beta tag, 11px inside its tile (direction.md 106.1).
+      '@media (width >= 64rem) @media (29rem < height < 45rem) .frame-side[data-nav="tiles"]:not([data-collapsed]) .frame-nav-group[data-group="top"] .frame-beta .plate-tag: 11px',
     ]);
     // The 12px is for the faces' names and their bubble, a chip name's bracket, the form badge, the
     // palette's note on the boss's gimmicks, the editor's copy warning, the
@@ -349,6 +351,11 @@ describe('the type', () => {
       '.rank-label, .rank-gap: var(--size-2xs)',
       // 쿠폰: a code of 25 characters or more on a card about a 320 window wide (89.2).
       '@container cp-card (max-width: 19.99rem) .cp-code.is-long: var(--size-2xs)',
+      // 모집 추천: the 조력자 line under a share (106.3), the column head, 2xs Bold (106.2 "Widths"),
+      // and a folded line's fact (106.4).
+      '.pk-share-assist: var(--size-2xs)',
+      '@container pk-list (width >= 48rem) .pk-columns: var(--size-2xs)',
+      '.pk-fold-fact: var(--size-2xs)',
       // 학생 상세 총력전·대결전: the card's fact lines, a build cell's count and the narrow form's
       // group over a value (direction.md 106.6).
       '.sr-card-split, .sr-card-count: var(--size-2xs)',

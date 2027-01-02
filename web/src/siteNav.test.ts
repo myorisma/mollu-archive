@@ -16,9 +16,9 @@ const TOP = [
   [
     '홈 /',
     '미래시 /future',
+    '모집 추천 /pickups',
     '시즌 정보 /raids',
     '보스 정보 /bosses',
-    '보스 통계 /stats',
     '택틱 /tactics',
     '학생부 /students',
     '메인 스토리 /stories/main',
@@ -51,7 +51,7 @@ const ADMIN = [
 ] as const;
 
 describe('SITE_NAV', () => {
-  it('has the eight top items, then 나의 집무실 and 관리', () => {
+  it('has the top items, then 나의 집무실 and 관리', () => {
     expect(shape(SITE_NAV)).toEqual([TOP, OFFICE, ADMIN]);
   });
 
@@ -83,7 +83,6 @@ describe('SITE_NAV', () => {
     expect(items.filter((item) => item.beta).map((item) => item.href)).toEqual([
       '/raids',
       '/bosses',
-      '/stats',
       '/stories/main',
       '/stories/events',
       '/coupons',
@@ -151,7 +150,7 @@ describe('isCurrentItem', () => {
 });
 
 describe('isCurrentItem below another address', () => {
-  const [, , raids, bosses] = SITE_NAV[0].items;
+  const [, , , raids, bosses] = SITE_NAV[0].items;
 
   // A boss page keeps its address under /raids and belongs to 보스 정보 (direction.md 88.12).
   it.each([
@@ -160,6 +159,8 @@ describe('isCurrentItem below another address', () => {
     ['/bosses', 'bosses'],
     ['/raidsx', null],
     ['/bosses/binah', null],
+    // 보스 통계 joined 시즌 정보 (direction.md 88.19).
+    ['/stats', 'raids'],
   ])('on %s marks %s', (path, current) => {
     expect([raids?.label, bosses?.label]).toEqual(['시즌 정보', '보스 정보']);
     expect(raids && isCurrentItem(raids, path)).toBe(current === 'raids');

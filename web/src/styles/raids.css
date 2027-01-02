@@ -27,6 +27,18 @@
   flex: none;
 }
 
+/* 「보스 통계 ›」 at the row's end on /raids and /bosses (88.19): the row wraps only when both do not
+   fit, 8px apart. */
+.raid-title:has(> .raid-stats-link) {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.raid-stats-link {
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+
 .raid-filters {
   align-items: flex-end;
 }
@@ -40,11 +52,12 @@
   margin-top: var(--space-5);
 }
 
-/* Card list (rules §8, §35): two columns from 2 × 34rem, a card at most 50rem. */
+/* Card list (rules §8, §35; 88.19): two columns from 2 × 34rem, not capped, 16px apart; the rows
+   stretch, so the cards beside each other end at the same bottom. */
 .raid-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 34rem), 1fr));
-  gap: var(--space-3);
+  gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -56,7 +69,6 @@
   position: relative;
   box-sizing: border-box;
   min-width: 0;
-  max-width: 50rem;
   padding: 10px var(--space-3) 2px var(--space-4);
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
@@ -91,9 +103,9 @@
   background: var(--fog);
 }
 
-/* A single 진행 중 row spans every column: never an empty half (rules §8). From two columns it is the
-   hero card (per docs PR 584): at most 80rem, the card left (at most 40rem), the facts and links
-   right in one column, at most 28rem. */
+/* A single 진행 중 row spans every column: never an empty half (rules §8). From 68rem it is the
+   hero card (88.19): two equal halves, the picture left as tall as the card, the facts and links
+   right, filling their half. */
 .raid-list.is-single > .raid-row {
   grid-column: 1 / -1;
 }
@@ -101,10 +113,9 @@
 @container raids (inline-size >= 68rem) {
   .raid-list.is-single > .raid-row {
     display: grid;
-    grid-template-columns: minmax(0, 40rem) minmax(0, 28rem);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     column-gap: var(--space-5);
     align-content: start;
-    max-width: 80rem;
     padding-bottom: 10px;
   }
 
@@ -116,12 +127,11 @@
     grid-column: 1;
     /* Five items beside it: kind, Japan's dates, difficulties, links and the Japanese cut (88.13). */
     grid-row: 1 / span 5;
+    height: auto;
     margin: 0;
   }
 
-  /* The links' -12px start margin would widen the row past the column's 28rem. */
   .raid-list.is-single > .raid-row > .raid-actions {
-    max-width: 28rem;
     margin-top: 0;
   }
 }
@@ -162,6 +172,31 @@
 .raid-row .future-card {
   max-width: none;
   margin: var(--space-2) 0 0;
+}
+
+/* The picture takes a taller row's spare height (88.19), at least its 128px; the boss is drawn by
+   the art box's height, so it stays whole as the card grows. */
+.raid-row > .future-card {
+  flex: 1 1 auto;
+  min-height: 8rem;
+}
+
+.raid-row > .future-card .ig-art {
+  container-type: size;
+}
+
+.raid-row > .future-card:not(.is-square-art) .ig-boss {
+  --art-h: 100cqh;
+}
+
+/* The stacked card (future.css, under 34rem) keeps its words at the foot as it grows beside a
+   taller card, so they stay inside and end where the card ends. */
+@container card-column (inline-size < 34rem) {
+  .raid-row > .future-card:not(.is-square-art) {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
 }
 
 /* 대결전: the open difficulty per armor, under the card (88.2), each item whole. */
@@ -488,22 +523,40 @@
   }
 }
 
-/* 「일본 플래티넘 컷」 as the season card's last row (88.13 "The season card"): name left, score
-   right on one baseline; 8px under it on top of the card's own padding. */
+/* 「일본 플래티넘 컷」 as the season card's last row (88.13 "The season card"): name left, then the
+   score and 「통계 보기 ›」 (88.19) at the right end, 16px apart; 8px under it on top of the card's
+   own padding. */
 .raid-jpcut {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-4);
   margin: 0 0 8px;
   padding-top: 10px;
   border-top: 1px solid var(--line);
 }
 
 .raid-jpcut > b {
+  margin-inline-start: auto;
   color: var(--ink-deep);
   font-size: var(--size-sm);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* The link keeps its 44px target without making the line taller. */
+.raid-stats-card-link {
+  min-height: 2.75rem;
+  margin-block: -12px;
+  white-space: nowrap;
+}
+
+/* Under a 40rem window every card takes one form: the link on its own line, at the right end. */
+@media (width < 40rem) {
+  .raid-stats-card-link {
+    flex-basis: 100%;
+    justify-content: flex-end;
+    margin-block: 0 -10px;
+  }
 }

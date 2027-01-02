@@ -204,17 +204,14 @@ for (const width of [1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/raids');
     const row = rows(page, '진행 중').first();
-    const [box, card, actions] = await Promise.all([
-      row.boundingBox(),
+    const [card, actions] = await Promise.all([
       row.locator('.future-card').boundingBox(),
       row.locator('.raid-actions').boundingBox(),
     ]);
-    // At most 80rem; the card left (at most 40rem), the links right of it.
-    expect(box?.width ?? 0).toBeLessThanOrEqual(80 * 16);
-    expect(card?.width ?? 0).toBeLessThanOrEqual(40 * 16);
+    // Two equal halves (88.19): the card left, the links right of it.
+    const kind = await row.locator('.raid-kind').boundingBox();
+    expect(Math.abs((card?.width ?? 0) - (kind?.width ?? 0))).toBeLessThan(2);
     expect(actions?.x ?? 0).toBeGreaterThan((card?.x ?? 0) + (card?.width ?? 0));
-    // The right column is at most 28rem.
-    expect(actions?.width ?? 0).toBeLessThanOrEqual(28 * 16);
   });
 }
 

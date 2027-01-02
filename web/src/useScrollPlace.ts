@@ -12,9 +12,10 @@ const scrollOf = (state: unknown) => (state as { scrollOf?: string } | null)?.sc
  * restoring finds it too short; this keeps the place of each entry while the page is shown and
  * scrolls there again once [ready] (the data is drawn), on Back or Forward, and on a link that
  * names an earlier entry's key in its state as `scrollOf` (the detail's "‹ 학생부"). Other pages and
- * other moves are left as they are.
+ * other moves are left as they are. Says whether it puts a place back, so the page can keep its
+ * arrival focus from scrolling to the top.
  */
-export function useScrollPlace(ready: boolean): void {
+export function useScrollPlace(ready: boolean): boolean {
   const location = useLocation();
   const key = useRef(location.key);
   key.current = location.key;
@@ -36,6 +37,7 @@ export function useScrollPlace(ready: boolean): void {
     window.addEventListener('scroll', keep, { passive: true });
     return () => window.removeEventListener('scroll', keep);
   }, [ready, location.key]);
+  return target.current !== undefined;
 }
 
 /** Other state of each entry the page wants back with its scroll place: its folds. */

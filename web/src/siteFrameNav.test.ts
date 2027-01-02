@@ -14,11 +14,11 @@ const shape = (groups: readonly FrameNavGroup[]) =>
   groups.map((group) => [group.label, group.items.map((item) => `${item.label} ${item.href}`)]);
 
 // direction.md 31.1 "Menu groups".
-const TOP = [undefined, ['홈 /', '미래시 /future', '학생부 /students', '쿠폰 /coupons']];
-const RAIDS = [
-  '전투',
-  ['시즌 정보 /raids', '보스 정보 /bosses', '보스 통계 /stats', '택틱 /tactics'],
+const TOP = [
+  undefined,
+  ['홈 /', '미래시 /future', '모집 추천 /pickups', '학생부 /students', '쿠폰 /coupons'],
 ];
+const RAIDS = ['전투', ['시즌 정보 /raids', '보스 정보 /bosses', '택틱 /tactics']];
 const STORY = ['스토리', ['메인 스토리 /stories/main', '이벤트 스토리 /stories/events']];
 const OFFICE = [
   '나의 집무실',

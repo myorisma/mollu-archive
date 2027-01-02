@@ -117,6 +117,7 @@ class SecurityConfig {
                 authorize(HttpMethod.GET, "/api/v1/ranking-stats/seasons/*/armors/*", permitAll)
                 authorize(HttpMethod.GET, "/api/v1/ranking-stats/seasons/*/clears", permitAll)
                 authorize(HttpMethod.GET, "/api/v1/ranking-stats/students/*", permitAll)
+                authorize(HttpMethod.GET, "/api/v1/ranking-stats/pickups", permitAll)
                 // One event of the 이벤트 스토리 (spec 8, S-events): public, like the list.
                 authorize(HttpMethod.GET, "/api/v1/events/*", permitAll)
                 // One stage's details (spec 7 "Stage details"): public, like the event.

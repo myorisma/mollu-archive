@@ -139,6 +139,8 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
       '.tr-pick.is-event .dropdown-list max-width: calc(100cqi - 16px)',
       '.tr-placed.is-turned .tr-pic, .tr-ghost.is-turned .tr-pic width: 92cqh',
       '.tr-placed.is-turned .tr-pic, .tr-ghost.is-turned .tr-pic height: 92cqw',
+      // A 시즌 정보 raid card's boss, as tall as its grown art box (direction.md 88.19; never zoomed).
+      '.raid-row > .future-card:not(.is-square-art) .ig-boss --art-h: 100cqh',
     ]);
     expect(onlyRule('.fcard-card').get('container-type')).toBe('size');
     expect(onlyRule('.fcard-over').get('container-type')).toBe('size');

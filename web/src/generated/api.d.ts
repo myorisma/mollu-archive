@@ -1028,6 +1028,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ranking-stats/pickups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["rankingPickups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ranking-stats/seasons": {
         parameters: {
             query?: never;
@@ -2945,6 +2961,17 @@ export interface components {
             /** @enum {string} */
             reason: "signup" | "reconsent";
         };
+        PickupBest: {
+            /** @enum {string|null} */
+            armorType?: "light" | "heavy" | "special" | "elastic" | "composite" | null;
+            /** Format: int32 */
+            base: number;
+            bossKey: string;
+            /** Format: int32 */
+            ownClears: number;
+            /** Format: int64 */
+            seasonId: number;
+        };
         PickupEntry: {
             afterMaintenance?: boolean | null;
             /** Format: date-time */
@@ -2963,6 +2990,65 @@ export interface components {
              */
             startsAt: string;
             studentIds: number[];
+        };
+        PickupGroupFigures: {
+            best?: components["schemas"]["PickupBest"] | null;
+            coming?: components["schemas"]["PickupRates"] | null;
+            /** @enum {string} */
+            group: "top1000" | "platinum" | "lunatic" | "tormentUp";
+            /** Format: int32 */
+            halfSeasons: number;
+            lastYear?: components["schemas"]["PickupRates"] | null;
+            mostlyBorrowed: boolean;
+            /** Format: int32 */
+            seasons: number;
+            /** @enum {string} */
+            verdict: "recommended" | "below" | "fewSeasons" | "noData";
+        };
+        PickupRange: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+        };
+        PickupRates: {
+            /** Format: double */
+            assistRate: number;
+            /** Format: double */
+            ownRate: number;
+            /** Format: int32 */
+            seasons: number;
+        };
+        PickupRun: {
+            /** Format: date-time */
+            endsAt?: string | null;
+            event?: components["schemas"]["ForecastEventResponse"] | null;
+            forecast: boolean;
+            /** @enum {string} */
+            kind: "pickup" | "recollect" | "encore";
+            /** Format: date-time */
+            startsAt: string;
+            /** @enum {string} */
+            state: "running" | "coming";
+            students: components["schemas"]["PickupRunStudent"][];
+        };
+        PickupRunStudent: {
+            groups: components["schemas"]["PickupGroupFigures"][];
+            /**
+             * Format: date
+             * @description The day from which the student's Japanese seasons count. Not a release date; never show it as one.
+             */
+            jpReleasedOn?: string | null;
+            /** Format: date-time */
+            jpStartsAt?: string | null;
+            student: components["schemas"]["ForecastStudentResponse"];
+        };
+        PickupsResponse: {
+            pickups: components["schemas"]["PickupRun"][];
+            ranges: components["schemas"]["PickupRange"];
+            /** Format: date-time */
+            recordsUntil?: string | null;
+            storedGroups: ("top1000" | "platinum" | "lunatic" | "tormentUp")[];
         };
         PictureRemoval: {
             /** Format: int32 */
@@ -7668,6 +7754,26 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    rankingPickups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 모집 추천: the students of the coming and running Korean pickups and runs, with the figures of the four groups in Japan's seasons. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickupsResponse"];
                 };
             };
         };
