@@ -8,7 +8,7 @@ import { KindWord } from '../KindWord';
 import { ForecastTag, SoonTag, Tag } from '../Tag';
 
 /** "—" for the eye, "없음" for a screen reader (rules §12). */
-function None() {
+export function None() {
   return (
     <>
       <span aria-hidden="true">—</span>

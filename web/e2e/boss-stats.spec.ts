@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { RANKINGS, serve } from './boss-stats-data';
+import { EXTRA_SEASONS, RANKINGS, serve } from './boss-stats-data';
 import { expectFits, seriousViolations } from './editor';
+import { SEASONS } from './ranking-data';
 import { applyDarkTheme } from './theme-attribute';
 
 // 보스 통계 (/stats, direction.md 88.17), in Chromium and WebKit, on made-up seasons served by the
@@ -303,15 +304,15 @@ test.describe('보스 통계', () => {
     await expect(page.getByLabel('순위로 가기')).toHaveCount(0);
   });
 
-  test('keeps 요약 whole, with no promise, for a 대결전 whose teams were left out', async ({
+  test('says 자료 없음 with its reason for a season whose teams were left out', async ({
     page,
   }) => {
     await serve(page);
+    // A broken file keeps teamRuns; every teamClears is 0 (88.17).
     const left = RANKINGS.map((each) =>
       each.seasonId === 39
         ? {
             ...each,
-            teamRuns: 0,
             teamsCompleteToRank: 0,
             difficulties: (each.difficulties as object[]).map((group) => ({
               ...group,
@@ -323,48 +324,255 @@ test.describe('보스 통계', () => {
     await page.route('**/api/v1/ranking-stats/seasons', (route) =>
       route.fulfill({ json: { seasons: left } }),
     );
+    const reason = '이 시즌에는 쓸 수 있는 편성이 없습니다.';
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/stats?boss=kaiten&season=39&armor=light');
     for (const name of ['많이 쓴 편성', '학생 사용률'])
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
-    await expect(page.locator('.stat-pair .list-empty')).toHaveText([
-      '조건에 맞는 클리어가 없어요',
-      '조건에 맞는 클리어가 없어요',
+    await expect(page.locator('.stat-pair .list-empty-title')).toHaveText([
+      '자료 없음',
+      '자료 없음',
     ]);
+    await expect(page.locator('.stat-pair .list-empty-hint')).toHaveText([reason, reason]);
     const faces = page.locator('section[aria-labelledby="stat-faces"]');
     await expect(faces).toContainText('자료 없음');
     await expect(page.locator('.stat-band-none').first()).toHaveText('자료 없음');
     for (const card of [faces, page.locator('section[aria-labelledby="stat-bands"]')])
       await expect(card).not.toContainText('다음 자료 갱신');
-    await page.getByRole('tab', { name: '순위별' }).click();
-    // A list form, so it waits while 요약's two empty cards leave.
-    await expect(page.locator('.list-empty-title')).toHaveText(['자료 없음']);
-    await expect(page.locator('.list-empty-hint')).toHaveCount(0);
+    for (const name of ['순위별', '많이 쓴 편성', '학생 사용률']) {
+      await page.getByRole('tab', { name }).click();
+      const panel = page.getByRole('tabpanel');
+      await expect(panel.locator('.list-empty-title')).toHaveText(['자료 없음']);
+      await expect(panel.locator('.list-empty-hint')).toHaveText([reason]);
+      await expect(panel.locator('.list-count')).toHaveCount(0);
+      for (const width of [320, 390]) await expectFits(page, width, `left out ${name}`);
+      await page.setViewportSize({ width: 1280, height: 900 });
+    }
   });
 
-  test('fits the past cuts of a 대결전 with other ranks at 640 and 768', async ({ page }) => {
-    await serve(page);
-    const other = RANKINGS.map((each) =>
-      each.seasonId === 39
-        ? {
-            ...each,
-            platinumRank: 15_000,
-            cut: 123_456_789,
-            armorCuts: [
-              { armorType: 'light', cut: 45_123_456, runs: 90_000 },
-              { armorType: 'heavy', cut: 44_567_890, runs: 80_000 },
-              { armorType: 'special', cut: 46_012_345, runs: 70_000 },
-            ],
+  for (const theme of ['light', 'dark'] as const) {
+    test(`puts the 대표 학생 six in one row where they fit, else 3 + 3, ${theme}`, async ({
+      page,
+    }) => {
+      test.slow();
+      if (theme === 'dark') await applyDarkTheme(page);
+      await serve(page);
+      // One entry a block: its width, its rows' sizes, whether every line of a face is on the
+      // picture's centre line, and whether a one row's columns are evenly spaced.
+      const measure = () =>
+        page.locator('.stat-faces').evaluateAll((blocks) =>
+          blocks.map((block) => {
+            const six = [...block.querySelectorAll('.portrait')];
+            const tops = six.map((each) => Math.round(each.getBoundingClientRect().top));
+            const middle = (box: DOMRect) => box.left + box.width / 2;
+            const middles = six.map((each) => {
+              const picture = each.querySelector('.portrait-pic') ?? each;
+              return middle(picture.getBoundingClientRect());
+            });
+            // Each line as drawn: its text together (「조력 」 and its share are two text nodes),
+            // and a cut name (…) as its own box.
+            const off = six.flatMap((each, at) =>
+              [
+                ...each.querySelectorAll(
+                  '.portrait-base, .portrait-costume, .stat-face-share, .stat-face-assist',
+                ),
+              ].flatMap((line) => {
+                const range = document.createRange();
+                range.selectNodeContents(line);
+                const cut = line.scrollWidth > line.clientWidth && line.clientWidth > 0;
+                const box = cut ? line.getBoundingClientRect() : range.getBoundingClientRect();
+                const by = middle(box) - (middles[at] ?? 0);
+                return Math.abs(by) > 1 ? [`${line.textContent}: ${by.toFixed(1)}`] : [];
+              }),
+            );
+            const steps = middles.slice(1).map((each, at) => each - (middles[at] ?? 0));
+            const types = block.closest('.stat-face-types');
+            return {
+              width: block.getBoundingClientRect().width,
+              beside: !!types && getComputedStyle(types).gridTemplateColumns.split(' ').length > 1,
+              rows: [...new Set(tops)].map((top) => tops.filter((each) => each === top).length),
+              off,
+              even: new Set(tops).size > 1 || Math.max(...steps) - Math.min(...steps) <= 1,
+            };
+          }),
+        );
+      const check = async (width: number, label: string) => {
+        await page.setViewportSize({ width, height: 900 });
+        // The blocks that are wrong, with their numbers, so a failure says which and why.
+        await expect
+          .poll(
+            async () =>
+              JSON.stringify(
+                (await measure()).filter(
+                  (block) =>
+                    block.off.length > 0 ||
+                    !block.even ||
+                    block.rows.join() !== (block.width >= 500 ? '6' : '3,3'),
+                ),
+              ),
+            { message: `${label} at ${width}` },
+          )
+          .toBe('[]');
+        await expectFits(page, width, `대표 학생 ${label} ${theme}`);
+      };
+      for (const address of ['/stats', '/stats?boss=kaiten', '/stats?boss=kaiten&armor=light']) {
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await page.goto(address);
+        // Each block loads by itself.
+        await expect(page.locator('.stat-faces .portrait')).toHaveCount(
+          address === '/stats?boss=kaiten' ? 18 : 6,
+        );
+        for (const width of [320, 390, 1280, 1920]) {
+          await check(width, address);
+          const blocks = await measure();
+          if (width < 400) for (const block of blocks) expect(block.rows).toEqual([3, 3]);
+          else if (!blocks[0]?.beside) expect(blocks[0]?.rows).toEqual([6]);
+          // Blocks side by side are equally wide, so they switch together.
+          const beside = blocks.filter((block) => block.beside);
+          expect(new Set(beside.map((block) => Math.round(block.width))).size).toBeLessThan(2);
+          expect(new Set(beside.map((block) => block.rows.join())).size).toBeLessThan(2);
+        }
+        // 종합 at 1920: one row in all three blocks, with a scroll bar's room and without it.
+        if (address === '/stats?boss=kaiten')
+          for (const [gutter, overflow] of [
+            ['stable', 'scroll'],
+            ['auto', 'hidden'],
+          ] as const) {
+            await page.evaluate(
+              ([gutter, overflow]) => {
+                document.documentElement.style.scrollbarGutter = gutter;
+                document.documentElement.style.overflowY = overflow;
+              },
+              [gutter, overflow] as const,
+            );
+            await check(1920, `${address} ${overflow}`);
+            expect((await measure()).map((block) => block.rows)).toEqual([[6], [6], [6]]);
+            await page.evaluate(() => document.documentElement.removeAttribute('style'));
           }
-        : each,
-    );
-    await page.route('**/api/v1/ranking-stats/seasons', (route) =>
-      route.fulfill({ json: { seasons: other } }),
-    );
-    await page.goto('/stats?boss=kaiten');
-    await expect(page.locator('.stat-past')).toContainText('(15,000위)');
-    for (const width of [640, 768]) await expectFits(page, width, 'past cuts with other ranks');
-  });
+        // The narrowest one row, and just under it. The frame changes with the window, so the
+        // window is sized in a few steps.
+        for (const [wanted, rows] of [
+          [502, [6]],
+          [496, [3, 3]],
+        ] as const) {
+          let width = 900;
+          for (let step = 0; step < 4; step++) {
+            await page.setViewportSize({ width, height: 900 });
+            width = Math.round(width + wanted - ((await measure())[0]?.width ?? wanted));
+          }
+          await check(width, address);
+          expect((await measure())[0]?.rows).toEqual(rows);
+        }
+      }
+    });
+  }
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`shows every type of the boss's past cuts, two to a row when narrow, ${theme}`, async ({
+      page,
+    }) => {
+      test.slow();
+      if (theme === 'dark') await applyDarkTheme(page);
+      await serve(page);
+      // KAITEN's two seasons with one type of their own each: four type columns.
+      const types: Record<number, string[]> = {
+        40: ['light', 'heavy', 'special'],
+        39: ['light', 'heavy', 'elastic'],
+      };
+      await page.route('**/api/v1/seasons', (route) => {
+        const seasons = [...SEASONS, ...EXTRA_SEASONS].map((each) =>
+          types[each.id]
+            ? {
+                ...each,
+                armorTypes: types[each.id]?.map((armorType) => ({
+                  armorType,
+                  openDifficulty: 'torment',
+                })),
+              }
+            : each,
+        );
+        return route.fulfill({ json: { seasons } });
+      });
+      const ranked = RANKINGS.map((each) =>
+        types[each.seasonId]
+          ? {
+              ...each,
+              platinumRank: each.seasonId === 39 ? 15_000 : 20_000,
+              cut: 104_888_897,
+              armorCuts: types[each.seasonId]?.map((armorType) => ({
+                armorType,
+                cut: 35_123_456,
+                runs: 90_000,
+              })),
+            }
+          : each,
+      );
+      await page.route('**/api/v1/ranking-stats/seasons', (route) =>
+        route.fulfill({ json: { seasons: ranked } }),
+      );
+      await page.setViewportSize({ width: 1280, height: 900 });
+      const card = page.locator('section[aria-labelledby="stat-past"]');
+      for (const season of [40, 39]) {
+        await page.goto(`/stats?boss=kaiten&season=${season}`);
+        await expect(card.locator('thead th')).toHaveText([
+          '시즌',
+          /총합/,
+          '경장',
+          '중장',
+          '특수',
+          '탄력',
+        ]);
+      }
+      const content = () =>
+        card.evaluate((each) => each.querySelector('table')?.getBoundingClientRect().width ?? 0);
+      // The table's width is the card's content: the viewport that gives it [wanted] px.
+      const sized = async (wanted: number) => {
+        await page.setViewportSize({ width: 1280, height: 900 });
+        const width = Math.round(1280 - ((await content()) - wanted));
+        await page.setViewportSize({ width, height: 900 });
+        return width;
+      };
+      const layout = () =>
+        card.locator('tbody tr').evaluateAll((rows) =>
+          rows.map((row) => {
+            const cells = [...row.children].map((each) => each.getBoundingClientRect());
+            const overlaps = cells.some((a, i) =>
+              cells.some(
+                (b, j) =>
+                  i < j &&
+                  a.left < b.right - 0.5 &&
+                  b.left < a.right - 0.5 &&
+                  a.top < b.bottom - 0.5 &&
+                  b.top < a.bottom - 0.5,
+              ),
+            );
+            return {
+              overlaps,
+              spills: [...row.children].some((each) => each.scrollWidth > each.clientWidth + 1),
+              lines: new Set(cells.map((each) => Math.round(each.top))).size,
+            };
+          }),
+        );
+      for (const [width, lines] of [
+        [320, 6],
+        [390, 4],
+        [await sized(894), 4],
+      ] as const) {
+        await page.setViewportSize({ width, height: 900 });
+        for (const row of await layout())
+          expect(row, `${width}`).toEqual({ overlaps: false, spills: false, lines });
+        await expectFits(page, width, `past cuts of four types ${theme}`);
+      }
+      // From 56rem one line a season, inside the card.
+      const wide = await sized(897);
+      for (const row of await layout()) expect(row.overlaps || row.lines !== 1).toBe(false);
+      const over = await card.evaluate((each) => {
+        const table = each.querySelector('table')?.getBoundingClientRect();
+        return (table?.right ?? 0) - each.getBoundingClientRect().right;
+      });
+      expect(over, `${wide}`).toBeLessThanOrEqual(0);
+    });
+  }
 
   test('waits with 불러오는 중 for another type, not the last type’s rows', async ({ page }) => {
     await serve(page);

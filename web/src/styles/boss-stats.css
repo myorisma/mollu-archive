@@ -235,13 +235,33 @@
   }
 }
 
-/* 대표 학생: 3 + 3, at most 22rem, centred in the card. */
+/* 대표 학생: six equal columns wherever the widest line fits in one: the portrait (80px) is wider
+   than the longest name (65px), 의상 (52px) and 「조력 100.0%」 (78px), so six of it and five 4px
+   gaps, 500px = 31.25rem: a 종합 block beside two others (511px at the frame's width) fits. Under it 3 + 3, at most 22rem, centred. */
+.stat-faces {
+  container: stat-faces / inline-size;
+}
+
 .stat-faces .portraits {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   justify-items: center;
   max-width: 22rem;
   margin-inline: auto;
+}
+
+/* One centre line for the picture, the name, the share and 조력, each on one line. */
+.stat-faces .portrait {
+  text-align: center;
+  white-space: nowrap;
+}
+
+@container stat-faces (inline-size >= 31.25rem) {
+  .stat-faces .portraits {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    column-gap: var(--space-1);
+    max-width: none;
+  }
 }
 
 .stat-face-share {
@@ -460,6 +480,24 @@
     color: var(--ink-muted);
     font-size: var(--size-xs);
     font-weight: 700;
+  }
+
+  /* 대결전: the season and 총합 across, then the types two to a row. */
+  .stat-past.is-grand tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-2);
+  }
+
+  .stat-past.is-grand th,
+  .stat-past.is-grand td:first-of-type {
+    grid-column: 1 / -1;
+  }
+}
+
+@container stat-card (inline-size < 18rem) {
+  .stat-past.is-grand tr {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

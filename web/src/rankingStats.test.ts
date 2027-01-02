@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { RankingSeason, RankingSeasonDetail, Season } from './api';
+import type { ArmorType, RankingSeason, RankingSeasonDetail, Season } from './api';
 import type { SeasonChoice } from './rankingSearch';
 import {
   clearCount,
@@ -150,6 +150,37 @@ describe('pastCuts', () => {
     expect(rows.map((row) => [row.choice.season.id, row.otherRank])).toEqual([
       [42, null],
       [40, 15_000],
+    ]);
+  });
+
+  it('has a column for every type any listed 대결전 used, whichever season is open', () => {
+    const of = (id: number, cuts: [ArmorType, number][]): SeasonChoice => ({
+      ...choice(id, 20_000),
+      season: {
+        ...season(id),
+        armorTypes: cuts.map(([armorType]) => ({ armorType, openDifficulty: 'torment' })),
+      },
+      ranking: ranking({
+        seasonId: id,
+        armorCuts: cuts.map(([armorType, cut]) => ({ armorType, cut, runs: 30_000 })),
+      }),
+    });
+    const newer = of(37, [
+      ['special', 3],
+      ['light', 1],
+      ['elastic', 4],
+    ]);
+    const older = of(30, [
+      ['elastic', 8],
+      ['heavy', 6],
+      ['light', 5],
+    ]);
+    const { armors, rows } = pastCuts([newer, older], 'grand_assault');
+    expect(armors).toEqual(['light', 'heavy', 'special', 'elastic']);
+    // Every stored cut; undefined for a type the season did not have.
+    expect(rows.map((row) => row.cuts)).toEqual([
+      [1, undefined, 3, 4],
+      [5, 6, undefined, 8],
     ]);
   });
 });

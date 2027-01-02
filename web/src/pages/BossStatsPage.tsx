@@ -36,7 +36,7 @@ import {
   type ResultNames,
   TacticLinks,
 } from '../components/ranking/RankingResults';
-import { StatsSummary, type SummaryBase } from '../components/ranking/StatsSummary';
+import { NoTeams, StatsSummary, type SummaryBase } from '../components/ranking/StatsSummary';
 import { Failed, StudentUsage } from '../components/ranking/StudentUsage';
 import { StudentChip } from '../components/StudentChip';
 import { Tag } from '../components/Tag';
@@ -56,7 +56,13 @@ import {
   seasonChoices,
   TABS,
 } from '../rankingSearch';
-import { difficultyAt, handedParties, newTacticHref, tacticSearchHref } from '../rankingStats';
+import {
+  difficultyAt,
+  handedParties,
+  newTacticHref,
+  tacticSearchHref,
+  teamsLeftOut,
+} from '../rankingStats';
 import { TacticNames } from '../tactic/names';
 import { useArrivalFocus } from '../useArrivalFocus';
 import { TabList } from './StudentDetailPage';
@@ -657,7 +663,8 @@ function Panel(props: PanelProps) {
   };
   if (state.tab === 'rank')
     return <RankPanel {...props} names={names} footFor={(at) => footOf(resolved, names, at)} />;
-  if (state.tab === 'comps' || state.tab === 'usage') return <Results {...props} names={names} />;
+  if (state.tab === 'comps' || state.tab === 'usage')
+    return teamsLeftOut(choice.ranking) ? <NoTeams /> : <Results {...props} names={names} />;
   const summaryBase: SummaryBase | null =
     choice.season.content === 'grand_assault' && armor === null
       ? null
@@ -954,10 +961,8 @@ function RankPanel({
   }
   // No clear pages: a season before the re-read (spec 8), or one whose teams were left out.
   if (fresh && fresh.totalCount === 0) {
-    return choice.ranking.teamRuns === 0 ? (
-      <div className="list-empty">
-        <p className="list-empty-title">자료 없음</p>
-      </div>
+    return teamsLeftOut(choice.ranking) ? (
+      <NoTeams />
     ) : (
       <div className="list-empty">
         <p className="list-empty-title">자료 준비 중</p>
