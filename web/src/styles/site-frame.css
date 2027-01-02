@@ -448,14 +448,23 @@
 }
 
 /*
- * In the drawer the tiles stand in one row of four (31.4 "Drawer"), inside the frame (no reach
- * into the gutter).
+ * In the drawer the tiles stand inside the frame (no reach into the gutter).
  */
 @media (width < 64rem) {
   .frame-drawer[data-nav="tiles"] .frame-nav-group[data-group="top"] ul {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(6, 1fr);
     gap: 8px 10px;
     padding: 8px 4px 4px;
+  }
+
+  /* Two rows on six columns (106.1 "Drawer"), in the DOM order: 홈, 미래시 and 모집 추천 two columns
+     each, 학생부 and 쿠폰 three each. */
+  .frame-drawer[data-nav="tiles"] .frame-nav-group[data-group="top"] li {
+    grid-column: span 2;
+  }
+
+  .frame-drawer[data-nav="tiles"] .frame-nav-group[data-group="top"] li:nth-child(n + 4) {
+    grid-column: span 3;
   }
 
   .frame-drawer[data-nav="tiles"] .frame-nav-group[data-group="top"] a {

@@ -63,6 +63,13 @@ export const SITE_NAV: readonly SiteNavGroup[] = [
         icon: 'M3.5 5h13v11.5h-13z M3.5 8.5h13 M7 3v4 M13 3v4 M7 12h2 M11 12h2',
       },
       {
+        // 모집 추천 (direction.md 106.1): right after 미래시.
+        href: '/pickups',
+        label: '모집 추천',
+        // A five-point star.
+        icon: 'M10 2.5l2.3 4.7 5.2.8-3.75 3.65.9 5.15L10 14.35 5.35 16.8l.9-5.15L2.5 8l5.2-.8z',
+      },
+      {
         href: '/raids',
         // Called "총력전·대결전" until 2026-12-07, now its group's name (31.1); 시즌·보스 정보
         // until 2026-12-26, when 보스 정보 got its own item (88.12).

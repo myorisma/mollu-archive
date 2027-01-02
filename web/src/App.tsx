@@ -40,6 +40,7 @@ import { MyStudentsPage } from './pages/MyStudentsPage';
 import { MyTacticsPage } from './pages/MyTacticsPage';
 import { NewsPage } from './pages/NewsPage';
 import { NewTacticPage } from './pages/NewTacticPage';
+import { PickupsPage } from './pages/PickupsPage';
 import { PreviewPage } from './pages/PreviewPage';
 import { PrivacyPage } from './pages/PrivacyPage';
 import { RaidBossPage } from './pages/RaidBossPage';
@@ -159,6 +160,7 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, element: <HomePage /> },
       { path: 'future', caseSensitive: true, element: <FuturePage /> },
+      { path: 'pickups', caseSensitive: true, element: <PickupsPage /> },
       { path: 'me', caseSensitive: true, element: <MePage /> },
       { path: 'me/tactics', caseSensitive: true, element: <MyTacticsPage /> },
       { path: 'me/students', caseSensitive: true, element: <MyStudentsPage /> },

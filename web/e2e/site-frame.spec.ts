@@ -288,11 +288,11 @@ test('the drawer opens over the page with the menu and the foot, and holds the f
   const logo = await centreOf(drawer.locator('.frame-bar-logo'));
   expect(Math.abs(logo.x - (drawerHead.x + close.x) / 2)).toBeLessThanOrEqual(1);
 
-  // C: the four tiles in one row, then the groups and the foot with 로그인 and the mode button.
+  // C: the five tiles in two rows (106.1), then the groups and the foot with 로그인 and the mode button.
   const tiles = await drawer
     .locator('[data-group="top"] a')
     .evaluateAll((links) => links.map((link) => Math.round(link.getBoundingClientRect().y)));
-  expect(new Set(tiles).size).toBe(1);
+  expect(new Set(tiles).size).toBe(2);
   for (const name of ['시즌 정보', '메인 스토리']) {
     await expect(drawer.getByRole('link', { name })).toBeVisible();
   }
@@ -437,7 +437,7 @@ for (const width of [320, 360, 375, 390]) {
         };
       }),
     );
-    expect(tiles.length).toBe(4);
+    expect(tiles.length).toBe(5);
     for (const tile of tiles) expect(tile, tile.text ?? '').toMatchObject({ lines: 1, cut: false });
     await page.mouse.click((box.x + box.width + room) / 2, 400);
     await expect(drawer).toBeHidden();
@@ -539,18 +539,20 @@ test('the sidebar is the panel with look C, and A is the same markup without the
   await expect(side).toHaveAttribute('data-nav', 'tiles');
   await expect(page.locator('.frame-drawer')).toHaveAttribute('data-nav', 'tiles');
 
-  // C: the four top items are 2×2 tiles, 68px high, two in a row.
+  // C: the five top items are tiles, 68px high, two in a row; 모집 추천 alone on the second (106.1).
   const top = side.locator('[data-group="top"] a');
-  await expect(top).toHaveText(['홈', '미래시', '학생부', /^쿠폰/]);
+  await expect(top).toHaveText(['홈', '미래시', '모집 추천', '학생부', /^쿠폰/]);
   const boxes = await top.evaluateAll((links) =>
     links.map((link) => {
       const { x, y, height } = link.getBoundingClientRect();
       return { x, y, height };
     }),
   );
-  expect(boxes.map((box) => box.height)).toEqual([68, 68, 68, 68]);
+  expect(boxes.map((box) => box.height)).toEqual([68, 68, 68, 68, 68]);
   expect(boxes[0].y).toBe(boxes[1].y);
   expect(boxes[2].y).toBe(boxes[0].y + 68 + 8);
+  expect(boxes[2].x).toBe(boxes[0].x);
+  expect(boxes[3].y).toBe(boxes[2].y + 68 + 8);
   expect(boxes[1].x).toBeGreaterThan(boxes[0].x);
   // The current page's tile is sky.
   const current = side.locator('[aria-current="page"]');
@@ -568,7 +570,7 @@ test('the sidebar is the panel with look C, and A is the same markup without the
       return { y, height };
     }),
   );
-  expect(rows.map((row) => row.height)).toEqual([44, 44, 44, 44]);
+  expect(rows.map((row) => row.height)).toEqual([44, 44, 44, 44, 44]);
   expect(rows[1].y).toBe(rows[0].y + 44);
   // The top items have no head, so they are not indented: their padding is a head's, and a named
   // group's items stand 30px further in.
@@ -940,7 +942,7 @@ test('the cards fill the frame in columns of at least 34rem', async ({ page, con
   });
 });
 
-// 31.1 (user 2026-12-15 "로고랑 4개 메인 메뉴는 스크롤이 안 돼야해"): the logo and the four tiles stay
+// 31.1 (user 2026-12-15 "로고랑 4개 메인 메뉴는 스크롤이 안 돼야해"): the logo and the top tiles stay
 // at the top and the foot at the bottom; only the menu list between them scrolls, with its own bar.
 for (const height of [600, 800]) {
   test(`at 1280×${height} only the menu list scrolls, the logo, the tiles and the foot stay`, async ({
@@ -1064,11 +1066,11 @@ for (const [width, inDrawer] of [
     } else {
       scope = sideOf(page);
     }
-    await expect(scope.locator('[data-group="top"] a')).toHaveCount(4);
+    await expect(scope.locator('[data-group="top"] a')).toHaveCount(5);
     const measure = () =>
       scope.evaluate((root) => {
         const tiles = [...root.querySelectorAll<HTMLElement>('[data-group="top"] a')];
-        const tile = tiles[3];
+        const tile = tiles[4];
         const rect = (el: Element) => el.getBoundingClientRect();
         const icon = rect(tile.querySelector('.frame-nav-icon') as Element);
         const label = rect(tile.querySelector('.frame-word') as Element);
@@ -1101,7 +1103,7 @@ for (const [width, inDrawer] of [
         }
         return {
           iconTop: icon.top,
-          neighbourIconTop: rect(tiles[2].querySelector('.frame-nav-icon') as Element).top,
+          neighbourIconTop: rect(tiles[3].querySelector('.frame-nav-icon') as Element).top,
           hitsIcon: tagRect ? meets(tagRect, icon) : null,
           // The room between the tag and the icon: the widest of the gaps above, left and right.
           iconRoom: tagRect
@@ -1126,7 +1128,7 @@ for (const [width, inDrawer] of [
               : null,
         };
       });
-    await expect(scope.locator('[data-group="top"] a').nth(3)).toHaveAccessibleName(
+    await expect(scope.locator('[data-group="top"] a').nth(4)).toHaveAccessibleName(
       /^쿠폰 ?, beta$/,
     );
     // Measured in the site font: the fallback sets the tag lower (it swaps in later).
@@ -1138,8 +1140,8 @@ for (const [width, inDrawer] of [
     expect(after.hitsLabel).toBe(false);
     expect(after.clipped).toBe(false);
     // Where a tile stands above it (the sidebar's second row), the tag and its shadow miss it too.
-    // The sidebar's second row has a tile above it; the drawers' single row has none.
-    if (!inDrawer) expect(after.rowGap).not.toBeNull();
+    // The sidebar's third row has a tile above it, and so does the drawer's second row.
+    expect(after.rowGap).not.toBeNull();
     if (after.rowGap !== null) expect(after.hitsAbove).toBe(false);
     expect(after.tagAboveTile).toBeGreaterThan(0);
   });
@@ -1457,9 +1459,9 @@ test('in forced colors every shown rail name label is outlined', async ({ page }
   const named = sideOf(page)
     .locator(':is(a, button):has(> :is(.frame-word, .rail-tip, .theme-toggle-label))')
     .filter({ visible: true });
-  // A guest's: the four tiles, the two group icons, 소식, 제안/문의 and the foot's three (로그인 too).
-  await expect(named).toHaveCount(11);
-  for (let index = 0; index < 11; index++) {
+  // A guest's: the five tiles, the two group icons, 소식, 제안/문의 and the foot's three (로그인 too).
+  await expect(named).toHaveCount(12);
+  for (let index = 0; index < 12; index++) {
     const icon = named.nth(index);
     await icon.hover();
     const label = icon.locator('> :is(.frame-word, .rail-tip, .theme-toggle-label)');
@@ -1508,9 +1510,9 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(link.locator('.site-logo-night')).toBeHidden();
     };
 
-    // Open: 4 tiles, 2 group icons and their 2 chevrons, 소식, 제안/문의, the mode and collapse buttons.
+    // Open: 5 tiles, 2 group icons and their 2 chevrons, 소식, 제안/문의, the mode and collapse buttons.
     await logo(sideOf(page).locator('.site-name'));
-    await paint(sideOf(page), 12);
+    await paint(sideOf(page), 13);
     // The login popup's logo, on the popup's head.
     await footOf(page).getByRole('button', { name: '로그인' }).click();
     const popup = page.getByRole('dialog').locator('.dialog-head-logo');
@@ -1525,7 +1527,7 @@ for (const scheme of ['light', 'dark'] as const) {
     // The rail: no chevrons, 로그인 an icon, and the favicon mark for the logo.
     await sideOf(page).getByRole('button', { name: '사이드 메뉴 접기' }).click();
     await expect(sideOf(page)).toHaveAttribute('data-collapsed');
-    await paint(sideOf(page), 11);
+    await paint(sideOf(page), 12);
     await expect(sideOf(page).locator('.frame-mark-light')).toBeVisible();
     await expect(sideOf(page).locator('.frame-mark-dark')).toBeHidden();
 
@@ -1535,7 +1537,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await paint(barOf(page), 1);
     await menuButton(page).click();
     await logo(drawerOf(page).locator('.site-name'));
-    await paint(drawerOf(page), 11);
+    await paint(drawerOf(page), 12);
 
     // The tactic popup window has the logo of its own.
     await page.goto(`${readPath(READ_EXAMPLE_ID)}/popup`);

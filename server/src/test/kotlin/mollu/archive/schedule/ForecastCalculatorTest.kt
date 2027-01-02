@@ -782,6 +782,46 @@ class ForecastCalculatorTest {
     }
 
     @Test
+    fun `the pickup pairs are handed out per student and Korean start, without changing the rows`() {
+        val jpObservations =
+            listOf(
+                observation(Region.JP, pickup(PickupRunType.RERUN, 401, 402), "2026-12-05T11:00", days = 14),
+                observation(Region.JP, pickup(PickupRunType.RERUN, 401), "2027-01-20T11:00", days = 14),
+            )
+        val globalObservations =
+            listOf(
+                observation(Region.GLOBAL, pickup(PickupRunType.RERUN, 401), "2027-03-15T11:00", days = 14),
+                observation(Region.GLOBAL, pickup(PickupRunType.RERUN, 402), "2027-03-20T11:00", days = 14),
+                // Korea's next 401 pickup pairs with Japan's 01-20 one by order.
+                observation(Region.GLOBAL, pickup(PickupRunType.RERUN, 401), "2027-05-01T11:00", days = 14),
+            )
+        val result =
+            calculate(
+                now = kst("2027-03-21T12:00"),
+                events = borrowedLag100(),
+                firstRecordDay = LocalDate.parse("2026-12-01"),
+                jpObservations = jpObservations,
+                globalObservations = globalObservations,
+            )
+
+        assertEquals(
+            mapOf(
+                (PickupStudent(401, PickupRunType.RERUN) to kst("2027-03-15T11:00")) to kst("2026-12-05T11:00"),
+                (PickupStudent(402, PickupRunType.RERUN) to kst("2027-03-20T11:00")) to kst("2026-12-05T11:00"),
+                (PickupStudent(401, PickupRunType.RERUN) to kst("2027-05-01T11:00")) to kst("2027-01-20T11:00"),
+            ),
+            result.pickupJapanStarts,
+        )
+        assertEquals(emptyMap(), result.runJapanStarts)
+        // The rows are what they were: three confirmed pickups and no forecast (01-20 is paired).
+        assertEquals(
+            listOf(kst("2027-03-15T11:00"), kst("2027-03-20T11:00"), kst("2027-05-01T11:00")),
+            result.items.map { it.span!!.start },
+        )
+        assertTrue(result.items.all { it.state == ForecastState.CONFIRMED })
+    }
+
+    @Test
     fun `a student whose order breaks is left out of the pickup forecasts, and the kind stays shown`(
         output: CapturedOutput,
     ) {
@@ -1614,6 +1654,8 @@ class ForecastCalculatorTest {
         assertEquals(kst("2027-02-16T10:59"), runs[2].span!!.end)
         assertEquals(kst("2026-11-01T11:00"), runs[2].jpStart)
         assertEquals(emptyList(), result.hiddenKinds)
+        // The confirmed run's pair, as a whole run by its Korean start.
+        assertEquals(mapOf(kst("2026-12-20T11:00") to kst("2026-09-05T11:00")), result.runJapanStarts)
     }
 
     @Test

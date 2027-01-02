@@ -347,6 +347,8 @@ describe('the type', () => {
       '.rank-label, .rank-gap: var(--size-2xs)',
       // 쿠폰: a code of 25 characters or more on a card about a 320 window wide (89.2).
       '@container cp-card (max-width: 19.99rem) .cp-code.is-long: var(--size-2xs)',
+      // 모집 추천's column head, 2xs Bold (direction.md 106.2 "Widths").
+      '@container pk-list (width >= 48rem) .pk-columns: var(--size-2xs)',
       // The rail flyout's group name (direction.md 31.2).
       // The foot's name from 14 letters (direction.md 31.4).
       '.frame-account .account-name.is-long: var(--size-2xs)',

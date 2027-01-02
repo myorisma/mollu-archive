@@ -1,0 +1,376 @@
+/* 모집 추천 /pickups (direction.md 106) ----------------------------------------------------------- */
+
+/* The whole content box, as 쿠폰, not the 40rem text column (106.2 "Widths"). */
+.pk {
+  max-width: none;
+}
+
+/* The h1 with the page "?" (106.2); the help bubble is the 미래시 one (70). */
+.pk-title {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+.page .pk-title > h1 {
+  min-width: 0;
+  margin: 0;
+}
+
+/* The rule, one line under the plate: xs Bold --ink-muted. */
+.pk-rule {
+  margin: var(--space-3) 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.pk-count > p {
+  margin: 0;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Loading: the list's place keeps a height, so nothing jumps when the answer comes. */
+.pk-loading {
+  min-height: 14rem;
+  margin: var(--space-3) 0 0;
+  color: var(--ink-muted);
+}
+
+/* The list: one raised surface the whole content width, columns by its own width. */
+.pk-list {
+  container: pk-list / inline-size;
+  margin-top: var(--space-3);
+}
+
+.pk-none {
+  margin: 0 0 var(--space-3);
+  color: var(--ink-muted);
+}
+
+/* A pickup: its head over a full --line, then its rows with hairlines between them. */
+.pk-block + .pk-block {
+  margin-top: var(--space-5);
+}
+
+.pk-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--line);
+}
+
+.pk-head > h2 {
+  margin: 0;
+  font-size: var(--size-md);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The event name (sm Bold --ink-muted); its last word never stands alone on a line. */
+.pk-event {
+  min-width: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+.pk-head-count {
+  margin-inline-start: auto;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pk-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A row, narrow (under 48rem of list): the picture at the left; at its right the name, the reason,
+   then the shares side by side with their labels over them. */
+.pk-row {
+  position: relative;
+  display: grid;
+  grid-template-areas:
+    "face main main"
+    "face own year";
+  grid-template-columns: 4rem minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: var(--space-3);
+  row-gap: var(--space-2);
+  align-items: start;
+  padding-block: var(--space-3);
+}
+
+.pk-row + .pk-row {
+  border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+}
+
+.pk-row.is-first {
+  grid-template-areas:
+    "face main main"
+    "face own own";
+}
+
+/* The picture alone, 64px (106.3 exception to the list size): the band on its foot, 3px inside a kind rim. */
+.portrait.pk-face {
+  --portrait-width: 4rem;
+  grid-area: face;
+}
+
+.pk-face .portrait-badge {
+  bottom: 0;
+}
+
+.portrait.pk-face:is(.is-rim-regular, .is-rim-limited, .is-rim-fes, .is-rim-archive)
+  .portrait-badge {
+  bottom: 3px;
+}
+
+.pk-main {
+  grid-area: main;
+  min-width: 0;
+}
+
+/* The name's link covers the picture too (the row is its box): one link for both. */
+.pk-student {
+  color: var(--ink);
+}
+
+.pk-student::before {
+  content: "";
+  position: absolute;
+  top: var(--space-3);
+  left: 0;
+  width: 4rem;
+  height: round(down, calc(4rem * 92 / 68), 1px);
+}
+
+.pk-student:hover {
+  color: var(--link-hover);
+}
+
+.pk-student:focus-visible {
+  outline: none;
+}
+
+/* One line, never wrapped (rules §6): the costume in Medium; past the room, "…" with the title. */
+.pk-name {
+  display: block;
+  overflow: hidden;
+  font-size: var(--size-md);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pk-costume {
+  font-weight: 500;
+}
+
+.pk-reason {
+  margin: 2px 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.pk-reason-seasons {
+  display: block;
+}
+
+.pk-share {
+  grid-area: own;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.pk-share + .pk-share {
+  grid-area: year;
+}
+
+.pk-share-label {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.pk-share-value {
+  color: var(--ink-deep);
+  font-size: var(--size-md);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pk-share-assist {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.pk-share-none {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+/* The column head, from 48rem of list only. */
+.pk-columns {
+  display: none;
+}
+
+@container pk-list (width >= 40rem) {
+  .pk-reason-seasons {
+    display: inline;
+  }
+
+  .pk-reason-seasons::before {
+    content: " · ";
+  }
+}
+
+/* From 48rem: one column with a column head; the shares in their own columns, labels in the head. */
+@container pk-list (width >= 48rem) {
+  .pk-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 8rem 8rem;
+    column-gap: var(--space-3);
+    padding-top: var(--space-2);
+    color: var(--ink-muted);
+    font-size: var(--size-2xs);
+    font-weight: 700;
+  }
+
+  .pk-row {
+    grid-template-areas: "face main own year";
+    grid-template-columns: 4rem minmax(0, 1fr) 8rem 8rem;
+    align-items: center;
+  }
+
+  .pk-row.is-first {
+    grid-template-areas: "face main own own";
+  }
+
+  .pk-row:not(.is-first) .pk-share-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .pk-row.is-first .pk-share {
+    align-items: center;
+  }
+
+  .pk-student::before {
+    top: 50%;
+    translate: 0 -50%;
+  }
+}
+
+/* From 92rem (about 1920): two columns of whole pickups, in date order down the left column. */
+@container pk-list (width >= 92rem) {
+  .pk-blocks {
+    columns: 2;
+    column-gap: var(--space-6);
+  }
+
+  .pk-block {
+    break-inside: avoid;
+  }
+
+  .pk-block {
+    padding-bottom: var(--space-5);
+  }
+
+  .pk-block + .pk-block {
+    margin-top: 0;
+  }
+}
+
+/* Under 40rem of list 「추천 N명」 takes its own line. */
+@container pk-list (width < 40rem) {
+  .pk-head-count {
+    flex-basis: 100%;
+    margin-inline-start: 0;
+  }
+}
+
+/* The folded lines (106.4), inside the same surface, closed at first. */
+.pk-fold {
+  margin-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.pk-fold > .fold-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 2.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pk-fold-hint {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+@media (width < 40rem) {
+  .pk-fold-hint {
+    display: none;
+  }
+}
+
+.pk-fold-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+  gap: var(--space-3);
+  margin: var(--space-2) 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.pk-fold-list > li {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pk-fold-name {
+  display: block;
+  min-width: 0;
+  color: var(--ink);
+}
+
+.pk-fold-name:hover {
+  color: var(--link-hover);
+}
+
+.pk-fold-name .pk-name {
+  font-size: var(--size-sm);
+}
+
+.pk-fold-fact {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+/* The focus ring on the picture and the name, the link's two parts. */
+.pk-student:focus-visible::before,
+.pk-student:focus-visible .pk-name {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}

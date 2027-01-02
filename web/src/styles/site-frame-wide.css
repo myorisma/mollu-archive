@@ -550,4 +550,24 @@
   .frame-side[data-collapsed] .frame-account-place {
     min-height: 2.75rem;
   }
+
+  /*
+   * 모집 추천, the third top item, is one wide tile under 홈 | 미래시 (106.1 form B): the whole row,
+   * its drawing and word side by side, so the row keeps the tiles' 68px. Not in the rail, which has
+   * no grid.
+   */
+  .frame-side[data-nav="tiles"]:not([data-collapsed])
+    .frame-nav-group[data-group="top"]
+    li:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+
+  .frame-side[data-nav="tiles"]:not([data-collapsed])
+    .frame-nav-group[data-group="top"]
+    li:nth-child(3)
+    a {
+    flex-direction: row;
+    gap: 8px;
+    padding-block: 12px;
+  }
 }
