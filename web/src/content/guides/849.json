@@ -1,0 +1,238 @@
+[
+  {
+    "eventId": 849,
+    "number": 1,
+    "run": "first",
+    "gimmick": [
+      "사감대원들이 에리를 노려요. 에리가 쓰러지지 않게 지키면서 적을 모두 쓰러뜨리세요.",
+      "약한 적이 많이 나오니 범위 공격 학생을 데려가세요. 적은 특수장갑이라 신비 속성 공격이 잘 통해요."
+    ],
+    "parties": [
+      {
+        "slots": [
+          { "studentId": 10074, "role": "범위 공격" },
+          { "studentId": 10020, "role": "회복" },
+          null,
+          null,
+          { "studentId": 20027 },
+          null
+        ],
+        "videoId": "yiWstAF87NU",
+        "note": "세 명으로 클리어했어요. 코하루는 전무 3이고, 하나코(수영복)와 시로코(수영복)는 3성이에요."
+      },
+      {
+        "slots": [
+          { "studentId": 10100 },
+          { "studentId": 10134 },
+          { "studentId": 10135 },
+          { "studentId": 10099 },
+          { "studentId": 20041 },
+          { "studentId": 20027 }
+        ],
+        "videoId": "7_NqD2ygKlA",
+        "note": "자동 전투로 클리어한 편성이에요. 아리스(무장)는 전무 4, 시로코*테러와 호시노(무장), 리오는 전무 3이에요."
+      }
+    ],
+    "moments": [
+      "첫 번째 편성은 하나코(수영복)의 EX 스킬을 계속 쓰세요. 에리의 체력이 줄면 코하루가 알아서 회복해요."
+    ],
+    "videos": [
+      {
+        "videoId": "yiWstAF87NU",
+        "channel": "おもちチャンネル",
+        "language": "ja",
+        "server": "jp",
+        "title": "【我らオカルト研究会！】チャレンジクエスト簡単攻略解説【ブルーアーカイブ】",
+        "start": 0
+      },
+      {
+        "videoId": "7_NqD2ygKlA",
+        "channel": "ネムシ",
+        "language": "ja",
+        "server": "jp",
+        "title": "【ブルアカ】復刻 我らオカルト研究会！ 〜学園の不思議と古の呪文〜 チャレンジ & EX 星3 ミッションクリア Challenge",
+        "start": 43
+      }
+    ],
+    "checkedOn": "2027-01-03"
+  },
+  {
+    "eventId": 849,
+    "number": 2,
+    "run": "first",
+    "gimmick": [
+      "카노에와 에리, 두 명만 쓰러뜨리면 끝나요.",
+      "카노에는 중장갑이고 방어력이 아주 높아요. EX 스킬로 자신에게 걸린 약화 효과를 없애니, 방어력을 낮추는 스킬은 그 뒤에 쓰세요.",
+      "에리는 잘 쓰러지지만 공격이 강해요."
+    ],
+    "parties": [
+      {
+        "slots": [
+          { "studentId": 10111, "role": "공격" },
+          { "studentId": 10011 },
+          { "studentId": 10098, "role": "탱커" },
+          { "studentId": 10123 },
+          { "studentId": 20041 },
+          { "studentId": 20027 }
+        ],
+        "videoId": "yiWstAF87NU",
+        "note": "호시노(무장)만 전무 2이고, 세이아(수영복)는 4성, 나머지는 3성이에요."
+      },
+      {
+        "slots": [
+          { "studentId": 10111, "role": "카노에 공격" },
+          { "studentId": 10134, "role": "에리 공격" },
+          { "studentId": 10135 },
+          { "studentId": 10011 },
+          { "studentId": 20039, "role": "강화" },
+          { "studentId": 20060, "role": "강화" }
+        ],
+        "videoId": "7_NqD2ygKlA",
+        "note": "네루(교복), 아리스(무장), 키사키가 전무 4예요."
+      }
+    ],
+    "moments": [
+      "첫 번째 편성은 강화 스킬과 약화 스킬을 먼저 모두 쓰고, 네루(교복)의 EX 스킬로 공격하세요.",
+      "두 번째 편성은 이부키(수영복)로 강화한 뒤 아리스(무장)로 에리를 먼저 공격하고, 코스트를 모아 네루(교복)로 끝내세요."
+    ],
+    "videos": [
+      {
+        "videoId": "yiWstAF87NU",
+        "channel": "おもちチャンネル",
+        "language": "ja",
+        "server": "jp",
+        "title": "【我らオカルト研究会！】チャレンジクエスト簡単攻略解説【ブルーアーカイブ】",
+        "start": 105
+      },
+      {
+        "videoId": "7_NqD2ygKlA",
+        "channel": "ネムシ",
+        "language": "ja",
+        "server": "jp",
+        "title": "【ブルアカ】復刻 我らオカルト研究会！ 〜学園の不思議と古の呪文〜 チャレンジ & EX 星3 ミッションクリア Challenge",
+        "start": 173
+      }
+    ],
+    "checkedOn": "2027-01-03"
+  },
+  {
+    "eventId": 849,
+    "number": 3,
+    "run": "first",
+    "gimmick": [
+      "스위퍼는 약점 속성으로 공격해야 쓰러져요. 폭발, 관통, 신비, 진동 속성의 범위 공격 학생을 고루 데려가세요.",
+      "화면 위쪽에 서 있는 스위퍼 네 대가 속성별 게이지예요. 스위퍼를 쓰러뜨리면 게이지가 차요.",
+      "게이지 네 개가 모두 차면 보스 쿠마봇이 나와요. 중장갑이라 관통 속성 공격이 잘 통해요."
+    ],
+    "parties": [
+      {
+        "slots": [
+          { "studentId": 10074, "role": "진동 범위 공격" },
+          { "studentId": 16017 },
+          { "studentId": 10006, "role": "관통 공격과 보스 공격" },
+          { "studentId": 16013, "role": "신비 범위 공격" },
+          { "studentId": 20024, "role": "폭발 범위 공격" },
+          { "studentId": 20027 }
+        ],
+        "videoId": "yiWstAF87NU",
+        "note": "이오리는 전무 3, 코하루(수영복)는 전무 2이고, 나머지는 3성이에요."
+      }
+    ],
+    "substitutes": [
+      {
+        "party": 0,
+        "slot": 3,
+        "studentIds": [10032, 10063]
+      },
+      {
+        "party": 0,
+        "slot": 4,
+        "studentIds": [20000]
+      }
+    ],
+    "moments": [
+      "시작하면 아오바를 앞으로 옮기세요.",
+      "서두르지 말고 코스트를 모았다가 다음 무리가 나오면 쓰러뜨리세요. 마지막에는 아직 차지 않은 속성만 노리세요.",
+      "이벤트 미션까지 달성하려면 남은 시간이 2분 10초가 되기 전에 보스를 쓰러뜨리세요."
+    ],
+    "videos": [
+      {
+        "videoId": "yiWstAF87NU",
+        "channel": "おもちチャンネル",
+        "language": "ja",
+        "server": "jp",
+        "title": "【我らオカルト研究会！】チャレンジクエスト簡単攻略解説【ブルーアーカイブ】",
+        "start": 160
+      },
+      {
+        "videoId": "7_NqD2ygKlA",
+        "channel": "ネムシ",
+        "language": "ja",
+        "server": "jp",
+        "title": "【ブルアカ】復刻 我らオカルト研究会！ 〜学園の不思議と古の呪文〜 チャレンジ & EX 星3 ミッションクリア Challenge",
+        "start": 278
+      }
+    ],
+    "checkedOn": "2027-01-03"
+  },
+  {
+    "eventId": 849,
+    "number": "ex",
+    "run": "first",
+    "gimmick": [
+      "적이 학생에게 강한 약화 효과를 걸어요. 약화 효과를 해제할 수 있는 학생을 데려가세요.",
+      "예고장을 해제하지 못하면 보스의 강한 공격을 받아요.",
+      "받는 대미지를 늘리는 약화 효과도 그대로 두면 위험해요.",
+      "후반에는 보스만 쓰러뜨리면 돼요. 보스는 탄력장갑이라 진동 속성 공격이 잘 통해요."
+    ],
+    "parties": [
+      {
+        "slots": [
+          { "studentId": 10105 },
+          { "studentId": 10029, "role": "약화 효과 해제" },
+          { "studentId": 10085 },
+          { "studentId": 10122, "role": "공격" },
+          { "studentId": 20048, "role": "강화" },
+          { "studentId": 20039, "role": "강화" }
+        ],
+        "videoId": "yiWstAF87NU",
+        "note": "나츠만 전무 2이고, 미카(수영복)와 나기사(수영복)는 4성, 나머지는 3성이에요."
+      },
+      {
+        "slots": [
+          { "studentId": 10122, "role": "공격" },
+          { "studentId": 10123, "role": "강화" },
+          { "studentId": 10126, "role": "약화 효과 해제" },
+          { "studentId": 10105 },
+          { "studentId": 20041 },
+          { "studentId": 20048, "role": "강화" }
+        ],
+        "videoId": "7_NqD2ygKlA",
+        "note": "더 빨리 끝나는 편성이에요. 미카(수영복)와 나기사(수영복)는 전무 4, 리오는 전무 3이고, 카노에는 3성이에요."
+      }
+    ],
+    "moments": [
+      "첫 번째 편성은 학생의 발밑에 노란 효과가 보이면 바로 나츠의 EX 스킬을 쓰세요. 늦으면 해제하지 못해요.",
+      "시간은 넉넉해요. 서둘러 공격하기보다 쓰러지지 않는 것을 먼저 생각하세요."
+    ],
+    "videos": [
+      {
+        "videoId": "yiWstAF87NU",
+        "channel": "おもちチャンネル",
+        "language": "ja",
+        "server": "jp",
+        "title": "【我らオカルト研究会！】チャレンジクエスト簡単攻略解説【ブルーアーカイブ】",
+        "start": 331
+      },
+      {
+        "videoId": "7_NqD2ygKlA",
+        "channel": "ネムシ",
+        "language": "ja",
+        "server": "jp",
+        "title": "【ブルアカ】復刻 我らオカルト研究会！ 〜学園の不思議と古の呪文〜 チャレンジ & EX 星3 ミッションクリア Challenge",
+        "start": 582
+      }
+    ],
+    "checkedOn": "2027-01-03"
+  }
+]
