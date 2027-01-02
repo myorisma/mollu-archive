@@ -469,7 +469,7 @@ function StripSetting({
 }: {
   name: string;
   help: string;
-  /** The live line after the segments (「바꾸는 중」 or the failure); null for a setting without one. */
+  /** The live 「바꾸는 중」 after the segments; null for a setting without one. */
   status?: string | null;
   /** Saving: under 40rem the words are only read out, the pressed segment shows it (63.7a). */
   busy?: boolean;
@@ -505,16 +505,13 @@ function Setting({
 }) {
   const toast = useToast();
   const [pending, setPending] = useState<boolean | null>(null);
-  const [failed, setFailed] = useState(false);
   async function change(next: boolean) {
     if (pending !== null || next === pityAuto) return;
     setPending(next);
-    setFailed(false);
     try {
       await saveRecruitmentSettings({ pityAuto: next });
     } catch (error) {
       toast('error', `설정을 바꾸지 못했습니다.${httpText(error)}`);
-      setFailed(true);
       setPending(null);
       return;
     }
@@ -534,7 +531,7 @@ function Setting({
     <StripSetting
       name="천장 결과 자동 계산"
       help="끄면 기록마다 그냥 나옴·반천장·천장을 직접 고릅니다."
-      status={pending !== null ? '바꾸는 중' : failed ? '설정을 바꾸지 못했습니다.' : ''}
+      status={pending !== null ? '바꾸는 중' : ''}
       busy={pending !== null}
     >
       {(id) => (

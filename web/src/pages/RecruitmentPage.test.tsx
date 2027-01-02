@@ -1193,11 +1193,10 @@ describe('the list, 통계 and the setting (63.3, 63.7)', () => {
       'true',
     );
     expect(screen.getByRole('alert').textContent).toContain('설정을 바꾸지 못했습니다. (HTTP 500)');
-    // And on its own line after the segments, no longer busy.
-    expect(document.querySelector('.rr-strip-status')?.textContent).toBe(
-      '설정을 바꾸지 못했습니다.',
-    );
+    // The failure is the toast alone (65.4); the save sign is gone.
+    expect(document.querySelector('.rr-strip-status')?.textContent).toBe('');
     expect(group.getAttribute('aria-busy')).toBeNull();
+    expect(group.querySelector('.is-pending')).toBeNull();
   });
 });
 

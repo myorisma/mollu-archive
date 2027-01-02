@@ -90,14 +90,7 @@
     margin-inline-start: auto;
   }
 
-  /* A failure on a line of its own under the segments, at the right. */
-  .rr-strip-status:not(:empty) {
-    flex-basis: 100%;
-    margin-inline-start: 0;
-    text-align: end;
-  }
-
-  /* Saving moves nothing: 「바꾸는 중」 is only read out; the pressed segment shows it (design). */
+  /* Saving moves nothing: 「바꾸는 중」 is only read out; the pressed segment keeps its look with a progress cursor (design, rules §4). */
   .rr-strip-status.is-busy {
     position: absolute;
     width: 1px;
@@ -109,7 +102,6 @@
   }
 
   .rr-strip .segments.toggle-segments.is-plate > .segment.is-pending {
-    opacity: 0.6;
     cursor: progress;
   }
 }

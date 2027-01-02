@@ -357,7 +357,7 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
-test('a save moves nothing at 390 and 320: 「바꾸는 중」 is read out, the pressed segment shows it (63.7a)', async ({
+test('a save moves nothing at 390 and 320: 「바꾸는 중」 is read out, the pressed segment shows a progress cursor (63.7a)', async ({
   page,
 }) => {
   await signUp(page, MEMBER_SUBJECT, '모집회원');
@@ -389,7 +389,7 @@ test('a save moves nothing at 390 and 320: 「바꾸는 중」 is read out, the 
       getComputedStyle(button).opacity,
       getComputedStyle(button).cursor,
     ]),
-  ).toEqual(['0.6', 'progress']);
+  ).toEqual(['1', 'progress']); // No fading (rules §4): the pressed state already moved.
   for (const [index, width] of [390, 320].entries()) {
     expect
       .soft(await boxes(width), `${width}: the segments and what is below stay`)
@@ -398,29 +398,6 @@ test('a save moves nothing at 390 and 320: 「바꾸는 중」 is read out, the 
   }
   release();
   await expect(group).not.toHaveAttribute('aria-busy', 'true');
-});
-
-test('a failed save shows its line under the segments, at the right, on a phone (63.7a)', async ({
-  page,
-}) => {
-  await signUp(page, MEMBER_SUBJECT, '모집회원');
-  await serve(page, 150, 250);
-  await page.route('**/api/v1/me/recruitment/settings', (route) =>
-    route.fulfill({ status: 500, contentType: 'application/problem+json', json: { status: 500 } }),
-  );
-  await page.setViewportSize({ width: 390, height: 900 });
-  await page.goto('/me/recruitment');
-  const group = page.getByRole('group', { name: '천장 결과 자동 계산' });
-  await group.getByRole('button', { name: '끔' }).click();
-  const line = page.locator('.rr-strip-status');
-  await expect(line).toHaveText('설정을 바꾸지 못했습니다.');
-  await expect(line).toBeVisible();
-  const [segments, words] = await Promise.all([group.boundingBox(), line.boundingBox()]);
-  expect(segments && words && words.y >= segments.y + segments.height - 1).toBe(true);
-  expect(
-    segments && words && Math.abs(words.x + words.width - (segments.x + segments.width)),
-  ).toBeLessThan(2);
-  expect(await sideways(page)).toBe(0);
 });
 
 const sideways = (page: Page) =>
