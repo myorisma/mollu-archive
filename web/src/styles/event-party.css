@@ -36,40 +36,39 @@
    card's lean are about 40rem at full size, so each step keeps one row (about 85px a card from 37rem
    of content, about 50px at 390, about 41px at 320). */
 .ev-best-board.fboard {
-  --ev-best-zoom: 0.9;
+  zoom: 0.9;
   margin: var(--space-3) 0 0;
   padding-inline: 8px;
-  zoom: var(--ev-best-zoom);
   flex-wrap: nowrap;
 }
 
 @container events (inline-size < 37rem) {
   .ev-best-board.fboard {
-    --ev-best-zoom: 0.8;
+    zoom: 0.8;
   }
 }
 
 @container events (inline-size < 33rem) {
   .ev-best-board.fboard {
-    --ev-best-zoom: 0.7;
+    zoom: 0.7;
   }
 }
 
 @container events (inline-size < 29rem) {
   .ev-best-board.fboard {
-    --ev-best-zoom: 0.6;
+    zoom: 0.6;
   }
 }
 
 @container events (inline-size < 25rem) {
   .ev-best-board.fboard {
-    --ev-best-zoom: 0.53;
+    zoom: 0.53;
   }
 }
 
 @container events (inline-size < 22rem) {
   .ev-best-board.fboard {
-    --ev-best-zoom: 0.44;
+    zoom: 0.44;
   }
 }
 
