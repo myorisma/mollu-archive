@@ -1,10 +1,14 @@
 package mollu.archive.account
 
 import mollu.archive.admin.ModerationLog
+import mollu.archive.jooq.tables.references.MEMBER_GAME_PROFILES
 import mollu.archive.jooq.tables.references.STUDENTS
+import mollu.archive.security.AuthClock
 import org.jooq.DSLContext
+import org.jooq.Field
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.ZoneOffset
 
 /** A member's own account: `GET` and `PATCH /me` (plan step 5, section 6). */
 @Service
@@ -14,6 +18,7 @@ class MemberService(
     private val roles: MemberRoles,
     private val dsl: DSLContext,
     private val moderation: ModerationLog,
+    private val clock: AuthClock,
 ) {
     /** Null when there is no such member. */
     @Transactional(readOnly = true)
@@ -44,9 +49,6 @@ class MemberService(
             }
             user.dutyStudentId = id
         }
-        request.friendCode?.let {
-            user.friendCode = cleared(it, Namecard::friendCode, AccountError.INVALID_FRIEND_CODE)
-        }
         request.memberCode?.let {
             user.memberCode = cleared(it, Namecard::memberCode, AccountError.INVALID_MEMBER_CODE)
         }
@@ -56,6 +58,120 @@ class MemberService(
             user.namecardLine = cleared(it, Namecard::line, AccountError.INVALID_NAMECARD_LINE)
         }
         return toResponse(user)
+    }
+
+    /**
+     * `PUT /me/game-profiles/{server}` (plan 5.1): changes the fields [request] has; an empty text
+     * clears its field. Null when there is no such member.
+     *
+     * @throws AccountException the code of the first field that breaks its rule; nothing changed then.
+     */
+    @Transactional
+    fun putGameProfile(
+        memberId: Long,
+        server: String,
+        request: GameProfileRequest,
+    ): MeResponse? {
+        val user = users.findById(memberId).orElse(null) ?: return null
+        saveGameProfile(memberId, gameServer(server), request)
+        return toResponse(user)
+    }
+
+    /**
+     * `DELETE /me/game-profiles/{server}/{field}` (plan 5.1): empties `friendCode` or
+     * `ingameNickname` (auto-accept, once said, is never emptied); open under 쓰기 정지, as it only
+     * shows less (plan 14, R12).
+     * Null when there is no such member.
+     */
+    @Transactional
+    fun clearGameProfileField(
+        memberId: Long,
+        server: String,
+        field: String,
+    ): MeResponse? {
+        val user = users.findById(memberId).orElse(null) ?: return null
+        val game = gameServer(server)
+        val column =
+            when (field) {
+                "friendCode" -> MEMBER_GAME_PROFILES.FRIEND_CODE
+                "ingameNickname" -> MEMBER_GAME_PROFILES.INGAME_NICKNAME
+                else -> throw AccountException(AccountError.GAME_PROFILE_NOT_FOUND)
+            }
+        write(memberId, game, mapOf(column to null))
+        return toResponse(user)
+    }
+
+    /** `PUT` and `DELETE /me/profile-public` (plan 5.1, D9). Null when there is no such member. */
+    @Transactional
+    fun setProfilePublic(
+        memberId: Long,
+        on: Boolean,
+    ): MeResponse? {
+        val user = users.findById(memberId).orElse(null) ?: return null
+        user.profilePublic = on
+        return toResponse(user)
+    }
+
+    private fun gameServer(code: String): GameServer =
+        GameServer.fromCode(code) ?: throw AccountException(AccountError.GAME_PROFILE_NOT_FOUND)
+
+    /** Checks every field of [request] first, so a refused one changes nothing. */
+    private fun saveGameProfile(
+        memberId: Long,
+        server: GameServer,
+        request: GameProfileRequest,
+    ) {
+        val friendCode =
+            request.friendCode?.let { raw ->
+                cleared(raw, { Namecard.friendCode(it, server) }, AccountError.INVALID_FRIEND_CODE)
+            }
+        val nickname =
+            request.ingameNickname?.let { cleared(it, Namecard::ingameNickname, AccountError.INVALID_INGAME_NICKNAME) }
+        val t = MEMBER_GAME_PROFILES
+        val values =
+            buildMap<Field<*>, Any?> {
+                if (request.friendCode != null) put(t.FRIEND_CODE, friendCode)
+                if (request.ingameNickname != null) put(t.INGAME_NICKNAME, nickname)
+                request.autoAccept?.let { put(t.AUTO_ACCEPT, it) }
+            }
+        if (values.isNotEmpty()) write(memberId, server, values)
+    }
+
+    private fun profiles(memberId: Long): List<GameProfileResponse> =
+        dsl
+            .selectFrom(MEMBER_GAME_PROFILES)
+            .where(MEMBER_GAME_PROFILES.USER_ID.eq(memberId))
+            .fetch {
+                GameProfileResponse(GameServer.fromCode(it.server!!)!!, it.friendCode, it.ingameNickname, it.autoAccept)
+            }.sortedBy { it.server.ordinal }
+
+    /**
+     * Sets only [values] on the row of [server], so two saves of different fields never undo each
+     * other; a row left with nothing in it is deleted.
+     */
+    private fun write(
+        memberId: Long,
+        server: GameServer,
+        values: Map<Field<*>, Any?>,
+    ) {
+        val t = MEMBER_GAME_PROFILES
+        val key = t.USER_ID.eq(memberId).and(t.SERVER.eq(server.code))
+        val at = clock.now().atOffset(ZoneOffset.UTC)
+        dsl
+            .insertInto(t)
+            .set(t.USER_ID, memberId)
+            .set(t.SERVER, server.code)
+            .set(values)
+            .set(t.UPDATED_AT, at)
+            .onConflict(t.USER_ID, t.SERVER)
+            .doUpdate()
+            .set(values)
+            .set(t.UPDATED_AT, at)
+            .execute()
+        dsl
+            .deleteFrom(t)
+            .where(key, t.FRIEND_CODE.isNull, t.INGAME_NICKNAME.isNull, t.AUTO_ACCEPT.isNull)
+            .execute()
     }
 
     /** Closes the reset notice (spec 8 `DELETE /me/display-name-reset`); nothing to close is fine. */
@@ -81,6 +197,7 @@ class MemberService(
                     .where(STUDENTS.ID.eq(it))
                     .fetchOne(STUDENTS.OFFICIAL_LINE)
             }
+        val gameProfiles = profiles(user.id!!)
         return MeResponse(
             displayName = user.displayName,
             role = user.role,
@@ -88,7 +205,6 @@ class MemberService(
             identities = linked.map { IdentityResponse(it.provider) },
             adminProvider = linked.firstOrNull { roles.isAdmin(it.provider, it.subject) }?.provider,
             dutyStudentId = user.dutyStudentId,
-            friendCode = user.friendCode,
             memberCode = user.memberCode,
             namecardBackground = user.namecardBackground,
             namecardLineMode = user.namecardLineMode,
@@ -100,6 +216,8 @@ class MemberService(
                     NamecardLineMode.CUSTOM -> user.namecardLine
                     NamecardLineMode.HIDDEN -> null
                 },
+            profilePublic = user.profilePublic,
+            gameProfiles = gameProfiles,
             writeSuspension =
                 user.writeSuspendedAt?.let { WriteSuspensionResponse(it, moderation.suspensionReason(user.id!!)) },
             displayNameReset =

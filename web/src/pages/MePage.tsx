@@ -25,6 +25,8 @@ import {
   unlinkProvider,
   withdraw,
 } from '../api';
+import { ASSIST_OPEN } from '../assist';
+import { AssistProfile } from '../components/AssistProfile';
 import { BasicInfo } from '../components/BasicInfo';
 import { Dialog } from '../components/Dialog';
 import { useGameButton } from '../components/GameButton';
@@ -89,6 +91,8 @@ function MemberInfo({ me }: { me: Me }) {
           <Namecard me={me} />
           <BasicInfo me={me} />
         </div>
+        {/* Until the board opens, the admin alone, to try it first (76.7). */}
+        {(ASSIST_OPEN || me.role === 'admin') && <AssistProfile me={me} />}
         <SignInSecurity me={me} />
         <div className="me-account">
           <span className="me-joined">

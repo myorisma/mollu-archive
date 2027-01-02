@@ -45,14 +45,34 @@ data class UpdateMeRequest(
     /** The 당번 학생's ID; `null` clears it (left out: unchanged). */
     @field:Schema(types = ["integer", "null"], format = "int32")
     val dutyStudentId: Optional<Int>? = null,
-    /** Exactly 8 upper-case letters (spaces dropped, case folded); `""` clears it. */
-    val friendCode: String? = null,
     /** Exactly 13 upper-case letters and digits (spaces dropped, case folded); `""` clears it. */
     val memberCode: String? = null,
     val namecardBackground: NamecardBackground? = null,
     val namecardLineMode: NamecardLineMode? = null,
     /** The member's own line: 1 to 40 characters, the display name's character rules; `""` clears it. */
     val namecardLine: String? = null,
+)
+
+/**
+ * `PUT /me/game-profiles/{server}` (plan 5.1): a field left out is unchanged; `""` clears a text
+ * field. `DELETE /me/game-profiles/{server}/{field}` empties a text field, also under 쓰기 정지.
+ */
+data class GameProfileRequest(
+    /** Exactly 8 upper-case letters (spaces dropped, case folded), for both servers for now. */
+    val friendCode: String? = null,
+    /** 1 to 20 characters, trimmed, one line, no invisible character. */
+    val ingameNickname: String? = null,
+    /** 자동 수락 (true) or 직접 확인 (false); once said it changes, never back to "not said". */
+    val autoAccept: Boolean? = null,
+)
+
+/** One server's game profile, the member's own. Empty fields are left out. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class GameProfileResponse(
+    val server: GameServer,
+    val friendCode: String? = null,
+    val ingameNickname: String? = null,
+    val autoAccept: Boolean? = null,
 )
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -73,7 +93,6 @@ data class MeResponse(
      * empty. The 당번 학생 is left out when none was picked or the student is gone.
      */
     val dutyStudentId: Int? = null,
-    val friendCode: String? = null,
     /** Private: never shown to anyone but the member. */
     val memberCode: String? = null,
     val namecardBackground: NamecardBackground,
@@ -90,6 +109,10 @@ data class MeResponse(
      * own line when there is none; with `custom` the own line; with `hidden` none. Left out: no line.
      */
     val cardLine: String? = null,
+    /** 프로필 공개 (plan 5.1): off until the member turns it on. */
+    val profilePublic: Boolean,
+    /** The member's game profiles, Korea first; a server with nothing saved is not listed. */
+    val gameProfiles: List<GameProfileResponse>,
     /**
      * 쓰기 정지 (spec 11.4): the writes others see are refused with `writeSuspended` until lifted.
      * Left out while the member may write.

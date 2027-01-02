@@ -119,6 +119,8 @@ class WriteSuspensionTest : CardPictureDbTest() {
                 HttpMethod.PUT to "/api/v1/tactics/$publicId/like",
                 HttpMethod.POST to "/api/v1/tactics/$publicId/pictures",
                 HttpMethod.PATCH to "/api/v1/me",
+                HttpMethod.PUT to "/api/v1/me/game-profiles/kr",
+                HttpMethod.PUT to "/api/v1/me/profile-public",
             )
         for ((method, path) in refused) {
             val actions = write(method, path, TacticApiTest.CREATE_BODY).andExpect { status { isForbidden() } }
@@ -139,6 +141,8 @@ class WriteSuspensionTest : CardPictureDbTest() {
                 HttpMethod.DELETE to "/api/v1/tactics/$publicId/like",
                 HttpMethod.PATCH to "/api/v1/me/passkeys/AAAA",
                 HttpMethod.POST to "/logout",
+                HttpMethod.DELETE to "/api/v1/me/game-profiles/kr/friendCode",
+                HttpMethod.DELETE to "/api/v1/me/profile-public",
                 HttpMethod.DELETE to "/api/v1/me",
             )
         for ((method, path) in allowed) {

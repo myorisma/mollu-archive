@@ -128,6 +128,11 @@ class SecurityConfig {
                 // Leaving the service, and linking and unlinking a social login (spec 8, step 13).
                 authorize(HttpMethod.DELETE, "/api/v1/me", hasRole(MEMBER))
                 authorize(HttpMethod.DELETE, "/api/v1/me/display-name-reset", hasRole(MEMBER))
+                // The game profiles and 프로필 공개 (plan 2026-12-22 5.1, 14).
+                authorize(HttpMethod.PUT, "/api/v1/me/game-profiles/*", hasRole(MEMBER))
+                authorize(HttpMethod.DELETE, "/api/v1/me/game-profiles/*/*", hasRole(MEMBER))
+                authorize(HttpMethod.PUT, "/api/v1/me/profile-public", hasRole(MEMBER))
+                authorize(HttpMethod.DELETE, "/api/v1/me/profile-public", hasRole(MEMBER))
                 authorize(HttpMethod.POST, "/api/v1/me/identities/*/link", hasRole(MEMBER))
                 authorize(HttpMethod.DELETE, "/api/v1/me/identities/*", hasRole(MEMBER))
                 // The member's passkeys (spec 8): the list, renaming one and deleting one.

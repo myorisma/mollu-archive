@@ -126,6 +126,11 @@ export type SignupStatus = components['schemas']['SignupStatusResponse'];
 export type PendingIdentity = components['schemas']['PendingIdentityResponse'];
 export type SignUpRequest = components['schemas']['SignUpRequest'];
 export type UpdateMeRequest = components['schemas']['UpdateMeRequest'];
+export type GameProfile = components['schemas']['GameProfileResponse'];
+export type GameProfileRequest = components['schemas']['GameProfileRequest'];
+export type GameServer = GameProfile['server'];
+/** The fields a DELETE empties; auto-accept, once said, is only changed. */
+export type GameProfileField = 'friendCode' | 'ingameNickname';
 export type Passkey = components['schemas']['PasskeyResponse'];
 export type LinkStart = components['schemas']['LinkStartResponse'];
 export type PasskeyList = Passkey[];
@@ -208,6 +213,9 @@ export type ErrorCode =
   | 'invalidMemberCode'
   | 'invalidNamecardLine'
   | 'studentNotFound'
+  // The game profiles (plan 2026-12-22 5.1): the nickname's rule, a server or field that is not one.
+  | 'invalidIngameNickname'
+  | 'gameProfileNotFound'
   // 내 학생 (spec 8): a value out of its range, a student twice or over 500, a student not owned.
   | 'invalidStudentSpec'
   | 'invalidStudents'
@@ -969,6 +977,25 @@ export async function deletePasskey(id: string): Promise<void> {
 
 export function updateMe(request: UpdateMeRequest): Promise<Me> {
   return sendJson<Me>('PATCH', '/api/v1/me', request);
+}
+
+/**
+ * Saves fields of one server's game profile (plan 2026-12-22 5.1); a field left out stays.
+ *
+ * @throws ApiError 400 `invalidFriendCode` / `invalidIngameNickname`, 403 `writeSuspended`, 401.
+ */
+export function putGameProfile(server: GameServer, request: GameProfileRequest): Promise<Me> {
+  return sendJson<Me>('PUT', `/api/v1/me/game-profiles/${server}`, request);
+}
+
+/** Empties one text field of a game profile; open under 쓰기 정지. */
+export function clearGameProfileField(server: GameServer, field: GameProfileField): Promise<Me> {
+  return sendJson<Me>('DELETE', `/api/v1/me/game-profiles/${server}/${field}`);
+}
+
+/** Turns 프로필 공개 on (PUT; 403 `writeSuspended` under 쓰기 정지) or off (DELETE, always open). */
+export function setProfilePublic(on: boolean): Promise<Me> {
+  return sendJson<Me>(on ? 'PUT' : 'DELETE', '/api/v1/me/profile-public');
 }
 
 /**

@@ -740,6 +740,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/game-profiles/{server}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["putGameProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/game-profiles/{server}/{field}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["clearGameProfileField"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/identities/{provider}": {
         parameters: {
             query?: never;
@@ -818,6 +850,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["renamePasskey"];
+        trace?: never;
+    };
+    "/api/v1/me/profile-public": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["turnProfilePublicOn"];
+        post?: never;
+        delete: operations["turnProfilePublicOff"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/me/recruitment": {
@@ -2297,6 +2345,18 @@ export interface components {
             new?: string | null;
             pickup?: string | null;
         };
+        GameProfileRequest: {
+            autoAccept?: boolean | null;
+            friendCode?: string | null;
+            ingameNickname?: string | null;
+        };
+        GameProfileResponse: {
+            autoAccept?: boolean | null;
+            friendCode?: string | null;
+            ingameNickname?: string | null;
+            /** @enum {string} */
+            server: "kr" | "jp";
+        };
         GiftGradeIcons: {
             best?: string | null;
             like?: string | null;
@@ -2631,7 +2691,7 @@ export interface components {
             displayNameReset?: components["schemas"]["DisplayNameResetResponse"] | null;
             /** Format: int32 */
             dutyStudentId?: number | null;
-            friendCode?: string | null;
+            gameProfiles: components["schemas"]["GameProfileResponse"][];
             identities: components["schemas"]["IdentityResponse"][];
             /** Format: date-time */
             joinedAt: string;
@@ -2642,6 +2702,7 @@ export interface components {
             /** @enum {string} */
             namecardLineMode: "official" | "custom" | "hidden";
             officialLine?: string | null;
+            profilePublic: boolean;
             /** @enum {string} */
             role: "member" | "admin";
             writeSuspension?: components["schemas"]["WriteSuspensionResponse"] | null;
@@ -4478,7 +4539,6 @@ export interface components {
             displayName?: string | null;
             /** Format: int32 */
             dutyStudentId?: number | null;
-            friendCode?: string | null;
             memberCode?: string | null;
             /** @enum {string|null} */
             namecardBackground?: "sky" | "sunset" | "night" | "triangles" | "plate" | null;
@@ -6449,7 +6509,7 @@ export interface operations {
                     "application/json": components["schemas"]["MeResponse"];
                 };
             };
-            /** @description `code`: `invalidDisplayName`, `invalidFriendCode`, `invalidMemberCode`, `invalidNamecardLine` or `studentNotFound` (the first field that breaks its rule; nothing is changed). Without a `code`: the body is not readable (an unknown background or line mode included). */
+            /** @description `code`: `invalidDisplayName`, `invalidMemberCode`, `invalidNamecardLine` or `studentNotFound` (the first field that breaks its rule; nothing is changed). Without a `code`: the body is not readable (an unknown background or line mode included). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -6590,6 +6650,118 @@ export interface operations {
             };
             /** @description `code`: `csrf`. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    putGameProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GameProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description The fields sent are saved; the others are as they were. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+            /** @description `code`: `invalidFriendCode` or `invalidIngameNickname` (nothing is changed). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `unauthenticated`. Not logged in as a member. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `writeSuspended` or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `gameProfileNotFound`. The server is not `kr` or `jp`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    clearGameProfileField: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server: string;
+                field: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The field is empty now, also when it was. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+            /** @description `code`: `unauthenticated`. Not logged in as a member. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `gameProfileNotFound`. The server is not `kr` or `jp`, or the field not `friendCode` or `ingameNickname`. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6862,6 +7034,82 @@ export interface operations {
             };
             /** @description `code`: `passkeyNotFound`. The member has no passkey with this id (another member's included). */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    turnProfilePublicOn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 프로필 공개 is on, also when it was. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+            /** @description `code`: `unauthenticated`. Not logged in as a member. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `writeSuspended` or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    turnProfilePublicOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 프로필 공개 is off, also when it was. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+            /** @description `code`: `unauthenticated`. Not logged in as a member. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `csrf`. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

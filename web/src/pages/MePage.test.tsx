@@ -52,8 +52,10 @@ function serveMember(
   me: Me,
   patch?: (request: { body: unknown }) => Response | Promise<Response>,
   students: Student[] = STUDENTS,
+  routes: Parameters<typeof fakeServer>[0] = {},
 ) {
   return fakeServer({
+    ...routes,
     'GET /api/v1/me': () => Response.json(me),
     'PATCH /api/v1/me': patch ?? (() => Response.json(member({ displayName: '새이름' }))),
     'POST /logout': () => new Response(null, { status: 204 }),
@@ -380,7 +382,10 @@ describe('MePage, the A form (direction.md 97.2)', () => {
 
 describe('the codes in 기본 정보', () => {
   it('turns letters uppercase as typed, keeping the caret, and saves the code', async () => {
-    const server = serveMember(member(), () => Response.json(member({ friendCode: 'ABCDEFGH' })));
+    const server = serveMember(member(), undefined, STUDENTS, {
+      'PUT /api/v1/me/game-profiles/kr': () =>
+        Response.json(member({ gameProfiles: [{ server: 'kr', friendCode: 'ABCDEFGH' }] })),
+    });
     await openCard();
     const code = field('친구 코드');
     expect(code.getAttribute('autocapitalize')).toBe('characters');
@@ -399,7 +404,8 @@ describe('the codes in 기본 정보', () => {
 
     fireEvent.click(save());
     await act(() => settle());
-    expect(server.sent.find((request) => request.method === 'PATCH')?.body).toEqual({
+    // The 한국 game profile's code (plan 2026-12-22 14), one field.
+    expect(server.sent.find((request) => request.method === 'PUT')?.body).toEqual({
       friendCode: 'ABXDEFGH',
     });
     expect(doneToast()).toBe('친구 코드를 수정했습니다.');
@@ -450,8 +456,11 @@ describe('the codes in 기본 정보', () => {
   });
 
   it('refuses a code off its rule without a request, and clears one saved empty', async () => {
-    const server = serveMember(member({ friendCode: 'ABCDEFG' }), () =>
-      Response.json(member({ friendCode: null })),
+    const server = serveMember(
+      member({ gameProfiles: [{ server: 'kr', friendCode: 'ABCDEFG' }] }),
+      undefined,
+      STUDENTS,
+      { 'DELETE /api/v1/me/game-profiles/kr/friendCode': () => Response.json(member()) },
     );
     await openCard();
 
@@ -464,15 +473,13 @@ describe('the codes in 기본 정보', () => {
         '친구 코드는 영문 대문자 8자입니다.',
       );
     }
-    expect(server.requests()).not.toContain('PATCH /api/v1/me');
+    expect(server.requests()).not.toContain('PUT /api/v1/me/game-profiles/kr');
 
     fireEvent.change(field('친구 코드'), { target: { value: '  ' } });
     save().focus();
     fireEvent.click(save());
     await act(() => settle());
-    expect(server.sent.find((request) => request.method === 'PATCH')?.body).toEqual({
-      friendCode: '',
-    });
+    expect(server.requests()).toContain('DELETE /api/v1/me/game-profiles/kr/friendCode');
     expect(doneToast()).toBe('친구 코드를 삭제했습니다.');
     // Cleared: the empty field again, with the focus, as 저장 has gone; no copy icon.
     expect(field('친구 코드').value).toBe('');
@@ -874,5 +881,145 @@ describe('MePage for a visitor', () => {
     render(<App />);
 
     expect(screen.getByRole('status').textContent).toBe('불러오는 중입니다.');
+  });
+});
+
+describe('조력자 찾기 in 내 정보 (direction.md 76.7 "내 정보, from 2027-01-03")', () => {
+  const assist = () => screen.getByRole('region', { name: '조력자 찾기' });
+  const server = (name: string) => within(assist()).getByRole('region', { name });
+  const admin = (changes: Partial<Me> = {}) => member({ role: 'admin', ...changes });
+
+  it('is the admin alone until the board opens; a member keeps the 친구 코드 row of 기본 정보', async () => {
+    serveMember(member());
+    await openCard();
+    expect(screen.queryByRole('region', { name: '조력자 찾기' })).toBeNull();
+    expect(field('친구 코드')).toBeTruthy();
+    cleanup();
+
+    serveMember(admin());
+    await openCard();
+    // 기본 정보 loses its 친구 코드: the code is per server now.
+    expect(within(basic()).queryByRole('textbox', { name: '친구 코드' })).toBeNull();
+    // Between 기본 정보 and 인증 및 보안.
+    const security = screen.getByRole('region', { name: '인증 및 보안' });
+    expect(assist().nextElementSibling).toBe(security);
+    expect(
+      within(assist())
+        .getAllByRole('heading', { level: 3 })
+        .map((head) => head.textContent),
+    ).toEqual(['한국', '일본']);
+    const kr = server('한국');
+    expect(within(kr).getByRole('textbox', { name: '친구 코드' })).toBeTruthy();
+    expect(
+      (within(kr).getByRole('textbox', { name: '인게임 닉네임' }) as HTMLInputElement).placeholder,
+    ).toBe('선택');
+    // 친구 신청: neither pressed until the member picks.
+    const accept = within(kr).getByRole('group', { name: '친구 신청' });
+    expect(
+      within(accept)
+        .getAllByRole('button')
+        .map((part) => [part.textContent, part.getAttribute('aria-pressed')]),
+    ).toEqual([
+      ['자동 수락', 'false'],
+      ['직접 확인', 'false'],
+    ]);
+    expect(
+      within(assist()).getByRole('switch', { name: '프로필 공개' }).getAttribute('aria-checked'),
+    ).toBe('false');
+    expect(assist().textContent).toContain(
+      '글을 올리면 닉네임과 명함은 누구에게나, 친구 코드와 인게임 닉네임은 로그인한 선생님에게 보입니다.',
+    );
+  });
+
+  it('switches 프로필 공개 on and off, each with its toast', async () => {
+    const requests = serveMember(admin(), undefined, STUDENTS, {
+      'PUT /api/v1/me/profile-public': () => Response.json(admin({ profilePublic: true })),
+      'DELETE /api/v1/me/profile-public': () => Response.json(admin()),
+    });
+    await openCard();
+    const toggle = () => within(assist()).getByRole('switch', { name: '프로필 공개' });
+
+    fireEvent.click(toggle());
+    await act(() => settle());
+    expect(toggle().getAttribute('aria-checked')).toBe('true');
+    expect(doneToast()).toBe('프로필을 공개했습니다.');
+
+    fireEvent.click(toggle());
+    await act(() => settle());
+    expect(toggle().getAttribute('aria-checked')).toBe('false');
+    expect(doneToast()).toBe('프로필 공개를 껐습니다.');
+    expect(requests.requests()).toEqual(
+      expect.arrayContaining(['PUT /api/v1/me/profile-public', 'DELETE /api/v1/me/profile-public']),
+    );
+  });
+
+  it('saves each field of one server on its own', async () => {
+    const saved = admin({
+      gameProfiles: [
+        { server: 'jp', friendCode: 'ABCDEFGH', ingameNickname: '지어낸닉', autoAccept: true },
+      ],
+    });
+    const requests = serveMember(admin(), undefined, STUDENTS, {
+      'PUT /api/v1/me/game-profiles/jp': () => Response.json(saved),
+      'DELETE /api/v1/me/game-profiles/jp/ingameNickname': () => Response.json(admin()),
+    });
+    await openCard();
+    const jp = server('일본');
+
+    fireEvent.change(within(jp).getByRole('textbox', { name: '인게임 닉네임' }), {
+      target: { value: '  지어낸닉 ' },
+    });
+    fireEvent.click(within(jp).getByRole('button', { name: /^저장/ }));
+    await act(() => settle());
+    expect(requests.sent.at(-1)?.body).toEqual({ ingameNickname: '지어낸닉' });
+    expect(doneToast()).toBe('인게임 닉네임을 수정했습니다.');
+
+    fireEvent.click(within(server('일본')).getByRole('button', { name: '직접 확인' }));
+    await act(() => settle());
+    expect(requests.sent.at(-1)?.body).toEqual({ autoAccept: false });
+    expect(doneToast()).toBe('친구 신청을 수정했습니다.');
+    expect(
+      within(server('일본'))
+        .getByRole('button', { name: '자동 수락' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+
+    fireEvent.change(within(server('일본')).getByRole('textbox', { name: '인게임 닉네임' }), {
+      target: { value: '' },
+    });
+    fireEvent.click(within(server('일본')).getByRole('button', { name: /^저장/ }));
+    await act(() => settle());
+    expect(requests.requests()).toContain('DELETE /api/v1/me/game-profiles/jp/ingameNickname');
+    expect(doneToast()).toBe('인게임 닉네임을 삭제했습니다.');
+  });
+
+  it('keeps a nickname over 20 characters at the field, without a request', async () => {
+    const requests = serveMember(admin());
+    await openCard();
+    const nickname = within(server('한국')).getByRole('textbox', { name: '인게임 닉네임' });
+
+    fireEvent.change(nickname, { target: { value: '가'.repeat(21) } });
+    fireEvent.click(within(server('한국')).getByRole('button', { name: /^저장/ }));
+    await act(() => settle());
+    expect(within(server('한국')).getByRole('alert').textContent).toBe(
+      '인게임 닉네임은 앞뒤 공백을 뺀 1~20자입니다.',
+    );
+    expect(requests.requests().some((each) => each.startsWith('PUT'))).toBe(false);
+  });
+
+  it('tells a suspended member in a toast that switching on was refused', async () => {
+    serveMember(admin(), undefined, STUDENTS, {
+      'PUT /api/v1/me/profile-public': () => problem(403, 'writeSuspended'),
+    });
+    await openCard();
+
+    fireEvent.click(within(assist()).getByRole('switch', { name: '프로필 공개' }));
+    await act(() => settle());
+    expect(document.body.textContent).toContain(
+      '글쓰기가 정지된 계정이라 프로필을 공개할 수 없습니다.',
+    );
+    expect(
+      within(assist()).getByRole('switch', { name: '프로필 공개' }).getAttribute('aria-checked'),
+    ).toBe('false');
   });
 });

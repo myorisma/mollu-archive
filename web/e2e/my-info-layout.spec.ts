@@ -41,10 +41,16 @@ async function member(page: Page): Promise<void> {
   await signUp(page, SUBJECT, NAME);
   await withDatabase(async (db) => {
     await db.query(
-      `update ${table('users')} set friend_code = 'ABCDEFGH', member_code = 'A1B2C3D4E5F6G',
+      `update ${table('users')} set member_code = 'A1B2C3D4E5F6G',
         namecard_line_mode = 'custom', namecard_line = $2
         where id = (select user_id from ${table('user_identities')} where subject = $1)`,
       [SUBJECT, LINE],
+    );
+    // The 친구 코드 of 기본 정보 is the 한국 game profile's (plan 2026-12-22 14).
+    await db.query(
+      `insert into ${table('member_game_profiles')} (user_id, server, friend_code, updated_at)
+        select user_id, 'kr', 'ABCDEFGH', now() from ${table('user_identities')} where subject = $1`,
+      [SUBJECT],
     );
   });
 }

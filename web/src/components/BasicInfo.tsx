@@ -9,12 +9,13 @@ import {
   useState,
 } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import type { Me } from '../api';
+import { clearGameProfileField, type Me, putGameProfile } from '../api';
+import { ASSIST_OPEN } from '../assist';
 import { DISPLAY_NAME_MAX_LENGTH, displayNameLength, hasDisplayNameLength } from '../displayName';
 import { codeMessage } from '../errorMessages';
 import { CopyButton, useCopyText } from './CopyButton';
 import { IgField } from './IgField';
-import { type SaveMe, type SaveRefusal, useSaveMe } from './Namecard';
+import { type SaveRefusal, useSaveMe } from './Namecard';
 import { useFailureToast } from './Toast';
 
 /** The code rules of spec 6.2, as the server checks them; the placeholder is the format (65.1). */
@@ -43,7 +44,8 @@ function codeOf(raw: string): string {
 /**
  * 기본 정보 (direction.md 97.2): 닉네임, 친구 코드 and 회원 코드, each an always-open 36px
  * `IgField` with its label (beside it from 64rem, above it under). Under 80rem it sits in the 명함
- * under a dotted line; from 80rem it is the first settings section right of the 명함.
+ * under a dotted line; from 80rem it is the first settings section right of the 명함. The 친구 코드
+ * is the 한국 game profile's; it leaves for the 조력자 찾기 section where that shows (76.7).
  */
 export function BasicInfo({ me }: { me: Me }) {
   const titleId = useId();
@@ -78,14 +80,41 @@ export function BasicInfo({ me }: { me: Me }) {
             : `화면에는 "이름 선생님"으로 보입니다. 1~${DISPLAY_NAME_MAX_LENGTH}자`
         }
       />
-      <Code field="friendCode" value={me.friendCode ?? ''} send={send} />
-      <Code field="memberCode" value={me.memberCode ?? ''} send={send} />
+      {!ASSIST_OPEN && me.role !== 'admin' && (
+        <Code
+          field="friendCode"
+          value={me.gameProfiles.find((each) => each.server === 'kr')?.friendCode ?? ''}
+          save={(code, done) =>
+            send(
+              () =>
+                code === ''
+                  ? clearGameProfileField('kr', 'friendCode')
+                  : putGameProfile('kr', { friendCode: code }),
+              done,
+            )
+          }
+        />
+      )}
+      <Code
+        field="memberCode"
+        value={me.memberCode ?? ''}
+        save={(code, done) => send({ memberCode: code }, done)}
+      />
     </section>
   );
 }
 
 /** One code (direction.md 65.1, 97.2): uppercase as typed, its copy icon in the field once saved. */
-function Code({ field, value, send }: { field: CodeField; value: string; send: SaveMe }) {
+export function Code({
+  field,
+  value,
+  save,
+}: {
+  field: CodeField;
+  value: string;
+  /** Sends the code ('' clears it); [done] is 기본 정보's toast for it. */
+  save: (code: string, done: string) => Promise<SaveRefusal | null>;
+}) {
   const { label, pattern, error, placeholder } = CODES[field];
   const copyText = useCopyText();
   return (
@@ -101,10 +130,7 @@ function Code({ field, value, send }: { field: CodeField; value: string; send: S
       }}
       save={(draft) => {
         const code = codeOf(draft);
-        return send(
-          { [field]: code },
-          code === '' ? `${label}를 삭제했습니다.` : `${label}를 수정했습니다.`,
-        );
+        return save(code, code === '' ? `${label}를 삭제했습니다.` : `${label}를 수정했습니다.`);
       }}
       saved={(input) =>
         value !== '' && (
@@ -136,7 +162,7 @@ function Code({ field, value, send }: { field: CodeField; value: string; send: S
  * caret and the selection kept; during an IME composition the value is left alone until it ends
  * (5.10b). [saved] draws what sits at the end while nothing is changed (a code's copy icon).
  */
-function SettingField({
+export function SettingField({
   label,
   value,
   placeholder,

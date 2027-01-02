@@ -59,9 +59,8 @@ class UserAccount(
     @Column(name = "duty_student_id")
     var dutyStudentId: Int? = null
 
-    /** As [Namecard.code] left it. */
-    @Column(name = "friend_code", length = Namecard.FRIEND_CODE_LENGTH)
-    var friendCode: String? = null
+    // `friend_code` (V35) is not mapped: the codes are in `member_game_profiles` from V101 on, and
+    // a later migration drops the column.
 
     /** As [Namecard.code] left it. Never shown to anyone but the member. */
     @Column(name = "member_code", length = Namecard.MEMBER_CODE_LENGTH)
@@ -78,6 +77,10 @@ class UserAccount(
     /** The member's own 대표 대사, as [Namecard.line] left it; kept when the mode changes. */
     @Column(name = "namecard_line", length = Namecard.LINE_LENGTH)
     var namecardLine: String? = null
+
+    /** 프로필 공개 (plan 5.1, D9): one switch for both servers' game profiles. */
+    @Column(name = "profile_public", nullable = false)
+    var profilePublic: Boolean = false
 }
 
 /** A provider login of a member, table `user_identities`. One per provider and member. */
