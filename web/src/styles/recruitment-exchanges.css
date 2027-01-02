@@ -236,17 +236,23 @@
   }
 }
 
-/* The period's right end (design, after PR 715): the heading and the card at the period's top end
-   on the record cards' right edge. In one column that is 50rem past the cards' 26px indent (12px
-   margin, 12px padding, 2px line); from 100rem the cards fill the grid, and so do these. */
+/* The period's right end in the records list (design, after PR 715): the heading and the card at
+   the period's top end on the record cards' right edge. In one column that is 50rem past the
+   cards' 26px indent (12px margin, 12px padding, 2px line); from 100rem the cards fill the grid, and
+   so do these (the frame stops at 1600px, so a column never passes 50rem). The banner picker's
+   heading keeps its 50rem. */
 @container rr (inline-size < 100rem) {
+  .rr-records .rr-period-head {
+    max-width: calc(50rem + 26px);
+  }
+
   .rr-period > .rr-exchange-card {
     max-width: calc(50rem + 26px);
   }
 }
 
 @container rr (inline-size >= 100rem) {
-  .rr-period-head {
+  .rr-records .rr-period-head {
     max-width: none;
   }
 }

@@ -174,8 +174,18 @@ describe('the design follow-ups of 2026-12-24', () => {
     ]);
   });
 
-  it('caps the period heading at 50rem (after PR 423)', () => {
+  it('caps the period heading at 50rem; in the records list it ends on the record cards (after PR 715)', () => {
     expect(onlyRule('.rr-period-head').get('max-width')).toBe('50rem');
+    expect(
+      onlyRule('.rr-records .rr-period-head', ['@container rr (inline-size < 100rem)']).get(
+        'max-width',
+      ),
+    ).toBe('calc(50rem + 26px)');
+    expect(
+      onlyRule('.rr-records .rr-period-head', ['@container rr (inline-size >= 100rem)']).get(
+        'max-width',
+      ),
+    ).toBe('none');
   });
 
   it('never hides the 「회」 unit of a pull field (after PR 425)', () => {

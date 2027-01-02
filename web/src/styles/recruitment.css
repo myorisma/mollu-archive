@@ -379,8 +379,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 2px var(--space-3);
-  /* Ends on the record cards' right edge: 50rem past their 26px indent (design; 100rem: exchanges). */
-  max-width: calc(50rem + 26px);
+  /* A text line at most 50rem on a wide list (rules §8; design, 1920). */
+  max-width: 50rem;
   margin: var(--space-2) 0 0;
   color: var(--ink-muted);
   font-size: var(--size-2xs);
