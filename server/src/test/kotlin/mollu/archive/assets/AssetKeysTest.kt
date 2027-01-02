@@ -140,6 +140,7 @@ class AssetKeysTest {
                 "bosses/banner/" to setOf("image/png", "image/webp"),
                 "bosses/banner-insane/" to setOf("image/png", "image/webp"),
                 "bosses/lobby-bg/" to setOf("image/png", "image/webp"),
+                "bosses/portrait/" to setOf("image/webp"),
                 "events/banner/" to setOf("image/png", "image/webp"),
                 "events/enter/" to setOf("image/png", "image/webp"),
                 "events/main/" to setOf("image/webp"),

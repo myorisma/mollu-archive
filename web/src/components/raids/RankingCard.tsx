@@ -39,33 +39,21 @@ export const japanSeasonName = (season: Season) =>
   `${season.content === 'grand_assault' ? '일본 대결전 시즌' : '일본 시즌'} ${season.jp?.display ?? ''}`;
 
 /**
- * 「일본 서버 순위」 on the boss page (direction.md 88.13): a card across the page under both
- * columns, for a boss with at least one Japanese season in the ranking files. The season picker
+ * 「일본 서버 순위」 on the boss page (direction.md 88.13): a card under the tabs (88.16, until 보스
+ * 통계 takes it), for a boss with at least one Japanese season in the ranking files. The season picker
  * lists the boss's Japanese seasons, newest first, and opens on the newest with data. Then the
  * numbers, the graph (or 표로 보기) and the past cuts of the same content.
  */
 export function RankingCard({
   seasons,
   rows,
+  list,
 }: {
   seasons: readonly Season[];
   rows: readonly RaidRow[];
+  list: ReadonlyMap<number, RankingSeason> | null;
 }) {
-  const [list, setList] = useState<Map<number, RankingSeason> | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchRankingSeasons(controller.signal)
-      .then((answer) => {
-        if (!controller.signal.aborted)
-          setList(new Map(answer.seasons.map((each) => [each.seasonId, each])));
-      })
-      // The card is extra on the page: without the list it is left out.
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, []);
-  const japan = seasons
-    .filter((season) => season.jp)
-    .sort((a, b) => Date.parse(b.jp?.startsAt ?? '') - Date.parse(a.jp?.startsAt ?? ''));
+  const japan = japanNewestFirst(seasons);
   const newest = japan.find((season) => list?.has(season.id));
   const [chosen, setChosen] = useState<number | null>(null);
   if (!list || !newest) return null;
@@ -80,6 +68,32 @@ export function RankingCard({
     />
   );
 }
+
+/**
+ * The ranking files' seasons by season ID, asked once by the boss page for this card and its
+ * 플래티넘 컷 card (88.16); null while loading or after a failure: both are extra on the page and
+ * are then left out.
+ */
+export function useRankingList(): ReadonlyMap<number, RankingSeason> | null {
+  const [list, setList] = useState<Map<number, RankingSeason> | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchRankingSeasons(controller.signal)
+      .then((answer) => {
+        if (!controller.signal.aborted)
+          setList(new Map(answer.seasons.map((each) => [each.seasonId, each])));
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+  return list;
+}
+
+/** The boss's Japanese seasons, newest first (88.13). */
+export const japanNewestFirst = (seasons: readonly Season[]) =>
+  seasons
+    .filter((season) => season.jp)
+    .sort((a, b) => Date.parse(b.jp?.startsAt ?? '') - Date.parse(a.jp?.startsAt ?? ''));
 
 /** The season's figures, with the season they belong to: a pick shows no other season's. */
 type Detail =
