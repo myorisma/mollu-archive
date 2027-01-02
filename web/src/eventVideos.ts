@@ -26,6 +26,51 @@ export type GuideVideo = {
   channel: string;
 };
 
+/** A video a written guide was made from (rework plan 10.1). */
+export type GuideSourceVideo = {
+  videoId: string;
+  /** The uploader's channel name: the credit for the guide and its 편성. */
+  channel: string;
+  language: 'ko' | 'ja' | 'other';
+  /** The server the clear was played on. */
+  server: 'kr' | 'jp' | 'global';
+};
+
+/** One student of a guide's 편성, with an optional short role line in our own words. */
+export type GuideMember = { studentId: number; role?: string };
+
+/** A 편성 of a guide: 4 strikers then 2 specials in slot order, null for an empty slot. */
+export type GuideParty = {
+  slots: (GuideMember | null)[];
+  /** The video, one of the guide's, the 편성 was read from. */
+  videoId: string;
+};
+
+/** Students a video shows or names for one slot of one 편성 (indexes from 0); never our own pick. */
+export type GuideSubstitute = { party: number; slot: number; studentIds: number[] };
+
+/**
+ * A written 챌린지 공략 (rework plan 10.1), read by hand from a video that shows the clear. Level,
+ * terrain, armour and times come from the stage data and are never entered here.
+ */
+export type ChallengeGuide = {
+  eventId: number;
+  /** The challenge: 1, 2, 3 or 'ex'. */
+  number: 1 | 2 | 3 | 'ex';
+  /** The run the video shows. */
+  run: 'first' | 'rerun';
+  /** 2 to 4 short lines in our own words. */
+  gimmick: string[];
+  parties: GuideParty[];
+  substitutes?: GuideSubstitute[];
+  /** Up to 3: when something must be done, in our own words. */
+  moments?: string[];
+  /** 1 or 2. */
+  videos: GuideSourceVideo[];
+  /** The day it was checked, YYYY-MM-DD. */
+  checkedOn: string;
+};
+
 /** Newest event first. */
 export const OFFICIAL_VIDEOS: OfficialVideo[] = [
   { eventIds: [866], region: 'jp', kind: 'pv', videoId: 'BSm1gEMWJCM' },
@@ -301,6 +346,120 @@ export function videoListProblems(
     if (typeof guide.channel !== 'string' || !guide.channel.trim())
       problems.push(`${where}: no channel`);
     once(`guide ${guide.eventId} ${guide.number} ${guide.videoId}`, where);
+  });
+  return problems;
+}
+
+/** What the check needs of a student: its class and its other 폼, if any. */
+export type GuideStudent = { role: 'striker' | 'special'; linkedStudentId?: number | null };
+
+const GUIDE_FIELDS = [
+  'eventId',
+  'number',
+  'run',
+  'gimmick',
+  'parties',
+  'substitutes',
+  'moments',
+  'videos',
+  'checkedOn',
+];
+const LANGUAGES = ['ko', 'ja', 'other'];
+const SERVERS = ['kr', 'jp', 'global'];
+/** Slots 0 to 3 take strikers, 4 and 5 specials. */
+const slotRole = (slot: number) => (slot < 4 ? 'striker' : 'special');
+const words = (line: unknown) => typeof line === 'string' && line.trim() !== '';
+const studentIdOk = (id: unknown) => Number.isInteger(id) && (id as number) > 0;
+const dayOk = (day: unknown) =>
+  typeof day === 'string' &&
+  /^\d{4}-\d{2}-\d{2}$/.test(day) &&
+  !Number.isNaN(Date.parse(day)) &&
+  new Date(`${day}T00:00:00Z`).toISOString().startsWith(day);
+
+/**
+ * What is wrong with the written guides (rework plan 10.2), one line each: only our fields, one guide
+ * per challenge and run, 2 to 4 gimmick lines, 편성 of 6 slots read from one of the guide's 1 or 2
+ * videos, at most 3 moments, well-formed video IDs and days. With [students], also: known students,
+ * the right class in each slot, and never two 폼 of one student in one 편성.
+ */
+export function guideListProblems(
+  guides: readonly ChallengeGuide[],
+  students?: ReadonlyMap<number, GuideStudent>,
+): string[] {
+  const problems: string[] = [];
+  const seen = new Set<string>();
+  const studentProblem = (id: number, slot: number) => {
+    if (!studentIdOk(id)) return 'not a student ID';
+    if (!students) return null;
+    const student = students.get(id);
+    if (!student) return `unknown student ${id}`;
+    if (student.role !== slotRole(slot)) return `${id} is not a ${slotRole(slot)}`;
+    return null;
+  };
+  const same = (id: number) => {
+    const other = students?.get(id)?.linkedStudentId;
+    return other != null ? Math.min(id, other) : id;
+  };
+  guides.forEach((guide, index) => {
+    const where = `guide ${index} (${guide.eventId} ${guide.number})`;
+    const extra = Object.keys(guide).filter((key) => !GUIDE_FIELDS.includes(key));
+    if (extra.length > 0) problems.push(`${where}: unknown field ${extra.join(', ')}`);
+    if (!eventIdOk(guide.eventId)) problems.push(`${where}: not an event ID`);
+    if (![1, 2, 3, 'ex'].includes(guide.number)) problems.push(`${where}: not a challenge number`);
+    if (guide.run !== 'first' && guide.run !== 'rerun') problems.push(`${where}: unknown run`);
+    const key = `${guide.eventId} ${guide.number} ${guide.run}`;
+    if (seen.has(key)) problems.push(`${where}: entered twice`);
+    seen.add(key);
+    const gimmick = guide.gimmick ?? [];
+    if (gimmick.length < 2 || gimmick.length > 4 || !gimmick.every(words))
+      problems.push(`${where}: gimmick is not 2 to 4 lines`);
+    if (guide.moments && (guide.moments.length > 3 || !guide.moments.every(words)))
+      problems.push(`${where}: moments are not up to 3 lines`);
+    if (!dayOk(guide.checkedOn)) problems.push(`${where}: checkedOn is not a day`);
+
+    const videos = guide.videos ?? [];
+    if (videos.length < 1 || videos.length > 2) problems.push(`${where}: not 1 or 2 videos`);
+    videos.forEach((video, v) => {
+      if (!VIDEO_ID.test(video.videoId)) problems.push(`${where} video ${v}: not a video ID`);
+      if (!words(video.channel)) problems.push(`${where} video ${v}: no channel`);
+      if (!LANGUAGES.includes(video.language))
+        problems.push(`${where} video ${v}: unknown language`);
+      if (!SERVERS.includes(video.server)) problems.push(`${where} video ${v}: unknown server`);
+    });
+    const videoIds = videos.map((video) => video.videoId);
+    if (new Set(videoIds).size !== videoIds.length) problems.push(`${where}: a video twice`);
+
+    const parties = guide.parties ?? [];
+    if (parties.length === 0) problems.push(`${where}: no 편성`);
+    parties.forEach((party, p) => {
+      const at = `${where} 편성 ${p}`;
+      if (!videoIds.includes(party.videoId)) problems.push(`${at}: not one of the guide's videos`);
+      if (party.slots.length !== 6) problems.push(`${at}: not 6 slots`);
+      if (party.slots.every((member) => member === null)) problems.push(`${at}: no student`);
+      const ones = new Set<number>();
+      party.slots.forEach((member, slot) => {
+        if (member === null) return;
+        const problem = studentProblem(member.studentId, slot);
+        if (problem) problems.push(`${at} slot ${slot}: ${problem}`);
+        if (member.role !== undefined && !words(member.role))
+          problems.push(`${at} slot ${slot}: empty role`);
+        const one = same(member.studentId);
+        if (ones.has(one)) problems.push(`${at} slot ${slot}: a student twice`);
+        ones.add(one);
+      });
+    });
+    (guide.substitutes ?? []).forEach((substitute, s) => {
+      const at = `${where} substitute ${s}`;
+      if (!parties[substitute.party]) problems.push(`${at}: no such 편성`);
+      if (!Number.isInteger(substitute.slot) || substitute.slot < 0 || substitute.slot > 5)
+        problems.push(`${at}: no such slot`);
+      else if (substitute.studentIds.length === 0) problems.push(`${at}: no student`);
+      else
+        for (const id of substitute.studentIds) {
+          const problem = studentProblem(id, substitute.slot);
+          if (problem) problems.push(`${at}: ${problem}`);
+        }
+    });
   });
   return problems;
 }
