@@ -109,7 +109,8 @@ function StudentDetailView({ id }: { id: number }) {
 
   // Under 40rem the tab row scrolls sideways: the chosen tab fully in view, also on load (106.6).
   // Only the row's own scrollLeft, as 보스 통계: scrollIntoView would move the page too.
-  const tabsShown = student !== null;
+  // A failed 폼 swap takes the row away; its retry draws it again and runs this again.
+  const tabsShown = student !== null && !profile.failed;
   useEffect(() => {
     const chosen = tabsShown ? document.getElementById(`sd-tab-${tab}`) : null;
     const row = chosen?.parentElement;

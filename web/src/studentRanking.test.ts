@@ -163,7 +163,19 @@ describe('rankingTab', () => {
     expect(tab.counted).toBe(0);
   });
 
-  it('keeps a season before the re-read without the rank groups', () => {
+  it('before the re-read (no rank groups, no bases) has no 1,000위 안 or 플래티넘 안', () => {
+    const bare = RANKINGS.map((each) => ({
+      ...each,
+      platinumTeamClears: [],
+      top1000TeamClears: [],
+    }));
+    const tab = rankingTab({ ...ANSWER, rankGroups: [] }, bare, SEASONS, NOW);
+    expect(tab.groups.top1000).toBeNull();
+    expect(tab.groups.platinum).toBeNull();
+    expect(tab.groups.tormentUp?.seasons).toBe(2);
+  });
+
+  it('averages a rank group from its row over the season base', () => {
     const tab = rankingTab(
       {
         ...ANSWER,

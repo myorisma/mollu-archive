@@ -226,7 +226,7 @@ for (const width of [320, 390, 1280, 1440, 1920]) {
     await expect(panel.locator('.sr-row').first()).toContainText('<0.1%');
 
     const names = panel.locator(
-      '.sr-card-label, .sr-part, .sr-name, .sr-date, .sr-boss-name, .sr-type, .sr-value, .sr-grow-button',
+      '.sr-card-label, .sr-part, .sr-name, .sr-date, .sr-boss-name, .sr-type, .sr-value-label, .sr-share, .sr-grow-button',
     );
     expect(await cutLines(names)).toEqual([]);
     expect(await sideways(page)).toBe(0);
@@ -242,14 +242,17 @@ test('육성 opens below its row at 390 and folds again', async ({ page }) => {
   await button.click();
   const open = panel.getByRole('button', { name: '접기 ⌃' });
   await expect(open).toHaveAttribute('aria-expanded', 'true');
-  await expect(
-    panel.getByText('본인 편성 25개의 육성 (TORMENT 이상). 조력자는 빌려 온 학생이라 따로 셉니다.'),
-  ).toBeVisible();
+  const note = panel.locator('.sr-builds-note');
+  await expect(note).toBeVisible();
+  // TORMENT is the game's word with 토먼트 hidden after it (direction.md 100).
+  await expect(note).toHaveText(
+    '본인 편성 25개의 육성 (TORMENT토먼트 이상). 조력자는 빌려 온 학생이라 따로 셉니다.',
+  );
   await expect(panel.getByRole('heading', { name: '5성의 고유 무기' })).toBeVisible();
   expect(await sideways(page)).toBe(0);
   expect(await seriousViolations(page)).toEqual([]);
   await open.click();
-  await expect(panel.getByText(/본인 편성 25개/)).toHaveCount(0);
+  await expect(note).toHaveCount(0);
 });
 
 test('before the rank groups are read, 1,000위 안 and 플래티넘 안 say 자료 준비 중', async ({
@@ -284,7 +287,7 @@ test('a student with no season yet shows the empty box with its day', async ({ p
   await expect(panel.getByText('아직 일본 총력전·대결전 자료가 없습니다.')).toBeVisible();
   await expect(
     panel.getByText(
-      '일본에 나온 2026.12.24 뒤로 편성 자료가 있는 시즌이 없습니다. 시즌이 저장되면 여기에 나옵니다.',
+      '2026.12.24부터 편성 자료가 있는 시즌이 없습니다. 시즌이 저장되면 여기에 나옵니다.',
     ),
   ).toBeVisible();
   expect(await sideways(page)).toBe(0);

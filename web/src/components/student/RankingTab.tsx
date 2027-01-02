@@ -9,11 +9,13 @@ import {
   type RankingStudentSeasons,
   type Season,
 } from '../../api';
+import { seoulDay } from '../../forecast';
 import { ARMOR_TYPE_LABELS, CONTENT_LABELS, TYPE_COLORS } from '../../labels';
 import {
   buildCells,
   type RankingTab as Figures,
   GROUPS,
+  type GroupKey,
   type GroupSummary,
   type Row,
   rankingTab,
@@ -22,6 +24,8 @@ import {
 } from '../../studentRanking';
 import { dateRangeText, dateText } from '../../tactic/format';
 import { InlineHelp } from '../InlineHelp';
+import { LoadFailed } from '../LoadFailed';
+import { DifficultyWord } from '../raids/BossStats';
 
 // The tab 「총력전·대결전」 of 학생 상세 (direction.md 106.6).
 
@@ -38,6 +42,7 @@ type Loaded = {
 export function RankingTab({ studentId }: { studentId: number }) {
   const [state, setState] = useState<{ id: number; data: Loaded | 'failed' } | null>(null);
   const [loads, setLoads] = useState(0);
+  const [retrying, setRetrying] = useState(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: loads asks again
   useEffect(() => {
     const controller = new AbortController();
@@ -48,7 +53,8 @@ export function RankingTab({ studentId }: { studentId: number }) {
       fetchSeasons({}, signal),
       fetchBosses(signal),
     ])
-      .then(([answer, rankings, seasons, bosses]) =>
+      .then(([answer, rankings, seasons, bosses]) => {
+        setRetrying(false);
         setState({
           id: studentId,
           data: {
@@ -57,10 +63,12 @@ export function RankingTab({ studentId }: { studentId: number }) {
             seasons: seasons.seasons,
             bosses: new Map(bosses.bosses.map((boss: Boss) => [boss.key, boss.name])),
           },
-        }),
-      )
+        });
+      })
       .catch(() => {
-        if (!signal.aborted) setState({ id: studentId, data: 'failed' });
+        if (signal.aborted) return;
+        setRetrying(false);
+        setState({ id: studentId, data: 'failed' });
       });
     return () => controller.abort();
   }, [studentId, loads]);
@@ -74,21 +82,15 @@ export function RankingTab({ studentId }: { studentId: number }) {
   );
   if (shown === 'failed')
     return (
-      <div role="alert" className="error">
-        <p>총력전·대결전 자료를 불러오지 못했습니다.</p>
-        <p>
-          <button
-            type="button"
-            className="text-action"
-            onClick={() => {
-              setState(null);
-              setLoads((n) => n + 1);
-            }}
-          >
-            다시 시도
-          </button>
-        </p>
-      </div>
+      <LoadFailed
+        message="총력전·대결전 자료를 불러오지 못했습니다."
+        retrying={retrying}
+        onRetry={() => {
+          setRetrying(true);
+          setLoads((n) => n + 1);
+        }}
+        after={() => document.getElementById('sd-tab-raids')}
+      />
     );
   if (!data || !figures)
     return (
@@ -98,9 +100,12 @@ export function RankingTab({ studentId }: { studentId: number }) {
     );
   if (figures.counted === 0) {
     const { answer } = data;
-    // The day is named as the student's start only when no stored season has the student (106.6).
+    // The day only when no stored season has the student (106.6), and never one still to come.
     const day =
-      answer.jpReleasedOn && answer.seasons.length === 0 && answer.rankGroups.length === 0
+      answer.jpReleasedOn &&
+      answer.seasons.length === 0 &&
+      answer.rankGroups.length === 0 &&
+      Date.parse(answer.jpReleasedOn) / DAY <= seoulDay(new Date())
         ? dateText(answer.jpReleasedOn)
         : null;
     return (
@@ -108,8 +113,7 @@ export function RankingTab({ studentId }: { studentId: number }) {
         <p className="list-empty-title">아직 일본 총력전·대결전 자료가 없습니다.</p>
         {day && (
           <p className="list-empty-hint">
-            일본에 나온 {day} 뒤로 편성 자료가 있는 시즌이 없습니다. 시즌이 저장되면 여기에
-            나옵니다.
+            {day}부터 편성 자료가 있는 시즌이 없습니다. 시즌이 저장되면 여기에 나옵니다.
           </p>
         )}
       </div>
@@ -137,9 +141,11 @@ function Summary({ figures }: { figures: Figures }) {
         일본 서버 {range}, 시즌 {figures.counted}개
       </p>
       <ul className="sr-cards">
-        {GROUPS.map(({ key, label }) => (
+        {GROUPS.map((key) => (
           <li key={key} className="sr-card">
-            <span className="sr-card-label">{label}</span>
+            <span className="sr-card-label">
+              <GroupLabel group={key} />
+            </span>
             <SummaryFigures
               group={figures.groups[key]}
               pending={key !== 'lunatic' && key !== 'tormentUp'}
@@ -211,9 +217,9 @@ function SeasonTable({
           <tr>
             <th scope="col">시즌</th>
             <th scope="col">보스</th>
-            {GROUPS.map(({ key, label }) => (
+            {GROUPS.map((key) => (
               <th key={key} scope="col">
-                {label}
+                <GroupLabel group={key} />
               </th>
             ))}
             <th scope="col">
@@ -252,7 +258,7 @@ function SeasonRows({
   const head = (
     <th scope="row" className="sr-season">
       <span className="sr-name">
-        <span className={`sr-kind is-${season.content === 'grand_assault' ? 'grand' : 'total'}`}>
+        <span className={`sr-content is-${season.content === 'grand_assault' ? 'grand' : 'total'}`}>
           {kind}
         </span>{' '}
         시즌 {season.jp?.display}
@@ -304,9 +310,14 @@ function SeasonRows({
                   </>
                 )}
               </td>
-              {GROUPS.map(({ key: group, label }) => (
-                <td key={group} className="sr-value" data-l={label}>
-                  <RowShare row={row} group={group} />
+              {GROUPS.map((group) => (
+                <td key={group} className="sr-value">
+                  <span className="sr-value-label">
+                    <GroupLabel group={group} />
+                  </span>
+                  <span className="sr-share">
+                    <RowShare row={row} group={group} />
+                  </span>
                 </td>
               ))}
               <td className="sr-grow">
@@ -327,8 +338,8 @@ function SeasonRows({
               <tr className="sr-builds-row" id={panelId}>
                 <td colSpan={7}>
                   <p className="sr-builds-note">
-                    본인 편성 {builds.total}개의 육성 (TORMENT 이상). 조력자는 빌려 온 학생이라 따로
-                    셉니다.
+                    본인 편성 {builds.total}개의 육성 (<DifficultyWord difficulty="torment" />{' '}
+                    이상). 조력자는 빌려 온 학생이라 따로 셉니다.
                   </p>
                   <div className="sr-builds">
                     <BuildGroup title="성급" cells={builds.stars} />
@@ -344,13 +355,13 @@ function SeasonRows({
   );
 }
 
-function RowShare({ row, group }: { row: Row; group: (typeof GROUPS)[number]['key'] }) {
+function RowShare({ row, group }: { row: Row; group: GroupKey }) {
   const share = row.shares[group];
   if (!share)
     return (
       <>
         <span aria-hidden="true">—</span>
-        <span className="visually-hidden">자료 없음</span>
+        <span className="visually-hidden">없음</span>
       </>
     );
   return <ShareWord fraction={share.clears / share.base} />;
@@ -378,5 +389,17 @@ function BuildGroup({
         ))}
       </dl>
     </div>
+  );
+}
+
+/** A group's name; LUNATIC and TORMENT as the game's words, read in Korean (direction.md 100). */
+function GroupLabel({ group }: { group: GroupKey }) {
+  if (group === 'top1000') return <>1,000위 안</>;
+  if (group === 'platinum') return <>플래티넘 안</>;
+  if (group === 'lunatic') return <DifficultyWord difficulty="lunatic" />;
+  return (
+    <>
+      <DifficultyWord difficulty="torment" /> 이상
+    </>
   );
 }

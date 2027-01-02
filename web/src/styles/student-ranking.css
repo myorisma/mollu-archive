@@ -72,14 +72,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.sr-card .rank-usage-bar {
-  width: var(--share);
-  min-width: 2px;
-  height: 4px;
-  border-radius: var(--radius-s);
-  background: var(--sky);
-}
-
 /* The fact line may break between 본인 and 조력자, never inside one. */
 .sr-part {
   white-space: nowrap;
@@ -128,11 +120,11 @@
   font-weight: 700;
 }
 
-.sr-kind.is-total {
+.sr-content.is-total {
   color: var(--kind-total-ink);
 }
 
-.sr-kind.is-grand {
+.sr-content.is-grand {
   color: var(--kind-grand-ink);
 }
 
@@ -178,6 +170,11 @@
 .sr-value {
   color: var(--ink-deep);
   font-weight: 700;
+}
+
+/* The group over a value: the narrow form only, where the table head is hidden. */
+.sr-value-label {
+  display: none;
 }
 
 .sr-none {
@@ -324,8 +321,7 @@
     padding-inline: 0 var(--space-1);
   }
 
-  .sr-value::before {
-    content: attr(data-l);
+  .sr-value-label {
     display: block;
     color: var(--ink-muted);
     font-size: var(--size-2xs);

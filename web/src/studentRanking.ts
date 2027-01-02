@@ -8,12 +8,8 @@ import { ARMOR_TYPE_LABELS } from './labels';
 
 export type GroupKey = 'top1000' | 'platinum' | 'lunatic' | 'tormentUp';
 
-export const GROUPS: readonly { key: GroupKey; label: string }[] = [
-  { key: 'top1000', label: '1,000위 안' },
-  { key: 'platinum', label: '플래티넘 안' },
-  { key: 'lunatic', label: 'LUNATIC' },
-  { key: 'tormentUp', label: 'TORMENT 이상' },
-];
+/** 1,000위 안, 플래티넘 안, LUNATIC, TORMENT 이상: the order on screen. */
+export const GROUPS: readonly GroupKey[] = ['top1000', 'platinum', 'lunatic', 'tormentUp'];
 
 /** One group in one row: the student's clears over the base; null where the season lacks the group. */
 export type Share = { clears: number; own: number; assist: number; base: number } | null;
@@ -84,7 +80,7 @@ export function rankingTab(
     entry.state === 'shown' ? entry.rows.map((row) => ({ id: entry.season.id, row })) : [],
   );
   const groups = Object.fromEntries(
-    GROUPS.map(({ key }) => {
+    GROUPS.map((key) => {
       const parts = shown.flatMap(({ id, row }) => {
         const share = row.shares[key];
         return share ? [{ id, share }] : [];
