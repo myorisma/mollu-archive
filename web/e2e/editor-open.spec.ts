@@ -981,7 +981,8 @@ test('a closed card with a given-up picture shows 그림 실패 after its band; 
   const card = {
     kind: 'card',
     id: 's1',
-    timing: { type: 'cost', value: 6.5 },
+    // The longest 시점 word, so the 320 check has the band at its widest.
+    timing: { type: 'timeRemaining', value: '59:59.999' },
     blocks: [],
     // A made-up ID the server has no picture for: only in the draft, so it reads as given up.
     picture: { id: 'p_00000000000000aa' },
@@ -995,16 +996,23 @@ test('a closed card with a given-up picture shows 그림 실패 after its band; 
   const tag = item.locator('.card-toggle > .timing-band + .plate-tag');
   await expect(tag).toHaveText('그림 실패');
   await expect(tag).toHaveClass(/is-warn/);
-  const band = await item.locator('.timing-band').boundingBox();
-  const tagBox = await tag.boundingBox();
-  if (!band || !tagBox) throw new Error('no band or tag');
-  expect(tagBox.x).toBeGreaterThanOrEqual(band.x + band.width);
-  expect(Math.abs(tagBox.y + tagBox.height / 2 - (band.y + band.height / 2))).toBeLessThanOrEqual(
-    1,
-  );
-  // It stays short of the trash at the card's right.
-  const trash = await item.locator('.card-move').boundingBox();
-  if (trash) expect(tagBox.x + tagBox.width).toBeLessThanOrEqual(trash.x);
+  // On the band's line, after it, one line, short of the trash at the card's right; at 320 too.
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    const band = await item.locator('.timing-band').boundingBox();
+    const tagBox = await tag.boundingBox();
+    const trash = await item.locator('.card-move').boundingBox();
+    if (!band || !tagBox || !trash) throw new Error('no band, tag or trash');
+    expect(tagBox.x, String(width)).toBeGreaterThanOrEqual(band.x + band.width);
+    expect(tagBox.height, String(width)).toBe(18);
+    expect(
+      Math.abs(tagBox.y + tagBox.height / 2 - (band.y + band.height / 2)),
+      String(width),
+    ).toBeLessThanOrEqual(1);
+    expect(tagBox.x + tagBox.width, String(width)).toBeLessThanOrEqual(trash.x);
+  }
+  await expectFits(page, 320, 'a closed card with 그림 실패 at 320', { axe: false });
+  await page.setViewportSize({ width: 1280, height: 800 });
 
   await item.locator('.card-toggle').click();
   await expect(item.locator('.picture-reason')).toHaveText(

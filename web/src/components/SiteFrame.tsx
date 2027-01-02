@@ -125,8 +125,9 @@ export function SiteFrame({ path, children }: Props) {
       <SkipLink target={() => mainRef.current} />
       {/* The editor's second skip link, "택틱 수정으로 건너뛰기", goes here (direction.md 46). */}
       {isEditorScreen(path) && <span ref={setSkipSlot} />}
-      {/* The toast stack comes right after the skip link, so an error toast's 닫기 is one or two
-          Tabs from the top; it is drawn over the content as before (direction.md 65.4). */}
+      {/* The toast stack comes right after the skip links, so an error toast's 닫기 is one or two
+          Tabs from the top, one more in the editor; it is drawn over the content as before
+          (direction.md 65.4). */}
       <ToastProvider>
         {/* Below 64rem (31.3): the 56px top bar, the logo and the menu button, which opens the
           drawer with this frame's menu and foot. */}

@@ -668,6 +668,35 @@ describe('a picture the worker gave up on (plan 5.1)', () => {
     expect(card('s1').querySelector('.plate-tag')).toBeNull();
   });
 
+  it('keeps 그림 실패 through a save; a new pick takes it off, and so does 지우기 after it', async () => {
+    editServer(
+      { [UPLOAD]: () => uploaded('p_new'), [PUT]: () => answerSaved([], '임시저장 제목') },
+      draftNaming('p_gaveup'),
+    );
+    await openEditor();
+    fireEvent.click(screen.getByRole('button', { name: '이어서 편집' }));
+    await act(() => settle());
+    const tag = () => card('s1').querySelector('.plate-tag');
+    expect(tag()?.textContent).toBe('그림 실패');
+    // A save leaves it (design, 2027-01-02): only a new pick, a removal or a reopen ends it.
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await act(() => settle());
+    expect(tag()?.textContent).toBe('그림 실패');
+
+    openCard(GIVEN_UP_CARD);
+    await choose('s1');
+    openCard('코스트 6.5');
+    expect(card('s1').querySelector('.picture-thumb')).toBeTruthy();
+    expect(tag()).toBeNull();
+
+    openCard('코스트 6.5');
+    fireEvent.click(within(card('s1')).getByRole('button', { name: '지우기' }));
+    await act(() => settle());
+    openCard('코스트 6.5');
+    expect(card('s1').querySelector('.picture-thumb')).toBeNull();
+    expect(tag()).toBeNull();
+  });
+
   it('is replaced by the next pick, and the save never sends the given-up ID', async () => {
     const server = editServer(
       { [UPLOAD]: () => uploaded('p_new'), [PUT]: () => answerSaved([], '임시저장 제목') },

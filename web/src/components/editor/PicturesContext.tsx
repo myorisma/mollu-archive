@@ -104,6 +104,8 @@ export function ClosedCardPicture({ party, step }: { party: number; step: CardSt
  */
 export function GivenUpTag({ step }: { step: CardStep }) {
   const pictures = usePictures();
+  // The load takes the given-up ID off the card, so only [givenUp] remembers it. A new pick ends
+  // it (and so any later 지우기); a save keeps it (design, 2027-01-02).
   const known = step.picture ? pictures.picture(step.picture.id) : undefined;
   if (known || !pictures.givenUp(step.id)) return null;
   return (

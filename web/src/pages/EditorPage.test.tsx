@@ -3598,6 +3598,25 @@ describe('EditorPage: the second skip link (direction.md 46)', () => {
     expect(steps.hasAttribute('tabindex')).toBe(false);
   });
 
+  it('goes to the party shown now, after a party switch', async () => {
+    serveExample();
+    await openEditor();
+    fireEvent.click(screen.getByRole('button', { name: '+ 파티 추가' }));
+    await act(() => settle());
+    const shown = () => document.querySelector('.party-panel:not([hidden])') as HTMLElement;
+    const [first, second] = [...document.querySelectorAll<HTMLElement>('.party-panel')];
+    expect(shown()).toBe(second);
+    fireEvent.click(stepsSkip() as HTMLElement);
+    expect(document.activeElement).toBe(second.querySelector('.steps-box'));
+    expect(stepsSkip()?.getAttribute('href')).toBe(`#${second.id}`);
+
+    fireEvent.click(screen.getAllByRole('tab')[0]);
+    expect(shown()).toBe(first);
+    fireEvent.click(stepsSkip() as HTMLElement);
+    expect(document.activeElement).toBe(first.querySelector('.steps-box'));
+    expect(stepsSkip()?.getAttribute('href')).toBe(`#${first.id}`);
+  });
+
   it('is not drawn while the draft notice locks the editor, and comes back when it ends', async () => {
     const saved = editResponse(EXAMPLE);
     editServer(
