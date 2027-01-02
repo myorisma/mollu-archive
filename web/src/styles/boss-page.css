@@ -151,7 +151,9 @@
 .raid-picture:not(.is-tall) {
   overflow: hidden;
   border-radius: var(--radius-m);
-  background: var(--raid-ground, none) center / cover no-repeat, var(--fog);
+  background:
+    var(--raid-ground, none) center / cover no-repeat,
+    var(--fog);
 }
 
 .raid-picture.is-square {
