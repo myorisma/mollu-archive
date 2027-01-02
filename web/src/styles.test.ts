@@ -354,6 +354,11 @@ describe('the type', () => {
       '.pk-share-assist: var(--size-2xs)',
       '@container pk-list (width >= 48rem) .pk-columns: var(--size-2xs)',
       '.pk-fold-fact: var(--size-2xs)',
+      // 학생 상세 총력전·대결전: the card's fact lines, a build cell's count and the narrow form's
+      // group over a value (direction.md 106.6).
+      '.sr-card-split, .sr-card-count: var(--size-2xs)',
+      '.sr-build-count: var(--size-2xs)',
+      '@container sr (inline-size < 44rem) .sr-value-label: var(--size-2xs)',
       // The rail flyout's group name (direction.md 31.2).
       // The foot's name from 14 letters (direction.md 31.4).
       '.frame-account .account-name.is-long: var(--size-2xs)',

@@ -80,7 +80,7 @@ function draw(
       curve={curve as unknown as Curve}
       scoreBars={scoreBars as never}
       name="일본 시즌 93"
-      helpLabel="일본 서버 순위"
+      helpLabel="점수 분포"
       title={<h3>점수 분포</h3>}
     />,
   );
@@ -193,7 +193,7 @@ describe('ScoreGraph', () => {
     draw(ranking(11), null);
     const button = (name: string) => within(card()).getByRole('button', { name });
     expect(within(card()).getByRole('group', { name: /^일본 시즌 93 순위별 점수/ })).toBeTruthy();
-    fireEvent.click(within(card()).getByRole('button', { name: '일본 서버 순위 도움말' }));
+    fireEvent.click(within(card()).getByRole('button', { name: '점수 분포 도움말' }));
     expect(within(card()).getByRole('note').textContent).toContain('가로는 순위, 세로는 점수예요.');
     // Nothing to switch to.
     expect(within(card()).queryByRole('button', { name: '플래티넘 구간' })).toBeNull();

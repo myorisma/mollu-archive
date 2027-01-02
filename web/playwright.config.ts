@@ -122,8 +122,9 @@ const MY_STUDENTS = /[\\/]my-students(-save|-import)?\.spec\.ts$/;
 /** 학생부: the filters in the address through a reload and Back, in WebKit too (direction.md 68.1). */
 const STUDENT_BOOK = /[\\/]student-book\.spec\.ts$/;
 
-/** The student detail: the 폼 swap's replace, Back to 학생부's scroll place, the picture fallbacks (68.2). */
-const STUDENT_DETAIL = /[\\/]student-detail\.spec\.ts$/;
+/** The student detail: the 폼 swap's replace, Back to 학생부's scroll place, the picture fallbacks (68.2),
+ * and its 총력전·대결전 tab (106.6). */
+const STUDENT_DETAIL = /[\\/]student-(detail|raids)\.spec\.ts$/;
 
 /**
  * 내 모집 기록: the form's fields, radios and the delete dialog in WebKit too (direction.md 63.11),

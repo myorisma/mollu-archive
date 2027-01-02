@@ -1,0 +1,355 @@
+/* 학생 상세's tab 「총력전·대결전」 (direction.md 106.6): the summary cells and the season table. */
+
+.sr {
+  display: grid;
+  gap: var(--space-4);
+  container: sr / inline-size;
+}
+
+.sr-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.page .sr h2 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--size-lg);
+}
+
+.page .sr .sr-title h2 {
+  margin: 0;
+}
+
+.sr-range {
+  margin: var(--space-1) 0 var(--space-3);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+/* Four --fog cells as 88.16's cards; 2 × 2 under a 40rem panel. */
+.sr-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container sr (inline-size < 40rem) {
+  .sr-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sr-card {
+    padding-inline: var(--space-3);
+  }
+}
+
+.sr-card {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-m);
+  background: var(--fog);
+}
+
+.sr-card-label {
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sr-card-share {
+  color: var(--ink-deep);
+  font-size: var(--size-lg);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The fact line may break between 본인 and 조력자, never inside one. */
+.sr-part {
+  white-space: nowrap;
+}
+
+.sr-card-split,
+.sr-card-count {
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 시즌별: a table; under 44rem each row wraps into lines (below). */
+.sr-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.sr-table th,
+.sr-table td {
+  padding: var(--space-2);
+  text-align: start;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.sr-table thead th {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.sr-table tbody {
+  border-top: 1px solid var(--line);
+}
+
+/* A 대결전's later types: a dashed hairline from the boss column on. */
+.sr-row.is-more > td {
+  border-top: 1px dashed color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.sr-season {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.sr-content.is-total {
+  color: var(--kind-total-ink);
+}
+
+.sr-content.is-grand {
+  color: var(--kind-grand-ink);
+}
+
+.sr-date {
+  display: block;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.sr-boss-name {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.sr-type {
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.sr-row:not(.is-more) .sr-type {
+  display: block;
+}
+
+.sr-type.type-red {
+  color: var(--type-red-ink);
+}
+.sr-type.type-amber {
+  color: var(--type-amber-ink);
+}
+.sr-type.type-blue {
+  color: var(--type-blue-ink);
+}
+.sr-type.type-purple {
+  color: var(--type-purple-ink);
+}
+.sr-type.type-green {
+  color: var(--type-green-ink);
+}
+.sr-type.type-gray {
+  color: var(--type-gray-ink);
+}
+
+.sr-value {
+  color: var(--ink-deep);
+  font-weight: 700;
+}
+
+/* The group over a value: the narrow form only, where the table head is hidden. */
+.sr-value-label {
+  display: none;
+}
+
+.sr-none {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.sr-grow {
+  text-align: end;
+}
+
+.sr-table .sr-grow-button {
+  min-height: 44px;
+  margin-block: calc(-1 * var(--space-3));
+}
+
+/* 육성, opened: label-over-value cells on --fog. */
+.sr-builds-row > td {
+  padding: var(--space-3);
+  background: var(--fog);
+  white-space: normal;
+}
+
+.sr-builds-note {
+  margin: 0 0 var(--space-2);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.sr-builds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+}
+
+.page .sr .sr-build-title {
+  margin: 0 0 var(--space-1);
+  color: var(--ink);
+  font-size: var(--size-xs);
+}
+
+.sr-build-cells {
+  display: flex;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.sr-build-cell dt {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.sr-build-cell dd {
+  display: grid;
+  margin: 0;
+}
+
+.sr-build-share {
+  color: var(--ink-deep);
+  font-weight: 700;
+}
+
+.sr-build-count {
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+}
+
+/* Under 44rem: 「대결전 시즌 40 2026.12.16」 with 「육성 ⌄」 at the right, the boss and type, then
+   the four values with small labels; 2 × 2 under a 20rem panel. */
+@container sr (inline-size < 44rem) {
+  .sr-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .sr-table,
+  .sr-table tbody {
+    display: block;
+  }
+
+  .sr-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .sr-table th,
+  .sr-table td {
+    box-sizing: border-box;
+    padding: 2px 0;
+  }
+
+  .sr-row.is-more > td {
+    border-top: 0;
+  }
+
+  .sr-row.is-more {
+    border-top: 1px dashed color-mix(in srgb, var(--ink) 12%, transparent);
+  }
+
+  /* Its own width, so the boss (100%) always starts the next line, with or without 육성. */
+  .sr-season {
+    flex: 1 1 auto;
+    order: 0;
+  }
+
+  .sr-date {
+    display: inline;
+    margin-inline-start: var(--space-1);
+  }
+
+  .sr-grow {
+    order: 1;
+  }
+
+  .sr-boss {
+    flex: 0 0 100%;
+    order: 2;
+  }
+
+  .sr-row:not(.is-more) .sr-type {
+    display: inline;
+  }
+
+  .sr-row.is-more .sr-season {
+    flex: 0 0 0;
+    padding: 0;
+  }
+
+  .sr-row.is-more .sr-boss {
+    flex: 1 1 0;
+    order: 0;
+  }
+
+  .sr-table .sr-value {
+    flex: 0 0 25%;
+    order: 3;
+    min-width: 0;
+    padding-inline: 0 var(--space-1);
+  }
+
+  .sr-value-label {
+    display: block;
+    color: var(--ink-muted);
+    font-size: var(--size-2xs);
+    font-weight: 700;
+    letter-spacing: var(--tracking-text);
+  }
+
+  .sr-none {
+    flex: 0 0 100%;
+    order: 3;
+  }
+
+  .sr-table .sr-builds-row > td {
+    flex: 0 0 100%;
+    padding: var(--space-3);
+  }
+
+  .sr-table tr:not(.sr-builds-row) {
+    padding-block: var(--space-2);
+  }
+}
+
+@container sr (inline-size < 20rem) {
+  .sr-table .sr-value {
+    flex-basis: 50%;
+  }
+}
+
+.sr-empty {
+  margin-top: 0;
+}
