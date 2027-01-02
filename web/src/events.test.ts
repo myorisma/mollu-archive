@@ -52,26 +52,27 @@ function forecastEvent(eventId: number, startsAt: string, jpStartsAt: string): F
 
 describe('eventCards (90.1)', () => {
   const ids = (list: { event: EventItem }[]) => list.map((card) => card.event.eventId);
+  const tags = (list: { tag: string | null }[]) => list.map((card) => card.tag);
 
-  it('gives each event one card, in the first section that fits', () => {
+  it('gives each event one card: 예정 first, then those that ran, by their latest Korean start', () => {
     const events = [
-      // A first run open now: 진행 중.
+      // A first run open now: the newest that ran.
       event(1, [
         { runType: 'first', global: span('2026-12-03T02:00:00Z', '2026-12-17T02:00:00Z') },
       ]),
-      // A past first run and a coming rerun: one card, in 예정.
+      // A past first run and a coming rerun: one card, by the first run (user, 2027-01-03).
       event(2, [
         { runType: 'first', global: span('2025-06-01T02:00:00Z', '2025-06-15T02:00:00Z') },
         { runType: 'rerun', global: span('2026-12-24T02:00:00Z', '2027-01-07T02:00:00Z') },
       ]),
-      // A past first run and a rerun open now: one card, in 진행 중.
+      // A past first run and a rerun open now: one card, by the rerun.
       event(3, [
         { runType: 'first', global: span('2025-01-01T02:00:00Z', '2025-01-15T02:00:00Z') },
         { runType: 'rerun', global: span('2026-12-01T02:00:00Z', '2026-12-15T02:00:00Z') },
       ]),
       // Not yet in Korea: 예정.
       event(4, [{ runType: 'first', global: null, jp: span('2026-10-01T02:00:00Z') }]),
-      // Two past runs: one card, in 지난 이벤트.
+      // Two past runs: one card, by the later.
       event(5, [
         { runType: 'first', global: span('2024-01-01T02:00:00Z', '2024-01-15T02:00:00Z') },
         { runType: 'rerun', global: span('2025-03-01T02:00:00Z', '2025-03-15T02:00:00Z') },
@@ -80,18 +81,17 @@ describe('eventCards (90.1)', () => {
       event(6, [{ runType: 'first', global: null, jp: null }]),
     ];
     const cards = eventCards(events, [], NOW);
-    expect(ids(cards.now)).toEqual([1, 3]);
-    expect(ids(cards.soon)).toEqual([2, 4]);
-    expect(ids(cards.past)).toEqual([5]);
+    expect(ids(cards)).toEqual([4, 1, 3, 2, 5]);
+    expect(tags(cards)).toEqual(['soon', null, null, null, null]);
   });
 
-  it('puts each section newest first, by the run that put the card there', () => {
+  it('puts 예정 and those that ran each newest first, by the run that placed the card', () => {
     const events = [
       // 예정 by the Korean start, else the predicted Korean start, else the Japan start.
       event(11, [{ runType: 'first', global: span('2027-02-01T02:00:00Z') }]),
       event(12, [{ runType: 'first', global: null, jp: span('2026-10-01T02:00:00Z') }]),
       event(13, [{ runType: 'first', global: null, jp: span('2026-11-01T02:00:00Z') }]),
-      // 지난 이벤트 by the latest first run or rerun: the 2025-09 rerun beats event 15's 2025-06.
+      // Those that ran by the latest first run or rerun: the 2025-09 rerun beats event 15's 2025-06.
       event(14, [
         { runType: 'first', global: span('2024-01-01T02:00:00Z', '2024-01-15T02:00:00Z') },
         { runType: 'rerun', global: span('2025-09-01T02:00:00Z', '2025-09-15T02:00:00Z') },
@@ -103,13 +103,12 @@ describe('eventCards (90.1)', () => {
     // Event 12's predicted Korean start, 2027-03-01, is later than event 11's Korean one.
     const forecast = [forecastEvent(12, '2027-03-01T02:00:00Z', '2026-10-01T02:00:00Z')];
     const cards = eventCards(events, forecast, NOW);
-    expect(ids(cards.soon)).toEqual([12, 11, 13]);
-    expect(ids(cards.past)).toEqual([14, 15]);
+    expect(ids(cards)).toEqual([12, 11, 13, 14, 15]);
     // Without the 미래시, event 12 sorts by its Japan start.
-    expect(ids(eventCards(events, [], NOW).soon)).toEqual([11, 13, 12]);
+    expect(ids(eventCards(events, [], NOW))).toEqual([11, 13, 12, 14, 15]);
   });
 
-  it('puts a permanently open event in 지난 이벤트 with 상시 개방, by its last run, not the opening', () => {
+  it('sorts a permanently open event with 상시 개방 by its last run, not the opening', () => {
     const events = [
       event(21, [
         { runType: 'first', global: span('2024-05-01T02:00:00Z', '2024-05-15T02:00:00Z') },
@@ -120,12 +119,11 @@ describe('eventCards (90.1)', () => {
       ]),
     ];
     const cards = eventCards(events, [], NOW);
-    expect(cards.now).toEqual([]);
-    expect(ids(cards.past)).toEqual([22, 21]);
-    expect(cards.past.map((card) => card.tag)).toEqual([null, 'permanent']);
+    expect(ids(cards)).toEqual([22, 21]);
+    expect(tags(cards)).toEqual([null, 'permanent']);
   });
 
-  it('tags 상시 개방 on a 진행 중 card whose permanent run is open', () => {
+  it('tags 상시 개방 on a card open now whose permanent run is open', () => {
     const events = [
       event(41, [
         { runType: 'rerun', global: span('2026-12-01T02:00:00Z', '2026-12-15T02:00:00Z') },
@@ -133,11 +131,11 @@ describe('eventCards (90.1)', () => {
       ]),
     ];
     const cards = eventCards(events, [], NOW);
-    expect(ids(cards.now)).toEqual([41]);
-    expect(cards.now[0]?.tag).toBe('permanent');
+    expect(ids(cards)).toEqual([41]);
+    expect(tags(cards)).toEqual(['permanent']);
   });
 
-  it('dates a permanent-only event by its opening: past in 지난 이벤트, ahead in 예정', () => {
+  it('dates a permanent-only event by its opening: past among those that ran, ahead in 예정', () => {
     const events = [
       event(51, [{ runType: 'permanent', global: span('2025-01-01T02:00:00Z') }]),
       event(52, [{ runType: 'permanent', global: span('2027-01-01T02:00:00Z') }]),
@@ -145,14 +143,11 @@ describe('eventCards (90.1)', () => {
       event(53, [{ runType: 'permanent', global: span('not a date') }]),
     ];
     const cards = eventCards(events, [], NOW);
-    expect(ids(cards.past)).toEqual([51]);
-    expect(cards.past[0]?.tag).toBe('permanent');
-    expect(ids(cards.soon)).toEqual([52]);
-    expect(cards.soon[0]?.tag).toBe('soon');
-    expect(cards.now).toEqual([]);
+    expect(ids(cards)).toEqual([52, 51]);
+    expect(tags(cards)).toEqual(['soon', 'permanent']);
   });
 
-  it('puts an event in 예정 when its rerun has run only in Japan after a past Korean run', () => {
+  it('gives no 예정 to an event whose rerun has run only in Japan after a past Korean run', () => {
     const events = [
       event(61, [
         { runType: 'first', global: span('2025-01-01T02:00:00Z', '2025-01-15T02:00:00Z') },
@@ -160,20 +155,58 @@ describe('eventCards (90.1)', () => {
       ]),
     ];
     const cards = eventCards(events, [], NOW);
-    expect(ids(cards.soon)).toEqual([61]);
-    expect(cards.past).toEqual([]);
+    expect(ids(cards)).toEqual([61]);
+    expect(tags(cards)).toEqual([null]);
   });
 
-  it('tags 예정 on every 예정 card, over 상시 개방, and nothing else', () => {
+  // User, 2027-01-03: "이벤트 스토리 예정에는 복각으로 나오는 이벤트는 넣지말고 지난 이벤트에 최신 순으로 넣어".
+  it('keeps 예정 for events never run in Korea; one that ran sorts by its last run, a rerun ahead or not', () => {
     const events = [
+      // Never run in Korea: 예정.
+      event(71, [{ runType: 'first', global: span('2027-01-20T02:00:00Z') }]),
+      // Ran in 2024, a Korean rerun ahead: no 예정, sorted by 2024-03, not the rerun.
+      event(72, [
+        { runType: 'first', global: span('2024-03-01T02:00:00Z', '2024-03-15T02:00:00Z') },
+        { runType: 'rerun', global: span('2027-02-01T02:00:00Z', '2027-02-15T02:00:00Z') },
+      ]),
+      // Ran twice, the last in 2025-08, a rerun seen only in Japan: no 예정, by 2025-08.
+      event(73, [
+        { runType: 'first', global: span('2023-05-01T02:00:00Z', '2023-05-15T02:00:00Z') },
+        { runType: 'rerun', global: span('2025-08-01T02:00:00Z', '2025-08-15T02:00:00Z') },
+        { runType: 'rerun', global: null, jp: span('2026-11-10T02:00:00Z') },
+      ]),
+      // A past run only: between the two above.
+      event(74, [
+        { runType: 'first', global: span('2025-01-01T02:00:00Z', '2025-01-15T02:00:00Z') },
+      ]),
+      // A rerun open now: no tag, the first after 예정.
+      event(75, [
+        { runType: 'first', global: span('2024-06-01T02:00:00Z', '2024-06-15T02:00:00Z') },
+        { runType: 'rerun', global: span('2026-12-08T02:00:00Z', '2026-12-22T02:00:00Z') },
+      ]),
+      // A rerun ahead with no Korean run stored: nothing dates a past card, so 예정 (PR pick).
+      event(76, [{ runType: 'rerun', global: span('2027-01-10T02:00:00Z') }]),
+    ];
+    const cards = eventCards(events, [], NOW);
+    expect(ids(cards)).toEqual([71, 76, 75, 73, 74, 72]);
+    expect(tags(cards)).toEqual(['soon', 'soon', null, null, null, null]);
+  });
+
+  it('tags 예정 only where nothing opened in Korea: a started permanent opening counts as a run', () => {
+    const events = [
+      // Opened for good in Korea, its first run seen only in Japan: 상시 개방, by the opening.
       event(31, [
-        { runType: 'first', global: span('2024-05-01T02:00:00Z', '2024-05-15T02:00:00Z') },
+        { runType: 'first', global: null, jp: span('2026-11-01T02:00:00Z') },
         { runType: 'permanent', global: span('2026-11-01T02:00:00Z') },
-        { runType: 'rerun', global: span('2027-01-01T02:00:00Z', '2027-01-15T02:00:00Z') },
       ]),
       event(32, [{ runType: 'first', global: null, jp: span('2026-10-01T02:00:00Z') }]),
       event(33, [
         { runType: 'rerun', global: span('2026-12-01T02:00:00Z', '2026-12-15T02:00:00Z') },
+      ]),
+      // Opened for good in 2025-02, a Korean first run ahead: no 예정, by the opening.
+      event(35, [
+        { runType: 'first', global: span('2027-01-20T02:00:00Z') },
+        { runType: 'permanent', global: span('2025-02-01T02:00:00Z') },
       ]),
       // A permanent opening that has ended: no tag.
       event(34, [
@@ -182,12 +215,11 @@ describe('eventCards (90.1)', () => {
       ]),
     ];
     const cards = eventCards(events, [], NOW);
-    expect(cards.soon.map((card) => card.tag)).toEqual(['soon', 'soon']);
-    expect(cards.now.map((card) => card.tag)).toEqual([null]);
-    expect(cards.past.map((card) => card.tag)).toEqual([null]);
+    expect(ids(cards)).toEqual([32, 33, 31, 35, 34]);
+    expect(tags(cards)).toEqual(['soon', null, 'permanent', 'permanent', null]);
   });
 
-  it('puts a run with the reviewed end in 지난 이벤트 (the 854 shape, the server fills the end)', () => {
+  it('places a run with the reviewed end among those that ran (the 854 shape, the server fills the end)', () => {
     const events = [
       event(40, [
         {
@@ -198,8 +230,7 @@ describe('eventCards (90.1)', () => {
       ]),
     ];
     const cards = eventCards(events, [], NOW);
-    expect(ids(cards.now)).toEqual([]);
-    expect(ids(cards.past)).toEqual([40]);
+    expect(ids(cards)).toEqual([40]);
   });
 });
 
