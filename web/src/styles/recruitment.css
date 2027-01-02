@@ -90,40 +90,32 @@
   }
 }
 
-/* The list from 64rem (63.3): the records on the left; the stacks, 통계 and the setting on the
-   right, in the order they are read and tabbed. Nothing sticks. */
+/* The list from 64rem (63.3, 63.7a): the records, the settings strip inside, on the left; the stacks
+   and 통계 on the right, in the order they are read and tabbed. Nothing sticks. */
 @container rr (inline-size >= 64rem) {
   .rr-list-columns {
     grid-template-areas:
       "records stack"
-      "records stats"
-      "records setting";
-    grid-template-rows: auto auto 1fr;
+      "records stats";
+    grid-template-rows: auto 1fr;
   }
 
-  /* No record, no 통계: no empty row with its gap between the stacks and the setting. */
+  /* No record, no 통계. */
   .rr-list-columns.is-empty {
-    grid-template-areas:
-      "records stack"
-      "records setting";
-    grid-template-rows: auto 1fr;
+    grid-template-areas: "records stack";
+    grid-template-rows: auto;
   }
 
   .rr-list-columns > .rr-stacks {
     grid-area: stack;
   }
 
-  .rr-list-columns > .rr-records,
-  .rr-list-columns > .rr-empty {
+  .rr-list-columns > .rr-records {
     grid-area: records;
   }
 
   .rr-list-columns > .rr-stats {
     grid-area: stats;
-  }
-
-  .rr-list-columns > .rr-settings-side {
-    grid-area: setting;
   }
 }
 
@@ -136,8 +128,7 @@
     column-gap: 0;
     grid-template-areas:
       "stack stats"
-      "records records"
-      "setting setting";
+      "records records";
   }
 
   .rr-list-columns:not(.is-empty) > .rr-stacks {
@@ -158,10 +149,6 @@
 
   .rr-list-columns:not(.is-empty) > .rr-records {
     grid-area: records;
-  }
-
-  .rr-list-columns:not(.is-empty) > .rr-settings-side {
-    grid-area: setting;
   }
 }
 
@@ -1497,38 +1484,6 @@
   }
 }
 
-/* The setting (63.7): a quiet group, the toggle wrapping under the text when narrow. */
-.rr-setting {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-surface);
-}
-
-/* The plate keeps its size; it goes under the text when the row is narrow. */
-.rr-setting > .segments {
-  flex: 0 0 8rem;
-}
-
-.rr-setting-text {
-  flex: 1 1 12rem;
-  min-width: 0;
-}
-
-.page .rr-setting-name {
-  margin: 0;
-  font-size: var(--size-sm);
-}
-
-.rr-setting .hint {
-  margin: 0;
-  font-size: var(--size-xs);
-}
-
 /* ---- The record form rebuilt (direction.md 72) ---- */
 
 /* An inline "?" and its bubble (70): the row is the bubble's box, so it opens under the row. */
@@ -2120,11 +2075,4 @@
 
 .rr-ask .hint {
   margin: 0;
-}
-
-/* The list's two member settings, one under the other in the setting area (72.6). */
-.rr-settings-side {
-  display: grid;
-  align-content: start;
-  gap: var(--space-3);
 }

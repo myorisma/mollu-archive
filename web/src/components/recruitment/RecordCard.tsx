@@ -48,7 +48,7 @@ export function EventRecords({
 }: {
   group: EventGroup;
   students: ReadonlyMap<number, Student>;
-  /** Drawn between the head and the cards: the old rule's 천장 교환 row (85.3a). */
+  /** The first item of the cards: the old rule's 천장 교환 card (85.3b). */
   children?: ReactNode;
 }) {
   const name = group.event?.name ?? null;
@@ -63,8 +63,8 @@ export function EventRecords({
           <span className="rr-event-name">{name}</span>
         </h3>
       )}
-      {children}
       <div className="rr-cards">
+        {children}
         {group.records.map((record) => (
           <RecordCard
             key={record.banner.id}

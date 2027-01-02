@@ -290,6 +290,44 @@ export function exchangeTiles<T extends { id: number; isNew: boolean }>(
   });
 }
 
+/** One 천장 교환 card (85.3b): its students, and whether 「천장 교환」 stands on it (alone with none). */
+export type ExchangeSpot<T> = { tiles: T[]; button: boolean };
+
+/**
+ * Where a period's 천장 교환 cards go (85.3b), by event ID; null is the period's top. A student goes
+ * under its `eventId` when that event has a group in the [whole] period, before the search, else to
+ * the top. A card hides with its group when the search leaves the group out ([shown]). 「천장
+ * 교환」 ([canAdd]) goes on the first card in page order; with none, alone under the only event head
+ * when the period has no exchange and one event group, else at the top. In page order.
+ */
+export function exchangeSpots<T extends { eventId?: number | null }>(
+  tiles: readonly T[],
+  whole: readonly EventGroup[],
+  shown: readonly EventGroup[],
+  canAdd: boolean,
+): Map<number | null, ExchangeSpot<T>> {
+  const events = new Set(whole.flatMap((group) => (group.event ? [group.event.id] : [])));
+  const by = new Map<number | null, T[]>();
+  for (const tile of tiles) {
+    const key = tile.eventId != null && events.has(tile.eventId) ? tile.eventId : null;
+    by.set(key, [...(by.get(key) ?? []), tile]);
+  }
+  const keys = [null, ...shown.flatMap((group) => (group.event ? [group.event.id] : []))];
+  const spots = new Map<number | null, ExchangeSpot<T>>();
+  for (const key of keys) {
+    const some = by.get(key);
+    if (some) spots.set(key, { tiles: some, button: false });
+  }
+  if (!canAdd) return spots;
+  const first = spots.values().next().value;
+  if (first) first.button = true;
+  else {
+    const only = tiles.length === 0 && whole.length === 1 ? (whole[0].event?.id ?? null) : null;
+    spots.set(only, { tiles: [], button: true });
+  }
+  return spots;
+}
+
 /** The periods with only their matching records; a period with none goes. */
 export function filterPeriods(
   periods: RecruitmentPeriodRecords[],

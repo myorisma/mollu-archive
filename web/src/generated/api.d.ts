@@ -3355,6 +3355,8 @@ export interface components {
             bannerType: "pickup" | "special_pickup" | "fes" | "recollect" | "encore";
             collectionUrl?: string | null;
             /** Format: int32 */
+            eventId?: number | null;
+            /** Format: int32 */
             id: number;
             isNew: boolean;
             name: string;

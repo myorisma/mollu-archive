@@ -831,6 +831,13 @@ class RecruitmentService(
                 .first { id in it.facts.pickupIds || id in it.shownPickupIds }
                 .facts.type
         }
+        // The event its card goes under (design standard 85.3b): the lowest-ID such banner with an event.
+        val eventOf = { id: Int ->
+            periodBanners
+                .sortedBy { it.facts.id }
+                .firstOrNull { it.eventId != null && (id in it.facts.pickupIds || id in it.shownPickupIds) }
+                ?.eventId
+        }
         return RecruitmentPeriodExchanges(
             points = pulls,
             students =
@@ -838,7 +845,14 @@ class RecruitmentService(
                     val pickup = view.pickup(id)
                     // New on the student's first exchange only.
                     val first = shown.indexOf(id) == i
-                    RecruitmentExchange(pickup.id, pickup.name, pickup.collectionUrl, first && id in news, typeOf(id))
+                    RecruitmentExchange(
+                        pickup.id,
+                        pickup.name,
+                        pickup.collectionUrl,
+                        first && id in news,
+                        typeOf(id),
+                        eventOf(id),
+                    )
                 },
             pointsLeft = result.pointsLeft,
             canExchange = result.canExchange,
