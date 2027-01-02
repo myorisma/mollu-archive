@@ -369,48 +369,59 @@ test.describe('보스 통계', () => {
               const picture = each.querySelector('.portrait-pic') ?? each;
               return middle(picture.getBoundingClientRect());
             });
-            const centred = six.every((each, at) => {
-              const words = document.createTreeWalker(each, NodeFilter.SHOW_TEXT);
-              for (let node = words.nextNode(); node; node = words.nextNode()) {
-                if (node.parentElement?.closest('.visually-hidden, .portrait-badge')) continue;
+            // Each line as drawn: its text together (「조력 」 and its share are two text nodes),
+            // and a cut name (…) as its own box.
+            const off = six.flatMap((each, at) =>
+              [
+                ...each.querySelectorAll(
+                  '.portrait-base, .portrait-costume, .stat-face-share, .stat-face-assist',
+                ),
+              ].flatMap((line) => {
                 const range = document.createRange();
-                range.selectNodeContents(node);
-                if (Math.abs(middle(range.getBoundingClientRect()) - (middles[at] ?? 0)) > 1)
-                  return false;
-              }
-              return true;
-            });
+                range.selectNodeContents(line);
+                const cut = line.scrollWidth > line.clientWidth && line.clientWidth > 0;
+                const box = cut ? line.getBoundingClientRect() : range.getBoundingClientRect();
+                const by = middle(box) - (middles[at] ?? 0);
+                return Math.abs(by) > 1 ? [`${line.textContent}: ${by.toFixed(1)}`] : [];
+              }),
+            );
             const steps = middles.slice(1).map((each, at) => each - (middles[at] ?? 0));
             const types = block.closest('.stat-face-types');
             return {
               width: block.getBoundingClientRect().width,
               beside: !!types && getComputedStyle(types).gridTemplateColumns.split(' ').length > 1,
               rows: [...new Set(tops)].map((top) => tops.filter((each) => each === top).length),
-              centred,
+              off,
               even: new Set(tops).size > 1 || Math.max(...steps) - Math.min(...steps) <= 1,
             };
           }),
         );
       const check = async (width: number, label: string) => {
         await page.setViewportSize({ width, height: 900 });
+        // The blocks that are wrong, with their numbers, so a failure says which and why.
         await expect
           .poll(
             async () =>
-              (await measure()).every(
-                (block) =>
-                  block.centred &&
-                  block.even &&
-                  block.rows.join() === (block.width >= 500 ? '6' : '3,3'),
+              JSON.stringify(
+                (await measure()).filter(
+                  (block) =>
+                    block.off.length > 0 ||
+                    !block.even ||
+                    block.rows.join() !== (block.width >= 500 ? '6' : '3,3'),
+                ),
               ),
             { message: `${label} at ${width}` },
           )
-          .toBe(true);
+          .toBe('[]');
         await expectFits(page, width, `대표 학생 ${label} ${theme}`);
       };
       for (const address of ['/stats', '/stats?boss=kaiten', '/stats?boss=kaiten&armor=light']) {
         await page.setViewportSize({ width: 1280, height: 900 });
         await page.goto(address);
-        await expect(page.locator('.stat-faces .portrait').first()).toBeVisible();
+        // Each block loads by itself.
+        await expect(page.locator('.stat-faces .portrait')).toHaveCount(
+          address === '/stats?boss=kaiten' ? 18 : 6,
+        );
         for (const width of [320, 390, 1280, 1920]) {
           await check(width, address);
           const blocks = await measure();
