@@ -266,7 +266,15 @@ export function TreasurePage({ preset }: { preset: TreasurePreset }) {
       <div className="tr-cols">
         <section className="surface tr-board-sec" aria-label="판">
           <div className="tr-head">
-            <p className="tr-status-line">{said.line}</p>
+            {/* Each part whole on its line; at a narrow width the next part goes under (92.6). */}
+            <p className="tr-status-line">
+              {said.parts.map((part, k) => (
+                <span key={part.split(' ')[1]}>
+                  {k > 0 && ', '}
+                  <span className="tr-status-part">{part}</span>
+                </span>
+              ))}
+            </p>
             <p className="tr-assume">모든 배치가 같은 확률이라고 가정합니다.</p>
           </div>
           {said.problem && <p className="hint error">{said.problem}</p>}
@@ -478,7 +486,7 @@ function Hint({ chosen, items }: { chosen: Chosen; items: Item[] }) {
   );
 }
 
-type Said = { line: string; problem: string | null };
+type Said = { parts: string[]; line: string; problem: string | null };
 
 function statusText(result: SolveResult, tickets: number | null, opened: number): Said {
   const left = Object.values(result.itemsLeft).reduce((s, n) => s + n, 0);
@@ -490,7 +498,7 @@ function statusText(result: SolveResult, tickets: number | null, opened: number)
       : result.status === 'inconsistent'
         ? '배치할 수 없습니다. 입력을 확인해 주세요.'
         : null;
-  return { line: parts.join(', '), problem };
+  return { parts, line: parts.join(', '), problem };
 }
 
 /** The open cells with the board's highest shown %, ties all (92.6 R1), and the highest chance. */

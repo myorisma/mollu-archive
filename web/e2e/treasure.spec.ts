@@ -208,6 +208,33 @@ test('the event list shows every name whole, and a pick opens that event on roun
   await expect(page.getByRole('combobox', { name: '회차' })).toContainText('1회차');
 });
 
+test('at 320 with 999 tickets the status parts wrap whole, and nothing scrolls sideways', async ({
+  page,
+}) => {
+  await fakeEvents(page);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await open(page);
+  await page.getByLabel('티켓').fill('999');
+  await expect(page.locator('.tr-status-line')).toContainText('남은 티켓 999장');
+  expect(await sideways(page)).toBe(0);
+  const parts = await page.locator('.tr-status-part').evaluateAll((all) =>
+    all.map((el) => {
+      const lh = Number.parseFloat(getComputedStyle(el).fontSize) * 1.8;
+      return el.getBoundingClientRect().height < lh;
+    }),
+  );
+  expect(parts).toEqual([true, true, true]);
+  // The board and its right column stay inside the screen.
+  const right = await page
+    .locator('.tr-board-sec')
+    .evaluate((el) => el.getBoundingClientRect().right);
+  expect(right).toBeLessThanOrEqual(320);
+  const cells = await page
+    .locator('.tr-cell')
+    .evaluateAll((all) => Math.max(...all.map((c) => c.getBoundingClientRect().right)));
+  expect(cells).toBeLessThanOrEqual(right);
+});
+
 test('a name that fitted measures again at a new width: opened at 390, then 320', async ({
   page,
 }) => {

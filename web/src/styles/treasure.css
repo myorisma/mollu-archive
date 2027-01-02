@@ -117,6 +117,9 @@
   font-size: var(--size-sm);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+.tr-status-part {
   white-space: nowrap;
 }
 
