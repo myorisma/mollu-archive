@@ -198,6 +198,35 @@ class EventApiTest {
     }
 
     @Test
+    fun `with no run started in Korea the Jp list keeps the students not out in Korea`() {
+        currency(80007, 903, null)
+        bonus(80007, "first", "jp", 10003, 900)
+        bonus(80007, "first", "jp", 10002, 2000)
+        assertEquals(
+            EventCurrencyResponse(
+                80007,
+                null,
+                2,
+                Region.JP,
+                EventRunType.FIRST,
+                listOf(EventBonusStudentResponse(10002, 2000), EventBonusStudentResponse(10003, 900)),
+                null,
+            ),
+            events.detail(903, now).currencies[1],
+        )
+        // A rerun with no run of the event started in Korea: unfiltered too.
+        event(908, "first", "2025-10-01T11:00", null, null)
+        event(908, "rerun", "2026-10-01T11:00", null, null)
+        currency(80008, 908, null)
+        bonus(80008, "first", "jp", 10002, 1000)
+        val rerunOnly = events.detail(908, now).currencies[0]
+        assertEquals(listOf(EventBonusStudentResponse(10002, 1000)), rerunOnly.students)
+        // 901 has started in Korea: its Jp list still drops 10002 (the test above).
+        val kept = events.detail(901, now).currencies[1]
+        assertEquals(listOf(EventBonusStudentResponse(10001, 1000)), kept.students)
+    }
+
+    @Test
     fun `a rerun started in Korea reads the rerun lists, and a scheduled one does not`() {
         assertEquals(
             listOf(

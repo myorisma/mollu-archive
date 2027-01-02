@@ -134,7 +134,6 @@ export function BalancedParty({ bonus, students }: { bonus: StageBonus; students
     <section className="ev-currency ev-party" aria-labelledby="ev-party-head">
       <h3 id="ev-party-head">균형 파티</h3>
       <p className="ev-party-total">
-        {bonus.forecast && <ForecastTag />}
         {/* The check's rate form: a long name ends in "…", the rate stays whole, and the line
             breaks only between currencies (the comma stays with the rate before it). */}
         {bonus.currencies.map((currency, index) => (

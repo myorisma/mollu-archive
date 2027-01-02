@@ -275,6 +275,25 @@ describe('the bonus lists (90.3)', () => {
     expect(students[1]?.imageUrl).toBe('/face/3.webp');
   });
 
+  it('marks a student not out in Korea as coming, in the bonus order', () => {
+    const students = bonusStudents(
+      {
+        students: [
+          { studentId: 1, bonusBp: 1000 },
+          { studentId: 2, bonusBp: 2000 },
+        ],
+      },
+      [
+        { id: 1, name: '하나', releasedGlobal: true },
+        { id: 2, name: '두리', releasedGlobal: false },
+      ],
+    );
+    expect(students.map((each) => `${each.name} ${each.coming}`)).toEqual([
+      '두리 true',
+      '하나 false',
+    ]);
+  });
+
   it('draws only currencies with students, in item ID order', () => {
     const currency = (itemId: number, order: number, count: number) => ({
       itemId,

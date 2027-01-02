@@ -397,6 +397,22 @@ describe('the event page (90.2, 90.3)', () => {
     expect(await screen.findByText('이 이벤트는 보너스 학생 정보가 없습니다.')).toBeTruthy();
   });
 
+  it('puts no 「예상」 beside the h2 of an event with no bonus list, not even before a Korean run', async () => {
+    openAt('/stories/events/801');
+    stubFetch({
+      '/api/v1/events/801': () =>
+        Response.json({
+          ...DETAIL,
+          currencies: [],
+          runs: [{ runType: 'first', global: null, jp: span('2026-10-01T02:00:00Z') }],
+        }),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    await screen.findByText('이 이벤트는 보너스 학생 정보가 없습니다.');
+    expect(document.querySelector('.ev-block-head')?.textContent).toBe('재화 보너스 학생');
+  });
+
   it('puts the currency picture in its heading, and the square without one or once it fails', async () => {
     // jsdom loads no image: a stand-in Image keeps each one, and the test fires its error (a 404).
     const loaded: { onerror: (() => void) | null; src: string }[] = [];
@@ -914,6 +930,40 @@ describe('owned and not owned in the bonus lists (90.3, from 2026-12-24)', () =>
     fireEvent.click(screen.getByRole('radio', { name: '가짜 재화' }));
     const named = screen.getByRole('region', { name: '가짜 재화' });
     expect(rows(named)).toEqual(['(grey) 학생 3+12.5%, 미보유']);
+  });
+
+  it('tags a student not out in Korea 「예정」 under the name, off the face, in colour in 미보유', async () => {
+    openAt('/stories/events/801');
+    stubFetch({
+      '/api/v1/me': () => Response.json(member()),
+      '/api/v1/me/students': () => Response.json(mine(1)),
+      // No run started in Korea: the list keeps 두리, who is not out in Korea yet.
+      '/api/v1/events/801': () =>
+        Response.json({
+          ...DETAIL,
+          runs: [{ runType: 'first', global: null, jp: span('2026-10-01T02:00:00Z') }],
+        }),
+      '/api/v1/students': () =>
+        Response.json({
+          ...STUDENTS,
+          students: [
+            { id: 1, name: '하나', releasedGlobal: true },
+            { id: 2, name: '두리', releasedGlobal: false },
+          ],
+        }),
+    });
+    render(<App />);
+    const first = await screen.findByRole('region', { name: '재화 1' });
+    expect(rows(first)).toEqual([
+      '하나+10%',
+      '[hidden] 미보유',
+      '(grey) 두리출시 예정+20%, 미보유',
+    ]);
+    const tag = first.querySelector('.ev-soon .plate-tag');
+    expect(tag?.className).toContain('is-soon is-solid is-s');
+    expect(tag?.closest('.portrait-cast')).toBeNull();
+    expect(tag?.previousElementSibling?.textContent).toBe('출시 ');
+    expect(first.querySelectorAll('.ev-soon')).toHaveLength(1);
   });
 
   it('keeps a member with an empty 내 학생 in colour, by bonus only', async () => {
@@ -1816,12 +1866,10 @@ describe('the stage details (90.9)', () => {
         expect(rates(party, '.ev-rate')).toEqual(rates(details, '.ev-rate'));
       });
 
-      it('marks a forecast list 「예상」 at the head of the totals, as the check does', async () => {
+      it('marks a forecast list 「예상」 once, beside the h2, never on the party', async () => {
         // A jp list alone is no forecast; no run started in Korea is.
         const plain = await openBonus(asMember(mine(2, 3)), { currencies: jpLists });
-        expect(plain.querySelector('.ev-party-total')?.textContent).toBe(
-          '가짜 재화 A +35%, 가짜 재화 B +10%',
-        );
+        expect(plain.querySelector('.ev-block-head')?.textContent).toBe('재화 보너스 학생');
         cleanup();
         const bonus = await openBonus(asMember(mine(2, 3)), {
           currencies: jpLists,
@@ -1829,8 +1877,10 @@ describe('the stage details (90.9)', () => {
         });
         const party = within(bonus).getByRole('region', { name: '균형 파티' });
         expect(party.querySelector('.ev-party-total')?.textContent).toBe(
-          '예상가짜 재화 A +35%, 가짜 재화 B +10%',
+          '가짜 재화 A +35%, 가짜 재화 B +10%',
         );
+        expect(bonus.querySelector('.ev-block-head')?.textContent).toBe('재화 보너스 학생예상');
+        expect(within(bonus).getAllByText('예상')).toHaveLength(1);
       });
 
       it('gives a guest the login notice above the first currency, and no party', async () => {
