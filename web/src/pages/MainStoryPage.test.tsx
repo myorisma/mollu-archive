@@ -367,7 +367,7 @@ describe('메인 스토리 (direction.md 91, 91.1)', () => {
     expect(screen.getByRole('heading', { level: 3, name: real }).className).toBe('');
   });
 
-  it('has no note when every date is official', async () => {
+  it('says so when nothing is entered', async () => {
     stubFetch('admin', () => Response.json({ parts: [] }));
     openPage();
     expect(await screen.findByText('아직 기록한 메인 스토리가 없습니다.')).toBeTruthy();
