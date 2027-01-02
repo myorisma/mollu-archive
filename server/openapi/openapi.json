@@ -8237,6 +8237,13 @@
           "chapterTitleOriginal" : {
             "type" : [ "string", "null" ]
           },
+          "episodes" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/MainStoryEpisodesResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "events" : {
             "type" : "array",
             "items" : {
@@ -8253,9 +8260,6 @@
             }, {
               "type" : "null"
             } ]
-          },
-          "jpDateUnofficial" : {
-            "type" : [ "boolean", "null" ]
           },
           "kr" : {
             "oneOf" : [ {
@@ -8335,6 +8339,20 @@
           }
         },
         "required" : [ "chapter", "kind", "part", "startsAt", "volume" ]
+      },
+      "MainStoryEpisodesResponse" : {
+        "type" : "object",
+        "properties" : {
+          "from" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "to" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "from", "to" ]
       },
       "MainStoryEventResponse" : {
         "type" : "object",

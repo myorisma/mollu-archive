@@ -1,5 +1,9 @@
 package mollu.archive.story
 
+import mollu.archive.schedule.MainStoryHalf
+import mollu.archive.schedule.MainStoryHalf.FIRST
+import mollu.archive.schedule.MainStoryHalf.SECOND
+
 /** One volume of the checked list (spec 8): its 부, its label exactly as entered, its banner or none. */
 data class MainStoryVolume(
     val part: Int,
@@ -14,6 +18,16 @@ data class MainStoryEventLink(
     val part: Int,
     val volume: String,
     val chapter: Int,
+)
+
+/** The Korean episodes of one half of a split chapter (spec 8 "From 2027-01-02"), counted within the chapter. */
+data class MainStoryEpisodes(
+    val part: Int,
+    val volume: String,
+    val chapter: Int,
+    val half: MainStoryHalf,
+    val from: Int,
+    val to: Int,
 )
 
 /** The checked lists of spec 8 "`GET /stories/main` from 2026-12-28". The sources are in the docs. */
@@ -55,5 +69,29 @@ object MainStoryLists {
             MainStoryEventLink(857, 2, "Ex. 로어추적 편", 1),
             MainStoryEventLink(858, 2, "Ex. 로어추적 편", 2),
             MainStoryEventLink(863, 2, "Ex. 로어추적 편", 3),
+        )
+
+    /**
+     * Each half's Korean episodes, from its Korean update notice; 후반 goes on where 전반 ended. A split
+     * chapter gets its lines with the release after its notice; until then it has none (null).
+     */
+    val EPISODES: List<MainStoryEpisodes> =
+        listOf(
+            MainStoryEpisodes(1, "Vol.2 태엽감는 꽃의 파반느 편", 2, FIRST, 1, 10),
+            MainStoryEpisodes(1, "Vol.2 태엽감는 꽃의 파반느 편", 2, SECOND, 11, 25),
+            MainStoryEpisodes(1, "Vol.3 에덴조약 편", 1, FIRST, 1, 9),
+            MainStoryEpisodes(1, "Vol.3 에덴조약 편", 1, SECOND, 10, 17),
+            MainStoryEpisodes(1, "Vol.3 에덴조약 편", 2, FIRST, 1, 9),
+            MainStoryEpisodes(1, "Vol.3 에덴조약 편", 2, SECOND, 10, 20),
+            MainStoryEpisodes(1, "Vol.3 에덴조약 편", 3, FIRST, 1, 9),
+            MainStoryEpisodes(1, "Vol.3 에덴조약 편", 3, SECOND, 10, 25),
+            MainStoryEpisodes(1, "Vol.4 카르바노그의 토끼 편", 1, FIRST, 1, 11),
+            MainStoryEpisodes(1, "Vol.4 카르바노그의 토끼 편", 1, SECOND, 12, 20),
+            MainStoryEpisodes(1, "Vol.4 카르바노그의 토끼 편", 2, FIRST, 1, 10),
+            MainStoryEpisodes(1, "Vol.4 카르바노그의 토끼 편", 2, SECOND, 11, 24),
+            MainStoryEpisodes(1, "Vol.5 백화요란 편", 1, FIRST, 1, 13),
+            MainStoryEpisodes(1, "Vol.5 백화요란 편", 1, SECOND, 14, 26),
+            MainStoryEpisodes(2, "Vol.2 오디세이아 편", 1, FIRST, 1, 8),
+            MainStoryEpisodes(2, "Vol.2 오디세이아 편", 1, SECOND, 9, 14),
         )
 }

@@ -231,51 +231,6 @@ describe('메인 스토리 (direction.md 91, 91.1)', () => {
     expect(document.querySelectorAll('[data-landed]')).toHaveLength(1);
   });
 
-  it('marks a Japanese date no official notice gives, with one note under the jump row', async () => {
-    const marked: MainStory = {
-      parts: [
-        {
-          part: 1,
-          volumes: [
-            {
-              volume: 'Vol.1 시험 편',
-              chapters: [chapter({ jpDateUnofficial: true }), chapter({ chapter: 2 })],
-            },
-            {
-              volume: 'Ex. 일본 편',
-              chapters: [
-                chapter({ kr: null, jp: at('2024-10-01') }),
-                chapter({ chapter: 2, kr: null, jp: at('2024-11-01'), jpDateUnofficial: true }),
-              ],
-            },
-          ],
-        },
-      ],
-    };
-    stubFetch('admin', () => Response.json(marked));
-    openPage();
-    await screen.findByRole('heading', { level: 2, name: '1부' });
-    const [first, second] = rows();
-    const jp = [...first.querySelectorAll('.ms-dates li')][1] as HTMLElement;
-    // The tag reads 「비공식 날짜」: its hidden 「 날짜」 is inside it (91.2).
-    expect(jp.textContent).toBe('일본 2024.08.01비공식 날짜');
-    const tag = jp.querySelector('.plate-tag') as HTMLElement;
-    expect(tag.className).toBe('plate-tag is-muted is-soft is-s is-plain');
-    expect(tag.getAttribute('aria-hidden')).toBeNull();
-    expect(tag.querySelector('.visually-hidden')?.textContent).toBe(' 날짜');
-    expect(second.querySelector('.plate-tag')).toBeNull();
-    // A Japanese span with an unofficial end has the tag; the Korean span does not.
-    const spans = [...document.querySelectorAll<HTMLElement>('.ms-span')];
-    expect(spans.map((each) => each.textContent)).toEqual([
-      '한국 2025.02.01',
-      '일본 2024.10.01 ~ 11.01비공식 날짜',
-    ]);
-    const note = document.querySelector('.ms-unofficial-note') as HTMLElement;
-    expect(note.textContent).toBe('비공식 날짜공식 공지에 없는 일본 날짜예요.');
-    expect(note.previousElementSibling?.className).toBe('ms-jumps');
-    expect(document.querySelectorAll('.ms-unofficial-note')).toHaveLength(1);
-  });
-
   it('writes a prologue as its volume head and 「프롤로그」 where a number goes, no title that repeats it (91.2, 91.3)', async () => {
     const prologue = (title?: string): MainStory => ({
       parts: [
@@ -410,14 +365,6 @@ describe('메인 스토리 (direction.md 91, 91.1)', () => {
     expect(head.getAttribute('title')).toBe(long);
     // The longest real name keeps the full size.
     expect(screen.getByRole('heading', { level: 3, name: real }).className).toBe('');
-  });
-
-  it('has no note when every date is official', async () => {
-    stubFetch('admin', () => Response.json(STORY));
-    openPage();
-    await screen.findByRole('heading', { level: 2, name: '1부' });
-    expect(document.querySelector('.ms-unofficial-note')).toBeNull();
-    expect(screen.queryByText('비공식')).toBeNull();
   });
 
   it('says so when nothing is entered', async () => {

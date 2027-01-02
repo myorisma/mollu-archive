@@ -83,42 +83,6 @@ describe('the dates of a chapter row (direction.md 91.1, 102)', () => {
     });
   });
 
-  it('marks a Japanese date no official notice gives, and only that line', () => {
-    expect(chapterDates(chapter({ jpDateUnofficial: true }))).toEqual({
-      soon: false,
-      lines: [{ text: '한국 2026.01.10' }, { text: '일본 2025.06.01', unofficial: true }],
-    });
-    // The flag without a Japanese date marks nothing.
-    expect(chapterDates(chapter({ jp: null, jpDateUnofficial: true })).lines).toEqual([
-      { text: '한국 2026.01.10' },
-    ]);
-  });
-
-  it('tags a Japanese span whose end is unofficial, never a Korean one (91.2)', () => {
-    const volume = (chapters: StoryChapter[]) => ({ volume: 'Vol.1', chapters });
-    const japan = (unofficial: [boolean, boolean, boolean]) =>
-      volume(
-        unofficial.map((each, i) =>
-          chapter({
-            chapter: i + 1,
-            kr: null,
-            jp: at(`2025-0${i + 6}-01`),
-            jpDateUnofficial: each,
-          }),
-        ),
-      );
-    expect(volumeSpan(japan([false, false, true]))).toEqual({
-      text: '일본 2025.06.01 ~ 08.01',
-      unofficial: true,
-    });
-    expect(volumeSpan(japan([true, false, false]))?.unofficial).toBe(true);
-    // Only the two ends count.
-    expect(volumeSpan(japan([false, true, false]))).toEqual({ text: '일본 2025.06.01 ~ 08.01' });
-    expect(volumeSpan(volume([chapter({ jpDateUnofficial: true })]))).toEqual({
-      text: '한국 2026.01.10',
-    });
-  });
-
   it('spans a volume by its Korean dates, the end year only when it differs; Japan when only there', () => {
     const volume = (chapters: StoryChapter[]) => ({ volume: 'Vol.1', chapters });
     const span = (each: ReturnType<typeof volume>) => volumeSpan(each)?.text;

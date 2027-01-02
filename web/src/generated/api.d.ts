@@ -2507,11 +2507,11 @@ export interface components {
             chapter: number;
             chapterTitle?: string | null;
             chapterTitleOriginal?: string | null;
+            episodes?: components["schemas"]["MainStoryEpisodesResponse"] | null;
             events: components["schemas"]["MainStoryEventResponse"][];
             /** @enum {string|null} */
             half?: "first" | "second" | null;
             jp?: components["schemas"]["MainStoryDateResponse"] | null;
-            jpDateUnofficial?: boolean | null;
             kr?: components["schemas"]["MainStoryDateResponse"] | null;
             krForecast?: components["schemas"]["MainStoryDateResponse"] | null;
             pictureUrl?: string | null;
@@ -2545,6 +2545,12 @@ export interface components {
             startsAt: string;
             volume: string;
             volumeOriginal?: string | null;
+        };
+        MainStoryEpisodesResponse: {
+            /** Format: int32 */
+            from: number;
+            /** Format: int32 */
+            to: number;
         };
         MainStoryEventResponse: {
             /** Format: int32 */
