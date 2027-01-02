@@ -290,7 +290,9 @@ describe('/raids/{key}', () => {
     await open('/raids/drum', '드럼통 게');
     expect(screen.queryByRole('heading', { name: '보스 스킬' })).toBeNull();
     expect(screen.queryByText('가짜 스킬 하나')).toBeNull();
-    expect(screen.getByRole('tab', { name: '시즌' })).toBeTruthy();
+    // Nothing else for 스킬·능력치 and no rewards: 시즌 alone, with no tab row (88.16).
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(screen.getByRole('heading', { level: 2, name: '시즌' })).toBeTruthy();
   });
 
   it('says an unknown boss is missing and stays at its address', async () => {

@@ -1,4 +1,11 @@
-import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useState } from 'react';
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import type { RaidCard } from '../../forecast';
 import { RaidCardView } from '../../pages/FuturePage';
@@ -108,7 +115,8 @@ export function useAddressTab<T extends string>(
  * 보스 스킬 | 능력치 in the 스킬·능력치 tab (88.16): two columns when the panel is 52rem or wider (the
  * CSS); when the skills are taller than 2.5 times the 능력치 card, 능력치 comes first and the two
  * stack; they stack too when a 능력치 table would scroll in its half (88.12 keeps them unscrolled
- * from 1280). Judged in the two-column form, again when the width, [pick] or the font changes.
+ * from 1280). Judged in the two-column form, again when the width or the font changes; a new
+ * [pick] keeps a stacked pair stacked unless its skills would fit beside.
  * Either one alone stands in the panel as a part of its own.
  */
 export function SkillsAndStats({
@@ -123,13 +131,49 @@ export function SkillsAndStats({
   // The node in state: a pick that brings the pair back mounts a new one, observed afresh.
   const [pair, setPair] = useState<HTMLDivElement | null>(null);
   const [stackedAt, setStackedAt] = useState<number | null>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new pick is judged again
-  useLayoutEffect(() => setStackedAt(null), [pick]);
-  // A judgement in the fallback font is not the real one: judge again once the fonts load.
+  // Why the pair stacked: a table that scrolls beside does so for every pick; tall skills may not.
+  const why = useRef<'scroll' | 'tall' | null>(null);
+  // A pick, or the fonts once loaded, keep a stacked pair stacked unless its skills would fit
+  // beside: judged on a hidden copy of the pair in the side-by-side form, so that form never
+  // flashes. (A pair side by side is judged again by the observer as its parts change size.)
+  const reconsider = useRef(() => {});
+  reconsider.current = () => {
+    if (!pair || stackedAt === null || why.current !== 'tall') return;
+    const probe = pair.cloneNode(true) as HTMLElement;
+    probe.classList.remove('is-stacked');
+    probe.setAttribute('aria-hidden', 'true');
+    Object.assign(probe.style, {
+      position: 'absolute',
+      visibility: 'hidden',
+      pointerEvents: 'none',
+      width: `${pair.clientWidth}px`,
+    });
+    for (const each of probe.querySelectorAll('[id]')) each.removeAttribute('id');
+    pair.after(probe);
+    const [skillsBeside, statsBeside] = [...probe.children] as HTMLElement[];
+    // 능력치 in the copy keeps its stacked form, so its height is at most what it takes beside.
+    const statsHeight = Math.max(
+      statsBeside?.offsetHeight ?? 0,
+      (pair.children[1] as HTMLElement | undefined)?.offsetHeight ?? 0,
+    );
+    const tall = (skillsBeside?.offsetHeight ?? 0) > 2.5 * statsHeight;
+    probe.remove();
+    if (!tall) {
+      why.current = null;
+      setStackedAt(null);
+    }
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: judged on a new pick only
+  useLayoutEffect(() => reconsider.current(), [pick]);
+  // A judgement in the fallback font is not the real one: judge again once the fonts load. A
+  // table that scrolled beside cannot be tried on a copy (능력치 picks its own form), so that pair
+  // is judged afresh; this happens once, while the page loads.
   useEffect(() => {
     let live = true;
     document.fonts?.ready.then(() => {
-      if (live) setStackedAt(null);
+      if (!live) return;
+      if (why.current === 'scroll') setStackedAt(null);
+      else reconsider.current();
     });
     return () => {
       live = false;
@@ -154,7 +198,10 @@ export function SkillsAndStats({
         (box) => box.scrollWidth > box.clientWidth + 1,
       );
       if (scrolls && second.querySelector('.stat-who')) return;
-      if (scrolls || first.offsetHeight > 2.5 * second.offsetHeight) setStackedAt(width);
+      if (scrolls || first.offsetHeight > 2.5 * second.offsetHeight) {
+        why.current = scrolls ? 'scroll' : 'tall';
+        setStackedAt(width);
+      }
     };
     const observer = new ResizeObserver(judge);
     observer.observe(pair);

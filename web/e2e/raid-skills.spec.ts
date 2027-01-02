@@ -141,3 +141,55 @@ test('at 1920 skills far taller than 능력치 stack under it, and a pick with f
   );
   await expect(pair).not.toHaveClass(/is-stacked/);
 });
+
+// A pick on a stacked pair never paints the side-by-side form first (qa of PR 703): sampled on
+// every frame from before the click until well after it. At 1920 the skills stay too tall on
+// INSANE; at 1280 a 능력치 table would scroll beside them on any pick.
+for (const [width, count, pick] of [
+  [1920, 40, 'INSANE'],
+  [1280, 0, 'NORMAL'],
+] as const)
+  test(`at ${width} a pick keeps a stacked pair stacked on every frame`, async ({ page }) => {
+    const many = Array.from({ length: count }, (_, at) => ({
+      name: `가짜 높은 난이도 스킬 ${at + 1}`,
+      description: '높은 난이도에만 있는 가짜 설명입니다. 줄이 길어 두 줄로 이어질 수도 있습니다.',
+      kind: null,
+      descriptions: [
+        { difficulty: 'insane', description: '인세인에도 있는 가짜 설명입니다.' },
+        { difficulty: 'lunatic', description: '루나틱에만 있는 가짜 설명입니다.' },
+      ],
+      iconUrl: null,
+    }));
+    await serve(page, [...(SKILLS as typeof SKILLS), ...(many as unknown as typeof SKILLS)]);
+    // Short enough that the page scrolls before and after the pick: at 1280 the panel is about
+    // 52rem, so a scrollbar that comes or goes crosses the two-column width (a width change).
+    await page.setViewportSize({ width, height: 600 });
+    await page.goto('/raids/drum');
+    const pair = main(page).locator('.raid-pair');
+    await expect(pair).toHaveClass(/is-stacked/);
+    // Past the judgement once the fonts load (some frames while 능력치 settles), then sampled.
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      for (let at = 0; at < 20; at++) await new Promise(requestAnimationFrame);
+    });
+    await expect(pair).toHaveClass(/is-stacked/);
+    await page.evaluate(() => {
+      const frames: string[] = [];
+      (window as unknown as { frames_: string[] }).frames_ = frames;
+      const tick = () => {
+        frames.push(document.querySelector('main .raid-pair')?.className ?? 'none');
+        if (frames.length < 90) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    await main(page).getByRole('radiogroup', { name: '난이도' }).getByText(pick).click();
+    await expect(main(page).getByRole('radio', { name: new RegExp(pick) })).toBeChecked();
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { frames_: string[] }).frames_.length))
+      .toBe(90);
+    const frames = await page.evaluate(() => (window as unknown as { frames_: string[] }).frames_);
+    expect(
+      frames.filter((each) => !each.includes('is-stacked')),
+      'frames beside',
+    ).toEqual([]);
+  });
