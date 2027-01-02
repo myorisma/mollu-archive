@@ -253,8 +253,8 @@ async function expectCardsAndStripFit(page: Page, what: string) {
           return next && next.getBoundingClientRect().top < card.getBoundingClientRect().bottom;
         }).length,
         // Edges as on the sheets (85.3b): from two record columns flush with the grid; in one column
-        // flush with the record card under it (the period's top card: from the period's start, at
-        // most 50rem, as its records are indented under their event).
+        // flush with the record card under it (the period's top card: from the period's start to the
+        // record cards' right edge, as its records are indented under their event).
         unflush: cards.filter((card) => {
           const near = (a: number, b: number) => Math.abs(a - b) < 1;
           const box = card.getBoundingClientRect();
@@ -276,7 +276,12 @@ async function expectCardsAndStripFit(page: Page, what: string) {
             const under = record.getBoundingClientRect();
             return !(near(box.left, under.left) && near(box.right, under.right));
           }
-          return !(near(box.left, left) && near(box.width, Math.min(right - left, 800)));
+          const recordsEnd = Math.max(
+            ...[...grid.querySelectorAll('.rr-card')].map(
+              (each) => each.getBoundingClientRect().right,
+            ),
+          );
+          return !(near(box.left, left) && near(box.right, recordsEnd));
         }).length,
         // Under 40rem the button stays on the title's line; the students go under it.
         titleAndButton: cards.map((card) => {

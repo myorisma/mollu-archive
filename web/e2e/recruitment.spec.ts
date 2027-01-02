@@ -2768,12 +2768,25 @@ for (const scheme of ['light', 'dark'] as const) {
       expect.soft(box.height, `${width}: 44px`).toBe(44);
       expect.soft(Math.abs(box.off), `${width}: centred`).toBeLessThanOrEqual(1);
       await expectHeadingUnits(page, `computed ${width} ${scheme}`);
-      if (width === 1920) {
-        // The heading line at most 50rem on the wide list (design, after PR 423).
-        const head = await main.locator('.rr-period-head').first().boundingBox();
+      if (width >= 1440) {
+        // The heading line ends on the record cards' right edge: the card under it in one column,
+        // the whole record grid in two (design, after PR 715).
+        const ends = await main
+          .locator('.rr-period')
+          .first()
+          .evaluate((period) => {
+            const right = (element: Element) => element.getBoundingClientRect().right;
+            const head = period.querySelector('.rr-period-head') as Element;
+            const grid = period.querySelector('.rr-cards') as Element;
+            const two = getComputedStyle(grid).gridTemplateColumns.split(' ').length > 1;
+            const edge = two
+              ? right(grid)
+              : Math.max(...[...period.querySelectorAll('.rr-card')].map(right));
+            return right(head) - edge;
+          });
         expect
-          .soft(head?.width ?? 0, '1920: heading at most 50rem')
-          .toBeLessThanOrEqual(50 * 16 + 0.5);
+          .soft(Math.abs(ends), `${width}: heading ends with the record cards`)
+          .toBeLessThanOrEqual(1);
       }
     }
 
