@@ -13,9 +13,8 @@ import type {
 import { studentName } from './forecast';
 import { dateRangeText, dateText } from './tactic/format';
 
-// 이벤트 스토리 (`/stories/events`, direction.md 90): the list's one card per event in 진행 중,
-// 예정 or 지난 이벤트, newest first by the run that put it there, the event page's run lines and
-// its bonus lists. Pure, so the tests check it by hand.
+// 이벤트 스토리 (`/stories/events`, direction.md 90): the list's one card per event, 예정 first,
+// the event page's run lines and its bonus lists. Pure, so the tests check it by hand.
 
 export const EVENTS_PATH = '/stories/events';
 export const eventPath = (eventId: number) => `${EVENTS_PATH}/${eventId}`;
@@ -28,11 +27,12 @@ export function eventTitle(event: Pick<EventItem, 'eventId' | 'name'>): string {
   return event.name?.trim() ? event.name : `이벤트 ${event.eventId}`;
 }
 
-export type CardState = 'now' | 'soon' | 'past';
+/** 예정: never run in Korea; ran: a first run or rerun has started there (user, 2027-01-03). */
+export type CardState = 'soon' | 'ran';
 
 /**
- * One card of the list (90.1, from 2026-12-25): one per event, its section, the time it sorts by
- * and its one tag, 「예정」 or 「상시 개방」.
+ * One card of the list (90.1): one per event, its place, the time it sorts by and its one tag,
+ * 「예정」 or 「상시 개방」.
  */
 export type EventCard = {
   event: EventItem;
@@ -75,7 +75,12 @@ function comingStart(event: EventItem, run: EventRun, forecast: readonly Forecas
   return time(start ?? run.jp?.startsAt ?? '');
 }
 
-/** The section and sort time of an event, the first that fits (90.1), or null with no dates. */
+/**
+ * The place and sort time of an event (90.1), or null with no dates. One that has run in Korea sorts
+ * by its latest first run or rerun started there, open now or not; a run ahead, a 복각 too, changes
+ * nothing (user, 2027-01-03: "이벤트 스토리 예정에는 복각으로 나오는 이벤트는 넣지말고 지난 이벤트에
+ * 최신 순으로 넣어"). A 복각 ahead with no Korean run stored has nothing to sort by there: 예정.
+ */
 function placeOf(
   event: EventItem,
   forecast: readonly ForecastItem[],
@@ -84,9 +89,8 @@ function placeOf(
   // 상시 개방 never decides the section or the order: only a first run or a rerun does.
   const runs = event.runs.filter((run) => run.runType !== 'permanent');
   const korean = runs.flatMap((run) => (run.global ? [run.global] : []));
-  const running = korean.filter((period) => isOpen(period, now));
-  if (running.length > 0)
-    return { state: 'now', sortsAt: Math.max(...running.map((p) => time(p.startsAt))) };
+  const started = korean.map((period) => time(period.startsAt)).filter((start) => start <= now);
+  if (started.length > 0) return { state: 'ran', sortsAt: Math.max(...started) };
   // Coming: a Korean start ahead, or a run seen only in Japan; the next of them sorts the card.
   const coming = runs
     .filter((run) => (run.global ? time(run.global.startsAt) > now : run.jp))
@@ -95,24 +99,24 @@ function placeOf(
   if (coming.length > 0) return { state: 'soon', sortsAt: Math.min(...coming) };
   // With no first run or rerun in Korea, the permanent opening dates the card. One not open yet is
   // 예정, as a run not yet in Korea is (AI pick, review of code PR 521).
-  const starts = (korean.length > 0 ? korean : event.runs.flatMap((r) => r.global ?? []))
-    .map((period) => time(period.startsAt))
+  const starts = event.runs
+    .flatMap((r) => (r.global ? [time(r.global.startsAt)] : []))
     .filter((start) => !Number.isNaN(start));
   if (starts.length === 0) return null;
-  if (korean.length === 0 && Math.min(...starts) > now)
-    return { state: 'soon', sortsAt: Math.min(...starts) };
-  return { state: 'past', sortsAt: Math.max(...starts) };
+  if (Math.min(...starts) > now) return { state: 'soon', sortsAt: Math.min(...starts) };
+  return { state: 'ran', sortsAt: Math.max(...starts) };
 }
 
 /**
- * The list's three sections (90.1, from 2026-12-25): one card per event in the first section that
- * fits, 진행 중, 예정, then 지난 이벤트, each newest first. An event with no dates is left out.
+ * The list (90.1; user, 2027-01-03: "예정 이벤트, 지난 이벤트 두 개면 충분해 . 굳이 나누지 말고 예정은
+ * 태그로 표시하고 끝내자"): one card per event, the 예정 ones first, then those that ran, each
+ * newest first. An event with no dates is left out.
  */
 export function eventCards(
   events: readonly EventItem[],
   forecast: readonly ForecastItem[],
   now: Date,
-): Record<CardState, EventCard[]> {
+): EventCard[] {
   const today = now.getTime();
   const cards: EventCard[] = [];
   for (const event of events) {
@@ -125,8 +129,8 @@ export function eventCards(
     cards.push({ event, ...place, tag });
   }
   const newest = (a: EventCard, b: EventCard) => b.sortsAt - a.sortsAt;
-  const section = (state: CardState) => cards.filter((card) => card.state === state).sort(newest);
-  return { now: section('now'), soon: section('soon'), past: section('past') };
+  const of = (state: CardState) => cards.filter((card) => card.state === state).sort(newest);
+  return [...of('soon'), ...of('ran')];
 }
 
 /** "2024.03.05 ~ 03.19" (90.2, direction.md 102), or "2024.03.05부터" with no end. */

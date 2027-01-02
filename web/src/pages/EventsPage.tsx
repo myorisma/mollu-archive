@@ -1,11 +1,9 @@
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { type EventItem, type ForecastItem, fetchEvents, fetchForecast } from '../api';
 import { useGameButton } from '../components/GameButton';
-import { HelpButton } from '../components/HelpButton';
 import { useFace } from '../components/StudentFace';
 import { RunTag, SoonTag, Tag } from '../components/Tag';
-import { useToggletip } from '../components/useToggletip';
 import { type EventCard, eventCards, eventPath, eventTitle, treasurePath } from '../events';
 import { splitEventName } from '../forecast';
 import { TREASURE_PRESETS } from '../treasurePresets';
@@ -18,15 +16,12 @@ type Answer =
   | { status: 'loaded'; events: EventItem[]; forecast: ForecastItem[] }
   | { status: 'failed' };
 
-/** 지난 이벤트 shows 12 cards, then "더 보기" adds 12 (90.1). */
+/** The list shows 12 cards, then "더 보기" adds 12 (90.1). */
 const PAGE_SIZE = 12;
 
-/** No source name on the event screens (90.1): 참고 자료 carries the credit. */
-const HELP = '한국 서버 목록이 없는 재화는 일본 서버 목록에서 한국에 나온 학생만 보여 줘요.';
-
 /**
- * `/stories/events`, 이벤트 스토리 (spec 7, direction.md 90.1; beta): one card per event in 진행 중,
- * 예정 and 지난 이벤트, newest first. The 미래시 is asked too, so a Japan-only run sorts by its
+ * `/stories/events`, 이벤트 스토리 (spec 7, direction.md 90.1; beta): one list of one card per event,
+ * the 예정 ones first, each part newest first. The 미래시 is asked too, so a Japan-only run sorts by its
  * predicted Korean start; without it, by its Japan start. Everyone sees it.
  */
 export function EventsPage() {
@@ -59,11 +54,14 @@ export function EventsPage() {
   return (
     <div className="events">
       <title>이벤트 스토리 · 몰루 아카이브</title>
-      <EventsTitle>
-        <h1 ref={heading} tabIndex={-1}>
+      <div className="ev-title">
+        <h1 id="ev-title" ref={heading} tabIndex={-1}>
           이벤트 스토리
         </h1>
-      </EventsTitle>
+        <Tag tone="info" look="soft" size="s">
+          beta
+        </Tag>
+      </div>
       {answer === null && <p role="status">불러오는 중입니다.</p>}
       {answer?.status === 'failed' && (
         <EventsFailed
@@ -76,7 +74,7 @@ export function EventsPage() {
         />
       )}
       {answer?.status === 'loaded' && (
-        <EventSections events={answer.events} forecast={answer.forecast} now={new Date()} />
+        <EventList events={answer.events} forecast={answer.forecast} now={new Date()} />
       )}
       {newestPreset && (
         <p className="ev-foot">
@@ -105,39 +103,8 @@ export function EventsFailed({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-/** The h1, the beta tag right after it (86.3), and the page help (70, 90.1). */
-function EventsTitle({ children }: { children: ReactNode }) {
-  const { open, toggle, button, id } = useToggletip();
-  return (
-    <div className="ev-title">
-      {children}
-      <Tag tone="info" look="soft" size="s">
-        beta
-      </Tag>
-      <HelpButton
-        kind="page"
-        ref={button}
-        label="이벤트 스토리 도움말"
-        expanded={open}
-        aria-controls={id}
-        onClick={toggle}
-      />
-      {open && (
-        <div id={id} role="note" className="future-help">
-          <p>{HELP}</p>
-        </div>
-      )}
-    </div>
-  );
-}
-
-const SECTIONS = [
-  ['now', '진행 중'],
-  ['soon', '예정'],
-  ['past', '지난 이벤트'],
-] as const;
-
-function EventSections({
+/** The cards in one grid (90.1; user, 2027-01-03), 12 at a time, named by the h1. */
+function EventList({
   events,
   forecast,
   now,
@@ -149,7 +116,7 @@ function EventSections({
   const [shown, setShown] = useState(PAGE_SIZE);
   const more = useGameButton('sub', { small: true });
   // 더 보기 takes the focus to the first card it brought (59.1): the last press removes the button.
-  const pastList = useRef<HTMLUListElement>(null);
+  const list = useRef<HTMLUListElement>(null);
   const focusFrom = useRef<number | null>(null);
   // [shown] is in the list to run after each press has drawn its cards.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
@@ -157,10 +124,10 @@ function EventSections({
     const from = focusFrom.current;
     if (from === null) return;
     focusFrom.current = null;
-    pastList.current?.querySelectorAll<HTMLElement>('.ev-card-link')[from]?.focus();
+    list.current?.querySelectorAll<HTMLElement>('.ev-card-link')[from]?.focus();
   }, [shown]);
-  const groups = eventCards(events, forecast, now);
-  if (SECTIONS.every(([state]) => groups[state].length === 0))
+  const all = eventCards(events, forecast, now);
+  if (all.length === 0)
     return (
       <div className="list-empty">
         <p className="list-empty-title">아직 불러온 이벤트가 없습니다.</p>
@@ -174,42 +141,26 @@ function EventSections({
     );
   return (
     <>
-      {SECTIONS.map(([state, head]) => {
-        const all = groups[state];
-        if (all.length === 0) return null;
-        const list = state === 'past' ? all.slice(0, shown) : all;
-        const lone = state === 'now' && all.length === 1;
-        return (
-          <section key={state} className="ev-section" aria-labelledby={`ev-${state}`}>
-            <h2 id={`ev-${state}`} className="future-month">
-              {head}
-            </h2>
-            <ul
-              ref={state === 'past' ? pastList : undefined}
-              className={lone ? 'ev-grid is-lone' : 'ev-grid'}
-            >
-              {list.map((card) => (
-                <EventCardView key={card.event.eventId} card={card} />
-              ))}
-            </ul>
-            {list.length < all.length && (
-              <p className="ev-more">
-                <button
-                  type="button"
-                  className={more.className}
-                  style={more.style}
-                  onClick={() => {
-                    focusFrom.current = shown;
-                    setShown(shown + PAGE_SIZE);
-                  }}
-                >
-                  더 보기
-                </button>
-              </p>
-            )}
-          </section>
-        );
-      })}
+      <ul ref={list} className="ev-grid" aria-labelledby="ev-title">
+        {all.slice(0, shown).map((card) => (
+          <EventCardView key={card.event.eventId} card={card} />
+        ))}
+      </ul>
+      {shown < all.length && (
+        <p className="ev-more">
+          <button
+            type="button"
+            className={more.className}
+            style={more.style}
+            onClick={() => {
+              focusFrom.current = shown;
+              setShown(shown + PAGE_SIZE);
+            }}
+          >
+            더 보기
+          </button>
+        </p>
+      )}
     </>
   );
 }
