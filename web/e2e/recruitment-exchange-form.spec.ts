@@ -42,7 +42,9 @@ const student = (id: number) => ({
   imageUrl: ART,
 });
 
-const banner = (id: number, recorded: boolean) => ({
+type Event = { id: number; name: string } | null;
+
+const banner = (id: number, recorded: boolean, event: Event = null) => ({
   id,
   periodId: 10,
   type: 'pickup',
@@ -51,12 +53,12 @@ const banner = (id: number, recorded: boolean) => ({
   ...PERIOD,
   pickups: [{ id: PICKUP, name: NAMES[PICKUP], collectionUrl: ART }],
   recorded,
-  event: null,
+  event,
 });
 
-function recordOf(bannerId: number, pulls: number) {
+function recordOf(bannerId: number, pulls: number, event: Event = null) {
   return {
-    banner: banner(bannerId, true),
+    banner: banner(bannerId, true, event),
     createdAt: '2026-10-28T03:00:00Z',
     updatedAt: '2026-10-28T03:00:00Z',
     pulls,
@@ -81,13 +83,25 @@ function recordOf(bannerId: number, pulls: number) {
 
 /**
  * Serves one old-rule period: banner 2 saved with [otherPulls], banner 1 saved with [ownPulls]
- * (none when null). A record save keeps what it sends.
+ * (none when null), each under its event of [events] (2 then 1), with the [exchanged] students.
+ * A record save keeps what it sends.
  */
-async function serve(page: Page, otherPulls: number, ownPulls: number | null) {
+async function serve(
+  page: Page,
+  otherPulls: number,
+  ownPulls: number | null,
+  {
+    events = [null, null],
+    exchanged = [],
+  }: {
+    events?: [Event, Event];
+    exchanged?: { id: number; eventId: number | null; isNew: boolean }[];
+  } = {},
+) {
   const state = { puts: [] as { exchanges?: unknown }[] };
   const records = () => [
-    recordOf(2, otherPulls),
-    ...(ownPulls === null ? [] : [recordOf(1, ownPulls)]),
+    recordOf(2, otherPulls, events[0]),
+    ...(ownPulls === null ? [] : [recordOf(1, ownPulls, events[1])]),
   ];
   const points = otherPulls + (ownPulls ?? 0);
   await page.route(`**${ART}`, (route) => route.fulfill({ contentType: 'image/png', body: PIXEL }));
@@ -107,9 +121,14 @@ async function serve(page: Page, otherPulls: number, ownPulls: number | null) {
             records: records(),
             exchanges: {
               points,
-              students: [],
-              pointsLeft: points,
-              canExchange: points >= 200,
+              students: exchanged.map((each) => ({
+                ...each,
+                name: NAMES[each.id],
+                collectionUrl: ART,
+                bannerType: each.id === OTHER ? 'special_pickup' : 'pickup',
+              })),
+              pointsLeft: points - 200 * exchanged.length,
+              canExchange: exchanged.length < Math.floor(points / 200),
               warnings: [],
               checkNeeded: false,
               pickups: [
@@ -159,6 +178,122 @@ async function serve(page: Page, otherPulls: number, ownPulls: number | null) {
     });
   });
   return state;
+}
+
+const EVENT_A = { id: 5, name: '가짜 이벤트 하나' };
+const EVENT_B = { id: 6, name: '가짜 이벤트 둘' };
+
+/** At each width, light or dark: nothing sideways, the strip's and the cards' words whole on one line. */
+async function expectCardsAndStripFit(page: Page, what: string) {
+  for (const width of [320, 390, 1280, 1440, 1680, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(() => document.fonts.ready);
+    const at = `${what} ${width}`;
+    expect.soft(await sideways(page), `${at}: no sideways scroll`).toBe(0);
+    const found = await page.evaluate(() => {
+      const lines = (element: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const tops = [...range.getClientRects()].filter((r) => r.width > 0).map((r) => r.top);
+        return Math.max(...tops) - Math.min(...tops) > 10 ? 2 : 1;
+      };
+      const words = [
+        ...document.querySelectorAll(
+          '.rr-strip-name, .rr-strip .segment, .rr-exchange-card-title, .rr-exchange-name, .rr-exchange-card .ig-sub',
+        ),
+      ];
+      const inside = (inner: Element, outer: Element) => {
+        const a = inner.getBoundingClientRect();
+        const b = outer.getBoundingClientRect();
+        return a.left >= b.left - 0.5 && a.right <= b.right + 0.5 && a.top >= b.top - 0.5 && a.bottom <= b.bottom + 0.5;
+      };
+      const cards = [...document.querySelectorAll('.rr-exchange-card')];
+      const strip = document.querySelector('.rr-strip') as HTMLElement;
+      const top = (selector: string) =>
+        [...strip.querySelectorAll(selector)].map((each) => Math.round(each.getBoundingClientRect().top));
+      return {
+        wrapped: words.filter((each) => lines(each) > 1).map((each) => each.textContent),
+        outside: cards.flatMap((card) =>
+          [...card.querySelectorAll('.rr-exchange-student, .pickup-new, .first-mark, .ig-sub')]
+            .filter((each) => !inside(each, card))
+            .map((each) => each.className),
+        ),
+        column: (strip.closest('.rr-records') as HTMLElement).clientWidth / 16,
+        settings: top('.rr-strip-setting'),
+        // Under 40rem the button stays on the title's line; the students go under it.
+        titleAndButton: cards.map((card) => {
+          const title = card.querySelector('.rr-exchange-card-title')?.getBoundingClientRect();
+          const button = card.querySelector('.ig-sub')?.getBoundingClientRect();
+          return button && title ? Math.abs(title.top + title.height / 2 - (button.top + button.height / 2)) < 4 : true;
+        }),
+      };
+    });
+    expect.soft(found.wrapped, `${at}: one line each`).toEqual([]);
+    expect.soft(found.outside, `${at}: nothing outside its card`).toEqual([]);
+    expect.soft(found.titleAndButton, `${at}: the button on the title's line`).not.toContain(false);
+    // Both settings on one line from 40rem of the records column, a line each under it (63.7a).
+    expect.soft(new Set(found.settings).size, `${at}: the strip's lines`).toBe(found.column >= 40 ? 1 : 2);
+  }
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the 천장 교환 cards stand under their events, the button on the first; the strip fits, 320 to 1920 (85.3b, 63.7a, ${scheme})`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    if (scheme === 'dark') await applyDarkTheme(page);
+    await signUp(page, MEMBER_SUBJECT, '모집회원');
+    await serve(page, 300, 300, {
+      events: [EVENT_A, EVENT_B],
+      exchanged: [
+        { id: OTHER, eventId: EVENT_B.id, isNew: true },
+        { id: PICKUP, eventId: EVENT_A.id, isNew: false },
+      ],
+    });
+    await page.goto('/me/recruitment');
+    const cards = page.locator('.rr-exchange-card');
+    await expect(cards).toHaveCount(2);
+    // Each card is the first item of its event's cards.
+    expect(
+      await cards.evaluateAll((all) =>
+        all.map((card) => [
+          card.closest('.rr-event-group')?.querySelector('.rr-event-name')?.textContent,
+          card.parentElement?.firstElementChild === card,
+          card.querySelector('.rr-exchange-card-title')?.textContent,
+          [...card.querySelectorAll('.rr-exchange-name')].map((name) => name.textContent),
+        ]),
+      ),
+    ).toEqual([
+      [EVENT_A.name, true, '천장 교환 1명', [NAMES[PICKUP]]],
+      [EVENT_B.name, true, '천장 교환 1명', [NAMES[OTHER]]],
+    ]);
+    // 600 points, two exchanges: no button.
+    await expect(page.getByRole('link', { name: '천장 교환', exact: true })).toHaveCount(0);
+    await expectCardsAndStripFit(page, `two events ${scheme}`);
+  });
+
+  test(`with no exchange and one event the button stands alone under the event head, no box (85.3b, ${scheme})`, async ({
+    page,
+  }) => {
+    if (scheme === 'dark') await applyDarkTheme(page);
+    await signUp(page, MEMBER_SUBJECT, '모집회원');
+    await serve(page, 150, 250, { events: [EVENT_A, EVENT_A] });
+    await page.goto('/me/recruitment');
+    const alone = page.locator('.rr-exchange-alone');
+    await expect(alone.getByRole('link', { name: '천장 교환', exact: true })).toBeVisible();
+    await expect(page.locator('.rr-exchange-card')).toHaveCount(0);
+    expect(
+      await alone.evaluate((box) => [
+        box.parentElement?.className,
+        getComputedStyle(box).borderTopStyle,
+        getComputedStyle(box).backgroundColor,
+      ]),
+    ).toEqual(['rr-cards', 'none', 'rgba(0, 0, 0, 0)']);
+    for (const width of [320, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect.soft(await sideways(page), `${width}: no sideways scroll`).toBe(0);
+    }
+  });
 }
 
 const sideways = (page: Page) =>

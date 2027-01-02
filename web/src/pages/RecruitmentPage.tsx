@@ -18,7 +18,11 @@ import { VisitorGuide } from '../components/Guards';
 import { IgField } from '../components/IgField';
 import { InlineHelp } from '../components/InlineHelp';
 import { GuideLink } from '../components/recruitment/GuideLink';
-import { PeriodExchanges } from '../components/recruitment/PeriodExchanges';
+import {
+  ExchangeCard,
+  ExchangeCheck,
+  PeriodExchanges,
+} from '../components/recruitment/PeriodExchanges';
 import { PeriodSplitDialog } from '../components/recruitment/PeriodSplitDialog';
 import { EventRecords } from '../components/recruitment/RecordCard';
 import { Dotted } from '../components/recruitment/RecordParts';
@@ -30,6 +34,8 @@ import { errorMessage } from '../errorMessages';
 import {
   count,
   eventGroups,
+  exchangeSpots,
+  exchangeTiles,
   filterPeriods,
   periodBefore,
   periodGemsText,
@@ -111,6 +117,12 @@ function RecruitmentScreen() {
   }, [attempt]);
 
   const empty = data !== null && data.list.periods.length === 0;
+  const settings = data && (
+    <Settings
+      list={data.list}
+      onSaved={(update) => setData((before) => before && { ...before, list: update(before.list) })}
+    />
+  );
   // Read once, then dropped from the address: a reload does not bring the notice back.
   const location = useLocation();
   const navigate = useNavigate();
@@ -157,30 +169,19 @@ function RecruitmentScreen() {
         <div className={`rr-columns rr-list-columns${empty ? ' is-empty' : ''}`}>
           <Stacks list={data.list} />
           {empty ? (
-            <Empty />
+            // The strip stays over the empty surface: the settings act on records to come (63.7a).
+            <div className="rr-records">
+              {settings}
+              <Empty />
+            </div>
           ) : (
             <Records
               data={data}
+              settings={settings}
               onList={(list) => setData((before) => before && { ...before, list })}
             />
           )}
           {!empty && <Stats stats={data.list.stats} />}
-          <div className="rr-settings-side">
-            <Setting
-              pityAuto={data.list.pityAuto}
-              onSaved={(update) =>
-                setData((before) => before && { ...before, list: update(before.list) })
-              }
-            />
-            <AddSetting
-              value={data.list.addNewStudents}
-              onSaved={(addNewStudents) =>
-                setData(
-                  (before) => before && { ...before, list: { ...before.list, addNewStudents } },
-                )
-              }
-            />
-          </div>
         </div>
       )}
     </div>
@@ -435,6 +436,63 @@ function Stats({ stats }: { stats: Stats }) {
   );
 }
 
+/**
+ * The two list settings as one strip under the records head (63.7a): each its name, its "?" with
+ * the old help line, and its segments.
+ */
+function Settings({
+  list,
+  onSaved,
+}: {
+  list: RecruitmentList;
+  onSaved: (update: (list: RecruitmentList) => RecruitmentList) => void;
+}) {
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: two settings in a row, named by a hidden label
+    <div className="rr-strip has-help" role="group" aria-label="기록 설정">
+      <Setting pityAuto={list.pityAuto} onSaved={onSaved} />
+      <AddSetting
+        value={list.addNewStudents}
+        onSaved={(addNewStudents) => onSaved((before) => ({ ...before, addNewStudents }))}
+      />
+    </div>
+  );
+}
+
+/** One setting of the strip (63.7a): the name and its "?" as one pair, then the segments. */
+function StripSetting({
+  name,
+  help,
+  status = null,
+  children,
+}: {
+  name: string;
+  help: string;
+  /** The live 「바꾸는 중」 after the segments; null for a setting without one. */
+  status?: string | null;
+  children: (nameId: string) => ReactNode;
+}) {
+  const id = useId();
+  return (
+    <span className="rr-strip-setting">
+      <span className="rr-strip-pair">
+        <span id={id} className="rr-strip-name">
+          {name}
+        </span>
+        <InlineHelp label={name} lines={[help]} />
+      </span>
+      <span className="rr-strip-control">
+        {children(id)}
+        {status !== null && (
+          <span className="rr-strip-status" role="status">
+            {status}
+          </span>
+        )}
+      </span>
+    </span>
+  );
+}
+
 /** 천장 결과 자동 계산 (63.7): saved on change; the records come again, recalculated. */
 function Setting({
   pityAuto,
@@ -443,7 +501,6 @@ function Setting({
   pityAuto: boolean;
   onSaved: (update: (list: RecruitmentList) => RecruitmentList) => void;
 }) {
-  const id = useId();
   const toast = useToast();
   const [pending, setPending] = useState<boolean | null>(null);
   async function change(next: boolean) {
@@ -469,27 +526,24 @@ function Setting({
   }
   const shown = pending ?? pityAuto;
   return (
-    <section className="rr-setting" aria-labelledby={id}>
-      <div className="rr-setting-text">
-        <h2 id={id} className="rr-setting-name">
-          천장 결과 자동 계산
-        </h2>
-        <p className="hint">끄면 기록마다 그냥 나옴·반천장·천장을 직접 고릅니다.</p>
-        <p className="hint" role="status">
-          {pending !== null ? '바꾸는 중' : ''}
-        </p>
-      </div>
-      <TogglePlate<'on' | 'off'>
-        role="group"
-        aria-labelledby={id}
-        parts={[
-          { value: 'on', label: '켬' },
-          { value: 'off', label: '끔' },
-        ]}
-        isOn={(value) => (value === 'on') === shown}
-        onPress={(value) => change(value === 'on')}
-      />
-    </section>
+    <StripSetting
+      name="천장 결과 자동 계산"
+      help="끄면 기록마다 그냥 나옴·반천장·천장을 직접 고릅니다."
+      status={pending !== null ? '바꾸는 중' : ''}
+    >
+      {(id) => (
+        <TogglePlate<'on' | 'off'>
+          role="group"
+          aria-labelledby={id}
+          parts={[
+            { value: 'on', label: '켬' },
+            { value: 'off', label: '끔' },
+          ]}
+          isOn={(value) => (value === 'on') === shown}
+          onPress={(value) => change(value === 'on')}
+        />
+      )}
+    </StripSetting>
   );
 }
 
@@ -504,7 +558,6 @@ function AddSetting({
   value: AddNewStudents;
   onSaved: (value: AddNewStudents) => void;
 }) {
-  const id = useId();
   const toast = useToast();
   const [pending, setPending] = useState<AddNewStudents | null>(null);
   async function change(next: AddNewStudents) {
@@ -520,24 +573,23 @@ function AddSetting({
     }
   }
   return (
-    <section className="rr-setting" aria-labelledby={id}>
-      <div className="rr-setting-text">
-        <h2 id={id} className="rr-setting-name">
-          New 학생을 내 학생에
-        </h2>
-        <p className="hint">저장할 때 내 학생에 없던 New 학생을 추가할지 정해요.</p>
-      </div>
-      <TogglePlate<AddNewStudents>
-        role="group"
-        aria-labelledby={id}
-        parts={[
-          { value: 'ask', label: '매번 묻기' },
-          { value: 'auto', label: '바로 추가' },
-        ]}
-        isOn={(each) => each === (pending ?? value)}
-        onPress={change}
-      />
-    </section>
+    <StripSetting
+      name="New 학생을 내 학생에"
+      help="저장할 때 내 학생에 없던 New 학생을 추가할지 정해요."
+    >
+      {(id) => (
+        <TogglePlate<AddNewStudents>
+          role="group"
+          aria-labelledby={id}
+          parts={[
+            { value: 'ask', label: '매번 묻기' },
+            { value: 'auto', label: '바로 추가' },
+          ]}
+          isOn={(each) => each === (pending ?? value)}
+          onPress={change}
+        />
+      )}
+    </StripSetting>
   );
 }
 
@@ -601,7 +653,15 @@ function Empty() {
 const RULE_CHANGE = '2026년 11월 10일 모집 규칙 변경';
 
 /** The records by period, newest first, with the search (63.3 "Records"). */
-function Records({ data, onList }: { data: Loaded; onList: (list: RecruitmentList) => void }) {
+function Records({
+  data,
+  settings,
+  onList,
+}: {
+  data: Loaded;
+  settings: ReactNode;
+  onList: (list: RecruitmentList) => void;
+}) {
   const toast = useToast();
   // Only the newest refetch is drawn: a late old answer would show an old list, and the next save
   // of the exchanges would send it back whole.
@@ -667,24 +727,32 @@ function Records({ data, onList }: { data: Loaded; onList: (list: RecruitmentLis
           onClear={() => setQuery('')}
         />
       </div>
+      {settings}
       {periods.length === 0 && <p className="hint">찾는 기록이 없어요.</p>}
       {periods.map((period, index) => {
         const points = pointsText(period);
         const head = periodGemsText(period);
         const groups = eventGroups(period.records);
-        const row = period.exchanges && (
-          <PeriodExchanges
-            // The whole period: the search must not move 초회 onto an exchange (plan 12.1).
-            period={{ ...wholeOf(period), exchanges: period.exchanges }}
-            students={data.students}
-            onSaved={(exchanges) => exchangesSaved(period.id, exchanges)}
-            onRefresh={refresh}
-          />
-        );
-        // Under the event head when the whole period is one event (85.3a); points count per period,
-        // so the search does not move it.
-        const [whole, ...others] = eventGroups(wholeOf(period).records);
-        const underEvent = others.length === 0 && whole?.event != null;
+        const whole = wholeOf(period);
+        const block = period.exchanges;
+        // A period with records: a card per event (85.3b), judged on the whole period so the
+        // search does not move one; the button only while 200 or more points are left (78.1).
+        const spots =
+          block && whole.records.length > 0
+            ? exchangeSpots(
+                // The whole period: the search must not move 초회 onto an exchange (plan 12.1).
+                exchangeTiles({ records: whole.records, exchanges: block }),
+                eventGroups(whole.records),
+                groups,
+                block.canExchange && block.pickups.length > 0,
+              )
+            : null;
+        const card = (key: number | null) => {
+          const spot = spots?.get(key);
+          return (
+            spot && <ExchangeCard key="exchange" spot={spot} period={whole} students={data.students} />
+          );
+        };
         return (
           <Fragment key={period.id}>
             {index === ruleAt && (
@@ -730,14 +798,24 @@ function Records({ data, onList }: { data: Loaded; onList: (list: RecruitmentLis
                   </li>
                 </ul>
               )}
-              {!underEvent && row}
+              {block && !spots && (
+                // A period with no record left keeps the row with its × and New (85.3b, 94.1).
+                <PeriodExchanges
+                  period={{ ...whole, exchanges: block }}
+                  students={data.students}
+                  onSaved={(exchanges) => exchangesSaved(period.id, exchanges)}
+                  onRefresh={refresh}
+                />
+              )}
+              {spots && block?.checkNeeded && <ExchangeCheck />}
+              {card(null)}
               {groups.map((group) => (
                 <EventRecords
                   key={group.event?.id ?? 'none'}
                   group={group}
                   students={data.students}
                 >
-                  {underEvent && row}
+                  {group.event && card(group.event.id)}
                 </EventRecords>
               ))}
             </div>

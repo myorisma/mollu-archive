@@ -324,7 +324,7 @@ test('a guest who opens it goes home with the login notice', async ({ page }) =>
   await expect(page).toHaveURL(/\/$/);
 });
 
-test('the list shows the stacks, 통계, the setting and the cards, names on one line from 320 to 1920', async ({
+test('the list shows the stacks, 통계, the settings strip and the cards, names on one line from 320 to 1920', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -367,15 +367,32 @@ test('the list shows the stacks, 통계, the setting and the cards, names on one
     expect
       .soft(side && records && side.x > records.x, `list ${width}: the side column`)
       .toBe(width >= 1440);
-    // One column: the stacks, the records, 통계, then the setting (63.3).
+    // One column: the stacks, the records, then 통계 (63.3).
     const tops = await Promise.all(
-      ['.rr-stacks', '.rr-records', '.rr-stats', '.rr-settings-side'].map(
+      ['.rr-stacks', '.rr-records', '.rr-stats'].map(
         async (part) => (await main.locator(part).boundingBox())?.y ?? -1,
       ),
     );
     // From 40rem to under 64rem of content, 모집 스택 and 통계 share the first row, half each, as
-    // one surface (63.3); the records and the setting follow.
+    // one surface (63.3); the records follow.
     const content = await main.locator('.rr-page').evaluate((page) => page.clientWidth / 16);
+    // The settings strip right under the records head (63.7a): both on one line from 40rem of the
+    // records column, a line each under it; each name and its segments on one line.
+    const strip = await main.getByRole('group', { name: '기록 설정' }).evaluate((group) => {
+      const top = (el: Element | null) => Math.round(el?.getBoundingClientRect().top ?? -1);
+      const settings = [...group.querySelectorAll('.rr-strip-setting')];
+      return {
+        afterHead: group.previousElementSibling?.className,
+        column: (group.closest('.rr-records') as HTMLElement).clientWidth / 16,
+        lines: new Set(settings.map((each) => top(each))).size,
+        names: [...group.querySelectorAll('.rr-strip-name, .segment')].every(
+          (each) => each.getClientRects().length === 1,
+        ),
+      };
+    });
+    expect.soft(strip.afterHead, `list ${width}: the strip under the head`).toBe('rr-records-head');
+    expect.soft(strip.lines, `list ${width}: the strip's lines`).toBe(strip.column >= 40 ? 1 : 2);
+    expect.soft(strip.names, `list ${width}: the strip's words on one line`).toBe(true);
     // The head's banner (63.0): 192×90, 256×120 from 100rem of content, 128×60 under 30rem.
     const art = await heads.first().locator('.rr-event-art').boundingBox();
     expect
@@ -397,7 +414,6 @@ test('the list shows the stacks, 통계, the setting and the cards, names on one
         .soft(stack && stats && Math.abs(stack.x + stack.width - stats.x), `${at}, joined`)
         .toBeLessThan(1);
       expect.soft(tops[1], `${at}, the records under it`).toBeGreaterThan(tops[2]);
-      expect.soft(tops[3], `${at}, then the setting`).toBeGreaterThan(tops[1]);
     } else if (width < 1440) {
       expect.soft(tops, `list ${width}: the order`).toEqual([...tops].sort((a, b) => a - b));
     }
@@ -473,15 +489,16 @@ test('an empty list offers 첫 기록하기', async ({ page }) => {
   await serve(page, { empty: true });
   await page.goto('/me/recruitment');
   await expect(page.getByText('아직 모집 기록이 없어요.')).toBeVisible();
-  // No 통계 with no record: from 64rem the setting follows the stacks by one gap, not two (63.3).
+  // The settings strip stays over the empty surface, in the records column (63.7a).
   await page.setViewportSize({ width: 1440, height: 900 });
-  const space = await page.locator('.rr-list-columns').evaluate((grid) => ({
-    gap: Number.parseFloat(getComputedStyle(grid).rowGap),
-    between:
-      (grid.querySelector('.rr-setting') as HTMLElement).getBoundingClientRect().top -
-      (grid.querySelector('.rr-stacks') as HTMLElement).getBoundingClientRect().bottom,
-  }));
-  expect(Math.round(space.between)).toBe(Math.round(space.gap));
+  const strip = page.getByRole('group', { name: '기록 설정' });
+  await expect(strip).toBeVisible();
+  const [stripBox, emptyBox] = await Promise.all([
+    strip.boundingBox(),
+    page.locator('.rr-empty').boundingBox(),
+  ]);
+  expect(stripBox && emptyBox && stripBox.y + stripBox.height < emptyBox.y).toBe(true);
+  expect(stripBox && emptyBox && Math.round(stripBox.x - emptyBox.x)).toBe(0);
   await page.getByRole('link', { name: '첫 기록하기' }).click();
   await expect(page).toHaveURL(/\/me\/recruitment\/new$/);
   await expect(page.getByRole('heading', { level: 1, name: '모집 기록하기' })).toBeVisible();
@@ -1356,7 +1373,7 @@ test('a pickup picture far below the screen is not asked for until its card come
   expect(asked.has(url(ids[ids.length - 1]))).toBe(true);
 });
 
-test('the list is tabbed in the order it is read: stacks, records, 통계, the setting', async ({
+test('the list is tabbed in the order it is read: stacks, then the records with the settings strip', async ({
   page,
 }) => {
   await signUp(page, MEMBER_SUBJECT, '모집회원');
@@ -1364,11 +1381,12 @@ test('the list is tabbed in the order it is read: stacks, records, 통계, the s
   await page.goto('/me/recruitment');
   const main = page.getByRole('main');
   await expect(main.getByRole('group', { name: '천장 결과 자동 계산' })).toBeVisible();
-  const PARTS = ['.rr-stacks', '.rr-records', '.rr-stats', '.rr-settings-side'];
+  const PARTS = ['.rr-stacks', '.rr-records', '.rr-stats'];
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await main.getByRole('heading', { level: 1 }).focus();
     const seen: number[] = [];
+    let strip = 0;
     for (let press = 0; press < 30; press++) {
       await page.keyboard.press('Tab');
       const part = await page.evaluate(
@@ -1376,14 +1394,15 @@ test('the list is tabbed in the order it is read: stacks, records, 통계, the s
         PARTS,
       );
       if (part >= 0) seen.push(part);
+      if (await page.evaluate(() => document.activeElement?.closest('.rr-strip') != null)) strip++;
       // Past the last part: the focus has left the main content.
       else if (seen.length > 0) break;
     }
     expect.soft(seen, `tab order at ${width}`).toEqual([...seen].sort((a, b) => a - b));
     // The stacks hold the 모집 스택 "?" (85.4).
-    expect
-      .soft(new Set(seen), `the stacks, the records and the setting at ${width}`)
-      .toEqual(new Set([0, 1, 3]));
+    expect.soft(new Set(seen), `the stacks and the records at ${width}`).toEqual(new Set([0, 1]));
+    // Two "?" and four segments in the strip (63.7a).
+    expect.soft(strip, `the strip at ${width}`).toBe(6);
   }
 });
 

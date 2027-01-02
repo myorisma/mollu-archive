@@ -1092,6 +1092,32 @@ describe('the list, 통계 and the setting (63.3, 63.7)', () => {
     await open('/me/recruitment');
     expect(screen.queryByRole('region', { name: '통계' })).toBeNull();
     expect(screen.getByRole('group', { name: '천장 결과 자동 계산' })).toBeTruthy();
+    // Over the empty surface (63.7a).
+    const strip = screen.getByRole('group', { name: '기록 설정' });
+    expect(strip.nextElementSibling?.className).toContain('rr-empty');
+  });
+
+  it('puts both settings in one strip under the records head, the old lines in their "?" (63.7a)', async () => {
+    serve({ 'GET /api/v1/me/recruitment': () => Response.json(list()) });
+    await open('/me/recruitment');
+    const strip = screen.getByRole('group', { name: '기록 설정' });
+    expect(strip.previousElementSibling?.className).toBe('rr-records-head');
+    expect(strip.nextElementSibling?.className).toBe('rr-period');
+    expect(
+      [...strip.querySelectorAll('.rr-strip-name')].map((name) => name.textContent),
+    ).toEqual(['천장 결과 자동 계산', 'New 학생을 내 학생에']);
+    expect(within(strip).getByRole('group', { name: 'New 학생을 내 학생에' })).toBeTruthy();
+    await click(within(strip).getByRole('button', { name: '천장 결과 자동 계산 도움말' }));
+    expect(within(strip).getByRole('note').textContent).toBe(
+      '끄면 기록마다 그냥 나옴·반천장·천장을 직접 고릅니다.',
+    );
+    await click(within(strip).getByRole('button', { name: 'New 학생을 내 학생에 도움말' }));
+    expect(within(strip).getByRole('note').textContent).toBe(
+      '저장할 때 내 학생에 없던 New 학생을 추가할지 정해요.',
+    );
+    // The side column's setting blocks are gone; no help line on the page.
+    expect(document.querySelector('.rr-setting, .rr-settings-side')).toBeNull();
+    expect(screen.queryByRole('heading', { name: '천장 결과 자동 계산' })).toBeNull();
   });
 
   it('saves the setting on change and loads the records again', async () => {
@@ -2366,6 +2392,9 @@ describe('the old-rule period block (direction.md 78.1, plan 12.1)', () => {
 
   const oldPeriod = () => document.querySelectorAll<HTMLElement>('.rr-period')[1];
   const row = () => within(oldPeriod()).getByRole('group', { name: /천장 교환/ });
+  const cards = () => [...oldPeriod().querySelectorAll<HTMLElement>('.rr-exchange-card')];
+  const namesIn = (card: HTMLElement) =>
+    [...card.querySelectorAll('.rr-exchange-name')].map((name) => name.textContent);
   const marks = (item: HTMLElement) => ({
     first: item.querySelector('.first-mark') !== null,
     isNew:
@@ -2373,7 +2402,7 @@ describe('the old-rule period block (direction.md 78.1, plan 12.1)', () => {
       (item.querySelector('.pickup-new') ? 'true' : null),
   });
 
-  it('shows the exchanged students as portraits under the label, then the link to the form', async () => {
+  it('shows the exchanged students in a slim card, then the link to the form (85.3b)', async () => {
     serve({
       'GET /api/v1/me/recruitment': () => Response.json(oldList(block(), [oldRecord()])),
     });
@@ -2383,17 +2412,14 @@ describe('the old-rule period block (direction.md 78.1, plan 12.1)', () => {
       '기록한 모집 450회',
     );
     expect(oldPeriod().querySelector('.rr-period-head')?.textContent).not.toContain('모집 포인트');
-    expect(row().querySelector('.rr-exchange-label')?.textContent).toBe('천장 교환 1명');
-    const items = within(row()).getAllByRole('listitem');
-    expect(items.map((item) => item.querySelector('.portrait-name')?.textContent)).toEqual([
-      '코토네',
-    ]);
-    // The record's and the exchange's portraits are no links (68.4: they are not the shared list).
-    expect(oldPeriod().querySelectorAll('.portrait').length).toBeGreaterThan(1);
-    expect(oldPeriod().querySelector('.portrait a')).toBeNull();
-    // Display only with a record (2026-12-28): no ×, and 천장 교환 opens the form's part.
-    expect(within(row()).queryByRole('button')).toBeNull();
-    expect(within(oldPeriod()).getByRole('link', { name: '천장 교환' }).getAttribute('href')).toBe(
+    const card = within(oldPeriod()).getByRole('group', { name: '천장 교환 1명' });
+    expect(namesIn(card)).toEqual(['코토네']);
+    // A 40px picture in its kind's rim, no portrait and no link on the student (68.4).
+    expect(card.querySelector('.portrait')).toBeNull();
+    expect(card.querySelector('li a')).toBeNull();
+    // Display only (78.1): no ×, and 천장 교환 on the card opens the form's part.
+    expect(within(card).queryByRole('button')).toBeNull();
+    expect(within(card).getByRole('link', { name: '천장 교환' }).getAttribute('href')).toBe(
       '/me/recruitment/30#exchange',
     );
     expect(oldPeriod().textContent).not.toContain('모집 200회마다 1명');
@@ -2442,6 +2468,7 @@ describe('the old-rule period block (direction.md 78.1, plan 12.1)', () => {
     await open('/me/recruitment');
     const items = within(row()).getAllByRole('listitem');
     expect(items).toHaveLength(3);
+    expect(row().className).toBe('rr-exchange-card');
     // 학생가 was pulled in the period: that copy keeps 초회, not the exchange.
     expect(items.map(marks)).toEqual([
       { first: true, isNew: 'true' },
@@ -2472,41 +2499,100 @@ describe('the old-rule period block (direction.md 78.1, plan 12.1)', () => {
     return { ...base, banner: { ...base.banner, id, event, pickups: [{ id, name: `학생${id}` }] } };
   };
 
-  it.each([
-    ['under the event head when the period has one event (85.3a)', [EVENT_A], 'rr-event-group'],
-    ['under the heading with an event and records with none', [EVENT_A, null], 'rr-period'],
-    ['under the heading with no event at all', [null], 'rr-period'],
-  ] as const)('puts the exchange row %s', async (_, events, parent) => {
+  const EVENT_B = { id: 6, name: '다른 이벤트' };
+  /** Where each card stands: its event group's name, else the period's top. */
+  const placeOf = (card: HTMLElement) =>
+    card.parentElement?.className === 'rr-cards'
+      ? card.closest('.rr-event-group')?.querySelector('.rr-event-name')?.textContent
+      : card.parentElement?.className;
+
+  it('puts each student in a card under its own event, the rest at the period top (85.3b)', async () => {
     serve({
       'GET /api/v1/me/recruitment': () =>
         Response.json(
           oldList(
-            block(),
+            block({
+              points: 800,
+              students: [
+                { ...KOTONE, eventId: 6 },
+                { ...LONG, eventId: 5 },
+                { ...KOTONE, id: 8, name: '학생8', eventId: null },
+                // An event with no group in the period goes to the top.
+                { ...KOTONE, id: 9, name: '학생9', eventId: 99 },
+              ],
+            }),
+            [inEvent(30, EVENT_A), inEvent(31, EVENT_B)],
+          ),
+        ),
+    });
+    await open('/me/recruitment');
+    expect(cards().map((card) => [placeOf(card), namesIn(card)])).toEqual([
+      ['rr-period', ['학생8', '학생9']],
+      ['시험 이벤트', ['학생가(수영복)']],
+      ['다른 이벤트', ['코토네']],
+    ]);
+    // The first item of the cards, above the record cards.
+    expect(cards()[1].nextElementSibling?.className).toContain('rr-card');
+    // The button on the period's first card only.
+    expect(cards().map((card) => card.querySelector('a') !== null)).toEqual([true, false, false]);
+    expect(within(oldPeriod()).getAllByRole('link', { name: '천장 교환' })).toHaveLength(1);
+  });
+
+  it('keeps a card under its event when a search leaves the other, and hides it with its group', async () => {
+    serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(
+          oldList(block({ students: [{ ...KOTONE, eventId: 5 }] }), [
+            inEvent(30, EVENT_A),
+            inEvent(31, null),
+          ]),
+        ),
+    });
+    await open('/me/recruitment');
+    const search = screen.getByRole('textbox', { name: '학생·이벤트 이름 찾기' });
+    fireEvent.change(search, { target: { value: '시험 이벤트' } });
+    expect(cards().map(placeOf)).toEqual(['시험 이벤트']);
+    fireEvent.change(search, { target: { value: '학생31' } });
+    // Its group is left out: no card, and the button stands alone at the period's top.
+    expect(cards()).toEqual([]);
+    const alone = oldPeriod().querySelector('.rr-exchange-alone');
+    expect(alone?.parentElement?.className).toBe('rr-period');
+    expect(within(alone as HTMLElement).getByRole('link', { name: '천장 교환' })).toBeTruthy();
+  });
+
+  it.each([
+    ['under the event head with one event group', [EVENT_A], 'rr-cards'],
+    ['at the period top with an event and 이벤트 없는 모집', [EVENT_A, null], 'rr-period'],
+  ] as const)('with no exchange puts the button alone, no box, %s', async (_, events, parent) => {
+    serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(
+          oldList(
+            block({ students: [] }),
             events.map((event, i) => inEvent(30 + i, event)),
           ),
         ),
     });
     await open('/me/recruitment');
-    expect(row().closest('.rr-period, .rr-event-group')?.className).toBe(parent);
-    if (parent === 'rr-event-group') {
-      const head = row().closest('.rr-exchanges')?.previousElementSibling;
-      expect(head?.className).toBe('rr-event-head');
-      expect(row().closest('.rr-exchanges')?.nextElementSibling?.className).toBe('rr-cards');
-    }
+    expect(cards()).toEqual([]);
+    const alone = oldPeriod().querySelector('.rr-exchange-alone');
+    expect(alone?.parentElement?.className).toBe(parent);
+    expect(alone?.textContent).toBe('천장 교환');
   });
 
-  it('keeps the row under the heading when a search leaves one of the period events', async () => {
+  it('says to check the exchanges once, under the heading, above any card', async () => {
     serve({
       'GET /api/v1/me/recruitment': () =>
-        Response.json(oldList(block(), [inEvent(30, EVENT_A), inEvent(31, null)])),
+        Response.json(
+          oldList(block({ checkNeeded: true, students: [{ ...KOTONE, eventId: 5 }] }), [
+            inEvent(30, EVENT_A),
+          ]),
+        ),
     });
     await open('/me/recruitment');
-    fireEvent.change(screen.getByRole('textbox', { name: '학생·이벤트 이름 찾기' }), {
-      target: { value: '시험 이벤트' },
-    });
-    const period = row().closest<HTMLElement>('.rr-period, .rr-event-group');
-    expect(period?.className).toBe('rr-period');
-    expect(period?.querySelectorAll('.rr-event-group')).toHaveLength(1);
+    const warnings = oldPeriod().querySelectorAll('.rr-warning');
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0].closest('ul')?.previousElementSibling?.className).toBe('rr-period-head');
   });
 
   it('turns New off on the portrait and sends it for that student only', async () => {

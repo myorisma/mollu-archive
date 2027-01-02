@@ -90,31 +90,27 @@
   }
 }
 
-/* The list from 64rem (63.3): the records on the left; the stacks, 통계 and the setting on the
-   right, in the order they are read and tabbed. Nothing sticks. */
+/* The list from 64rem (63.3, 63.7a): the records, the settings strip inside, on the left; the stacks
+   and 통계 on the right, in the order they are read and tabbed. Nothing sticks. */
 @container rr (inline-size >= 64rem) {
   .rr-list-columns {
     grid-template-areas:
       "records stack"
-      "records stats"
-      "records setting";
-    grid-template-rows: auto auto 1fr;
+      "records stats";
+    grid-template-rows: auto 1fr;
   }
 
-  /* No record, no 통계: no empty row with its gap between the stacks and the setting. */
+  /* No record, no 통계. */
   .rr-list-columns.is-empty {
-    grid-template-areas:
-      "records stack"
-      "records setting";
-    grid-template-rows: auto 1fr;
+    grid-template-areas: "records stack";
+    grid-template-rows: auto;
   }
 
   .rr-list-columns > .rr-stacks {
     grid-area: stack;
   }
 
-  .rr-list-columns > .rr-records,
-  .rr-list-columns > .rr-empty {
+  .rr-list-columns > .rr-records {
     grid-area: records;
   }
 
@@ -122,9 +118,6 @@
     grid-area: stats;
   }
 
-  .rr-list-columns > .rr-settings-side {
-    grid-area: setting;
-  }
 }
 
 /* From 40rem to under 64rem (63.3, user 2026-12-22): 모집 스택 and 통계 share one row, half each,
@@ -136,8 +129,7 @@
     column-gap: 0;
     grid-template-areas:
       "stack stats"
-      "records records"
-      "setting setting";
+      "records records";
   }
 
   .rr-list-columns:not(.is-empty) > .rr-stacks {
@@ -160,9 +152,6 @@
     grid-area: records;
   }
 
-  .rr-list-columns:not(.is-empty) > .rr-settings-side {
-    grid-area: setting;
-  }
 }
 
 @container rr (inline-size >= 84rem) {
@@ -1497,36 +1486,90 @@
   }
 }
 
-/* The setting (63.7): a quiet group, the toggle wrapping under the text when narrow. */
-.rr-setting {
+/* The two list settings as one strip under the records head (63.7a): one line from 40rem, whole
+   settings 40px apart; under it a line each. Names never wrap. */
+.rr-strip {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-4);
+  gap: 8px 40px;
+  margin-bottom: 16px;
+  padding: 6px 10px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-surface);
+  border-radius: 8px;
+  background: var(--fog);
 }
 
-/* The plate keeps its size; it goes under the text when the row is narrow. */
-.rr-setting > .segments {
-  flex: 0 0 8rem;
+.rr-strip-setting {
+  display: inline-flex;
+  align-items: center;
+  gap: 20px;
 }
 
-.rr-setting-text {
-  flex: 1 1 12rem;
-  min-width: 0;
+/* The name and its "?" as one pair: the 18px face 6px after the name, its press area over the edge. */
+.rr-strip-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
 }
 
-.page .rr-setting-name {
-  margin: 0;
+.rr-strip-name {
+  color: var(--ink);
   font-size: var(--size-sm);
+  font-weight: 700;
+  white-space: nowrap;
 }
 
-.rr-setting .hint {
-  margin: 0;
+.rr-strip-pair .help-button.is-inline .help-button-face {
+  width: 18px;
+  height: 18px;
+  font-size: var(--size-2xs);
+}
+
+.rr-strip-control {
+  display: inline-flex;
+  align-items: center;
+}
+
+.rr-strip .segments.toggle-segments.is-plate {
+  display: inline-grid;
+  grid-template-columns: repeat(2, 1fr);
+  width: max-content;
+}
+
+.rr-strip .segments.toggle-segments.is-plate > .segment {
+  min-height: 32px;
+  padding-inline: 10px;
   font-size: var(--size-xs);
+  white-space: nowrap;
+}
+
+.rr-strip-status:not(:empty) {
+  margin-inline-start: var(--space-2);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Under 40rem a line each, the pair at the left and the segments at the right; a line too narrow
+   for both puts the segments under the pair, at the right, 4px below (AI pick, docs PR 913). */
+@container rr (inline-size < 40rem) {
+  .rr-strip {
+    gap: 8px;
+  }
+
+  .rr-strip-setting {
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 12px;
+  }
+
+  .rr-strip-control {
+    margin-inline-start: auto;
+  }
 }
 
 /* ---- The record form rebuilt (direction.md 72) ---- */
@@ -2122,9 +2165,3 @@
   margin: 0;
 }
 
-/* The list's two member settings, one under the other in the setting area (72.6). */
-.rr-settings-side {
-  display: grid;
-  align-content: start;
-  gap: var(--space-3);
-}
