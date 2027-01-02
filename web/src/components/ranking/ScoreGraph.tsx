@@ -2,9 +2,9 @@ import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 
 import type { RankingSeason, RankingSeasonDetail } from '../../api';
 import type { Curve } from '../../rankingCurve';
 import { InlineHelp } from '../InlineHelp';
-import { RankTable } from '../raids/RankingCard';
 import { DISTRIBUTION_HELP, RankingDistribution } from '../raids/RankingDistribution';
 import { RankingGraph } from '../raids/RankingGraph';
+import { RankTable } from '../raids/rankingSeasons';
 
 type ScoreBars = NonNullable<RankingSeasonDetail['scoreBars']>;
 

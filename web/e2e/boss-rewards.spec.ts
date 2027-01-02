@@ -106,7 +106,7 @@ const section = (page: Page) => page.getByRole('main').locator('section.raid-rew
 
 /** Opens the folded 총력전 and every tier, then waits for the font. */
 async function openAll(page: Page) {
-  await page.goto('/raids/kaiten');
+  await page.goto('/raids/kaiten?tab=rewards');
   await expect(section(page).getByRole('heading', { level: 2, name: '순위 보상' })).toBeVisible();
   await section(page).getByRole('button', { name: '총력전 순위 보상 보기' }).click();
   await section(page).getByRole('button', { name: '모든 구간 보기' }).click();
@@ -288,7 +288,7 @@ for (const width of [320, 390]) {
       route.fulfill({ json: { seasons: PICKER_SEASONS } }),
     );
     await page.setViewportSize({ width, height: 800 });
-    await page.goto('/raids/kaiten');
+    await page.goto('/raids/kaiten?tab=rewards');
     const box = section(page).getByRole('combobox', { name: '시즌' });
     await expect(box).toBeVisible();
     await page.evaluate(() => document.fonts.ready);

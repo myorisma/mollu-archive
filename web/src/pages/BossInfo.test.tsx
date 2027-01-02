@@ -254,7 +254,7 @@ describe('/bosses', () => {
 describe('/raids/{key}', () => {
   it('links back to 보스 정보 and to its seasons in 시즌 정보', async () => {
     serve();
-    await open('/raids/solo', '가짜 혼자');
+    await open('/raids/solo?tab=seasons', '가짜 혼자');
     expect(screen.getByRole('link', { name: '‹ 보스 정보' }).getAttribute('href')).toBe('/bosses');
     expect(screen.getByRole('link', { name: '시즌 정보에서 보기' }).getAttribute('href')).toBe(
       '/raids?boss=solo',

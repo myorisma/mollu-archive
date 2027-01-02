@@ -125,7 +125,7 @@ for (const theme of ['light', 'dark'] as const) {
         page,
       }) => {
         await serveRaids(page);
-        await page.goto('/raids/kaiten');
+        await page.goto('/raids/kaiten?tab=seasons');
         await check(page, '.raid-boss dd.raid-inline', 'the 콘텐츠 line', true);
         const [first, second] = await page
           .locator('.raid-boss dd.raid-inline .kind-word')

@@ -26,30 +26,24 @@ const FIRST_TIERS = 12;
 
 const number = (value: number) => value.toLocaleString('ko-KR');
 
-/**
- * The boss page's 순위 보상 and 점수 보상 (spec 4.1; direction.md 88.8 to 88.10), one surface after
- * 시즌. Not drawn while loading, for an unknown boss, or with nothing to show; a load error is the
- * panel with 다시 불러오기 (rules §12).
- */
-export function BossRewards({ boss, rows }: { boss: Boss; rows: readonly RaidRow[] }) {
+export type RewardsAnswer = {
+  rewards: Rewards | 'failed' | null;
+  retrying: boolean;
+  retry: () => void;
+};
+
+/** The boss's rewards, asked by the page, which shows the 보상 tab only when there are some (88.16). */
+export function useBossRewards(bossKey: string): RewardsAnswer {
   const [rewards, setRewards] = useState<Rewards | 'failed' | null>(null);
   const [reloads, setReloads] = useState(0);
   const [retrying, setRetrying] = useState(false);
-  // A retry pressed from the keyboard's place: once the panel goes, the focus goes to the first h2.
-  const refocus = useRef(false);
-  const section = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (!refocus.current || rewards === null || rewards === 'failed') return;
-    refocus.current = false;
-    section.current?.querySelector<HTMLElement>('h2')?.focus();
-  }, [rewards]);
   // [reloads] is in the list to ask again after a failure.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useEffect(() => {
     const controller = new AbortController();
     // A retry keeps the failed panel, busy, until the answer comes (rules §12).
     setRewards((before) => (before === 'failed' ? before : null));
-    fetchBossRewards(boss.key, controller.signal)
+    fetchBossRewards(bossKey, controller.signal)
       .then((answer) => {
         if (controller.signal.aborted) return;
         setRewards(answer);
@@ -66,8 +60,46 @@ export function BossRewards({ boss, rows }: { boss: Boss; rows: readonly RaidRow
         );
       });
     return () => controller.abort();
-  }, [boss.key, reloads]);
+  }, [bossKey, reloads]);
+  const retry = () => {
+    if (retrying) return;
+    setRetrying(true);
+    setReloads((n) => n + 1);
+  };
+  return { rewards, retrying, retry };
+}
 
+/** Whether [rewards] has anything [BossRewards] draws: 순위 보상, or 점수 보상 of a Korean season. */
+export function hasBossRewards(rewards: Rewards, rows: readonly RaidRow[]): boolean {
+  const seasons = new Set(
+    rewards.scoreRewards.filter((each) => each.region === 'global').map((each) => each.seasonId),
+  );
+  return rewards.rankRewards.length > 0 || rows.some((row) => seasons.has(row.season.id));
+}
+
+/**
+ * The boss page's 순위 보상 and 점수 보상 (spec 4.1; direction.md 88.8 to 88.10), the 보상 tab's
+ * surface (88.16). Not drawn while loading, for an unknown boss, or with nothing to show; a load error is the
+ * panel with 다시 불러오기 (rules §12).
+ */
+export function BossRewards({
+  boss,
+  rows,
+  answer,
+}: {
+  boss: Boss;
+  rows: readonly RaidRow[];
+  answer: RewardsAnswer;
+}) {
+  const { rewards, retrying } = answer;
+  // A retry pressed from the keyboard's place: once the panel goes, the focus goes to the first h2.
+  const refocus = useRef(false);
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!refocus.current || rewards === null || rewards === 'failed') return;
+    refocus.current = false;
+    section.current?.querySelector<HTMLElement>('h2')?.focus();
+  }, [rewards]);
   if (rewards === null) return null;
   if (rewards === 'failed')
     return (
@@ -83,8 +115,7 @@ export function BossRewards({ boss, rows }: { boss: Boss; rows: readonly RaidRow
               onClick={(event) => {
                 if (retrying) return;
                 refocus.current = document.activeElement === event.currentTarget;
-                setRetrying(true);
-                setReloads((n) => n + 1);
+                answer.retry();
               }}
             >
               {retrying ? '불러오는 중' : '다시 불러오기'}

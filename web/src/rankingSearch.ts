@@ -7,7 +7,7 @@ import type {
   RankingStudentSeason,
   Season,
 } from './api';
-import { japanSeasonName } from './components/raids/RankingCard';
+import { japanSeasonName } from './components/raids/rankingSeasons';
 import { ARMOR_TYPE_LABELS, DIFFICULTY_GAME_WORDS, seasonDates } from './labels';
 
 // 보스 통계 (`/stats`, direction.md 88.14 and 88.17; plan 2026-12-28-japan-ranking-stats 8 and 11):

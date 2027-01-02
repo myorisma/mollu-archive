@@ -76,7 +76,7 @@ function serve() {
 }
 
 async function open() {
-  render(<App router={createMemoryRouter(routes, { initialEntries: ['/raids/a'] })} />);
+  render(<App router={createMemoryRouter(routes, { initialEntries: ['/raids/a?tab=seasons'] })} />);
   await screen.findByRole('heading', { level: 1, name: '가짜 보스' });
   await act(() => settle());
 }
