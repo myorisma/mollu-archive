@@ -134,7 +134,7 @@ async function adminIcons(page: Page): Promise<Locator[]> {
     .locator('[data-group="top"] a, .frame-nav-head, .frame-inquiry-link, .frame-foot button')
     .filter({ visible: true })
     .all();
-  expect(icons).toHaveLength(13);
+  expect(icons).toHaveLength(14);
   return icons;
 }
 

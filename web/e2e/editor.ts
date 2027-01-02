@@ -499,6 +499,7 @@ const NAME_SELECTOR = [
   '.sd-variant',
   '.rr-name',
   '.rr-pick-name',
+  '.pk-name',
   '.target-name',
   // Bosses, tactics, events and accounts
   '.ig-boss-name',

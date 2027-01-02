@@ -75,16 +75,22 @@ class ForecastService(
     // Many statements: one snapshot, so an import that commits in between cannot mix two days.
     // Read-only REPEATABLE READ never fails to serialize.
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun forecast(now: Instant): ForecastResponse {
+    fun forecast(now: Instant): ForecastResponse = forecastWithPairs(now).first
+
+    /** The answer with the result it was made from, whose pairs 모집 추천 reads (recruitment guide plan 5). */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun forecastWithPairs(now: Instant): Pair<ForecastResponse, ForecastResult> {
         val source = ForecastSource(dsl)
         val result = ForecastCalculator(source.read(now)).calculate()
         val pictures = Pictures(source.eventNames())
-        return ForecastResponse(
-            lastImportAt = source.lastImportAt(),
-            collectingSince = result.collectingSince,
-            hiddenKinds = result.hiddenKinds,
-            items = result.items.map { pictures.item(it) },
-        )
+        val response =
+            ForecastResponse(
+                lastImportAt = source.lastImportAt(),
+                collectingSince = result.collectingSince,
+                hiddenKinds = result.hiddenKinds,
+                items = result.items.map { pictures.item(it) },
+            )
+        return response to result
     }
 
     /** Names and picture addresses for the response, each table read once. */

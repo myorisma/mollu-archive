@@ -26,6 +26,10 @@ import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.jooq.tables.references.STUDENT_ALIASES
 import mollu.archive.jooq.tables.references.STUDENT_KR_RELEASE_DATES
+import mollu.archive.ranking.PickupGroup
+import mollu.archive.ranking.PickupRunKind
+import mollu.archive.ranking.PickupRunState
+import mollu.archive.ranking.PickupVerdict
 import mollu.archive.recruitment.AddNewStudents
 import mollu.archive.recruitment.BannerType
 import mollu.archive.recruitment.EventMatchRule
@@ -1232,6 +1236,11 @@ class BaseDataApiTest : BaseDataDbTest() {
                     // The boss rewards (V82).
                     mollu.archive.basedata.RewardKind.entries,
                     RaidGrade.entries,
+                    // 모집 추천 (recruitment guide plan 5).
+                    PickupGroup.entries,
+                    PickupVerdict.entries,
+                    PickupRunKind.entries,
+                    PickupRunState.entries,
                 ).map { entries -> entries.map { it.code } } +
                 listOf(RankServer.entries.map { it.code }) +
                 // 보스 통계's rank groups (japan ranking stats plan 11): `within` and `rankGroups[].within`.

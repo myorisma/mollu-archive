@@ -16,6 +16,7 @@ const TOP = [
   [
     '홈 /',
     '미래시 /future',
+    '모집 추천 /pickups',
     '시즌 정보 /raids',
     '보스 정보 /bosses',
     '보스 통계 /stats',
@@ -51,7 +52,7 @@ const ADMIN = [
 ] as const;
 
 describe('SITE_NAV', () => {
-  it('has the eight top items, then 나의 집무실 and 관리', () => {
+  it('has the top items, then 나의 집무실 and 관리', () => {
     expect(shape(SITE_NAV)).toEqual([TOP, OFFICE, ADMIN]);
   });
 
@@ -135,7 +136,7 @@ describe('comingSoonScreens', () => {
 });
 
 describe('isCurrentItem', () => {
-  const tactics = SITE_NAV[0].items[5];
+  const tactics = SITE_NAV[0].items[6];
 
   it.each([
     ['/tactics', true],
@@ -151,7 +152,7 @@ describe('isCurrentItem', () => {
 });
 
 describe('isCurrentItem below another address', () => {
-  const [, , raids, bosses] = SITE_NAV[0].items;
+  const [, , , raids, bosses] = SITE_NAV[0].items;
 
   // A boss page keeps its address under /raids and belongs to 보스 정보 (direction.md 88.12).
   it.each([

@@ -255,9 +255,12 @@ const standing = (page: Page) =>
     };
   });
 
+// least: the lowest window in which nothing scrolls but the list. With the fifth top tile under
+// 45rem (a 44px tile, tile rows 4px apart, the list at 1.5 rows; direction.md 106.1, 2027-01-02)
+// worked out from the CSS, not measured: 562 + 52 - 30 - 8 = 576, and 585 + 14 = 599.
 for (const { who, name, least } of [
-  { who: 'a one-row name', name: '하나', least: 562 },
-  { who: 'a two-row name', name: '가나다라마바사아', least: 585 },
+  { who: 'a one-row name', name: '하나', least: 576 },
+  { who: 'a two-row name', name: '가나다라마바사아', least: 599 },
 ]) {
   test(`in a low window the foot covers nothing, the whole sidebar scrolls: ${who}`, async ({
     page,

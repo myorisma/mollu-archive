@@ -193,4 +193,11 @@ data class ForecastResult(
     /** The kinds whose forecast is hidden by the safeguard (plan 4.5), in the enum's order. */
     val hiddenKinds: List<ScheduleKind>,
     val items: List<ForecastItem>,
+    /**
+     * The Japan start of each Korean pickup student that the pairing paired (recruitment guide plan 5),
+     * by the student and the Korean round's start.
+     */
+    val pickupJapanStarts: Map<Pair<PickupStudent, Instant>, Instant> = emptyMap(),
+    /** The same for a 리콜렉트 or 앙코르 run, which pairs as a whole: by its mode and Korean start. */
+    val runJapanStarts: Map<Pair<RecollectMode, Instant>, Instant> = emptyMap(),
 )

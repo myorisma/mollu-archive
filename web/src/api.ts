@@ -1468,6 +1468,20 @@ export function fetchRankingClears(
   );
 }
 
+// 모집 추천 (spec 4.1; recruitment guide plan 5).
+
+export type RankingPickups = components['schemas']['PickupsResponse'];
+export type PickupRun = components['schemas']['PickupRun'];
+export type PickupRunStudent = components['schemas']['PickupRunStudent'];
+export type PickupGroupFigures = components['schemas']['PickupGroupFigures'];
+export type PickupRates = components['schemas']['PickupRates'];
+export type PickupGroup = PickupGroupFigures['group'];
+
+/** The students of the coming and running Korean pickups with the figures of the four groups. */
+export function fetchRankingPickups(signal?: AbortSignal): Promise<RankingPickups> {
+  return getJson<RankingPickups>('/api/v1/ranking-stats/pickups', signal);
+}
+
 /** The seasons where one student was used, newest first. @throws ApiError 404 `studentNotFound`. */
 export function fetchRankingStudent(
   id: number,
