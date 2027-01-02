@@ -395,8 +395,12 @@ class RaidPictureFillTest : BaseDataDbTest() {
     @Test
     fun `every pinned picture is a distinct file, and the rule icons and maps are the ones the cards use`() {
         val all = RaidPictureKind.entries.flatMap { it.pictures }
-        assertEquals(listOf(4, 5, 57, 14, 7, 0), RaidPictureKind.entries.map { it.pictures.size })
+        assertEquals(listOf(4, 5, 57, 14, 7, 56), RaidPictureKind.entries.map { it.pictures.size })
         assertEquals(all.size, all.map { it.sha256 }.toSet().size)
+        // Seven treasures of four events, each with its board picture and its icon.
+        val treasures = RaidPictureKind.TREASURE.pictures.map { it.name }
+        assertTrue(treasures.all { RaidPictureKind.TREASURE_NAME.matches(it) }, "$treasures")
+        assertEquals(28, treasures.count { it.endsWith("-board") })
         assertTrue(all.all { it.sha256.matches(Regex("[0-9a-f]{64}")) })
         assertEquals(
             setOf("chokmah", "set", "tiphareth", RaidPictureKind.LOBBY_BG),

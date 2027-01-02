@@ -37,8 +37,24 @@
   width: 100%;
 }
 
+/* An event name: one line, one step down when wider than its room, and only then cut (92.6). */
+.tr-fit {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.tr-fit.is-small {
+  font-size: var(--size-2xs);
+}
+
+.tr-fit.is-cut {
+  text-overflow: ellipsis;
+}
+
 /* The event list is as wide as its longest name, so no name is cut (92.6). */
 .tr-pick.is-event .dropdown-list {
+  grid-template-columns: minmax(0, 1fr);
   width: max-content;
   max-width: calc(100cqi - 16px);
 }

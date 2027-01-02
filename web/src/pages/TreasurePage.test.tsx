@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TreasurePreset } from '../treasurePresets';
@@ -138,7 +138,7 @@ describe('TreasurePage', () => {
   it('places a chosen treasure by its shape, refuses a place it does not fit, and takes it off', () => {
     stubEvent();
     renderPage();
-    const tile = screen.getByRole('button', { name: '가짜 탕후루 2×1 남은 1/1개' });
+    const tile = screen.getByRole('button', { name: '가짜 탕후루 2×1 · 남은 1/1개' });
     fireEvent.click(tile);
     expect(tile.getAttribute('aria-pressed')).toBe('true');
     expect(document.querySelector('.tr-hint')?.textContent).toContain(
@@ -151,7 +151,7 @@ describe('TreasurePage', () => {
     expect(document.querySelectorAll('.tr-placed')).toHaveLength(1);
     expect(cell('1줄 3칸, 가짜 탕후루, 2칸, 1줄 2칸부터 가로')).toBeTruthy();
     expect(status()).toBe('남은 보물 0개, 남은 칸 1개');
-    expect(screen.getByRole('button', { name: '가짜 탕후루 2×1 남은 0/1개' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '가짜 탕후루 2×1 · 남은 0/1개' })).toBeTruthy();
     // All placed: a press on an open cell does nothing.
     fireEvent.click(cell(/^1줄 1칸/));
     expect(document.querySelectorAll('.tr-placed')).toHaveLength(1);
@@ -164,7 +164,7 @@ describe('TreasurePage', () => {
   it('turns the chosen treasure by R or ↻, and Escape lets it go', () => {
     stubEvent();
     renderPage(PRESETS[2]);
-    const tile = screen.getByRole('button', { name: '2×1 보물, 남은 1/1개' });
+    const tile = screen.getByRole('button', { name: '2×1 보물 남은 1/1개' });
     fireEvent.click(tile);
     // By its key too: with a Korean input source the letter is ㄱ. The live line says the way.
     fireEvent.keyDown(window, { key: 'ㄱ', code: 'KeyR' });
@@ -233,10 +233,12 @@ describe('TreasurePage', () => {
         '--pic',
       ),
     ).toBe('url("/images/board.webp")');
-    // Round 2's 1×1 has neither a name nor a picture: the size alone, the letter as its picture.
+    // Round 2's 1×1 has neither a name nor a picture: 「1×1 보물」 over 「남은 1/1개」, the letter as
+    // its picture.
     pickRound('2회차');
-    const tile = screen.getByRole('button', { name: '1×1 보물, 남은 1/1개' });
-    expect(within(tile).queryByText('1×1 보물')).toBeNull();
+    const tile = screen.getByRole('button', { name: '1×1 보물 남은 1/1개' });
+    expect(tile.querySelector('.tr-tile-name')?.textContent).toBe('1×1 보물');
+    expect(tile.querySelector('.tr-tile-meta')?.textContent).toBe('남은 1/1개');
     expect(tile.querySelector('.tr-tile-face')?.textContent).toBe('A');
   });
 

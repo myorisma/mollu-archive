@@ -4,6 +4,7 @@ import {
   type MouseEvent,
   type PointerEvent,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -212,7 +213,10 @@ export function TreasurePage({ preset }: { preset: TreasurePreset }) {
           <Dropdown
             label="이벤트"
             value={preset.eventId}
-            options={events.map((p) => ({ value: p.eventId, label: nameOf(p.eventId) }))}
+            options={events.map((p) => {
+              const label = nameOf(p.eventId);
+              return { value: p.eventId, label, drawn: <FitName name={label} /> };
+            })}
             onChange={(id) => {
               if (id !== null && id !== preset.eventId) navigate(treasurePath(id));
             }}
@@ -343,24 +347,15 @@ export function TreasurePage({ preset }: { preset: TreasurePreset }) {
                   >
                     <TileFace item={it} />
                     <span className="tr-tile-text">
-                      {it.named && (
-                        <span
-                          className={`tr-tile-name${it.word.length >= 9 ? ' is-long' : ''}`}
-                          title={it.word}
-                        >
-                          {it.word}
-                        </span>
-                      )}{' '}
+                      {/* Without a name, its word (「3×2 보물」) in the name's place (92.6). */}
+                      <span
+                        className={`tr-tile-name${it.word.length >= 9 ? ' is-long' : ''}`}
+                        title={it.word}
+                      >
+                        {it.word}
+                      </span>{' '}
                       <span className="tr-tile-meta">
-                        {size}
-                        {/* Without a name the treasure reads 「3×2 보물, 남은 1/1개」 (92.6). */}
-                        {!it.named && (
-                          <>
-                            {' '}
-                            <span className="visually-hidden">보물,</span>
-                          </>
-                        )}
-                        <span aria-hidden="true"> ·</span> 남은 {left}/{it.count}개
+                        {it.named ? `${size} · ` : ''}남은 {left}/{it.count}개
                       </span>
                     </span>
                   </button>
@@ -407,6 +402,35 @@ const picStyle = (src: string) => ({ '--pic': `url(${JSON.stringify(src)})` }) a
 /** Where a treasure sits on the layer (the grid lines are 1-based). */
 const boxStyle = (r: number, c: number, w: number, h: number) =>
   ({ '--r': r + 1, '--c': c + 1, '--w': w, '--h': h }) as CSSProperties;
+
+/**
+ * An event name in the event dropdown, the box and the list alike (92.6, rules 6): one step down
+ * when it is wider than its room, measured by its drawn width; only when that still does not fit,
+ * cut with 「…」 and the whole name in its title. It stays one line; a new width measures again.
+ */
+function FitName({ name }: { name: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [step, setStep] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: every step and name measures again
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (el && step < 2 && el.scrollWidth > el.clientWidth) setStep(step + 1);
+  }, [step, name]);
+  useEffect(() => {
+    const again = () => setStep(0);
+    window.addEventListener('resize', again);
+    return () => window.removeEventListener('resize', again);
+  }, []);
+  return (
+    <span
+      ref={ref}
+      className={['tr-fit', step > 0 && 'is-small', step > 1 && 'is-cut'].filter(Boolean).join(' ')}
+      title={step > 1 ? name : undefined}
+    >
+      {name}
+    </span>
+  );
+}
 
 /** The small picture of a tile; with none, or once it fails, the letter in its place (92.6). */
 function TileFace({ item }: { item: Item }) {

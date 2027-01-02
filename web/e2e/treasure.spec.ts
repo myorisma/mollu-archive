@@ -13,6 +13,8 @@ const SHOTS = process.env.MOLLU_SHOTS_DIR;
 /** Event 847's simulator: its preset names the treasures (web/src/content/treasure/847.json). */
 const EVENT_847 = '/stories/events/847/treasure';
 const EVENT_861 = '/stories/events/861/treasure';
+/** Made up, as long as the longest real preset event name. */
+const REAL_LENGTH = '가짜 바다에서 피어난 송이 ~정정당당, 물놀이 승부~';
 const LONG_NAME = '가짜 아주 긴 이름의 이벤트 ~끝까지 다 보여야 하는 부제~';
 /** A made-up 1 × 1 PNG. */
 const PNG = Buffer.from(
@@ -22,12 +24,19 @@ const PNG = Buffer.from(
 const SIZES = ['3x2', '3x1', '2x1', '4x2', '1x4', '3x3', '2x2', '1x2'];
 
 /** Made-up answers: every preset event by a made-up name, each with a picture per size. */
-async function fakeEvents(page: Page, { pictures = true } = {}) {
+async function fakeEvents(
+  page: Page,
+  {
+    pictures = true,
+    names: more = {},
+  }: { pictures?: boolean; names?: Record<number, string> } = {},
+) {
   const names: Record<number, string> = {
     861: '가짜 바다 이벤트',
     847: '가짜 수영 이벤트',
     842: LONG_NAME,
     840: '가짜 월병 이벤트',
+    ...more,
   };
   await page.route('**/api/v1/events', (route) =>
     route.fulfill({
@@ -199,6 +208,58 @@ test('the event list shows every name whole, and a pick opens that event on roun
   await expect(page.getByRole('combobox', { name: '회차' })).toContainText('1회차');
 });
 
+for (const width of [320, 360]) {
+  test(`at ${width}, a long event name stays one line in its room, in the box and the list`, async ({
+    page,
+  }) => {
+    await fakeEvents(page, { names: { 847: REAL_LENGTH } });
+    await page.setViewportSize({ width, height: 800 });
+    /** The name inside its row: whole, or stepped down and cut with its title; never under the chevron. */
+    const fits = (el: Element) => {
+      const name = el.querySelector('.tr-fit') as HTMLElement;
+      const row = el.getBoundingClientRect();
+      const pad = Number.parseFloat(getComputedStyle(el).paddingRight);
+      const box = name.getBoundingClientRect();
+      const list = el.closest('[role="listbox"]')?.getBoundingClientRect();
+      const whole = name.scrollWidth <= name.clientWidth;
+      return {
+        inRoom: box.right <= row.right - pad + 0.5 && (!list || row.right <= list.right + 0.5),
+        oneLine: box.height < 24,
+        shown: whole || (name.classList.contains('is-cut') && name.title === name.textContent),
+        stepFirst: whole || name.classList.contains('is-small'),
+      };
+    };
+    const good = { inRoom: true, oneLine: true, shown: true, stepFirst: true };
+    for (const path of [EVENT_847, '/stories/events/842/treasure']) {
+      await open(page, path);
+      const event = page.getByRole('combobox', { name: '이벤트' });
+      await expect(event).toContainText(path === EVENT_847 ? REAL_LENGTH : LONG_NAME);
+      expect.soft(await event.evaluate(fits), `${path}: the box`).toEqual(good);
+      await event.click();
+      const list = page.getByRole('listbox');
+      await expect(list).toBeVisible();
+      for (const option of await page.getByRole('option').all())
+        expect
+          .soft(await option.evaluate(fits), `${path}: ${await option.textContent()}`)
+          .toEqual(good);
+      // The full name stays the option's name.
+      await expect(page.getByRole('option', { name: LONG_NAME })).toHaveCount(1);
+      // The longest real length at 12px: 「…」 in the list at 320 (216px of room), whole at 360.
+      const real = page.getByRole('option', { name: REAL_LENGTH }).locator('.tr-fit');
+      await expect(real).toHaveClass(/\bis-small\b/);
+      if (width === 320) await expect(real).toHaveClass(/\bis-cut\b/);
+      else await expect(real).not.toHaveClass(/\bis-cut\b/);
+      const sides = await list.evaluate((el) => ({
+        inside: el.scrollWidth <= el.clientWidth,
+        onScreen: el.getBoundingClientRect().right <= window.innerWidth,
+      }));
+      expect.soft(sides, `${path}: the list`).toEqual({ inside: true, onScreen: true });
+      expect.soft(await sideways(page), `${path}: no sideways scroll`).toBe(0);
+      await page.keyboard.press('Escape');
+    }
+  });
+}
+
 test('the round list has one item per round; 다음 회차 on the last group starts it again', async ({
   page,
 }) => {
@@ -255,7 +316,7 @@ test('keyboard placing works without a pointer', async ({ page }) => {
   await page.keyboard.press('ArrowDown');
   await expect(cell(page, /^2줄 1칸,/)).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(cell(page, /^2줄 2칸, 선크림, 2칸, 2줄 1칸부터 가로$/)).toBeVisible();
+  await expect(cell(page, /^3줄 1칸, 선크림, 2칸, 2줄 1칸부터 세로$/)).toBeVisible();
   // The focused cell under the treasure shows its ring over the picture.
   const under = cell(page, /^2줄 1칸, 선크림/);
   await expect(under).toBeFocused();
@@ -264,16 +325,33 @@ test('keyboard placing works without a pointer', async ({ page }) => {
   await expect(tile(page, /선크림/)).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('861 has no names: the size and the picture, no letter, and 「3×2 보물」 in the hint and ↻', async ({
+test('861 has no names: 「3×2 보물」 over 「남은 1/1개」, the picture, and the word in the hint and ↻', async ({
   page,
 }) => {
   await fakeEvents(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, EVENT_861);
-  const first = page.getByRole('button', { name: '3×2 보물, 남은 1/1개' });
+  const first = page.getByRole('button', { name: '3×2 보물 남은 1/1개' });
   await expect(first.locator('.tr-pic')).toBeVisible();
-  await expect(first.locator('.tr-tile-name')).toHaveCount(0);
+  await expect(first.locator('.tr-tile-name')).toHaveText('3×2 보물');
+  await expect(first.locator('.tr-tile-meta')).toHaveText('남은 1/1개');
   await expect(first.locator('.tr-tile-face')).toHaveText('');
+  // Nothing runs under ↻, at 1440 and at 320.
+  for (const width of [1440, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const clear = await page.locator('.tr-tile').evaluateAll((tiles) =>
+      tiles.every((t) => {
+        const turn = t.querySelector('.tr-turn');
+        if (!turn) return true;
+        const left = turn.getBoundingClientRect().left;
+        return [...t.querySelectorAll('.tr-tile-name, .tr-tile-meta')].every(
+          (n) => n.getBoundingClientRect().right <= left && n.scrollWidth <= n.clientWidth,
+        );
+      }),
+    );
+    expect.soft(clear, `${width}: clear of ↻`).toBe(true);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
   await first.click();
   await expect(page.locator('.tr-hint')).toContainText('3×2 보물을 놓을 곳을 누르세요.');
   await expect(page.getByRole('button', { name: '3×2 보물 돌리기' })).toBeVisible();
@@ -299,17 +377,17 @@ test.describe('on touch', () => {
     await cell(page, /^1줄 1칸,/).tap();
     await expect(page.locator('.tr-ghost')).toBeVisible();
     await expect(page.locator('.tr-placed')).toHaveCount(0);
-    await cell(page, /^1줄 2칸,/).tap();
+    await cell(page, /^2줄 1칸,/).tap();
     await expect(page.locator('.tr-placed')).toHaveCount(1);
-    await expect(cell(page, /^1줄 2칸, 선크림, 2칸, 1줄 1칸부터 가로$/)).toBeVisible();
+    await expect(cell(page, /^2줄 1칸, 선크림, 2칸, 1줄 1칸부터 세로$/)).toBeVisible();
     // A preview that does not fit is moved by a tap inside it, never placed.
-    await cell(page, /^1줄 9칸,/).tap();
+    await cell(page, /^5줄 9칸,/).tap();
     await expect(page.locator('.tr-ghost')).toHaveClass(/\bis-bad\b/);
-    await cell(page, /^1줄 9칸,/).tap();
+    await cell(page, /^5줄 9칸,/).tap();
     await expect(page.locator('.tr-placed')).toHaveCount(1);
-    await cell(page, /^1줄 8칸,/).tap();
+    await cell(page, /^4줄 9칸,/).tap();
     await expect(page.locator('.tr-ghost')).not.toHaveClass(/\bis-bad\b/);
-    await cell(page, /^1줄 9칸,/).tap();
+    await cell(page, /^5줄 9칸,/).tap();
     await expect(page.locator('.tr-placed')).toHaveCount(2);
     // Let go and chosen again, it starts without the old preview.
     await tile(page, /라이플 물총/).tap();

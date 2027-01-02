@@ -266,7 +266,9 @@ describe('the type', () => {
       '.future-card .ig-meta: var(--size-2xs)',
       '.future-tl-span: var(--size-2xs)',
       '.future-weeks: var(--size-2xs)',
-      // 보물찾기: the % sign, the ★ and a narrow board's cells (direction.md 92.6).
+      // 보물찾기 (direction.md 92.6): an event name too wide for its room, the % sign, the ★ and a
+      // narrow board's cells.
+      '.tr-fit.is-small: var(--size-2xs)',
       '.tr-pct small: var(--size-2xs)',
       '.tr-star: var(--size-2xs)',
       '@container tr (inline-size < 40rem) .tr-cell: var(--size-2xs)',
