@@ -263,14 +263,6 @@
   }
 }
 
-/* Three type blocks side by side stay 3 + 3. */
-@container stat-card (inline-size >= 75rem) {
-  .stat-face-types .portraits {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    max-width: 22rem;
-  }
-}
-
 .stat-face-share {
   display: block;
   color: var(--ink-deep);

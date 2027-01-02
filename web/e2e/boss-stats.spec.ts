@@ -400,7 +400,7 @@ test.describe('보스 통계', () => {
                 (block) =>
                   block.centred &&
                   block.even &&
-                  block.rows.join() === (block.width >= 520 && !block.beside ? '6' : '3,3'),
+                  block.rows.join() === (block.width >= 520 ? '6' : '3,3'),
               ),
             { message: `${label} at ${width}` },
           )
@@ -416,6 +416,10 @@ test.describe('보스 통계', () => {
           const blocks = await measure();
           if (width < 400) for (const block of blocks) expect(block.rows).toEqual([3, 3]);
           else if (!blocks[0]?.beside) expect(blocks[0]?.rows).toEqual([6]);
+          // Blocks side by side are equally wide, so they switch together.
+          const beside = blocks.filter((block) => block.beside);
+          expect(new Set(beside.map((block) => Math.round(block.width))).size).toBeLessThan(2);
+          expect(new Set(beside.map((block) => block.rows.join())).size).toBeLessThan(2);
         }
         // The narrowest one row, and just under it. The frame changes with the window, so the
         // window is sized in a few steps.
