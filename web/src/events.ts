@@ -152,6 +152,8 @@ export type BonusStudent = {
   collectionUrl: string | null;
   imageUrl: string | null;
   bonusBp: number;
+  /** Not out in Korea yet (a 「예상」 list keeps them): the card shows 「예정」. */
+  coming: boolean;
 };
 
 type KnownStudent = {
@@ -159,6 +161,7 @@ type KnownStudent = {
   name?: string | null;
   collectionUrl?: string | null;
   imageUrl?: string | null;
+  releasedGlobal?: boolean;
 };
 
 /**
@@ -179,6 +182,7 @@ export function bonusStudents(
         collectionUrl: student?.collectionUrl ?? null,
         imageUrl: student?.imageUrl ?? null,
         bonusBp,
+        coming: student?.releasedGlobal === false,
       };
     })
     .sort((a, b) => b.bonusBp - a.bonusBp || a.name.localeCompare(b.name, 'ko'));

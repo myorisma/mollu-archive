@@ -974,7 +974,7 @@ for (const theme of THEMES) {
     test.setTimeout(120_000);
     await serveBonus(page);
     await page.route('**/api/v1/events/*', (route) => route.fulfill({ json: PARTY_EVENT }));
-    // 미사카 미코토 (11) has a face; the others keep the card's empty window.
+    // 미사카 미코토 (11) has a face; the others' cards draw the name in its place.
     await page.route('**/api/v1/students', (route) =>
       route.fulfill({
         json: {
