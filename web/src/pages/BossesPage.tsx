@@ -74,6 +74,33 @@ function Group<T>({
   );
 }
 
+type Face = { x: number; y: number; scale: number };
+
+/**
+ * The pictures of their own shape on this list's band (88.18, the user's picks of 2027-01-02), by
+ * boss key or drill kind: the face point and the height as a share of the band. The 미래시, the
+ * home and the boss page keep their own placing.
+ */
+const BAND_FACES: Record<string, Face> = {
+  set: { x: 50, y: 32, scale: 2.0 },
+  chokmah: { x: 40, y: 52, scale: 2.3 },
+  shooting: { x: 50, y: 42, scale: 1.5 },
+  defense: { x: 50, y: 64, scale: 2.4 },
+  destruction: { x: 50, y: 50, scale: 2.15 },
+  escort: { x: 50, y: 40, scale: 2.15 },
+};
+
+/** A card's band placing: its own shape from the table, 티페레트 smaller in the raid rule (88.18). */
+function bandFace(
+  key: string,
+  face: Face | null | undefined,
+): { face: Face | null | undefined; ownShape: boolean } {
+  const own = BAND_FACES[key];
+  if (own) return { face: own, ownShape: true };
+  if (key === 'tiphareth' && face) return { face: { ...face, scale: 1.2 }, ownShape: false };
+  return { face, ownShape: false };
+}
+
 const supports = (boss: Boss, content: RaidContent) =>
   content === 'total_assault' ? boss.supportsTotalAssault : boss.supportsGrandAssault;
 
@@ -148,6 +175,7 @@ export function BossesPage() {
                 to={floorPagePath(boss.bossKey)}
                 name={boss.name}
                 band={{ ...boss, name: boss.name }}
+                placeKey={boss.bossKey}
                 terrain={boss.terrains[0] ?? 'street'}
                 armors={boss.armorTypes}
                 terrains={boss.terrains}
@@ -172,6 +200,7 @@ export function BossesPage() {
                     lobbyBgUrl: drill.groundUrl ?? null,
                     portraitFace: { x: 50, y: 50, scale: 1 },
                   }}
+                  placeKey={drill.dungeonType}
                   terrain="street"
                   armors={[]}
                   terrains={[]}
@@ -257,6 +286,7 @@ function FloorDrillCard({
   to,
   name,
   band,
+  placeKey,
   terrain,
   armors,
   terrains,
@@ -264,16 +294,19 @@ function FloorDrillCard({
   to: string;
   name: string;
   band: Parameters<typeof BandArt>[0]['boss'];
+  /** The boss key or drill kind the band's placing goes by (88.18). */
+  placeKey: string;
   terrain: Terrain;
   armors: readonly ArmorType[];
   terrains: readonly Terrain[];
 }) {
   const icons = useIcons();
+  const { face, ownShape } = bandFace(placeKey, band.portraitFace);
   return (
     <li className="boss-card">
       <Link className="boss-card-link" to={to}>
-        <span className="boss-card-band">
-          <BandArt boss={band} terrain={terrain} />
+        <span className={ownShape ? 'boss-card-band is-own-shape' : 'boss-card-band'}>
+          <BandArt boss={{ ...band, portraitFace: face }} terrain={terrain} />
         </span>
         <div className="boss-card-body">
           <h3 className="boss-card-name" title={name}>
