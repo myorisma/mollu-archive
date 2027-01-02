@@ -87,6 +87,13 @@ export const hasDifficulties = (ranking: RankingSeason) =>
 /** Below TORMENT: a type whose top is lower is named 「특수는 INSANE까지」 (88.17). */
 export const belowTorment = (difficulty: Difficulty) => order(difficulty) < order('torment');
 
+/**
+ * Every team count is 0: the season's teams were left out, or its file is broken (88.17). `teamRuns`
+ * may stay.
+ */
+export const teamsLeftOut = (ranking: RankingSeason) =>
+  ranking.difficulties.every((each) => each.teamClears === 0);
+
 /** A type cut: its score, 「준비 중」 before the re-read, or none (fewer runs than the rank). */
 export type TypeCut = number | 'pending' | null;
 

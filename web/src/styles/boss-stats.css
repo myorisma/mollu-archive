@@ -235,13 +235,26 @@
   }
 }
 
-/* 대표 학생: 3 + 3, at most 22rem, centred in the card. */
+/* 대표 학생: under a 40rem block 3 + 3, at most 22rem, centred; from 40rem one row, spread. */
+.stat-faces {
+  container: stat-faces / inline-size;
+}
+
 .stat-faces .portraits {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   justify-items: center;
   max-width: 22rem;
   margin-inline: auto;
+}
+
+@container stat-faces (inline-size >= 40rem) {
+  .stat-faces .portraits {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    max-width: none;
+  }
 }
 
 .stat-face-share {

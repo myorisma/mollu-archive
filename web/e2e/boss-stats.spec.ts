@@ -303,15 +303,15 @@ test.describe('보스 통계', () => {
     await expect(page.getByLabel('순위로 가기')).toHaveCount(0);
   });
 
-  test('keeps 요약 whole, with no promise, for a 대결전 whose teams were left out', async ({
+  test('says 자료 없음 with its reason for a season whose teams were left out', async ({
     page,
   }) => {
     await serve(page);
+    // A broken file keeps teamRuns; every teamClears is 0 (88.17).
     const left = RANKINGS.map((each) =>
       each.seasonId === 39
         ? {
             ...each,
-            teamRuns: 0,
             teamsCompleteToRank: 0,
             difficulties: (each.difficulties as object[]).map((group) => ({
               ...group,
@@ -323,24 +323,83 @@ test.describe('보스 통계', () => {
     await page.route('**/api/v1/ranking-stats/seasons', (route) =>
       route.fulfill({ json: { seasons: left } }),
     );
+    const reason = '이 시즌에는 쓸 수 있는 편성이 없습니다.';
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/stats?boss=kaiten&season=39&armor=light');
     for (const name of ['많이 쓴 편성', '학생 사용률'])
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
-    await expect(page.locator('.stat-pair .list-empty')).toHaveText([
-      '조건에 맞는 클리어가 없어요',
-      '조건에 맞는 클리어가 없어요',
+    await expect(page.locator('.stat-pair .list-empty-title')).toHaveText([
+      '자료 없음',
+      '자료 없음',
     ]);
+    await expect(page.locator('.stat-pair .list-empty-hint')).toHaveText([reason, reason]);
     const faces = page.locator('section[aria-labelledby="stat-faces"]');
     await expect(faces).toContainText('자료 없음');
     await expect(page.locator('.stat-band-none').first()).toHaveText('자료 없음');
     for (const card of [faces, page.locator('section[aria-labelledby="stat-bands"]')])
       await expect(card).not.toContainText('다음 자료 갱신');
-    await page.getByRole('tab', { name: '순위별' }).click();
-    // A list form, so it waits while 요약's two empty cards leave.
-    await expect(page.locator('.list-empty-title')).toHaveText(['자료 없음']);
-    await expect(page.locator('.list-empty-hint')).toHaveCount(0);
+    for (const name of ['순위별', '많이 쓴 편성', '학생 사용률']) {
+      await page.getByRole('tab', { name }).click();
+      const panel = page.getByRole('tabpanel');
+      await expect(panel.locator('.list-empty-title')).toHaveText(['자료 없음']);
+      await expect(panel.locator('.list-empty-hint')).toHaveText([reason]);
+      await expect(panel.locator('.list-count')).toHaveCount(0);
+      for (const width of [320, 390]) await expectFits(page, width, `left out ${name}`);
+      await page.setViewportSize({ width: 1280, height: 900 });
+    }
   });
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`puts the 대표 학생 six in one row from a 40rem block, else 3 + 3, ${theme}`, async ({
+      page,
+    }) => {
+      // Axe at 18 sizes.
+      test.slow();
+      if (theme === 'dark') await applyDarkTheme(page);
+      await serve(page);
+      let oneRow = 0;
+      for (const address of ['/stats', '/stats?boss=kaiten', '/stats?boss=kaiten&armor=light']) {
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await page.goto(address);
+        await expect(page.locator('.stat-faces .portrait').first()).toBeVisible();
+        for (const width of [320, 390, 1280, 1440, 1600, 1920]) {
+          await page.setViewportSize({ width, height: 900 });
+          const measure = () =>
+            page.locator('.stat-faces').evaluateAll((blocks) =>
+              blocks.map((block) => {
+                const box = block.getBoundingClientRect();
+                const six = [...block.querySelectorAll('.portrait')].map((each) =>
+                  each.getBoundingClientRect(),
+                );
+                const wide = box.width >= 640;
+                const rows = new Set(six.map((each) => Math.round(each.top))).size;
+                // Spread: the first and last stand at the block's edges.
+                const spread =
+                  Math.abs((six[0]?.left ?? 0) - box.left) < 1 &&
+                  Math.abs((six.at(-1)?.right ?? 0) - box.right) < 1;
+                // Under 75rem of content a type's block is the card's width.
+                const type = block.closest('.stat-face-type');
+                const card = type?.closest('.stat-face-types')?.getBoundingClientRect();
+                const full =
+                  !type ||
+                  !card ||
+                  card.width >= 1200 ||
+                  Math.abs(type.getBoundingClientRect().width - card.width) < 1;
+                return { wide, ok: rows === (wide ? 1 : 2) && (!wide || spread) && full };
+              }),
+            );
+          await expect
+            .poll(async () => (await measure()).every((each) => each.ok), {
+              message: `${address} at ${width}`,
+            })
+            .toBe(true);
+          oneRow += (await measure()).filter((each) => each.wide).length;
+          await expectFits(page, width, `대표 학생 ${address} ${theme}`);
+        }
+      }
+      expect(oneRow).toBeGreaterThan(0);
+    });
+  }
 
   test('fits the past cuts of a 대결전 with other ranks at 640 and 768', async ({ page }) => {
     await serve(page);

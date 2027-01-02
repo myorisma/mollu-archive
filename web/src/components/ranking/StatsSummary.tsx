@@ -24,6 +24,7 @@ import {
   type PartyBand,
   partyBands,
   pastCuts,
+  teamsLeftOut,
   topDifficulty,
   typeCut,
 } from '../../rankingStats';
@@ -255,6 +256,7 @@ function OneBase(props: SummaryProps & DetailProps) {
   const { openSeason } = props;
   const { ranking, season } = choice;
   const grand = season.content === 'grand_assault';
+  const left = teamsLeftOut(ranking);
   const bands =
     detail === 'loading' || detail === 'failed'
       ? detail
@@ -315,17 +317,21 @@ function OneBase(props: SummaryProps & DetailProps) {
           ) : bands === 'failed' ? (
             <CardFailed retry={reloadDetail} heading="stat-bands" />
           ) : (
-            <Bands bands={bands} noTeams={ranking.teamRuns === 0} />
+            <Bands bands={bands} noTeams={left} />
           )}
         </section>
       </div>
       <div className="stat-pair">
-        {base ? (
+        {left ? (
+          <NoTeamsCard id="stat-comps" title="많이 쓴 편성" />
+        ) : base ? (
           <TopCompositions choice={choice} base={base} names={names} foot={foot} seeAll={seeAll} />
         ) : (
           <NoClears id="stat-comps" title="많이 쓴 편성" />
         )}
-        {base ? (
+        {left ? (
+          <NoTeamsCard id="stat-usage" title="학생 사용률" />
+        ) : base ? (
           <TopUsage choice={choice} base={base} names={names} seeAll={seeAll} />
         ) : (
           <NoClears id="stat-usage" title="학생 사용률" />
@@ -345,6 +351,25 @@ function NoClears({ id, title }: { id: string; title: string }) {
         <p className="list-empty-title">조건에 맞는 클리어가 없어요</p>
       </div>
     </section>
+  );
+}
+
+function NoTeamsCard({ id, title }: { id: string; title: string }) {
+  return (
+    <section className="surface stat-card" aria-labelledby={id}>
+      <CardHead id={id} title={title} />
+      <NoTeams />
+    </section>
+  );
+}
+
+/** 「자료 없음」 with its reason, for a season without teams (88.17). No promise of an update. */
+export function NoTeams() {
+  return (
+    <div className="list-empty">
+      <p className="list-empty-title">자료 없음</p>
+      <p className="list-empty-hint">이 시즌에는 쓸 수 있는 편성이 없습니다.</p>
+    </div>
   );
 }
 
@@ -563,7 +588,7 @@ function Faces({
       : null,
   );
   // Teams left out: nothing will come with the next update.
-  if (!within && ranking.teamRuns === 0) return <p className="stat-pending">자료 없음</p>;
+  if (!within && teamsLeftOut(ranking)) return <p className="stat-pending">자료 없음</p>;
   if (!within)
     return (
       <div className="stat-faces-pending">
