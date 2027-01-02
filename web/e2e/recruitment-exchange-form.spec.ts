@@ -253,8 +253,8 @@ async function expectCardsAndStripFit(page: Page, what: string) {
           return next && next.getBoundingClientRect().top < card.getBoundingClientRect().bottom;
         }).length,
         // Edges as on the sheets (85.3b): from two record columns flush with the grid; in one column
-        // flush with the record card under it (the period's top card: from the period's start, at
-        // most 50rem, as its records are indented under their event).
+        // flush with the record card under it (the period's top card: from the period's start to the
+        // record cards' right edge, as its records are indented under their event).
         unflush: cards.filter((card) => {
           const near = (a: number, b: number) => Math.abs(a - b) < 1;
           const box = card.getBoundingClientRect();
@@ -276,7 +276,12 @@ async function expectCardsAndStripFit(page: Page, what: string) {
             const under = record.getBoundingClientRect();
             return !(near(box.left, under.left) && near(box.right, under.right));
           }
-          return !(near(box.left, left) && near(box.width, Math.min(right - left, 800)));
+          const recordsEnd = Math.max(
+            ...[...grid.querySelectorAll('.rr-card')].map(
+              (each) => each.getBoundingClientRect().right,
+            ),
+          );
+          return !(near(box.left, left) && near(box.right, recordsEnd));
         }).length,
         // Under 40rem the button stays on the title's line; the students go under it.
         titleAndButton: cards.map((card) => {
@@ -389,6 +394,44 @@ for (const scheme of ['light', 'dark'] as const) {
     // than the card's list.
     expect(lines.map((line) => line.together)).toEqual([1, 1, 1]);
     expect(lines.map((line) => line.cut)).toEqual(lines.map((line) => line.wider));
+    expect(await sideways(page)).toBe(0);
+  });
+
+  test(`the period heading, its line and the top card end on the record cards' right edge (design, ${scheme})`, async ({
+    page,
+  }) => {
+    if (scheme === 'dark') await applyDarkTheme(page);
+    await signUp(page, MEMBER_SUBJECT, '모집회원');
+    // Two records under one event, and an exchange with no event: the card at the period's top.
+    await serve(page, 500, 500, {
+      events: [EVENT_A, EVENT_A],
+      exchanged: [{ id: LONG_A, eventId: null, isNew: true }],
+    });
+    await page.goto('/me/recruitment');
+    await expect(page.locator('.rr-period > .rr-exchange-card')).toHaveCount(1);
+    for (const width of [1280, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.evaluate(() => document.fonts.ready);
+      const rights = await page.locator('.rr-period').evaluate((period) => {
+        const right = (element: Element | null) =>
+          element ? Math.round(element.getBoundingClientRect().right) : -1;
+        const head = period.querySelector('.rr-period-head') as HTMLElement;
+        // The dotted rule is the heading's ::after; the words after it end the line.
+        const line = [...head.children].map(right);
+        return {
+          head: right(head),
+          line: Math.max(...line),
+          card: right(period.querySelector(':scope > .rr-exchange-card')),
+          records: Math.max(...[...period.querySelectorAll('.rr-card')].map(right)),
+        };
+      });
+      for (const [part, at] of Object.entries(rights)) {
+        expect
+          .soft(Math.abs(at - rights.records), `${width}: ${part} ends with the records`)
+          .toBeLessThanOrEqual(1);
+      }
+    }
+    await page.setViewportSize({ width: 320, height: 900 });
     expect(await sideways(page)).toBe(0);
   });
 
