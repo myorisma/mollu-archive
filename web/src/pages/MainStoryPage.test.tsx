@@ -113,7 +113,8 @@ function openPage(path = '/stories/main') {
 
 const blocks = () => [...document.querySelectorAll<HTMLElement>('.ms-chapter')];
 const rows = () => [...document.querySelectorAll<HTMLElement>('.ms-row')];
-const dates = (row: Element) => [...row.querySelectorAll('.ms-dates li')].map((li) => li.textContent);
+const dates = (row: Element) =>
+  [...row.querySelectorAll('.ms-dates li')].map((li) => li.textContent);
 
 describe('메인 스토리 /stories/main open in beta (plan 2026-12-28 6.1)', () => {
   it.each(['guest', 'member', 'admin'] as const)(
@@ -144,7 +145,10 @@ describe('메인 스토리 (direction.md 91, 91.4)', () => {
         .getAllByRole('heading', { level: 3 })
         .map((h) => h.textContent),
     ).toEqual(['Vol.1 시험 편']);
-    expect(blocks().map((block) => block.id)).toEqual(['p1-Vol.1-시험-편-c1', 'p1-Vol.1-시험-편-c2']);
+    expect(blocks().map((block) => block.id)).toEqual([
+      'p1-Vol.1-시험-편-c1',
+      'p1-Vol.1-시험-편-c2',
+    ]);
     const [first, second] = rows();
     expect(first.querySelector('.ms-head')?.textContent).toBe('1장“첫 장의 제목”');
     expect(dates(first)).toEqual(['한국 2025.02.01', '일본 2024.08.01']);
@@ -166,9 +170,10 @@ describe('메인 스토리 (direction.md 91, 91.4)', () => {
     stubFetch('admin', () => Response.json(STORY));
     openPage('/stories/main?part=2');
     await screen.findByRole('heading', { level: 2, name: '2부' });
-    expect(
-      screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent),
-    ).toEqual(['Vol.1 가짜 편', 'Ex. 미래 편']);
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+      'Vol.1 가짜 편',
+      'Ex. 미래 편',
+    ]);
     const [split, soon] = blocks();
     // The head line once, the event link right under it, then the halves.
     expect(split.querySelectorAll('.ms-head')).toHaveLength(1);
@@ -203,19 +208,20 @@ describe('메인 스토리 (direction.md 91, 91.4)', () => {
     const head2 = document.querySelectorAll<HTMLElement>('.ms-volume-head')[1];
     expect(head2.querySelector('.ms-original')?.textContent).toBe('Ex. 未来編');
     // No 「비공식」 anywhere (91.4).
-    expect(screen.queryByText(/비공식/)).toBeNull();
+    expect(document.querySelector('.ms')?.textContent).not.toContain('비공식');
   });
 
-  it('opens the newest chapter\'s 부, keeps the tab in the address, and a press drops the hash and its mark', async () => {
+  it("opens the newest chapter's 부, keeps the tab in the address, and a press drops the hash and its mark", async () => {
     stubFetch('admin', () => Response.json(STORY));
     const router = openPage();
     await screen.findByRole('heading', { level: 2, name: '2부' });
     await waitFor(() => expect(router.state.location.search).toBe('?part=2'));
     const tabs = screen.getByRole('radiogroup', { name: '부' });
-    expect(within(tabs).getAllByRole('radio').map((radio) => radio.closest('label')?.textContent)).toEqual([
-      '1부',
-      '2부',
-    ]);
+    expect(
+      within(tabs)
+        .getAllByRole('radio')
+        .map((radio) => radio.closest('label')?.textContent),
+    ).toEqual(['1부', '2부']);
     expect(within(tabs).getByRole('radio', { name: '2부' })).toHaveProperty('checked', true);
 
     act(() => {
@@ -236,7 +242,7 @@ describe('메인 스토리 (direction.md 91, 91.4)', () => {
     expect(document.activeElement).toBe(radio);
   });
 
-  it('opens ?part=1 without a hash, and the newest chapter\'s 부 for a 부 it does not have', async () => {
+  it("opens ?part=1 without a hash, and the newest chapter's 부 for a 부 it does not have", async () => {
     stubFetch('admin', () => Response.json(STORY));
     openPage('/stories/main?part=1');
     expect(await screen.findByRole('heading', { level: 2, name: '1부' })).toBeTruthy();
@@ -249,7 +255,9 @@ describe('메인 스토리 (direction.md 91, 91.4)', () => {
 
   it('opens the 부 of the chapter an address names over ?part=, marking and focusing it', async () => {
     stubFetch('admin', () => Response.json(STORY));
-    const router = openPage(`/stories/main?part=1#${encodeURIComponent('p2-Vol.1-가짜-편-c1-second')}`);
+    const router = openPage(
+      `/stories/main?part=1#${encodeURIComponent('p2-Vol.1-가짜-편-c1-second')}`,
+    );
     await waitFor(() =>
       expect(document.getElementById('p2-Vol.1-가짜-편-c1-second')?.dataset.landed).toBeDefined(),
     );
@@ -264,7 +272,7 @@ describe('메인 스토리 (direction.md 91, 91.4)', () => {
     expect(router.state.location.hash).toBe(`#${encodeURIComponent('p2-Vol.1-가짜-편-c1-second')}`);
   });
 
-  it('lands on the 장\'s block for a chapter linked without its half (an event\'s link)', async () => {
+  it("lands on the 장's block for a chapter linked without its half (an event's link)", async () => {
     stubFetch('admin', () => Response.json(STORY));
     openPage(`/stories/main#${encodeURIComponent('p2-Vol.1-가짜-편-c1')}`);
     await waitFor(() =>

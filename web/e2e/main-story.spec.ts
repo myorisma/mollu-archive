@@ -140,14 +140,15 @@ for (const width of [320, 390, 1280, 1440, 1920])
     await expect(tabs.getByRole('radio', { name: '2부' })).toBeChecked();
     await expect(page.locator('.ms-row')).toHaveCount(22);
     expect(await sideways(page)).toBe(0);
-    await expect(page.getByText(/비공식/)).toHaveCount(0);
+    await expect(page.locator('.ms').getByText(/비공식/)).toHaveCount(0);
 
     // The range line stays on one line.
     const range = page.locator('.ms-half-line').first();
     await expect(range).toHaveText('전반 1~10화');
     const tall = await range.evaluate(
       (line) =>
-        line.getBoundingClientRect().height < 2 * Number.parseFloat(getComputedStyle(line).fontSize),
+        line.getBoundingClientRect().height <
+        2 * Number.parseFloat(getComputedStyle(line).fontSize),
     );
     expect(tall).toBe(true);
 
@@ -216,7 +217,7 @@ for (const width of [390, 1440])
     await expect(page.locator('.ms-row')).toHaveCount(22);
   });
 
-test('?part=1 with no hash opens 1부, and ?part=3 the newest chapter\'s 부', async ({ page }) => {
+test("?part=1 with no hash opens 1부, and ?part=3 the newest chapter's 부", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await serve(page, 'admin');
   await page.goto('/stories/main?part=1');

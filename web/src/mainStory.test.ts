@@ -154,7 +154,7 @@ describe('the 부 the page opens on (direction.md 91.4)', () => {
     expect(latestPart(page, now)).toBe(2);
   });
 
-  it('opens the hash's 부, else ?part= when the page has it, else the newest, else the first', () => {
+  it("opens the hash's 부, else ?part= when the page has it, else the newest, else the first", () => {
     const page = story([
       [1, 'Vol.1', [chapter({ kr: at('2026-01-10') })]],
       [2, 'Vol.1', [chapter({ kr: at('2026-02-10') })]],

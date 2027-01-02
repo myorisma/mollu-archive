@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useNavigationType } from 'react-router';
 import { fetchMainStory, type MainStory } from '../api';
 import { useFace } from '../components/StudentFace';
@@ -60,7 +60,8 @@ export function MainStoryPage() {
   const partOf = useMemo(() => new Map(story ? anchorsOf(story) : []), [story]);
   const landed = targetOf(new Set(partOf.keys()), location.hash);
   const param = new URLSearchParams(location.search).get('part');
-  const shown = story && shownPart(story, landed ? (partOf.get(landed) ?? null) : null, param, new Date());
+  const shown =
+    story && shownPart(story, landed ? (partOf.get(landed) ?? null) : null, param, new Date());
 
   // The tab shown goes into the address (history replace, 91.4), so a shared link opens the same 부.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the address is read, not a trigger
@@ -141,7 +142,10 @@ export function MainStoryPage() {
                 radio="ms-part"
                 role="radiogroup"
                 aria-label="부"
-                parts={story.parts.map((part) => ({ value: String(part.part), label: `${part.part}부` }))}
+                parts={story.parts.map((part) => ({
+                  value: String(part.part),
+                  label: `${part.part}부`,
+                }))}
                 isOn={(value) => value === String(shown)}
                 // A press drops the hash and its mark, so the address never names a chapter of
                 // another 부 (91.4).
@@ -210,7 +214,10 @@ function anchorsOf(story: MainStory): [string, number][] {
           [chapterAnchor(name), part.part],
           ...rows
             .filter((row) => row.half)
-            .map((row): [string, number] => [chapterAnchor({ ...name, half: row.half }), part.part]),
+            .map((row): [string, number] => [
+              chapterAnchor({ ...name, half: row.half }),
+              part.part,
+            ]),
         ];
       }),
     ),
@@ -324,7 +331,12 @@ function ChapterBlock({
             const half = row.half ? anchor(row.half) : undefined;
             const line = halfLine(row);
             return (
-              <ChapterRow key={half ? keyOf(half) : 'whole'} row={row} id={half} landed={half === landed}>
+              <ChapterRow
+                key={half ? keyOf(half) : 'whole'}
+                row={row}
+                id={half}
+                landed={half === landed}
+              >
                 {line && <p className="ms-half-line">{line}</p>}
               </ChapterRow>
             );

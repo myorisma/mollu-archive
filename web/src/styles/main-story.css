@@ -92,6 +92,7 @@
 /* One block per 장 (91.4): its head, then its rows, 8px apart. */
 .ms-chapter {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   padding: var(--space-3) var(--space-2);
   border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
@@ -114,6 +115,7 @@
 
 .ms-text {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   min-width: 0;
 }
