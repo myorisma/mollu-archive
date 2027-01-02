@@ -188,6 +188,8 @@ describe('the type', () => {
       '.rank-read-box > span: 13px',
       '.rank-label.is-count: 11px',
       '.rank-gap: 16px',
+      // The short window's 쿠폰 beta tag, 11px inside its tile (direction.md 106.1).
+      '@media (width >= 64rem) @media (29rem < height < 45rem) .frame-side[data-nav="tiles"]:not([data-collapsed]) .frame-nav-group[data-group="top"] .frame-beta .plate-tag: 11px',
     ]);
     // The 12px is for the faces' names and their bubble, a chip name's bracket, the form badge, the
     // palette's note on the boss's gimmicks, the editor's copy warning, the

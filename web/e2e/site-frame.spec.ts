@@ -1147,9 +1147,47 @@ for (const [width, inDrawer, height] of [
     // The sidebar's third row has a tile above it, and so does the drawer's second row.
     expect(after.rowGap).not.toBeNull();
     if (after.rowGap !== null) expect(after.hitsAbove).toBe(false);
-    expect(after.tagAboveTile).toBeGreaterThan(0);
+    // In the short window the tag stands inside its tile (the test below); elsewhere above it.
+    if (height === 600) expect(after.tagAboveTile).toBeLessThan(0);
+    else expect(after.tagAboveTile).toBeGreaterThan(0);
   });
 }
+
+// The short window (106.1, design pick 2027-01-03): 쿠폰's tag, 11px with 2px ends, stands inside
+// its own tile's top-right corner, 4px or more right of the icon.
+test('at 1280×600 the 쿠폰 beta tag stands inside its tile, 4px or more right of its icon', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto('/future');
+  const tile = sideOf(page).locator('[data-group="top"] a').nth(4);
+  await expect(tile).toHaveAccessibleName(/^쿠폰 ?, beta$/);
+  await page.evaluate(() => document.fonts.ready);
+  const box = await tile.evaluate((link) => {
+    const plain = (r: DOMRect) => ({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+    return {
+      tile: plain(link.getBoundingClientRect()),
+      icon: plain((link.querySelector('.frame-nav-icon') as Element).getBoundingClientRect()),
+      tag: plain((link.querySelector('.frame-beta .plate-tag') as Element).getBoundingClientRect()),
+    };
+  });
+  const { tile: t, icon, tag } = box;
+  const width = `tag ${(tag.right - tag.left).toFixed(2)}px wide at x ${(tag.left - t.left).toFixed(2)}`;
+  const meets =
+    tag.left < icon.right &&
+    icon.left < tag.right &&
+    tag.top < icon.bottom &&
+    icon.top < tag.bottom;
+  expect(meets, `${width}: meets the icon`).toBe(false);
+  expect(
+    tag.left >= t.left - 0.5 &&
+      tag.right <= t.right + 0.5 &&
+      tag.top >= t.top - 0.5 &&
+      tag.bottom <= t.bottom + 0.5,
+    `${width}: inside the tile`,
+  ).toBe(true);
+  expect(tag.left - icon.right, `${width}: room after the icon`).toBeGreaterThanOrEqual(4);
+});
 
 // The beta tag on a real item (direction.md 86.3): the menu rows built in beta, 메인 스토리 too
 // since it opened (plan 2026-12-28 6.1). The narrow menu at 390 and the sidebar at 1440, light and
