@@ -3,6 +3,7 @@ import {
   Fragment,
   type KeyboardEvent,
   type ReactElement,
+  type ReactNode,
   type RefObject,
   useEffect,
   useLayoutEffect,
@@ -824,7 +825,7 @@ export function TabList<T extends string>({
   label = '학생 정보 탭',
   idPrefix = 'sd-tab',
 }: {
-  tabs: readonly { value: T; label: string }[];
+  tabs: readonly { value: T; label: ReactNode }[];
   tab: T;
   onSelect: (tab: T) => void;
   panelId: string;

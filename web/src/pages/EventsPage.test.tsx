@@ -769,11 +769,16 @@ describe('the event page (90.2, 90.3)', () => {
     });
     render(<App />);
     const region = await screen.findByRole('region', { name: '스테이지' });
+    // Both kinds: the tabs with their counts, no h3; 퀘스트 first, as no challenge has a guide.
+    expect(within(region).queryAllByRole('heading', { level: 3 })).toEqual([]);
     expect(
       within(region)
-        .getAllByRole('heading', { level: 3 })
-        .map((h) => h.textContent),
-    ).toEqual(['퀘스트 3개', '챌린지 2개']);
+        .getAllByRole('tab')
+        .map((tab) => [tab.textContent, tab.getAttribute('aria-selected')]),
+    ).toEqual([
+      ['퀘스트 3개', 'true'],
+      ['챌린지 2개', 'false'],
+    ]);
     const rows = [...region.querySelectorAll('.ev-stage')];
     expect(rows.map((row) => row.querySelector('.ev-stage-name')?.textContent)).toEqual([
       '가짜 퀘스트 하나',
@@ -789,6 +794,9 @@ describe('the event page (90.2, 90.3)', () => {
       '레벨 Lv.23지형 야외적 방어 타입 중장적 방어 타입 경장도전과제: 도전과제\u00a0360초, 3턴',
     );
     expect(rows.some((row) => row.textContent?.includes('★'))).toBe(false);
+    expect(region.querySelector('.ev-challenge')).toBeNull();
+    fireEvent.click(within(region).getByRole('tab', { name: '챌린지 2개' }));
+    expect(region.querySelector('.ev-stage')).toBeNull();
     const cards = [...region.querySelectorAll('.ev-challenge')];
     expect(
       within(region)
@@ -1536,11 +1544,68 @@ describe('the stage details (90.9)', () => {
     await within(under(region)).findByRole('alert');
     expect(document.activeElement).toBe(head());
     // Another stage chosen by keyboard keeps the focus on its press.
+    fireEvent.click(within(region).getByRole('tab', { name: '챌린지 1개' }));
     const other = within(region).getByRole('button', { name: '챌린지 1' });
     other.focus();
     fireEvent.click(other);
     expect(await within(under(region)).findByText('모든 적 격파')).toBeTruthy();
     expect(document.activeElement).toBe(other);
+  });
+
+  describe('퀘스트 | 챌린지 tabs (90.9, 2027-01-03)', () => {
+    const tabs = (region: HTMLElement) =>
+      within(region)
+        .queryAllByRole('tab')
+        .map((tab) => [tab.textContent, tab.getAttribute('aria-selected')]);
+    const guide = { eventId: 801, number: 1, videoId: 'aaaaaaaaaaa', channel: '가짜 채널' };
+
+    it('opens on 챌린지 when a challenge has a guide, and the panel holds only that kind', async () => {
+      GUIDE_VIDEOS.push(guide);
+      serveStages();
+      render(<App />);
+      const region = await screen.findByRole('region', { name: '스테이지' });
+      expect(tabs(region)).toEqual([
+        ['퀘스트 1개', 'false'],
+        ['챌린지 1개', 'true'],
+      ]);
+      const panel = within(region).getByRole('tabpanel', { name: '챌린지 1개' });
+      expect(panel.querySelectorAll('.ev-challenge').length).toBe(1);
+      expect(panel.querySelector('.ev-stage')).toBeNull();
+    });
+
+    it('follows ?stage, and a press replaces the entry with the other tab', async () => {
+      GUIDE_VIDEOS.push(guide);
+      serveStages();
+      openAt('/stories/events/801?stage=quest');
+      render(<App />);
+      const region = await screen.findByRole('region', { name: '스테이지' });
+      expect(tabs(region)).toEqual([
+        ['퀘스트 1개', 'true'],
+        ['챌린지 1개', 'false'],
+      ]);
+      const entries = window.history.length;
+      fireEvent.click(within(region).getByRole('tab', { name: '챌린지 1개' }));
+      expect(window.location.search).toBe('?stage=challenge');
+      expect(window.history.length).toBe(entries);
+      expect(tabs(region)).toEqual([
+        ['퀘스트 1개', 'false'],
+        ['챌린지 1개', 'true'],
+      ]);
+    });
+
+    it('has no tabs when the event has one kind of stage: the h3 with its count stays', async () => {
+      serveStages({ stages: [stage('quest', 1, '가짜 퀘스트 하나')] });
+      openAt('/stories/events/801?stage=challenge');
+      render(<App />);
+      const region = await screen.findByRole('region', { name: '스테이지' });
+      expect(within(region).queryByRole('tablist')).toBeNull();
+      expect(
+        within(region)
+          .getAllByRole('heading', { level: 3 })
+          .map((h) => h.textContent),
+      ).toEqual(['퀘스트 1개', '챌린지 0개']);
+      expect(region.querySelector('.ev-stage')).not.toBeNull();
+    });
   });
 
   describe('「이벤트 보너스 적용」 (spec 7; 90.9)', () => {

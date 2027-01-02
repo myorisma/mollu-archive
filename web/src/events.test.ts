@@ -15,6 +15,7 @@ import {
   stageEnemies,
   stageNumberName,
   stageStartRun,
+  stageTab,
 } from './events';
 import { isNewPickup, pickupBand } from './forecast';
 
@@ -324,6 +325,29 @@ describe('stageNumberName (spec 11.1, 90.8)', () => {
     expect(stageNumberName({ kind: 'quest', mark: 'ex', number: 13 })).toBe('퀘스트 Ex');
     expect(stageNumberName({ kind: 'challenge', mark: 'field', number: 2 })).toBe('필드 2');
     expect(stageNumberName({ kind: 'quest', mark: null, number: 3 })).toBe('퀘스트 3');
+  });
+});
+
+describe('stageTab: 퀘스트 | 챌린지 (90.9, 2027-01-03)', () => {
+  const query = (search: string) => new URLSearchParams(search);
+  const both = { quests: 12, challenges: 4 };
+
+  it('opens on 챌린지 when a challenge has a guide, else on 퀘스트', () => {
+    expect(stageTab(query(''), both, true)).toBe('challenge');
+    expect(stageTab(query(''), both, false)).toBe('quest');
+  });
+
+  it('follows ?stage over the default, and ignores an unknown value', () => {
+    expect(stageTab(query('?stage=quest'), both, true)).toBe('quest');
+    expect(stageTab(query('?stage=challenge'), both, false)).toBe('challenge');
+    expect(stageTab(query('?stage=boss'), both, true)).toBe('challenge');
+    expect(stageTab(query('?stage=boss'), both, false)).toBe('quest');
+  });
+
+  it('has no tabs when the event has only one kind of stage', () => {
+    expect(stageTab(query('?stage=challenge'), { quests: 12, challenges: 0 }, false)).toBeNull();
+    expect(stageTab(query('?stage=quest'), { quests: 0, challenges: 4 }, true)).toBeNull();
+    expect(stageTab(query(''), { quests: 0, challenges: 0 }, false)).toBeNull();
   });
 });
 
