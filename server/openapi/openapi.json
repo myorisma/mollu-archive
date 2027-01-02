@@ -10286,7 +10286,8 @@
         "properties" : {
           "jpReleasedOn" : {
             "type" : [ "string", "null" ],
-            "format" : "date"
+            "format" : "date",
+            "description" : "The day from which the student's Japanese seasons count. Not a release date; never show it as one."
           },
           "rankGroups" : {
             "type" : "array",

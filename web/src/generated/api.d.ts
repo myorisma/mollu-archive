@@ -3244,7 +3244,10 @@ export interface components {
             teamClears: number;
         };
         RankingStudentSeasonsResponse: {
-            /** Format: date */
+            /**
+             * Format: date
+             * @description The day from which the student's Japanese seasons count. Not a release date; never show it as one.
+             */
             jpReleasedOn?: string | null;
             rankGroups: components["schemas"]["RankingStudentRankGroup"][];
             seasons: components["schemas"]["RankingStudentSeason"][];

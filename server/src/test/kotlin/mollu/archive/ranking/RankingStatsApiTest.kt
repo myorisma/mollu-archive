@@ -768,14 +768,27 @@ class RankingStatsApiTest : AccountDbTest() {
     }
 
     @Test
-    fun `a known first run in Japan wins even when it is after the first stored season with the student`() {
+    fun `a first stored season before the known first run in Japan wins, as nobody is used before they are out`() {
         // 302 is first used in S43 (2022-12-07); its first pickup is recorded later.
         dsl.execute(
             "insert into schedule_observations (region, kind, source_id, starts_at, ends_at, details, observed_at) " +
                 "values ('jp', 'pickup', 'rankapi-302', '2023-06-01T02:00:00Z', '2023-06-08T02:00:00Z', " +
                 "cast('{\"studentIds\": [302], \"runType\": \"first\"}' as jsonb), now())",
         )
-        assertEquals("2023-06-01", read("/api/v1/ranking-stats/students/302")["jpReleasedOn"].stringValue())
+        assertEquals("2022-12-07", read("/api/v1/ranking-stats/students/302")["jpReleasedOn"].stringValue())
+    }
+
+    @Test
+    fun `the two 폼 of a student share the day, linked from either 폼`() {
+        // 302 names 305 as its other 폼; 305 names none and was never used.
+        dsl.execute("update students set linked_student_id = 305 where id = 302")
+        assertEquals("2022-12-07", read("/api/v1/ranking-stats/students/305")["jpReleasedOn"].stringValue())
+        dsl.execute(
+            "insert into schedule_observations (region, kind, source_id, starts_at, ends_at, details, observed_at) " +
+                "values ('jp', 'pickup', 'rankapi-305', '2022-01-05T02:00:00Z', '2022-01-12T02:00:00Z', " +
+                "cast('{\"studentIds\": [305], \"runType\": \"first\"}' as jsonb), now())",
+        )
+        assertEquals("2022-01-05", read("/api/v1/ranking-stats/students/302")["jpReleasedOn"].stringValue())
     }
 
     @Test

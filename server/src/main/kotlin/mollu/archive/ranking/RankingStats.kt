@@ -10,7 +10,6 @@ import jakarta.servlet.http.HttpServletRequest
 import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
-import mollu.archive.basedata.jpReleaseDays
 import mollu.archive.jooq.tables.references.RANKING_ARMOR_SCORES
 import mollu.archive.jooq.tables.references.RANKING_CLEAR_PAGES
 import mollu.archive.jooq.tables.references.RANKING_COMPOSITIONS
@@ -21,7 +20,6 @@ import mollu.archive.jooq.tables.references.RANKING_RAIDS
 import mollu.archive.jooq.tables.references.RANKING_STUDENT_USAGE
 import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.STUDENTS
-import mollu.archive.schedule.KST
 import mollu.archive.stats.StudentNotFoundException
 import org.jooq.Condition
 import org.jooq.DSLContext
@@ -282,10 +280,11 @@ data class RankingMember(
 /** `GET /ranking-stats/students/{id}`: where one student was used. */
 data class RankingStudentSeasonsResponse(
     val studentId: Int,
-    /**
-     * The KST day of the student's first run in Japan, also once out in Korea; where that is not known,
-     * the day of the first stored season that used the student. Null when neither is.
-     */
+    /** [jpSeasonsFrom]; null for a student with neither a known first run nor a stored season. */
+    @field:Schema(
+        description =
+            "The day from which the student's Japanese seasons count. Not a release date; never show it as one.",
+    )
     val jpReleasedOn: LocalDate?,
     /** Newest Japanese start first, then armour type and difficulty from the highest. */
     val seasons: List<RankingStudentSeason>,
@@ -816,17 +815,7 @@ class RankingStatsService(
                         assistBuilds = json.readValue(it.get(u.ASSIST_BUILDS)!!.data()),
                     )
                 }
-        // Plan 5: where the first run is not known, the first stored season that used the student.
-        val firstSeason =
-            dsl
-                .select(DSL.min(SEASONS.STARTS_AT))
-                .from(u)
-                .join(SEASONS)
-                .on(SEASONS.ID.eq(u.SEASON_ID))
-                .where(u.STUDENT_ID.eq(studentId))
-                .fetchSingle()
-                .value1()
-        val released = dsl.jpReleaseDays()[studentId] ?: firstSeason?.atZoneSameInstant(KST)?.toLocalDate()
+        val released = dsl.jpSeasonsFrom(listOf(studentId))[studentId]
         return RankingStudentSeasonsResponse(studentId, released, rows, groups)
     }
 
