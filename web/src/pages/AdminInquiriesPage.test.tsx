@@ -127,6 +127,24 @@ describe('AdminInquiriesPage', () => {
     ).toBe('접수 0');
   });
 
+  it('keeps the inquiry and says why in an error toast when 처리 완료 fails', async () => {
+    fakeServer({
+      'GET /api/v1/me': () => Response.json(member({ role: 'admin' })),
+      'GET /api/v1/icons': () => problem(404),
+      [SUMMARY]: () => Response.json({ received: 1 }),
+      [LIST('received')]: () => Response.json({ items: [inquiry()] }),
+      [HANDLE]: () => new Response('', { status: 500 }),
+    });
+    await open();
+    fireEvent.click(within(section()).getByRole('button', { name: '처리 완료' }));
+    await act(() => settle());
+    // A failure is an error toast, not a line in the section (65.5, from 2027-01-02).
+    const alert = screen.getByRole('alert');
+    expect(alert.closest('.toast.is-error')).not.toBeNull();
+    expect(alert.textContent).toBe('처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 500)');
+    expect(within(section()).queryByRole('alert')).toBeNull();
+  });
+
   it('says when nothing is handled yet', async () => {
     serve();
     await open();

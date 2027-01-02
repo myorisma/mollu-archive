@@ -385,8 +385,11 @@ export function RaidCardView({ card }: { card: RaidCard }) {
   );
 }
 
-/** A rule's 30px white tile with its icon (52.3); without one, or once it fails, the empty shape. */
-function RuleTile({ name, url }: { name: string; url: string | null | undefined }) {
+/**
+ * A rule's 30px white tile with its icon (52.3); without one, or once it fails, the empty shape. Also
+ * the 규칙 row of a drill page's facts (88.16).
+ */
+export function RuleTile({ name, url }: { name: string; url: string | null | undefined }) {
   const { src, fail } = useFace(url);
   return (
     <span

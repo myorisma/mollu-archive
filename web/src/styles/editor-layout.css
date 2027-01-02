@@ -614,20 +614,6 @@
   margin: 0;
 }
 
-.picture-note-redo {
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--link);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.picture-note-redo:hover {
-  color: var(--link-hover);
-}
-
 /* A closed card's thumbnail: the slot's size, not a control (its band opens the card). */
 .picture-thumb {
   display: block;

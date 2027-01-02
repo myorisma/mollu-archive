@@ -13,7 +13,7 @@ import { READ_BOSS, READ_STUDENTS } from './tactics';
 
 /** A line on the page, not its copy in the page's live region. */
 const shown = (page: Page, text: string) =>
-  page.getByText(text).and(page.locator(':not([aria-live])'));
+  page.getByText(text).and(page.locator(':not([aria-live], [aria-live] *)'));
 
 // The confirmed schedule admin screen in the browser, against the built JAR (plan
 // 2026-11-29-future-schedule, section 5): the admin pastes a draft, previews it with the names,

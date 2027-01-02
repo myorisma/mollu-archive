@@ -11,7 +11,7 @@ import { AddedNotice, type AddedStudent } from '../../pages/RecruitmentPage';
 import { exchangeTiles } from '../../recruitment';
 import { useGameButton } from '../GameButton';
 import { StudentPortrait } from '../StudentPortrait';
-import { useToast } from '../Toast';
+import { useFailureToast, useToast } from '../Toast';
 import { FirstMark } from './FirstMark';
 import { KIND_TONES } from './RecordCard';
 import { NewSticker } from './StarPicks';
@@ -52,7 +52,8 @@ export function PeriodExchanges({
   const [saving, setSaving] = useState(false);
   // One save at a time; the add button opens nothing meanwhile, so no pick is dropped.
   const inFlight = useRef(false);
-  const [failed, setFailed] = useState(false);
+  // The failure is an error toast (65.5); the next save takes it away.
+  const failed = useFailureToast();
   // After a save with New students to offer: the question (매번 묻기) or the added rows (바로 추가).
   const [asked, setAsked] = useState<number[] | null>(null);
   const [autoAdded, setAutoAdded] = useState<AddedStudent[]>([]);
@@ -100,7 +101,7 @@ export function PeriodExchanges({
     inFlight.current = true;
     removed.current = focus;
     setSaving(true);
-    setFailed(false);
+    failed(null);
     try {
       const saved = await saveRecruitmentExchanges(period.id, list);
       onSaved(saved);
@@ -128,7 +129,7 @@ export function PeriodExchanges({
       }
     } catch {
       removed.current = null;
-      setFailed(true);
+      failed('천장 교환을 저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
     } finally {
       inFlight.current = false;
       setSaving(false);
@@ -256,11 +257,6 @@ export function PeriodExchanges({
             <span>이 기간의 교환 학생을 확인해 주세요.</span>
           </li>
         </ul>
-      )}
-      {failed && (
-        <p role="alert" className="hint error">
-          천장 교환을 저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.
-        </p>
       )}
       {asked && (
         <AddConfirm

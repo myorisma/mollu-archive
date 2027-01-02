@@ -116,6 +116,16 @@
   color: var(--link);
 }
 
+/* The link action (a blocked popup, 65.4 "More actions") looks as the undo button does. */
+a.toast-action {
+  text-decoration: none;
+}
+
+/* The action's gap spaces the icon: the external icon's own margin would double it. */
+.toast-action .external-icon {
+  margin-inline-end: 0;
+}
+
 .toast-action + .toast-close {
   margin-inline-start: calc(-1 * var(--space-2));
 }

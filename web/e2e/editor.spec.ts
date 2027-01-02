@@ -768,7 +768,8 @@ test('a save refused further down shows its panel', async ({ page, context }) =>
     expect(await page.evaluate(() => window.scrollY), 'scrolled down').toBeGreaterThan(600);
   };
 
-  // No answer at all (a 5xx goes the same way): the panel takes the focus.
+  // No answer at all (a 5xx goes the same way): an error toast at the top, in sight wherever 저장
+  // was pressed; no panel, and the focus is not moved (direction.md 65.5).
   const tactic = `**/api/v1/tactics/${publicId}`;
   await page.route(tactic, (route) =>
     route.request().method() === 'PUT' ? route.abort() : route.fallback(),
@@ -776,9 +777,9 @@ test('a save refused further down shows its panel', async ({ page, context }) =>
   await titleBox(page).fill('답이 없는 저장');
   await toBottom();
   await saveButton(page).click();
-  const failed = page.locator('.editor-panel');
+  const failed = page.locator('.toast.is-error');
   await expect(failed).toContainText('저장하지 못했습니다. 잠시 뒤 다시 저장해 주세요.');
-  await expect(failed).toBeFocused();
+  await expect(page.locator('.editor-panel')).toHaveCount(0);
   await expectSeen(failed);
   await page.unroute(tactic);
 
@@ -1031,7 +1032,7 @@ test('the 단축키 button lists the keys under it, and a touch screen leaves it
   await expect(list).toBeHidden();
   await button.click();
   await expect(button).toHaveAttribute('aria-expanded', 'true');
-  await expect(list.locator('dt')).toHaveText(['1–6', 'Esc', 'Ctrl+Z', 'Ctrl+Shift+Z']);
+  await expect(list.locator('dt')).toHaveText(['1–6', 'Esc', 'Ctrl+Z', 'Ctrl+Shift+Z', 'Ctrl+V']);
   // The list floats over the page under the button, inside the window.
   const under = await boxOf(list);
   expect(under.y).toBeGreaterThan((await boxOf(button)).y + 40);

@@ -16,18 +16,11 @@ import {
 import { Dialog } from '../Dialog';
 import { useGameButton } from '../GameButton';
 import { LikeHeart } from '../GameIcons';
-import {
-  ExternalIcon,
-  FlagIcon,
-  ForkIcon,
-  HeartIcon,
-  PencilIcon,
-  PopupWindowIcon,
-  ShareIcon,
-} from '../icons';
+import { FlagIcon, ForkIcon, HeartIcon, PencilIcon, PopupWindowIcon, ShareIcon } from '../icons';
 import { useLoginPopup } from '../LoginPopup';
 import { NEW_WINDOW, usePopupWindow } from '../PopupButton';
 import { ShareDialog } from '../ShareDialog';
+import { useFailureToast } from '../Toast';
 import { AdminTacticTools } from './AdminTacticTools';
 import { shownTitle } from './TacticHead';
 
@@ -50,8 +43,8 @@ type Press = keyof typeof LOGIN_FOR;
  * only: the author's "편집" and "공유 설정", then "복제해서 쓰기" with its copy picture, then
  * "팝업 창으로 보기", and last "신고" for anyone but the author (59.1), which opens 제안/문의 with
  * 콘텐츠 신고 and this screen's address (66.5). An admin who did not write it gets the admin row
- * under it (66.6). The failure line, the popup-blocked line and the hidden note stay under the
- * row.
+ * under it (66.6). The hidden note stays under the row; a failure and a blocked popup are toasts
+ * (65.5 "From 2027-01-02"), a failure until the next press.
  *
  * The like changes at the press and goes back when it fails; it also keeps the tactic in the
  * member's liked list (5.9; bookmarks were merged into likes on 2026-12-05). A visitor's press, and
@@ -85,10 +78,10 @@ export function useReadActions({
   const [askFailure, setAskFailure] = useState<string | null>(null);
   /** The server said the tactic is hidden now, after the screen opened (403 `tacticHidden`). */
   const [hiddenSince, setHiddenSince] = useState(false);
-  const [failure, setFailure] = useState<{ text: string; hidden?: true } | null>(null);
+  const setFailure = useFailureToast();
   const openLogin = useLoginPopup();
   const [sharing, setSharing] = useState(false);
-  const { open: openWindow, blocked: popupBlocked } = usePopupWindow();
+  const openWindow = usePopupWindow('새 탭에서 팝업 창 열기');
   // The buttons that open a window, which take the focus back when it closes.
   const forkButton = useRef<HTMLButtonElement>(null);
   const likeButton = useRef<HTMLButtonElement>(null);
@@ -107,9 +100,7 @@ export function useReadActions({
   // author and for an admin alike.
   const forkHidden = read.hidden || hiddenSince;
   const forkOff = forkHidden || forking;
-  const noteShown = forkHidden && !failure?.hidden;
   const noteId = `${ids}-note`;
-  const failureId = `${ids}-failure`;
 
   function login(press: Press, ended: boolean) {
     openLogin({ hint: loginText(press, ended), returnFocus: pressButtons[press] });
@@ -130,8 +121,9 @@ export function useReadActions({
       setSessionEnded();
       return;
     }
+    // Hidden since the screen opened: the note under the row says it (a state, 65.5).
     if (what.hidden) setHiddenSince(true);
-    setFailure({ text: what.text, hidden: what.hidden });
+    else setFailure(what.text);
   }
 
   function fork() {
@@ -258,7 +250,7 @@ export function useReadActions({
           className={sub.className}
           style={sub.style}
           aria-disabled={forkOff || undefined}
-          aria-describedby={forkHidden ? (noteShown ? noteId : failureId) : undefined}
+          aria-describedby={forkHidden ? noteId : undefined}
           onClick={fork}
         >
           <ForkIcon />
@@ -291,22 +283,9 @@ export function useReadActions({
           onHiddenChanged={setAdminHidden}
         />
       )}
-      {failure && (
-        <p role="alert" id={failureId} className="read-actions-failure">
-          {failure.text}
-        </p>
-      )}
-      {noteShown && (
+      {forkHidden && (
         <p id={noteId} className="read-actions-note">
           {HIDDEN_FORK}
-        </p>
-      )}
-      {popupBlocked && (
-        <p role="alert" className="read-popup-blocked">
-          브라우저가 팝업 창을 막았습니다.{' '}
-          <a className="standalone-link" href={popupPath(publicId)} target="_blank" rel="noopener">
-            <ExternalIcon />새 탭에서 팝업 창 열기
-          </a>
         </p>
       )}
       {asking && (

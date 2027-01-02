@@ -44,7 +44,7 @@ import { CopyWarning } from './CopyWarning';
 import { errorsAt, FieldErrors, focusPressed, useEditor } from './EditorContext';
 import { ClearTimeDivider, StartHpDivider } from './FixedDivider';
 import { PictureField } from './PictureField';
-import { ClosedCardPicture } from './PicturesContext';
+import { ClosedCardPicture, GivenUpTag } from './PicturesContext';
 import {
   BlockDragCopy,
   DraggableBlock,
@@ -679,6 +679,7 @@ const StepItem = memo(function StepItem({
         drag={drag}
         slot={place}
         side={<ClosedCardPicture party={party} step={step} />}
+        mark={<GivenUpTag step={step} />}
       >
         {copyWarning && <CopyWarning />}
         <FieldErrors texts={errors} />

@@ -22,6 +22,7 @@ import { IgField } from '../components/IgField';
 import { usePicture } from '../components/StudentFace';
 import { SubmitButton } from '../components/SubmitButton';
 import { Tag, type TagTone } from '../components/Tag';
+import { useFailureToast } from '../components/Toast';
 import { TogglePlate } from '../components/TogglePlate';
 import { errorMessage } from '../errorMessages';
 
@@ -121,6 +122,8 @@ export function OfficialPictureBox({
   const applied = useRef(0);
   const clearLook = useGameButton('sub', { small: true });
   const copyText = useCopyText();
+  const requestFailed = useFailureToast();
+  const clearFailed = useFailureToast();
 
   const reload = useCallback(async () => {
     const asked = ++counter.current;
@@ -170,6 +173,7 @@ export function OfficialPictureBox({
     if (busy) return;
     setBusy(true);
     setProblem(null);
+    requestFailed(null);
     try {
       const saved = await requestOfficialPicture({
         kind,
@@ -190,20 +194,23 @@ export function OfficialPictureBox({
     } catch (error) {
       const reason =
         error instanceof ApiError ? (error.errors[0]?.reason as string | undefined) : undefined;
-      setProblem(
-        (reason && OFFICIAL_PICTURE_REASONS[reason]) ?? errorMessage(error, '요청하지 못했어요.'),
-      );
+      const wrong = reason && OFFICIAL_PICTURE_REASONS[reason];
+      // A wrong address stays by the field; a request that failed otherwise is an error toast
+      // (direction.md 65.5, from 2027-01-02).
+      if (wrong) setProblem(wrong);
+      else requestFailed(errorMessage(error, '요청하지 못했어요.'));
     } finally {
       setBusy(false);
     }
   }
 
   async function onClear(host: string) {
+    clearFailed(null);
     try {
       await clearOfficialPictureHostStop(host);
       window.dispatchEvent(new Event(HOST_CLEARED));
     } catch (error) {
-      setListError(errorMessage(error, '멈춘 호스트를 풀지 못했어요.'));
+      clearFailed(errorMessage(error, '멈춘 호스트를 풀지 못했어요.'));
     }
   }
 

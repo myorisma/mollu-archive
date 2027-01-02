@@ -8,6 +8,7 @@ import {
   useState,
 } from 'react';
 import { UndoIcon } from './GameIcons';
+import { ExternalIcon } from './icons';
 
 /**
  * done: a check, goes by itself. lasting: a done one that stays until 닫기, for a notice that changes
@@ -16,14 +17,17 @@ import { UndoIcon } from './GameIcons';
  */
 type Kind = 'done' | 'lasting' | 'refused' | 'error';
 /**
- * The one action a toast may carry besides 닫기, an undo (65.4 "Action toast"). [source]: a new
- * action toast replaces only one from the same source (the party, the steps). [back]: where 닫기
- * gives the focus when the button that raised it is gone. [said]: what is read, when it says more
- * than the pill.
+ * The one action a toast may carry besides 닫기 (65.4 "Action toast", "More actions"): an undo,
+ * a 다시 실행 ([redo]: the undo icon turned round), or [href], a link that opens a new tab.
+ * [source]: a new action toast replaces only one from the same source (the party, the steps).
+ * [back]: where 닫기 gives the focus when the button that raised it is gone. [said]: what is read,
+ * when it says more than the pill.
  */
 type Action = {
   label: string;
-  run: () => void;
+  run?: () => void;
+  href?: string;
+  redo?: boolean;
   source?: string;
   back?: () => HTMLElement | null;
   said?: string;
@@ -54,6 +58,22 @@ export function useToast(): ShowToast {
   const show = useContext(ToastContext);
   if (show === null) throw new Error('useToast outside ToastProvider');
   return show;
+}
+
+/**
+ * An error toast that the next try takes away, as the line it replaced went on the next press
+ * (65.5 "From 2027-01-02"): a sentence replaces the last one, null only takes it away.
+ */
+export function useFailureToast(): (text: string | null) => void {
+  const toast = useToast();
+  const last = useRef<(() => void) | null>(null);
+  return useCallback(
+    (text: string | null) => {
+      last.current?.();
+      last.current = text === null ? null : toast('error', text);
+    },
+    [toast],
+  );
 }
 
 /** A done toast stays 4 s, 1 s more for every 20 characters over 20, at most 6 s (65.4). */
@@ -100,8 +120,8 @@ export function shownOrder(list: readonly Toast[]): Toast[] {
 
 /**
  * The toasts (알림, direction.md 65.4): the result of a save or change, at the top of the content
- * area, newest on top. The stack comes first after the skip link in the tab order, so 닫기 is near
- * the top; Esc closes the newest error toast. Done toasts are read through one live region that is
+ * area, newest on top. The stack comes first after the skip links in the tab order (the editor has
+ * two, direction.md 46), so 닫기 is near the top; Esc closes the newest error toast. Done toasts are read through one live region that is
  * always in the page; an error toast is an alert with 닫기.
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -272,18 +292,34 @@ function ToastPill({
           {toast.text}
         </span>
       )}
-      {action && (
+      {action?.href !== undefined && (
+        <a
+          className="toast-close toast-action"
+          href={action.href}
+          target="_blank"
+          rel="noopener"
+          aria-label={`${action.label} (새 탭)`}
+          aria-describedby={textId}
+          onClick={() => {
+            if (!leaving) onClose();
+          }}
+        >
+          <ExternalIcon />
+          {action.label}
+        </a>
+      )}
+      {action && action.href === undefined && (
         <button
           type="button"
           className="toast-close toast-action"
           aria-describedby={textId}
           onClick={() => {
             if (leaving) return;
-            action.run();
+            action.run?.();
             onClose();
           }}
         >
-          <UndoIcon />
+          <UndoIcon redo={action.redo} />
           {action.label}
         </button>
       )}

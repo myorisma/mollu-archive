@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../App';
@@ -187,7 +187,7 @@ describe('the read screen’s button row', () => {
     expect(likeButton().getAttribute('aria-label')).toBe('좋아요, 4 개');
 
     fireEvent.click(likeButton());
-    expect(screen.queryByRole('alert')).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     await act(() => settle());
     expect(likeButton().getAttribute('aria-pressed')).toBe('true');
   });
@@ -342,16 +342,14 @@ describe('the read screen’s button row', () => {
 
     fireEvent.click(button('복제해서 쓰기'));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '복제' }));
-    const alert = await screen.findByRole('alert');
+    await act(() => settle());
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(alert.textContent).toBe('숨긴 택틱은 복제할 수 없습니다.');
+    // The note under the row says it (a state, 65.5); no toast repeats it.
+    expect(screen.queryByRole('alert')).toBeNull();
     const fork = button('복제해서 쓰기');
     expect(isOff(fork)).toBe(true);
-    expect(fork.getAttribute('aria-describedby')).toBe(alert.id);
 
-    // The next press takes the line away; the note under the row keeps the reason.
     fireEvent.click(fork);
-    expect(screen.queryByRole('alert')).toBeNull();
     expect(document.getElementById(fork.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
       '숨긴 택틱은 복제할 수 없습니다.',
     );
@@ -598,12 +596,12 @@ describe('the tactic delete', () => {
     });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(router.state.location.pathname).toBe(`/tactics/${ID}`);
+    // An error toast (65.5), until the next press.
     const alert = screen.getByRole('alert');
     expect(alert.textContent).toBe('택틱을 삭제하지 못했습니다.');
-    expect(removeButton().parentElement?.contains(alert)).toBe(true);
-    // The next press takes the line away.
+    expect(alert.closest('.toast.is-error')).not.toBeNull();
     fireEvent.click(removeButton());
-    expect(screen.queryByText('택틱을 삭제하지 못했습니다.')).toBeNull();
+    await waitFor(() => expect(screen.queryByText('택틱을 삭제하지 못했습니다.')).toBeNull());
   });
 });
 
@@ -732,9 +730,11 @@ describe('the popup window', () => {
     await openRead();
 
     fireEvent.click(button(/^팝업 창으로 보기/));
-    const alert = screen.getByRole('alert');
-    expect(alert.textContent).toBe('브라우저가 팝업 창을 막았습니다. 새 탭에서 팝업 창 열기');
-    const link = within(alert).getByRole('link');
+    // A toast whose action is the link (65.4 "More actions").
+    const link = screen.getByRole('link', { name: '새 탭에서 팝업 창 열기 (새 탭)' });
+    expect(link.closest('.toast')?.textContent).toBe(
+      '브라우저가 팝업 창을 막았습니다.새 탭에서 팝업 창 열기닫기',
+    );
     expect(link.getAttribute('href')).toBe(`/tactics/${ID}/popup`);
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.firstElementChild?.matches('svg.external-icon[aria-hidden="true"]')).toBe(true);

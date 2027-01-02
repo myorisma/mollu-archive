@@ -233,7 +233,6 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
   const [errors, setErrors] = useState<FieldError[]>([]);
   const [busy, setBusy] = useState(false);
   const [saveFailed, setSaveFailed] = useState<unknown>(null);
-  const savePanel = useRef<HTMLDivElement>(null);
   const picks = useRef(0);
   /** The pick whose record is still loading, if it is the last one. */
   const loading = useRef<number | null>(null);
@@ -246,9 +245,6 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
   // For a pick: the edits as they are when its banner lands, not as they were when it was pressed.
   const swapsNow = useRef(swaps);
   swapsNow.current = swaps;
-  // The banner a pick into another period emptied the edits for: said once, under the chosen
-  // banner, never in 천장 교환 (design, PR 640 r2); the next pick or a save takes it away.
-  const [emptiedOn, setEmptiedOn] = useState<number | null>(null);
   // New by student and period for both lists, seeded once from what is stored (94.1, review r4).
   const [marks, setMarks] = useState<NewMarks>(NO_MARKS);
   const marksNow = useRef(marks);
@@ -292,9 +288,19 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
     return () => controller.abort();
   }, [attempt]);
 
+  // A failed save is an error toast (65.5); the focus stays on 저장. The next pick or save takes
+  // it away.
   useEffect(() => {
-    if (saveFailed !== null) savePanel.current?.focus();
-  }, [saveFailed]);
+    if (saveFailed === null) return;
+    const refused =
+      saveFailed instanceof ApiError && saveFailed.code && MOVE_REFUSED[saveFailed.code];
+    return toast(
+      'error',
+      refused
+        ? `기록을 옮기지 못했습니다. ${refused}`
+        : `기록을 저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.${httpText(saveFailed)}`,
+    );
+  }, [saveFailed, toast]);
 
   // A banner shows the 폼 it names; the chips compare its pickups as the kept 폼.
   const keep = (ids: number[]) => ids.map(context?.keptId ?? ((id: number) => id));
@@ -484,7 +490,8 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
         setSwaps(null);
         setSwapSaid('');
       }
-      setEmptiedOn(emptied ? opened.banner.id : null);
+      // Said once as a toast, never in 천장 교환 (design, PR 640 r2; 65.5).
+      if (emptied) toast('done', '기간이 바뀌어 고른 교환을 비웠어요.');
       // The old fields show the rest as 청휘석, never below 0 (more 다른 티켓 than pulls).
       const oldFields = context !== null && !computedGems(opened.banner, context.periods);
       // The pulls typed so far stay, read as they are now (an edit may land during the fetch):
@@ -589,7 +596,6 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
         setBusy(false);
         setPage(answer);
         setSaved(answer);
-        setEmptiedOn(null);
         // The period as saved (review fix 1): its points and exchanges, the form's edits and New
         // with them, unless more edits came while the list was on its way (review r2 fix 5, r6
         // minor 2): the pulled copies' New as this save stored it, the exchanges' as listed.
@@ -664,24 +670,6 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
       ) : (
         <form className="rr-columns rr-form" onSubmit={submit} noValidate>
           <div className="rr-form-parts">
-            {saveFailed !== null && (
-              <div ref={savePanel} tabIndex={-1} role="alert" className="error rr-error">
-                <p>
-                  {saveFailed instanceof ApiError &&
-                  saveFailed.code &&
-                  MOVE_REFUSED[saveFailed.code] ? (
-                    <>
-                      <strong>기록을 옮기지 못했습니다.</strong> {MOVE_REFUSED[saveFailed.code]}
-                    </>
-                  ) : (
-                    <>
-                      <strong>기록을 저장하지 못했습니다.</strong> 잠시 뒤 다시 시도해 주세요.
-                      {httpText(saveFailed)}
-                    </>
-                  )}
-                </p>
-              </div>
-            )}
             <Part title="배너">
               {picking || page === null ? (
                 <BannerPicker
@@ -710,12 +698,6 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
                   onChange={() => setPicking(true)}
                 />
               )}
-              {/* Mounted through the pick, so only its words change and a reader says them. */}
-              <p className="hint rr-banner-said" role="status">
-                {!picking && emptiedOn === page?.banner.id
-                  ? '기간이 바뀌어 고른 교환을 비웠어요.'
-                  : ''}
-              </p>
             </Part>
             {page !== null && live !== null && (
               <RecordFields

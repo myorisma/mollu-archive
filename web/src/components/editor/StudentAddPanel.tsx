@@ -18,6 +18,7 @@ import {
 import { SLOTS, SPECIALS, STRIKERS } from '../../tactic/slots';
 import { maskStyle, useIcons } from '../GameIcons';
 import { usePicture } from '../StudentFace';
+import { useToast } from '../Toast';
 import { useEditor } from './EditorContext';
 import { type PickChoice, StudentSearch } from './StudentPicker';
 
@@ -60,8 +61,9 @@ const OPTION_HINT = 'Enter 편성, Shift+Enter 조력자로 편성';
 
 /**
  * The panel of party [index], putting students in [target]. [said] is its status line, the last
- * placing and the next target. [onPlace] puts a student in the target (as the assist with
- * [assist]); [onMove] moves the target; [onSay] writes the status line; [onClose] closes it (Esc,
+ * placing and the next target, for screen readers only: the student in its slot is the result, and
+ * a refused press is a "!" toast (direction.md 65.5 "Adds in a row"). [onPlace] puts a student in
+ * the target (as the assist with [assist]); [onMove] moves the target; [onClose] closes it (Esc,
  * "닫기"). The list holds the students of the target's role: moving the target to the other line
  * changes the list.
  */
@@ -71,7 +73,6 @@ export function StudentAddPanel({
   said,
   onPlace,
   onMove,
-  onSay,
   onClose,
 }: {
   index: number;
@@ -79,10 +80,10 @@ export function StudentAddPanel({
   said: string;
   onPlace: (student: Student, assist: boolean) => void;
   onMove: (slot: Slot) => void;
-  onSay: (text: string) => void;
   onClose: () => void;
 }) {
   const { content, names, students } = useEditor();
+  const toast = useToast();
   const [query, setQuery] = useState('');
   const ref = useRef<HTMLElement>(null);
   const hintId = useId();
@@ -124,14 +125,14 @@ export function StudentAddPanel({
     });
 
   function place(choice: AddChoice, asAssist: boolean) {
-    // An off row is not placed, but the status line still says why.
+    // An off row is not placed, but a toast still says why.
     if (choice.off) {
-      onSay(choice.off);
+      toast('refused', choice.off);
       return;
     }
     const why = asAssist ? choice.assistOff : choice.ownOff;
     if (why) {
-      onSay(asAssist ? why : `${why} 조력자로는 Shift+Enter로 편성합니다.`);
+      toast('refused', asAssist ? why : `${why} 조력자로는 Shift+Enter로 편성합니다.`);
       return;
     }
     setQuery('');
@@ -249,7 +250,7 @@ export function StudentAddPanel({
       <span id={hintId} hidden>
         {OPTION_HINT}
       </span>
-      <p className="add-status" role="status">
+      <p className="add-status visually-hidden" role="status">
         {said}
       </p>
       <p className="add-keys">

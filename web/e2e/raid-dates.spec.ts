@@ -43,7 +43,7 @@ for (const width of [390, 1280]) {
   test(`a boss page shows its seasons' Korean and Japan dates at ${width}`, async ({ page }) => {
     await serve(page);
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/raids/kaiten');
+    await page.goto('/raids/kaiten?tab=seasons');
     // One dated list, newest first, no tactic link in it (88.6 "Boss page layout").
     const seasons = main(page).locator('.raid-seasons');
     const items = seasons.locator('ol > li');
@@ -69,7 +69,7 @@ for (const width of [390, 1280]) {
     await expectFits(page, width, `/raids/kaiten dates ${width}`, { axe: false });
 
     // A forecast on the boss page: dashed, no number, 예상 after the Korean date.
-    await page.goto('/raids/shirokuro');
+    await page.goto('/raids/shirokuro?tab=seasons');
     const forecast = main(page).locator('.raid-seasons ol > li.is-forecast');
     await expect(forecast).toHaveCount(1);
     await expect(forecast.locator('.raid-dated-kr')).toHaveText('한국2027.12.28 ~ 2028.01.04예상');
@@ -82,7 +82,7 @@ test('the 시즌 grid starts after 46rem and holds the widest dates in their cel
 }) => {
   await serve(page);
   await page.setViewportSize({ width: 1920, height: 900 });
-  await page.goto('/raids/shirokuro');
+  await page.goto('/raids/shirokuro?tab=seasons');
   const seasons = main(page).locator('.raid-seasons');
   // The forecast crosses a year in both runs and adds 예상: the widest cells (design, PR 504).
   await expect(seasons.locator('li.is-forecast .raid-dated-kr')).toHaveText(
@@ -131,7 +131,7 @@ for (const theme of ['light', 'dark'] as const) {
     if (theme === 'dark') await applyDarkTheme(page);
     for (const [path, tags] of [
       ['/raids', main(page).locator('.raid-kind .plate-tag.is-soon')],
-      ['/raids/kaiten', main(page).locator('.raid-dated-season .plate-tag.is-soon')],
+      ['/raids/kaiten?tab=seasons', main(page).locator('.raid-dated-season .plate-tag.is-soon')],
     ] as const) {
       await page.goto(path);
       for (const width of [390, 1280, 1440, 1920]) {
@@ -148,7 +148,11 @@ test('a cross-year forecast stays inside its card and its season row at 320', as
   await page.setViewportSize({ width: 320, height: 900 });
   for (const [path, line, box] of [
     ['/raids', '.raid-row.is-forecast .raid-date', '.raid-row.is-forecast'],
-    ['/raids/shirokuro', 'li.is-forecast .raid-dated-kr', '.raid-seasons li.is-forecast'],
+    [
+      '/raids/shirokuro?tab=seasons',
+      'li.is-forecast .raid-dated-kr',
+      '.raid-seasons li.is-forecast',
+    ],
   ] as const) {
     await page.goto(path);
     const dates = main(page).locator(line);

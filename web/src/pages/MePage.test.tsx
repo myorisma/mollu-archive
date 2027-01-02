@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import type { Me, Student } from '../api';
@@ -601,6 +601,25 @@ describe('the 당번 학생', () => {
     expect(within(card()).queryByRole('alert')).toBeNull();
   });
 
+  it('says a list that fails again on the press in an error toast (direction.md 65.5)', async () => {
+    fakeServer({
+      'GET /api/v1/me': () => Response.json(member({ dutyStudentId: 9002 })),
+      'GET /api/v1/me/passkeys': () => Response.json([]),
+      'GET /api/v1/students': () => problem(500),
+    });
+    await openCard();
+    fireEvent.click(pencil('변경'));
+    await act(() => settle());
+
+    const toast = document.querySelector('.toast.is-error .toast-text');
+    expect(toast?.textContent).toBe(
+      '학생 목록을 불러오지 못했습니다. 다시 누르면 다시 불러옵니다.',
+    );
+    // The line of the page's load stays, with its retry.
+    expect(within(card()).getByRole('alert').textContent).toBe(toast?.textContent);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('picks one in the single-pick picker and saves it at once', async () => {
     const server = serveMember(member(), () => Response.json(member({ dutyStudentId: 9002 })));
     await openCard();
@@ -619,6 +638,30 @@ describe('the 당번 학생', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(card().querySelector('.namecard-duty-name')?.textContent).toBe('시험학생이');
     expect(pencil('변경')).toBeTruthy();
+  });
+
+  it("takes a failed pick's toast away once the next pick is saved", async () => {
+    let tries = 0;
+    serveMember(member(), () =>
+      tries++ === 0 ? problem(500) : Response.json(member({ dutyStudentId: 9002 })),
+    );
+    await openCard();
+    async function pick() {
+      if (!screen.queryByRole('dialog')) fireEvent.click(pencil('당번 학생 선택'));
+      const picker = screen.getByRole('dialog', { name: '당번 학생 선택' });
+      fireEvent.change(within(picker).getByRole('combobox', { name: '이름으로 찾기' }), {
+        target: { value: '시험학생이' },
+      });
+      fireEvent.click(within(picker).getByRole('option', { name: '시험학생이' }));
+      await act(() => settle());
+    }
+    await pick();
+    expect(document.querySelector('.toast.is-error')).not.toBeNull();
+
+    await pick();
+    expect(card().querySelector('.namecard-duty-name')?.textContent).toBe('시험학생이');
+    expect(doneToast()).toBe('당번 학생을 변경했습니다.');
+    await waitFor(() => expect(document.querySelector('.toast.is-error')).toBeNull());
   });
 });
 

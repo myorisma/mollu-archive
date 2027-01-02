@@ -240,7 +240,9 @@ export function PictureField({ party, step }: { party: number; step: CardStep })
             </button>
           </div>
         ) : failedFirst ? (
-          <p className="picture-reason" role="alert">
+          // Announced only for a failure in this visit; a given-up picture's reason, there on
+          // load, is plain text (direction.md 32.10, from 2026-12-24).
+          <p className="picture-reason" role={upload.kind === 'failed' ? 'alert' : undefined}>
             {failedReason}
           </p>
         ) : (
@@ -271,7 +273,7 @@ export function PictureField({ party, step }: { party: number; step: CardStep })
           관리자가 이 카드의 그림을 지웠습니다. 지운 이유: {removedReason}
         </p>
       )}
-      {note && <PictureNoteLine note={note} onRedo={pictures.redo} />}
+      {note && <PictureNoteLine note={note} />}
       <input
         ref={input}
         type="file"

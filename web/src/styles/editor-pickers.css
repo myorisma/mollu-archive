@@ -384,17 +384,6 @@
   min-width: 0;
 }
 
-.add-status {
-  margin: var(--space-2) 0 0;
-  color: var(--ink);
-  font-size: var(--size-xs);
-  font-weight: 500;
-}
-
-.add-status:empty {
-  margin: 0;
-}
-
 /* The keys under the panel (direction.md 5.8 "판 아래 키 안내 줄"): 4px between the keys of one
    action, 8px to its words, 24px between actions, 12px between lines and above them. */
 .add-keys {
