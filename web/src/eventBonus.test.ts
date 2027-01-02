@@ -115,39 +115,46 @@ describe('bonusRates (spec 7, 1)', () => {
     expect(rates.get(101)).toBe(12000);
   });
 
-  it('gives a member the totals of the 균형 파티 of the owned students', () => {
-    // Owned: strikers 1, 5, 6 and specials 8, 9. Score: 1 → 30, 5 → 40, 6 → 35, 8 → 10, 9 → 25.
+  it('gives a member each currency’s own best party of the owned students', () => {
+    // Owned: strikers 1, 5, 6 and specials 8, 9.
     const { basis, rates } = bonusRates(currencies, students, mine([1], [5], [6], [8], [9]));
     expect(basis).toBe('party');
+    // 101: all five; 102: only 5, 6 and 9 have a rate there.
     expect(Object.fromEntries(rates)).toEqual({ 101: 3000 + 1000 + 500 + 1000 + 500, 102: 8000 });
   });
 
-  it('names the 균형 파티 by score for a member, and none for the highest rates', () => {
-    expect(bonusRates(currencies, students, mine([1], [5], [6], [8], [9])).party).toEqual([
-      5, 6, 1, 9, 8,
-    ]);
-    expect(bonusRates(currencies, students, null).party).toEqual([]);
+  it('names each currency’s party by its rate, only students with a rate taking a slot', () => {
+    const { party } = bonusRates(currencies, students, mine([1], [5], [6], [8], [9]));
+    // 101: 5 and 8 tie at 10%, 5 first by its 30% of 102; 6 and 9 tie at 5%, 6 first by 30% to 20%.
+    expect(party.get(101)).toEqual([1, 5, 8, 6, 9]);
+    // 102: 1 and 8 have no rate there and take no slot.
+    expect(party.get(102)).toEqual([5, 6, 9]);
+    expect(bonusRates(currencies, students, null).party.size).toBe(0);
   });
 
-  it('takes the 균형 파티 by score, ties by star, then level, then lower ID', () => {
-    // Three specials of score 10% for two slots; which two shows in how the totals split.
-    const tied = [currency(101, 1, { 7: 1000, 9: 500 }), currency(102, 2, { 8: 1000, 9: 500 })];
-    const totals = (...rows: Parameters<typeof mine>) =>
-      Object.fromEntries(bonusRates(tied, students, mine(...rows)).rates);
-    // A higher score goes first, whatever the star.
-    const scored = [currency(101, 1, { 7: 1000, 8: 900 }), currency(102, 2, { 9: 800 })];
-    expect(
-      Object.fromEntries(bonusRates(scored, students, mine([7], [8], [9, { star: 5 }])).rates),
-    ).toEqual({ 101: 1900, 102: 0 });
+  it('gives a member 0 for a currency none of the owned students raises', () => {
+    const { basis, rates, party } = bonusRates(currencies, students, mine([1]));
+    expect(basis).toBe('party');
+    expect(Object.fromEntries(rates)).toEqual({ 101: 3000, 102: 0 });
+    expect(party.get(102)).toEqual([]);
+  });
+
+  it('breaks ties by the other currencies, then star, then level, then lower ID', () => {
+    // Three specials of 10% on currency 101 for two slots; which two shows in the party.
+    const tied = [currency(101, 1, { 7: 1000, 8: 1000, 9: 1000 }), currency(102, 2, { 9: 500 })];
+    const picked = (...rows: Parameters<typeof mine>) =>
+      bonusRates(tied, students, mine(...rows)).party.get(101);
+    // The higher rate of the other currencies first: 9, then the lower ID 7.
+    expect(picked([7], [8], [9])).toEqual([9, 7]);
+    const even = [currency(101, 1, { 7: 1000, 8: 1000, 9: 1000 })];
+    const evenPicked = (...rows: Parameters<typeof mine>) =>
+      bonusRates(even, students, mine(...rows)).party.get(101);
     // Nothing else known: the lower IDs, 7 and 8.
-    expect(totals([7], [8], [9])).toEqual({ 101: 1000, 102: 1000 });
+    expect(evenPicked([7], [8], [9])).toEqual([7, 8]);
     // A higher star: 9, then the lower ID 7.
-    expect(totals([7], [8], [9, { star: 5 }])).toEqual({ 101: 1500, 102: 500 });
+    expect(evenPicked([7], [8], [9, { star: 5 }])).toEqual([9, 7]);
     // Same star: the higher level, a null level last: 9 (level 10), then 8 (star 3).
-    expect(totals([7], [8, { star: 3 }], [9, { star: 3, level: 10 }])).toEqual({
-      101: 500,
-      102: 1500,
-    });
+    expect(evenPicked([7], [8, { star: 3 }], [9, { star: 3, level: 10 }])).toEqual([9, 8]);
   });
 
   it('never places two 폼 of one student, keeping the first in the order', () => {
@@ -157,15 +164,26 @@ describe('bonusRates (spec 7, 1)', () => {
     expect(bonusRates(forms, linked, mine([1], [2], [3])).rates.get(101)).toBe(3100);
   });
 
-  it('puts the 균형 파티 in its slots: 4 strikers, then 2 specials, an empty slot null', () => {
+  it('puts a currency’s party in its slots: 4 strikers, then 2 specials, an empty slot null', () => {
     const { party } = bonusRates(currencies, students, mine([1], [5], [6], [8], [9]));
-    const slots = partySlots(party, students);
-    expect(slots.strikers.map((each) => each?.id ?? null)).toEqual([5, 6, 1, null]);
-    expect(slots.specials.map((each) => each?.id ?? null)).toEqual([9, 8]);
+    const slots = partySlots(party.get(102) ?? [], students);
+    expect(slots.strikers.map((each) => each?.id ?? null)).toEqual([5, 6, null, null]);
+    expect(slots.specials.map((each) => each?.id ?? null)).toEqual([9, null]);
     expect(partySlots([], students)).toEqual({
       strikers: [null, null, null, null],
       specials: [null, null],
     });
+  });
+
+  it('counts a student not out in Korea in the highest rates of a 「예상」 list', () => {
+    const coming = { ...striker(50), releasedGlobal: false };
+    const { basis, rates } = bonusRates(
+      [currency(101, 1, { 1: 1000, 50: 4000 })],
+      [...students, coming],
+      null,
+    );
+    expect(basis).toBe('max');
+    expect(rates.get(101)).toBe(5000);
   });
 
   it('skips a list student the student list lacks', () => {

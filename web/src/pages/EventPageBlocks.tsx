@@ -1,17 +1,16 @@
-import { Fragment, type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import type { EventDetail, EventStageArmor, Student } from '../api';
-import { StageArmorIcon, TerrainIcon } from '../components/GameIcons';
+import type { EventCurrency, EventDetail, EventStageArmor, Student } from '../api';
+import { RoleName, StageArmorIcon, TerrainIcon } from '../components/GameIcons';
+import { InlineHelp } from '../components/InlineHelp';
 import { useLoginPopup } from '../components/LoginPopup';
-import { StudentFace, useFace } from '../components/StudentFace';
-import { PortraitName } from '../components/StudentPortrait';
 import { ForecastTag, RunTag, Tag } from '../components/Tag';
 import { TogglePlate } from '../components/TogglePlate';
+import { PreviewCard } from '../components/tactic/FormationCard';
 import { partySlots } from '../eventBonus';
 import {
   bonusLabel,
   bonusStep,
-  currencyTitle,
   type EventStage,
   fullPeriodLabel,
   type PickupPanel,
@@ -21,9 +20,8 @@ import {
   stageNumberName,
   stageStartRun,
 } from '../events';
-import { studentName } from '../forecast';
-import { ROLE_LABELS, STAGE_ARMOR_LABELS, TERRAIN_LABELS } from '../labels';
-import { detailHref } from '../studentDetail';
+import { STAGE_ARMOR_LABELS, TERRAIN_LABELS } from '../labels';
+import { TacticNames } from '../tactic/names';
 import {
   type StageBonus,
   type StageDetailState,
@@ -120,84 +118,99 @@ export function PartyNotice({
   );
 }
 
+const BEST_PARTY_HELP = ['내 학생에 기록된 학생 중 이 재화의 보너스가 가장 높은 파티입니다.'];
+
 /**
- * 균형 파티 (90.4, 90.9), above the currency tabs or list of 재화 보너스 학생 (90.10): the totals
- * line, the rates of the stage check's 「균형 파티 기준」 (one function, [bonusRates]), then 4
- * striker and 2 special slots with the face and the name only, an empty slot dashed, and the
- * note. Only a member with a party.
+ * 내 최고 파티 (90.4, from 2027-01-03): under a currency's h3 or inside its tab, above its list, the
+ * member's best party for that currency with its total, the stage check's rate (one function,
+ * [bonusRates]); the formation board with nothing on the cards, each named in `title` and to a
+ * screen reader with its rate, an empty slot the formation's EMPTY. A currency none of the owned
+ * students raises has one line instead. Only a member with a party; never 「예상」 (design
+ * direction 90.4).
  */
-export function BalancedParty({ bonus, students }: { bonus: StageBonus; students: Student[] }) {
+export function BestParty({
+  bonus,
+  currency,
+  students,
+}: {
+  bonus: StageBonus;
+  currency: EventCurrency;
+  students: Student[];
+}) {
   const rates = bonus.rates;
   if (rates?.basis !== 'party') return null;
-  const { strikers, specials } = partySlots(rates.party, students);
+  const members = rates.party.get(currency.itemId) ?? [];
+  const { strikers, specials } = partySlots(members, students);
+  const names = new TacticNames(students, []);
+  const bonusOf = new Map(currency.students.map((each) => [each.studentId, each.bonusBp]));
+  const head = `ev-best-${currency.itemId}`;
   return (
-    <section className="ev-currency ev-party" aria-labelledby="ev-party-head">
-      <h3 id="ev-party-head">균형 파티</h3>
-      <p className="ev-party-total">
-        {bonus.forecast && <ForecastTag />}
-        {/* The check's rate form: a long name ends in "…", the rate stays whole, and the line
-            breaks only between currencies (the comma stays with the rate before it). */}
-        {bonus.currencies.map((currency, index) => (
-          <Fragment key={currency.itemId}>
-            {index > 0 && ' '}
-            <span className="ev-rate" title={currencyTitle(currency)}>
-              <span className="ev-rate-name">{currencyTitle(currency)}</span>{' '}
-              <span className="ev-rate-value">
+    <section className="ev-best" aria-labelledby={head}>
+      <div className="ev-best-head has-help">
+        <h4 id={head}>
+          내 최고 파티
+          {members.length > 0 && (
+            <>
+              {' '}
+              <span className="ev-best-total">
                 {bonusLabel(rates.rates.get(currency.itemId) ?? 0)}
               </span>
-              {index < bonus.currencies.length - 1 && <span className="ev-party-comma">,</span>}
-            </span>
-          </Fragment>
-        ))}
-      </p>
-      <div className="ev-party-slots">
-        <PartySlots kind="striker" members={strikers} />
-        <PartySlots kind="special" members={specials} />
+            </>
+          )}
+        </h4>
+        <InlineHelp label="내 최고 파티" lines={BEST_PARTY_HELP} />
       </div>
-      <p className="ev-party-note">내 학생에 기록된 학생만 씁니다.</p>
+      {members.length === 0 ? (
+        <p className="ev-best-none">내 학생 중 이 재화 보너스 학생이 없습니다.</p>
+      ) : (
+        <>
+          <div className="fboard ev-best-board">
+            {(
+              [
+                ['striker', strikers],
+                ['special', specials],
+              ] as const
+            ).map(([role, slots]) => (
+              <div key={role} className={`fgroup is-${role}`}>
+                <p id={`${head}-${role}`} className="fgroup-head">
+                  <RoleName role={role} />
+                </p>
+                {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it */}
+                <ul className="fcards" role="list" aria-labelledby={`${head}-${role}`}>
+                  {slots.map((student, index) => {
+                    if (!student)
+                      return (
+                        // biome-ignore lint/suspicious/noArrayIndexKey: empty slots have nothing else to tell them apart
+                        <li key={`empty-${index}`}>
+                          <span className="fcard-empty">
+                            <span className="fcard-empty-box" aria-hidden="true">
+                              <span className="num" lang="en">
+                                EMPTY
+                              </span>
+                            </span>
+                            <span className="visually-hidden">빈 자리</span>
+                          </span>
+                        </li>
+                      );
+                    // Not a link: the list below links each student (90.4).
+                    const named = names.student(student.id);
+                    return (
+                      <li key={student.id} title={named.label}>
+                        <PreviewCard student={named} assist={false} pick={null} />
+                        <span className="visually-hidden">
+                          {`${named.label}, ${bonusLabel(bonusOf.get(student.id) ?? 0)}`}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
+          <p className="ev-best-note">내 학생에 기록된 학생만 씁니다.</p>
+        </>
+      )}
     </section>
-  );
-}
-
-/** One row of slots with its label, 「스트라이커」 or 「스페셜」, naming the list. */
-function PartySlots({ kind, members }: { kind: Student['role']; members: (Student | null)[] }) {
-  const id = `ev-party-${kind}`;
-  return (
-    <div className={`ev-party-group is-${kind}`}>
-      <p id={id} className="ev-party-role">
-        {ROLE_LABELS[kind]}
-      </p>
-      <ul className={`ev-slots is-${kind}`} aria-labelledby={id}>
-        {members.map((student, index) =>
-          student ? (
-            <PartySlot key={student.id} student={student} />
-          ) : (
-            // biome-ignore lint/suspicious/noArrayIndexKey: empty slots have nothing else to tell them apart
-            <li key={`empty-${index}`} className="ev-slot is-empty">
-              <span className="visually-hidden">빈 자리</span>
-            </li>
-          ),
-        )}
-      </ul>
-    </div>
-  );
-}
-
-/** A filled slot: a link to the student (rules 2), the face, then the base name and the costume. */
-function PartySlot({ student }: { student: Student }) {
-  const face = useFace(student.imageUrl);
-  return (
-    <li className="ev-slot">
-      <Link className="ev-slot-link" to={detailHref(student.id, 'stat')}>
-        {face.src ? (
-          <StudentFace face={face} size={40} className="student-face" />
-        ) : (
-          // No face (or it failed): the face's frame, empty, so the names line up (rules 13).
-          <span className="student-face ev-slot-face" aria-hidden="true" />
-        )}
-        <PortraitName name={studentName(student)} />
-      </Link>
-    </li>
   );
 }
 
