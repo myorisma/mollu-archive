@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
@@ -73,7 +74,7 @@ class MeController(
     @ApiResponse(
         responseCode = "400",
         description =
-            "`code`: `invalidDisplayName`, `invalidFriendCode`, `invalidMemberCode`, `invalidNamecardLine` or " +
+            "`code`: `invalidDisplayName`, `invalidMemberCode`, `invalidNamecardLine` or " +
                 "`studentNotFound` (the first field that breaks its rule; nothing is changed). Without a `code`: " +
                 "the body is not readable (an unknown background or line mode included).",
         content = [
@@ -106,6 +107,167 @@ class MeController(
     fun updateMe(
         @RequestBody body: UpdateMeRequest,
     ): MeResponse = members.update(memberId(), body) ?: throw AccountException(AccountError.NOT_A_MEMBER)
+
+    /**
+     * Saves fields of one server's game profile (plan 2026-12-22 5.1). Refused under 쓰기 정지, as the
+     * board shows them to others (WriteSuspensionFilter).
+     */
+    @PutMapping("/me/game-profiles/{server}")
+    @ApiResponse(
+        responseCode = "200",
+        description = "The fields sent are saved; the others are as they were.",
+        content = [Content(schema = Schema(implementation = MeResponse::class))],
+    )
+    @ApiResponse(
+        responseCode = "400",
+        description = "`code`: `invalidFriendCode` or `invalidIngameNickname` (nothing is changed).",
+        content = [
+            Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = Schema(implementation = ProblemDetail::class),
+            ),
+        ],
+    )
+    @ApiResponse(
+        responseCode = "401",
+        description = "`code`: `unauthenticated`. Not logged in as a member.",
+        content = [
+            Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = Schema(implementation = ProblemDetail::class),
+            ),
+        ],
+    )
+    @ApiResponse(
+        responseCode = "403",
+        description = "`code`: `writeSuspended` or `csrf`.",
+        content = [
+            Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = Schema(implementation = ProblemDetail::class),
+            ),
+        ],
+    )
+    @ApiResponse(
+        responseCode = "404",
+        description = "`code`: `gameProfileNotFound`. The server is not `kr` or `jp`.",
+        content = [
+            Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = Schema(implementation = ProblemDetail::class),
+            ),
+        ],
+    )
+    fun putGameProfile(
+        @PathVariable server: String,
+        @RequestBody body: GameProfileRequest,
+    ): MeResponse =
+        members.putGameProfile(memberId(), server, body) ?: throw AccountException(AccountError.NOT_A_MEMBER)
+
+    /** Empties one field of a game profile; open under 쓰기 정지, as it only shows less (plan 14, R12). */
+    @DeleteMapping("/me/game-profiles/{server}/{field}")
+    @ApiResponse(
+        responseCode = "200",
+        description = "The field is empty now, also when it was.",
+        content = [Content(schema = Schema(implementation = MeResponse::class))],
+    )
+    @ApiResponse(
+        responseCode = "401",
+        description = "`code`: `unauthenticated`. Not logged in as a member.",
+        content = [
+            Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = Schema(implementation = ProblemDetail::class),
+            ),
+        ],
+    )
+    @ApiResponse(
+        responseCode = "403",
+        description = "`code`: `csrf`.",
+        content = [
+            Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = Schema(implementation = ProblemDetail::class),
+            ),
+        ],
+    )
+    @ApiResponse(
+        responseCode = "404",
+        description =
+            "`code`: `gameProfileNotFound`. The server is not `kr` or `jp`, or the field not " +
+                "`friendCode` or `ingameNickname`.",
+        content = [
+            Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = Schema(implementation = ProblemDetail::class),
+            ),
+        ],
+    )
+    fun clearGameProfileField(
+        @PathVariable server: String,
+        @PathVariable field: String,
+    ): MeResponse =
+        members.clearGameProfileField(memberId(), server, field) ?: throw AccountException(AccountError.NOT_A_MEMBER)
+
+    /** Turns 프로필 공개 on (plan 5.1, D9); refused under 쓰기 정지 (WriteSuspensionFilter). */
+    @PutMapping("/me/profile-public")
+    @ApiResponse(
+        responseCode = "200",
+        description = "프로필 공개 is on, also when it was.",
+        content = [Content(schema = Schema(implementation = MeResponse::class))],
+    )
+    @ApiResponse(
+        responseCode = "401",
+        description = "`code`: `unauthenticated`. Not logged in as a member.",
+        content = [
+            Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = Schema(implementation = ProblemDetail::class),
+            ),
+        ],
+    )
+    @ApiResponse(
+        responseCode = "403",
+        description = "`code`: `writeSuspended` or `csrf`.",
+        content = [
+            Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = Schema(implementation = ProblemDetail::class),
+            ),
+        ],
+    )
+    fun turnProfilePublicOn(): MeResponse =
+        members.setProfilePublic(memberId(), true) ?: throw AccountException(AccountError.NOT_A_MEMBER)
+
+    /** Turns 프로필 공개 off; open under 쓰기 정지, as it only shows less (plan 14, R12). */
+    @DeleteMapping("/me/profile-public")
+    @ApiResponse(
+        responseCode = "200",
+        description = "프로필 공개 is off, also when it was.",
+        content = [Content(schema = Schema(implementation = MeResponse::class))],
+    )
+    @ApiResponse(
+        responseCode = "401",
+        description = "`code`: `unauthenticated`. Not logged in as a member.",
+        content = [
+            Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = Schema(implementation = ProblemDetail::class),
+            ),
+        ],
+    )
+    @ApiResponse(
+        responseCode = "403",
+        description = "`code`: `csrf`.",
+        content = [
+            Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = Schema(implementation = ProblemDetail::class),
+            ),
+        ],
+    )
+    fun turnProfilePublicOff(): MeResponse =
+        members.setProfilePublic(memberId(), false) ?: throw AccountException(AccountError.NOT_A_MEMBER)
 
     /** Closes the 닉네임 초기화 notice (spec 8, 11.4); open under 쓰기 정지, as it changes no name. */
     @DeleteMapping("/me/display-name-reset")

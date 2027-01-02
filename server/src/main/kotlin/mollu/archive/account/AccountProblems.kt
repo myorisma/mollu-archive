@@ -40,6 +40,12 @@ enum class AccountError(
     INVALID_NAMECARD_LINE(HttpStatus.BAD_REQUEST, "invalidNamecardLine", "The line breaks the rules."),
     STUDENT_NOT_FOUND(HttpStatus.BAD_REQUEST, "studentNotFound", "There is no such student."),
 
+    // The game profiles (plan 2026-12-22 5.1).
+    INVALID_INGAME_NICKNAME(HttpStatus.BAD_REQUEST, "invalidIngameNickname", "The in-game nickname breaks the rules."),
+
+    /** An unknown `{server}` or `{field}` in a game profile address. */
+    GAME_PROFILE_NOT_FOUND(HttpStatus.NOT_FOUND, "gameProfileNotFound", "There is no such game server or field."),
+
     /** Spec 3.2: the last of Google and Discord stays; passkeys do not count. */
     LAST_SOCIAL_ACCOUNT(HttpStatus.CONFLICT, "lastSocialAccount", "The last social login cannot be unlinked."),
     IDENTITY_NOT_FOUND(HttpStatus.NOT_FOUND, "identityNotFound", "The member has no login of this provider."),

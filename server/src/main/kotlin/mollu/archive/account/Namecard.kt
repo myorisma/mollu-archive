@@ -8,10 +8,12 @@ import java.util.Locale
  * checks the same, but this decides. An empty value clears the field and is handled before these.
  */
 object Namecard {
-    /** The widths of `users.friend_code`, `users.member_code` and `users.namecard_line` (V35). */
-    const val FRIEND_CODE_LENGTH = 12
+    /** The widths of `users.member_code` and `users.namecard_line` (V35). */
     const val MEMBER_CODE_LENGTH = 16
     const val LINE_LENGTH = 40
+
+    /** `member_game_profiles.ingame_nickname` (V101): a safe bound, not the game's rule (plan 5.1). */
+    const val INGAME_NICKNAME_LENGTH = 20
 
     /**
      * The game's formats (spec 6.2). Only new saves are checked: a code stored under the earlier
@@ -20,7 +22,14 @@ object Namecard {
     private val FRIEND_CODE = Regex("^[A-Z]{8}$")
     private val MEMBER_CODE = Regex("^[A-Z0-9]{13}$")
 
-    fun friendCode(raw: String): String? = code(raw).takeIf(FRIEND_CODE::matches)
+    /** One rule per server; Japan's format is not confirmed, so it takes Korea's (plan 14, Q2). */
+    fun friendCode(
+        raw: String,
+        server: GameServer,
+    ): String? =
+        when (server) {
+            GameServer.KR, GameServer.JP -> code(raw).takeIf(FRIEND_CODE::matches)
+        }
 
     fun memberCode(raw: String): String? = code(raw).takeIf(MEMBER_CODE::matches)
 
@@ -36,5 +45,15 @@ object Namecard {
         val line = Normalizer.normalize(raw.trim(), Normalizer.Form.NFC)
         val codePoints = line.codePoints().toArray()
         return line.takeIf { codePoints.size in 1..LINE_LENGTH && DisplayName.isShowable(codePoints) }
+    }
+
+    /**
+     * The 인게임 닉네임 (plan 5.1, D25), or null when it breaks the rule: as [line], 1 to
+     * [INGAME_NICKNAME_LENGTH] code points. Inner spaces stay; no reserved-name check, it is the game's name.
+     */
+    fun ingameNickname(raw: String): String? {
+        val name = Normalizer.normalize(raw.trim(), Normalizer.Form.NFC)
+        val codePoints = name.codePoints().toArray()
+        return name.takeIf { codePoints.size in 1..INGAME_NICKNAME_LENGTH && DisplayName.isShowable(codePoints) }
     }
 }

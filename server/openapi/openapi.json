@@ -2107,7 +2107,7 @@
                 }
               }
             },
-            "description" : "`code`: `invalidDisplayName`, `invalidFriendCode`, `invalidMemberCode`, `invalidNamecardLine` or `studentNotFound` (the first field that breaks its rule; nothing is changed). Without a `code`: the body is not readable (an unknown background or line mode included)."
+            "description" : "`code`: `invalidDisplayName`, `invalidMemberCode`, `invalidNamecardLine` or `studentNotFound` (the first field that breaks its rule; nothing is changed). Without a `code`: the body is not readable (an unknown background or line mode included)."
           },
           "401" : {
             "content" : {
@@ -2245,6 +2245,145 @@
               }
             },
             "description" : "`code`: `csrf`."
+          }
+        },
+        "tags" : [ "me-controller" ]
+      }
+    },
+    "/api/v1/me/game-profiles/{server}" : {
+      "put" : {
+        "operationId" : "putGameProfile",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "server",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GameProfileRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MeResponse"
+                }
+              }
+            },
+            "description" : "The fields sent are saved; the others are as they were."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `invalidFriendCode` or `invalidIngameNickname` (nothing is changed)."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`. Not logged in as a member."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `writeSuspended` or `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `gameProfileNotFound`. The server is not `kr` or `jp`."
+          }
+        },
+        "tags" : [ "me-controller" ]
+      }
+    },
+    "/api/v1/me/game-profiles/{server}/{field}" : {
+      "delete" : {
+        "operationId" : "clearGameProfileField",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "server",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "field",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MeResponse"
+                }
+              }
+            },
+            "description" : "The field is empty now, also when it was."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`. Not logged in as a member."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `gameProfileNotFound`. The server is not `kr` or `jp`, or the field not `friendCode` or `ingameNickname`."
           }
         },
         "tags" : [ "me-controller" ]
@@ -2548,6 +2687,80 @@
           }
         },
         "tags" : [ "passkey-controller" ]
+      }
+    },
+    "/api/v1/me/profile-public" : {
+      "delete" : {
+        "operationId" : "turnProfilePublicOff",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MeResponse"
+                }
+              }
+            },
+            "description" : "프로필 공개 is off, also when it was."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`. Not logged in as a member."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `csrf`."
+          }
+        },
+        "tags" : [ "me-controller" ]
+      },
+      "put" : {
+        "operationId" : "turnProfilePublicOn",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MeResponse"
+                }
+              }
+            },
+            "description" : "프로필 공개 is on, also when it was."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`. Not logged in as a member."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `writeSuspended` or `csrf`."
+          }
+        },
+        "tags" : [ "me-controller" ]
       }
     },
     "/api/v1/me/recruitment" : {
@@ -7734,6 +7947,39 @@
           }
         }
       },
+      "GameProfileRequest" : {
+        "type" : "object",
+        "properties" : {
+          "autoAccept" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "friendCode" : {
+            "type" : [ "string", "null" ]
+          },
+          "ingameNickname" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "GameProfileResponse" : {
+        "type" : "object",
+        "properties" : {
+          "autoAccept" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "friendCode" : {
+            "type" : [ "string", "null" ]
+          },
+          "ingameNickname" : {
+            "type" : [ "string", "null" ]
+          },
+          "server" : {
+            "type" : "string",
+            "enum" : [ "kr", "jp" ]
+          }
+        },
+        "required" : [ "server" ]
+      },
       "GiftGradeIcons" : {
         "type" : "object",
         "properties" : {
@@ -8620,8 +8866,11 @@
             "type" : [ "integer", "null" ],
             "format" : "int32"
           },
-          "friendCode" : {
-            "type" : [ "string", "null" ]
+          "gameProfiles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/GameProfileResponse"
+            }
           },
           "identities" : {
             "type" : "array",
@@ -8650,6 +8899,9 @@
           "officialLine" : {
             "type" : [ "string", "null" ]
           },
+          "profilePublic" : {
+            "type" : "boolean"
+          },
           "role" : {
             "type" : "string",
             "enum" : [ "member", "admin" ]
@@ -8662,7 +8914,7 @@
             } ]
           }
         },
-        "required" : [ "displayName", "identities", "joinedAt", "namecardBackground", "namecardLineMode", "role" ]
+        "required" : [ "displayName", "gameProfiles", "identities", "joinedAt", "namecardBackground", "namecardLineMode", "profilePublic", "role" ]
       },
       "Member" : {
         "type" : "object",
@@ -13598,9 +13850,6 @@
           "dutyStudentId" : {
             "type" : [ "integer", "null" ],
             "format" : "int32"
-          },
-          "friendCode" : {
-            "type" : [ "string", "null" ]
           },
           "memberCode" : {
             "type" : [ "string", "null" ]

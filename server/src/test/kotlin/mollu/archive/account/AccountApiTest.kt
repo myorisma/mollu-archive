@@ -74,6 +74,8 @@ class AccountApiTest : AccountDbTest() {
                 "identities",
                 "namecardBackground",
                 "namecardLineMode",
+                "profilePublic",
+                "gameProfiles",
             ),
             me.propertyNames().toSet(),
         )

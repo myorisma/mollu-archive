@@ -73,6 +73,19 @@ class ProviderConverter : AttributeConverter<Provider, String> {
         dbData?.let { Provider.fromCode(it) ?: throw IllegalStateException("Unknown provider \"$it\"") }
 }
 
+/** `member_game_profiles.server`: the game server a profile is for, the tactics' codes. */
+enum class GameServer(
+    override val code: String,
+) : AccountCode {
+    KR("kr"),
+    JP("jp"),
+    ;
+
+    companion object {
+        fun fromCode(code: String): GameServer? = entries.firstOrNull { it.code == code }
+    }
+}
+
 /** `users.namecard_background`: the 명함's cover (spec 6.2), CSS only. */
 enum class NamecardBackground(
     override val code: String,

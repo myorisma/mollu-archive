@@ -1,5 +1,6 @@
 package mollu.archive.account
 
+import mollu.archive.jooq.tables.references.MEMBER_GAME_PROFILES
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.jooq.tables.references.USERS
 import mollu.archive.security.SecurityConfig
@@ -91,24 +92,27 @@ class NamecardApiTest : AccountDbTest() {
                 "identities",
                 "namecardBackground",
                 "namecardLineMode",
+                "profilePublic",
+                "gameProfiles",
             ),
             card.propertyNames().toSet(),
         )
+        assertEquals(false, card["profilePublic"].asBoolean())
+        assertEquals(0, card["gameProfiles"].size())
         assertEquals("sky", card["namecardBackground"].asString())
         assertEquals("official", card["namecardLineMode"].asString())
     }
 
     @Test
-    fun `the fields sent change, the ones left out stay, and the codes are stored as the game shows them`() {
+    fun `the fields sent change, the ones left out stay, and the code is stored as the game shows it`() {
         val id = insertMember("card-fields", displayName = "이름")
         patch(
             id,
-            """{"friendCode":" abcd efgh ","memberCode":"a1b2 c3d4 e5f6 g","namecardBackground":"night",""" +
+            """{"memberCode":"a1b2 c3d4 e5f6 g","namecardBackground":"night",""" +
                 """"namecardLineMode":"custom","namecardLine":"  지어낸 내 대사  "}""",
         ).andExpect {
             status { isOk() }
             jsonPath("$.displayName") { value("이름") }
-            jsonPath("$.friendCode") { value("ABCDEFGH") }
             jsonPath("$.memberCode") { value("A1B2C3D4E5F6G") }
             jsonPath("$.namecardBackground") { value("night") }
             jsonPath("$.namecardLineMode") { value("custom") }
@@ -119,15 +123,15 @@ class NamecardApiTest : AccountDbTest() {
         patch(id, """{"displayName":"새 이름"}""").andExpect { status { isOk() } }
         val card = me(id)
         assertEquals("새 이름", card["displayName"].asString())
-        assertEquals("ABCDEFGH", card["friendCode"].asString())
+        assertEquals("A1B2C3D4E5F6G", card["memberCode"].asString())
         assertEquals("night", card["namecardBackground"].asString())
 
         // An empty code or line clears it; the mode stays.
-        patch(id, """{"friendCode":"","memberCode":"  ","namecardLine":""}""").andExpect { status { isOk() } }
+        patch(id, """{"memberCode":"  ","namecardLine":""}""").andExpect { status { isOk() } }
         val cleared = me(id)
         assertEquals(
             setOf(false),
-            setOf("friendCode", "memberCode", "namecardLine", "cardLine").map(cleared::has).toSet(),
+            setOf("memberCode", "namecardLine", "cardLine").map(cleared::has).toSet(),
         )
         assertEquals("custom", cleared["namecardLineMode"].asString())
     }
@@ -137,12 +141,6 @@ class NamecardApiTest : AccountDbTest() {
         val id = insertMember("card-rules", displayName = "이름")
         val refused =
             listOf(
-                """{"friendCode":"ABCDE"}""" to AccountError.INVALID_FRIEND_CODE,
-                // Exactly eight letters (spec 6.2): seven and nine are refused.
-                """{"friendCode":"ABCDEFG"}""" to AccountError.INVALID_FRIEND_CODE,
-                """{"friendCode":"ABCDEFGHI"}""" to AccountError.INVALID_FRIEND_CODE,
-                """{"friendCode":"ABCDEFGHIJKLM"}""" to AccountError.INVALID_FRIEND_CODE,
-                """{"friendCode":"ABCD1234"}""" to AccountError.INVALID_FRIEND_CODE,
                 """{"memberCode":"A1B2C3D4E"}""" to AccountError.INVALID_MEMBER_CODE,
                 // Exactly thirteen: twelve and fourteen are refused.
                 """{"memberCode":"A1B2C3D4E5F6"}""" to AccountError.INVALID_MEMBER_CODE,
@@ -155,7 +153,7 @@ class NamecardApiTest : AccountDbTest() {
                     AccountError.INVALID_NAMECARD_LINE,
                 """{"dutyStudentId":$STUDENT}""" to AccountError.STUDENT_NOT_FOUND,
                 // The name is checked as well; the valid code before it is not kept either.
-                """{"friendCode":"ABCDEFGH","displayName":"관리자"}""" to AccountError.INVALID_DISPLAY_NAME,
+                """{"memberCode":"A1B2C3D4E5F6G","displayName":"관리자"}""" to AccountError.INVALID_DISPLAY_NAME,
             )
         refused.forEach { (body, error) -> patch(id, body).andExpect { problem(400, error.code) } }
         // An unknown background or mode is a body that cannot be read.
@@ -166,13 +164,24 @@ class NamecardApiTest : AccountDbTest() {
 
         val row = dsl.selectFrom(USERS).fetchSingle()
         assertEquals("이름", row.displayName)
-        assertNull(row.friendCode)
         assertNull(row.memberCode)
         assertNull(row.namecardLine)
         assertEquals("sky", row.namecardBackground)
 
         // 40 characters fit, counted in code points.
         patch(id, json.writeValueAsString(mapOf("namecardLine" to "가".repeat(40)))).andExpect { status { isOk() } }
+    }
+
+    @Test
+    fun `a page loaded before the game profiles still saves the name, and its friend code is ignored`() {
+        val id = insertMember("card-legacy", displayName = "이름")
+        patch(id, """{"displayName":"새 이름","friendCode":"ABCDEFGH"}""").andExpect {
+            status { isOk() }
+            jsonPath("$.displayName") { value("새 이름") }
+            jsonPath("$.friendCode") { doesNotExist() }
+            jsonPath("$.gameProfiles.length()") { value(0) }
+        }
+        assertEquals(0, dsl.fetchCount(MEMBER_GAME_PROFILES))
     }
 
     @Test

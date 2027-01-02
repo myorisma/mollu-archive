@@ -88,6 +88,9 @@ class WriteSuspensionCoverageTest : AccountDbTest() {
                 // 쿠폰's 등록했어요 marks are a private note, as 내 학생 (spec 8).
                 HttpMethod.PUT to "/api/v1/me/coupons/*",
                 HttpMethod.DELETE to "/api/v1/me/coupons/*",
+                // Showing less of the game profiles (plan 2026-12-22 14, R12).
+                HttpMethod.DELETE to "/api/v1/me/game-profiles/*/*",
+                HttpMethod.DELETE to "/api/v1/me/profile-public",
             )
     }
 }

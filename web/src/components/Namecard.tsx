@@ -31,9 +31,12 @@ export const STUDENTS_FAILED = '학생 목록을 불러오지 못했습니다. �
  */
 export type SaveRefusal = { text: string; wrong: boolean };
 
-/** What [useSaveMe] gives: sends a change of 내 정보, null once saved, else why not. */
+/**
+ * What [useSaveMe] gives: sends a change of 내 정보 (a `PATCH /me` body, or another request that
+ * answers the member), null once saved, else why not.
+ */
 export type SaveMe = (
-  request: UpdateMeRequest,
+  request: UpdateMeRequest | (() => Promise<Me>),
   done: string,
   suspended?: SuspendedPress,
 ) => Promise<SaveRefusal | null>;
@@ -49,7 +52,7 @@ export function useSaveMe(): SaveMe {
   return useCallback(
     async (request, done, suspended) => {
       try {
-        setMe(await updateMe(request));
+        setMe(await (typeof request === 'function' ? request() : updateMe(request)));
         toast('done', done);
         return null;
       } catch (error: unknown) {

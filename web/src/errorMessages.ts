@@ -40,6 +40,8 @@ const MESSAGES: Record<ErrorCode, string> = {
   // The 명함's fields (spec 6.2, 8).
   invalidFriendCode: '친구 코드는 영문 대문자 8자입니다.',
   invalidMemberCode: '회원 코드는 영문 대문자와 숫자 13자입니다.',
+  invalidIngameNickname: '인게임 닉네임은 앞뒤 공백을 뺀 1~20자입니다.',
+  gameProfileNotFound: '그런 서버나 항목은 없습니다.',
   invalidNamecardLine:
     '쓸 수 없는 대사입니다. 보이지 않는 글자나 줄바꿈 없이 1~40자로 입력해 주세요.',
   studentNotFound: '없는 학생입니다. 다시 골라 주세요.',
@@ -85,7 +87,12 @@ export function tooManyText(seconds: number): string {
 }
 
 /** What a refused press could not do (design standard 59.5). */
-export type SuspendedPress = '복제할' | '좋아요를 누를' | '이름을 바꿀';
+export type SuspendedPress =
+  | '복제할'
+  | '좋아요를 누를'
+  | '이름을 바꿀'
+  | '저장할'
+  | '프로필을 공개할';
 
 /** A press refused with 403 `writeSuspended` (design standard 59.5). */
 export function suspendedText(press: SuspendedPress): string {

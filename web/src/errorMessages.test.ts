@@ -30,6 +30,8 @@ const CODES: Record<ErrorCode, true> = {
   invalidMemberCode: true,
   invalidNamecardLine: true,
   studentNotFound: true,
+  invalidIngameNickname: true,
+  gameProfileNotFound: true,
   invalidStudentSpec: true,
   invalidStudents: true,
   myStudentNotFound: true,
