@@ -572,7 +572,7 @@
   }
 
   /* A short window (106.1, design pick 2027-01-02, option 1): the wide tile is 44px, its 20px
-     drawing and word side by side, and the menu list keeps 1.5 rows at least, so a member's
+     drawing and word side by side, the tile rows 4px apart, and the menu list keeps 1.5 rows at least, so a member's
      sidebar at 1280×600 scrolls in its list alone. Not in the rail, and not at 29rem or less,
      where the whole sidebar scrolls. */
   @media (29rem < height < 45rem) {
@@ -590,6 +590,11 @@
       .frame-nav-icon {
       width: 20px;
       height: 20px;
+    }
+
+    /* The tile rows 4px apart, not 8px (the columns keep 12px): a member's two-row name fits at 600. */
+    .frame-side[data-nav="tiles"]:not([data-collapsed]) .frame-nav-group[data-group="top"] ul {
+      row-gap: 4px;
     }
 
     .frame-side:not([data-collapsed]) .frame-nav-scroll {

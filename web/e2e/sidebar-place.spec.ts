@@ -255,13 +255,12 @@ const standing = (page: Page) =>
     };
   });
 
-// least: the lowest window in which nothing scrolls but the list, measured with the fifth top tile
-// (44px under 45rem, the list at 1.5 rows; direction.md 106.1, 2027-01-02). fits: a window that
-// height or more, where everything fits (600 for the one-row name; 620 for the two-row one, which
-// passes 600 by 7px).
-for (const { who, name, least, fits } of [
-  { who: 'a one-row name', name: '하나', least: 584, fits: 600 },
-  { who: 'a two-row name', name: '가나다라마바사아', least: 607, fits: 620 },
+// least: the lowest window in which nothing scrolls but the list. With the fifth top tile under
+// 45rem (a 44px tile, tile rows 4px apart, the list at 1.5 rows; direction.md 106.1, 2027-01-02)
+// worked out from the CSS, not measured: 562 + 52 - 30 - 8 = 576, and 585 + 14 = 599.
+for (const { who, name, least } of [
+  { who: 'a one-row name', name: '하나', least: 576 },
+  { who: 'a two-row name', name: '가나다라마바사아', least: 599 },
 ]) {
   test(`in a low window the foot covers nothing, the whole sidebar scrolls: ${who}`, async ({
     page,
@@ -292,8 +291,8 @@ for (const { who, name, least, fits } of [
       });
     }
 
-    // Tall enough, everything fits and the list alone scrolls; a failed logout is a toast, no band.
-    await page.setViewportSize({ width: 1280, height: fits });
+    // At 600 everything fits and the list alone scrolls; a failed logout is a toast, no band.
+    await page.setViewportSize({ width: 1280, height: 600 });
     await page.goto('/me/students');
     await expectAnswered(page, true);
     expect(await standing(page)).toMatchObject({ over: 0, covered: false, endShown: true });
