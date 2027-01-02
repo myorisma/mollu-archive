@@ -474,6 +474,24 @@
     font-size: var(--size-xs);
     font-weight: 700;
   }
+
+  /* 대결전: the season and 총합 across, then the types two to a row. */
+  .stat-past.is-grand tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-2);
+  }
+
+  .stat-past.is-grand th,
+  .stat-past.is-grand td:first-of-type {
+    grid-column: 1 / -1;
+  }
+}
+
+@container stat-card (inline-size < 20rem) {
+  .stat-past.is-grand tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* 순위별: the note and 「순위로 가기」 on one bar. */

@@ -805,8 +805,7 @@ function PastCuts({
 }: Pick<SummaryProps, 'choice' | 'choices' | 'openSeason'>) {
   const content = choice.season.content;
   const grand = content === 'grand_assault';
-  const { rank, rows } = pastCuts(choices, content);
-  const armors = grand ? choice.season.armorTypes.map((each) => each.armorType) : [];
+  const { rank, armors, rows } = pastCuts(choices, content);
   const rankMark = (other: number | null) =>
     other === null ? null : <span className="stat-muted"> ({count(other)}위)</span>;
   const clears = (ranking: RankingSeason, difficulty: 'lunatic' | 'torment') => {
@@ -820,7 +819,7 @@ function PastCuts({
   return (
     <section className="surface stat-card" aria-labelledby="stat-past">
       <CardHead id="stat-past" title={title} />
-      <table className="stat-past">
+      <table className={grand ? 'stat-past is-grand' : 'stat-past'}>
         <thead>
           <tr>
             {heads.map((head, at) => (
@@ -835,7 +834,7 @@ function PastCuts({
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ choice: row, otherRank }) => {
+          {rows.map(({ choice: row, otherRank, cuts }) => {
             const current = row.season.id === choice.season.id;
             const cells: ReactNode[] = grand
               ? [
@@ -843,8 +842,9 @@ function PastCuts({
                     {row.ranking.cut == null ? '—' : count(row.ranking.cut)}
                     {rankMark(otherRank)}
                   </>,
-                  ...armors.map((armor) => {
-                    const cut = typeCut(row.ranking, armor);
+                  ...armors.map((armor, at) => {
+                    const cut = cuts[at];
+                    if (cut === undefined) return <span key={armor}>—</span>;
                     return cut === 'pending' ? (
                       <span key={armor} className="stat-muted">
                         준비 중

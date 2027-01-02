@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { RANKINGS, serve } from './boss-stats-data';
+import { EXTRA_SEASONS, RANKINGS, serve } from './boss-stats-data';
 import { expectFits, seriousViolations } from './editor';
+import { SEASONS } from './ranking-data';
 import { applyDarkTheme } from './theme-attribute';
 
 // 보스 통계 (/stats, direction.md 88.17), in Chromium and WebKit, on made-up seasons served by the
@@ -424,6 +425,113 @@ test.describe('보스 통계', () => {
     await expect(page.locator('.stat-past')).toContainText('(15,000위)');
     for (const width of [640, 768]) await expectFits(page, width, 'past cuts with other ranks');
   });
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`shows every type of the boss's past cuts, two to a row when narrow, ${theme}`, async ({
+      page,
+    }) => {
+      test.slow();
+      if (theme === 'dark') await applyDarkTheme(page);
+      await serve(page);
+      // KAITEN's two seasons with one type of their own each: four type columns.
+      const types: Record<number, string[]> = {
+        40: ['light', 'heavy', 'special'],
+        39: ['light', 'heavy', 'elastic'],
+      };
+      await page.route('**/api/v1/seasons', (route) => {
+        const seasons = [...SEASONS, ...EXTRA_SEASONS].map((each) =>
+          types[each.id]
+            ? {
+                ...each,
+                armorTypes: types[each.id]?.map((armorType) => ({
+                  armorType,
+                  openDifficulty: 'torment',
+                })),
+              }
+            : each,
+        );
+        return route.fulfill({ json: { seasons } });
+      });
+      const ranked = RANKINGS.map((each) =>
+        types[each.seasonId]
+          ? {
+              ...each,
+              platinumRank: each.seasonId === 39 ? 15_000 : 20_000,
+              cut: 104_888_897,
+              armorCuts: types[each.seasonId]?.map((armorType) => ({
+                armorType,
+                cut: 35_123_456,
+                runs: 90_000,
+              })),
+            }
+          : each,
+      );
+      await page.route('**/api/v1/ranking-stats/seasons', (route) =>
+        route.fulfill({ json: { seasons: ranked } }),
+      );
+      await page.setViewportSize({ width: 1280, height: 900 });
+      const card = page.locator('section[aria-labelledby="stat-past"]');
+      for (const season of [40, 39]) {
+        await page.goto(`/stats?boss=kaiten&season=${season}`);
+        await expect(card.locator('thead th')).toHaveText([
+          '시즌',
+          /총합/,
+          '경장',
+          '중장',
+          '특수',
+          '탄력',
+        ]);
+      }
+      const content = () =>
+        card.evaluate((each) => each.querySelector('table')?.getBoundingClientRect().width ?? 0);
+      // The table's width is the card's content: the viewport that gives it [wanted] px.
+      const sized = async (wanted: number) => {
+        await page.setViewportSize({ width: 1280, height: 900 });
+        const width = Math.round(1280 - ((await content()) - wanted));
+        await page.setViewportSize({ width, height: 900 });
+        return width;
+      };
+      const layout = () =>
+        card.locator('tbody tr').evaluateAll((rows) =>
+          rows.map((row) => {
+            const cells = [...row.children].map((each) => each.getBoundingClientRect());
+            const overlaps = cells.some((a, i) =>
+              cells.some(
+                (b, j) =>
+                  i < j &&
+                  a.left < b.right - 0.5 &&
+                  b.left < a.right - 0.5 &&
+                  a.top < b.bottom - 0.5 &&
+                  b.top < a.bottom - 0.5,
+              ),
+            );
+            return {
+              overlaps,
+              spills: [...row.children].some((each) => each.scrollWidth > each.clientWidth + 1),
+              lines: new Set(cells.map((each) => Math.round(each.top))).size,
+            };
+          }),
+        );
+      for (const width of [320, 390, await sized(894)]) {
+        await page.setViewportSize({ width, height: 900 });
+        // One column under a 20rem card (a scroll bar takes its 15px at 390), else two.
+        const lines = (await content()) < 320 ? 6 : 4;
+        if (width === 320) expect(lines).toBe(6);
+        if (width > 390) expect(lines).toBe(4);
+        for (const row of await layout())
+          expect(row, `${width}`).toEqual({ overlaps: false, spills: false, lines });
+        await expectFits(page, width, `past cuts of four types ${theme}`);
+      }
+      // From 56rem one line a season, inside the card.
+      const wide = await sized(897);
+      for (const row of await layout()) expect(row.overlaps || row.lines !== 1).toBe(false);
+      const over = await card.evaluate((each) => {
+        const table = each.querySelector('table')?.getBoundingClientRect();
+        return (table?.right ?? 0) - each.getBoundingClientRect().right;
+      });
+      expect(over, `${wide}`).toBeLessThanOrEqual(0);
+    });
+  }
 
   test('waits with 불러오는 중 for another type, not the last type’s rows', async ({ page }) => {
     await serve(page);
