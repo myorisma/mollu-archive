@@ -1,6 +1,12 @@
 /* 보스 통계 /stats (direction.md 88.17): the tabs' panel, 요약's cards, graphs and figures, and the
    순위별 bar. 88.14's filter box, composition items and usage list stay in ranking-search.css. */
 
+/* The page is the raids container too: 표로 보기's table drops its 순위 column under 30rem as on the
+   boss page (88.13, boss-info.css). */
+.stats-page {
+  container: raids / inline-size;
+}
+
 .stats-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

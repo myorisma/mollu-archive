@@ -276,7 +276,7 @@ export async function serve(page: Page, skills: typeof SKILLS | null = SKILLS): 
     if (!BOSSES.some((each) => each.key === key)) return route.fulfill({ status: 404, json: {} });
     return route.fulfill({ json: { skills: key === 'drum' ? skills : [] } });
   });
-  // No ranking data unless a spec routes its own (ranking-card.spec.ts).
+  // No ranking data unless a spec routes its own (boss-stats-graph.spec.ts).
   await page.route('**/api/v1/ranking-stats/seasons', (route) =>
     route.fulfill({ json: { seasons: [] } }),
   );

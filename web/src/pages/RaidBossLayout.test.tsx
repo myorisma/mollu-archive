@@ -212,7 +212,7 @@ describe('the tabs', () => {
     }
   });
 
-  it('draws no tab row when 시즌 is alone, the 시즌 panel under its h2 and 일본 서버 순위 after it', async () => {
+  it('draws no tab row when 시즌 is alone, the 시즌 panel under its h2 and nothing after it', async () => {
     serve({ skills: [] });
     const router = await open();
     expect(screen.queryByRole('tablist')).toBeNull();
@@ -221,8 +221,9 @@ describe('the tabs', () => {
     const panel = title.closest('.raid-panel') as HTMLElement;
     expect(panel).toBeTruthy();
     expect(router.state.location.search).toBe('');
-    // 일본 서버 순위 keeps its place right after the panel (88.13).
-    expect(panel.nextElementSibling?.classList.contains('rank-card')).toBe(true);
+    // 일본 서버 순위 moved to 보스 통계 (88.17): the panel is the last.
+    expect(panel.nextElementSibling).toBeNull();
+    expect(screen.queryByRole('heading', { level: 2, name: '일본 서버 순위' })).toBeNull();
   });
 
   it('gives 보스 스킬 the whole panel when there are no 능력치', async () => {

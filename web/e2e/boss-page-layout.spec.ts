@@ -225,8 +225,8 @@ test('the tabs: 스킬·능력치 first, 시즌 in the address, and 공격 타�
   await tabs.nth(1).click();
   await expect(page).toHaveURL(/\/raids\/drum\?tab=seasons$/);
   await expect(page.getByRole('heading', { level: 2, name: '시즌' })).toBeVisible();
-  // Kept under the tabs until 보스 통계 takes it (88.13).
-  await expect(page.getByRole('heading', { level: 2, name: '일본 서버 순위' })).toBeVisible();
+  // 일본 서버 순위 moved to 보스 통계 (88.17).
+  await expect(page.getByRole('heading', { level: 2, name: '일본 서버 순위' })).toHaveCount(0);
 });
 
 for (const width of [390, 1440]) {
