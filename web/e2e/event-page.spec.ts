@@ -171,6 +171,7 @@ for (const theme of THEMES) {
     // The ★ time only at a 챌린지 head with one (90.8), never on a 퀘스트.
     await expect(main.locator('.ev-stage-list')).not.toContainText('★');
     await challengeTab.click();
+    await expect(challengeTab).toHaveAttribute('aria-selected', 'true');
     await expect(main.getByRole('heading', { level: 4 })).toHaveText([
       LONG_STAGE,
       '가짜 챌린지',
@@ -195,6 +196,7 @@ for (const theme of THEMES) {
         inside: true,
       });
       await questTab.click();
+      await expect(questTab).toHaveAttribute('aria-selected', 'true');
       expect.soft(await sideways(page), `${what} 퀘스트: no sideways scroll`).toBe(0);
       expect.soft(await seriousViolations(page), `${what} 퀘스트: axe`).toEqual([]);
       await expectNamesOneLine(page, `${what} 퀘스트`);
@@ -207,6 +209,7 @@ for (const theme of THEMES) {
       // A long stage name keeps one line with "…" and its title.
       await expect.soft(main.locator('.ev-stage-name').nth(3)).toHaveAttribute('title', LONG_STAGE);
       await challengeTab.click();
+      await expect(challengeTab).toHaveAttribute('aria-selected', 'true');
     }
   });
 }
@@ -391,7 +394,10 @@ test('under a 40rem list the 도전과제 goal starts its own line, with no side
     ['퀘스트', '.ev-stage'],
     ['챌린지', '.ev-challenge'],
   ]) {
-    await main.getByRole('tab', { name: new RegExp(`^${kind}`) }).click();
+    const tab = main.getByRole('tab', { name: new RegExp(`^${kind}`) });
+    await tab.click();
+    // The switch goes through the router, a moment after the press.
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 900 });
       const what = `stages ${width}`;
