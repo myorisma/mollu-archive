@@ -198,8 +198,31 @@ test.describe('보스 통계', () => {
     await expect(page.locator('.stats-rank-bar .filter-note')).toHaveText(
       '경장 · 1위부터 20,000위까지, 한 쪽에 50개. 순위는 총점 순위라 경장 점수가 순서대로 줄지 않을 수 있습니다.',
     );
-    await expect(page.locator('.rank-item-title').first()).toHaveText('1위 · 경장 39,999,900점');
-    await expectFits(page, 390, '대결전 순위별');
+    // The head names the total too, the score the list is ordered by.
+    await expect(page.locator('.rank-item-title').first()).toHaveText(
+      '1위 · 경장 39,999,900점 · 총점 104,999,700점',
+    );
+    // At 390 and 320 (88.17, 105): no sideways scroll; a wrapped line ends with its 「·」 and never
+    // starts with one; 「n파티」 reads after the last score part, never beside an earlier line.
+    for (const width of [390, 320]) {
+      await expectFits(page, width, '대결전 순위별');
+      const head = page.locator('.rank-item.is-clear').first();
+      const parts = head.locator('.rank-item-title > span');
+      const tops = await parts.evaluateAll((each) =>
+        each.map((part) => Math.round(part.getBoundingClientRect().top)),
+      );
+      const texts = await parts.allTextContents();
+      for (let at = 1; at < texts.length; at++) {
+        expect(texts[at]?.trim().startsWith('·'), `${width}`).toBe(false);
+        if ((tops[at] as number) > (tops[at - 1] as number))
+          expect(texts[at - 1]?.trim().endsWith('·'), `${width}`).toBe(true);
+      }
+      const parties = await head
+        .locator('.rank-item-meta')
+        .evaluate((meta) => Math.round(meta.getBoundingClientRect().top));
+      expect(parties, `${width}`).toBeGreaterThanOrEqual(tops.at(-1) as number);
+      if (width === 320) expect(new Set(tops).size).toBeGreaterThan(1);
+    }
   });
 
   test('says 자료 준비 중 for a season before the re-read', async ({ page }) => {

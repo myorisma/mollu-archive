@@ -72,7 +72,8 @@
 
 /* A title, not a name: at 320 it may wrap. */
 .rank-item-place,
-.rank-item-clears {
+.rank-item-clears,
+.rank-item-title > span {
   white-space: nowrap;
 }
 

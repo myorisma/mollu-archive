@@ -643,6 +643,24 @@ class RankingImportTest {
     }
 
     @Test
+    fun `a 대결전 clear with an empty total leaves the teams out, with a log line`(output: CapturedOutput) {
+        val (db, runs) =
+            grandAssault(
+                "empty-total",
+                "insert into combined_difficulty_stats values (['Insane', 'Torment'], 2, 0, 0, 0), " +
+                    "(['Insane', 'Insane'], 2, 0, 0, 0), (['Extreme', 'Insane'], 1, 0, 0, 0), (['Extreme', 'None'], 1, 0, 0, 0)",
+            )
+        duck(db.path) { execute("update complete_runs set point = null where rank = 3") }
+        val seasonId = import.import(raid(Content.GRAND_ASSAULT, "S40", "2026-12-16", tops), db, runs)
+        assertEquals(
+            "a total point is empty",
+            dsl.fetchValue("select teams_left_out from ranking_raids where season_id = ?", seasonId),
+        )
+        assertEquals(0, dsl.fetchCount(dsl.selectFrom("ranking_clear_pages").where("season_id = ?", seasonId)))
+        assertTrue(output.all.lines().any { " WARN " in it && "team tables left out, a total point is empty" in it })
+    }
+
+    @Test
     fun `an empty students table is teams left out, in a 총력전 and for a 대결전 type with runs`() {
         val (db, runs) = totalAssault("no-students", "$teams\ndelete from students")
         val seasonId = import.import(raid(Content.TOTAL_ASSAULT, "S43", "2022-12-07"), db, runs)
@@ -843,14 +861,14 @@ class RankingImportTest {
                 .first()
                 .get("items")
                 .toString()
-                .startsWith("""[[1,99999,[[[102,"star5",false]]]],"""),
+                .startsWith("""[[1,99999,null,[[[102,"star5",false]]]],"""),
         )
         assertTrue(
             pages
                 .last()
                 .get("items")
                 .toString()
-                .endsWith("""[10000,40000,[[[101,"star5",false]],[[105,"weapon2",true]]]]]"""),
+                .endsWith("""[10000,40000,null,[[[101,"star5",false]],[[105,"weapon2",true]]]]]"""),
         )
 
         // The cut is 40,000, 59,999 points under 1위: finer bars of 1,000 points, over the whole shorter file.
@@ -883,14 +901,14 @@ class RankingImportTest {
                     seasonId,
                 ).map { row -> row.intoList().map { if (it is String) it.replace(" ", "") else it } },
         )
-        // The pages of each type, by the season's rank, with that type's score.
+        // The pages of each type, by the season's rank, with that type's score and the total.
         assertEquals(
             listOf<List<Any?>>(
                 listOf(
                     "light",
-                    """[[1,900,[[[101,"weapon1",false],[102,"star5",true]]]],[3,500,[[[101,"weapon1",false]]]]]""",
+                    """[[1,900,1300,[[[101,"weapon1",false],[102,"star5",true]]]],[3,500,900,[[[101,"weapon1",false]]]]]""",
                 ),
-                listOf("special", """[[2,400,[[[103,"weapon4",false]]]]]"""),
+                listOf("special", """[[2,400,1290,[[[103,"weapon4",false]]]]]"""),
             ),
             dsl
                 .fetch(

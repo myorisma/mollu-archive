@@ -50,11 +50,15 @@ data class Party(
     val key: List<Int> = members.map { it.studentId }.sorted()
 }
 
-/** One clear of one armour type (총력전: of the raid). [score] is that armour type's own for 대결전, [rank] the season's. */
+/**
+ * One clear of one armour type (총력전: of the raid). [score] is that armour type's own for 대결전, [rank] the season's.
+ * [total] is the 대결전 total score the rank goes by; null in a 총력전, whose [score] is the total.
+ */
 data class Clear(
     val rank: Int,
     val score: Int,
     val parties: List<Party>,
+    val total: Int? = null,
 )
 
 /**
@@ -256,7 +260,10 @@ class BucketTally(
     }
 }
 
-/** One page of clears as stored: its first and last rank, how many, and the clears as JSON text. */
+/**
+ * One page of clears as stored: its first and last rank, how many, and the clears as JSON text,
+ * each `[rank, score, total, parties]` (total: the 대결전 total score, null in a 총력전).
+ */
 class ClearPage(
     val firstRank: Int,
     val lastRank: Int,
@@ -326,6 +333,7 @@ class RankTally(
                 listOf(
                     clear.rank,
                     clear.score,
+                    clear.total,
                     clear.parties.map { party -> party.members.map { listOf(it.studentId, it.build.code, it.assist) } },
                 )
             }

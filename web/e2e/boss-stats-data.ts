@@ -232,6 +232,7 @@ function clears(armorType: string | null, page: number) {
   const items = ranks.slice((page - 1) * 50, page * 50).map((rank) => ({
     rank,
     score: 40_000_000 - rank * 100,
+    totalScore: armorType === null ? null : 105_000_000 - rank * 300,
     parties: [
       [
         { studentId: 10, build: 'weapon2', assist: false },

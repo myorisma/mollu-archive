@@ -496,6 +496,16 @@
   grid-column: 3;
 }
 
+/* The title and 「n파티」 wrap as one line: a wrapped title puts 「n파티」 under it, never beside line 1. */
+.rank-item-line {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / 3;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  min-width: 0;
+}
+
 .rank-item-foot {
   display: flex;
   flex-wrap: wrap;
