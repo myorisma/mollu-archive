@@ -35,18 +35,30 @@ import { StudentChip } from '../StudentChip';
 import { StudentPortrait, StudentPortraits } from '../StudentPortrait';
 import { CompositionCard, type HandedParty, type ResultNames } from './RankingResults';
 import { ScoreGraph } from './ScoreGraph';
+import { Failed } from './StudentUsage';
 
 const count = (value: number) => value.toLocaleString('ko-KR');
+
+/** The 「?」 of a type's cut (88.17; spec 11.2: no grade of the game). */
+const typeCutHelp = (rank: number) =>
+  `그 타입 점수만으로 줄 세웠을 때 ${count(rank)}위의 점수예요. 게임의 등급은 아니고, 총합 컷과 순위가 다를 수 있어요.`;
 
 /** The type colours of 88.17 "Colours"; 종합 is `--link`. */
 const TONE = (armor: ArmorType | null) => (armor ? `--type-${TYPE_COLORS[armor]}` : '--link');
 
 type Load<T> = T | 'loading' | 'failed';
 
-/** One answer per [key]; a new key starts loading again, an old answer never lands on it. */
-function useLoad<T>(key: string, load: ((signal: AbortSignal) => Promise<T>) | null): Load<T> {
+/**
+ * One answer per [key]; a new key starts loading again, an old answer never lands on it. The
+ * second value asks again, for 다시 불러오기 (rules 12).
+ */
+function useLoad<T>(
+  key: string,
+  load: ((signal: AbortSignal) => Promise<T>) | null,
+): [Load<T>, () => void] {
   const [answer, setAnswer] = useState<{ key: string; value: Load<T> }>({ key, value: 'loading' });
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the key names the load
+  const [loads, setLoads] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the key names the load; loads asks again
   useEffect(() => {
     if (!load) return;
     const controller = new AbortController();
@@ -57,8 +69,8 @@ function useLoad<T>(key: string, load: ((signal: AbortSignal) => Promise<T>) | n
         if (!controller.signal.aborted) setAnswer({ key, value: 'failed' });
       });
     return () => controller.abort();
-  }, [key]);
-  return answer.key === key ? answer.value : 'loading';
+  }, [key, loads]);
+  return [answer.key === key ? answer.value : 'loading', () => setLoads((count) => count + 1)];
 }
 
 /** What the 요약 cards count: 플래티넘 안, or the difficulty with the most clears (88.17). */
@@ -94,11 +106,15 @@ export type SummaryProps = {
 export function StatsSummary(props: SummaryProps) {
   const { choice, armor } = props;
   const seasonId = choice.season.id;
-  const detail = useLoad(`${seasonId}`, (signal) => fetchRankingSeason(seasonId, signal));
+  const [detail, reloadDetail] = useLoad(`${seasonId}`, (signal) =>
+    fetchRankingSeason(seasonId, signal),
+  );
   if (choice.season.content === 'grand_assault' && armor === null)
-    return <GrandWhole {...props} detail={detail} />;
-  return <OneBase {...props} detail={detail} />;
+    return <GrandWhole {...props} detail={detail} reloadDetail={reloadDetail} />;
+  return <OneBase {...props} detail={detail} reloadDetail={reloadDetail} />;
 }
+
+type DetailProps = { detail: Load<RankingSeasonDetail>; reloadDetail: () => void };
 
 // 대결전 · 종합 -----------------------------------------------------------------------------------
 
@@ -106,9 +122,10 @@ function GrandWhole({
   choice,
   choices,
   detail,
+  reloadDetail,
   students,
   openSeason,
-}: SummaryProps & { detail: Load<RankingSeasonDetail> }) {
+}: SummaryProps & DetailProps) {
   const { ranking, season } = choice;
   const armors = season.armorTypes.map((each) => each.armorType);
   return (
@@ -129,12 +146,7 @@ function GrandWhole({
           <div className="stat-cut-types">
             <p className="stat-cell-title">
               타입별 플래티넘 컷 <span className="stat-muted">그 타입 점수 기준</span>
-              <InlineHelp
-                label="타입별 플래티넘 컷"
-                lines={[
-                  `그 타입 점수만으로 줄 세웠을 때 ${count(ranking.platinumRank)}위의 점수예요. 게임의 등급은 아니고, 총합 컷과 순위가 다를 수 있어요.`,
-                ]}
-              />
+              <InlineHelp label="타입별 플래티넘 컷" lines={[typeCutHelp(ranking.platinumRank)]} />
             </p>
             <ul className="stat-type-cuts">
               {armors.map((armor) => {
@@ -165,7 +177,7 @@ function GrandWhole({
         {detail === 'loading' ? (
           <p role="status">불러오는 중입니다.</p>
         ) : detail === 'failed' ? (
-          <p className="stat-pending">그래프를 불러오지 못했습니다.</p>
+          <Failed reload={reloadDetail} />
         ) : (
           <ScoreGraph
             season={ranking}
@@ -211,8 +223,10 @@ function GrandWhole({
 
 // 대결전 · one type, and 총력전 --------------------------------------------------------------------
 
-function OneBase(props: SummaryProps & { detail: Load<RankingSeasonDetail> }) {
-  const { choice, choices, armor, base, detail, names, students, foot, seeAll, openSeason } = props;
+function OneBase(props: SummaryProps & DetailProps) {
+  const { choice, choices, armor, base, detail, reloadDetail, names, students, foot, seeAll } =
+    props;
+  const { openSeason } = props;
   const { ranking, season } = choice;
   const grand = season.content === 'grand_assault';
   const bands =
@@ -223,13 +237,27 @@ function OneBase(props: SummaryProps & { detail: Load<RankingSeasonDetail> }) {
     <>
       {!grand && <TotalCells ranking={ranking} />}
       <section className="surface stat-card" aria-labelledby="stat-graphs">
-        <CardHead id="stat-graphs" title="점수 분포" />
+        <CardHead
+          id="stat-graphs"
+          title="점수 분포"
+          base={
+            grand && armor ? (
+              <>
+                {ARMOR_TYPE_LABELS[armor]} 점수로 줄 세운 순위
+                <InlineHelp
+                  label={`${ARMOR_TYPE_LABELS[armor]} 플래티넘 컷`}
+                  lines={[typeCutHelp(ranking.platinumRank)]}
+                />
+              </>
+            ) : undefined
+          }
+        />
         {grand && armor ? (
           <TypeGraph season={season} ranking={ranking} armor={armor} />
         ) : detail === 'loading' ? (
           <p role="status">불러오는 중입니다.</p>
         ) : detail === 'failed' ? (
-          <p className="stat-pending">그래프를 불러오지 못했습니다.</p>
+          <Failed reload={reloadDetail} />
         ) : (
           <ScoreGraph
             season={ranking}
@@ -246,29 +274,51 @@ function OneBase(props: SummaryProps & { detail: Load<RankingSeasonDetail> }) {
           <CardHead
             id="stat-faces"
             title="대표 학생"
-            base={`${count(ranking.platinumRank)}위 안 · ${grand ? '그 타입 ' : ''}출전률 높은 6명`}
+            base={`${grand ? '총점 ' : ''}${count(ranking.platinumRank)}위 안 · ${grand ? '그 타입 ' : ''}출전률 높은 6명`}
           />
           <Faces season={season} ranking={ranking} armor={armor} students={students} />
         </section>
         <section className="surface stat-card" aria-labelledby="stat-bands">
-          <CardHead id="stat-bands" title="순위별 파티 수" base="1위부터 그 순위까지" />
+          <CardHead
+            id="stat-bands"
+            title="순위별 파티 수"
+            base={grand ? '총점 1위부터 그 순위까지' : '1위부터 그 순위까지'}
+          />
           {bands === 'loading' ? (
             <p role="status">불러오는 중입니다.</p>
           ) : bands === 'failed' ? (
-            <p className="stat-pending">불러오지 못했습니다.</p>
+            <Failed reload={reloadDetail} />
           ) : (
-            <Bands bands={bands} />
+            <Bands bands={bands} noTeams={ranking.teamRuns === 0} />
           )}
         </section>
       </div>
-      {base && (
-        <div className="stat-pair">
+      <div className="stat-pair">
+        {base ? (
           <TopCompositions choice={choice} base={base} names={names} foot={foot} seeAll={seeAll} />
+        ) : (
+          <NoClears id="stat-comps" title="많이 쓴 편성" />
+        )}
+        {base ? (
           <TopUsage choice={choice} base={base} names={names} seeAll={seeAll} />
-        </div>
-      )}
+        ) : (
+          <NoClears id="stat-usage" title="학생 사용률" />
+        )}
+      </div>
       <PastCuts choice={choice} choices={choices} openSeason={openSeason} />
     </>
+  );
+}
+
+/** A card with no clears to count: 88.14's empty state (88.17 "Without 플래티넘 안 rows"). */
+function NoClears({ id, title }: { id: string; title: string }) {
+  return (
+    <section className="surface stat-card" aria-labelledby={id}>
+      <CardHead id={id} title={title} />
+      <div className="list-empty">
+        <p className="list-empty-title">조건에 맞는 클리어가 없어요</p>
+      </div>
+    </section>
   );
 }
 
@@ -405,7 +455,7 @@ function TypeGraph({
   armor: ArmorType;
   small?: boolean;
 }) {
-  const answer = useLoad<RankingArmor | 'none'>(`${season.id} ${armor}`, (signal) =>
+  const [answer, reload] = useLoad<RankingArmor | 'none'>(`${season.id} ${armor}`, (signal) =>
     fetchRankingArmor(season.id, armor, signal).catch((error) => {
       if (error instanceof ApiError && error.status === 404) return 'none';
       throw error;
@@ -433,7 +483,7 @@ function TypeGraph({
     return box(
       <>
         {title}
-        <p className="stat-pending">그래프를 불러오지 못했습니다.</p>
+        <Failed reload={reload} />
       </>,
     );
   if (answer === 'none')
@@ -473,7 +523,7 @@ function Faces({
   const within = ranking.platinumTeamClears.some(
     (each) => (each.armorType ?? null) === armor && each.clears > 0,
   );
-  const answer = useLoad<RankingStudents>(
+  const [answer, reload] = useLoad<RankingStudents>(
     `${season.id} ${armor} faces`,
     within
       ? (signal) =>
@@ -484,6 +534,8 @@ function Faces({
           )
       : null,
   );
+  // Teams left out: nothing will come with the next update.
+  if (!within && ranking.teamRuns === 0) return <p className="stat-pending">자료 없음</p>;
   if (!within)
     return (
       <div className="stat-faces-pending">
@@ -492,7 +544,7 @@ function Faces({
       </div>
     );
   if (answer === 'loading') return <p role="status">불러오는 중입니다.</p>;
-  if (answer === 'failed') return <p className="stat-pending">불러오지 못했습니다.</p>;
+  if (answer === 'failed') return <Failed reload={reload} />;
   return (
     <div className="stat-faces">
       <StudentPortraits>
@@ -525,7 +577,7 @@ function Faces({
 const BAND_PARTS = ['1파티', '2파티', '3파티 이상'];
 
 /** 순위별 파티 수 (88.17): a stacked bar and three shares per band, the legend under them. */
-function Bands({ bands }: { bands: PartyBand[] }) {
+function Bands({ bands, noTeams }: { bands: PartyBand[]; noTeams: boolean }) {
   return (
     <div className="stat-bands">
       {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it */}
@@ -558,7 +610,7 @@ function Bands({ bands }: { bands: PartyBand[] }) {
               </>
             ) : (
               <span className="stat-pending stat-band-none">
-                {band.state === 'pending' ? '자료 준비 중' : '자료 없음'}
+                {band.state === 'pending' && !noTeams ? '자료 준비 중' : '자료 없음'}
               </span>
             )}
           </li>
@@ -587,7 +639,7 @@ function TopCompositions({
   base: SummaryBase;
 }) {
   const seasonId = choice.season.id;
-  const answer = useLoad<RankingCompositions>(
+  const [answer, reload] = useLoad<RankingCompositions>(
     `${seasonId} ${JSON.stringify(base.query)} comps`,
     (signal) => fetchRankingCompositions(seasonId, { ...base.query, page: 1 }, signal),
   );
@@ -601,7 +653,7 @@ function TopCompositions({
       {answer === 'loading' ? (
         <p role="status">불러오는 중입니다.</p>
       ) : answer === 'failed' ? (
-        <p className="stat-pending">불러오지 못했습니다.</p>
+        <Failed reload={reload} />
       ) : answer.items.length === 0 ? (
         <p className="stat-pending">조건에 맞는 클리어가 없어요</p>
       ) : (
@@ -638,7 +690,7 @@ function TopUsage({
   seeAll,
 }: Pick<SummaryProps, 'names' | 'seeAll'> & { choice: SummaryProps['choice']; base: SummaryBase }) {
   const seasonId = choice.season.id;
-  const answer = useLoad<RankingStudents>(
+  const [answer, reload] = useLoad<RankingStudents>(
     `${seasonId} ${JSON.stringify(base.query)} usage`,
     (signal) => fetchRankingStudents(seasonId, base.query, signal),
   );
@@ -652,7 +704,7 @@ function TopUsage({
       {answer === 'loading' ? (
         <p role="status">불러오는 중입니다.</p>
       ) : answer === 'failed' ? (
-        <p className="stat-pending">불러오지 못했습니다.</p>
+        <Failed reload={reload} />
       ) : answer.clears === 0 ? (
         <p className="stat-pending">조건에 맞는 클리어가 없어요</p>
       ) : (

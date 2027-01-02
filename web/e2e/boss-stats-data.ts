@@ -80,7 +80,7 @@ const TYPE_CURVES: Record<string, Point[]> = {
   special: curve(36_500_000, 36_012_345, 20_000, 70_000),
 };
 
-const RANKINGS = [
+export const RANKINGS = [
   season({
     seasonId: 93,
     cut: 39_366_880,
@@ -298,7 +298,11 @@ export async function serve(page: Page) {
     });
   });
   await page.route('**/api/v1/ranking-stats/seasons/*/clears?*', (route) => {
-    const query = new URL(route.request().url()).searchParams;
+    const address = new URL(route.request().url());
+    // Season 39 is not read again: it has no clear pages yet.
+    if (address.pathname.split('/').at(-2) === '39')
+      return route.fulfill({ json: { items: [], page: 1, totalPages: 0, totalCount: 0 } });
+    const query = address.searchParams;
     const armor = query.get('armorType');
     const rank = Number(query.get('rank') ?? 0);
     // A rank names its page; 7 is left out, so 8 and after sit one place earlier.

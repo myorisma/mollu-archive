@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { serve } from './boss-stats-data';
+import { RANKINGS, serve } from './boss-stats-data';
 import { expectFits, seriousViolations } from './editor';
 import { applyDarkTheme } from './theme-attribute';
 
@@ -231,6 +231,98 @@ test.describe('보스 통계', () => {
     for (const width of WIDTHS) await expectFits(page, width, 'before the re-read');
   });
 
+  test('says 자료 준비 중 on 순위별 before the re-read, with no note and no 순위로 가기', async ({
+    page,
+  }) => {
+    await serve(page);
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.goto('/stats?boss=kaiten&season=39&tab=rank');
+    const empty = page.locator('.list-empty');
+    await expect(empty.locator('.list-empty-title')).toHaveText('자료 준비 중');
+    await expect(empty.locator('.list-empty-hint')).toHaveText('다음 자료 갱신 뒤에 보입니다.');
+    await expect(page.locator('.stats-rank-bar')).toHaveCount(0);
+    await expect(page.getByLabel('순위로 가기')).toHaveCount(0);
+  });
+
+  test('keeps 요약 whole, with no promise, for a 대결전 whose teams were left out', async ({
+    page,
+  }) => {
+    await serve(page);
+    const left = RANKINGS.map((each) =>
+      each.seasonId === 39
+        ? {
+            ...each,
+            teamRuns: 0,
+            teamsCompleteToRank: 0,
+            difficulties: (each.difficulties as object[]).map((group) => ({
+              ...group,
+              teamClears: 0,
+            })),
+          }
+        : each,
+    );
+    await page.route('**/api/v1/ranking-stats/seasons', (route) =>
+      route.fulfill({ json: { seasons: left } }),
+    );
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/stats?boss=kaiten&season=39&armor=light');
+    for (const name of ['많이 쓴 편성', '학생 사용률'])
+      await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+    await expect(page.locator('.stat-pair .list-empty')).toHaveText([
+      '조건에 맞는 클리어가 없어요',
+      '조건에 맞는 클리어가 없어요',
+    ]);
+    const faces = page.locator('section[aria-labelledby="stat-faces"]');
+    await expect(faces).toContainText('자료 없음');
+    await expect(page.locator('.stat-band-none').first()).toHaveText('자료 없음');
+    for (const card of [faces, page.locator('section[aria-labelledby="stat-bands"]')])
+      await expect(card).not.toContainText('다음 자료 갱신');
+    await page.getByRole('tab', { name: '순위별' }).click();
+    // A list form, so it waits while 요약's two empty cards leave.
+    await expect(page.locator('.list-empty-title')).toHaveText(['자료 없음']);
+    await expect(page.locator('.list-empty-hint')).toHaveCount(0);
+  });
+
+  test('fits the past cuts of a 대결전 with other ranks at 640 and 768', async ({ page }) => {
+    await serve(page);
+    const other = RANKINGS.map((each) =>
+      each.seasonId === 39
+        ? {
+            ...each,
+            platinumRank: 15_000,
+            cut: 123_456_789,
+            armorCuts: [
+              { armorType: 'light', cut: 45_123_456, runs: 90_000 },
+              { armorType: 'heavy', cut: 44_567_890, runs: 80_000 },
+              { armorType: 'special', cut: 46_012_345, runs: 70_000 },
+            ],
+          }
+        : each,
+    );
+    await page.route('**/api/v1/ranking-stats/seasons', (route) =>
+      route.fulfill({ json: { seasons: other } }),
+    );
+    await page.goto('/stats?boss=kaiten');
+    await expect(page.locator('.stat-past')).toContainText('(15,000위)');
+    for (const width of [640, 768]) await expectFits(page, width, 'past cuts with other ranks');
+  });
+
+  test('drops a jump still on its way when another tab opens', async ({ page }) => {
+    await serve(page);
+    await page.route('**/api/v1/ranking-stats/seasons/*/clears?*rank=*', async (route) => {
+      await new Promise((done) => setTimeout(done, 800));
+      await route.fallback();
+    });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/stats?tab=rank');
+    await page.getByLabel('순위로 가기').fill('120');
+    await page.getByRole('button', { name: '이동' }).click();
+    await page.getByRole('tab', { name: '요약' }).click();
+    await page.waitForTimeout(1_200);
+    await expect(page).not.toHaveURL(/tab=rank/);
+    await expect(page.getByRole('tab', { name: '요약' })).toHaveAttribute('aria-selected', 'true');
+  });
+
   test('says 자료 없음 for a band a season cannot reach', async ({ page }) => {
     await serve(page);
     await page.setViewportSize({ width: 390, height: 900 });
@@ -262,8 +354,9 @@ test.describe('보스 통계', () => {
       'aria-selected',
       'true',
     );
-    await page.goto('/stats?view=compositions');
+    await page.goto('/stats?view=compositions&page=3');
     await expect(page.getByRole('tab', { name: '요약' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page).not.toHaveTitle(/페이지/);
   });
 
   test('opens a season from the past cuts', async ({ page }) => {

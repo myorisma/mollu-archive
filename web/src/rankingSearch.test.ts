@@ -244,7 +244,7 @@ describe('studentSeasonRows', () => {
 describe('the address', () => {
   it('reads and writes the search', () => {
     const state = readSearch(
-      '?boss=binah&season=93&difficulty=torment&include=1,2&exclude=3&tab=usage&page=2',
+      '?boss=binah&season=93&difficulty=torment&include=1,2&exclude=3&tab=comps&page=2',
     );
     expect(state).toEqual({
       boss: 'binah',
@@ -253,16 +253,17 @@ describe('the address', () => {
       difficulty: 'torment',
       include: [1, 2],
       exclude: [3],
-      tab: 'usage',
+      tab: 'comps',
       page: 2,
     });
     expect(searchAddress(state)).toBe(
-      '/stats?boss=binah&season=93&difficulty=torment&include=1%2C2&exclude=3&tab=usage&page=2',
+      '/stats?boss=binah&season=93&difficulty=torment&include=1%2C2&exclude=3&tab=comps&page=2',
     );
+    expect(readSearch('?view=compositions&page=3').page).toBe(1);
     expect(searchAddress(readSearch(''))).toBe('/stats');
   });
 
-  it('keeps 10 to include and 20 to exclude, as the tactic list', () => {
+  it('keeps 10 to include and 20 to exclude, the ranking API’s limits', () => {
     const list = (from: number) => Array.from({ length: 25 }, (_, at) => from + at).join(',');
     const state = readSearch(`?include=${list(1)}&exclude=${list(101)}`);
     expect(state.include).toHaveLength(10);

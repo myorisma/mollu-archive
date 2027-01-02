@@ -62,7 +62,14 @@ export function ScoreGraph({
     refocus.current = false;
     box.current?.querySelector<HTMLElement>('.rank-controls [aria-pressed="true"]')?.focus();
   }, [whole]);
-  const help = asTable ? null : whole ? WHOLE_HELP : DISTRIBUTION_HELP;
+  // A small graph has no drag and no 「−」: its help leaves that line out.
+  const help = asTable
+    ? null
+    : whole
+      ? WHOLE_HELP
+      : small
+        ? DISTRIBUTION_HELP.filter((line) => !line.includes('끌면'))
+        : DISTRIBUTION_HELP;
   const cutText =
     season.cut != null
       ? `, 플래티넘 컷 ${season.platinumRank.toLocaleString('ko-KR')}위 ${season.cut.toLocaleString('ko-KR')}점`

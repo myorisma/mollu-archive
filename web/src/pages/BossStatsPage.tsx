@@ -198,9 +198,9 @@ export function BossStatsPage() {
     season: resolved?.choice?.season.id ?? state.season,
     ...next,
   });
-  const go = (next: Partial<SearchState>) => {
+  const go = (next: Partial<SearchState>, replace = false) => {
     fromPanel.current = true;
-    navigate(searchAddress(shownState({ page: 1, ...next })));
+    navigate(searchAddress(shownState({ page: 1, ...next })), { replace });
   };
   const focusHeading = () => heading.current?.focus();
 
@@ -256,7 +256,8 @@ export function BossStatsPage() {
               <TabList<StatsTab>
                 tabs={TABS}
                 tab={state.tab}
-                onSelect={(tab) => go({ tab })}
+                // With replace, as 88.16 and 학생 상세's tabs: the arrows pile up no history.
+                onSelect={(tab) => go({ tab }, true)}
                 panelId={PANEL_ID}
                 label="보스 통계 탭"
                 idPrefix="stats-tab"
@@ -659,7 +660,7 @@ function Panel(props: PanelProps) {
       names={names}
       students={base.byId}
       foot={footFor(null)}
-      seeAll={(tab) => go({ tab, difficulty: null })}
+      seeAll={(tab) => go({ tab, difficulty: null, include: [], exclude: [] })}
       openSeason={(season) => go({ season, difficulty: null })}
     />
   );
@@ -854,7 +855,18 @@ function RankPanel({
   const fieldId = useId();
   const [rankText, setRankText] = useState('');
   const [jumping, setJumping] = useState(false);
+  const jumpLoad = useRef<AbortController | null>(null);
   const goLook = useGameButton('sub', { small: true });
+
+  // Another tab, season, type or page (or leaving) drops a jump still on its way.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the key names the list the jump was for
+  useEffect(
+    () => () => {
+      jumpLoad.current?.abort();
+      setJumping(false);
+    },
+    [key],
+  );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the key names the query; loads asks again
   useEffect(() => {
@@ -871,8 +883,10 @@ function RankPanel({
     return () => controller.abort();
   }, [key, loads]);
 
-  const current = answer?.key === key && answer.value !== 'failed' ? answer.value : null;
-  const last = current ? Math.max(current.totalPages, 1) : null;
+  const fresh = answer?.key === key && answer.value !== 'failed' ? answer.value : null;
+  // The last list stays, busy, while the next one loads (rules 12).
+  const current = answer && answer.value !== 'failed' ? answer.value : null;
+  const last = fresh ? Math.max(fresh.totalPages, 1) : null;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the address follows the answer
   useEffect(() => {
     if (last !== null && state.page > last) navigate(addressOf(last), { replace: true });
@@ -882,11 +896,21 @@ function RankPanel({
     event.preventDefault();
     const rank = Number(rankText);
     if (jumping || !Number.isInteger(rank) || rank < 1) return;
+    const controller = new AbortController();
+    jumpLoad.current = controller;
     setJumping(true);
-    fetchRankingClears(seasonId, { armorType: armor ?? undefined, rank })
-      .then((found) => go({ page: found.page }))
-      .catch(() => setAnswer({ key, value: 'failed' }))
-      .finally(() => setJumping(false));
+    // Past the platinum rank the list has no more: its last page.
+    const asked = Math.min(rank, choice.ranking.platinumRank);
+    fetchRankingClears(seasonId, { armorType: armor ?? undefined, rank: asked }, controller.signal)
+      .then((found) => {
+        if (!controller.signal.aborted) go({ page: found.page });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setAnswer({ key, value: 'failed' });
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setJumping(false);
+      });
   };
 
   const platinum = number(choice.ranking.platinumRank);
@@ -903,6 +927,19 @@ function RankPanel({
           focusHeading();
         }}
       />
+    );
+  }
+  // No clear pages: a season before the re-read (spec 8), or one whose teams were left out.
+  if (fresh && fresh.items.length === 0) {
+    return choice.ranking.teamRuns === 0 ? (
+      <div className="list-empty">
+        <p className="list-empty-title">자료 없음</p>
+      </div>
+    ) : (
+      <div className="list-empty">
+        <p className="list-empty-title">자료 준비 중</p>
+        <p className="list-empty-hint">다음 자료 갱신 뒤에 보입니다.</p>
+      </div>
     );
   }
   return (
@@ -926,12 +963,8 @@ function RankPanel({
           </button>
         </form>
       </div>
-      {!current ? (
+      {!current || current.items.length === 0 ? (
         <p className="rank-loading is-results">불러오는 중</p>
-      ) : current.items.length === 0 ? (
-        <div className="list-empty">
-          <p className="list-empty-title">이 시즌은 순위 자료가 없습니다.</p>
-        </div>
       ) : (
         <>
           {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it */}

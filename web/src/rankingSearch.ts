@@ -16,7 +16,7 @@ import { ARMOR_TYPE_LABELS, DIFFICULTY_GAME_WORDS, seasonDates } from './labels'
 /** The page's address: dev's pick, as 88.14 names none and it must not read as a boss page. */
 export const STATS_PATH = '/stats';
 
-/** As in the tactic list: at most 10 to include, 20 to exclude (the API's limits). */
+/** The ranking API's limits: at most 10 to include, 20 to exclude. */
 export const PICK_LIMIT = { include: 10, exclude: 20 } as const;
 
 export type RankingGroup = RankingSeason['difficulties'][number];
@@ -69,6 +69,7 @@ export function readSearch(search: string): SearchState {
   const armor = query.get('armor') as ArmorType | null;
   const difficulty = query.get('difficulty') as Difficulty | null;
   const include = ids(query.get('include'), PICK_LIMIT.include);
+  const tab = tabOf(query);
   return {
     boss: query.get('boss') || null,
     season: Number.isSafeInteger(season) && season > 0 ? season : null,
@@ -76,8 +77,9 @@ export function readSearch(search: string): SearchState {
     difficulty: difficulty && DIFFICULTIES.includes(difficulty) ? difficulty : null,
     include,
     exclude: ids(query.get('exclude'), PICK_LIMIT.exclude).filter((id) => !include.includes(id)),
-    tab: tabOf(query),
-    page: Number.isSafeInteger(page) && page > 1 ? page : 1,
+    tab,
+    // Only 순위별 and 많이 쓴 편성 have pages; an old ?view=compositions&page=3 opens 요약.
+    page: (tab === 'rank' || tab === 'comps') && Number.isSafeInteger(page) && page > 1 ? page : 1,
   };
 }
 
@@ -101,10 +103,6 @@ export function searchAddress(state: SearchState): string {
   const text = query.toString();
   return text ? `${STATS_PATH}?${text}` : STATS_PATH;
 }
-
-/** Whether any group of the season has teams: the 많이 쓴 편성 and 학생 사용률 tabs need them. */
-export const hasTeams = (ranking: RankingSeason) =>
-  ranking.difficulties.some((group) => group.teamClears > 0);
 
 /** [short] and [detail] are the Dropdown's narrow form; [ranking] null: no ranking data (88.17). */
 export type SeasonChoice = {

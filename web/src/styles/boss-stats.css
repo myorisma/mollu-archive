@@ -375,7 +375,8 @@
   background: none;
 }
 
-/* The past cuts: a table; under 40rem one card per season with label:value pairs. */
+/* The past cuts: a table; in a card under 56rem one card per season with label:value pairs. A
+   대결전 row with four cuts and their (15,000위) marks needs about 52rem (review of code PR 704). */
 .stat-past {
   width: 100%;
   border-collapse: collapse;
@@ -413,7 +414,7 @@
   font-weight: 700;
 }
 
-@media (width < 40rem) {
+@container stat-card (inline-size < 56rem) {
   .stat-past thead {
     position: absolute;
     width: 1px;
