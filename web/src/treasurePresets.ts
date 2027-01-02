@@ -21,6 +21,13 @@ export type TreasurePreset = {
   checkedOn: string;
   rows: number;
   cols: number;
+  /**
+   * The treasure names by size, `"<w>x<h>"` as the items write it (spec 11.1 "Exception: treasure
+   * names and pictures"); none for an event whose names are not known (861).
+   */
+  names?: Record<string, string>;
+  /** The page the names were read from. */
+  namesSource?: string;
   groups: TreasureGroup[];
 };
 
@@ -42,9 +49,25 @@ export function presetOf(eventId: number): TreasurePreset | undefined {
   return TREASURE_PRESETS.find((p) => p.eventId === eventId);
 }
 
-/** "1, 5, 9회차", or with [orLater] "13회차부터". */
-export function groupLabel(group: TreasureGroup): string {
-  return `${group.rounds.join(', ')}회차${group.orLater ? '부터' : ''}`;
+/** The highest round the round list names: the open-ended group's (92.6). */
+export function lastRound(preset: TreasurePreset): number {
+  return Math.max(...preset.groups.flatMap((g) => g.rounds));
+}
+
+/** 「3회차」, and for the last round of an open-ended group 「13회차 이후」 (92.6). */
+export function roundLabel(preset: TreasurePreset, round: number): string {
+  const open = round === lastRound(preset) && preset.groups.some((g) => g.orLater);
+  return `${round}회차${open ? ' 이후' : ''}`;
+}
+
+/** The group whose board [round] uses. */
+export function groupOf(preset: TreasurePreset, round: number): TreasureGroup {
+  return preset.groups.find((g) => g.rounds.includes(round)) ?? preset.groups[0];
+}
+
+/** A treasure's word: its name, or with none its size and 「보물」, unturned (「3×2 보물」; 92.6). */
+export function treasureWord(preset: TreasurePreset, item: { w: number; h: number }): string {
+  return preset.names?.[`${item.w}x${item.h}`] ?? `${item.w}×${item.h} 보물`;
 }
 
 /** The solver's round for one group: item ids are their place in the group, as strings. */

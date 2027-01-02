@@ -90,7 +90,8 @@ data class RaidPicture(
  * the SHA-256 in the code and be at most 1 MB; a PNG holds no chunk but the picture and its colour
  * information, the WebP background starts with `RIFF…WEBP`. A main story volume banner is checked as
  * such a PNG, then stored as lossless WebP ([EventMainPicture.lossless]), a 제약해제결전 boss picture as
- * lossy WebP ([EventMainPicture.banner]); the SHA-256 in the code is the WebP's, which must be at most
+ * lossy WebP ([EventMainPicture.banner]), a 보물찾기 treasure picture as lossy WebP at icon quality
+ * ([EventMainPicture.icon]); the SHA-256 in the code is the WebP's, which must be at most
  * 1 MB too. A bad or missing file stops before anything is written.
  * Nothing is ever removed here.
  */

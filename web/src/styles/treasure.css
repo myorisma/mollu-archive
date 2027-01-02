@@ -1,4 +1,4 @@
-/* 보물찾기 시뮬레이터 (direction.md 92.3). Built on surface, ig-field, ig-sub, the dropdown, the toggle plate, the shared
+/* 보물찾기 시뮬레이터 (direction.md 92.6). Built on surface, ig-field, ig-sub, the dropdown, the shared
    tag and text-action; the columns follow the page box by a container query (rules §8). */
 .page > .tr-page {
   max-width: none;
@@ -9,228 +9,157 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  margin-bottom: var(--space-3);
+  margin-bottom: var(--space-4);
 }
 
 .page .tr-title > h1 {
   margin: 0;
 }
 
-/* The event's name under the h1: one line, cut with … (its whole name in the title). */
-.tr-event {
-  overflow: hidden;
-  margin: 0 0 var(--space-3);
-  color: var(--ink);
-  font-size: var(--size-md);
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* Control row: 이벤트, 회차, 다음 회차, then 티켓 and 처음부터 pushed to the end from 40rem. */
+.tr-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3) var(--space-4);
+  margin: 0 0 var(--space-5);
 }
 
-/* Under 40rem the name steps one size down before the cut (rules 6). */
-@media (max-width: 40rem) {
-  .tr-event {
-    font-size: var(--size-sm);
+.tr-pick.is-event {
+  width: min(100%, 24rem);
+}
+
+.tr-pick.is-round {
+  width: 9.5rem;
+}
+
+.tr-pick > .dropdown {
+  width: 100%;
+}
+
+/* The event list is as wide as its longest name, so no name is cut (92.6). */
+.tr-pick.is-event .dropdown-list {
+  width: max-content;
+  max-width: calc(100cqi - 16px);
+}
+
+.tr-controls-end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+@container tr (inline-size >= 40rem) {
+  .tr-controls-end {
+    margin-inline-start: auto;
   }
 }
 
-.tr-lead {
-  max-width: 40rem;
-  margin: 0 0 var(--space-6);
-  color: var(--text);
-}
-
-.tr-cols {
-  display: grid;
-  gap: var(--space-6);
-  align-items: start;
-}
-
-.tr-side {
-  display: none;
-}
-
-.tr-page .surface > h2 {
-  margin: 0 0 var(--space-4);
-  font-size: var(--size-lg);
-}
-
-.tr-h3 {
-  margin: var(--space-6) 0 var(--space-2);
+.tr-ticket {
   color: var(--ink);
-  font-size: var(--size-sm);
-  font-weight: 700;
-}
-
-.tr-h3.is-first {
-  margin-top: 0;
-}
-
-/* Setup */
-.ig-field.tr-num {
-  width: 8rem;
-}
-
-.ig-field.tr-num .ig-field-input {
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-
-.tr-items {
-  display: grid;
-  margin: 0 0 var(--space-3);
-  padding: 0;
-  list-style: none;
-}
-
-.tr-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 2.75rem;
-  padding: var(--space-1) 0;
-  border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
-}
-
-.tr-item:last-child {
-  border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
-}
-
-.tr-item-name {
-  color: var(--ink);
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.tr-item-size {
-  margin-inline-start: auto;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.tr-tickets {
-  margin-top: var(--space-4);
-}
-
-.tr-reset {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-2);
-  margin-top: var(--space-6);
-  padding-top: var(--space-4);
-  border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
-}
-
-/* An item's swatch: its letter on one of the tag tones that carry a white word (AI pick, the
-   letter always carries the meaning). */
-.tr-swatch {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  border-radius: var(--radius-s);
-  color: #fff;
   font-size: var(--size-xs);
   font-weight: 700;
 }
 
-.tr-swatch.is-small {
-  width: 1.25rem;
-  height: 1.25rem;
-  font-size: var(--size-2xs);
+.ig-field.tr-num {
+  width: 6rem;
 }
 
-.tr-swatch.is-k0,
-.tr-cell.is-k0 {
-  background: var(--tag-regular);
+.ig-field.tr-num .ig-field-input {
+  font-variant-numeric: tabular-nums;
 }
 
-.tr-swatch.is-k1,
-.tr-cell.is-k1 {
-  background: var(--tag-archive);
-}
-
-.tr-swatch.is-k2,
-.tr-cell.is-k2 {
-  background: var(--tag-welfare);
-}
-
-.tr-swatch.is-k3,
-.tr-cell.is-k3 {
-  background: var(--tag-limited);
-}
-
-.tr-swatch.is-q {
-  background: var(--fog);
-  box-shadow: inset 0 0 0 1.5px var(--ink);
-  color: var(--ink);
-}
-
-.tr-swatch.is-none {
-  background: var(--field);
-  box-shadow: inset 0 0 0 1px var(--line);
-  color: var(--ink-muted);
-}
-
-/* Status */
-.tr-status {
+.tr-cols {
   display: grid;
-  gap: var(--space-1);
-  margin-bottom: var(--space-4);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+@container tr (inline-size >= 56rem) {
+  .tr-cols {
+    grid-template-columns: minmax(0, 1fr) 19rem;
+  }
+}
+
+/* Board section */
+.tr-board-sec {
+  padding: var(--space-4) var(--space-5);
+}
+
+.tr-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  margin: 0 0 var(--space-3);
 }
 
 .tr-status-line {
   margin: 0;
-  color: var(--ink-deep);
+  color: var(--ink);
+  font-size: var(--size-sm);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-/* Board: square cells sharing the width, at most 80px (so 9 columns fit the three columns at
-   1920). Cells keep 32px where the width allows (rules §2); a 9-column board at 320 goes under it
-   (about 26px) rather than scroll sideways. Each cell is a size container, so its text steps down
-   with its own width and never wraps. */
+.tr-assume {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.tr-assume.is-under {
+  display: none;
+}
+
+.tr-board-sec > .hint.error {
+  margin: 0 0 var(--space-3);
+}
+
+/* Board: nine square cells sharing the width, at most 80px each; a grid layer on top draws the
+   placed treasures and the preview over their cells, so the cells keep their places. */
 .tr-board-wrap {
-  --gap: 4px;
-  --cell: calc((100cqi - (var(--cols) - 1) * var(--gap)) / var(--cols));
+  --gap: 6px;
 
   position: relative;
-  width: min(100%, calc(var(--cols) * 80px + (var(--cols) - 1) * 4px));
-  container: tr-board / inline-size;
+  width: min(100%, calc(var(--cols) * 80px + (var(--cols) - 1) * var(--gap)));
 }
 
-.tr-board {
+.tr-board,
+.tr-layer {
   display: grid;
   grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
   gap: var(--gap);
 }
 
-/* 8px corners above 32px, 4px at 32px or less (rules §3): a step made of clamp(). */
+.tr-layer {
+  position: absolute;
+  inset: 0;
+  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  pointer-events: none;
+}
+
 .tr-cell {
+  position: relative;
   display: grid;
-  place-content: center;
-  justify-items: center;
+  place-items: center;
   min-width: 0;
   aspect-ratio: 1;
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: clamp(var(--radius-s), (var(--cell) - 32px) * 1000, var(--radius-m));
-  background: var(--surface);
+  border-radius: var(--radius-s);
+  background: var(--paper);
   color: var(--ink);
   font: inherit;
+  font-size: var(--size-sm);
   font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
   container-type: inline-size;
-}
-
-.tr-face {
-  display: grid;
-  justify-items: center;
-  white-space: nowrap;
-  line-height: 1;
 }
 
 .tr-cell:focus-visible {
@@ -239,7 +168,7 @@
 }
 
 .tr-cell.is-open {
-  background: color-mix(in srgb, var(--ink) var(--tint), var(--surface));
+  background: color-mix(in srgb, var(--ink) var(--tint), var(--paper));
 }
 
 .tr-cell.is-open:hover {
@@ -247,36 +176,17 @@
 }
 
 .tr-pct {
-  font-size: var(--size-md);
-  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
 .tr-pct small {
-  margin-inline-start: 1px;
-  font-size: var(--size-2xs);
-}
-
-/* The top cell: Bold % and 「추천」 inside a 2px ink edge (92.3; not --focus, not the --sun fill). */
-.tr-cell.is-top {
-  border: 2px solid var(--ink);
-}
-
-.tr-cell.is-top .tr-pct {
-  font-weight: 700;
-}
-
-.tr-top-word {
-  margin-top: 2px;
   font-size: var(--size-2xs);
 }
 
 .tr-cell.is-empty {
   border-style: dashed;
-  border-color: var(--line-off);
-  background: var(--field);
+  background: var(--fog);
   color: var(--ink-muted);
-  font-weight: 500;
 }
 
 .tr-cell.is-hit {
@@ -284,270 +194,347 @@
   background: var(--fog);
 }
 
-.tr-cell.is-item {
-  border: none;
-  color: #fff;
+/* Under a placed treasure: the box on the layer is drawn instead. */
+.tr-cell.is-under {
+  border-color: transparent;
+  background: transparent;
 }
 
-.tr-cell.is-hit .tr-face,
-.tr-cell.is-item .tr-face {
-  font-size: var(--size-md);
+/* 추천 R1: every open cell with the highest shown %, yellow with a ★ (92.6). */
+.tr-cell.is-best {
+  border: 2px solid var(--sun-edge);
+  background: var(--sun-best);
 }
 
-/* The cell whose menu is open: a 2px ink edge (the --focus ring is for keyboard focus only). */
-.tr-cell.is-menu {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-}
-
-@container (width < 3.5rem) {
-  .tr-pct {
-    font-size: var(--size-sm);
-  }
-}
-
-/* Small cells (390 with 7 or more columns, 320): one line at 2xs; the edge and the name say 추천. */
-@container (width < 2.5rem) {
-  .tr-pct,
-  .tr-cell.is-hit .tr-face,
-  .tr-cell.is-item .tr-face {
-    font-size: var(--size-2xs);
-  }
-
-  .tr-top-word {
-    display: none;
-  }
-}
-
-/* Under 30px the % sign goes; the number and the cell's name keep it. */
-@container (width < 1.9rem) {
-  .tr-pct small {
-    display: none;
-  }
-}
-
-.tr-board-hint {
-  margin-top: var(--space-2);
-}
-
-/* The cell menu: a small floating list under the pressed cell. */
-.tr-menu {
+.tr-star {
   position: absolute;
-  z-index: 5;
-  top: calc((var(--r) + 1) * (100% / var(--rows)) + 6px);
-  left: clamp(0px, calc(var(--c) * (100% / var(--cols)) - 4rem), calc(100% - 15rem));
-  width: min(15rem, 100%);
-  padding: var(--space-1) 0;
+  top: 2px;
+  right: 4px;
+  display: none;
+  color: var(--sun-edge);
+  font-size: var(--size-2xs);
+  line-height: 1;
+}
+
+@container (inline-size >= 3rem) {
+  .tr-star {
+    display: block;
+  }
+}
+
+.tr-placed,
+.tr-ghost {
+  position: relative;
+  display: grid;
+  grid-row: var(--r) / span var(--h);
+  grid-column: var(--c) / span var(--w);
+  place-items: center;
+  overflow: hidden;
   border-radius: var(--radius-m);
-  background: var(--paper);
-  box-shadow:
-    var(--shadow-float),
-    0 0 0 1px var(--line);
+  container-type: size;
 }
 
-:root[data-theme="dark"] .tr-menu {
-  background: var(--mist);
-  box-shadow:
-    var(--shadow-float),
-    0 0 0 1px var(--line-strong);
+.tr-placed {
+  border: 2px solid var(--link);
+  background: color-mix(in srgb, var(--sky) 30%, var(--paper));
 }
 
-.tr-menu-title {
-  margin: 0;
-  padding: var(--space-2) var(--space-4) var(--space-1);
+.tr-ghost {
+  z-index: 1;
+  border: 2px dashed var(--link);
+  background: color-mix(in srgb, var(--link) 12%, transparent);
+}
+
+.tr-ghost.is-bad {
+  border-color: var(--error);
+  background: color-mix(in srgb, var(--error) 10%, transparent);
+}
+
+.tr-pic {
+  width: 92%;
+  height: 92%;
+  background: var(--pic) center / contain no-repeat;
+}
+
+.tr-ghost .tr-pic {
+  opacity: 0.55;
+}
+
+/* A turned treasure turns its picture: the picture is laid out unturned, then turned in place. */
+.tr-placed.is-turned .tr-pic,
+.tr-ghost.is-turned .tr-pic {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 92cqh;
+  height: 92cqw;
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+
+.tr-letter {
+  color: var(--ink);
+  font-size: var(--size-md);
+  font-weight: 700;
+}
+
+.tr-hint {
+  margin: var(--space-3) 0 0;
   color: var(--ink-muted);
   font-size: var(--size-xs);
-  font-weight: 700;
 }
 
-.tr-menu-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  min-height: 2.75rem;
-  padding: 0 var(--space-4);
-  border: none;
-  background: none;
+.tr-hint kbd {
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--paper);
   color: var(--ink);
   font: inherit;
-  font-size: var(--size-sm);
   font-weight: 700;
-  text-align: start;
-  white-space: nowrap;
-  cursor: pointer;
 }
 
-.tr-menu-item:hover,
-.tr-menu-item:focus-visible {
-  background: var(--fog);
+.tr-fine {
+  display: none;
 }
 
-.tr-menu-item:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: -2px;
+@media (hover: hover) and (pointer: fine) {
+  .tr-fine {
+    display: inline;
+  }
+
+  .tr-coarse {
+    display: none;
+  }
 }
 
-.tr-menu-item.is-clear {
-  border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
-}
-
-.tr-menu-item[aria-disabled="true"] {
-  color: var(--ink-muted);
-  cursor: default;
-}
-
-.tr-menu-item[aria-disabled="true"]:hover {
-  background: none;
-}
-
-/* Legend and the assumption line */
 .tr-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  margin: var(--space-4) 0 0;
+  gap: 6px 14px;
+  margin: var(--space-3) 0 0;
   padding: 0;
-  color: var(--text);
-  font-size: var(--size-xs);
   list-style: none;
-}
-
-.tr-legend li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  white-space: nowrap;
-}
-
-/* The top cell in the legend: its 2px ink edge on the surface (AI pick). */
-.tr-top-sample {
-  box-sizing: border-box;
-  width: 1.25rem;
-  height: 1.25rem;
-  border: 2px solid var(--ink);
-  border-radius: var(--radius-s);
-  background: var(--surface);
-}
-
-.tr-scale {
-  width: 3rem;
-  height: 1.25rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
-  background: linear-gradient(
-    90deg,
-    var(--surface),
-    color-mix(in srgb, var(--ink) 24%, var(--surface))
-  );
-}
-
-.tr-assume {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  max-width: 40rem;
-  margin: var(--space-4) 0 0;
-  padding-top: var(--space-3);
-  border-top: 2px dotted var(--line);
   color: var(--ink-muted);
   font-size: var(--size-xs);
-  line-height: 1.6;
+  font-weight: 700;
 }
 
-/* 남은 것 (from 90rem) */
-.tr-best {
+.tr-sw {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-inline-end: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  vertical-align: -3px;
+}
+
+.tr-sw.is-none {
+  border-style: dashed;
+  background: var(--fog);
+}
+
+.tr-sw.is-low {
+  background: color-mix(in srgb, var(--ink) 6%, var(--paper));
+}
+
+.tr-sw.is-high {
+  background: color-mix(in srgb, var(--ink) 24%, var(--paper));
+}
+
+.tr-sw.is-best {
+  border: 2px solid var(--sun-edge);
+  background: var(--sun-best);
+}
+
+/* 보물 panel */
+.tr-side {
+  padding: var(--space-4);
+}
+
+.tr-page .tr-side > h2 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--size-md);
+}
+
+.tr-tiles {
+  display: grid;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.tr-best li {
-  display: flex;
+.tr-tile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-2);
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+}
+
+.tr-tile.is-on {
+  padding: 5px 7px;
+  border: 2px solid var(--link);
+  background: color-mix(in srgb, var(--sky) 18%, var(--paper));
+}
+
+.tr-tile.is-done {
+  opacity: 0.55;
+}
+
+.tr-tile-main {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
   min-height: 2.75rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.tr-tile-main:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-s);
+}
+
+.tr-tile-face {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 57px;
+}
+
+.tr-tile .tr-tile-face > .tr-pic {
+  width: 100%;
+  height: 100%;
+}
+
+.tr-tile-face.is-letter,
+.tr-tile-face.is-q {
+  color: var(--ink-muted);
+  font-size: var(--size-md);
+  font-weight: 700;
+}
+
+.tr-tile-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tr-tile-name {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.tr-best-name {
-  color: var(--ink);
-  font-weight: 700;
-}
-
-.tr-best-at {
-  margin-inline-start: auto;
-  color: var(--text);
+/* A name of 9 characters or more steps one size down before the cut (92.6, rules 6). */
+.tr-tile-name.is-long {
   font-size: var(--size-xs);
 }
 
-.tr-best-p {
-  min-width: 3rem;
-  color: var(--ink-deep);
+.tr-tile-meta {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  text-align: end;
+  white-space: nowrap;
 }
 
-/* Under 52rem one column, the board first (92.3). */
-@container tr (width < 52rem) {
-  .tr-cols .tr-board-sec {
-    order: -1;
-  }
+.tr-turn {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-inline-start: 10px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--link);
+  font: inherit;
+  font-size: var(--size-md);
+  cursor: pointer;
 }
 
-/* 320: the h1 one step smaller, so it stays on one line (rules §6); tighter cell gaps. */
-@container tr (width < 22rem) {
-  .page .tr-title > h1 {
-    font-size: var(--size-xl);
-    white-space: nowrap;
-  }
-
-  .tr-board-wrap {
-    --gap: 2px;
-  }
+.tr-turn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
-@container tr (width >= 52rem) {
-  .tr-cols {
-    grid-template-columns: 24rem minmax(0, 1fr);
-  }
+/* The ↻ column stays in every tile, so choosing one moves nothing (92.6). */
+.tr-tile:not(.is-on) .tr-turn {
+  visibility: hidden;
 }
 
-@container tr (width >= 90rem) {
-  .tr-cols {
-    grid-template-columns: 24rem auto minmax(20rem, 1fr);
-  }
+.tr-plain {
+  margin: var(--space-3) 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
 
-  .tr-cols .tr-side {
-    display: block;
-  }
-
-  .tr-board-sec > .tr-status,
-  .tr-board-sec > .tr-legend {
-    display: none;
+@container tr (inline-size < 40rem) {
+  .tr-pick.is-event {
+    width: 100%;
   }
 
   .tr-board-sec {
-    min-width: 30rem;
+    padding: var(--space-3);
+  }
+
+  .tr-board-wrap {
+    --gap: 3px;
+  }
+
+  /* 12px, the floor; no 「%」 sign (the name keeps it). */
+  .tr-cell {
+    font-size: var(--size-2xs);
+  }
+
+  .tr-pct small {
+    display: none;
+  }
+
+  .tr-head .tr-assume {
+    display: none;
+  }
+
+  .tr-assume.is-under {
+    display: block;
+    margin-top: var(--space-2);
+  }
+
+  .tr-tile-main {
+    grid-template-columns: 56px minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .tr-turn {
+    margin-inline-start: 8px;
+  }
+
+  .tr-tile-face {
+    width: 56px;
+    height: 44px;
   }
 }
 
 @media (forced-colors: active) {
-  .tr-cell {
-    border: 1px solid CanvasText;
-  }
-
-  .tr-cell.is-empty {
-    border-style: dashed;
-  }
-
-  .tr-cell.is-top {
-    outline: 3px solid Highlight;
-  }
-
-  .tr-menu-item[aria-disabled="true"] {
-    color: GrayText;
+  .tr-cell.is-best,
+  .tr-placed {
+    border-color: Highlight;
   }
 }

@@ -134,8 +134,11 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
       '.future-card:not(.is-square-art) .ig-boss left: max(100cqw - var(--w), 75cqw - var(--fx) * var(--w) / 100)',
       // The 미래시 timeline's week, a share of its own box (never zoomed).
       '.future-htl --week: max(5.5rem, (100cqi - var(--lane-name)) / 8)',
-      // The 보물찾기 board's cell, a share of the board's own box (never zoomed; direction.md 92.3).
-      '.tr-board-wrap --cell: calc((100cqi - (var(--cols) - 1) * var(--gap)) / var(--cols))',
+      // 보물찾기 (direction.md 92.6): the event list at most the page box, and a turned picture
+      // laid out in its box's turned sides (never zoomed).
+      '.tr-pick.is-event .dropdown-list max-width: calc(100cqi - 16px)',
+      '.tr-placed.is-turned .tr-pic, .tr-ghost.is-turned .tr-pic width: 92cqh',
+      '.tr-placed.is-turned .tr-pic, .tr-ghost.is-turned .tr-pic height: 92cqw',
     ]);
     expect(onlyRule('.fcard-card').get('container-type')).toBe('size');
     expect(onlyRule('.fcard-over').get('container-type')).toBe('size');

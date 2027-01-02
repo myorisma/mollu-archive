@@ -22,8 +22,7 @@
     "styles/recruitment.css": 3,
     "styles/student-detail.css": 1,
     "styles/student-portrait.css": 2,
-    "styles/tag.css": 4,
-    "styles/treasure.css": 2
+    "styles/tag.css": 4
   },
   "T2 radius literal": {
     "styles/account.css": 9,
@@ -118,6 +117,6 @@
     "pages/FutureTimeline.tsx": 3,
     "pages/HomeOngoing.tsx": 1,
     "pages/StudentDetailPage.tsx": 2,
-    "pages/TreasurePage.tsx": 3
+    "pages/TreasurePage.tsx": 2
   }
 }

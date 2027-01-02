@@ -29,7 +29,9 @@ import java.security.MessageDigest
 import java.util.HexFormat
 import javax.imageio.ImageIO
 import javax.imageio.stream.MemoryCacheImageInputStream
+import kotlin.io.path.readBytes
 import kotlin.io.path.writeBytes
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -240,6 +242,10 @@ class RaidPictureFillTest : BaseDataDbTest() {
         val stored = store.read(keys.first())!!
         assertEquals("RIFF", String(stored, 0, 4))
         assertEquals("WEBP", String(stored, 8, 4))
+        // The icon encoding (lossy q95, sharp YUV), not the banner or the lossless one.
+        val source = folder.resolve(pictures.first().fileName).readBytes()
+        assertContentEquals(EventMainPicture.icon(source), stored)
+        assertFalse(EventMainPicture.banner(source).contentEquals(stored))
 
         val result = filler.run(store) { if (it == RaidPictureKind.TREASURE) pictures else emptyList() }
 

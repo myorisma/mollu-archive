@@ -1,10 +1,13 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TreasurePreset } from '../treasurePresets';
 import { TreasurePage } from './TreasurePage';
 
-/** Made-up presets: a 1 × 3 board with two round groups, and a board nothing fits on. */
+/**
+ * Made-up presets (direction.md 92.6): a 1 × 3 board with a named 2×1 treasure in rounds 1 and 3
+ * and an unnamed 1×1 from round 2 on; a board nothing fits on; a 2 × 3 board for turning.
+ */
 const PRESETS: TreasurePreset[] = [
   {
     eventId: 901,
@@ -13,6 +16,8 @@ const PRESETS: TreasurePreset[] = [
     checkedOn: '2026-02-01',
     rows: 1,
     cols: 3,
+    names: { '2x1': '가짜 탕후루' },
+    namesSource: 'made up',
     groups: [
       { rounds: [1, 3], items: [{ w: 2, h: 1, count: 1 }] },
       { rounds: [2], orLater: true, items: [{ w: 1, h: 1, count: 1 }] },
@@ -27,14 +32,27 @@ const PRESETS: TreasurePreset[] = [
     cols: 1,
     groups: [{ rounds: [1], orLater: true, items: [{ w: 2, h: 1, count: 1 }] }],
   },
+  {
+    eventId: 903,
+    startsOn: '2026-01-01',
+    source: 'made up',
+    checkedOn: '2026-01-01',
+    rows: 2,
+    cols: 3,
+    groups: [{ rounds: [1], orLater: true, items: [{ w: 2, h: 1, count: 1 }] }],
+  },
 ];
 
-function stubEvent(name: string | 'fail' = '가짜 이벤트') {
-  const fetch = vi.fn(async (_url: string) =>
-    name === 'fail'
-      ? new Response(null, { status: 500 })
-      : Response.json({ eventId: 901, name, runs: [], currencies: [] }),
-  );
+type Treasure = { width: number; height: number; boardUrl: string | null; iconUrl: string | null };
+
+function stubEvent(name: string | 'fail' = '가짜 이벤트', treasures: Treasure[] = []) {
+  const fetch = vi.fn(async (url: string) => {
+    if (name === 'fail') return new Response(null, { status: 500 });
+    if (String(url) === '/api/v1/events')
+      return Response.json({ events: [{ eventId: 861, name: '가짜 바다', runs: [] }] });
+    const id = Number(String(url).split('/').at(-1));
+    return Response.json({ eventId: id, name, runs: [], currencies: [], treasures });
+  });
   vi.stubGlobal('fetch', fetch);
   return fetch;
 }
@@ -44,95 +62,180 @@ function renderPage(preset = PRESETS[0]) {
   return render(<RouterProvider router={router} />);
 }
 
+const cell = (name: string | RegExp) => screen.getByRole('button', { name });
+const status = () => document.querySelector('.tr-status-line')?.textContent;
+
+function pickRound(label: string) {
+  fireEvent.click(screen.getByRole('combobox', { name: '회차' }));
+  fireEvent.click(screen.getByRole('option', { name: label }));
+}
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
 
 describe('TreasurePage', () => {
-  it("opens on the event's first round group, its name under the h1 from the event's own answer", async () => {
+  it('opens on round 1 with the event picked by its name, asking for the event and the list', async () => {
     const fetch = stubEvent();
     renderPage();
-    const name = () => document.querySelector('.tr-event')?.textContent;
+    const event = screen.getByRole('combobox', { name: '이벤트' });
     // Before the answer, the event reads by its ID.
-    expect(name()).toBe('이벤트 901');
-    await waitFor(() => expect(name()).toBe('가짜 이벤트'));
-    expect(fetch).toHaveBeenCalledTimes(1);
-    expect(String(fetch.mock.calls[0]?.[0])).toBe('/api/v1/events/901');
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('보물찾기 시뮬레이터');
-
-    // The round groups are the one picker: no event box, nothing to type, no rotation box.
-    const rounds = screen.getByRole('group', { name: '회차' });
-    expect(
-      [...rounds.querySelectorAll('button')].map((b) => [
-        b.textContent,
-        b.getAttribute('aria-pressed'),
-      ]),
-    ).toEqual([
-      ['1, 3회차', 'true'],
-      ['2회차부터', 'false'],
+    expect(event.textContent).toContain('이벤트 901');
+    await waitFor(() => expect(event.textContent).toContain('가짜 이벤트'));
+    expect(fetch.mock.calls.map((c) => String(c[0])).sort()).toEqual([
+      '/api/v1/events',
+      '/api/v1/events/901',
     ]);
-    expect(screen.queryByRole('combobox')).toBeNull();
-    expect(screen.queryByText('고르지 않음')).toBeNull();
-    expect(screen.getByText('2×1, 1개')).toBeTruthy();
-    expect(screen.getByRole('button', { name: '1줄 2칸, 100%, 추천' })).toBeTruthy();
-    expect(screen.queryByRole('textbox', { name: '가로' })).toBeNull();
-    expect(screen.queryByRole('button', { name: '+ 보물 추가' })).toBeNull();
-    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('보물찾기 시뮬레이터');
+    expect(screen.getByRole('combobox', { name: '회차' }).textContent).toContain('1회차');
+    expect(cell('1줄 2칸, 100%, 가장 높은 칸')).toBeTruthy();
+    expect(screen.queryByRole('group', { name: '회차' })).toBeNull();
   });
 
-  it('keeps the ID name when the event does not answer', async () => {
-    const fetch = stubEvent('fail');
-    renderPage();
-    await waitFor(() => expect(fetch).toHaveBeenCalled());
-    expect(document.querySelector('.tr-event')?.textContent).toBe('이벤트 901');
-  });
-
-  it('counts the board, marks a cell, moves by arrows and starts over', () => {
+  it('lists one round each, the last 「… 이후」; a pick and 「다음 회차」 empty the board', () => {
     stubEvent();
     renderPage();
-    expect(screen.getByRole('button', { name: '1줄 1칸, 50%' })).toBeTruthy();
-    expect(screen.getAllByText('남은 보물 1개, 남은 칸 3개').length).toBeGreaterThan(0);
+    fireEvent.click(cell('1줄 1칸, 50%'));
+    expect(cell('1줄 1칸, 빈 칸')).toBeTruthy();
+    fireEvent.click(screen.getByRole('combobox', { name: '회차' }));
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+      '1회차',
+      '2회차',
+      '3회차 이후',
+    ]);
+    fireEvent.click(screen.getByRole('option', { name: '2회차' }));
+    // Round 2 is the 1×1 board, and the mark is gone.
+    expect(cell('1줄 1칸, 33%, 가장 높은 칸')).toBeTruthy();
+    fireEvent.click(cell('1줄 1칸, 33%, 가장 높은 칸'));
+    fireEvent.click(screen.getByRole('button', { name: '다음 회차 ›' }));
+    expect(screen.getByRole('combobox', { name: '회차' }).textContent).toContain('3회차 이후');
+    expect(cell('1줄 1칸, 50%')).toBeTruthy();
+    // On the last round it starts the same board again.
+    fireEvent.click(cell('1줄 1칸, 50%'));
+    fireEvent.click(screen.getByRole('button', { name: '다음 회차 ›' }));
+    expect(screen.getByRole('combobox', { name: '회차' }).textContent).toContain('3회차 이후');
+    expect(cell('1줄 1칸, 50%')).toBeTruthy();
+  });
 
-    const first = screen.getByRole('button', { name: '1줄 1칸, 50%' });
-    first.focus();
-    fireEvent.keyDown(first, { key: 'ArrowRight' });
-    expect(document.activeElement?.getAttribute('aria-label')).toBe('1줄 2칸, 100%, 추천');
-    fireEvent.click(first);
-    expect(screen.getByRole('menuitem', { name: '지우기' }).getAttribute('aria-disabled')).toBe(
-      'true',
-    );
-    fireEvent.click(screen.getByRole('menuitem', { name: '빈 칸' }));
-    expect(screen.getByRole('button', { name: '1줄 1칸, 빈 칸' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: '1줄 3칸, 100%' })).toBeTruthy();
-    expect(screen.getAllByText('남은 보물 1개, 남은 칸 2개').length).toBeGreaterThan(0);
-
+  it('marks 빈 칸 with no treasure chosen and clears it on a second press; 처음부터 keeps the round', () => {
+    stubEvent();
+    renderPage();
+    expect(status()).toBe('남은 보물 1개, 남은 칸 3개');
+    fireEvent.click(cell('1줄 1칸, 50%'));
+    expect(cell('1줄 1칸, 빈 칸')).toBeTruthy();
+    expect(cell('1줄 3칸, 100%, 가장 높은 칸')).toBeTruthy();
+    expect(status()).toBe('남은 보물 1개, 남은 칸 2개');
+    fireEvent.click(cell('1줄 1칸, 빈 칸'));
+    expect(cell('1줄 1칸, 50%')).toBeTruthy();
+    pickRound('2회차');
+    fireEvent.click(cell(/^1줄 1칸/));
     fireEvent.click(screen.getByRole('button', { name: '처음부터' }));
-    expect(screen.getByRole('button', { name: '1줄 1칸, 50%' })).toBeTruthy();
-  });
-
-  it('loads another round group and clears the marks', () => {
-    stubEvent();
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: /^1줄 1칸/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: '빈 칸' }));
-    fireEvent.click(screen.getByRole('button', { name: '2회차부터' }));
-    expect(screen.getByRole('button', { name: '2회차부터' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
-    expect(screen.getByText('1×1, 1개')).toBeTruthy();
-    // A 1×1 item on three cells: a third each, and no cell is marked any more.
-    expect(screen.getByRole('button', { name: '1줄 1칸, 33%, 추천' })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: '회차' }).textContent).toContain('2회차');
     expect(screen.queryByRole('button', { name: /빈 칸$/ })).toBeNull();
   });
 
-  it('keeps the marks when the round group already on is pressed again', () => {
+  it('places a chosen treasure by its shape, refuses a place it does not fit, and takes it off', () => {
     stubEvent();
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: /^1줄 1칸/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: '빈 칸' }));
-    fireEvent.click(screen.getByRole('button', { name: '1, 3회차' }));
-    expect(screen.getByRole('button', { name: '1줄 1칸, 빈 칸' })).toBeTruthy();
+    const tile = screen.getByRole('button', { name: '가짜 탕후루 2×1 · 남은 1/1개' });
+    fireEvent.click(tile);
+    expect(tile.getAttribute('aria-pressed')).toBe('true');
+    expect(document.querySelector('.tr-hint')?.textContent).toContain(
+      '가짜 탕후루를 놓을 곳을 누르세요.',
+    );
+    // From the last cell the 2×1 runs off the board: nothing happens.
+    fireEvent.click(cell('1줄 3칸, 50%'));
+    expect(document.querySelectorAll('.tr-placed')).toHaveLength(0);
+    fireEvent.click(cell('1줄 2칸, 100%, 가장 높은 칸'));
+    expect(document.querySelectorAll('.tr-placed')).toHaveLength(1);
+    expect(cell('1줄 3칸, 가짜 탕후루, 2칸, 1줄 2칸부터 가로')).toBeTruthy();
+    expect(status()).toBe('남은 보물 0개, 남은 칸 1개');
+    expect(screen.getByRole('button', { name: '가짜 탕후루 2×1 · 남은 0/1개' })).toBeTruthy();
+    // All placed: a press on an open cell does nothing.
+    fireEvent.click(cell(/^1줄 1칸/));
+    expect(document.querySelectorAll('.tr-placed')).toHaveLength(1);
+    // A press on the placed treasure takes it off, in any state.
+    fireEvent.click(cell(/^1줄 2칸, 가짜 탕후루/));
+    expect(document.querySelectorAll('.tr-placed')).toHaveLength(0);
+    expect(status()).toBe('남은 보물 1개, 남은 칸 3개');
+  });
+
+  it('turns the chosen treasure by R or ↻, and Escape lets it go', () => {
+    stubEvent();
+    renderPage(PRESETS[2]);
+    const tile = screen.getByRole('button', { name: '2×1 · 남은 1/1개' });
+    fireEvent.click(tile);
+    fireEvent.keyDown(window, { key: 'r' });
+    fireEvent.click(cell(/^1줄 3칸/));
+    expect(cell('2줄 3칸, 2×1 보물, 2칸, 1줄 3칸부터 세로')).toBeTruthy();
+    fireEvent.click(cell(/^1줄 3칸/));
+    // ↻ turns it back: now it lies flat from 1줄 2칸.
+    fireEvent.click(screen.getByRole('button', { name: '2×1 보물 돌리기' }));
+    fireEvent.click(cell(/^1줄 2칸/));
+    expect(cell('1줄 3칸, 2×1 보물, 2칸, 1줄 2칸부터 가로')).toBeTruthy();
+    fireEvent.keyDown(cell(/^2줄 1칸/), { key: 'Escape' });
+    expect(tile.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('marks 「모양 모름」 cells as ?', () => {
+    stubEvent();
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: /모양 모름/ }));
+    fireEvent.click(cell('1줄 1칸, 50%'));
+    expect(cell('1줄 1칸, 보물 (모양 모름)')).toBeTruthy();
+    // A hit on the first cell: the 2×1 lies on cells 1 and 2.
+    expect(cell('1줄 2칸, 100%, 가장 높은 칸')).toBeTruthy();
+    expect(cell('1줄 3칸, 0%')).toBeTruthy();
+    // The treasure found there goes over the ?, which it replaces.
+    fireEvent.click(screen.getByRole('button', { name: /^가짜 탕후루 2×1/ }));
+    fireEvent.click(cell('1줄 1칸, 보물 (모양 모름)'));
+    expect(cell('1줄 1칸, 가짜 탕후루, 2칸, 1줄 1칸부터 가로')).toBeTruthy();
+    expect(status()).toBe('남은 보물 0개, 남은 칸 1개');
+  });
+
+  it('marks every tied highest cell and names them in the live line', () => {
+    stubEvent();
+    renderPage();
+    pickRound('2회차');
+    expect(document.querySelectorAll('.tr-cell.is-best')).toHaveLength(3);
+    expect(screen.getByRole('status').textContent).toBe(
+      '남은 보물 1개, 남은 칸 3개. 가장 높은 칸 3곳: 1줄 1칸, 1줄 2칸, 1줄 3칸 (33%)',
+    );
+  });
+
+  it("shows the treasures' pictures from the event, and the letter where one is missing", async () => {
+    stubEvent('가짜 이벤트', [
+      { width: 2, height: 1, boardUrl: '/images/board.webp', iconUrl: '/images/icon.webp' },
+    ]);
+    const { container } = renderPage();
+    await waitFor(() =>
+      expect(
+        (
+          container.querySelector('.tr-tile-face .tr-pic') as HTMLElement | null
+        )?.style.getPropertyValue('--pic'),
+      ).toBe('url("/images/icon.webp")'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^가짜 탕후루 2×1/ }));
+    fireEvent.click(cell('1줄 1칸, 50%'));
+    expect(
+      (container.querySelector('.tr-placed .tr-pic') as HTMLElement | null)?.style.getPropertyValue(
+        '--pic',
+      ),
+    ).toBe('url("/images/board.webp")');
+    // Round 2's 1×1 has neither a name nor a picture: the size alone, the letter as its picture.
+    pickRound('2회차');
+    const tile = screen.getByRole('button', { name: '1×1 · 남은 1/1개' });
+    expect(within(tile).queryByText('1×1 보물')).toBeNull();
+    expect(tile.querySelector('.tr-tile-face')?.textContent).toBe('A');
+  });
+
+  it('keeps the ID name and the letters when the event does not answer', async () => {
+    const fetch = stubEvent('fail');
+    renderPage();
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole('combobox', { name: '이벤트' }).textContent).toContain('이벤트 901');
+    expect(document.querySelector('.tr-tile-face')?.textContent).toBe('A');
   });
 
   it('gives the too-many line, never a number, for a board past the limit', () => {
@@ -143,48 +246,21 @@ describe('TreasurePage', () => {
       cols: 9,
       groups: [{ rounds: [1], orLater: true, items: [{ w: 1, h: 1, count: 40 }] }],
     });
-    expect(
-      screen.getAllByText('칸이나 보물이 너무 많아 계산할 수 없습니다.').length,
-    ).toBeGreaterThan(0);
+    expect(screen.getByText('칸이나 보물이 너무 많아 계산할 수 없습니다.')).toBeTruthy();
     expect(document.querySelector('.tr-pct')).toBeNull();
   });
 
   it('says so when nothing fits on the board', () => {
     stubEvent();
     renderPage(PRESETS[1]);
-    expect(screen.getByRole('button', { name: '1회차부터' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
-    expect(screen.getAllByText('배치할 수 없습니다. 입력을 확인해 주세요.').length).toBeGreaterThan(
-      0,
-    );
+    expect(screen.getByText('배치할 수 없습니다. 입력을 확인해 주세요.')).toBeTruthy();
   });
 
   it('counts tickets down per opened cell, down to 0', () => {
     stubEvent();
     renderPage();
-    fireEvent.change(screen.getByRole('textbox', { name: '티켓 (선택)' }), {
-      target: { value: '1' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: /^1줄 1칸/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: '빈 칸' }));
-    expect(screen.getAllByText('남은 보물 1개, 남은 칸 2개, 남은 티켓 0장').length).toBeGreaterThan(
-      0,
-    );
-  });
-
-  it("lists a certain open cell as the item's best cell, reads the status out, and shows 추천 in the legend", () => {
-    stubEvent();
-    const { container } = renderPage();
-    const best = container.querySelector('.tr-best li');
-    expect(best?.textContent).toContain('1줄 2칸');
-    expect(best?.textContent).toContain('100%');
-    expect(screen.getByRole('status').textContent).toBe('남은 보물 1개, 남은 칸 3개');
-    const legend = container.querySelector('.tr-board-sec .tr-legend');
-    expect(legend?.textContent).toContain('보물 A 2×1');
-    const top = [...(legend?.querySelectorAll('li') ?? [])].find((li) =>
-      li.querySelector('.tr-top-sample'),
-    );
-    expect(top?.textContent?.trim()).toBe('추천');
+    fireEvent.change(screen.getByRole('textbox', { name: '티켓' }), { target: { value: '1' } });
+    fireEvent.click(cell(/^1줄 1칸/));
+    expect(status()).toBe('남은 보물 1개, 남은 칸 2개, 남은 티켓 0장');
   });
 });
