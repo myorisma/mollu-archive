@@ -2955,8 +2955,8 @@ test('at 390 the home band portraits are links in order, their rings inside the 
   expect(hrefs.every((href) => /^\/students\/\d+$/.test(href ?? ''))).toBe(true);
 
   // The band's scroll as it stands once it has stopped moving: the same scrollLeft over two frames.
-  // An arrow key scrolls with an animation in WebKit, which otherwise goes on after the checks
-  // below start and moves a just-focused link back out of view.
+  // An arrow key scrolls with an animation (Chromium and WebKit), which otherwise goes on after the
+  // checks below start and moves a just-focused link back out of view.
   const settled = () =>
     scroller.evaluate(
       (el) =>
@@ -2988,6 +2988,7 @@ test('at 390 the home band portraits are links in order, their rings inside the 
       // The ring is 2px, 2px out: 4px round the link.
       return {
         href: link.getAttribute('href'),
+        numbers: `scrollLeft ${band.scrollLeft}, ring ${ring.left - 4}..${ring.right + 4}, band left ${box.left}, clientWidth ${band.clientWidth}`,
         inside:
           ring.left - 4 >= box.left - 0.5 &&
           ring.right + 4 <= box.left + band.clientWidth + 0.5 &&
@@ -2995,7 +2996,7 @@ test('at 390 the home band portraits are links in order, their rings inside the 
           ring.bottom + 4 <= box.top + band.clientHeight + 0.5,
       };
     });
-    expect(m.inside, `${m.href}: the focus ring inside the band`).toBe(true);
+    expect(m.inside, `${m.href}: the focus ring inside the band (${m.numbers})`).toBe(true);
     seen.push(m.href);
   }
   expect(seen).toEqual(hrefs);
