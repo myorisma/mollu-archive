@@ -1,5 +1,12 @@
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import { Link, useLocation } from 'react-router';
 import { ApiError, type Boss, type BossSkill, type Difficulty, fetchBossSkills } from '../api';
 import { difficultyOptions, skillsFor, skillText } from '../bossStats';
 import { TerrainIcon, useIcons } from '../components/GameIcons';
@@ -62,8 +69,10 @@ export function RaidBossPage({ bossKey }: { bossKey: string }) {
   const [reloads, setReloads] = useState(0);
   const answer = useRaidData(reloads);
   const [skills, setSkills] = useState<BossSkill[] | 'failed' | null>(null);
-  // Asked with the page, so the 보상 tab is known before the tabs are drawn (88.16).
+  // Asked with the page. Only an address that opens on 보상 waits for it; elsewhere the tab joins the
+  // row when the answer comes (88.16).
   const rewards = useBossRewards(bossKey);
+  const opensOnRewards = new URLSearchParams(useLocation().search).get('tab') === 'rewards';
 
   // [reloads] is in the list to ask again after a failure.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
@@ -93,7 +102,8 @@ export function RaidBossPage({ bossKey }: { bossKey: string }) {
   );
   if (
     answer === null ||
-    (answer.status === 'loaded' && (skills === null || rewards.rewards === null))
+    (answer.status === 'loaded' &&
+      (skills === null || (opensOnRewards && rewards.rewards === null)))
   )
     return (
       <div className="raids">
@@ -178,6 +188,15 @@ function BossView({
   const withRewards = answer === 'failed' || (answer !== null && hasBossRewards(answer, rows));
   const tabs = withRewards ? TABS : TABS.slice(0, 2);
   const [tab, setTab] = useAddressTab(tabs);
+  // A retry that answers with no rewards takes the tab and its panel away under the focus: the
+  // focus goes to the first tab (rules §12).
+  const hadRewards = useRef(withRewards);
+  useLayoutEffect(() => {
+    const lost = hadRewards.current && !withRewards;
+    hadRewards.current = withRewards;
+    if (lost && (document.activeElement === null || document.activeElement === document.body))
+      document.getElementById('raid-tab-skills')?.focus();
+  }, [withRewards]);
   const latest = featuredRow(rows);
   const cutSeason = japanNewestFirst(own).find((season) => ranking?.get(season.id)?.cut != null);
   const cut = cutSeason && ranking?.get(cutSeason.id);
@@ -362,7 +381,7 @@ function BossView({
                     </section>
                   )
                 }
-                stats={<BossStats stats={boss.stats} picked={picked} />}
+                stats={boss.stats.length > 0 && <BossStats stats={boss.stats} picked={picked} />}
               />
             </>
           )}

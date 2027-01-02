@@ -685,16 +685,24 @@ test('no 능력치 table scrolls from 1280 to 1920, with long names and numbers'
       await page.setViewportSize({ width, height: 900 });
       await page.goto(path);
       await expect(main(page).locator('.raid-stats table').first()).toBeVisible();
-      const scrolls = await main(page)
-        .locator('.raid-stats .raid-stat-scroll')
-        .evaluateAll((boxes) =>
-          boxes
-            .filter((box) => box.scrollWidth > box.clientWidth + 1)
-            .map(
-              (box) => `${box.getAttribute('aria-label')} ${box.scrollWidth} in ${box.clientWidth}`,
-            ),
-        );
-      expect(scrolls, `${path} at ${width}`).toEqual([]);
+      // Polled: beside 보스 스킬 the pair settles over a frame or two (stacked when a table would
+      // scroll in its half, 88.16), and again once the fonts load.
+      await expect
+        .poll(
+          () =>
+            main(page)
+              .locator('.raid-stats .raid-stat-scroll')
+              .evaluateAll((boxes) =>
+                boxes
+                  .filter((box) => box.scrollWidth > box.clientWidth + 1)
+                  .map(
+                    (box) =>
+                      `${box.getAttribute('aria-label')} ${box.scrollWidth} in ${box.clientWidth}`,
+                  ),
+              ),
+          { message: `${path} at ${width}` },
+        )
+        .toEqual([]);
       await expectNamesOneLine(page, `${path} ${width}`);
     }
 });

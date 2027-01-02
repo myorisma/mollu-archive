@@ -46,11 +46,25 @@ for (const width of [390, 1280]) {
     await expect(section(page).locator('img, svg, .tag')).toHaveCount(0);
     await page.evaluate(() => document.fonts.ready);
 
+    // At 1280 능력치 would scroll beside the skills, so the pair stacks in both engines; the
+    // stacked skills take two columns once the panel is 52rem (about 1280, so by the engine's
+    // scrollbar). At 390 one column. Measured once the pair has settled.
+    const columns =
+      width === 1280
+        ? (await main(page)
+            .locator('.raid-panel')
+            .evaluate((panel) => panel.clientWidth)) >=
+          52 * 16
+          ? 2
+          : 1
+        : 1;
+    if (width === 1280) await expect(main(page).locator('.raid-pair')).toHaveClass(/is-stacked/);
+    await expect
+      .poll(async () => new Set((await items(page)).map((each) => each.left)).size, {
+        message: 'columns',
+      })
+      .toBe(columns);
     const placed = await items(page);
-    // Stacked under 능력치 (its table would scroll beside them), the skills take two columns
-    // from a 52rem panel; otherwise one.
-    const stacked = await main(page).locator('.raid-pair.is-stacked').count();
-    expect(new Set(placed.map((each) => each.left)).size, 'columns').toBe(stacked ? 2 : 1);
     expect(
       placed.every((each) => each.oneLine),
       'names on one line',
@@ -60,7 +74,7 @@ for (const width of [390, 1280]) {
     // A card is at most 50rem in one column (rules §8); stacked in a 52rem panel the skills take
     // its width in their two columns (88.16).
     const skillsWidth = (await section(page).boundingBox())?.width ?? 0;
-    if (!stacked) expect(skillsWidth, '보스 스킬 at most 50rem').toBeLessThanOrEqual(800);
+    if (columns === 1) expect(skillsWidth, '보스 스킬 at most 50rem').toBeLessThanOrEqual(800);
     await expectFits(page, width, `boss skills ${width}`);
   });
 }
@@ -88,4 +102,42 @@ test('while the text is taken down there is no 보스 스킬 section', async ({ 
   await expect(main(page).getByRole('tab', { name: '시즌' })).toBeVisible();
   await expect(section(page)).toHaveCount(0);
   await expect(main(page)).not.toContainText(SKILLS[0]?.name ?? '');
+});
+
+// 88.16: skills taller than 2.5 times 능력치 stack under it; a pick is judged again.
+test('at 1920 skills far taller than 능력치 stack under it, and a pick with few skills goes back beside', async ({
+  page,
+}) => {
+  const many = Array.from({ length: 40 }, (_, at) => ({
+    name: `가짜 루나틱 스킬 ${at + 1}`,
+    description: '루나틱에만 있는 가짜 설명입니다. 줄이 길어 두 줄로 이어질 수도 있습니다.',
+    kind: null,
+    descriptions: [{ difficulty: 'lunatic', description: '루나틱에만 있는 가짜 설명입니다.' }],
+    iconUrl: null,
+  }));
+  await serve(page, [...(SKILLS as typeof SKILLS), ...(many as unknown as typeof SKILLS)]);
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  await page.goto('/raids/drum');
+  const pair = main(page).locator('.raid-pair');
+  await expect(section(page).locator('li')).toHaveCount(SKILLS.length + many.length);
+  await expect(pair).toHaveClass(/is-stacked/);
+  // 능력치 first.
+  // Polled: the pair is judged again once the fonts load, over a frame or two.
+  await expect
+    .poll(async () => {
+      const stats = await main(page).locator('.raid-pair > .raid-stats').boundingBox();
+      const skills = await section(page).boundingBox();
+      return (skills?.y ?? 0) - (stats?.y ?? 0) > 0;
+    })
+    .toBe(true);
+  await expect(pair).toHaveClass(/is-stacked/);
+  await main(page).getByRole('radiogroup', { name: '난이도' }).getByText('NORMAL').click();
+  await expect(section(page).locator('li')).toHaveCount(
+    SKILLS.filter(
+      (each) =>
+        each.descriptions.length === 0 ||
+        each.descriptions.some((text) => text.difficulty === 'normal'),
+    ).length,
+  );
+  await expect(pair).not.toHaveClass(/is-stacked/);
 });

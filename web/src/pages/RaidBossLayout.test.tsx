@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { createMemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../App';
-import type { Boss, BossRewards, Season } from '../api';
+import type { Boss, BossRewards, BossSkill, Season } from '../api';
 import { fakeServer, notLoggedIn, problem, settle, signupStatus } from '../testing/fakeServer';
 import { boss, run, season } from '../testing/raidFixtures';
 
@@ -52,9 +52,11 @@ function serve({
   changes = {},
   rewards = () => Response.json(NO_REWARDS),
   rankings = [ranking(100, 105_048_626)],
+  skills = [],
 }: {
   changes?: Partial<Boss>;
-  rewards?: () => Response;
+  rewards?: () => Response | Promise<Response>;
+  skills?: BossSkill[];
   rankings?: ReturnType<typeof ranking>[];
 } = {}) {
   return fakeServer({
@@ -65,7 +67,7 @@ function serve({
       Response.json({ bosses: [boss('a', { name: '가짜 보스', ...changes })] }),
     'GET /api/v1/forecast': () =>
       Response.json({ lastImportAt: null, collectingSince: null, hiddenKinds: [], items: [] }),
-    'GET /api/v1/bosses/a/skills': () => Response.json({ skills: [] }),
+    'GET /api/v1/bosses/a/skills': () => Response.json({ skills }),
     'GET /api/v1/bosses/a/rewards': rewards,
     'GET /api/v1/ranking-stats/seasons': () => Response.json({ seasons: rankings }),
     'GET /api/v1/ranking-stats/seasons/100': () =>
@@ -157,6 +159,52 @@ describe('the tabs', () => {
     expect(screen.getByRole('tab', { name: '스킬·능력치' }).getAttribute('aria-selected')).toBe(
       'true',
     );
+  });
+
+  it('opens the first tab for a key no tab has', async () => {
+    serve();
+    const router = await open('/raids/a?tab=nothing');
+    expect(screen.getByRole('tab', { name: '스킬·능력치' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    expect(router.state.location.search).toBe('?tab=nothing');
+  });
+
+  it('waits for the rewards only when the address opens on 보상', async () => {
+    serve({ rewards: () => new Promise<Response>(() => undefined) });
+    await open();
+    expect(screen.getByRole('tab', { name: '스킬·능력치' })).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: '보상' })).toBeNull();
+    cleanup();
+    serve({ rewards: () => new Promise<Response>(() => undefined) });
+    render(
+      <App router={createMemoryRouter(routes, { initialEntries: ['/raids/a?tab=rewards'] })} />,
+    );
+    await act(() => settle());
+    expect(screen.getByRole('status').textContent).toBe('불러오는 중입니다.');
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+  });
+
+  it('moves the focus to the first tab when a retry finds no rewards', async () => {
+    let fail = true;
+    serve({ rewards: () => (fail ? problem(500) : Response.json(NO_REWARDS)) });
+    await open('/raids/a?tab=rewards');
+    const again = screen.getByRole('button', { name: '다시 불러오기' });
+    again.focus();
+    fail = false;
+    fireEvent.click(again);
+    await act(() => settle());
+    expect(screen.queryByRole('tab', { name: '보상' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('tab', { name: '스킬·능력치' }));
+  });
+
+  it('gives 보스 스킬 the whole panel when there are no 능력치', async () => {
+    serve({ skills: [{ name: '가짜 스킬', description: '가짜 설명', descriptions: [] }] });
+    await open();
+    const skills = document.querySelector('.raid-skills') as HTMLElement;
+    expect(skills.parentElement?.className).toBe('raid-panel');
+    expect(document.querySelector('.raid-pair')).toBeNull();
+    expect(document.querySelector('.raid-stats')).toBeNull();
   });
 
   it('gives 능력치 the whole panel when there are no skills', async () => {

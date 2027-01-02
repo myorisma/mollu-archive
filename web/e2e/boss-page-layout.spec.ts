@@ -262,3 +262,18 @@ test('a tall picture that fails falls back to today’s picture whole, no text',
   await expect(page.locator('.raid-boss')).not.toHaveClass(/has-tall/);
   await expect(page.locator('.raid-head')).toHaveText('');
 });
+
+// The two cards run the full width of their row in the band (88.16), past the 50rem cap: with
+// today's picture at 1440 (about 70rem of content), with the tall picture under 60rem (1024).
+for (const [width, tall] of [
+  [1440, false],
+  [1024, true],
+] as const)
+  test(`at ${width} ${tall ? 'with' : 'without'} the tall picture the cards reach the tabs' right edge`, async ({
+    page,
+  }) => {
+    await open(page, width, { tall });
+    const at = await boxes(page);
+    expect(at.cut.y, 'under the head card').toBeGreaterThanOrEqual(bottom(at.head));
+    expect(Math.round(right(at.cut))).toBe(Math.round(right(at.tabs)));
+  });

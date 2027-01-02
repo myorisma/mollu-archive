@@ -564,16 +564,18 @@ function FloorView({ data }: { data: MultiFloorRaid }) {
                 )
               }
               stats={
-                <StepTable
-                  last="공격 타입"
-                  picked={String(picked)}
-                  rows={sections.map((each, at) => ({
-                    key: String(at),
-                    word: floorRange(each.fromFloor, each.toFloor),
-                    level: levelRange(each.minLevel, each.maxLevel),
-                    value: BOSS_ATTACK_LABELS[each.attackType],
-                  }))}
-                />
+                sections.length > 0 && (
+                  <StepTable
+                    last="공격 타입"
+                    picked={String(picked)}
+                    rows={sections.map((each, at) => ({
+                      key: String(at),
+                      word: floorRange(each.fromFloor, each.toFloor),
+                      level: levelRange(each.minLevel, each.maxLevel),
+                      value: BOSS_ATTACK_LABELS[each.attackType],
+                    }))}
+                  />
+                )
               }
             />
           )}

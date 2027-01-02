@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import type { RaidCard } from '../../forecast';
 import { RaidCardView } from '../../pages/FuturePage';
@@ -14,6 +14,8 @@ import { useFace, usePicture } from '../StudentFace';
 export function HeadPicture({ tall, card }: { tall?: string | null; card: RaidCard }) {
   const today = useFace(card.boss?.portraitUrl);
   const ground = usePicture(card.drillGround ?? card.boss?.lobbyBgUrl, 'background');
+  // Until today's picture has loaded its box keeps a height of its own (the CSS), so nothing moves.
+  const [loaded, setLoaded] = useState<string | null>(null);
   // The tall picture's ratio is known, so it is a background; pictures as CSS variables (rules §13).
   if (tall) {
     const picture = { '--raid-tall': `url(${JSON.stringify(tall)})` } as CSSProperties;
@@ -22,14 +24,26 @@ export function HeadPicture({ tall, card }: { tall?: string | null; card: RaidCa
   if (today.src)
     return (
       <div
-        className={card.squareArt ? 'raid-picture is-square' : 'raid-picture'}
+        className={[
+          'raid-picture',
+          card.squareArt && 'is-square',
+          loaded !== today.src && 'is-loading',
+        ]
+          .filter(Boolean)
+          .join(' ')}
         style={
           ground
             ? ({ '--raid-ground': `url(${JSON.stringify(ground)})` } as CSSProperties)
             : undefined
         }
       >
-        <img key={today.src} src={today.src} alt="" onError={today.fail} />
+        <img
+          key={today.src}
+          src={today.src}
+          alt=""
+          onLoad={() => setLoaded(today.src)}
+          onError={today.fail}
+        />
       </div>
     );
   return <RaidCardView card={card} />;
@@ -94,8 +108,8 @@ export function useAddressTab<T extends string>(
  * 보스 스킬 | 능력치 in the 스킬·능력치 tab (88.16): two columns when the panel is 52rem or wider (the
  * CSS); when the skills are taller than 2.5 times the 능력치 card, 능력치 comes first and the two
  * stack; they stack too when a 능력치 table would scroll in its half (88.12 keeps them unscrolled
- * from 1280). Judged in the two-column form, again when the width or [pick] changes. Without skills
- * 능력치 stands alone in the panel, as a part of its own.
+ * from 1280). Judged in the two-column form, again when the width, [pick] or the font changes.
+ * Either one alone stands in the panel as a part of its own.
  */
 export function SkillsAndStats({
   skills,
@@ -106,36 +120,52 @@ export function SkillsAndStats({
   stats: ReactNode;
   pick: unknown;
 }) {
-  const pair = useRef<HTMLDivElement>(null);
+  // The node in state: a pick that brings the pair back mounts a new one, observed afresh.
+  const [pair, setPair] = useState<HTMLDivElement | null>(null);
   const [stackedAt, setStackedAt] = useState<number | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new pick is judged again
   useLayoutEffect(() => setStackedAt(null), [pick]);
+  // A judgement in the fallback font is not the real one: judge again once the fonts load.
+  useEffect(() => {
+    let live = true;
+    document.fonts?.ready.then(() => {
+      if (live) setStackedAt(null);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   useLayoutEffect(() => {
-    const node = pair.current;
-    if (!node || typeof ResizeObserver === 'undefined') return;
+    if (!pair || typeof ResizeObserver === 'undefined') return;
     const judge = () => {
-      const width = node.clientWidth;
+      const width = pair.clientWidth;
       if (stackedAt !== null) {
         if (stackedAt !== width) setStackedAt(null);
         return;
       }
-      if (getComputedStyle(node).display !== 'grid') return;
-      const [first, second] = [...node.children] as HTMLElement[];
+      if (getComputedStyle(pair).display !== 'grid') return;
+      const [first, second] = [...pair.children] as HTMLElement[];
       if (!first || !second) return;
+      // BossStats settles its own form first: from a stacked pair it still shows its wide form (two
+      // tables across, never in a half), and a table that scrolls with its 보스 column first moves
+      // the names above the numbers (88.12). The observer judges again once it has.
+      if (second.querySelector('.raid-stat-pair')) return;
       const scrolls = [...second.querySelectorAll('.raid-stat-scroll')].some(
         (box) => box.scrollWidth > box.clientWidth + 1,
       );
+      if (scrolls && second.querySelector('.stat-who')) return;
       if (scrolls || first.offsetHeight > 2.5 * second.offsetHeight) setStackedAt(width);
     };
     const observer = new ResizeObserver(judge);
-    observer.observe(node);
-    for (const child of node.children) observer.observe(child);
+    observer.observe(pair);
+    for (const child of pair.children) observer.observe(child);
     judge();
     return () => observer.disconnect();
-  }, [stackedAt]);
+  }, [pair, stackedAt]);
   if (!skills) return stats;
+  if (!stats) return skills;
   return (
-    <div ref={pair} className={stackedAt === null ? 'raid-pair' : 'raid-pair is-stacked'}>
+    <div ref={setPair} className={stackedAt === null ? 'raid-pair' : 'raid-pair is-stacked'}>
       {skills}
       {stats}
     </div>

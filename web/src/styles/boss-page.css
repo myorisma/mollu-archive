@@ -70,8 +70,10 @@
     grid-area: about;
   }
 
+  /* The two cards run the full width of their area, past the 50rem cap (88.16). */
   .raid-glance {
     grid-area: glance;
+    max-width: none;
   }
 
   .raid-about > .raid-facts:first-child {
@@ -158,6 +160,12 @@
 
 .raid-picture.is-square {
   aspect-ratio: 1.6;
+}
+
+/* Today's picture while it loads: a 2:1 box (about a boss banner), so the parts under it keep their
+   place; the picture then sets the height. */
+.raid-picture.is-loading:not(.is-square) {
+  aspect-ratio: 2;
 }
 
 /* 「이 보스 택틱 보기」 and 「보스 통계 ›」 on one line; they wrap between the two, never inside one. */
