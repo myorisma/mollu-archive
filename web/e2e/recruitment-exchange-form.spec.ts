@@ -230,10 +230,12 @@ async function expectCardsAndStripFit(page: Page, what: string) {
         // From 40rem the students start on the title's line (flex 1 1 0; review of PR 715).
         studentsBeside: cards.map((card) => {
           const title = card.querySelector('.rr-exchange-card-title')?.getBoundingClientRect();
-          const first = card.querySelector('.rr-exchange-student')?.getBoundingClientRect();
-          return first && title
-            ? Math.abs(title.top + title.height / 2 - (first.top + first.height / 2)) < 4
-            : true;
+          // The list may take two rows (the card centres its items): it starts right of the
+          // title, and the title's middle lies inside the list's height.
+          const list = card.querySelector('.rr-exchange-card-list')?.getBoundingClientRect();
+          if (!list || !title) return true;
+          const middle = title.top + title.height / 2;
+          return list.left >= title.right && middle >= list.top && middle <= list.bottom;
         }),
         // No wider than the record cards beside it (50rem, rules §8).
         beyond: cards.filter((card) => {
@@ -260,7 +262,7 @@ async function expectCardsAndStripFit(page: Page, what: string) {
     expect.soft(found.beyond, `${at}: no card past the record cards`).toBe(0);
     if (found.column >= 40) {
       expect
-        .soft(found.studentsBeside, `${at}: the students on the title's line`)
+        .soft(found.studentsBeside, `${at}: the students beside the title`)
         .not.toContain(false);
     }
     // Both settings on one line from 40rem of the records column, a line each under it (63.7a).
@@ -307,7 +309,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await expectCardsAndStripFit(page, `two events ${scheme}`);
   });
 
-  test(`two New and 초회 students and the button keep one line from 40rem (85.3b, ${scheme})`, async ({
+  test(`two New and 초회 students and the button stand beside the title from 40rem (85.3b, ${scheme})`, async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -355,7 +357,7 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
-test('「바꾸는 중」 does not move the segments while the setting saves, at 320 and 390 (63.7a)', async ({
+test('a save moves nothing at 390 and 320: 「바꾸는 중」 is read out, the pressed segment shows it (63.7a)', async ({
   page,
 }) => {
   await signUp(page, MEMBER_SUBJECT, '모집회원');
@@ -370,26 +372,55 @@ test('「바꾸는 중」 does not move the segments while the setting saves, at
   });
   await page.goto('/me/recruitment');
   const group = page.getByRole('group', { name: '천장 결과 자동 계산' });
-  const at = async (width: number) => {
+  const below = page.locator('.rr-period').first();
+  const boxes = async (width: number) => {
     await page.setViewportSize({ width, height: 900 });
-    return group.boundingBox();
+    const [segments, next] = await Promise.all([group.boundingBox(), below.boundingBox()]);
+    return [segments?.x, segments?.y, next?.y].map((value) => Math.round(value ?? -1));
   };
-  const before = [await at(390), await at(320)];
+  const before = [await boxes(390), await boxes(320)];
   await group.getByRole('button', { name: '끔' }).click();
-  await expect(page.getByText('바꾸는 중')).toBeVisible();
+  await expect(group).toHaveAttribute('aria-busy', 'true');
+  // In the live region for screen readers, not on screen.
+  await expect(page.getByRole('status').filter({ hasText: '바꾸는 중' })).toHaveCount(1);
+  const pressed = group.getByRole('button', { name: '끔' });
+  expect(
+    await pressed.evaluate((button) => [
+      getComputedStyle(button).opacity,
+      getComputedStyle(button).cursor,
+    ]),
+  ).toEqual(['0.6', 'progress']);
   for (const [index, width] of [390, 320].entries()) {
-    const during = await at(width);
-    const was = before[index];
     expect
-      .soft(
-        during && was && [Math.round(during.x - was.x), Math.round(during.y - was.y)],
-        `${width}: the segments stay`,
-      )
-      .toEqual([0, 0]);
+      .soft(await boxes(width), `${width}: the segments and what is below stay`)
+      .toEqual(before[index]);
     expect.soft(await sideways(page), `${width}: no sideways scroll`).toBe(0);
   }
   release();
-  await expect(page.getByText('바꾸는 중')).toHaveCount(0);
+  await expect(group).not.toHaveAttribute('aria-busy', 'true');
+});
+
+test('a failed save shows its line under the segments, at the right, on a phone (63.7a)', async ({
+  page,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  await serve(page, 150, 250);
+  await page.route('**/api/v1/me/recruitment/settings', (route) =>
+    route.fulfill({ status: 500, contentType: 'application/problem+json', json: { status: 500 } }),
+  );
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/me/recruitment');
+  const group = page.getByRole('group', { name: '천장 결과 자동 계산' });
+  await group.getByRole('button', { name: '끔' }).click();
+  const line = page.locator('.rr-strip-status');
+  await expect(line).toHaveText('설정을 바꾸지 못했습니다.');
+  await expect(line).toBeVisible();
+  const [segments, words] = await Promise.all([group.boundingBox(), line.boundingBox()]);
+  expect(segments && words && words.y >= segments.y + segments.height - 1).toBe(true);
+  expect(
+    segments && words && Math.abs(words.x + words.width - (segments.x + segments.width)),
+  ).toBeLessThan(2);
+  expect(await sideways(page)).toBe(0);
 });
 
 const sideways = (page: Page) =>

@@ -90,10 +90,26 @@
     margin-inline-start: auto;
   }
 
-  /* On a line of its own under the segments, at the right, so they do not move while saving. */
+  /* A failure on a line of its own under the segments, at the right. */
   .rr-strip-status:not(:empty) {
     flex-basis: 100%;
     margin-inline-start: 0;
     text-align: end;
+  }
+
+  /* Saving moves nothing: 「바꾸는 중」 is only read out; the pressed segment shows it (design). */
+  .rr-strip-status.is-busy {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .rr-strip .segments.toggle-segments.is-plate > .segment.is-pending {
+    opacity: 0.6;
+    cursor: progress;
   }
 }

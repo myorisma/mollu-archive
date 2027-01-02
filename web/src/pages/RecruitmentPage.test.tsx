@@ -1145,6 +1145,10 @@ describe('the list, 통계 and the setting (63.3, 63.7)', () => {
     );
     await click(within(group).getByRole('button', { name: '끔' }));
     expect(screen.getByText('바꾸는 중')).toBeTruthy();
+    // The group is busy, and the segment just pressed carries the sign (63.7a, design).
+    expect(group.getAttribute('aria-busy')).toBe('true');
+    expect(within(group).getByRole('button', { name: '끔' }).className).toContain('is-pending');
+    expect(within(group).getByRole('button', { name: '켬' }).className).not.toContain('is-pending');
     await slow.release();
     await act(() => settle());
     expect(server.sent.find((request) => request.method === 'PUT')?.body).toEqual({
@@ -1189,6 +1193,11 @@ describe('the list, 통계 and the setting (63.3, 63.7)', () => {
       'true',
     );
     expect(screen.getByRole('alert').textContent).toContain('설정을 바꾸지 못했습니다. (HTTP 500)');
+    // And on its own line after the segments, no longer busy.
+    expect(document.querySelector('.rr-strip-status')?.textContent).toBe(
+      '설정을 바꾸지 못했습니다.',
+    );
+    expect(group.getAttribute('aria-busy')).toBeNull();
   });
 });
 
