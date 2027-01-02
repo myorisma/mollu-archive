@@ -1,4 +1,4 @@
-import { type MouseEvent, type RefObject, useEffect, useRef, useState } from 'react';
+import { createContext, type MouseEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import logoNight from '../assets/logo/mollu-archive-r4b-small-night.svg';
 import logoPaper from '../assets/logo/mollu-archive-r4b-small-paper.svg';
 import { REFERENCES_PATH, REFERENCES_TITLE } from '../references';
@@ -15,11 +15,21 @@ import { SiteNotices } from './SiteNotices';
  * whether to leave. The page takes a tabindex only while the focus put there stays: WebKit gives a
  * pressed button's focus to the nearest focusable ancestor, so a page that kept it would hold the
  * focus after every press inside it, and the editor would no longer move to a refused save's panel.
+ * The editor's second link, "택틱 수정으로 건너뛰기" (direction.md 46), is one too, with its own
+ * [target], [href] and words.
  */
-export function SkipLink({ target }: { target: RefObject<HTMLElement | null> }) {
+export function SkipLink({
+  target,
+  href = '#main',
+  children = '본문으로 건너뛰기',
+}: {
+  target: () => HTMLElement | null;
+  href?: string;
+  children?: ReactNode;
+}) {
   const skip = (event: MouseEvent) => {
     event.preventDefault();
-    const main = target.current;
+    const main = target();
     if (!main) return;
     const done = () => {
       main.removeAttribute('tabindex');
@@ -34,11 +44,17 @@ export function SkipLink({ target }: { target: RefObject<HTMLElement | null> }) 
   };
   return (
     // biome-ignore lint/a11y/useValidAnchor: a real link to the page, see skip above
-    <a className="skip-link" href="#main" onClick={skip}>
-      본문으로 건너뛰기
+    <a className="skip-link" href={href} onClick={skip}>
+      {children}
     </a>
   );
 }
+
+/**
+ * Where a page puts a skip link of its own, right after the first one (direction.md 46): only the
+ * editor has it, and draws its link there with a portal.
+ */
+export const SkipSlot = createContext<HTMLElement | null>(null);
 
 /**
  * The home link: the logo, the small version S4 (direction.md 5.1). Its name is the label, so the

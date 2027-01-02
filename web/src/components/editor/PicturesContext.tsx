@@ -1,6 +1,7 @@
 import { createContext, use } from 'react';
 import type { CardStep, TacticPicture } from '../../api';
 import { PICTURE_NOTES, type PictureNote, pictureAlt } from '../../tactic/editor/pictures';
+import { Tag } from '../Tag';
 
 /**
  * A card picture the editor knows (plan 2026-12-08-card-pictures, 3.1 and 5.1): as the edit answer
@@ -94,5 +95,20 @@ export function ClosedCardPicture({ party, step }: { party: number; step: CardSt
       )}
       {note && <PictureNoteLine note={note} onRedo={pictures.redo} />}
     </>
+  );
+}
+
+/**
+ * 「그림 실패」 after a closed card's band, while its picture is one the worker gave up on
+ * (direction.md 32.10, from 2026-12-24); the open card's slot says why. Nothing otherwise.
+ */
+export function GivenUpTag({ step }: { step: CardStep }) {
+  const pictures = usePictures();
+  const known = step.picture ? pictures.picture(step.picture.id) : undefined;
+  if (known || !pictures.givenUp(step.id)) return null;
+  return (
+    <Tag tone="warn" look="soft" size="s">
+      그림 실패
+    </Tag>
   );
 }

@@ -83,7 +83,7 @@ async function openEditor() {
 }
 
 const card = (stepId: string) => document.getElementById(`card-${stepId}`) as HTMLElement;
-const openCard = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const openCard = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const slot = (stepId: string) => card(stepId).querySelectorAll<HTMLElement>('.picture-slot');
 const fileInput = (stepId: string) =>
   card(stepId).querySelector('input[type="file"]') as HTMLInputElement;
@@ -207,6 +207,8 @@ describe('the picture slot', () => {
     await choose('s1');
     expect(slot('s1')[0].classList).toContain('is-failed');
     expect(card('s1').textContent).toContain('읽을 수 없는 그림입니다.');
+    // A failure in this visit is announced (direction.md 32.10, from 2026-12-24).
+    expect(within(card('s1')).getByRole('alert').textContent).toContain('읽을 수 없는 그림입니다.');
   });
 
   it('removes the picture with 지우기, and the undo brings it back', async () => {
@@ -619,6 +621,8 @@ describe('a picture the server no longer has', () => {
 
 describe('a picture the worker gave up on (plan 5.1)', () => {
   const GIVEN_UP = '그림을 저장하지 못했습니다. 다시 골라 주세요.';
+  // The closed card's button says 「그림 실패」 after its band.
+  const GIVEN_UP_CARD = /^코스트 6\.5 ?그림 실패$/;
 
   /** The saved tactic has no picture; its draft names [id], which the edit answer lacks. */
   function draftNaming(id: string) {
@@ -634,13 +638,34 @@ describe('a picture the worker gave up on (plan 5.1)', () => {
     await openEditor();
     fireEvent.click(screen.getByRole('button', { name: '이어서 편집' }));
     await act(() => settle());
-    openCard('코스트 6.5');
+    openCard(GIVEN_UP_CARD);
 
     expect(slot('s1')).toHaveLength(1);
     expect(slot('s1')[0].classList).toContain('is-failed');
     expect(card('s1').textContent).toContain(GIVEN_UP);
     expect(within(card('s1')).getByRole('button', { name: '다시 고르기' })).toBeTruthy();
     expect(card('s1').textContent).not.toContain('지워진 그림이라');
+  });
+
+  it('says the reason as plain text, and the closed card shows 그림 실패 after its band (32.10)', async () => {
+    editServer({}, draftNaming('p_gaveup'));
+    await openEditor();
+    fireEvent.click(screen.getByRole('button', { name: '이어서 편집' }));
+    await act(() => settle());
+
+    // Closed: the soft warn tag right after the band, inside the card's button.
+    const band = card('s1').querySelector('.timing-band') as HTMLElement;
+    const tag = band.nextElementSibling as HTMLElement;
+    expect([...tag.classList]).toEqual(
+      expect.arrayContaining(['plate-tag', 'is-warn', 'is-soft', 'is-s']),
+    );
+    expect(tag.textContent).toBe('그림 실패');
+    expect(card('s2').querySelector('.plate-tag')).toBeNull();
+
+    openCard(GIVEN_UP_CARD);
+    expect(card('s1').textContent).toContain(GIVEN_UP);
+    expect(within(card('s1')).queryByRole('alert')).toBeNull();
+    expect(card('s1').querySelector('.plate-tag')).toBeNull();
   });
 
   it('is replaced by the next pick, and the save never sends the given-up ID', async () => {
@@ -651,7 +676,7 @@ describe('a picture the worker gave up on (plan 5.1)', () => {
     await openEditor();
     fireEvent.click(screen.getByRole('button', { name: '이어서 편집' }));
     await act(() => settle());
-    openCard('코스트 6.5');
+    openCard(GIVEN_UP_CARD);
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
     await act(() => settle());
     expect(lastSaved(server)[0]).not.toHaveProperty('picture');
