@@ -328,7 +328,8 @@ class MainStoryApiTest {
     fun `a Japanese date from Namu Wiki is shown`() {
         entry("jp", "1", 1, "Vol.1 시험 편", 1, "2021-02-04T11:00", url = "https://namu.wiki/w/test")
 
-        assertEquals(kst("2021-02-04T11:00"), firstVolume(emptyList()).chapters.single().jp?.startsAt)
+        val chapter = firstVolume(emptyList()).chapters.single()
+        assertEquals(kst("2021-02-04T11:00"), chapter.jp?.startsAt)
     }
 
     /** Spec 8 "From 2027-01-02" `episodes`: from the list, counted within the chapter; null otherwise. */
