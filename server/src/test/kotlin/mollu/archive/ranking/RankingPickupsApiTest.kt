@@ -197,7 +197,11 @@ class RankingPickupsApiTest {
         assertEquals(listOf(803), event.students.map { it.student.id })
         assertEquals(kst("2026-10-20T11:00"), event.students.single().jpStartsAt)
 
-        val groups = running.students.first().groups.associateBy { it.group }
+        val groups =
+            running.students
+                .first()
+                .groups
+                .associateBy { it.group }
         // 1,000위 안: half of S1's 100, nothing in S2's 50.
         val top = groups.getValue(PickupGroup.TOP1000)
         assertEquals(listOf(PickupVerdict.RECOMMENDED, 2, 1), listOf(top.verdict, top.seasons, top.halfSeasons))
