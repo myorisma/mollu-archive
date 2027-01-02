@@ -682,7 +682,8 @@ for (const [width, id] of [
 }
 
 // The tabs are 44px high with 16px words (the one control height, direction.md 96): the words on
-// one line and centred, the selected 3px line flush on the tab's foot, all four fit at 390.
+// one line and centred, the selected 3px line flush on the tab's foot. At 390 the five run past
+// the edge, as the row scrolls sideways (106.6).
 for (const width of [390, 1280, 1920]) {
   test(`the detail tabs are 44px high with their words on one line at ${width}`, async ({
     page,
@@ -691,8 +692,8 @@ for (const width of [390, 1280, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/students/96001');
     const tabs = main(page).getByRole('tab');
-    // Four tabs below 96rem; the wide layout shows the profile beside them, so three.
-    await expect(tabs).toHaveCount(width >= 1536 ? 3 : 4);
+    // Five tabs below 96rem; the wide layout shows 능력치 beside them, so four.
+    await expect(tabs).toHaveCount(width >= 1536 ? 4 : 5);
     const found = await tabs.evaluateAll((all) =>
       all.map((element) => {
         const box = element.getBoundingClientRect();
@@ -717,7 +718,7 @@ for (const width of [390, 1280, 1920]) {
       expect(each.size).toBe('16px');
       expect(each.offset).toBeGreaterThanOrEqual(-0.5);
       expect(each.offset).toBeLessThanOrEqual(1);
-      expect(each.right).toBeLessThanOrEqual(width);
+      if (width > 390) expect(each.right).toBeLessThanOrEqual(width);
       if (each.selected === 'true') expect(each.line).toContain('0px -3px 0px 0px');
     }
     expect(await sideways(page)).toBe(0);
