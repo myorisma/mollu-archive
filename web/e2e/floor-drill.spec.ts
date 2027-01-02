@@ -666,3 +666,113 @@ test('제약해제결전 has the 스킬·능력치 | 시즌 tabs, 종합전술�
   await expect(main(page).getByRole('link', { name: '보스 통계 ›' })).toHaveCount(0);
   await expectFits(page, 1440, '종합전술시험 without tabs', { axe: false });
 });
+
+// 88.18 (user's picks, 2027-01-02): on the /bosses band a picture of its own shape is k × 7.5rem
+// high at its own width, its face point at 55% + 1.25rem across, the top as the raid rule, both side
+// edges faded over 32px; 티페레트 keeps the raid rule at the scale 1.2. Stand-in pictures only.
+const OWN_SHAPE = [
+  { name: '세트의 분노', k: 2.0, fx: 50, fy: 32 },
+  { name: '호크마', k: 2.3, fx: 40, fy: 52 },
+  { name: '사격 시험', k: 1.5, fx: 50, fy: 42 },
+  { name: '방어 시험', k: 2.4, fx: 50, fy: 64 },
+  { name: '돌파 시험', k: 2.15, fx: 50, fy: 50 },
+  { name: '호위 시험', k: 2.15, fx: 50, fy: 40 },
+];
+const PICTURE_SIZES: Record<string, [number, number]> = {
+  square: [800, 800],
+  wide: [1200, 800],
+  band: [1300, 400],
+};
+
+test('/bosses places the pictures of their own shape by 88.18, at 390, 1280, 1440 and 1920', async ({
+  page,
+}) => {
+  test.slow();
+  await serveRaids(page);
+  const floorBoss = (bossKey: string, name: string, shape: string, scale: number) => ({
+    ...FLOOR.boss,
+    bossKey,
+    name,
+    portraitUrl: `/e2e-band/${shape}.svg`,
+    portraitFace: { x: 46, y: 22, scale },
+  });
+  await page.route('**/api/v1/multi-floor-raids', (route) =>
+    route.fulfill({
+      json: {
+        bosses: [
+          floorBoss('set', '세트의 분노', 'square', 1.4),
+          floorBoss('chokmah', '호크마', 'wide', 2.6),
+          floorBoss('tiphareth', '티페레트', 'band', 1.4),
+        ],
+      },
+    }),
+  );
+  await page.route('**/api/v1/drills', (route) =>
+    route.fulfill({
+      json: {
+        drills: ['shooting', 'defense', 'destruction', 'escort'].map((dungeonType) => ({
+          dungeonType,
+          artUrl: '/e2e-band/square.svg',
+          groundUrl: null,
+        })),
+      },
+    }),
+  );
+  await page.route('**/e2e-band/*.svg', (route) => {
+    const shape = new URL(route.request().url()).pathname.split('/')[2].replace('.svg', '');
+    const [width, height] = PICTURE_SIZES[shape];
+    return route.fulfill({
+      contentType: 'image/svg+xml',
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="#5a3d7a"/></svg>`,
+    });
+  });
+  await serve(page);
+  await page.goto('/bosses');
+  const card = (name: string) =>
+    main(page)
+      .locator('.boss-card')
+      .filter({ has: page.getByRole('heading', { name }) });
+  await expect(card('호위 시험').locator('.ig-boss')).toBeVisible();
+  for (const width of [390, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const { name, k, fx, fy } of OWN_SHAPE) {
+      const band = card(name).locator('.boss-card-band');
+      await expect(band).toHaveClass(/is-own-shape/);
+      const [outer, picture] = await Promise.all([
+        band.boundingBox(),
+        band.locator('.ig-boss').boundingBox(),
+      ]);
+      if (!outer || !picture) throw new Error(`${name} has no box`);
+      const [naturalWidth, naturalHeight] = PICTURE_SIZES[name === '호크마' ? 'wide' : 'square'];
+      const h = 120 * k;
+      const w = (naturalWidth / naturalHeight) * h;
+      const expected = {
+        width: w,
+        height: h,
+        left: 0.55 * outer.width + 20 - (fx * w) / 100,
+        top: Math.max(120 - h, Math.min(0, 60 - (fy * h) / 100)),
+      };
+      const seen = {
+        width: picture.width,
+        height: picture.height,
+        left: picture.x - outer.x,
+        top: picture.y - outer.y,
+      };
+      for (const key of ['width', 'height', 'left', 'top'] as const)
+        expect(Math.abs(seen[key] - expected[key]), `${name} ${key} at ${width}`).toBeLessThan(1);
+      // Both side edges fade, so no straight picture edge shows.
+      expect(
+        await band
+          .locator('.ig-boss')
+          .evaluate(
+            (image) => getComputedStyle(image).maskImage || getComputedStyle(image).webkitMaskImage,
+          ),
+      ).toContain('32px');
+    }
+    // 티페레트 keeps the raid rule, 1.2 × the band high.
+    const tiphareth = card('티페레트').locator('.boss-card-band');
+    await expect(tiphareth).not.toHaveClass(/is-own-shape/);
+    expect(Math.round((await tiphareth.locator('.ig-boss').boundingBox())?.height ?? 0)).toBe(144);
+    await expectFits(page, width, `bosses own-shape pictures ${width}`, { axe: false });
+  }
+});

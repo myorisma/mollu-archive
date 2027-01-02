@@ -479,7 +479,8 @@ export const WEEKS = 8;
 /**
  * A bar: where it starts and ends in the 8 weeks, from 0 to 1, and its sub-row in the lane. [before]
  * and [after]: it began before the span or ends after it, so it is drawn from the first day or to
- * the last with a square end (43.5 item 5).
+ * the last with a square end (43.5 item 5). [open]: a permanent event with no end (43.6), drawn
+ * to the next bar of its sub-row (less 4px on the screen) or to the span's end.
  */
 export type Bar = {
   item: ForecastItem;
@@ -488,6 +489,7 @@ export type Bar = {
   row: number;
   before?: boolean;
   after?: boolean;
+  open?: boolean;
 };
 
 /**
@@ -537,11 +539,12 @@ export function timeline(
           to: place(end),
           before: start < first,
           after: end > first + WEEKS * 7,
+          ...(!item.endsAt && item.event?.runType === 'permanent' && { open: true }),
         };
       })
       .filter((bar) => bar.to > bar.from)
       .sort((a, b) => a.from - b.from || a.to - b.to);
-    const placed = placeInRows(bars);
+    const placed = reachOpen(placeInRows(bars));
     if (lane.key !== 'story') return { ...lane, ...placed, marks: [] as Mark[] };
     const days = items
       .filter((item) => item.kind === 'main_story' && item.startsAt)
@@ -574,6 +577,19 @@ export function placeInRows(bars: Omit<Bar, 'row'>[]): { bars: Bar[]; rows: numb
     return { ...bar, row };
   });
   return { bars: placed, rows: Math.max(ends.length, 1) };
+}
+
+/**
+ * A permanent event placed as 14 days (43.6) is drawn on to the start of the next bar in its
+ * sub-row, or to the span's end.
+ */
+function reachOpen(placed: { bars: Bar[]; rows: number }): { bars: Bar[]; rows: number } {
+  const bars = placed.bars.map((bar, index) => {
+    if (!bar.open) return bar;
+    const next = placed.bars.slice(index + 1).find((one) => one.row === bar.row);
+    return { ...bar, to: next ? next.from : 1 };
+  });
+  return { ...placed, bars };
 }
 
 /**
@@ -678,7 +694,9 @@ export function barLabel(item: ForecastItem): string {
   const days = item.endsAt
     ? `${start} ~ ${dayLabel(item.endsAt, seoul(startsAt).year)}`
     : `${start}부터`;
-  return `${KIND_LABELS[item.kind]}${runWord(item)}, ${days}`;
+  // A forecast permanent event's dashed edge is not the only carrier of 예상 (43.6).
+  const guess = !item.endsAt && item.event?.runType === 'permanent' && item.state === 'forecast';
+  return `${KIND_LABELS[item.kind]}${runWord(item)}, ${days}${guess ? ' 예상' : ''}`;
 }
 
 /**
