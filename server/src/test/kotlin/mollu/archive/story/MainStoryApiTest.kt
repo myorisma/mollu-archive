@@ -323,6 +323,18 @@ class MainStoryApiTest {
         }
     }
 
+    /** Spec 8 "From 2027-01-02": a listed half carries its episodes in the JSON (the real list's 2부 line). */
+    @Test
+    fun `a listed half sends its episodes as from and to`() {
+        entry("kr", "thread=1", 2, "Vol.2 오디세이아 편", 1, "2026-12-08T11:00", half = "first")
+        mockMvc.get("/api/v1/stories/main").andExpect {
+            status { isOk() }
+            jsonPath("$.parts[0].volumes[0].chapters[0].half") { value("first") }
+            jsonPath("$.parts[0].volumes[0].chapters[0].episodes.from") { value(1) }
+            jsonPath("$.parts[0].volumes[0].chapters[0].episodes.to") { value(8) }
+        }
+    }
+
     /** Spec 8 "From 2027-01-02": a Namu Wiki date is still shown, with no mark. */
     @Test
     fun `a Japanese date from Namu Wiki is shown`() {
