@@ -318,21 +318,65 @@ class MainStoryApiTest {
             jsonPath("$.parts[0].volumes[0].chapters[0].chapter") { value(1) }
             jsonPath("$.parts[0].volumes[0].chapters[0].jp.startsAt") { exists() }
             jsonPath("$.parts[0].volumes[0].chapters[0].events") { isArray() }
-            jsonPath("$.parts[0].volumes[0].chapters[0].jpDateUnofficial") { value(false) }
+            // Spec 8 "From 2027-01-02": the page marks no date, so the flag is gone.
+            jsonPath("$.parts[0].volumes[0].chapters[0].jpDateUnofficial") { doesNotExist() }
         }
     }
 
-    /** Spec 8, main story plan 3 "Unofficial dates": the source address says it; nothing else is stored. */
+    /** Spec 8 "From 2027-01-02": a Namu Wiki date is still shown, with no mark. */
     @Test
-    fun `a Japanese date from Namu Wiki is marked as not official`() {
-        entry("kr", "thread=1", 1, "Vol.1 시험 편", 1, "2021-11-09T11:00")
+    fun `a Japanese date from Namu Wiki is shown`() {
         entry("jp", "1", 1, "Vol.1 시험 편", 1, "2021-02-04T11:00", url = "https://namu.wiki/w/test")
-        entry("jp", "2", 1, "Vol.1 시험 편", 2, "2021-03-04T11:00")
-        entry("kr", "thread=3", 1, "Vol.1 시험 편", 3, "2021-12-09T11:00")
 
-        val chapters = firstVolume(emptyList()).chapters
-        assertEquals(listOf(true, false, null), chapters.map { it.jpDateUnofficial })
-        assertEquals(kst("2021-02-04T11:00"), chapters[0].jp?.startsAt)
+        assertEquals(kst("2021-02-04T11:00"), firstVolume(emptyList()).chapters.single().jp?.startsAt)
+    }
+
+    /** Spec 8 "From 2027-01-02" `episodes`: from the list, counted within the chapter; null otherwise. */
+    @Test
+    fun `a listed half has its episodes, an unsplit chapter and an unlisted half have none`() {
+        entry("kr", "thread=1", 1, "Vol.1 시험 편", 1, "2021-01-01T11:00", half = "first")
+        entry("kr", "thread=2", 1, "Vol.1 시험 편", 1, "2021-02-01T11:00", half = "second")
+        entry("kr", "thread=3", 1, "Vol.1 시험 편", 2, "2021-03-01T11:00")
+        entry("kr", "thread=4", 1, "Vol.1 시험 편", 3, "2021-04-01T11:00", half = "first")
+        entry("kr", "thread=5", 1, "Vol.1 시험 편", 3, "2021-05-01T11:00", half = "second")
+        val episodes =
+            listOf(
+                MainStoryEpisodes(1, "Vol.1 시험 편", 1, MainStoryHalf.FIRST, 1, 7),
+                MainStoryEpisodes(1, "Vol.1 시험 편", 1, MainStoryHalf.SECOND, 8, 15),
+                // Chapter 3 has a line for its 전반 only; another volume's line never matches.
+                MainStoryEpisodes(1, "Vol.1 시험 편", 3, MainStoryHalf.FIRST, 1, 5),
+                MainStoryEpisodes(1, "Vol.2 시험 편", 2, MainStoryHalf.FIRST, 1, 3),
+            )
+
+        val chapters =
+            stories
+                .main(now, episodes = episodes)
+                .parts
+                .single()
+                .volumes
+                .single()
+                .chapters
+        assertEquals(
+            listOf(1 to 7, 8 to 15, null, 1 to 5, null),
+            chapters.map { c -> c.episodes?.let { it.from to it.to } },
+        )
+    }
+
+    /** The real list (research "Main story chapters" 5): ends in order, 후반 going on where 전반 ended. */
+    @Test
+    fun `the episode list names listed volumes and counts on within each chapter`() {
+        val list = MainStoryLists.EPISODES
+        assertEquals(list.size, list.map { listOf(it.part, it.volume, it.chapter, it.half) }.distinct().size)
+        for (e in list) {
+            assertTrue(e.chapter > 0 && e.from in 1..e.to, "$e")
+            assertTrue(MainStoryLists.VOLUMES.any { it.part == e.part && it.volume == e.volume }, "$e")
+        }
+        for (halves in list.groupBy { Triple(it.part, it.volume, it.chapter) }.values) {
+            val first = halves.singleOrNull { it.half == MainStoryHalf.FIRST }
+            val second = halves.singleOrNull { it.half == MainStoryHalf.SECOND }
+            if (first != null) assertEquals(1, first.from, "$first")
+            if (first != null && second != null) assertEquals(first.to + 1, second.from, "$second")
+        }
     }
 
     @Test
@@ -342,7 +386,6 @@ class MainStoryApiTest {
 
         val chapter = firstVolume(emptyList()).chapters.single()
         assertEquals(kst("2021-03-04T11:00"), chapter.jp?.startsAt)
-        assertEquals(false, chapter.jpDateUnofficial)
     }
 
     /** Spec 8 v1.410: a prologue is the volume 「프롤로그」 with chapter 0, first in its 부 by the list. */

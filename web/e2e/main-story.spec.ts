@@ -10,8 +10,8 @@ type Chapter = Record<string, unknown> & { chapter: number };
 
 /**
  * 1부 of six volumes and 2부 of a prologue and four volumes, five chapters each; the last volume only
- * in Japan, two of its Japanese dates unofficial (the last one, so its span has the tag too). 1부's
- * first volume has a banner and one chapter a picture (a file the app serves, standing in).
+ * in Japan, two of them with no forecast. 1부's first volume has a banner and one chapter a picture
+ * (a file the app serves, standing in).
  */
 function story() {
   let n = 0;
@@ -33,9 +33,8 @@ function story() {
         ...(japanOnly ? { chapterTitleOriginal: `仮の章 ${c + 1}` } : {}),
         kr: japanOnly ? null : { startsAt: day(n) },
         jp: { startsAt: day(n - 30) },
-        // Real data has no forecast next to an unofficial Japanese date: those show 「한국 미정」.
+        // Two show 「한국 미정」.
         krForecast: japanOnly && c !== 0 && c !== 4 ? { startsAt: day(n + 60) } : null,
-        jpDateUnofficial: japanOnly && (c === 0 || c === 4),
         pictureUrl: pictures && c === 2 ? '/favicon-32.png' : null,
         events:
           c === 1
@@ -154,7 +153,7 @@ for (const width of [390, 1440])
     await landedClear('#p2');
 
     // The dates line up on every row from 40rem: with and without a picture, a forecast line, 예정
-    // or 「비공식」; each date line, the tag included, fits its 10.5rem column on one line (91.2).
+    // or not; each date line fits its 10.5rem column on one line (91.2).
     if (width === 1440) {
       await expect(page.locator('.ms-row .ms-art img')).toHaveCount(1);
       await expect(page.locator('.ms-banner img')).toHaveCount(1);
@@ -174,21 +173,11 @@ for (const width of [390, 1440])
           };
         }),
       );
-      const tagged = lines.filter((line) => line.text?.includes('비공식'));
-      expect(tagged).toHaveLength(2);
       for (const line of lines) {
         expect(line.width, line.text ?? '').toBeLessThanOrEqual(line.column);
       }
-      // One line each: a tagged line is as tall as a plain one.
+      // One line each.
       expect(new Set(lines.map((line) => line.height)).size).toBe(1);
-      const widest = Math.max(...tagged.map((line) => line.width));
-      test.info().annotations.push({
-        type: 'measure',
-        description: `widest tagged date line ${widest.toFixed(1)}px of a ${tagged[0].column.toFixed(1)}px column`,
-      });
-      console.log(
-        `MEASURE widest tagged date line ${widest.toFixed(1)}px of ${tagged[0].column.toFixed(1)}px`,
-      );
     }
 
     // The event link stays on one line with "…".
