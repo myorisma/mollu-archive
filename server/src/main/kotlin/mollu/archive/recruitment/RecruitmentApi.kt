@@ -191,6 +191,11 @@ data class RecruitmentExchange(
     val isNew: Boolean,
     /** The kind of the period's lowest-ID banner with this pickup, for the portrait's rim (design standard 78.1). */
     val bannerType: BannerType,
+    /**
+     * The event of the period's lowest-ID banner with this pickup that has one, for the card under
+     * that event (design standard 85.3b); null when none of them has an event.
+     */
+    val eventId: Int?,
 )
 
 /**

@@ -153,6 +153,39 @@
   background: color-mix(in srgb, var(--kc) 8%, var(--paper));
 }
 
+/* A permanent event with no end (43.6, user 2027-01-02 「C」): the 3px edge on its opening day, a
+   ground that fades out to the right, no outline and no right end. A forecast dashes the edge alone
+   and its ground is fainter. Opened before the span: no edge, the day is not in view. */
+.future-bar.is-open {
+  border-radius: 0;
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--kc) 22%, var(--paper)),
+    transparent 70%
+  );
+}
+
+.future-bar.is-open.is-forecast {
+  outline: 0;
+  border-left-style: dashed;
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--kc) 10%, var(--paper)),
+    transparent 60%
+  );
+}
+
+.future-bar.is-open.is-before {
+  border-left: 0;
+}
+
+@media (forced-colors: active) {
+  .future-bar.is-open,
+  .future-bar.is-open.is-forecast {
+    background: none;
+  }
+}
+
 /* A main story's release day (2026-12-22): the bar's 3px kind edge alone, no tint, with the name
    beside it in the bar's type; flipped, the edge on the right and the name left of it. Tick and
    name are one target, at least 24px wide. It takes the room on its side (max-width, set inline);

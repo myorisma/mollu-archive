@@ -3,8 +3,8 @@ import { expectNamesOneLine, seriousViolations } from './editor';
 import { expectSoonTag, expectSoonTagForced } from './soon-tag';
 import { applyDarkTheme } from './theme-attribute';
 
-// 이벤트 스토리 in the browser (spec 7; direction.md 90.1–90.3, checks 90.7): the list's sections,
-// grid and lone card, the event page's bonus lists, and an unknown event, at 320 to 1920 in
+// 이벤트 스토리 in the browser (spec 7; direction.md 90.1–90.3, checks 90.7): the list's one grid,
+// 예정 first, the event page's bonus lists, and an unknown event, at 320 to 1920 in
 // both themes with no sideways scroll, no axe finding and no name wrapped. The events and students
 // are made up and served by the test; the clock is 2026-12-10 (KST).
 
@@ -31,7 +31,7 @@ const EVENTS = [
     name: '가짜 원정',
     runs: [{ runType: 'first', global: null, jp: span('2026-10-01T02:00:00Z') }],
   },
-  // A past first run and a coming rerun: one card, in 예정.
+  // A past first run and a coming rerun: one card by its first run, no 예정 (user, 2027-01-03).
   {
     eventId: 803,
     name: '가짜 다시 열림',
@@ -40,7 +40,7 @@ const EVENTS = [
       { runType: 'rerun', global: span('2026-12-24T02:00:00Z', '2027-01-07T02:00:00Z') },
     ],
   },
-  // Permanently open: in 지난 이벤트 with 상시 개방.
+  // Permanently open: with 상시 개방.
   {
     eventId: 804,
     name: '가짜 상설',
@@ -141,11 +141,10 @@ async function sideways(page: Page) {
 
 const main = (page: Page) => page.getByRole('main');
 
-/** The columns of the first grid that is not the lone hero. */
+/** The columns of the list's grid. */
 const columns = (page: Page) =>
   page
-    .locator('.ev-grid:not(.is-lone)')
-    .first()
+    .locator('.ev-grid')
     .evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
 
 for (const theme of THEMES) {
@@ -160,23 +159,30 @@ for (const theme of THEMES) {
     ).toBeVisible();
     // Every beta page: the soft beta tag right after the h1.
     await expect(main(page).locator('h1 + *')).toHaveText('beta');
-    await expect(main(page).getByRole('heading', { level: 2 })).toHaveText([
-      '진행 중',
-      '예정',
-      '지난 이벤트',
+    // One list (user, 2027-01-03): no section headings and no page help; 예정 first, then the
+    // events that ran in Korea, newest first by their latest Korean start.
+    await expect(main(page).getByRole('heading', { level: 2 })).toHaveCount(0);
+    await expect(main(page).getByRole('button', { name: '이벤트 스토리 도움말' })).toHaveCount(0);
+    const list = main(page).getByRole('list', { name: '이벤트 스토리' });
+    await expect(list.locator('.ev-line:not(.is-sub)')).toHaveText([
+      '가짜 원정',
+      /^가짜 오컬트 연구회/,
+      '가짜 상설',
+      '가짜 다시 열림',
+      '지난 가짜 이벤트 5',
+      '지난 가짜 이벤트 4',
+      '지난 가짜 이벤트 3',
+      '지난 가짜 이벤트 2',
+      '지난 가짜 이벤트 1',
+      /^Code: BOX/,
     ]);
-    // 90.1 (2026-12-25): one card per event, newest first, no dates, at most one tag.
-    const section = (name: string) => main(page).getByRole('region', { name });
-    const names = (name: string) => section(name).locator('.ev-line:not(.is-sub)');
-    await expect(names('예정')).toHaveText(['가짜 다시 열림', '가짜 원정']);
-    await expect(names('지난 이벤트').first()).toHaveText('가짜 상설');
     await expect(main(page).getByRole('link', { name: /가짜 다시 열림/ })).toHaveCount(1);
-    for (const card of await section('예정').locator('.ev-card').all())
-      await expect(card.locator('.plate-tag')).toHaveText(['예정']);
-    await expect(section('지난 이벤트').locator('.plate-tag')).toHaveText(['상시 개방']);
-    await expect(section('진행 중').locator('.plate-tag')).toHaveCount(0);
+    // 90.1: no dates, at most one tag; the coming rerun has none.
+    await expect(list.locator('.plate-tag')).toHaveText(['예정', '상시 개방']);
+    await expect(list.locator('.ev-card').nth(0).locator('.plate-tag')).toHaveText(['예정']);
+    await expect(list.locator('.ev-card').nth(3).locator('.plate-tag')).toHaveCount(0);
     // The card shows the banner, though the event has key art too (90.1, 2026-12-26).
-    await expect(section('진행 중').locator('.ev-art > img')).toHaveAttribute(
+    await expect(list.locator('.ev-card').nth(1).locator('.ev-art > img')).toHaveAttribute(
       'src',
       RUNNING.bannerUrl,
     );
@@ -198,7 +204,7 @@ for (const theme of THEMES) {
           expect.soft(Math.abs(size.width / size.height - 612 / 288), what).toBeLessThan(0.02);
       }
       const heights = await page
-        .locator('.ev-grid:not(.is-lone) .ev-art')
+        .locator('.ev-grid .ev-art')
         .evaluateAll((boxes) => boxes.map((box) => Math.round(box.getBoundingClientRect().height)));
       expect.soft(new Set(heights).size, `${what}: equal picture boxes`).toBe(1);
       if (width !== 320) {
@@ -208,21 +214,6 @@ for (const theme of THEMES) {
         const expected = { 390: 1, 1280: 3, 1440: 3, 1920: 4 }[width];
         expect.soft(await columns(page), `${what}: columns`).toBe(expected);
       }
-      // The lone running event (90.1, from 2026-12-25): an ordinary card, one track, at most
-      // 40rem, at every width; no hero.
-      const lone = await page.locator('.ev-grid.is-lone').evaluate((grid) => {
-        const tracks = getComputedStyle(grid).gridTemplateColumns.split(' ');
-        const link = grid.querySelector('.ev-card-link') as HTMLElement;
-        const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-        return {
-          tracks: tracks.length,
-          card: link.getBoundingClientRect().width / rem,
-          display: getComputedStyle(link).display,
-        };
-      });
-      expect.soft(lone.tracks, `${what}: lone, one track`).toBe(1);
-      expect.soft(lone.card, `${what}: lone, width in rem`).toBeLessThanOrEqual(40);
-      expect.soft(lone.display, `${what}: lone, no hero`).toBe('flex');
     }
   });
 
@@ -631,9 +622,9 @@ for (const theme of THEMES) {
     await serve(page);
     if (theme === 'dark') await applyDarkTheme(page);
     await page.goto('/stories/events');
-    // The fixture has two coming events; the first card's tag stands for both.
+    // The fixture's one coming event, the first card.
     const tag = main(page)
-      .getByRole('region', { name: '예정' })
+      .getByRole('list', { name: '이벤트 스토리' })
       .locator('.plate-tag.is-soon')
       .first();
     for (const width of [390, 1280, 1440, 1920]) {

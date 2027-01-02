@@ -24,6 +24,7 @@ import {
   type PartyBand,
   partyBands,
   pastCuts,
+  teamsLeftOut,
   topDifficulty,
   typeCut,
 } from '../../rankingStats';
@@ -31,6 +32,7 @@ import { portraitHref } from '../../studentDetail';
 import { copulaOf } from '../../tactic/particles';
 import { InlineHelp } from '../InlineHelp';
 import { LoadFailed } from '../LoadFailed';
+import { None } from '../raids/BossSeasons';
 import { DifficultyWord } from '../raids/BossStats';
 import { StudentChip } from '../StudentChip';
 import { StudentPortrait, StudentPortraits } from '../StudentPortrait';
@@ -255,6 +257,7 @@ function OneBase(props: SummaryProps & DetailProps) {
   const { openSeason } = props;
   const { ranking, season } = choice;
   const grand = season.content === 'grand_assault';
+  const left = teamsLeftOut(ranking);
   const bands =
     detail === 'loading' || detail === 'failed'
       ? detail
@@ -315,17 +318,21 @@ function OneBase(props: SummaryProps & DetailProps) {
           ) : bands === 'failed' ? (
             <CardFailed retry={reloadDetail} heading="stat-bands" />
           ) : (
-            <Bands bands={bands} noTeams={ranking.teamRuns === 0} />
+            <Bands bands={bands} noTeams={left} />
           )}
         </section>
       </div>
       <div className="stat-pair">
-        {base ? (
+        {left ? (
+          <NoTeamsCard id="stat-comps" title="많이 쓴 편성" />
+        ) : base ? (
           <TopCompositions choice={choice} base={base} names={names} foot={foot} seeAll={seeAll} />
         ) : (
           <NoClears id="stat-comps" title="많이 쓴 편성" />
         )}
-        {base ? (
+        {left ? (
+          <NoTeamsCard id="stat-usage" title="학생 사용률" />
+        ) : base ? (
           <TopUsage choice={choice} base={base} names={names} seeAll={seeAll} />
         ) : (
           <NoClears id="stat-usage" title="학생 사용률" />
@@ -345,6 +352,25 @@ function NoClears({ id, title }: { id: string; title: string }) {
         <p className="list-empty-title">조건에 맞는 클리어가 없어요</p>
       </div>
     </section>
+  );
+}
+
+function NoTeamsCard({ id, title }: { id: string; title: string }) {
+  return (
+    <section className="surface stat-card" aria-labelledby={id}>
+      <CardHead id={id} title={title} />
+      <NoTeams />
+    </section>
+  );
+}
+
+/** 「자료 없음」 with its reason, for a season without teams (88.17). No promise of an update. */
+export function NoTeams() {
+  return (
+    <div className="list-empty">
+      <p className="list-empty-title">자료 없음</p>
+      <p className="list-empty-hint">이 시즌에는 쓸 수 있는 편성이 없습니다.</p>
+    </div>
   );
 }
 
@@ -563,7 +589,7 @@ function Faces({
       : null,
   );
   // Teams left out: nothing will come with the next update.
-  if (!within && ranking.teamRuns === 0) return <p className="stat-pending">자료 없음</p>;
+  if (!within && teamsLeftOut(ranking)) return <p className="stat-pending">자료 없음</p>;
   if (!within)
     return (
       <div className="stat-faces-pending">
@@ -780,13 +806,12 @@ function PastCuts({
 }: Pick<SummaryProps, 'choice' | 'choices' | 'openSeason'>) {
   const content = choice.season.content;
   const grand = content === 'grand_assault';
-  const { rank, rows } = pastCuts(choices, content);
-  const armors = grand ? choice.season.armorTypes.map((each) => each.armorType) : [];
+  const { rank, armors, rows } = pastCuts(choices, content);
   const rankMark = (other: number | null) =>
     other === null ? null : <span className="stat-muted"> ({count(other)}위)</span>;
   const clears = (ranking: RankingSeason, difficulty: 'lunatic' | 'torment') => {
     const found = hasDifficulties(ranking) ? clearCount(ranking, null, difficulty) : null;
-    return found ? `${count(found.count)}명${found.atLeast ? ' 이상' : ''}` : '—';
+    return found ? `${count(found.count)}명${found.atLeast ? ' 이상' : ''}` : <None />;
   };
   const heads = grand
     ? ['시즌', `총합 · ${count(rank)}위`, ...armors.map((armor) => ARMOR_TYPE_LABELS[armor])]
@@ -795,7 +820,7 @@ function PastCuts({
   return (
     <section className="surface stat-card" aria-labelledby="stat-past">
       <CardHead id="stat-past" title={title} />
-      <table className="stat-past">
+      <table className={grand ? 'stat-past is-grand' : 'stat-past'}>
         <thead>
           <tr>
             {heads.map((head, at) => (
@@ -810,23 +835,29 @@ function PastCuts({
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ choice: row, otherRank }) => {
+          {rows.map(({ choice: row, otherRank, cuts }) => {
             const current = row.season.id === choice.season.id;
             const cells: ReactNode[] = grand
               ? [
                   <>
-                    {row.ranking.cut == null ? '—' : count(row.ranking.cut)}
+                    {row.ranking.cut == null ? <None /> : count(row.ranking.cut)}
                     {rankMark(otherRank)}
                   </>,
-                  ...armors.map((armor) => {
-                    const cut = typeCut(row.ranking, armor);
+                  ...armors.map((armor, at) => {
+                    const cut = cuts[at];
+                    if (cut === undefined)
+                      return (
+                        <span key={armor}>
+                          <None />
+                        </span>
+                      );
                     return cut === 'pending' ? (
                       <span key={armor} className="stat-muted">
                         준비 중
                       </span>
                     ) : (
                       <span key={armor}>
-                        {cut === null ? '—' : count(cut)}
+                        {cut === null ? <None /> : count(cut)}
                         {rankMark(otherRank)}
                       </span>
                     );
@@ -834,7 +865,7 @@ function PastCuts({
                 ]
               : [
                   <>
-                    {row.ranking.cut == null ? '—' : count(row.ranking.cut)}
+                    {row.ranking.cut == null ? <None /> : count(row.ranking.cut)}
                     {rankMark(otherRank)}
                   </>,
                   clears(row.ranking, 'lunatic'),

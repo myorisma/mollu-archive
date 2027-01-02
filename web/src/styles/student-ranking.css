@@ -314,6 +314,14 @@
     order: 0;
   }
 
+  /* A later type's line ends after its 육성: the values start a line of their own, in the first
+     type's four columns. */
+  .sr-row.is-more::before {
+    content: "";
+    flex-basis: 100%;
+    order: 2;
+  }
+
   .sr-table .sr-value {
     flex: 0 0 25%;
     order: 3;

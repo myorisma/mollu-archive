@@ -39,7 +39,13 @@ export function TogglePlate<T extends string>({
   radio?: string;
 } & Pick<
   HTMLAttributes<HTMLSpanElement>,
-  'role' | 'aria-label' | 'aria-labelledby' | 'aria-describedby' | 'onKeyDown' | 'onKeyUp'
+  | 'role'
+  | 'aria-label'
+  | 'aria-labelledby'
+  | 'aria-describedby'
+  | 'aria-busy'
+  | 'onKeyDown'
+  | 'onKeyUp'
 >) {
   const partClass = (part: TogglePart<T>) =>
     [

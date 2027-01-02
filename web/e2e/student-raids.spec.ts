@@ -297,6 +297,54 @@ test('육성 opens below its row at 390 and folds again', async ({ page }) => {
   await expect(note).toHaveCount(0);
 });
 
+// The narrow form: a later 대결전 type has its own line with 육성, and its four values stand in
+// the first type's four columns.
+for (const width of [320, 390, 1920]) {
+  test(`at ${width} a later type's values line up with the first type's`, async ({ page }) => {
+    await serve(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/students/${STUDENT.id}?tab=raids`);
+    const grand = main(page).getByRole('tabpanel').locator('tbody').first();
+    await expect(grand.locator('.sr-row')).toHaveCount(2);
+    const boxes = await grand.locator('.sr-row').evaluateAll((rows) =>
+      rows.map((row) =>
+        [...row.querySelectorAll('.sr-value')].map((cell) => {
+          const box = cell.getBoundingClientRect();
+          return { left: Math.round(box.left), top: Math.round(box.top) };
+        }),
+      ),
+    );
+    const [first, later] = boxes as [
+      { left: number; top: number }[],
+      { left: number; top: number }[],
+    ];
+    expect(later).toHaveLength(4);
+    // Four values on one line (two lines of two under a 20rem panel, as the first type).
+    const lines = (cells: { top: number }[]) => new Set(cells.map((cell) => cell.top)).size;
+    expect(lines(later)).toBe(lines(first));
+    expect(later.map((cell) => cell.left)).toEqual(first.map((cell) => cell.left));
+  });
+}
+
+test('the pressed 육성 stays in place when a panel above it folds', async ({ page }) => {
+  await serve(page);
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto(`/students/${STUDENT.id}?tab=raids`);
+  const panel = main(page).getByRole('tabpanel');
+  await panel.getByRole('button', { name: '육성 ⌄' }).first().click();
+  await expect(panel.locator('.sr-builds-note')).toHaveCount(1);
+  // 총력전 시즌 95's 육성, below the open panel, near the top of the window.
+  const lower = panel.locator('tbody').nth(1).getByRole('button', { name: '육성 ⌄' });
+  await lower.evaluate((button) => window.scrollBy(0, button.getBoundingClientRect().top - 200));
+  const before = await lower.evaluate((button) => button.getBoundingClientRect().top);
+  await lower.click();
+  await expect(panel.getByRole('button', { name: '접기 ⌃' })).toHaveCount(1);
+  const after = await panel
+    .getByRole('button', { name: '접기 ⌃' })
+    .evaluate((button) => button.getBoundingClientRect().top);
+  expect(Math.abs(after - before)).toBeLessThanOrEqual(1);
+});
+
 test('before the rank groups are read, 1,000위 안 and 플래티넘 안 say 자료 준비 중', async ({
   page,
 }) => {

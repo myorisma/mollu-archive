@@ -337,6 +337,8 @@ describe('the type', () => {
       '@container guide (inline-size < 24rem) .guide-track-zero, .guide-track-text: var(--size-2xs)',
       // The pity exchange row's count (direction.md 78.1).
       '.rr-exchange-count: var(--size-2xs)',
+      // The settings strip's 18px "?" face beside a 16px name (63.7a).
+      '.rr-strip-pair .help-button.is-inline .help-button-face: var(--size-2xs)',
       // The byline from 14 letters (direction.md 53).
       '.read-by.is-long: var(--size-2xs)',
       // The read screen head's 수정일 and the docked player's bar on a phone (direction.md 5.10c).

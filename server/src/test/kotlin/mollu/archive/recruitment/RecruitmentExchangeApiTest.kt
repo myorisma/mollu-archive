@@ -88,6 +88,15 @@ class RecruitmentExchangeApiTest : TacticDbTest() {
             .value1()!!
     }
 
+    private fun eventOf(
+        bannerId: Long,
+        eventId: Int,
+    ) = dsl
+        .update(RECRUITMENT_BANNERS)
+        .set(RECRUITMENT_BANNERS.EVENT_ID, eventId)
+        .where(RECRUITMENT_BANNERS.ID.eq(bannerId))
+        .execute()
+
     private fun save(
         bannerId: Long,
         body: String,
@@ -281,6 +290,25 @@ class RecruitmentExchangeApiTest : TacticDbTest() {
         }
         mockMvc.get("/api/v1/me/recruitment") { cookie(member) }.andExpect {
             jsonPath("$.periods[0].exchanges.students[0].bannerType") { value("fes") }
+        }
+    }
+
+    /** Design standard 85.3b: the card goes under the event of the lowest-ID banner with that pickup and an event. */
+    @Test
+    fun `each exchange carries the event of its period's first banner with that pickup and an event`() {
+        eventOf(oldFes, 902)
+        save(oldPickup, pulls(400)).andExpect { status { isOk() } }
+        // STRIKER_9001's only banner has no event: null.
+        exchange(oldPeriod, SPECIAL_20001, STRIKER_9001).andExpect {
+            jsonPath("$.students[0].eventId") { value(902) }
+            jsonPath("$.students[1].eventId") { value(null) }
+        }
+        // A later banner of the period with that pickup and an event: its event, though not the lowest ID.
+        val rerun = banner(oldPeriod, "special_pickup", "special", STRIKER_9001, "https://example.com/notice/rerun")
+        eventOf(rerun, 903)
+        mockMvc.get("/api/v1/me/recruitment") { cookie(member) }.andExpect {
+            jsonPath("$.periods[0].exchanges.students[0].eventId") { value(902) }
+            jsonPath("$.periods[0].exchanges.students[1].eventId") { value(903) }
         }
     }
 

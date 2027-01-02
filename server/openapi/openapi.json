@@ -10768,6 +10768,10 @@
           "collectionUrl" : {
             "type" : [ "string", "null" ]
           },
+          "eventId" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
           "id" : {
             "type" : "integer",
             "format" : "int32"

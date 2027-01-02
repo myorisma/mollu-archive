@@ -208,3 +208,39 @@ test.describe('the back link of 보스 통계', () => {
     await expect(back(page)).toHaveAttribute('href', '/raids');
   });
 });
+
+// 「이 보스의 지난 플래티넘 컷」 (88.17): the season link's words start on the column's left edge, with
+// the head 「시즌」 in the table and with the 종합 and type lines in the narrow form.
+for (const width of [1280, 390]) {
+  test(`at ${width} the past cuts' season link starts on its column's edge`, async ({ page }) => {
+    await serve(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/stats?boss=kaiten&season=40');
+    const table = main(page).locator('.stat-past');
+    await expect(table.locator('.stat-past-season').first()).toBeVisible();
+    const edges = await table.evaluate((root) => {
+      const textLeft = (element: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getBoundingClientRect().left;
+      };
+      const contentLeft = (element: Element) =>
+        element.getBoundingClientRect().left + parseFloat(getComputedStyle(element).paddingLeft);
+      const row = root.querySelector('tbody tr') as Element;
+      const head = root.querySelector('thead th') as Element;
+      return {
+        link: textLeft(row.querySelector('.stat-past-season') as Element),
+        head: getComputedStyle(head).position === 'absolute' ? null : textLeft(head),
+        headShown: (root.querySelector('thead') as HTMLElement).getBoundingClientRect().width > 1,
+        lines: [...row.querySelectorAll('td')].slice(0, 2).map(contentLeft),
+      };
+    });
+    if (edges.headShown && edges.head !== null)
+      expect(Math.abs(edges.link - edges.head), 'with the head').toBeLessThanOrEqual(1);
+    if (width === 390)
+      for (const line of edges.lines)
+        expect(Math.abs(edges.link - line), 'with the lines').toBeLessThanOrEqual(1);
+    const link = await table.locator('.stat-past-season').first().boundingBox();
+    expect(link?.height ?? 0, 'the 44px target').toBeGreaterThanOrEqual(44);
+  });
+}

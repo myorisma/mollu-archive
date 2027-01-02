@@ -7,7 +7,7 @@ import type {
   RankingSeasonDetail,
   Terrain,
 } from './api';
-import { DIFFICULTY_GAME_WORDS } from './labels';
+import { ARMOR_TYPE_LABELS, DIFFICULTY_GAME_WORDS } from './labels';
 import { percent, type SeasonChoice } from './rankingSearch';
 import { INCLUDE_LIMIT } from './tactic/listFilter';
 
@@ -87,6 +87,13 @@ export const hasDifficulties = (ranking: RankingSeason) =>
 /** Below TORMENT: a type whose top is lower is named 「특수는 INSANE까지」 (88.17). */
 export const belowTorment = (difficulty: Difficulty) => order(difficulty) < order('torment');
 
+/**
+ * Every team count is 0: the season's teams were left out, or its file is broken (88.17). `teamRuns`
+ * may stay.
+ */
+export const teamsLeftOut = (ranking: RankingSeason) =>
+  ranking.difficulties.every((each) => each.teamClears === 0);
+
 /** A type cut: its score, 「준비 중」 before the re-read, or none (fewer runs than the rank). */
 export type TypeCut = number | 'pending' | null;
 
@@ -99,26 +106,38 @@ export type PastCutRow = {
   choice: SeasonChoice & { ranking: RankingSeason };
   /** The season's platinum rank where it differs from the heads' (「(15,000위)」). */
   otherRank: number | null;
+  /** One per column of [armors]; undefined for a type the season did not have. */
+  cuts: (TypeCut | undefined)[];
 };
 
 /**
  * 「이 보스의 지난 플래티넘 컷」 (88.17): a row per season of the shown content with ranking data,
  * newest first. The heads name the newest season's platinum rank; a row with another says so.
+ * The type columns are every type a listed season had, in our order.
  */
 export function pastCuts(
   choices: readonly SeasonChoice[],
   content: Content,
-): { rank: number; rows: PastCutRow[] } {
+): { rank: number; armors: ArmorType[]; rows: PastCutRow[] } {
   const listed = choices.filter(
     (each): each is SeasonChoice & { ranking: RankingSeason } =>
       each.ranking !== null && each.season.content === content,
   );
   const rank = listed[0]?.ranking.platinumRank ?? 20_000;
+  const had = ({ season }: SeasonChoice, armor: ArmorType) =>
+    season.armorTypes.some((each) => each.armorType === armor);
+  const armors = (Object.keys(ARMOR_TYPE_LABELS) as ArmorType[]).filter((armor) =>
+    listed.some((each) => had(each, armor)),
+  );
   return {
     rank,
+    armors,
     rows: listed.map((choice) => ({
       choice,
       otherRank: choice.ranking.platinumRank === rank ? null : choice.ranking.platinumRank,
+      cuts: armors.map((armor) =>
+        had(choice, armor) ? typeCut(choice.ranking, armor) : undefined,
+      ),
     })),
   };
 }

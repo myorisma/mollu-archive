@@ -9,6 +9,7 @@ import {
   digitsOnly,
   eventGroups,
   eventLine,
+  exchangeSpots,
   exchangeTiles,
   filterPeriods,
   formOf,
@@ -247,6 +248,58 @@ describe('the exchanges (old-rule plan 12.1)', () => {
       { id: 101, isNew: false, isFirst: false },
       { id: 7, isNew: false, isFirst: false },
     ]);
+  });
+});
+
+describe('the 천장 교환 cards (85.3b)', () => {
+  const A = { id: 5, name: '가 이벤트' };
+  const B = { id: 6, name: '나 이벤트' };
+  const groupsOf = (...events: ({ id: number; name: string } | null)[]) =>
+    eventGroups(events.map((event, i) => record({ banner: banner({ id: 30 + i, event }) })));
+  const spots = (map: ReturnType<typeof exchangeSpots<{ id: number; eventId?: number | null }>>) =>
+    [...map].map(([key, spot]) => [key, spot.tiles.map((tile) => tile.id), spot.button]);
+
+  it('puts each student under its event, the rest at the top first, the button on the first card', () => {
+    const whole = groupsOf(A, B, null);
+    const tiles = [
+      { id: 1, eventId: 6 },
+      { id: 2, eventId: null },
+      { id: 3, eventId: 5 },
+      // An event with no group in the period goes to the top.
+      { id: 4, eventId: 99 },
+      { id: 5, eventId: 6 },
+    ];
+    expect(spots(exchangeSpots(tiles, whole, whole, true))).toEqual([
+      [null, [2, 4], true],
+      [5, [3], false],
+      [6, [1, 5], false],
+    ]);
+    expect(spots(exchangeSpots(tiles.slice(0, 1), whole, whole, true))).toEqual([[6, [1], true]]);
+    expect(spots(exchangeSpots(tiles.slice(0, 1), whole, whole, false))).toEqual([[6, [1], false]]);
+  });
+
+  it('judges the groups on the whole period: a search hides a card, never moves it to the top', () => {
+    const whole = groupsOf(A, B);
+    const tiles = [
+      { id: 1, eventId: 5 },
+      { id: 2, eventId: 6 },
+    ];
+    expect(spots(exchangeSpots(tiles, whole, groupsOf(B), true))).toEqual([[6, [2], true]]);
+    // With every card hidden, the button stands alone at the top.
+    expect(spots(exchangeSpots(tiles.slice(0, 1), whole, groupsOf(B), true))).toEqual([
+      [null, [], true],
+    ]);
+  });
+
+  it('with no exchange puts the button alone under the one event head, else at the top', () => {
+    expect(spots(exchangeSpots([], groupsOf(A), groupsOf(A), true))).toEqual([[5, [], true]]);
+    expect(spots(exchangeSpots([], groupsOf(A, null), groupsOf(A, null), true))).toEqual([
+      [null, [], true],
+    ]);
+    expect(spots(exchangeSpots([], groupsOf(null), groupsOf(null), true))).toEqual([
+      [null, [], true],
+    ]);
+    expect(spots(exchangeSpots([], groupsOf(A), groupsOf(A), false))).toEqual([]);
   });
 });
 
