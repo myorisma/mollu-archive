@@ -409,6 +409,22 @@ describe('the event page (90.2, 90.3)', () => {
     expect(await screen.findByText('이 이벤트는 보너스 학생 정보가 없습니다.')).toBeTruthy();
   });
 
+  it('puts no 「예상」 beside the h2 of an event with no bonus list, not even before a Korean run', async () => {
+    openAt('/stories/events/801');
+    stubFetch({
+      '/api/v1/events/801': () =>
+        Response.json({
+          ...DETAIL,
+          currencies: [],
+          runs: [{ runType: 'first', global: null, jp: span('2026-10-01T02:00:00Z') }],
+        }),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    await screen.findByText('이 이벤트는 보너스 학생 정보가 없습니다.');
+    expect(document.querySelector('.ev-block-head')?.textContent).toBe('재화 보너스 학생');
+  });
+
   it('puts the currency picture in its heading, and the square without one or once it fails', async () => {
     // jsdom loads no image: a stand-in Image keeps each one, and the test fires its error (a 404).
     const loaded: { onerror: (() => void) | null; src: string }[] = [];

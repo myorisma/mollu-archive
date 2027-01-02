@@ -3,6 +3,25 @@
  * currency tabs or list, inside 재화 보너스 학생. Its own file to keep events.css under 600 lines.
  */
 
+/* The bonus h2, and 「예상」 after it while no run has started in Korea (90.3). */
+.ev-block-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+}
+
+.page .ev-block-head > h2 {
+  margin: 0;
+}
+
+/* 「예정」 on its own line under the name (the 72px card has no room beside it), above the +n%. */
+.ev-soon {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-1);
+}
+
 /* Above the first currency (90.4): a guest's login notice, a member's empty box or load error. */
 .ev-party-notice {
   margin: var(--space-4) 0 0;
