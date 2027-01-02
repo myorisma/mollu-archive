@@ -788,7 +788,10 @@ class RankingImport(
          * -Xmx200m (QA; in a test alone they passed with 150m). Above it the raid is stored without its teams
          * (plan 4). Those figures were for 30,000 sets with the tallies of before; the tallies in arrays
          * hold such 30,000 sets in 34 MB after a collection, against 103 MB before (RankingTeamsTest),
-         * so twice as many still hold less than the 30,000 did.
+         * so twice as many still hold less than the 30,000 did. Beside the tallies, the pages of clears
+         * down to the platinum rank are held as text until the write (plan 11): one character a byte,
+         * 8 MB for a 총력전 of 20,000 clears and 13 MB for a 대결전 of three types (S93, S40). The
+         * largest sample then peaked at 195 MB under the test JVM heap.
          */
         const val MAX_SETS = 60_000
 
