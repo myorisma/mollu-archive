@@ -30,12 +30,12 @@ import {
 import { portraitHref } from '../../studentDetail';
 import { copulaOf } from '../../tactic/particles';
 import { InlineHelp } from '../InlineHelp';
+import { LoadFailed } from '../LoadFailed';
 import { DifficultyWord } from '../raids/BossStats';
 import { StudentChip } from '../StudentChip';
 import { StudentPortrait, StudentPortraits } from '../StudentPortrait';
 import { CompositionCard, type HandedParty, type ResultNames } from './RankingResults';
 import { ScoreGraph } from './ScoreGraph';
-import { Failed } from './StudentUsage';
 
 const count = (value: number) => value.toLocaleString('ko-KR');
 
@@ -55,14 +55,22 @@ type Load<T> = T | 'loading' | 'failed';
 function useLoad<T>(
   key: string,
   load: ((signal: AbortSignal) => Promise<T>) | null,
-): [Load<T>, () => void] {
-  const [answer, setAnswer] = useState<{ key: string; value: Load<T> }>({ key, value: 'loading' });
+): [Load<T>, Retry] {
+  const [answer, setAnswer] = useState<{ key: string; value: Load<T>; retrying?: boolean }>({
+    key,
+    value: 'loading',
+  });
   const [loads, setLoads] = useState(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the key names the load; loads asks again
   useEffect(() => {
     if (!load) return;
     const controller = new AbortController();
-    setAnswer({ key, value: 'loading' });
+    // Asked again after a failure, the failure stays up, 「불러오는 중」 (rules 12).
+    setAnswer((now) =>
+      now.key === key && now.value === 'failed'
+        ? { ...now, retrying: true }
+        : { key, value: 'loading' },
+    );
     load(controller.signal)
       .then((value) => setAnswer({ key, value }))
       .catch(() => {
@@ -70,7 +78,25 @@ function useLoad<T>(
       });
     return () => controller.abort();
   }, [key, loads]);
-  return [answer.key === key ? answer.value : 'loading', () => setLoads((count) => count + 1)];
+  const shown = answer.key === key;
+  return [
+    shown ? answer.value : 'loading',
+    { run: () => setLoads((count) => count + 1), retrying: shown && answer.retrying === true },
+  ];
+}
+
+type Retry = { run: () => void; retrying: boolean };
+
+/** A card's load error (rules 12): the focus goes to the card's heading when it is answered. */
+function CardFailed({ retry, heading }: { retry: Retry; heading: string }) {
+  return (
+    <LoadFailed
+      message="통계를 불러오지 못했어요."
+      retrying={retry.retrying}
+      onRetry={retry.run}
+      after={() => document.getElementById(heading)}
+    />
+  );
 }
 
 /** What the 요약 cards count: 플래티넘 안, or the difficulty with the most clears (88.17). */
@@ -114,7 +140,7 @@ export function StatsSummary(props: SummaryProps) {
   return <OneBase {...props} detail={detail} reloadDetail={reloadDetail} />;
 }
 
-type DetailProps = { detail: Load<RankingSeasonDetail>; reloadDetail: () => void };
+type DetailProps = { detail: Load<RankingSeasonDetail>; reloadDetail: Retry };
 
 // 대결전 · 종합 -----------------------------------------------------------------------------------
 
@@ -177,7 +203,7 @@ function GrandWhole({
         {detail === 'loading' ? (
           <p role="status">불러오는 중입니다.</p>
         ) : detail === 'failed' ? (
-          <Failed reload={reloadDetail} />
+          <CardFailed retry={reloadDetail} heading="stat-graphs" />
         ) : (
           <ScoreGraph
             season={ranking}
@@ -257,7 +283,7 @@ function OneBase(props: SummaryProps & DetailProps) {
         ) : detail === 'loading' ? (
           <p role="status">불러오는 중입니다.</p>
         ) : detail === 'failed' ? (
-          <Failed reload={reloadDetail} />
+          <CardFailed retry={reloadDetail} heading="stat-graphs" />
         ) : (
           <ScoreGraph
             season={ranking}
@@ -287,7 +313,7 @@ function OneBase(props: SummaryProps & DetailProps) {
           {bands === 'loading' ? (
             <p role="status">불러오는 중입니다.</p>
           ) : bands === 'failed' ? (
-            <Failed reload={reloadDetail} />
+            <CardFailed retry={reloadDetail} heading="stat-bands" />
           ) : (
             <Bands bands={bands} noTeams={ranking.teamRuns === 0} />
           )}
@@ -372,7 +398,9 @@ function TotalCells({ ranking }: { ranking: RankingSeason }) {
 function CardHead({ id, title, base }: { id: string; title: string; base?: ReactNode }) {
   return (
     <div className="stat-card-head">
-      <h2 id={id}>{title}</h2>
+      <h2 id={id} tabIndex={-1}>
+        {title}
+      </h2>
       {base && <p className="rank-base">{base}</p>}
     </div>
   );
@@ -483,7 +511,7 @@ function TypeGraph({
     return box(
       <>
         {title}
-        <Failed reload={reload} />
+        <CardFailed retry={reload} heading="stat-graphs" />
       </>,
     );
   if (answer === 'none')
@@ -544,7 +572,7 @@ function Faces({
       </div>
     );
   if (answer === 'loading') return <p role="status">불러오는 중입니다.</p>;
-  if (answer === 'failed') return <Failed reload={reload} />;
+  if (answer === 'failed') return <CardFailed retry={reload} heading="stat-faces" />;
   return (
     <div className="stat-faces">
       <StudentPortraits>
@@ -653,7 +681,7 @@ function TopCompositions({
       {answer === 'loading' ? (
         <p role="status">불러오는 중입니다.</p>
       ) : answer === 'failed' ? (
-        <Failed reload={reload} />
+        <CardFailed retry={reload} heading="stat-comps" />
       ) : answer.items.length === 0 ? (
         <p className="stat-pending">조건에 맞는 클리어가 없어요</p>
       ) : (
@@ -704,7 +732,7 @@ function TopUsage({
       {answer === 'loading' ? (
         <p role="status">불러오는 중입니다.</p>
       ) : answer === 'failed' ? (
-        <Failed reload={reload} />
+        <CardFailed retry={reload} heading="stat-usage" />
       ) : answer.clears === 0 ? (
         <p className="stat-pending">조건에 맞는 클리어가 없어요</p>
       ) : (

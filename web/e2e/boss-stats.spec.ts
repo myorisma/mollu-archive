@@ -343,6 +343,51 @@ test.describe('보스 통계', () => {
     for (const width of [640, 768]) await expectFits(page, width, 'past cuts with other ranks');
   });
 
+  test('waits with 불러오는 중 for another type, not the last type’s rows', async ({ page }) => {
+    await serve(page);
+    await page.route(
+      '**/api/v1/ranking-stats/seasons/*/clears?*armorType=heavy*',
+      async (route) => {
+        await new Promise((done) => setTimeout(done, 1_500));
+        await route.fallback();
+      },
+    );
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/stats?boss=kaiten&tab=rank');
+    const titles = page.locator('.rank-item-title');
+    await expect(titles.first()).toHaveText(/경장/);
+    await page
+      .getByRole('radiogroup', { name: '방어 타입' })
+      .locator('label', { hasText: '중장' })
+      .click();
+    await expect(page.locator('.rank-loading')).toBeVisible();
+    await expect(titles).toHaveCount(0);
+    await expect(titles.first()).toHaveText(/중장/);
+  });
+
+  test('keeps a failed card up, 불러오는 중, then gives the focus to its heading', async ({
+    page,
+  }) => {
+    await serve(page);
+    let fail = true;
+    await page.route(/\/api\/v1\/ranking-stats\/seasons\/\d+$/, async (route) => {
+      if (!fail) return route.fallback();
+      fail = false;
+      return route.fulfill({
+        status: 500,
+        contentType: 'application/problem+json',
+        json: { status: 500 },
+      });
+    });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/stats');
+    const graphs = page.locator('section[aria-labelledby="stat-graphs"]');
+    await expect(graphs.getByRole('alert')).toHaveText('통계를 불러오지 못했어요.');
+    await graphs.getByRole('button', { name: '다시 불러오기' }).click();
+    await expect(graphs.locator('.stat-graph')).toBeVisible();
+    await expect(page.locator('#stat-graphs')).toBeFocused();
+  });
+
   test('drops a jump still on its way when another tab opens', async ({ page }) => {
     await serve(page);
     await page.route('**/api/v1/ranking-stats/seasons/*/clears?*rank=*', async (route) => {

@@ -206,11 +206,15 @@ export function BossStatsPage() {
 
   // Under 40rem the tab row scrolls inside itself (68.6): keep the chosen tab in view, also on load.
   const tabsShown = Boolean(ready && resolved?.choice);
+  // Only the row's own scrollLeft: scrollIntoView would move the page too.
   useEffect(() => {
-    if (tabsShown)
-      document
-        .getElementById(`stats-tab-${state.tab}`)
-        ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    const tab = tabsShown ? document.getElementById(`stats-tab-${state.tab}`) : null;
+    const row = tab?.parentElement;
+    if (!tab || !row) return;
+    const shown = tab.getBoundingClientRect();
+    const room = row.getBoundingClientRect();
+    if (shown.left < room.left) row.scrollLeft -= room.left - shown.left;
+    else if (shown.right > room.right) row.scrollLeft += shown.right - room.right;
   }, [tabsShown, state.tab]);
 
   // A pager link (PUSH) takes the focus to the heading and says the page, as the 택틱 목록.
@@ -551,6 +555,37 @@ function PickRow({
   );
 }
 
+/**
+ * The two links under an open record or composition, from the query [shown] was asked with (an
+ * answer kept while the next loads keeps its own); [at] rank and score find its difficulty.
+ */
+const footOf =
+  (shown: PanelProps['resolved'], names: ResultNames, at: { rank: number; score: number } | null) =>
+  (parties: HandedParty[]) => {
+    const { choice, armor } = shown;
+    const difficulty = at
+      ? difficultyAt(choice.ranking, armor, at.rank, at.score)
+      : shown.platinum
+        ? null
+        : (shown.group?.difficulty ?? null);
+    return (
+      <TacticLinks
+        find={tacticSearchHref(
+          choice.season.bossKey,
+          parties.flatMap((party) => party.map((member) => member.studentId)),
+        )}
+        write={newTacticHref({
+          bossKey: choice.season.bossKey,
+          content: choice.season.content,
+          terrain: choice.season.terrain,
+          armorType: armor,
+          difficulty,
+        })}
+        parties={handedParties(parties, names.role)}
+      />
+    );
+  };
+
 type PanelProps = {
   state: SearchState;
   resolved: Resolved & { choice: Ranked };
@@ -620,33 +655,9 @@ function Panel(props: PanelProps) {
     student: (id) => base.names.student(id),
     role: (id) => base.role.get(id) ?? 'striker',
   };
-  /** The two links under an open record or composition; [rank] and [score] find its difficulty. */
-  const footFor = (at: { rank: number; score: number } | null) => (parties: HandedParty[]) => {
-    const difficulty = at
-      ? difficultyAt(choice.ranking, armor, at.rank, at.score)
-      : resolved.platinum
-        ? null
-        : (resolved.group?.difficulty ?? null);
-    return (
-      <TacticLinks
-        find={tacticSearchHref(
-          choice.season.bossKey,
-          parties.flatMap((party) => party.map((member) => member.studentId)),
-        )}
-        write={newTacticHref({
-          bossKey: choice.season.bossKey,
-          content: choice.season.content,
-          terrain: choice.season.terrain,
-          armorType: armor,
-          difficulty,
-        })}
-        parties={handedParties(parties, names.role)}
-      />
-    );
-  };
-  if (state.tab === 'rank') return <RankPanel {...props} names={names} footFor={footFor} />;
-  if (state.tab === 'comps' || state.tab === 'usage')
-    return <Results {...props} names={names} foot={footFor(null)} />;
+  if (state.tab === 'rank')
+    return <RankPanel {...props} names={names} footFor={(at) => footOf(resolved, names, at)} />;
+  if (state.tab === 'comps' || state.tab === 'usage') return <Results {...props} names={names} />;
   const summaryBase: SummaryBase | null =
     choice.season.content === 'grand_assault' && armor === null
       ? null
@@ -668,7 +679,7 @@ function Panel(props: PanelProps) {
       base={summaryBase}
       names={names}
       students={base.byId}
-      foot={footFor(null)}
+      foot={footOf(resolved, names, null)}
       seeAll={(tab) => go({ tab, difficulty: null, include: [], exclude: [] })}
       openSeason={(season) => go({ season, difficulty: null })}
     />
@@ -700,8 +711,7 @@ function Results({
   paged,
   focusHeading,
   names,
-  foot,
-}: PanelProps & { names: ResultNames; foot: (parties: HandedParty[]) => ReactNode }) {
+}: PanelProps & { names: ResultNames }) {
   const navigate = useNavigate();
   const { choice } = resolved;
   const seasonId = choice.season.id;
@@ -809,7 +819,7 @@ function Results({
                 composition={composition}
                 base={usage.clears}
                 names={names}
-                foot={foot}
+                foot={footOf(answer.shown, names, null)}
               />
             ))}
           </ol>
@@ -857,9 +867,12 @@ function RankPanel({
   const { choice, armor } = resolved;
   const seasonId = choice.season.id;
   const key = `${seasonId} ${armor} ${state.page}`;
-  const [answer, setAnswer] = useState<{ key: string; value: RankingClears | 'failed' } | null>(
-    null,
-  );
+  const list = `${seasonId} ${armor}`;
+  const [answer, setAnswer] = useState<{
+    key: string;
+    list: string;
+    value: RankingClears | 'failed';
+  } | null>(null);
   const [loads, setLoads] = useState(0);
   const fieldId = useId();
   const [rankText, setRankText] = useState('');
@@ -885,16 +898,17 @@ function RankPanel({
       { armorType: armor ?? undefined, page: state.page },
       controller.signal,
     )
-      .then((value) => setAnswer({ key, value }))
+      .then((value) => setAnswer({ key, list, value }))
       .catch(() => {
-        if (!controller.signal.aborted) setAnswer({ key, value: 'failed' });
+        if (!controller.signal.aborted) setAnswer({ key, list, value: 'failed' });
       });
     return () => controller.abort();
   }, [key, loads]);
 
   const fresh = answer?.key === key && answer.value !== 'failed' ? answer.value : null;
-  // The last list stays, busy, while the next one loads (rules 12).
-  const current = answer && answer.value !== 'failed' ? answer.value : null;
+  // Another page of the same list keeps the last one, busy (rules 12); another season or type
+  // waits with 불러오는 중, as its rows read by the type.
+  const current = answer && answer.list === list && answer.value !== 'failed' ? answer.value : null;
   const last = fresh ? Math.max(fresh.totalPages, 1) : null;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the address follows the answer
   useEffect(() => {
@@ -915,7 +929,7 @@ function RankPanel({
         if (!controller.signal.aborted) go({ page: found.page });
       })
       .catch(() => {
-        if (!controller.signal.aborted) setAnswer({ key, value: 'failed' });
+        if (!controller.signal.aborted) setAnswer({ key, list, value: 'failed' });
       })
       .finally(() => {
         if (!controller.signal.aborted) setJumping(false);
@@ -939,7 +953,7 @@ function RankPanel({
     );
   }
   // No clear pages: a season before the re-read (spec 8), or one whose teams were left out.
-  if (fresh && fresh.items.length === 0) {
+  if (fresh && fresh.totalCount === 0) {
     return choice.ranking.teamRuns === 0 ? (
       <div className="list-empty">
         <p className="list-empty-title">자료 없음</p>
