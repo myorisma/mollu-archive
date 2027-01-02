@@ -3180,6 +3180,7 @@ export interface components {
             teamRuns: number;
             /** Format: int32 */
             teamsCompleteToRank: number;
+            top1000TeamClears: components["schemas"]["RankingTeamClears"][];
         };
         RankingSeasonDetailResponse: {
             curve: number[][];
@@ -3193,12 +3194,18 @@ export interface components {
         RankingStudentRankGroup: {
             /** @enum {string|null} */
             armorType?: "light" | "heavy" | "special" | "elastic" | "composite" | null;
+            assistBuilds: {
+                [key: string]: number;
+            };
             /** Format: int32 */
             assistClears: number;
             /** Format: int32 */
             clears: number;
             /** @enum {string} */
             content: "total_assault" | "grand_assault";
+            ownBuilds: {
+                [key: string]: number;
+            };
             /** Format: int32 */
             ownClears: number;
             /** Format: int64 */
@@ -3211,6 +3218,9 @@ export interface components {
         RankingStudentSeason: {
             /** @enum {string|null} */
             armorType?: "light" | "heavy" | "special" | "elastic" | "composite" | null;
+            assistBuilds: {
+                [key: string]: number;
+            };
             /** Format: int32 */
             assistClears: number;
             /** Format: int32 */
@@ -3219,6 +3229,9 @@ export interface components {
             content: "total_assault" | "grand_assault";
             /** @enum {string|null} */
             difficulty?: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic" | null;
+            ownBuilds: {
+                [key: string]: number;
+            };
             /** Format: int32 */
             ownClears: number;
             /** Format: int64 */
@@ -3227,6 +3240,11 @@ export interface components {
             teamClears: number;
         };
         RankingStudentSeasonsResponse: {
+            /**
+             * Format: date
+             * @description The day from which the student's Japanese seasons count. Not a release date; never show it as one.
+             */
+            jpReleasedOn?: string | null;
             rankGroups: components["schemas"]["RankingStudentRankGroup"][];
             seasons: components["schemas"]["RankingStudentSeason"][];
             /** Format: int32 */
