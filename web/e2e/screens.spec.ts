@@ -369,7 +369,8 @@ test("a member's screens", async ({ context }, testInfo) => {
       await shoot(page, variant, 'member-renamed', testInfo);
     });
 
-    // The account place's logout fails: the band under the account row. The request never reaches the server,
+    // The account place's logout fails: the band under the account row in the drawer, an error
+    // toast from the sidebar (direction.md 65.4). The request never reaches the server,
     // so the member stays logged in.
     await eachPage(pages, async (page, variant) => {
       await page.route('**/logout', (route) =>
@@ -385,7 +386,9 @@ test("a member's screens", async ({ context }, testInfo) => {
         .filter({ visible: true })
         .getByRole('button', { name: '로그아웃' })
         .click();
-      await expect(page.locator('.frame-alert').filter({ visible: true })).toBeVisible();
+      await expect(
+        page.locator('.frame-alert, .toast.is-error').filter({ visible: true }).first(),
+      ).toBeVisible();
       await shoot(page, variant, 'member-logout-failed', testInfo);
       await page.unroute('**/logout');
     });

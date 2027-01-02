@@ -1,4 +1,13 @@
-import { act, cleanup, configure, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  configure,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import type { SuspendedMember } from '../api';
@@ -14,6 +23,7 @@ import {
   setCsrfCookie,
   settle,
 } from '../testing/fakeServer';
+import { doneToast } from '../testing/toasts';
 
 // The page's live region repeats the visible lines: queries look at the visible ones.
 configure({ defaultIgnore: 'script, style, .visually-hidden[aria-live]' });
@@ -120,9 +130,27 @@ describe('AdminSettingsPage', () => {
     fireEvent.click(signupSwitch());
     await act(() => settle());
     expect(signupSwitch().getAttribute('aria-checked')).toBe('true');
+    // A failure is an error toast (65.5, from 2027-01-02).
     const line = screen.getByRole('alert');
-    expect(line.className).toBe('inline-error');
+    expect(line.closest('.toast.is-error')).not.toBeNull();
     expect(line.textContent).toBe('바꾸지 못했습니다. 권한이 없습니다.');
+  });
+
+  it('takes the failure toast away at the next press, which works', async () => {
+    let fail = true;
+    serve({
+      [`PUT ${SETTINGS}`]: (request) =>
+        fail ? problem(403, 'forbidden') : Response.json(request.body),
+    });
+    await open();
+    fireEvent.click(signupSwitch());
+    await act(() => settle());
+    expect(screen.getByRole('alert')).toBeTruthy();
+    fail = false;
+    fireEvent.click(signupSwitch());
+    await act(() => settle());
+    expect(signupSwitch().getAttribute('aria-checked')).toBe('false');
+    await waitFor(() => expect(document.querySelector('.toast.is-error')).toBeNull());
   });
 
   it('lists the suspended members, newest first, with the day and the reason', async () => {
@@ -149,7 +177,7 @@ describe('AdminSettingsPage', () => {
     expect(screen.getByText('글쓰기가 정지된 회원이 없습니다.')).toBeTruthy();
   });
 
-  it('lifts a suspension with no dialog: the row goes and the done line shows', async () => {
+  it('lifts a suspension with no dialog: the row goes and a done toast says so', async () => {
     const server = serve();
     await open();
     fireEvent.click(within(rows()[0]).getByRole('button', { name: '정지 풀기' }));
@@ -160,14 +188,11 @@ describe('AdminSettingsPage', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(rows()).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 2, name: '글쓰기 정지된 회원 1명' })).toBeTruthy();
-    const done = screen.getByText('도배선생 선생님의 정지를 풀었습니다.');
-    expect(done.className).toBe('done');
-    // The pressed button went: the line takes the focus.
-    expect(document.activeElement).toBe(done);
-    // The focus reads it once: no live region repeats it.
-    expect(done.getAttribute('role')).toBeNull();
-    expect(document.querySelector('.visually-hidden[aria-live]')?.textContent ?? '').not.toContain(
-      '정지를 풀었습니다',
+    expect(doneToast()).toBe('도배선생 선생님의 정지를 풀었습니다.');
+    expect(document.querySelector('.done')).toBeNull();
+    // The pressed button went: the focus goes to the section's heading, not the toast.
+    expect(document.activeElement).toBe(
+      screen.getByRole('heading', { level: 2, name: '글쓰기 정지된 회원 1명' }),
     );
   });
 
@@ -177,8 +202,8 @@ describe('AdminSettingsPage', () => {
     fireEvent.click(within(rows()[0]).getByRole('button', { name: '정지 풀기' }));
     await act(() => settle());
     expect(rows()).toHaveLength(2);
-    const line = within(rows()[0]).getByRole('alert');
-    expect(line.className).toBe('inline-error');
+    const line = screen.getByRole('alert');
+    expect(line.closest('.toast.is-error')).not.toBeNull();
     expect(line.textContent).toBe('정지를 풀지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 500)');
   });
 

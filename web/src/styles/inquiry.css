@@ -103,10 +103,6 @@
   overflow-wrap: anywhere;
 }
 
-.inquiry-form .inline-error {
-  margin: 0;
-}
-
 /* 보낸 문의 (66.3): one raised surface, hairlines between rows. The rows' line follows its width
    (rules §8: the content box, not the window). */
 .inquiry-sent {

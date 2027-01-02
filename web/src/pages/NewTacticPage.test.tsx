@@ -431,4 +431,25 @@ describe('NewTacticPage', () => {
     expect(alert.querySelectorAll('.error-line').length).toBe(2);
     expect(alert.textContent).toContain('수정할 곳이 있어');
   });
+
+  it('says a failure with no list in an error toast (direction.md 65.5)', async () => {
+    editServer({
+      'GET /api/v1/bosses': () => Response.json({ bosses: [ALPHA] }),
+      'POST /api/v1/tactics': () => new Response('', { status: 502 }),
+    });
+    openNew();
+
+    await screen.findByRole('group', { name: '콘텐츠' });
+    pick('콘텐츠', '총력전');
+    pickBoss(document.body, '알파');
+    pick('지형', '야외');
+    pick('난이도', 'EXTREME익스트림');
+    fireEvent.click(create());
+    await settle();
+
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toMatch(/^택틱을 저장하지 못했습니다\. /);
+    expect(alert.closest('.toast.is-error')).not.toBeNull();
+    expect(document.querySelector('form .error')).toBeNull();
+  });
 });

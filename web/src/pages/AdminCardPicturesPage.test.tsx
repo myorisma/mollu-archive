@@ -22,6 +22,7 @@ import {
   setCsrfCookie,
   settle,
 } from '../testing/fakeServer';
+import { doneToast, toastTexts } from '../testing/toasts';
 
 // The page's live region repeats the visible lines: queries look at the visible ones.
 configure({ defaultIgnore: 'script, style, .visually-hidden[aria-live]' });
@@ -181,11 +182,12 @@ describe('AdminCardPicturesPage', () => {
       server.sent.find((each) => each.url.endsWith('/remove'))?.headers.get('X-XSRF-TOKEN'),
     ).toBe('pictures-token');
     expect(screen.queryByRole('dialog')).toBe(null);
-    expect(
-      screen.getByText('3장을 지웠습니다. CDN에서 사라지기까지 몇 분 걸릴 수 있습니다.'),
-    ).toBeTruthy();
+    // The result is a done toast (65.5, from 2027-01-02), read through the toasts' live region.
+    expect(toastTexts()).toEqual([
+      '3장을 지웠습니다. CDN에서 사라지기까지 몇 분 걸릴 수 있습니다.',
+    ]);
     await waitFor(() =>
-      expect(said()).toBe('3장을 지웠습니다. CDN에서 사라지기까지 몇 분 걸릴 수 있습니다.'),
+      expect(doneToast()).toBe('3장을 지웠습니다. CDN에서 사라지기까지 몇 분 걸릴 수 있습니다.'),
     );
     expect(screen.queryByRole('img', { name: '찾은 그림' })).toBe(null);
     expect(field().value).toBe('');
@@ -199,7 +201,9 @@ describe('AdminCardPicturesPage', () => {
     fireEvent.click(button('지우기'));
     fireEvent.click(button('지우기', screen.getByRole('dialog')));
     await act(() => settle());
-    expect(screen.getByText('이미 지워진 그림입니다.')).toBeTruthy();
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toBe('이미 지워진 그림입니다.');
+    expect(alert.closest('.toast.is-error')).not.toBeNull();
     expect(screen.getByRole('img', { name: '찾은 그림' })).toBeTruthy();
   });
 });

@@ -271,7 +271,7 @@ export function PictureField({ party, step }: { party: number; step: CardStep })
           관리자가 이 카드의 그림을 지웠습니다. 지운 이유: {removedReason}
         </p>
       )}
-      {note && <PictureNoteLine note={note} onRedo={pictures.redo} />}
+      {note && <PictureNoteLine note={note} />}
       <input
         ref={input}
         type="file"

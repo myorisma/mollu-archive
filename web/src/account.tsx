@@ -47,6 +47,12 @@ type AccountValue = {
   mayLogOut: (say?: Say) => true | Promise<boolean>;
   /** The screen's question for [mayLogOut], or null to take it back. */
   setLogoutQuestion: (ask: LogoutQuestion | null) => void;
+  /**
+   * Takes the last failed logout's error toast away and, for a member still, raises the next by
+   * [raise] (LogoutButton), which answers its dismiss. It goes once the person is no longer a
+   * member, not with the button, which folding the rail unmounts. Null only takes it away.
+   */
+  holdLogoutFailure: (raise: (() => () => void) | null) => void;
 };
 
 type Say = (message: string | null) => void;
@@ -105,6 +111,20 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     question.current = ask;
   }, []);
 
+  const logoutFailure = useRef<(() => void) | null>(null);
+  // Whether the account is a member's now: a logout may fail after another request ended the
+  // session, and a visitor gets no toast about it.
+  const memberNow = useRef(false);
+  const holdLogoutFailure = useCallback((raise: (() => () => void) | null) => {
+    logoutFailure.current?.();
+    logoutFailure.current = raise !== null && memberNow.current ? raise() : null;
+  }, []);
+  const member = account.status === 'member';
+  useEffect(() => {
+    memberNow.current = member;
+    if (!member) holdLogoutFailure(null);
+  }, [member, holdLogoutFailure]);
+
   const value = useMemo(
     () => ({
       account,
@@ -115,6 +135,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       logOut,
       mayLogOut,
       setLogoutQuestion,
+      holdLogoutFailure,
     }),
     [
       account,
@@ -125,6 +146,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       logOut,
       mayLogOut,
       setLogoutQuestion,
+      holdLogoutFailure,
     ],
   );
   return <AccountContext value={value}>{children}</AccountContext>;

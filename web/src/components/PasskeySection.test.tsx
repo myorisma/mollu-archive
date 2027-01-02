@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../App';
@@ -193,6 +193,32 @@ describe('PasskeySection (내 정보)', () => {
     await act(() => settle());
     expect(within(section()).queryByRole('textbox')).toBeNull();
     expect(document.activeElement?.getAttribute('aria-label')).toBe('패스키 이름 수정');
+  });
+
+  it("takes a failed rename's toast away at the next 저장 and at Escape", async () => {
+    await openMe(undefined, {
+      [`PATCH /api/v1/me/passkeys/${KEY.id}`]: () => problem(500),
+    });
+    const failure = () => document.querySelector('.toast.is-error');
+    fireEvent.click(within(section()).getByRole('button', { name: '패스키 이름 수정' }));
+    const field = within(section()).getByRole('textbox', { name: '패스키 이름' });
+    fireEvent.change(field, { target: { value: '노트북' } });
+    fireEvent.click(within(section()).getByRole('button', { name: '저장' }));
+    await act(() => settle());
+    expect(failure()).not.toBeNull();
+
+    // A name the rule refuses: its reason by the field, and the old toast goes.
+    fireEvent.change(field, { target: { value: '가'.repeat(41) } });
+    fireEvent.click(within(section()).getByRole('button', { name: '저장' }));
+    await act(() => settle());
+    await waitFor(() => expect(failure()).toBeNull());
+
+    fireEvent.change(field, { target: { value: '노트북' } });
+    fireEvent.click(within(section()).getByRole('button', { name: '저장' }));
+    await act(() => settle());
+    expect(failure()).not.toBeNull();
+    fireEvent.keyDown(field, { key: 'Escape' });
+    await waitFor(() => expect(failure()).toBeNull());
   });
 
   it('deletes one after the confirm, and lists again', async () => {
