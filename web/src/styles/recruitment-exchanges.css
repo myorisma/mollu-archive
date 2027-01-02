@@ -195,6 +195,8 @@
 
 /* One line; a name too long for the card ends in "…" (its title says it), the badges kept. */
 .rr-exchange-name {
+  /* Shrinks to its "…" instead of widening the student past a 320px card (CI, 3 students). */
+  min-width: 0;
   overflow: hidden;
   color: var(--ink);
   font-size: var(--size-sm);
@@ -226,10 +228,18 @@
   margin-inline-start: auto;
 }
 
-/* As wide as the record cards: at most 50rem in one column (rules §8); from 100rem it spans both. */
+/* As wide as a record card: at most 50rem in one column (rules §8); from 100rem, where the record
+   cards stand in two columns 12px apart, one column's width (an event with one record ended short
+   of it in CI at 1920). */
 @container rr (inline-size < 100rem) {
   .rr-exchange-card {
     max-width: 50rem;
+  }
+}
+
+@container rr (inline-size >= 100rem) {
+  .rr-exchange-card {
+    max-width: calc((100% - 12px) / 2);
   }
 }
 
