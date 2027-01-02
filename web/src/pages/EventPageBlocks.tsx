@@ -478,7 +478,7 @@ export function EventStages({
               value: 'quest',
               label: (
                 <>
-                  퀘스트 <span className="ev-count">{quests.length}개</span>
+                  퀘스트<span className="ev-count">{quests.length}개</span>
                 </>
               ),
             },
@@ -486,7 +486,7 @@ export function EventStages({
               value: 'challenge',
               label: (
                 <>
-                  챌린지 <span className="ev-count">{challenges.length}개</span>
+                  챌린지<span className="ev-count">{challenges.length}개</span>
                 </>
               ),
             },
