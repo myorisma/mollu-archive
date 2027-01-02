@@ -682,7 +682,10 @@ for (const picture of ['none', 'failed'] as const)
       await serve(page, { ...DRILL, drill: { ...DRILL.drill, artUrl: url } });
       await page.route('**/api/v1/multi-floor-raids/set', (route) =>
         route.fulfill({
-          json: { ...FLOOR, boss: { ...FLOOR.boss, bossKey: 'set', name: '세트', portraitUrl: url } },
+          json: {
+            ...FLOOR,
+            boss: { ...FLOOR.boss, bossKey: 'set', name: '세트', portraitUrl: url },
+          },
         }),
       );
       await page.route('**/e2e-floor/gone.webp', (route) => route.fulfill({ status: 404 }));
