@@ -100,7 +100,7 @@
 }
 
 /* --ink-muted is 3.9:1 on that fill in dark: the chosen row's quiet words take --text. */
-.page .is-chosen :is(.ev-facts, .ev-stage-no, .is-number, .ev-guides-none) {
+.page .is-chosen :is(.ev-facts, .ev-stage-no, .is-number) {
   color: var(--text);
 }
 

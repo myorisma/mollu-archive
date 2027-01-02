@@ -1,12 +1,11 @@
 import { type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import type { EventCurrency, EventDetail, EventStageArmor, Student } from '../api';
-import { RoleName, StageArmorIcon, TerrainIcon } from '../components/GameIcons';
+import { StageArmorIcon, TerrainIcon } from '../components/GameIcons';
 import { InlineHelp } from '../components/InlineHelp';
 import { useLoginPopup } from '../components/LoginPopup';
 import { ForecastTag, RunTag, Tag } from '../components/Tag';
 import { TogglePlate } from '../components/TogglePlate';
-import { PreviewCard } from '../components/tactic/FormationCard';
 import { partySlots } from '../eventBonus';
 import {
   bonusLabel,
@@ -20,8 +19,12 @@ import {
   stageNumberName,
   stageStartRun,
 } from '../events';
+import type { ChallengeGuide } from '../eventVideos';
+import { challengeGuideOf } from '../guides';
 import { STAGE_ARMOR_LABELS, TERRAIN_LABELS } from '../labels';
 import { TacticNames } from '../tactic/names';
+import { ChallengeGuideBlock } from './EventGuide';
+import { type BoardSlot, PartyBoard } from './EventPartyBoard';
 import {
   type StageBonus,
   type StageDetailState,
@@ -29,7 +32,7 @@ import {
   type StageOpen,
   useStageDetail,
 } from './EventStageDetails';
-import { ChallengeGuides, type EventVideo } from './EventVideos';
+import type { EventVideo } from './EventVideos';
 import { PickupPortraits } from './FuturePage';
 
 // The event page's blocks of direction.md 90.4, 90.8 and 90.9: the rate tags, the party, 픽업 학생
@@ -143,6 +146,14 @@ export function BestParty({
   const names = new TacticNames(students, []);
   const bonusOf = new Map(currency.students.map((each) => [each.studentId, each.bonusBp]));
   const head = `ev-best-${currency.itemId}`;
+  const slot = (student: Student | null): BoardSlot => {
+    if (!student) return null;
+    const named = names.student(student.id);
+    return {
+      student: named,
+      words: `${named.label}, ${bonusLabel(bonusOf.get(student.id) ?? 0)}`,
+    };
+  };
   return (
     <section className="ev-best" aria-labelledby={head}>
       <div className="ev-best-head has-help">
@@ -163,49 +174,7 @@ export function BestParty({
         <p className="ev-best-none">내 학생 중 이 재화 보너스 학생이 없습니다.</p>
       ) : (
         <>
-          <div className="fboard ev-best-board">
-            {(
-              [
-                ['striker', strikers],
-                ['special', specials],
-              ] as const
-            ).map(([role, slots]) => (
-              <div key={role} className={`fgroup is-${role}`}>
-                <p id={`${head}-${role}`} className="fgroup-head">
-                  <RoleName role={role} />
-                </p>
-                {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it */}
-                <ul className="fcards" role="list" aria-labelledby={`${head}-${role}`}>
-                  {slots.map((student, index) => {
-                    if (!student)
-                      return (
-                        // biome-ignore lint/suspicious/noArrayIndexKey: empty slots have nothing else to tell them apart
-                        <li key={`empty-${index}`}>
-                          <span className="fcard-empty">
-                            <span className="fcard-empty-box" aria-hidden="true">
-                              <span className="num" lang="en">
-                                EMPTY
-                              </span>
-                            </span>
-                            <span className="visually-hidden">빈 자리</span>
-                          </span>
-                        </li>
-                      );
-                    // Not a link: the list below links each student (90.4).
-                    const named = names.student(student.id);
-                    return (
-                      <li key={student.id} title={named.label}>
-                        <PreviewCard student={named} assist={false} pick={null} />
-                        <span className="visually-hidden">
-                          {`${named.label}, ${bonusLabel(bonusOf.get(student.id) ?? 0)}`}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))}
-          </div>
+          <PartyBoard id={head} strikers={strikers.map(slot)} specials={specials.map(slot)} />
           <p className="ev-best-note">내 학생에 기록된 학생만 씁니다.</p>
         </>
       )}
@@ -266,7 +235,7 @@ function PickupRuns({ panels }: { panels: PickupPanel[] }) {
 }
 
 /** One stage's facts (90.8 "Row"): level, terrain, the enemies' armour, then the goal. */
-function StageFacts({ stage }: { stage: StageRow }) {
+function StageFacts({ stage, guide = false }: { stage: StageRow; guide?: boolean }) {
   const goal = stageGoal(stage);
   return (
     <ul className="ev-facts">
@@ -284,6 +253,14 @@ function StageFacts({ stage }: { stage: StageRow }) {
           <span className="visually-hidden">도전과제: </span>
           <span aria-hidden="true">도전과제&nbsp;</span>
           {goal}
+        </li>
+      )}
+      {/* A challenge with a written guide (90.8): one tag at the end of the line. */}
+      {guide && (
+        <li>
+          <Tag tone="info" look="soft" size="s">
+            공략
+          </Tag>
         </li>
       )}
     </ul>
@@ -342,10 +319,12 @@ export function EventStages({
   event,
   bonus,
   eventVideo,
+  students,
 }: {
   event: Pick<EventDetail, 'eventId' | 'stages' | 'rerunDiffers' | 'runs'>;
   bonus: StageBonus | null;
   eventVideo: EventVideo;
+  students: readonly Student[];
 }) {
   const [run, setRun] = useState(() => stageStartRun(event, new Date()));
   const [chosen, setChosen] = useState<number | null>(null);
@@ -368,6 +347,8 @@ export function EventStages({
   const quests = stages.filter((stage) => stage.kind === 'quest');
   const challenges = stages.filter((stage) => stage.kind === 'challenge');
   const chosenStage = stages.find((stage) => stage.stageId === chosen) ?? null;
+  const guideOf = (stage: EventStage) =>
+    challengeGuideOf(event.eventId, stage, run, !event.rerunDiffers);
   const row = (stage: EventStage): StageRow =>
     run === 'rerun' && stage.rerun ? { ...stage, ...stage.rerun } : stage;
 
@@ -438,6 +419,18 @@ export function EventStages({
           run={run}
           state={state}
           bonus={bonus}
+          guide={
+            chosenStage &&
+            guideOf(chosenStage) && (
+              <ChallengeGuideBlock
+                guide={guideOf(chosenStage) as ChallengeGuide}
+                stageId={chosenStage.stageId}
+                place={place}
+                students={students}
+                eventVideo={eventVideo}
+              />
+            )
+          }
           onRetry={() => {
             // 다시 불러오기 removes itself; the h4 stays through loading and a second failure.
             shownPlace(body.current)?.querySelector<HTMLElement>('.ev-detail-head')?.focus();
@@ -529,13 +522,8 @@ export function EventStages({
                               {values.starSeconds}초
                             </p>
                           )}
-                          <StageFacts stage={values} />
+                          <StageFacts stage={values} guide={guideOf(stage) !== null} />
                         </div>
-                        <ChallengeGuides
-                          eventId={event.eventId}
-                          stage={stage}
-                          eventVideo={eventVideo}
-                        />
                         {stage.stageId === chosen && details('under')}
                       </li>
                     );

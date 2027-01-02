@@ -1,9 +1,15 @@
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type MouseEvent,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import type { EventDetail } from '../api';
 import { PlayIcon } from '../components/icons';
-import { Tag } from '../components/Tag';
 import { useVideo, VideoPlayer } from '../components/tactic/VideoPlayer';
-import { challengeGuides, eventVideoHalves, REGION_WORD, watchUrl } from '../eventVideos';
+import { eventVideoHalves, REGION_WORD, watchUrl } from '../eventVideos';
 import { EventArt } from './EventsPage';
 
 /** The words in the list place while its video plays in the small player (90.8). */
@@ -50,15 +56,18 @@ export type EventVideo = ReturnType<typeof useEventVideo>;
 
 /**
  * One plate and, once pressed, the player in its place (90.8): nothing of YouTube before the press.
- * [picture] is what the plate shows under its ▶ mark.
+ * [picture] is what the plate shows under its ▶ mark; a [title] makes it a text link instead, the
+ * title on one line (a guide's 참고 영상, 90.8). [start] is the second the player starts at.
  */
-function Plate({
+export function Plate({
   playKey,
   videoId,
   name,
   picture,
   className,
   eventVideo,
+  title,
+  start = 0,
 }: {
   playKey: string;
   videoId: string;
@@ -66,6 +75,8 @@ function Plate({
   picture: ReactNode;
   className: string;
   eventVideo: EventVideo;
+  title?: string;
+  start?: number;
 }) {
   const { video, current, play } = eventVideo;
   const mine = current === playKey;
@@ -83,21 +94,28 @@ function Plate({
   if (mine && video.open)
     return (
       <VideoPlayer
-        youTube={{ id: videoId, start: 0 }}
+        youTube={{ id: videoId, start }}
         url={watchUrl(videoId)}
         video={video}
         miniNote={MINI_NOTE}
       />
     );
+  // The last plate pressed gets the focus back when its player closes.
+  const press = {
+    ref: mine ? video.button : undefined,
+    type: 'button' as const,
+    className,
+    'aria-expanded': false,
+    onClick: (event: MouseEvent<HTMLButtonElement>) => play(playKey, event.currentTarget),
+  };
+  if (title)
+    return (
+      <button {...press} title={title}>
+        {title}
+      </button>
+    );
   return (
-    <button
-      // The last plate pressed gets the focus back when its player closes.
-      ref={mine ? video.button : undefined}
-      type="button"
-      className={className}
-      aria-expanded={false}
-      onClick={(press) => play(playKey, press.currentTarget)}
-    >
+    <button {...press}>
       {picture}
       {/* The ▶ alone in its 36px plate (90.8, user 2027-01-02): the whole plate is the press. */}
       <span className="read-play is-icon" aria-hidden="true">
@@ -159,49 +177,5 @@ export function EventVideos({ event, eventVideo }: { event: EventDetail; eventVi
         ))}
       </div>
     </section>
-  );
-}
-
-/**
- * A challenge's guide videos (90.8): a plain play plate, 「공략 영상」 and the channel's name on one
- * line; none yet, one line.
- */
-export function ChallengeGuides({
-  eventId,
-  stage,
-  eventVideo,
-}: {
-  eventId: number;
-  stage: Parameters<typeof challengeGuides>[1] & { stageId: number };
-  eventVideo: EventVideo;
-}) {
-  const guides = challengeGuides(eventId, stage);
-  if (guides.length === 0) return <p className="ev-guides-none">아직 고른 공략 영상이 없어요.</p>;
-  const { video, current } = eventVideo;
-  return (
-    <ul className="ev-guides">
-      {guides.map((guide) => {
-        const playKey = `guide-${stage.stageId}-${guide.videoId}`;
-        const open = video.open && current === playKey;
-        return (
-          <li key={guide.videoId} className={open ? 'ev-guide is-open' : 'ev-guide'}>
-            <Plate
-              playKey={playKey}
-              videoId={guide.videoId}
-              name={`공략 영상 ${guide.channel}`}
-              picture={null}
-              className="ev-guide-plate"
-              eventVideo={eventVideo}
-            />
-            <p className="ev-guide-credit" title={guide.channel}>
-              <Tag tone="muted" look="soft" size="s">
-                공략 영상
-              </Tag>
-              <span className="ev-guide-channel">{guide.channel}</span>
-            </p>
-          </li>
-        );
-      })}
-    </ul>
   );
 }

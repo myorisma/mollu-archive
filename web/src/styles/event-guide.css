@@ -1,0 +1,108 @@
+/*
+ * A challenge's written guide in its detail panel (direction.md 90.8, from 2027-01-03): 기믹 and
+ * 주요 순간 as sm bulleted lists, 추천 편성 boards (event-party.css) with their quiet lines, the
+ * credit and 참고 영상. From 44rem of panel the guide is the left column (3fr to 2fr, 24px apart);
+ * narrower it comes first in one column.
+ */
+.ev-detail-body {
+  container: ev-detail / inline-size;
+}
+
+@container ev-detail (inline-size >= 44rem) {
+  .ev-detail-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+    gap: var(--space-5);
+  }
+}
+
+.ev-detail-rest {
+  min-width: 0;
+}
+
+.ev-guide-block {
+  --ev-guide-indent: calc(1.25 * var(--size-sm));
+  min-width: 0;
+}
+
+.ev-guide-lines {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-inline-start: var(--ev-guide-indent);
+  color: var(--text);
+  font-size: var(--size-sm);
+}
+
+/* 「편성 2」…: muted xs Bold over its board. */
+.ev-guide-label {
+  margin: var(--space-4) 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.ev-guide-label + .ev-board-box {
+  margin-top: var(--space-2);
+}
+
+/* Under a board: 출시 예정, the note (--ink, wraps, never cut), roles and 대체 학생, all xs. */
+.ev-guide-quiet,
+.ev-guide-note,
+.ev-guide-sub {
+  margin: var(--space-2) 0 0;
+  font-size: var(--size-xs);
+}
+
+.ev-guide-quiet {
+  color: var(--ink-muted);
+}
+
+.ev-guide-note,
+.ev-guide-sub {
+  color: var(--ink);
+}
+
+.ev-guide-roles {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  list-style: none;
+}
+
+.ev-guide-block > .ev-guide-quiet {
+  margin-top: var(--space-3);
+}
+
+/* 참고 영상: the title a one-line text link with a 44px press, on the gimmick lines' left edge; the
+   channel line xs muted under it. */
+.ev-guide-videos {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0 0 0 var(--ev-guide-indent);
+  list-style: none;
+}
+
+.ev-guide-video {
+  min-width: 0;
+}
+
+.ev-guide-title.link-button.text-link {
+  display: block;
+  max-width: 100%;
+  min-height: 44px;
+  overflow: hidden;
+  font-size: var(--size-sm);
+  font-weight: 700;
+  line-height: 44px;
+  text-align: start;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ev-guide-video > .ev-guide-quiet {
+  margin-top: 0;
+}

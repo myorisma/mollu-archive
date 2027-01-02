@@ -573,14 +573,6 @@
   transition: background-color 120ms;
 }
 
-.ev-guides-none {
-  margin: var(--space-3) 0 0;
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--line);
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-}
-
 .ev-none {
   margin: 0;
 }
