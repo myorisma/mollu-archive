@@ -14,7 +14,8 @@ import { DISPLAY_NAME_MAX_LENGTH, displayNameLength, hasDisplayNameLength } from
 import { codeMessage } from '../errorMessages';
 import { CopyButton, useCopyText } from './CopyButton';
 import { IgField } from './IgField';
-import { type SaveMe, useSaveMe } from './Namecard';
+import { type SaveMe, type SaveRefusal, useSaveMe } from './Namecard';
+import { useToast } from './Toast';
 
 /** The code rules of spec 6.2, as the server checks them; the placeholder is the format (65.1). */
 const CODES = {
@@ -129,7 +130,8 @@ function Code({ field, value, send }: { field: CodeField; value: string; send: S
  * One always-open field of 기본 정보 (direction.md 65.1, 97.2). "저장" shows inside the field's
  * end once the value differs from the saved one, with the key hint under it; Enter or 저장 saves,
  * Escape puts the saved value back, leaving the field saves nothing. 저장 is never off (51.4): a
- * value [check] refuses, or a refusal [save] answers, keeps the draft with the reason under it.
+ * value [check] refuses, or a refusal [save] answers, keeps the draft with the reason under it; a
+ * save that failed for another reason keeps the draft too, and says so in an error toast (65.5).
  * A code ([code]) turns its letters uppercase as typed or pasted, in the value itself, with the
  * caret and the selection kept; during an IME composition the value is left alone until it ends
  * (5.10b). [saved] draws what sits at the end while nothing is changed (a code's copy icon).
@@ -156,8 +158,8 @@ function SettingField({
   /** Whether the draft is the stored value again: no request, the stored value back. */
   same: (draft: string) => boolean;
   check: (draft: string) => string | null;
-  /** Sends the draft: null once saved, else what to say under the field. */
-  save: (draft: string) => Promise<string | null>;
+  /** Sends the draft: null once saved, else why not. */
+  save: (draft: string) => Promise<SaveRefusal | null>;
   /** The line under the field, at rest and while changed (the nickname's rule, then its count). */
   hint?: (draft: string, dirty: boolean) => string;
   saved?: (input: () => HTMLInputElement | null) => ReactNode;
@@ -172,6 +174,8 @@ function SettingField({
   const [draft, setDraft] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const toast = useToast();
+  const failedToast = useRef<(() => void) | null>(null);
   const [focus, setFocus] = useState<'field' | 'select' | null>(null);
   const composing = useRef(false);
   const caret = useRef<{
@@ -255,10 +259,13 @@ function SettingField({
       return;
     }
     setSending(true);
+    failedToast.current?.();
+    failedToast.current = null;
     const failed = await save(shown);
     setSending(false);
     if (failed !== null) {
-      setProblem(failed);
+      if (failed.wrong) setProblem(failed.text);
+      else failedToast.current = toast('error', failed.text);
       focusHere();
       return;
     }

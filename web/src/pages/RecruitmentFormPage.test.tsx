@@ -1193,15 +1193,16 @@ describe('the settings lines and the old rule (72.6, 94.1)', () => {
       ],
     });
   const PERIOD_LINE = '기간이 바뀌어 고른 교환을 비웠어요.';
-  const bannerStatus = () =>
-    within(screen.getByRole('region', { name: '배너' })).getByRole('status').textContent;
+  // A done toast (65.5), not a line under the banner.
+  const toastTexts = () =>
+    [...document.querySelectorAll('.toast-text')].map((each) => each.textContent);
   /** Picks the banner at [index] of the picker (FRESH, OLD2, OLD) after 바꾸기. */
   async function repick(index: number) {
     await click(screen.getByRole('button', { name: '바꾸기' }));
     await click(screen.getAllByRole('radio')[index]);
   }
 
-  it('says the emptied picks under the chosen banner when the new period has no 천장 교환 (design, PR 640 r2)', async () => {
+  it('says the emptied picks in a toast when the new period has no 천장 교환 (design, PR 640 r2; 65.5)', async () => {
     const server = serve({
       'GET /api/v1/me/recruitment': () => Response.json(pointsList(150)),
       'GET /api/v1/me/recruitment/banners?*': threePeriods,
@@ -1213,16 +1214,17 @@ describe('the settings lines and the old rule (72.6, 94.1)', () => {
     type('청휘석', '60');
     await exchange('학생가');
     // The status line stands before the change, so only its words change (review r2 minor 2).
-    const line = within(screen.getByRole('region', { name: '배너' })).getByRole('status');
     await repick(0);
-    expect(within(screen.getByRole('region', { name: '배너' })).getByRole('status')).toBe(line);
-    expect(bannerStatus()).toBe(PERIOD_LINE);
+    expect(toastTexts()).toContain(PERIOD_LINE);
+    expect(
+      within(screen.getByRole('region', { name: '배너' })).queryByText(PERIOD_LINE),
+    ).toBeNull();
     expect(screen.queryByRole('region', { name: '천장 교환' })).toBeNull();
     await click(screen.getByRole('button', { name: '저장' }));
     expect(putOf(server)).not.toHaveProperty('exchanges');
   });
 
-  it('says it there too when the new period shows 천장 교환, never in the part, and clears it on the next pick', async () => {
+  it('says it in a toast too when the new period shows 천장 교환, never in the part', async () => {
     serve({
       'GET /api/v1/me/recruitment': () => Response.json(pointsList(150)),
       'GET /api/v1/me/recruitment/banners?*': threePeriods,
@@ -1235,13 +1237,10 @@ describe('the settings lines and the old rule (72.6, 94.1)', () => {
     type('청휘석', '200');
     await exchange('학생가');
     await repick(1);
-    expect(bannerStatus()).toBe(PERIOD_LINE);
+    expect(toastTexts()).toContain(PERIOD_LINE);
     const part = screen.getByRole('region', { name: '천장 교환' });
     expect(within(part).queryByText(PERIOD_LINE)).toBeNull();
     expect(within(part).queryAllByRole('listitem')).toHaveLength(0);
-    // The next banner change takes it away; it never shows later.
-    await repick(0);
-    expect(bannerStatus()).toBe('');
   });
 
   const newCorner = (scope: HTMLElement = document.body) =>
@@ -1747,7 +1746,9 @@ describe('after the save: New students and 내 학생 (72.7; old-rule plan 7.3)'
     type('모집', '10');
     await add('학생가(수영복)');
     await click(screen.getByRole('button', { name: '저장' }));
-    expect(screen.getByText('학생가(수영복)을 내 학생에 추가했어요.')).toBeTruthy();
+    expect(
+      screen.getByText('학생가(수영복)을 내 학생에 추가했어요.', { selector: '.toast-text' }),
+    ).toBeTruthy();
   });
 
   it('with 바로 추가 opens the list with the notice, and 되돌리기 removes only the unchanged rows', async () => {
@@ -1762,17 +1763,20 @@ describe('after the save: New students and 내 학생 (72.7; old-rule plan 7.3)'
     await add('미카');
     await click(screen.getByRole('button', { name: '저장' }));
     expect(router.state.location.pathname).toBe('/me/recruitment');
+    // An action toast with 되돌리기 (65.5).
     const notice = screen
-      .getByText('코토네, 미카를 내 학생에 추가했어요.')
-      .closest('[role="status"]');
+      .getByText('코토네, 미카를 내 학생에 추가했어요.', { selector: '.toast-text' })
+      .closest('.toast');
     expect(notice).toBeTruthy();
     const undo = within(notice as HTMLElement).getByRole('button', { name: '되돌리기' });
-    expect(undo.className).toContain('is-compact');
     await click(undo);
     const deletes = server.sent.filter((request) => request.method === 'DELETE');
     // 미카 was edited since the add (T2): kept.
     expect(deletes.map((request) => request.url)).toEqual(['/api/v1/me/students/7']);
-    expect(screen.queryByText(/내 학생에 추가했어요/)).toBeNull();
+    const showing = [...document.querySelectorAll('.toast:not(.is-leaving) .toast-text')];
+    expect(showing.map((each) => each.textContent)).not.toContain(
+      '코토네, 미카를 내 학생에 추가했어요.',
+    );
     // Read once: a reload does not bring the notice back (review minor 4).
     expect(router.state.location.state?.added).toBeUndefined();
   });

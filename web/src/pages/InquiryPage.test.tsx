@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../App';
@@ -209,8 +209,11 @@ describe('the member form', () => {
       );
     fireEvent.click(sendButton());
     await act(() => settle());
-    expect(screen.getByRole('alert').textContent).toBe(
-      '오늘은 더 보낼 수 없습니다. 내일 다시 보내 주세요.',
+    // The first error toast goes at the press (its fade out), the new one stays.
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe(
+        '오늘은 더 보낼 수 없습니다. 내일 다시 보내 주세요.',
+      ),
     );
   });
 

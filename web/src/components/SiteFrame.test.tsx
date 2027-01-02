@@ -182,16 +182,17 @@ describe('the site frame', () => {
     ).toEqual(['다크 모드', '사이드 메뉴 접기']);
   });
 
-  it('shows a failed logout in a band under the account row, in the foot', async () => {
+  it("shows a failed logout of the sidebar's foot as an error toast, with no band (65.4)", async () => {
     const side = memberAt('/terms', () => problem(500));
     const foot = side.querySelector('.frame-foot') as HTMLElement;
     fireEvent.click(await within(foot).findByRole('button', { name: '로그아웃' }));
 
-    const alert = await within(foot).findByRole('alert');
+    const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe(
       '로그아웃하지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 500)',
     );
-    expect(alert.previousElementSibling?.className).toBe('frame-account-place');
+    expect(alert.closest('.toast.is-error')).not.toBeNull();
+    expect(foot.querySelector('.frame-alert')).toBeNull();
   });
 
   it.each([
@@ -485,7 +486,7 @@ describe('the rail (direction.md 31.2)', () => {
     expect(document.activeElement).toBe(head);
   });
 
-  it("opens the account's flyout again when its logout fails after it closed", async () => {
+  it("keeps the account's flyout closed when its logout fails after it closed", async () => {
     screenIs(1280);
     localStorage.setItem(NAV_RAIL_STORAGE_KEY, 'collapsed');
     setCsrfCookie('frame-token');
@@ -511,25 +512,19 @@ describe('the rail (direction.md 31.2)', () => {
     fireEvent.pointerDown(screen.getByRole('main'));
     expect(panel().hidden).toBe(true);
 
-    // Read from outside the flyout, and shown in it again.
-    const alert = await within(foot).findByRole('alert');
-    // The alert is there before its words are: wait for them.
+    // An error toast (65.4): the flyout stays closed and holds no band.
+    const alert = await screen.findByRole('alert');
     await waitFor(() =>
       expect(alert.textContent).toBe(
         '로그아웃하지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 500)',
       ),
     );
-    expect(panel().contains(alert)).toBe(false);
-    await waitFor(() => expect(panel().hidden).toBe(false));
-    expect(panel().querySelector('.frame-alert')?.textContent).toBe(alert.textContent);
-
-    // Once: closed again, it stays closed on the next screens, though the band stays in it.
-    fireEvent.pointerDown(screen.getByRole('main'));
+    expect(alert.closest('.toast.is-error')).not.toBeNull();
     expect(panel().hidden).toBe(true);
+    expect(panel().querySelector('.frame-alert')).toBeNull();
     for (const path of ['/privacy', '/future']) {
       act(() => view.rerender(ui(path)));
       expect(panel().hidden, path).toBe(true);
-      expect(panel().querySelector('.frame-alert')?.textContent, path).toBe(alert.textContent);
     }
   });
 
@@ -884,33 +879,33 @@ describe('the logout failure band and the account (direction.md 31.1, 5.1)', () 
     return document.querySelector('.frame-side .frame-foot') as HTMLElement;
   }
 
-  it('drops the band when logout is pressed again, and has none after it worked', async () => {
+  it('drops the error toast when logout is pressed again, and has none after it worked', async () => {
     const held = heldAnswer();
     const foot = renderMember('/terms', <p>본문</p>, () => problem(500), held.answer);
     fireEvent.click(await within(foot).findByRole('button', { name: '로그아웃' }));
-    await within(foot).findByRole('alert');
+    await screen.findByRole('alert');
 
     fireEvent.click(within(foot).getByRole('button', { name: '로그아웃' }));
-    expect(screen.queryByRole('alert')).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
 
     await act(async () => held.release(new Response(null, { status: 204 })));
     expect(await within(foot).findByRole('button', { name: '로그인' })).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('drops the band when the session ends and the member is a visitor', async () => {
+  it('has no band when the session ends and the member is a visitor', async () => {
     const foot = renderMember('/terms', <SessionEndingScreen />, () => problem(500));
     fireEvent.click(await within(foot).findByRole('button', { name: '로그아웃' }));
-    await within(foot).findByRole('alert');
+    await screen.findByRole('alert');
 
     fireEvent.click(screen.getByRole('button', { name: '세션 끝내기' }));
 
     expect(await within(foot).findByRole('button', { name: '로그인' })).toBeTruthy();
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(foot.querySelector('.frame-alert')).toBeNull();
   });
 
-  it("leaves a failed logout of the page right after its button, not in the foot's band", async () => {
-    // MePage's logout takes no onError: its text stays in the page (direction.md 5.1, 5.4).
+  it("shows a failed logout of the page as an error toast, not in the foot's band", async () => {
+    // MePage's logout takes no onError: an error toast (direction.md 65.5).
     const foot = renderMember('/me', <LogoutButton />, () => problem(500));
     await within(foot).findByText('테스트선생 선생님');
     const main = screen.getByRole('main');
@@ -918,9 +913,12 @@ describe('the logout failure band and the account (direction.md 31.1, 5.1)', () 
 
     fireEvent.click(logout);
 
-    const alert = await within(main).findByRole('alert');
-    expect(logout.nextElementSibling).toBe(alert);
-    expect(within(foot).queryByRole('alert')).toBeNull();
+    const alert = await screen.findByRole('alert');
+    expect(alert.closest('.toast.is-error')).not.toBeNull();
+    expect(alert.textContent).toBe(
+      '로그아웃하지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 500)',
+    );
+    expect(foot.querySelector('.frame-alert')).toBeNull();
   });
 
   it('adds 관리 for an admin, after 나의 집무실', async () => {

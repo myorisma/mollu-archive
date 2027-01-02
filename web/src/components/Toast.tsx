@@ -8,6 +8,7 @@ import {
   useState,
 } from 'react';
 import { UndoIcon } from './GameIcons';
+import { ExternalIcon } from './icons';
 
 /**
  * done: a check, goes by itself. lasting: a done one that stays until 닫기, for a notice that changes
@@ -16,14 +17,17 @@ import { UndoIcon } from './GameIcons';
  */
 type Kind = 'done' | 'lasting' | 'refused' | 'error';
 /**
- * The one action a toast may carry besides 닫기, an undo (65.4 "Action toast"). [source]: a new
- * action toast replaces only one from the same source (the party, the steps). [back]: where 닫기
- * gives the focus when the button that raised it is gone. [said]: what is read, when it says more
- * than the pill.
+ * The one action a toast may carry besides 닫기 (65.4 "Action toast", "More actions"): an undo,
+ * a 다시 실행 ([redo]: the undo icon turned round), or [href], a link that opens a new tab.
+ * [source]: a new action toast replaces only one from the same source (the party, the steps).
+ * [back]: where 닫기 gives the focus when the button that raised it is gone. [said]: what is read,
+ * when it says more than the pill.
  */
 type Action = {
   label: string;
-  run: () => void;
+  run?: () => void;
+  href?: string;
+  redo?: boolean;
   source?: string;
   back?: () => HTMLElement | null;
   said?: string;
@@ -272,18 +276,34 @@ function ToastPill({
           {toast.text}
         </span>
       )}
-      {action && (
+      {action?.href !== undefined && (
+        <a
+          className="toast-close toast-action"
+          href={action.href}
+          target="_blank"
+          rel="noopener"
+          aria-label={`${action.label} (새 탭)`}
+          aria-describedby={textId}
+          onClick={() => {
+            if (!leaving) onClose();
+          }}
+        >
+          <ExternalIcon />
+          {action.label}
+        </a>
+      )}
+      {action && action.href === undefined && (
         <button
           type="button"
           className="toast-close toast-action"
           aria-describedby={textId}
           onClick={() => {
             if (leaving) return;
-            action.run();
+            action.run?.();
             onClose();
           }}
         >
-          <UndoIcon />
+          <UndoIcon redo={action.redo} />
           {action.label}
         </button>
       )}

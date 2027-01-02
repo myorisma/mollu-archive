@@ -671,7 +671,7 @@ describe('a picture the worker gave up on (plan 5.1)', () => {
 });
 
 describe('a picture the server no longer has, after an undo', () => {
-  it('comes off with the undo notice and [다시 실행] when the undo takes it off', async () => {
+  it('comes off with the undo toast and its [다시 실행] when the undo takes it off (65.5)', async () => {
     editServer({ [UPLOAD]: () => uploaded('p_new') }, tacticWith({}, []));
     await openEditor();
     openCard('코스트 6.5');
@@ -679,9 +679,11 @@ describe('a picture the server no longer has, after an undo', () => {
     fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
     await act(() => settle());
 
-    expect(card('s1').textContent).toContain('되돌리기로 이 카드의 그림이 빠졌습니다');
-    const note = card('s1').querySelector('.picture-note') as HTMLElement;
-    fireEvent.click(within(note).getByRole('button', { name: '다시 실행' }));
+    // The undo's own toast says it, with 다시 실행; the card has no line of its own.
+    expect(card('s1').querySelector('.picture-note')).toBeNull();
+    const pill = document.querySelector('.toast:has(.toast-action)') as HTMLElement;
+    expect(pill.textContent).toContain('되돌리기로 이 카드의 그림이 빠졌습니다');
+    fireEvent.click(within(pill).getByRole('button', { name: '다시 실행' }));
     await act(() => settle());
     expect(within(card('s1')).getByRole('img', { name: '카드 그림 · 6.5' })).toBeTruthy();
     expect(card('s1').querySelector('.picture-note')).toBeNull();

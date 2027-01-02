@@ -7,7 +7,7 @@ import {
   type SuspendedMember,
   unsuspendMember,
 } from '../api';
-import { Announcer } from '../components/Announcer';
+import { useToast } from '../components/Toast';
 import { errorMessage } from '../errorMessages';
 import { dateText } from '../tactic/format';
 import { useArrivalFocus } from '../useArrivalFocus';
@@ -19,15 +19,11 @@ type Loaded<T> =
 
 /**
  * `/admin/settings`, 설정 (design standard 59.4; spec 11.3): the sign-up switch, saved on press,
- * and the members whose writing is suspended, each with 정지 풀기. App.tsx lets only the admin
- * reach it.
+ * and the members whose writing is suspended, each with 정지 풀기. The results are toasts (65.5,
+ * from 2027-01-02). App.tsx lets only the admin reach it.
  */
 export function AdminSettingsPage() {
-  return (
-    <Announcer>
-      <SettingsBody />
-    </Announcer>
-  );
+  return <SettingsBody />;
 }
 
 function SettingsBody() {
@@ -52,7 +48,7 @@ function SignupSection() {
   const labelId = useId();
   const [settings, setSettings] = useState<Loaded<AdminSettings>>({ status: 'loading' });
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -67,11 +63,10 @@ function SignupSection() {
   async function toggle(open: boolean) {
     if (sending) return;
     setSending(true);
-    setError(null);
     try {
       setSettings({ status: 'loaded', value: await changeAdminSettings({ signupOpen: !open }) });
     } catch (failure) {
-      setError(errorMessage(failure, '바꾸지 못했습니다.'));
+      toast('error', errorMessage(failure, '바꾸지 못했습니다.'));
     } finally {
       setSending(false);
     }
@@ -105,11 +100,6 @@ function SignupSection() {
               </span>
               <span className="growth-switch-knob" aria-hidden="true" />
             </button>
-            {error && (
-              <span role="alert" className="inline-error">
-                {error}
-              </span>
-            )}
           </p>
           <p className="hint">
             {settings.value.signupOpen
@@ -128,9 +118,8 @@ function SuspendedSection() {
   const ids = useId();
   const [members, setMembers] = useState<Loaded<SuspendedMember[]>>({ status: 'loading' });
   const [lifting, setLifting] = useState<number | null>(null);
-  const [failed, setFailed] = useState<{ id: number; text: string } | null>(null);
-  const [done, setDone] = useState<string | null>(null);
-  const doneLine = useRef<HTMLParagraphElement>(null);
+  const toast = useToast();
+  const sectionHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -142,16 +131,9 @@ function SuspendedSection() {
     return () => controller.abort();
   }, []);
 
-  // The pressed button went with its row: the line takes the focus.
-  useEffect(() => {
-    if (done !== null) doneLine.current?.focus();
-  }, [done]);
-
   async function lift(member: SuspendedMember) {
     if (lifting !== null) return;
     setLifting(member.id);
-    setFailed(null);
-    setDone(null);
     try {
       await unsuspendMember(member.id);
       setMembers((now) =>
@@ -159,11 +141,12 @@ function SuspendedSection() {
           ? { ...now, value: now.value.filter((each) => each.id !== member.id) }
           : now,
       );
-      const line = `${member.displayName} 선생님의 정지를 풀었습니다.`;
-      // The line takes the focus, which reads it once; no live region repeats it.
-      setDone(line);
+      // The pressed button went with its row: the focus goes to the section's heading, as a toast
+      // never takes it (65.5).
+      sectionHeading.current?.focus();
+      toast('done', `${member.displayName} 선생님의 정지를 풀었습니다.`);
     } catch (failure) {
-      setFailed({ id: member.id, text: errorMessage(failure, '정지를 풀지 못했습니다.') });
+      toast('error', errorMessage(failure, '정지를 풀지 못했습니다.'));
     } finally {
       setLifting(null);
     }
@@ -171,17 +154,12 @@ function SuspendedSection() {
 
   return (
     <section className="admin-section" aria-labelledby={titleId}>
-      <h2 id={titleId}>
+      <h2 id={titleId} ref={sectionHeading} tabIndex={-1}>
         {members.status === 'loaded'
           ? `글쓰기 정지된 회원 ${members.value.length}명`
           : '글쓰기 정지된 회원'}
       </h2>
       <p className="hint">정지는 택틱 화면의 '작성자 글쓰기 정지'로 합니다.</p>
-      {done && (
-        <p ref={doneLine} tabIndex={-1} className="done">
-          {done}
-        </p>
-      )}
       {members.status === 'loading' && <p role="status">불러오는 중입니다.</p>}
       {members.status === 'failed' && (
         <p role="alert" className="error">
@@ -216,11 +194,6 @@ function SuspendedSection() {
                 >
                   정지 풀기
                 </button>
-                {failed?.id === member.id && (
-                  <p role="alert" className="inline-error">
-                    {failed.text}
-                  </p>
-                )}
               </li>
             );
           })}

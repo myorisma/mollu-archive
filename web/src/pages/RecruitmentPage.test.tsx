@@ -1266,7 +1266,7 @@ describe('the form', () => {
     expect(server.sent.some((request) => request.method === 'PUT')).toBe(false);
   });
 
-  it('keeps what was typed and says a save error at the top', async () => {
+  it('keeps what was typed and says a save error in an error toast (65.5)', async () => {
     serve({
       'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage()),
       'PUT /api/v1/me/recruitment/records/1': () => problem(500),
@@ -1276,7 +1276,9 @@ describe('the form', () => {
     const alert = screen.getByRole('alert');
     expect(alert.textContent).toContain('기록을 저장하지 못했습니다.');
     expect(alert.textContent).toContain('(HTTP 500)');
-    expect(document.activeElement).toBe(alert);
+    // A toast never takes the focus.
+    expect(alert.closest('.toast.is-error')).not.toBeNull();
+    expect(document.activeElement).not.toBe(alert);
   });
 
   it('offers ★3 students only in the picker', async () => {
@@ -1543,10 +1545,12 @@ describe('the form, a saved record on another banner (plan 4.4)', () => {
     expect(recorded.getAttribute('aria-disabled')).toBe('true');
     expect(recorded.closest('label')?.className).toContain('is-off');
 
-    // A press leaves the pick and says why, the row pointing at the line.
+    // A press leaves the pick and says why in a "!" toast (65.5).
     await click(recorded);
-    const line = screen.getByText('이미 기록한 배너예요. 그 기록에서 고쳐 주세요.');
-    expect(recorded.getAttribute('aria-describedby')).toBe(line.id);
+    const line = screen.getByText('이미 기록한 배너예요. 그 기록에서 고쳐 주세요.', {
+      selector: '.toast-text',
+    });
+    expect(line.closest('.toast.is-refused')).not.toBeNull();
     expect(server.requests()).not.toContain('GET /api/v1/me/recruitment/records/2');
     expect(router.state.location.pathname).toBe('/me/recruitment/1');
 
@@ -1566,22 +1570,19 @@ describe('the form, a saved record on another banner (plan 4.4)', () => {
     expect(router.state.location.state).toMatchObject({ savedBanner: 3 });
   });
 
-  it('says why in a status there before the press, so it is read out (design, round 3)', async () => {
+  it('says why through the toasts’ live region, so it is read out (design, round 3; 65.5)', async () => {
     serve({
       ...picker,
       'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage({ record: PINNED })),
     });
     await open('/me/recruitment/1');
     await click(screen.getByRole('button', { name: '바꾸기' }));
-    const line = document.querySelector('.rr-refused');
-    expect(line?.getAttribute('role')).toBe('status');
-    expect(line?.textContent).toBe('');
     const recorded = screen.getAllByRole('radio')[1];
-    expect(recorded.getAttribute('aria-describedby')).toBeNull();
     await click(recorded);
-    expect(document.querySelector('.rr-refused')).toBe(line);
-    expect(line?.textContent).toBe('이미 기록한 배너예요. 그 기록에서 고쳐 주세요.');
-    expect(recorded.getAttribute('aria-describedby')).toBe(line?.id);
+    expect(document.querySelector('.toast-live')?.textContent).toBe(
+      '이미 기록한 배너예요. 그 기록에서 고쳐 주세요.',
+    );
+    expect(document.activeElement).not.toBe(document.body);
   });
 
   it('back on the saved banner has its pin and start stack again, and saves in place', async () => {
@@ -1829,7 +1830,6 @@ describe('the form, a move refused on 저장 (plan 4.4)', () => {
 
   it('says the new banner is recorded already on a 409 bannerRecorded', async () => {
     const line = await moveAndSave(() => problem(409, 'bannerRecorded'));
-    expect(line.querySelector('strong')?.textContent).toBe('기록을 옮기지 못했습니다.');
     expect(line.textContent).toBe(
       '기록을 옮기지 못했습니다. 이 배너는 이미 기록했어요. 그 기록에서 고쳐 주세요.',
     );
@@ -1847,7 +1847,7 @@ describe('the form, a move refused on 저장 (plan 4.4)', () => {
     expect(line.textContent).toContain('기록을 저장하지 못했습니다.');
   });
 
-  it('clears the save-failure line when the next pick lands (review minor, PR 607)', async () => {
+  it('clears the save-failure toast when the next pick lands (review minor, PR 607)', async () => {
     const slow = held();
     let calls = 0;
     serve({
@@ -1869,7 +1869,7 @@ describe('the form, a move refused on 저장 (plan 4.4)', () => {
     await act(() => settle());
     expect(screen.getByRole('alert').textContent).toContain('기록을 저장하지 못했습니다.');
     await click(screen.getAllByRole('radio')[1]);
-    expect(screen.queryByText('기록을 저장하지 못했습니다.')).toBeNull();
+    expect(document.querySelector('.toast.is-error:not(.is-leaving)')).toBeNull();
   });
 });
 
@@ -2571,7 +2571,7 @@ describe('the old-rule period block (direction.md 78.1, plan 12.1)', () => {
     expect(within(row()).getByRole('button', { name: '학생가(수영복) 교환 지우기' })).toBeTruthy();
   });
 
-  it('keeps the portraits and shows the error line when the save fails', async () => {
+  it('keeps the portraits and shows an error toast when the save fails', async () => {
     serve({
       'GET /api/v1/me/recruitment': () => Response.json(oldList(block())),
       'PUT /api/v1/me/recruitment/periods/20/exchanges': () => problem(500, 'internal'),
@@ -2579,9 +2579,8 @@ describe('the old-rule period block (direction.md 78.1, plan 12.1)', () => {
     await open('/me/recruitment');
     await click(within(oldPeriod()).getByRole('button', { name: '코토네 교환 지우기' }));
     expect(within(row()).getAllByRole('listitem')).toHaveLength(1);
-    expect(within(oldPeriod()).getByRole('alert').textContent).toContain(
-      '천장 교환을 저장하지 못했습니다.',
-    );
+    expect(screen.getByRole('alert').textContent).toContain('천장 교환을 저장하지 못했습니다.');
+    expect(within(oldPeriod()).queryByRole('alert')).toBeNull();
   });
 
   it('keeps exchanges over the cap removable, with no button and no warning row', async () => {

@@ -14,7 +14,7 @@ import { applyDarkTheme } from './theme-attribute';
 
 /** A line on the page, not its copy in the page's live region. */
 const shown = (page: Page, text: string) =>
-  page.getByText(text).and(page.locator(':not([aria-live])'));
+  page.getByText(text).and(page.locator(':not([aria-live], [aria-live] *)'));
 
 // 그림 지우기 in the browser (design standard 54; spec 7 `/admin/card-pictures`, 8; card pictures
 // plan 8, PR 7): a member's private tactic has a picture; the admin finds it by its address, sees

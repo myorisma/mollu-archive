@@ -447,7 +447,6 @@ export function PartySetup({
             onMove={(slot) =>
               setAdding({ ...adding, target: slot, said: `지금 자리 ${slotWords(slot)}.` })
             }
-            onSay={(text) => setAdding({ ...adding, said: text })}
             onClose={closeAdd}
           />
         )}

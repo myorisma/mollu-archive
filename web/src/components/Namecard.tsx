@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useAccount } from '../account';
-import { fetchStudents, type Me, type Student, type UpdateMeRequest, updateMe } from '../api';
+import {
+  ApiError,
+  fetchStudents,
+  type Me,
+  type Student,
+  type UpdateMeRequest,
+  updateMe,
+} from '../api';
 import { DISPLAY_NAME_MAX_LENGTH, displayNameLength } from '../displayName';
 import { errorMessage, hasCode, type SuspendedPress, suspendedText } from '../errorMessages';
 import { TacticNames } from '../tactic/names';
@@ -17,17 +24,24 @@ type Students = { list: Student[]; names: TacticNames };
 /** The line under 당번 학생 when the student list did not come (direction.md 51.4). */
 export const STUDENTS_FAILED = '학생 목록을 불러오지 못했습니다. 다시 누르면 다시 불러옵니다.';
 
-/** What [useSaveMe] gives: sends a change of 내 정보, null once saved, else the sentence to show. */
+/**
+ * Why a change of 내 정보 was not saved: [wrong] when the server refused the value (400, 409),
+ * which is said by the field; else the save failed (the server, the network), an error toast
+ * (direction.md 65.5 "From 2027-01-02").
+ */
+export type SaveRefusal = { text: string; wrong: boolean };
+
+/** What [useSaveMe] gives: sends a change of 내 정보, null once saved, else why not. */
 export type SaveMe = (
   request: UpdateMeRequest,
   done: string,
   suspended?: SuspendedPress,
-) => Promise<string | null>;
+) => Promise<SaveRefusal | null>;
 
 /**
- * Sends a change of 내 정보: null once saved (with [done] as a toast), else the sentence to show.
- * An ended session turns the screen into the visitor's at once. [suspended] is what a refusal of
- * a suspended member says the press could not do (design standard 59.5).
+ * Sends a change of 내 정보: null once saved (with [done] as a toast), else why not. An ended
+ * session turns the screen into the visitor's at once. [suspended] is what a refusal of a
+ * suspended member says the press could not do (design standard 59.5).
  */
 export function useSaveMe(): SaveMe {
   const { setMe, setSessionEnded } = useAccount();
@@ -43,8 +57,11 @@ export function useSaveMe(): SaveMe {
           setSessionEnded();
           return null;
         }
-        if (suspended && hasCode(error, 'writeSuspended')) return suspendedText(suspended);
-        return errorMessage(error, '저장하지 못했습니다.');
+        if (suspended && hasCode(error, 'writeSuspended')) {
+          return { text: suspendedText(suspended), wrong: false };
+        }
+        const wrong = error instanceof ApiError && (error.status === 400 || error.status === 409);
+        return { text: errorMessage(error, '저장하지 못했습니다.'), wrong };
       }
     },
     [setMe, setSessionEnded, toast],
@@ -66,19 +83,27 @@ export function Namecard({ me }: { me: Me }) {
   const [decorating, setDecorating] = useState(false);
   const decorate = useRef<HTMLButtonElement>(null);
 
-  /** Loads the student list: the 당번's face and name, and the picker's choices. */
-  const loadStudents = useCallback(async (signal?: AbortSignal): Promise<Students | null> => {
-    try {
-      const list = (await fetchStudents(signal)).students.toSorted(byName);
-      const loaded = { list, names: new TacticNames(list, []) };
-      setStudents(loaded);
-      setStudentsFailed(false);
-      return loaded;
-    } catch {
-      if (!signal?.aborted) setStudentsFailed(true);
-      return null;
-    }
-  }, []);
+  /**
+   * Loads the student list: the 당번's face and name, and the picker's choices. Failed on the
+   * page's load, the line under the button says so; failed on a press, an error toast (65.5).
+   */
+  const loadStudents = useCallback(
+    async (signal?: AbortSignal): Promise<Students | null> => {
+      try {
+        const list = (await fetchStudents(signal)).students.toSorted(byName);
+        const loaded = { list, names: new TacticNames(list, []) };
+        setStudents(loaded);
+        setStudentsFailed(false);
+        return loaded;
+      } catch {
+        if (signal?.aborted) return null;
+        if (signal) setStudentsFailed(true);
+        else toast('error', STUDENTS_FAILED);
+        return null;
+      }
+    },
+    [toast],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -117,7 +142,7 @@ export function Namecard({ me }: { me: Me }) {
           load={loadStudents}
           onPick={async (student) => {
             const failed = await send({ dutyStudentId: student.id }, '당번 학생을 변경했습니다.');
-            if (failed !== null) toast('error', failed);
+            if (failed !== null) toast('error', failed.text);
           }}
         />
         <p className="namecard-name-row">
@@ -144,7 +169,8 @@ export function Namecard({ me }: { me: Me }) {
         <NamecardDialog
           me={me}
           returnFocus={decorate}
-          save={(request) => send(request, '명함을 꾸몄습니다.')}
+          // A failure stays in the dialog (65.5, results inside an open dialog).
+          save={async (request) => (await send(request, '명함을 꾸몄습니다.'))?.text ?? null}
           onClose={() => setDecorating(false)}
         />
       )}
@@ -166,7 +192,7 @@ function DutyStudent({
 }: {
   me: Me;
   students: Students | null;
-  /** The list did not come: the line under says so, and a press loads it again. */
+  /** The list did not come on the page's load: the line under says so, and a press loads it again. */
   failed: boolean;
   load: () => Promise<Students | null>;
   onPick: (student: Student) => void;

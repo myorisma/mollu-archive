@@ -1267,9 +1267,11 @@ describe('EditorPage', () => {
     typeTitle('새 제목');
     fireEvent.click(saveButton());
     await settle();
-    const panel = screen.getByText('저장하지 못했습니다. 잠시 뒤 다시 저장해 주세요.');
-    // The panel is far above a scrolled "저장": the focus goes to it.
-    await waitFor(() => expect(document.activeElement).toBe(panel));
+    const failed = screen.getByText('저장하지 못했습니다. 잠시 뒤 다시 저장해 주세요.');
+    // An error toast (65.5 "From 2027-01-02"), no panel; the focus is not moved to it.
+    expect(failed.closest('.toast.is-error')).not.toBeNull();
+    expect(document.querySelector('.editor-panel')).toBeNull();
+    expect(document.activeElement?.closest('.toast')).toBeNull();
     expect(screen.getByText('저장하지 않은 편집 내용이 있습니다')).toBeTruthy();
   });
 
@@ -2007,9 +2009,11 @@ describe('EditorPage with the automatic draft', () => {
     await openEditor();
     store.troubles.push(500);
     await confirmDiscard();
-    expect(within(notice() as HTMLElement).getByRole('alert').textContent).toBe(
+    // An error toast (65.5), not a line in the notice.
+    expect(document.querySelector('.toast.is-error .toast-text')?.textContent).toBe(
       '임시저장본을 버리지 못했습니다. 잠시 뒤 다시 눌러 주세요.',
     );
+    expect(within(notice() as HTMLElement).queryByRole('alert')).toBeNull();
     expect(noticeText()).toMatch(OFFER);
     expect(titleBox().hasAttribute('inert')).toBe(true);
     expect(store.row.draft).toEqual(DRAFTED.draft);
@@ -2020,7 +2024,7 @@ describe('EditorPage with the automatic draft', () => {
     await openEditor();
     store.troubles.push({ status: 429, code: 'tooManyRequests', retryAfter: 90 });
     await confirmDiscard();
-    expect(within(notice() as HTMLElement).getByRole('alert').textContent).toBe(
+    expect(document.querySelector('.toast.is-error .toast-text')?.textContent).toBe(
       '임시저장본을 버리지 못했습니다. 요청이 많습니다. 2분 뒤에 다시 해 주세요.',
     );
     expect(store.row.draft).toEqual(DRAFTED.draft);
@@ -2061,7 +2065,7 @@ describe('EditorPage with the automatic draft', () => {
     expect(doneToast()).toBe(
       '앞서 누른 저장이 이미 반영되어 있었습니다. 저장된 내용을 불러왔습니다.',
     );
-    expect(screen.queryByText(/저장하지 못했습니다/)).toBeNull();
+    await waitFor(() => expect(screen.queryByText(/저장하지 못했습니다/)).toBeNull());
   });
 
   it('raises no lasting toast when the editor was left before 버리기 came back', async () => {

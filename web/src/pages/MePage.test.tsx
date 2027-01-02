@@ -601,6 +601,25 @@ describe('the 당번 학생', () => {
     expect(within(card()).queryByRole('alert')).toBeNull();
   });
 
+  it('says a list that fails again on the press in an error toast (direction.md 65.5)', async () => {
+    fakeServer({
+      'GET /api/v1/me': () => Response.json(member({ dutyStudentId: 9002 })),
+      'GET /api/v1/me/passkeys': () => Response.json([]),
+      'GET /api/v1/students': () => problem(500),
+    });
+    await openCard();
+    fireEvent.click(pencil('변경'));
+    await act(() => settle());
+
+    const toast = document.querySelector('.toast.is-error .toast-text');
+    expect(toast?.textContent).toBe(
+      '학생 목록을 불러오지 못했습니다. 다시 누르면 다시 불러옵니다.',
+    );
+    // The line of the page's load stays, with its retry.
+    expect(within(card()).getByRole('alert').textContent).toBe(toast?.textContent);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('picks one in the single-pick picker and saves it at once', async () => {
     const server = serveMember(member(), () => Response.json(member({ dutyStudentId: 9002 })));
     await openCard();

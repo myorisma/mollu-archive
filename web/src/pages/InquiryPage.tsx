@@ -190,7 +190,8 @@ function MemberInquiry({
   const [url, setUrl] = useState(arrival.report ?? '');
   const [email, setEmail] = useState('');
   const [problems, setProblems] = useState<Problem[]>([]);
-  const [failure, setFailure] = useState<string | null>(null);
+  // A send that failed with no field to fix: an error toast (65.5), until the next press.
+  const failure = useRef<(() => void) | null>(null);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState<MyInquiry[]>([]);
   const fields = {
@@ -215,7 +216,8 @@ function MemberInquiry({
 
   async function submit() {
     if (sending) return;
-    setFailure(null);
+    failure.current?.();
+    failure.current = null;
     const found = problemsOf({ kind, reason, body, url, email });
     if (found.length > 0) {
       refuse(found);
@@ -246,7 +248,7 @@ function MemberInquiry({
         ...new Set(refused.flatMap((each) => PROBLEM_OF_PATH[each.path] ?? [])),
       ] as Problem[];
       if (mapped.length > 0) refuse(mapped);
-      else setFailure(sendFailure(error));
+      else failure.current = toast('error', sendFailure(error));
     } finally {
       setSending(false);
     }
@@ -392,11 +394,6 @@ function MemberInquiry({
           {fieldError('email')}
         </div>
         {from && <p className="inquiry-from">보낸 곳: {from}</p>}
-        {failure && (
-          <p role="alert" className="inline-error">
-            {failure}
-          </p>
-        )}
         <p>
           <button
             type="submit"

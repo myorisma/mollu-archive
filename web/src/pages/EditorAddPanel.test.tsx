@@ -63,6 +63,8 @@ const box = (region: HTMLElement) =>
 const where = (region: HTMLElement) =>
   region.querySelector('.add-slot .visually-hidden')?.textContent;
 const said = (region: HTMLElement) => within(region).getByRole('status').textContent;
+/** The newest "!" toast's sentence: a refused press (direction.md 65.5). */
+const refused = () => document.querySelector('.toast.is-refused .toast-text')?.textContent;
 const type = (region: HTMLElement, text: string) =>
   fireEvent.change(box(region), { target: { value: text } });
 const press = (region: HTMLElement, key: string, options: Partial<KeyboardEvent> = {}) =>
@@ -178,7 +180,7 @@ describe('the student add panel', () => {
       true,
     );
     press(region, 'Enter', { shiftKey: true });
-    expect(said(region)).toBe(why);
+    expect(refused()).toBe(why);
     expect(shownParty().queryByRole('button', { name: '시험학생삼 빼기' })).toBeNull();
     press(region, 'Enter');
     expect(said(region)).toBe('시험학생삼을 스페셜 1번에 편성했습니다. 다음 자리 스페셜 2번.');
@@ -196,7 +198,7 @@ describe('the student add panel', () => {
     expect(found.getAttribute('aria-disabled')).toBeNull();
     expect(found.textContent).toContain('1파티에 있습니다.');
     press(region, 'Enter');
-    expect(said(region)).toBe('1파티에 있습니다. 조력자로는 Shift+Enter로 편성합니다.');
+    expect(refused()).toBe('1파티에 있습니다. 조력자로는 Shift+Enter로 편성합니다.');
     press(region, 'Enter', { shiftKey: true });
     expect(said(region)).toBe(
       '시험학생이(수영복)을 스페셜 1번에 조력자로 편성했습니다. 다음 자리 스페셜 2번.',
@@ -352,11 +354,11 @@ describe('the student add panel', () => {
     type(panel(), '시험학생일');
     expect(row(panel(), 10009).getAttribute('aria-disabled')).toBe('true');
     expect(row(panel(), 10009).textContent).toContain('같은 학생의 다른 폼이 이 파티에 있습니다.');
-    // Enter on an off row places no one, and the status line says why.
+    // Enter on an off row places no one, and a "!" toast says why (65.5).
     press(panel(), 'Enter');
     press(panel(), 'ArrowDown');
     press(panel(), 'Enter');
-    expect(said(panel())).toBe('같은 학생의 다른 폼이 이 파티에 있습니다.');
+    expect(refused()).toBe('같은 학생의 다른 폼이 이 파티에 있습니다.');
     expect(row(panel(), 10009).getAttribute('aria-disabled')).toBe('true');
 
     // In another party as an own student: off, as the tactic has its assist already.

@@ -10,7 +10,7 @@ import { useToast } from '../Toast';
  * The admin's row on a tactic they did not write (direction.md 66.6; spec 11.4): "숨기기" or
  * "숨김 풀기", "작성자 글쓰기 정지" and "작성자 닉네임 초기화" (75.1), small white `ig-sub` buttons. 숨기기 and 정지 open the 59.2
  * dialogs, which hold the red button, with an empty reason (초기화: "부적절한 닉네임"); 숨김 풀기 goes at once. The result is a
- * done toast; a failure stays under the row.
+ * done toast, a failure an error toast (65.5, from 2027-01-02).
  */
 export function AdminTacticTools({
   publicId,
@@ -32,7 +32,6 @@ export function AdminTacticTools({
   const toast = useToast();
   const [asking, setAsking] = useState<'hide' | 'suspend' | 'rename' | null>(null);
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
   // 숨기기 and 숨김 풀기 take each other's place: one ref, and after a change the focus goes to the
   // button drawn now, as the one pressed is gone (59.1).
   const hideButton = useRef<HTMLButtonElement>(null);
@@ -50,13 +49,12 @@ export function AdminTacticTools({
   async function unhide() {
     if (busy) return;
     setBusy(true);
-    setFailure(null);
     try {
       await unhideTactic(publicId);
       onHiddenChanged(false);
       toast('done', '숨김을 풀었습니다.');
     } catch (error: unknown) {
-      setFailure(errorMessage(error, '숨김을 풀지 못했습니다.'));
+      toast('error', errorMessage(error, '숨김을 풀지 못했습니다.'));
     } finally {
       setBusy(false);
     }
@@ -114,11 +112,6 @@ export function AdminTacticTools({
           </button>
         )}
       </p>
-      {failure && (
-        <p role="alert" className="error">
-          {failure}
-        </p>
-      )}
       {asking === 'hide' && (
         <ReasonDialog
           title="이 택틱을 숨길까요?"

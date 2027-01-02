@@ -542,48 +542,40 @@ function AddSetting({
 }
 
 /**
- * After a save with 바로 추가 (direction.md 72.7): the students it added, with 되돌리기, which takes
- * out of 내 학생 only the rows this add made and nothing has changed since (old-rule plan 7.3).
+ * After a save with 바로 추가 (direction.md 72.7): an action toast names the students it added, with
+ * 되돌리기 (65.5), which takes out of 내 학생 only the rows this add made and nothing has changed
+ * since (old-rule plan 7.3). A failed 되돌리기 raises it again. Draws nothing itself.
  */
 export function AddedNotice({ added }: { added: AddedStudent[] }) {
   const toast = useToast();
-  const [state, setState] = useState<'shown' | 'undoing' | 'gone'>('shown');
-  if (state === 'gone') return null;
-  async function undo() {
-    if (state !== 'shown') return;
-    setState('undoing');
-    try {
-      const now = await fetchMyStudents();
-      const unchanged = added.filter((each) =>
-        now.students.some(
-          (row) => row.studentId === each.studentId && row.updatedAt === each.updatedAt,
-        ),
-      );
-      for (const each of unchanged) await removeMyStudent(each.studentId);
-    } catch (error) {
-      setState('shown');
-      toast('error', `되돌리지 못했습니다.${httpText(error)}`);
-      return;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per add; the caller keys it
+  useEffect(() => {
+    const names = added.map((each) => each.name).join(', ');
+    const raise = () =>
+      toast('done', `${objectOf(names)} 내 학생에 추가했어요.`, {
+        label: '되돌리기',
+        run: () => void undo(),
+        source: 'recruitment-added',
+      });
+    async function undo() {
+      try {
+        const now = await fetchMyStudents();
+        const unchanged = added.filter((each) =>
+          now.students.some(
+            (row) => row.studentId === each.studentId && row.updatedAt === each.updatedAt,
+          ),
+        );
+        for (const each of unchanged) await removeMyStudent(each.studentId);
+      } catch (error) {
+        toast('error', `되돌리지 못했습니다.${httpText(error)}`);
+        raise();
+        return;
+      }
+      toast('done', '내 학생에서 다시 뺐습니다.');
     }
-    setState('gone');
-    toast('done', '내 학생에서 다시 뺐습니다.');
-  }
-  const names = added.map((each) => each.name).join(', ');
-  return (
-    <div className="rr-notice rr-added" role="status">
-      <p>{objectOf(names)} 내 학생에 추가했어요.</p>
-      <p className="rr-notice-actions">
-        <button
-          type="button"
-          className="text-action is-compact"
-          aria-disabled={state === 'undoing' || undefined}
-          onClick={undo}
-        >
-          되돌리기
-        </button>
-      </p>
-    </div>
-  );
+    raise();
+  }, []);
+  return null;
 }
 
 function Empty() {

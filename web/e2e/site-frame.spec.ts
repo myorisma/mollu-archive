@@ -890,9 +890,9 @@ test('the page does not move while the account loads', async ({ page }) => {
   });
 });
 
-// A failed logout from the rail opens the account's flyout again with the band, once: closed
-// again, it stays closed on the next screens.
-test("the rail's failed logout opens the account's flyout once, not on later screens", async ({
+// A failed logout from the rail is an error toast (direction.md 65.4): the flyout has no band,
+// and once closed it stays closed on the next screens.
+test("the rail's failed logout is an error toast, and the flyout stays closed", async ({
   page,
 }) => {
   await page.setViewportSize({ width: WIDTH, height: HEIGHT });
@@ -908,10 +908,10 @@ test("the rail's failed logout opens the account's flyout once, not on later scr
       .filter({ has: page.locator('.frame-account') });
     await person.click();
     await panel.getByRole('button', { name: '로그아웃' }).click();
-    await expect(panel.locator('.frame-alert')).toBeVisible();
+    await expect(page.locator('.toast.is-error')).toContainText('로그아웃하지 못했습니다.');
+    await expect(panel.locator('.frame-alert')).toHaveCount(0);
     await page.mouse.click(800, 400);
     await expect(panel).toBeHidden();
-    // Moves inside the app, so the band (and the failure) stays.
     for (const [name, path] of [
       ['홈', '/'],
       ['미래시', '/future'],

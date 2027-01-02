@@ -9,6 +9,7 @@ import { Announcer, useAnnounce } from '../components/Announcer';
 import { Dialog } from '../components/Dialog';
 import { useGameButton } from '../components/GameButton';
 import { IgField } from '../components/IgField';
+import { useToast } from '../components/Toast';
 import { errorMessage } from '../errorMessages';
 import { useArrivalFocus } from '../useArrivalFocus';
 
@@ -34,8 +35,9 @@ const familyLine = (size: number) =>
  * `/admin/card-pictures`, 그림 지우기 (design standard 54; spec 7, 8; card pictures plan 8 "Admin,
  * by address"): the admin pastes the address a report or a takedown request quotes, finds the
  * picture whatever its tactic's visibility, sees only its thumbnail, the tactic's public ID and its
- * family's size, and removes the picture with its family after one confirm. App.tsx lets only the
- * admin reach it.
+ * family's size, and removes the picture with its family after one confirm. The removal's result
+ * is a toast (65.5, from 2027-01-02); a failed 찾기 stays by the field. App.tsx lets only the admin
+ * reach it.
  */
 export function AdminCardPicturesPage() {
   return (
@@ -47,6 +49,7 @@ export function AdminCardPicturesPage() {
 
 function CardPicturesBody() {
   const announce = useAnnounce();
+  const toast = useToast();
   // It removes something real: the red ig-danger, 취소 the white ig-sub (direction.md 5.2).
   const yes = useGameButton('danger', { small: true });
   const no = useGameButton('sub', { small: true });
@@ -62,8 +65,6 @@ function CardPicturesBody() {
   const [found, setFound] = useState<FoundCardPicture | null>(null);
   const [asking, setAsking] = useState(false);
   const [removing, setRemoving] = useState(false);
-  const [removeError, setRemoveError] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
 
   async function onFind(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -77,8 +78,6 @@ function CardPicturesBody() {
     }
     setFinding(true);
     setError(null);
-    setDone(null);
-    setRemoveError(null);
     try {
       const answer = await findCardPictureByAddress(url);
       setFound(answer);
@@ -98,16 +97,14 @@ function CardPicturesBody() {
   async function onRemove() {
     if (removing || !found) return;
     setRemoving(true);
-    setRemoveError(null);
     try {
       const { removed } = await removeCardPicture(found.pictureId);
       setFound(null);
       setAddress('');
-      const line = `${removed}장을 지웠습니다. CDN에서 사라지기까지 몇 분 걸릴 수 있습니다.`;
-      setDone(line);
-      announce(line);
+      toast('done', `${removed}장을 지웠습니다. CDN에서 사라지기까지 몇 분 걸릴 수 있습니다.`);
     } catch (failure) {
-      setRemoveError(
+      toast(
+        'error',
         failure instanceof ApiError && failure.code === 'pictureNotFound'
           ? '이미 지워진 그림입니다.'
           : '지우지 못했습니다. 다시 시도해 주세요.',
@@ -158,7 +155,6 @@ function CardPicturesBody() {
           </button>
         </p>
       </form>
-      {done && <p className="hint">{done}</p>}
       {found && (
         <section className="admin-section picture-found" aria-label="찾은 그림">
           <img className="picture-found-thumb" src={found.thumbUrl} alt="찾은 그림" />
@@ -174,11 +170,6 @@ function CardPicturesBody() {
               지우기
             </button>
           </p>
-          {removeError && (
-            <p role="alert" className="error">
-              {removeError}
-            </p>
-          )}
         </section>
       )}
       {asking && found && (
