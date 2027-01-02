@@ -99,3 +99,25 @@ for (const theme of ['light', 'dark'] as const) {
     });
   }
 }
+
+// The home line cuts a long title with "…": an update's title fits in 145px at a 390 window.
+test('each 업데이트 title on the home line is at most 145px wide at 390', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/');
+  await expect(page.locator('.home-news-lines li').first()).toBeVisible();
+  const titles = await page.locator('.home-news-lines li:has(.plate-tag.is-info) a').all();
+  expect(titles.length).toBeGreaterThan(0);
+  for (const title of titles) {
+    const measured = await title.evaluate(async (link) => {
+      await document.fonts.ready;
+      const range = document.createRange();
+      range.selectNodeContents(link);
+      return {
+        text: link.textContent,
+        width: range.getBoundingClientRect().width,
+        room: link.clientWidth,
+      };
+    });
+    expect(measured.width, `${measured.text}`).toBeLessThanOrEqual(Math.min(145, measured.room));
+  }
+});
