@@ -446,7 +446,7 @@ export function EventPage({ eventId }: { eventId: string }) {
         {/* 「예상」 once, beside the h2 and outside its name, while no run has started in Korea. */}
         <div className="ev-block-head">
           <h2 id="ev-bonus-head">재화 보너스 학생</h2>
-          {forecast && <ForecastTag />}
+          {forecast && currencies.length > 0 && <ForecastTag />}
         </div>
         {/* Without the student list there are no rates: one failed box, guest and member alike
             (no login notice), and 다시 불러오기 reads the page again. */}
