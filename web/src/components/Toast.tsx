@@ -120,8 +120,8 @@ export function shownOrder(list: readonly Toast[]): Toast[] {
 
 /**
  * The toasts (알림, direction.md 65.4): the result of a save or change, at the top of the content
- * area, newest on top. The stack comes first after the skip link in the tab order, so 닫기 is near
- * the top; Esc closes the newest error toast. Done toasts are read through one live region that is
+ * area, newest on top. The stack comes first after the skip links in the tab order (the editor has
+ * two, direction.md 46), so 닫기 is near the top; Esc closes the newest error toast. Done toasts are read through one live region that is
  * always in the page; an error toast is an alert with 닫기.
  */
 export function ToastProvider({ children }: { children: ReactNode }) {

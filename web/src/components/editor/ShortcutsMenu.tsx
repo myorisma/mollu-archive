@@ -13,6 +13,7 @@ const KEYS: { keys: string[][]; words: ReactNode }[] = [
       </>
     ),
   },
+  { keys: [['Ctrl', 'V']], words: '고른 카드에 그림 붙여넣기' },
 ];
 
 function Combo({ keys }: { keys: string[] }) {

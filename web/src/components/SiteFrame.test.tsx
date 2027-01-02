@@ -982,5 +982,7 @@ describe('the skip link', () => {
     renderAt('/terms');
     const skip = screen.getByRole('link', { name: '본문으로 건너뛰기' });
     expect(skip.nextElementSibling?.classList.contains('toasts')).toBe(true);
+    // The second link is the editor's only (direction.md 46).
+    expect(screen.queryByRole('link', { name: '택틱 수정으로 건너뛰기' })).toBeNull();
   });
 });

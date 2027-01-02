@@ -3558,7 +3558,9 @@ describe('EditorPage: the 단축키 list', () => {
       '열린 카드 닫기',
       '실행 취소',
       '다시 실행 (Ctrl+Y도 됨)',
+      '고른 카드에 그림 붙여넣기',
     ]);
+    expect(shown.querySelectorAll('dt')[4]?.textContent).toBe('Ctrl+V');
 
     // Esc closes it and the focus is back on the button.
     fireEvent.keyDown(button, { key: 'Escape' });
@@ -3590,6 +3592,66 @@ describe('EditorPage: the 단축키 list', () => {
     // The new card is the chosen one: the hint says so, and nothing else is in the line.
     expect(line.textContent).toBe('위 버튼은 고른 카드 바로 뒤에 넣습니다.');
     expect(doneToast()).toMatch(/^카드를 .*추가했습니다\.$/);
+  });
+});
+
+describe('EditorPage: the second skip link (direction.md 46)', () => {
+  const stepsSkip = () => screen.queryByRole('link', { name: '택틱 수정으로 건너뛰기' });
+
+  it('comes right after 본문으로 건너뛰기 and moves the focus to the shown steps, keeping the address', async () => {
+    serveExample();
+    const router = await openEditor();
+    const links = [...document.querySelectorAll('a')].map((each) => each.textContent);
+    expect(links.slice(0, 2)).toEqual(['본문으로 건너뛰기', '택틱 수정으로 건너뛰기']);
+
+    const skip = stepsSkip() as HTMLElement;
+    expect(skip.classList).toContain('skip-link');
+    const steps = document.querySelector('.party-panel:not([hidden]) .steps-box') as HTMLElement;
+    expect(steps.hasAttribute('tabindex')).toBe(false);
+    expect(fireEvent.click(skip)).toBe(false);
+    expect(document.activeElement).toBe(steps);
+    expect(router.state.location.pathname).toBe('/tactics/T1/edit');
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    fireEvent.blur(steps);
+    expect(steps.hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('goes to the party shown now, after a party switch', async () => {
+    serveExample();
+    await openEditor();
+    fireEvent.click(screen.getByRole('button', { name: '+ 파티 추가' }));
+    await act(() => settle());
+    const shown = () => document.querySelector('.party-panel:not([hidden])') as HTMLElement;
+    const [first, second] = [...document.querySelectorAll<HTMLElement>('.party-panel')];
+    expect(shown()).toBe(second);
+    fireEvent.click(stepsSkip() as HTMLElement);
+    expect(document.activeElement).toBe(second.querySelector('.steps-box'));
+    expect(stepsSkip()?.getAttribute('href')).toBe(`#${second.id}`);
+
+    fireEvent.click(screen.getAllByRole('tab')[0]);
+    expect(shown()).toBe(first);
+    fireEvent.click(stepsSkip() as HTMLElement);
+    expect(document.activeElement).toBe(first.querySelector('.steps-box'));
+    expect(stepsSkip()?.getAttribute('href')).toBe(`#${first.id}`);
+  });
+
+  it('is not drawn while the draft notice locks the editor, and comes back when it ends', async () => {
+    const saved = editResponse(EXAMPLE);
+    editServer(
+      {},
+      editResponse(EXAMPLE, {
+        draft: { v: 2, tactic: { ...saved.tactic, title: '임시저장 제목' } },
+        draftSavedAt: '2026-11-28T01:00:00Z',
+      }),
+    );
+    await openEditor();
+    expect(screen.getByRole('link', { name: '본문으로 건너뛰기' })).toBeTruthy();
+    expect(stepsSkip()).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: '이어서 편집' }));
+    await act(() => settle());
+    expect(stepsSkip()).toBeTruthy();
   });
 });
 

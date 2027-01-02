@@ -1,4 +1,5 @@
 import {
+  use,
   useCallback,
   useEffect,
   useId,
@@ -7,6 +8,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 
 import { useAccount, useWriteSuspension } from '../../account';
@@ -77,6 +79,7 @@ import { useIcons } from '../GameIcons';
 import { ShareIcon } from '../icons';
 import { PopupButton, usePopupWindow } from '../PopupButton';
 import { ShareDialog } from '../ShareDialog';
+import { SkipLink, SkipSlot } from '../SiteFrameParts';
 import { SuspensionNotice } from '../SuspensionNotice';
 import { useToast } from '../Toast';
 import { PartyTabs, partyPanelId, partyTabId } from '../tactic/PartyTabs';
@@ -305,6 +308,7 @@ export function Editor({
   // The backstop of the lock, which does not depend on `inert`: edit() and the drop read it.
   const lockedRef = useRef(locked);
   lockedRef.current = locked;
+  const skipSlot = use(SkipSlot);
   /** A "버리기" is on its way: what a 409 check finds is the discard's to show. */
   const discarding = useRef(false);
   /**
@@ -1299,9 +1303,27 @@ export function Editor({
 
   // The time of a draft that holds the content as it is: what leaving would keep.
   const draftAt = draft.draft.kind === 'kept' ? draft.keptAt : null;
+  // "택틱 수정으로 건너뛰기" (direction.md 46): to the shown party's steps, after the frame's first
+  // link. Not while locked: the steps are inert then, so the focus could not land there.
+  const shownPanel = partyPanelId(shownParty);
+  const stepsSkip =
+    skipSlot && !locked && parties.length > 0
+      ? createPortal(
+          <SkipLink
+            href={'#' + shownPanel}
+            target={() =>
+              document.getElementById(shownPanel)?.querySelector<HTMLElement>('.steps-box') ?? null
+            }
+          >
+            택틱 수정으로 건너뛰기
+          </SkipLink>,
+          skipSlot,
+        )
+      : null;
 
   return (
     <EditorContext value={api}>
+      {stepsSkip}
       <div className="editor" ref={root}>
         <title>{`${edited.title.trim() || '(제목 없음)'} 편집 · 몰루 아카이브`}</title>
         <h1 className="visually-hidden">택틱 편집</h1>

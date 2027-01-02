@@ -1,6 +1,6 @@
 import { type BrowserContext, expect, type Page, type TestInfo, test } from '@playwright/test';
 import { csrfToken, MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
-import { createTactic, expectFits, openEditor, SMALL_DOCUMENT, titleBox } from './editor';
+import { createTactic, editPath, expectFits, openEditor, SMALL_DOCUMENT, titleBox } from './editor';
 import { applyDarkTheme } from './theme-attribute';
 
 // The editor opens the saved tactic and offers the draft (spec 6.1, 14 item 79; direction.md 5.8
@@ -868,6 +868,9 @@ test('the 단축키 list fits at 320, its descriptions wrapping inside it', asyn
   await page.getByRole('button', { name: /단축키/ }).click();
   const list = page.locator('.keys-menu-list');
   await expect(list).toBeVisible();
+  // Ctrl+V is listed too, last (direction.md 32.4), and fits with the others.
+  await expect(list.locator('dt').last()).toHaveText('Ctrl+V');
+  await expect(list.locator('dd').last()).toHaveText('고른 카드에 그림 붙여넣기');
   const found = await list.evaluate((element) => {
     const box = element.getBoundingClientRect();
     const inside = [...element.querySelectorAll('dt, dd')].map((each) => {
@@ -916,4 +919,105 @@ test('the 단축키 list hangs off the editor bar right end at 700', async ({ pa
     bar: (element.closest('.editor-bar') as HTMLElement).getBoundingClientRect().right,
   }));
   expect(Math.abs(edges.list - edges.bar)).toBeLessThanOrEqual(1);
+});
+
+// The editor's second skip link (direction.md 46): right after the first one, at its place, to the
+// shown party's steps, with no address change; not drawn while the draft notice locks the editor.
+test('택틱 수정으로 건너뛰기 follows the first skip link and goes to the steps, not while locked', async ({
+  page,
+  context,
+}) => {
+  const publicId = await openOnOffer(page, context);
+  const first = page.getByRole('link', { name: '본문으로 건너뛰기' });
+  const second = page.getByRole('link', { name: '택틱 수정으로 건너뛰기' });
+  await expect(first).toHaveCount(1);
+  await expect(second).toHaveCount(0);
+
+  await noticeButton(page, '이어서 편집').click();
+  await expect(second).toHaveCount(1);
+  const order = await page.evaluate(() =>
+    [...document.querySelectorAll('a[href], button')].slice(0, 2).map((each) => each.textContent),
+  );
+  expect(order).toEqual(['본문으로 건너뛰기', '택틱 수정으로 건너뛰기']);
+  // Folded until it has the focus, then drawn where the first one is.
+  expect((await second.boundingBox())?.width).toBe(1);
+  await first.focus();
+  const firstBox = await first.boundingBox();
+  await second.focus();
+  await expect(second).toBeInViewport();
+  const secondBox = await second.boundingBox();
+  expect(secondBox?.x).toBe(firstBox?.x);
+  expect(secondBox?.y).toBe(firstBox?.y);
+  expect(secondBox?.height).toBe(44);
+
+  // With an unsaved edit: a history move would ask whether to leave.
+  await titleBox(page).fill('건너뛰기 시험 제목');
+  await second.focus();
+  await page.keyboard.press('Enter');
+  const steps = page.locator('.party-panel:not([hidden]) .steps-box');
+  await expect(steps).toBeFocused();
+  await expect(page).toHaveURL(editPath(publicId));
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // The next Tab goes into the section, which then lets its tabindex go.
+  await page.keyboard.press('Tab');
+  expect(
+    await steps.evaluate(
+      (box) => box !== document.activeElement && box.contains(document.activeElement),
+    ),
+  ).toBe(true);
+  await expect(steps).not.toHaveAttribute('tabindex');
+});
+
+// A closed card whose draft picture the worker gave up on (direction.md 32.10, from 2026-12-24):
+// 「그림 실패」 after its band, on the band's line; opened, the slot's reason is plain text.
+test('a closed card with a given-up picture shows 그림 실패 after its band; open, no alert', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page);
+  const { tactic } = await editResponse(page, publicId);
+  const [party] = SMALL_DOCUMENT.parties;
+  const card = {
+    kind: 'card',
+    id: 's1',
+    // The longest 시점 word, so the 320 check has the band at its widest.
+    timing: { type: 'timeRemaining', value: '59:59.999' },
+    blocks: [],
+    // A made-up ID the server has no picture for: only in the draft, so it reads as given up.
+    picture: { id: 'p_00000000000000aa' },
+  };
+  const document = { ...SMALL_DOCUMENT, parties: [{ ...party, steps: [card] }] };
+  await putDraft(context, page, publicId, { v: 2, tactic: { ...tactic, document } });
+  await openEditor(page, publicId);
+  await noticeButton(page, '이어서 편집').click();
+
+  const item = page.locator('#card-s1');
+  const tag = item.locator('.card-toggle > .timing-band + .plate-tag');
+  await expect(tag).toHaveText('그림 실패');
+  await expect(tag).toHaveClass(/is-warn/);
+  // On the band's line, after it, one line, short of the trash at the card's right; at 320 too.
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    const band = await item.locator('.timing-band').boundingBox();
+    const tagBox = await tag.boundingBox();
+    const trash = await item.locator('.card-move').boundingBox();
+    if (!band || !tagBox || !trash) throw new Error('no band, tag or trash');
+    expect(tagBox.x, String(width)).toBeGreaterThanOrEqual(band.x + band.width);
+    expect(tagBox.height, String(width)).toBe(18);
+    expect(
+      Math.abs(tagBox.y + tagBox.height / 2 - (band.y + band.height / 2)),
+      String(width),
+    ).toBeLessThanOrEqual(1);
+    expect(tagBox.x + tagBox.width, String(width)).toBeLessThanOrEqual(trash.x);
+  }
+  await expectFits(page, 320, 'a closed card with 그림 실패 at 320', { axe: false });
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  await item.locator('.card-toggle').click();
+  await expect(item.locator('.picture-reason')).toHaveText(
+    '그림을 저장하지 못했습니다. 다시 골라 주세요.',
+  );
+  await expect(item.getByRole('alert')).toHaveCount(0);
+  await expect(item.locator('.plate-tag')).toHaveCount(0);
 });

@@ -1032,7 +1032,7 @@ test('the 단축키 button lists the keys under it, and a touch screen leaves it
   await expect(list).toBeHidden();
   await button.click();
   await expect(button).toHaveAttribute('aria-expanded', 'true');
-  await expect(list.locator('dt')).toHaveText(['1–6', 'Esc', 'Ctrl+Z', 'Ctrl+Shift+Z']);
+  await expect(list.locator('dt')).toHaveText(['1–6', 'Esc', 'Ctrl+Z', 'Ctrl+Shift+Z', 'Ctrl+V']);
   // The list floats over the page under the button, inside the window.
   const under = await boxOf(list);
   expect(under.y).toBeGreaterThan((await boxOf(button)).y + 40);

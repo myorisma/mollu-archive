@@ -240,7 +240,9 @@ export function PictureField({ party, step }: { party: number; step: CardStep })
             </button>
           </div>
         ) : failedFirst ? (
-          <p className="picture-reason" role="alert">
+          // Announced only for a failure in this visit; a given-up picture's reason, there on
+          // load, is plain text (direction.md 32.10, from 2026-12-24).
+          <p className="picture-reason" role={upload.kind === 'failed' ? 'alert' : undefined}>
             {failedReason}
           </p>
         ) : (

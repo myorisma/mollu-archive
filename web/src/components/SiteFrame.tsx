@@ -36,7 +36,7 @@ import { LogoutButton } from './LogoutButton';
 import { MenuToggle } from './MenuToggle';
 import { NavList } from './NavList';
 import { onScrollAway, placeFlyout, useRailCurrentInView, useRailLabels } from './railFloats';
-import { SiteFooter, SiteLogoLink, SkipLink, useNarrowMenu } from './SiteFrameParts';
+import { SiteFooter, SiteLogoLink, SkipLink, SkipSlot, useNarrowMenu } from './SiteFrameParts';
 import { Tag } from './Tag';
 import { ThemeToggle } from './ThemeToggle';
 import { ToastProvider } from './Toast';
@@ -66,6 +66,7 @@ export function SiteFrame({ path, children }: Props) {
   const menu = useNarrowMenu(path);
   const menuId = useId();
   const mainRef = useRef<HTMLElement>(null);
+  const [skipSlot, setSkipSlot] = useState<HTMLElement | null>(null);
   const groups = frameNavFor(viewerOf(account));
   // The 관리 "문의" badge: the count of 접수 inquiries, asked again on each screen (66.6).
   const inquiries = useInquiryCount(viewerOf(account) === 'admin', path);
@@ -122,9 +123,12 @@ export function SiteFrame({ path, children }: Props) {
 
   return (
     <div className="site site-frame" data-rail={rail || undefined}>
-      <SkipLink target={mainRef} />
-      {/* The toast stack comes right after the skip link, so an error toast's 닫기 is one or two
-          Tabs from the top; it is drawn over the content as before (direction.md 65.4). */}
+      <SkipLink target={() => mainRef.current} />
+      {/* The editor's second skip link, "택틱 수정으로 건너뛰기", goes here (direction.md 46). */}
+      {isEditorScreen(path) && <span ref={setSkipSlot} />}
+      {/* The toast stack comes right after the skip links, so an error toast's 닫기 is one or two
+          Tabs from the top, one more in the editor; it is drawn over the content as before
+          (direction.md 65.4). */}
       <ToastProvider>
         {/* Below 64rem (31.3): the 56px top bar, the logo and the menu button, which opens the
           drawer with this frame's menu and foot. */}
@@ -216,7 +220,7 @@ export function SiteFrame({ path, children }: Props) {
           </FrameFoot>
         </aside>
         <main id="main" ref={mainRef} className="page">
-          {children}
+          <SkipSlot value={skipSlot}>{children}</SkipSlot>
           <DisplayNameResetNotice />
         </main>
         {footer && <SiteFooter />}
