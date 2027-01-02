@@ -1047,17 +1047,18 @@ for (const role of ['guest', 'member'] as const) {
   });
 }
 
-// The beta tag on a tile (direction.md 86.3): 쿠폰, the fourth top tile, is built in beta; its real
-// tag is measured.
-for (const [width, inDrawer] of [
-  [1920, false],
-  [390, true],
-  [320, true],
+// The beta tag on a tile (direction.md 86.3): 쿠폰, the fifth top tile, is built in beta; its real
+// tag is measured. 1280×600 is the short window, with the tile rows 4px apart (106.1).
+for (const [width, inDrawer, height] of [
+  [1920, false, 900],
+  [1280, false, 600],
+  [390, true, 900],
+  [320, true, 900],
 ] as const) {
-  test(`at ${width} a beta tag on a tile touches neither its icon nor its name, is not clipped, and moves nothing`, async ({
+  test(`at ${width}×${height} a beta tag on a tile touches neither its icon nor its name, is not clipped, and moves nothing`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ width, height });
     await page.goto('/future');
     let scope: Locator;
     if (inDrawer) {
@@ -1078,13 +1079,16 @@ for (const [width, inDrawer] of [
         const tagRect = tag ? rect(tag) : null;
         const meets = (a: DOMRect, b: DOMRect) =>
           a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-        const aboveTile = tiles.find(
-          (other) =>
-            other !== tile &&
-            rect(other).bottom <= rect(tile).top + 1 &&
-            rect(other).left < rect(tile).right &&
-            rect(tile).left < rect(other).right,
-        );
+        // The nearest tile above that shares some of its width (모집 추천 in the sidebar, not 미래시).
+        const aboveTile = tiles
+          .filter(
+            (other) =>
+              other !== tile &&
+              rect(other).bottom <= rect(tile).top + 1 &&
+              rect(other).left < rect(tile).right &&
+              rect(tile).left < rect(other).right,
+          )
+          .sort((a, b) => rect(b).bottom - rect(a).bottom)[0];
         // Every ancestor that clips must hold the whole tag.
         let clipped = false;
         if (tagRect) {

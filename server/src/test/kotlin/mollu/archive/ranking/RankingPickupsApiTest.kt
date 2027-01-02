@@ -19,7 +19,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /**
- * `GET /ranking-stats/pickups` on made-up rows, before the rank rows exist (the V99 tables empty): a
+ * `GET /ranking-stats/pickups` on made-up rows, first before the rank rows exist (the V99 tables empty): a
  * running Korean pickup of 801 (rerun) and 802 (first) that pairs with Japan's, a 총력전 S1 after both
  * Japanese runs and a 대결전 S2 before 802's.
  */
@@ -54,15 +54,7 @@ class RankingPickupsApiTest {
             ts("2026-11-09T11:00"),
             ts("2026-11-23T11:00"),
         )
-        for (id in listOf(801, 802)) {
-            dsl.execute(
-                "insert into students (id, origin, name, role, attack_type, defense_type, released_jp, " +
-                    "released_global, created_at, updated_at) values (?, 'manual', ?, 'striker', 'mystic', 'light', " +
-                    "true, true, now(), now())",
-                id,
-                "모집API$id",
-            )
-        }
+        for (id in listOf(801, 802)) student(id)
         jpPickup("801", """{"studentIds": [801], "runType": "rerun"}""", "2026-09-30T11:00")
         jpPickup("802", """{"studentIds": [802], "runType": "first"}""", "2026-10-05T11:00")
         // Korea 01-08 → 01-22, running, one row: 801 pairs with 09-30 (100 days), 802 with 10-05.
@@ -159,6 +151,65 @@ class RankingPickupsApiTest {
         assertEquals(setOf(PickupVerdict.NO_DATA), student.groups.map { it.verdict }.toSet())
     }
 
+    @Test
+    fun `the rank groups come from their rows, and each kind of run comes through or ends`() {
+        // The rank rows of S1 and S2 (platinum rank 12,000): 1,000위 안 100 and 50 (light), 플래티넘 안
+        // 200 and 80 (heavy). 801 in 50 of S1's 100 and 60 of its 200, and 30 of S2's heavy 80.
+        partyCount(s1(), null, 1000, 1, 60)
+        partyCount(s1(), null, 1000, 2, 40)
+        partyCount(s1(), null, 12000, 1, 200)
+        partyCount(s2(), "light", 1000, 1, 50)
+        partyCount(s2(), "heavy", 12000, 1, 80)
+        rankUsage(s1(), null, 1000, 801, 50)
+        rankUsage(s1(), null, 12000, 801, 60)
+        rankUsage(s2(), "heavy", 12000, 801, 30)
+        for (id in listOf(803, 804)) student(id)
+        // A forecast event run: event 901 opens in Japan on 10-20 with 803's pickup, so in Korea on
+        // 01-28 (the 100 days of event 900).
+        dsl.execute(
+            "insert into game_events (event_id, run_type, jp_starts_at, jp_ends_at, global_starts_at, " +
+                "global_ends_at, name, created_at, updated_at) values (901, 'first', $T, $T, null, null, null, " +
+                "now(), now())",
+            ts("2026-10-20T11:00"),
+            ts("2026-11-03T11:00"),
+        )
+        jpPickup("803", """{"studentIds": [803], "runType": "rerun"}""", "2026-10-20T11:00")
+        // A confirmed 앙코르 from 01-12, and 804's pickup that ended on 01-05.
+        krEntry("recollect", """{"mode": "encore", "studentIds": [801]}""", "2027-01-12T11:00", "2027-01-20T11:00")
+        krEntry("pickup", """{"studentIds": [804], "runType": "rerun"}""", "2026-12-20T11:00", "2027-01-05T11:00")
+
+        val answer = service.pickups(now)
+
+        assertEquals(PickupGroup.entries, answer.storedGroups)
+        assertEquals(3, answer.pickups.size)
+        val (running, encore, event) = answer.pickups
+        assertEquals(listOf(801, 802), running.students.map { it.student.id })
+        assertEquals(
+            listOf(PickupRunKind.ENCORE, PickupRunState.COMING, false, kst("2027-01-12T11:00")),
+            listOf(encore.kind, encore.state, encore.forecast, encore.startsAt),
+        )
+        assertEquals(listOf(801), encore.students.map { it.student.id })
+        assertNull(encore.students.single().jpStartsAt)
+        assertEquals(
+            listOf(PickupRunKind.PICKUP, PickupRunState.COMING, true, kst("2027-01-28T11:00"), 901),
+            listOf(event.kind, event.state, event.forecast, event.startsAt, event.event?.eventId),
+        )
+        assertEquals(listOf(803), event.students.map { it.student.id })
+        assertEquals(kst("2026-10-20T11:00"), event.students.single().jpStartsAt)
+
+        val groups = running.students.first().groups.associateBy { it.group }
+        // 1,000위 안: half of S1's 100, nothing in S2's 50.
+        val top = groups.getValue(PickupGroup.TOP1000)
+        assertEquals(listOf(PickupVerdict.RECOMMENDED, 2, 1), listOf(top.verdict, top.seasons, top.halfSeasons))
+        assertEquals(PickupBest(s1(), "pickapi", null, 50, 100), top.best)
+        assertEquals((0.5 + 0.0) / 2, top.lastYear!!.ownRate, 1e-9)
+        // 플래티넘 안: 60 of 200 and 30 of 80, under half in both, two seasons.
+        val platinum = groups.getValue(PickupGroup.PLATINUM)
+        assertEquals(PickupVerdict.FEW_SEASONS, platinum.verdict)
+        assertEquals(PickupBest(s2(), "pickapi", ArmorType.HEAVY, 30, 80), platinum.best)
+        assertEquals((0.3 + 0.375) / 2, platinum.lastYear!!.ownRate, 1e-9)
+    }
+
     private fun s1() = seasonId("2026-10-07T11:00")
 
     private fun s2() = seasonId("2026-09-01T11:00")
@@ -181,6 +232,63 @@ class RankingPickupsApiTest {
             ts("2027-01-22T11:00"),
             details,
         )
+
+    private fun krEntry(
+        kind: String,
+        details: String,
+        start: String,
+        end: String,
+    ) = dsl.execute(
+        "insert into schedule_entries (source_url, notice_date, region, kind, starts_at, ends_at, " +
+            "after_maintenance, details, created_at) values " +
+            "('https://forum.nexon.com/bluearchive/board_view?board=1076&thread=19', date '2026-12-15', 'kr', " +
+            "?, $T, $T, false, cast(? as jsonb), now())",
+        kind,
+        ts(start),
+        ts(end),
+        details,
+    )
+
+    private fun student(id: Int) =
+        dsl.execute(
+            "insert into students (id, origin, name, role, attack_type, defense_type, released_jp, " +
+                "released_global, created_at, updated_at) values (?, 'manual', ?, 'striker', 'mystic', 'light', " +
+                "true, true, now(), now())",
+            id,
+            "모집API$id",
+        )
+
+    private fun partyCount(
+        season: Long,
+        armor: String?,
+        rankTo: Int,
+        parties: Int,
+        clears: Int,
+    ) = dsl.execute(
+        "insert into ranking_party_counts (season_id, armor_type, rank_to, parties, clears) values (?, ?, ?, ?, ?)",
+        season,
+        armor,
+        rankTo,
+        parties,
+        clears,
+    )
+
+    private fun rankUsage(
+        season: Long,
+        armor: String?,
+        rankTo: Int,
+        student: Int,
+        own: Int,
+    ) = dsl.execute(
+        "insert into ranking_student_usage (season_id, armor_type, difficulty, student_id, clears, own_clears, " +
+            "assist_clears, own_builds, assist_builds, rank_to) values (?, ?, null, ?, ?, ?, 0, '{}', '{}', ?)",
+        season,
+        armor,
+        student,
+        own,
+        own,
+        rankTo,
+    )
 
     private fun jpPickup(
         source: String,

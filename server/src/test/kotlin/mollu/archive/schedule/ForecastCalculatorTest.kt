@@ -1654,8 +1654,11 @@ class ForecastCalculatorTest {
         assertEquals(kst("2027-02-16T10:59"), runs[2].span!!.end)
         assertEquals(kst("2026-11-01T11:00"), runs[2].jpStart)
         assertEquals(emptyList(), result.hiddenKinds)
-        // The confirmed run's pair, as a whole run by its Korean start.
-        assertEquals(mapOf(kst("2026-12-20T11:00") to kst("2026-09-05T11:00")), result.runJapanStarts)
+        // The confirmed run's pair, as a whole run by its mode and Korean start.
+        assertEquals(
+            mapOf((RecollectMode.RECOLLECT to kst("2026-12-20T11:00")) to kst("2026-09-05T11:00")),
+            result.runJapanStarts,
+        )
     }
 
     @Test

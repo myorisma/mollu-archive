@@ -188,6 +188,12 @@
   display: block;
 }
 
+/* The reason's figures (106.3). */
+.pk-fig {
+  color: var(--ink-deep);
+  font-weight: 700;
+}
+
 .pk-share {
   grid-area: own;
   display: flex;
@@ -214,7 +220,7 @@
 
 .pk-share-assist {
   color: var(--ink-muted);
-  font-size: var(--size-xs);
+  font-size: var(--size-2xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -365,7 +371,7 @@
 
 .pk-fold-fact {
   color: var(--ink-muted);
-  font-size: var(--size-xs);
+  font-size: var(--size-2xs);
 }
 
 /* The focus ring on the picture and the name, the link's two parts. */

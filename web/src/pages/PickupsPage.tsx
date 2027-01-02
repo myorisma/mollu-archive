@@ -32,16 +32,22 @@ import {
   parseGroup,
   raidsTabHref,
   reasonParts,
-  ruleLine,
   shareSpoken,
   shareText,
 } from '../pickups';
 import { dateRangeText } from '../tactic/format';
 import { useArrivalFocus } from '../useArrivalFocus';
 
-/** The page "?" (106.5, AI wording). */
-const HELP =
-  '일본 서버 총력전·대결전의 최종 순위 기록 가운데, 고른 그룹에서 한 시즌이라도 클리어의 절반 이상에 이 학생을 직접 편성했으면 추천합니다. 조력자로 빌려 쓴 기록은 세지 않습니다. 최근 1년은 지난 1년의 일본 시즌이고(새 학생은 일본에 나온 뒤), 올 시즌은 픽업 뒤에 한국이 치를 일본 시즌입니다. 기준에 못 미쳤고 그 그룹의 시즌이 3개 미만이면 「자료가 적은 학생」에 둡니다. 자료가 없는 시즌과 진행 중인 시즌은 빼고, LUNATIC은 총력전만 셉니다.';
+/** The page "?" (106.5, AI wording); LUNATIC as the difficulty word (rules 98). */
+const HELP = (
+  <>
+    일본 서버 총력전·대결전의 최종 순위 기록 가운데, 고른 그룹에서 한 시즌이라도 클리어의 절반
+    이상에 이 학생을 직접 편성했으면 추천합니다. 조력자로 빌려 쓴 기록은 세지 않습니다. 최근 1년은
+    지난 1년의 일본 시즌이고(새 학생은 일본에 나온 뒤), 올 시즌은 픽업 뒤에 한국이 치를 일본
+    시즌입니다. 기준에 못 미쳤고 그 그룹의 시즌이 3개 미만이면 「자료가 적은 학생」에 둡니다. 자료가
+    없는 시즌과 진행 중인 시즌은 빼고, <DifficultyWord difficulty="lunatic" />은 총력전만 셉니다.
+  </>
+);
 
 type Loaded = { answer: RankingPickups; bossNames: ReadonlyMap<string, string> };
 
@@ -52,13 +58,16 @@ type State =
   | { status: 'loading' }
   | null;
 
-/** A group's part in the plate: LUNATIC and TORMENT as the difficulty words (100). */
-function groupLabel(group: PickupGroup): ReactNode {
+/**
+ * A group's words (106.2): LUNATIC and TORMENT as the difficulty words (100, rules 98), read by a
+ * screen reader in the plate ([control]) and in Korean elsewhere.
+ */
+function groupWord(group: PickupGroup, control = false): ReactNode {
   if (group === 'top1000' || group === 'platinum') return GROUP_WORDS[group];
-  if (group === 'lunatic') return <DifficultyWord difficulty="lunatic" control />;
+  if (group === 'lunatic') return <DifficultyWord difficulty="lunatic" control={control} />;
   return (
     <>
-      <DifficultyWord difficulty="torment" control /> 이상
+      <DifficultyWord difficulty="torment" control={control} /> 이상
     </>
   );
 }
@@ -93,6 +102,9 @@ export function PickupsPage() {
 
   const loaded = state?.status === 'loaded' ? state.data : null;
   const group = parseGroup(params.get('group'), loaded?.answer.storedGroups ?? []);
+  // Without ?group= the default needs the answer (106.2): nothing is pressed and no rule is drawn
+  // until it comes, so the plate does not jump from TORMENT 이상 to 플래티넘 안.
+  const known = loaded !== null || params.get('group') !== null;
   const narrow = useMediaQuery('(width < 40rem)');
   const view = loaded ? groupView(loaded.answer, group) : null;
 
@@ -108,18 +120,27 @@ export function PickupsPage() {
         role="radiogroup"
         aria-label="그룹"
         radio="pickup-group"
-        parts={GROUPS.map((value) => ({ value, label: groupLabel(value) }))}
+        parts={GROUPS.map((value) => ({ value, label: groupWord(value, true) }))}
         perRow={narrow ? 2 : GROUPS.length}
-        isOn={(value) => value === group}
+        isOn={(value) => known && value === group}
         onPress={(value) => {
           const next = new URLSearchParams(params);
           next.set('group', value);
           setParams(next, { replace: true });
         }}
       />
-      <p className="pk-rule">{ruleLine(group)}</p>
+      <p className="pk-rule">
+        {known ? (
+          <>
+            최근 1년 일본 시즌 가운데 한 번이라도 {groupWord(group)} 클리어의 절반 이상에 쓰인
+            학생(조력자 제외)
+          </>
+        ) : (
+          '\u00a0'
+        )}
+      </p>
       <div className="list-bar pk-count">
-        <p>{view && loaded ? countLine(view, loaded.answer.recordsUntil) : ' '}</p>
+        <p>{view && loaded ? countLine(view, loaded.answer.recordsUntil) : '\u00a0'}</p>
       </div>
       {state === null && (
         <p role="status" className="pk-loading">
@@ -191,7 +212,7 @@ function GroupList({
         <div className="pk-blocks">
           {view.blocks.map(({ run, students }) => (
             <PickupBlock
-              key={`${run.kind}-${run.startsAt}-${run.event?.eventId ?? ''}`}
+              key={`${run.kind}-${run.startsAt}-${run.endsAt ?? ''}-${run.forecast}-${run.event?.eventId ?? ''}`}
               run={run}
               students={students}
               group={group}
@@ -294,8 +315,14 @@ function PickupRow({
           <StudentNameLine name={name} />
         </Link>
         <p className="pk-reason">
-          <span>{reason.lead}</span>
-          {reason.seasons && <span className="pk-reason-seasons">{reason.seasons}</span>}
+          <span>
+            <Figures text={reason.lead} />
+          </span>
+          {reason.seasons && (
+            <span className="pk-reason-seasons">
+              <Figures text={reason.seasons} />
+            </span>
+          )}
         </p>
       </div>
       {first ? (
@@ -384,7 +411,21 @@ function Share({
   );
 }
 
-/** A folded list (106.4): names as links in a grid, each with its fact; closed at first. */
+/** The figures of a reason, 「17」, 「59.7%」, 「<0.1%」, in Bold --ink-deep (106.3). */
+function Figures({ text }: { text: string }) {
+  return text.split(/(<?\d[\d.,]*%?)/).map((part, index) =>
+    index % 2 ? (
+      // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one fixed string
+      <span key={index} className="pk-fig">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
+}
+
+/** A folded list (106.4): names as links in a grid, each with its fact; closed at first, left out empty. */
 function Folded({
   title,
   hint,
@@ -394,6 +435,7 @@ function Folded({
   hint: string;
   lines: readonly { student: PickupRunStudent; fact: string }[];
 }) {
+  if (lines.length === 0) return null;
   return (
     <details className="pk-fold">
       <summary className="fold-summary">

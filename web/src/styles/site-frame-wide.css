@@ -597,6 +597,14 @@
       row-gap: 4px;
     }
 
+    /* With 4px between rows a beta tag 6px above its tile would lie 2px over the tile above (86.3):
+       it stands 2px above instead, 2px clear of the tile above, its 2px shadow just meeting it. */
+    .frame-side[data-nav="tiles"]:not([data-collapsed])
+      .frame-nav-group[data-group="top"]
+      .frame-beta {
+      inset-block-start: -2px;
+    }
+
     .frame-side:not([data-collapsed]) .frame-nav-scroll {
       min-height: calc(4.125rem + 8px);
     }

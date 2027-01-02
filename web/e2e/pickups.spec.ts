@@ -263,7 +263,7 @@ for (const theme of ['light', 'dark'] as const) {
 // and at 600 only the menu list scrolls, the logo, the tiles and the foot staying.
 for (const theme of ['light', 'dark'] as const) {
   for (const height of [600, 466]) {
-    test(`in ${theme} at 1280×${height} the wide tile is 44px and the sidebar stays`, async ({
+    test(`in ${theme} at 1280×${height} the wide tile is 44px${height === 600 ? ' and the sidebar stays' : ''}`, async ({
       page,
     }) => {
       if (theme === 'dark') await applyDarkTheme(page);

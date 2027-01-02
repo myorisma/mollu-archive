@@ -35,7 +35,7 @@ class ForecastCalculator(
     private val ownLags = mutableMapOf<ScheduleKind, Duration>()
     private var borrowed: Duration? = null
     private val pickupJapanStarts = mutableMapOf<Pair<PickupStudent, Instant>, Instant>()
-    private val runJapanStarts = mutableMapOf<Instant, Instant>()
+    private val runJapanStarts = mutableMapOf<Pair<RecollectMode, Instant>, Instant>()
 
     private val kr = input.entries.filter { it.region == EntryRegion.KR }
     private val jp = input.entries.filter { it.region == EntryRegion.JP }
@@ -509,7 +509,9 @@ class ForecastCalculator(
                 (b as RecollectDetails).mode
         }
         val pairing = pairKind(kind, japan, korea, sameMode, RecordRules(null))
-        pairing?.pairs?.forEach { (k, j) -> runJapanStarts[k.start] = j.span.start }
+        pairing?.pairs?.forEach { (k, j) ->
+            runJapanStarts[(k.details as RecollectDetails).mode to k.start] = j.span.start
+        }
         val lag = borrowed ?: return
         pairing?.upcoming?.forEach { rows += Row.forecast(kind, it.span.shifted(lag), it.span.start, it.details) }
     }

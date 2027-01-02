@@ -15,7 +15,7 @@ import { dateText } from './tactic/format';
 
 export const GROUPS: readonly PickupGroup[] = ['top1000', 'platinum', 'lunatic', 'tormentUp'];
 
-/** The group's words in the rule line and the plate (106.2); LUNATIC and TORMENT as game words there. */
+/** The group's words (106.2); the page draws LUNATIC and TORMENT as the difficulty words. */
 export const GROUP_WORDS: Record<PickupGroup, string> = {
   top1000: '1,000위 안',
   platinum: '플래티넘 안',
@@ -149,11 +149,6 @@ function belowFact(figures: PickupGroupFigures, startsAt: string): string {
     ? `조력자로 많이 써요 · 본인 ${own}`
     : `가장 높은 시즌 ${own}`;
   return `${dateText(startsAt)} · ${fact}`;
-}
-
-/** The rule line under the plate (106.2). */
-export function ruleLine(group: PickupGroup): string {
-  return `최근 1년 일본 시즌 가운데 한 번이라도 ${GROUP_WORDS[group]} 클리어의 절반 이상에 쓰인 학생(조력자 제외)`;
 }
 
 /** The count line (106.2): 「추천 14명, 픽업 학생 40명 중 · 일본 기록 2027.01.02까지」. */

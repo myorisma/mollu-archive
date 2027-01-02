@@ -347,8 +347,11 @@ describe('the type', () => {
       '.rank-label, .rank-gap: var(--size-2xs)',
       // 쿠폰: a code of 25 characters or more on a card about a 320 window wide (89.2).
       '@container cp-card (max-width: 19.99rem) .cp-code.is-long: var(--size-2xs)',
-      // 모집 추천's column head, 2xs Bold (direction.md 106.2 "Widths").
+      // 모집 추천: the 조력자 line under a share (106.3), the column head, 2xs Bold (106.2 "Widths"),
+      // and a folded line's fact (106.4).
+      '.pk-share-assist: var(--size-2xs)',
       '@container pk-list (width >= 48rem) .pk-columns: var(--size-2xs)',
+      '.pk-fold-fact: var(--size-2xs)',
       // The rail flyout's group name (direction.md 31.2).
       // The foot's name from 14 letters (direction.md 31.4).
       '.frame-account .account-name.is-long: var(--size-2xs)',

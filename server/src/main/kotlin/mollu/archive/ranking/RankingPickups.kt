@@ -389,8 +389,9 @@ class RankingPickupsService(
                 }
 
                 ScheduleKind.RECOLLECT -> {
-                    val jp = item.jpStartsAt ?: result.runJapanStarts[start]
-                    val encore = item.recollect?.mode == RecollectMode.ENCORE
+                    val mode = item.recollect?.mode
+                    val jp = item.jpStartsAt ?: mode?.let { result.runJapanStarts[it to start] }
+                    val encore = mode == RecollectMode.ENCORE
                     val kind = if (encore) PickupRunKind.ENCORE else PickupRunKind.RECOLLECT
                     add(
                         kind,

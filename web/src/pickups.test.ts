@@ -6,7 +6,6 @@ import {
   groupView,
   parseGroup,
   reasonParts,
-  ruleLine,
   shareSpoken,
   shareText,
 } from './pickups';
@@ -92,12 +91,6 @@ describe('the group', () => {
     expect(parseGroup('lunatic', [])).toBe('lunatic');
     expect(parseGroup('nope', ['lunatic', 'tormentUp'])).toBe('tormentUp');
     expect(parseGroup(null, ['platinum', 'lunatic', 'tormentUp'])).toBe('platinum');
-  });
-
-  it('names itself in the rule line', () => {
-    expect(ruleLine('top1000')).toBe(
-      '최근 1년 일본 시즌 가운데 한 번이라도 1,000위 안 클리어의 절반 이상에 쓰인 학생(조력자 제외)',
-    );
   });
 });
 

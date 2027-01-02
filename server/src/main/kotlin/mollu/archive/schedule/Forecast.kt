@@ -198,6 +198,6 @@ data class ForecastResult(
      * by the student and the Korean round's start.
      */
     val pickupJapanStarts: Map<Pair<PickupStudent, Instant>, Instant> = emptyMap(),
-    /** The same for a 리콜렉트 or 앙코르 run, which pairs as a whole: by its Korean start. */
-    val runJapanStarts: Map<Instant, Instant> = emptyMap(),
+    /** The same for a 리콜렉트 or 앙코르 run, which pairs as a whole: by its mode and Korean start. */
+    val runJapanStarts: Map<Pair<RecollectMode, Instant>, Instant> = emptyMap(),
 )
