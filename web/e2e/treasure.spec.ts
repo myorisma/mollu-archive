@@ -167,6 +167,10 @@ for (const theme of THEMES) {
           ),
         );
       expect.soft(cells, `${what}: cells square, text inside`).toBe(true);
+      // The smallest cell (92.5): 32px at 390, 24px at 320.
+      const side1 = (await page.locator('.tr-cell').first().boundingBox())?.width ?? 0;
+      if (width === 390) expect.soft(side1, `${what}: cell size`).toBeGreaterThanOrEqual(32);
+      if (width === 320) expect.soft(side1, `${what}: cell size`).toBeGreaterThanOrEqual(24);
       if (SHOTS)
         await page.screenshot({ path: `${SHOTS}/treasure-${width}-${theme}.png`, fullPage: true });
     }
@@ -252,6 +256,10 @@ test('keyboard placing works without a pointer', async ({ page }) => {
   await expect(cell(page, /^2줄 1칸,/)).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(cell(page, /^2줄 2칸, 선크림, 2칸, 2줄 1칸부터 가로$/)).toBeVisible();
+  // The focused cell under the treasure shows its ring over the picture.
+  const under = cell(page, /^2줄 1칸, 선크림/);
+  await expect(under).toBeFocused();
+  await expect(under).toHaveCSS('z-index', '1');
   await page.keyboard.press('Escape');
   await expect(tile(page, /선크림/)).toHaveAttribute('aria-pressed', 'false');
 });
@@ -262,7 +270,7 @@ test('861 has no names: the size and the picture, no letter, and 「3×2 보물�
   await fakeEvents(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, EVENT_861);
-  const first = page.getByRole('button', { name: '3×2 · 남은 1/1개' });
+  const first = page.getByRole('button', { name: '3×2 보물, 남은 1/1개' });
   await expect(first.locator('.tr-pic')).toBeVisible();
   await expect(first.locator('.tr-tile-name')).toHaveCount(0);
   await expect(first.locator('.tr-tile-face')).toHaveText('');
@@ -294,9 +302,23 @@ test.describe('on touch', () => {
     await cell(page, /^1줄 2칸,/).tap();
     await expect(page.locator('.tr-placed')).toHaveCount(1);
     await expect(cell(page, /^1줄 2칸, 선크림, 2칸, 1줄 1칸부터 가로$/)).toBeVisible();
-    // A tap on the placed one takes it off.
+    // A preview that does not fit is moved by a tap inside it, never placed.
+    await cell(page, /^1줄 9칸,/).tap();
+    await expect(page.locator('.tr-ghost')).toHaveClass(/\bis-bad\b/);
+    await cell(page, /^1줄 9칸,/).tap();
+    await expect(page.locator('.tr-placed')).toHaveCount(1);
+    await cell(page, /^1줄 8칸,/).tap();
+    await expect(page.locator('.tr-ghost')).not.toHaveClass(/\bis-bad\b/);
+    await cell(page, /^1줄 9칸,/).tap();
+    await expect(page.locator('.tr-placed')).toHaveCount(2);
+    // Let go and chosen again, it starts without the old preview.
+    await tile(page, /라이플 물총/).tap();
+    await tile(page, /라이플 물총/).tap();
+    await tile(page, /라이플 물총/).tap();
+    await expect(page.locator('.tr-ghost')).toHaveCount(0);
+    // A tap on a placed one takes it off.
     await cell(page, /^1줄 1칸, 선크림/).tap();
-    await expect(page.locator('.tr-placed')).toHaveCount(0);
+    await expect(page.locator('.tr-placed')).toHaveCount(1);
   });
 });
 

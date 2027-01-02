@@ -138,7 +138,7 @@ describe('TreasurePage', () => {
   it('places a chosen treasure by its shape, refuses a place it does not fit, and takes it off', () => {
     stubEvent();
     renderPage();
-    const tile = screen.getByRole('button', { name: '가짜 탕후루 2×1 · 남은 1/1개' });
+    const tile = screen.getByRole('button', { name: '가짜 탕후루 2×1 남은 1/1개' });
     fireEvent.click(tile);
     expect(tile.getAttribute('aria-pressed')).toBe('true');
     expect(document.querySelector('.tr-hint')?.textContent).toContain(
@@ -151,7 +151,7 @@ describe('TreasurePage', () => {
     expect(document.querySelectorAll('.tr-placed')).toHaveLength(1);
     expect(cell('1줄 3칸, 가짜 탕후루, 2칸, 1줄 2칸부터 가로')).toBeTruthy();
     expect(status()).toBe('남은 보물 0개, 남은 칸 1개');
-    expect(screen.getByRole('button', { name: '가짜 탕후루 2×1 · 남은 0/1개' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '가짜 탕후루 2×1 남은 0/1개' })).toBeTruthy();
     // All placed: a press on an open cell does nothing.
     fireEvent.click(cell(/^1줄 1칸/));
     expect(document.querySelectorAll('.tr-placed')).toHaveLength(1);
@@ -164,17 +164,27 @@ describe('TreasurePage', () => {
   it('turns the chosen treasure by R or ↻, and Escape lets it go', () => {
     stubEvent();
     renderPage(PRESETS[2]);
-    const tile = screen.getByRole('button', { name: '2×1 · 남은 1/1개' });
+    const tile = screen.getByRole('button', { name: '2×1 보물, 남은 1/1개' });
     fireEvent.click(tile);
-    fireEvent.keyDown(window, { key: 'r' });
+    // By its key too: with a Korean input source the letter is ㄱ. The live line says the way.
+    fireEvent.keyDown(window, { key: 'ㄱ', code: 'KeyR' });
+    expect(screen.getByRole('status').textContent).toContain('2×1 보물, 세로');
+    // Standing, it does not fit from the last row: nothing is placed, and the line says so.
+    fireEvent.click(cell(/^2줄 3칸/));
+    expect(screen.getByRole('status').textContent).toContain('놓을 수 없는 자리입니다');
     fireEvent.click(cell(/^1줄 3칸/));
     expect(cell('2줄 3칸, 2×1 보물, 2칸, 1줄 3칸부터 세로')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).not.toContain('놓을 수 없는');
     fireEvent.click(cell(/^1줄 3칸/));
     // ↻ turns it back: now it lies flat from 1줄 2칸.
     fireEvent.click(screen.getByRole('button', { name: '2×1 보물 돌리기' }));
     fireEvent.click(cell(/^1줄 2칸/));
     expect(cell('1줄 3칸, 2×1 보물, 2칸, 1줄 2칸부터 가로')).toBeTruthy();
-    fireEvent.keyDown(cell(/^2줄 1칸/), { key: 'Escape' });
+    // Escape lets it go from anywhere, the tile included.
+    fireEvent.click(tile);
+    fireEvent.click(tile);
+    expect(tile.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.keyDown(tile, { key: 'Escape' });
     expect(tile.getAttribute('aria-pressed')).toBe('false');
   });
 
@@ -225,7 +235,7 @@ describe('TreasurePage', () => {
     ).toBe('url("/images/board.webp")');
     // Round 2's 1×1 has neither a name nor a picture: the size alone, the letter as its picture.
     pickRound('2회차');
-    const tile = screen.getByRole('button', { name: '1×1 · 남은 1/1개' });
+    const tile = screen.getByRole('button', { name: '1×1 보물, 남은 1/1개' });
     expect(within(tile).queryByText('1×1 보물')).toBeNull();
     expect(tile.querySelector('.tr-tile-face')?.textContent).toBe('A');
   });

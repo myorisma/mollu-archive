@@ -92,6 +92,8 @@ export function TreasurePage({ preset }: { preset: TreasurePreset }) {
   const [placed, setPlaced] = useState<Placed[]>([]);
   const [chosen, setChosen] = useState<Chosen>(null);
   const [turned, setTurned] = useState(false);
+  /** What the last turn or refused placement said, for the live line; any other step clears it. */
+  const [note, setNote] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -159,6 +161,20 @@ export function TreasurePage({ preset }: { preset: TreasurePreset }) {
   function clearBoard() {
     setMarks(new Map());
     setPlaced([]);
+    setNote('');
+  }
+
+  /** Turns the chosen treasure, saying which way it now lies (a square one says nothing). */
+  function turn() {
+    const next = !turned;
+    setTurned(next);
+    const it = typeof chosen === 'number' ? items[chosen] : null;
+    const shape = it && shapeOf(it, next);
+    setNote(
+      it && shape && shape.w !== shape.h
+        ? `${it.word}, ${shape.w > shape.h ? '가로' : '세로'}`
+        : '',
+    );
   }
 
   function startRound(next: number) {
@@ -236,7 +252,7 @@ export function TreasurePage({ preset }: { preset: TreasurePreset }) {
         </div>
       </div>
       <p className="visually-hidden" role="status">
-        {[said.line, said.problem, bestLine].filter(Boolean).join('. ')}
+        {[said.line, said.problem, note, bestLine].filter(Boolean).join('. ')}
       </p>
       <div className="tr-cols">
         <section className="surface tr-board-sec" aria-label="판">
@@ -255,14 +271,15 @@ export function TreasurePage({ preset }: { preset: TreasurePreset }) {
             best={best.cells}
             chosen={chosen}
             turned={turned}
-            onMark={(i, mark) =>
+            onMark={(i, mark) => {
+              setNote('');
               setMarks((old) => {
                 const nextMarks = new Map(old);
                 if (mark) nextMarks.set(i, mark);
                 else nextMarks.delete(i);
                 return nextMarks;
-              })
-            }
+              });
+            }}
             onPlace={(p) => {
               // A treasure may go over the cells marked ?: it is what was found there.
               const { w, h } = shapeOf(items[p.item], p.turned);
@@ -273,9 +290,14 @@ export function TreasurePage({ preset }: { preset: TreasurePreset }) {
                 return nextMarks;
               });
               setPlaced((old) => [...old, p]);
+              setNote('');
             }}
-            onTakeOff={(p) => setPlaced((old) => old.filter((o) => o !== p))}
-            onTurn={() => setTurned((t) => !t)}
+            onTakeOff={(p) => {
+              setPlaced((old) => old.filter((o) => o !== p));
+              setNote('');
+            }}
+            onRefuse={() => setNote('놓을 수 없는 자리입니다')}
+            onTurn={turn}
             onLetGo={() => setChosen(null)}
           />
           <Hint chosen={chosen} items={items} />
@@ -330,7 +352,15 @@ export function TreasurePage({ preset }: { preset: TreasurePreset }) {
                         </span>
                       )}{' '}
                       <span className="tr-tile-meta">
-                        {size} · 남은 {left}/{it.count}개
+                        {size}
+                        {/* Without a name the treasure reads 「3×2 보물, 남은 1/1개」 (92.6). */}
+                        {!it.named && (
+                          <>
+                            {' '}
+                            <span className="visually-hidden">보물,</span>
+                          </>
+                        )}
+                        <span aria-hidden="true"> ·</span> 남은 {left}/{it.count}개
                       </span>
                     </span>
                   </button>
@@ -338,7 +368,7 @@ export function TreasurePage({ preset }: { preset: TreasurePreset }) {
                     type="button"
                     className="tr-turn"
                     aria-label={`${it.word} 돌리기`}
-                    onClick={() => setTurned((t) => !t)}
+                    onClick={turn}
                   >
                     <span aria-hidden="true">↻</span>
                   </button>
@@ -460,6 +490,7 @@ function Board({
   onMark,
   onPlace,
   onTakeOff,
+  onRefuse,
   onTurn,
   onLetGo,
 }: {
@@ -475,6 +506,7 @@ function Board({
   onMark: (i: number, mark: 'empty' | 'hit' | null) => void;
   onPlace: (p: Placed) => void;
   onTakeOff: (p: Placed) => void;
+  onRefuse: () => void;
   onTurn: () => void;
   onLetGo: () => void;
 }) {
@@ -498,12 +530,22 @@ function Board({
       )
     : 0;
 
-  // R turns the chosen treasure wherever the pointer is (92.6), not inside a field.
+  // A new choice (a new round lets the old one go) starts without a preview.
+  const [shownFor, setShownFor] = useState(chosen);
+  if (shownFor !== chosen) {
+    setShownFor(chosen);
+    setPreview(null);
+  }
+
+  // R turns the chosen treasure and Escape lets it go, wherever the focus is (92.6), not inside a
+  // field or a list. R by its key too: with a Korean input source the letter is ㄱ.
+  const holding = chosen !== null;
   useEffect(() => {
-    if (!item) return;
+    if (!holding) return;
     function onKey(e: globalThis.KeyboardEvent) {
       const target = e.target;
-      if (e.key !== 'r' && e.key !== 'R') return;
+      const r = e.key === 'r' || e.key === 'R' || e.code === 'KeyR';
+      if (!r && e.key !== 'Escape') return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (
         target instanceof Element &&
@@ -511,11 +553,15 @@ function Board({
       )
         return;
       e.preventDefault();
-      onTurn();
+      if (r) onTurn();
+      else {
+        onLetGo();
+        setPreview(null);
+      }
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [item, onTurn]);
+  }, [holding, onTurn, onLetGo]);
 
   function fits(r: number, c: number, w: number, h: number) {
     if (r + h > rows || c + w > cols) return false;
@@ -540,7 +586,10 @@ function Board({
     if (!item || !shape || left === 0) return;
     const r = Math.floor(anchor / cols);
     const c = anchor % cols;
-    if (!fits(r, c, shape.w, shape.h)) return;
+    if (!fits(r, c, shape.w, shape.h)) {
+      onRefuse();
+      return;
+    }
     onPlace({ item: item.index, r, c, turned });
     setPreview(null);
   }
@@ -557,11 +606,18 @@ function Board({
     }
     if (item) {
       if (left === 0) return;
-      // Touch: the first tap shows the preview, a tap inside it places it (92.6).
-      const touch = e.detail !== 0 && press.current.type === 'touch';
+      // Touch and pen: the first tap shows the preview, a tap inside one that fits places it, any
+      // other tap moves it (92.6).
+      const touch = e.detail !== 0 && press.current.type !== 'mouse';
       if (touch) {
         const before = press.current.before;
-        if (before !== null && inside(before, i)) tryPlace(before);
+        if (
+          before !== null &&
+          inside(before, i) &&
+          shape &&
+          fits(Math.floor(before / cols), before % cols, shape.w, shape.h)
+        )
+          tryPlace(before);
         else setPreview(i);
         return;
       }
@@ -572,12 +628,6 @@ function Board({
   }
 
   function move(e: KeyboardEvent, i: number) {
-    if (e.key === 'Escape' && chosen !== null) {
-      e.preventDefault();
-      onLetGo();
-      setPreview(null);
-      return;
-    }
     const r = Math.floor(i / cols);
     const c = i % cols;
     const to =
