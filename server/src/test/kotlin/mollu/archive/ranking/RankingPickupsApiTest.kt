@@ -165,7 +165,7 @@ class RankingPickupsApiTest {
         rankUsage(s2(), "heavy", 12000, 801, 30)
         for (id in listOf(803, 804)) student(id)
         // A forecast event run: event 901 opens in Japan on 10-20 with 803's pickup, so in Korea on
-        // 01-28 (the 100 days of event 900).
+        // 01-23 (the newest pair's 95 days, 802's 10-05 → 01-08).
         dsl.execute(
             "insert into game_events (event_id, run_type, jp_starts_at, jp_ends_at, global_starts_at, " +
                 "global_ends_at, name, created_at, updated_at) values (901, 'first', $T, $T, null, null, null, " +
@@ -191,7 +191,7 @@ class RankingPickupsApiTest {
         assertEquals(listOf(801), encore.students.map { it.student.id })
         assertNull(encore.students.single().jpStartsAt)
         assertEquals(
-            listOf(PickupRunKind.PICKUP, PickupRunState.COMING, true, kst("2027-01-28T11:00"), 901),
+            listOf(PickupRunKind.PICKUP, PickupRunState.COMING, true, kst("2027-01-23T11:00"), 901),
             listOf(event.kind, event.state, event.forecast, event.startsAt, event.event?.eventId),
         )
         assertEquals(listOf(803), event.students.map { it.student.id })
