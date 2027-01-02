@@ -449,7 +449,7 @@ function Settings({
 }) {
   return (
     // biome-ignore lint/a11y/useSemanticElements: two settings in a row, named by a hidden label
-    <div className="rr-strip has-help" role="group" aria-label="기록 설정">
+    <div className="rr-strip" role="group" aria-label="기록 설정">
       <Setting pityAuto={list.pityAuto} onSaved={onSaved} />
       <AddSetting
         value={list.addNewStudents}
@@ -474,21 +474,20 @@ function StripSetting({
 }) {
   const id = useId();
   return (
-    <span className="rr-strip-setting">
+    // has-help: the bubble opens under its own setting (70).
+    <span className="rr-strip-setting has-help">
       <span className="rr-strip-pair">
         <span id={id} className="rr-strip-name">
           {name}
         </span>
         <InlineHelp label={name} lines={[help]} />
       </span>
-      <span className="rr-strip-control">
-        {children(id)}
-        {status !== null && (
-          <span className="rr-strip-status" role="status">
-            {status}
-          </span>
-        )}
-      </span>
+      <span className="rr-strip-control">{children(id)}</span>
+      {status !== null && (
+        <span className="rr-strip-status" role="status">
+          {status}
+        </span>
+      )}
     </span>
   );
 }

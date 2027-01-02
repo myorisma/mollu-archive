@@ -1114,8 +1114,13 @@ describe('the list, 통계 and the setting (63.3, 63.7)', () => {
     );
     await click(within(strip).getByRole('button', { name: '천장 결과 자동 계산 도움말' }));
     await click(within(strip).getByRole('button', { name: 'New 학생을 내 학생에 도움말' }));
-    expect(within(strip).getByRole('note').textContent).toBe(
-      '저장할 때 내 학생에 없던 New 학생을 추가할지 정해요.',
+    const note = within(strip).getByRole('note');
+    expect(note.textContent).toBe('저장할 때 내 학생에 없던 New 학생을 추가할지 정해요.');
+    // The bubble opens under its own setting, not under the whole strip (70; review of PR 715).
+    expect(note.closest('.has-help')).toBe(
+      within(strip)
+        .getByRole('group', { name: 'New 학생을 내 학생에' })
+        .closest('.rr-strip-setting'),
     );
     // The side column's setting blocks are gone; no help line on the page.
     expect(document.querySelector('.rr-setting, .rr-settings-side')).toBeNull();
@@ -2753,7 +2758,29 @@ describe('the old-rule period block (direction.md 78.1, plan 12.1)', () => {
         Response.json(oldList(block({ students: [], pickups: [] }), [oldRecord()])),
     });
     await open('/me/recruitment');
-    expect(within(oldPeriod()).queryByRole('button', { name: '천장 교환' })).toBeNull();
+    expect(within(oldPeriod()).queryByRole('link', { name: '천장 교환' })).toBeNull();
+  });
+
+  it('shows the face picture on a card when the collection picture fails (as PortraitPicture)', async () => {
+    serve({
+      'GET /api/v1/students': () =>
+        Response.json({
+          students: STUDENTS.map((each) =>
+            each.id === 7
+              ? { ...each, collectionUrl: '/made-up/art.png', imageUrl: '/made-up/face.png' }
+              : each,
+          ),
+          anyReleasedOn: false,
+        }),
+      'GET /api/v1/me/recruitment': () => Response.json(oldList(block(), [oldRecord()])),
+    });
+    await open('/me/recruitment');
+    const picture = () => cards()[0].querySelector('img.rr-exchange-face') as HTMLImageElement;
+    expect(picture().getAttribute('src')).toBe('/made-up/art.png');
+    await act(async () => {
+      fireEvent.error(picture());
+    });
+    expect(picture().getAttribute('src')).toBe('/made-up/face.png');
   });
 });
 

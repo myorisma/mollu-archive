@@ -126,8 +126,11 @@
   white-space: nowrap;
 }
 
+/* From 40rem the list takes the room left between the title and the button, so it never pushes the
+   button or itself onto a line of its own (review of PR 715). */
 .rr-exchange-card-list {
   display: flex;
+  flex: 1 1 0;
   flex-wrap: wrap;
   gap: 6px 18px;
   min-width: 0;
@@ -221,6 +224,13 @@
 
 .rr-exchange-card > .ig-sub {
   margin-inline-start: auto;
+}
+
+/* As wide as the record cards: at most 50rem in one column (rules §8); from 100rem it spans both. */
+@container rr (inline-size < 100rem) {
+  .rr-exchange-card {
+    max-width: 50rem;
+  }
 }
 
 /* No exchange yet: the button alone, no box, where the card would stand. */

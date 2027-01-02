@@ -71,7 +71,10 @@ export function ExchangeCard({
 }
 
 function ExchangeCardStudent({ tile, student }: { tile: ExchangeTile; student?: Student }) {
-  const face = useFace(student?.collectionUrl ?? student?.imageUrl);
+  // The collection picture, else the face picture, also when the first fails (as PortraitPicture).
+  const collection = useFace(student?.collectionUrl);
+  const icon = useFace(student?.imageUrl);
+  const face = collection.src ? collection : icon;
   const name = student?.name ?? '알 수 없는 학생';
   return (
     <li className="rr-exchange-student">

@@ -57,8 +57,14 @@
   white-space: nowrap;
 }
 
+/* Out of the flow while empty, so it takes no room until a save. */
+.rr-strip-status:empty {
+  position: absolute;
+}
+
+/* Right after its segments: 8px, taking back 12 of the setting's 20px gap. */
 .rr-strip-status:not(:empty) {
-  margin-inline-start: var(--space-2);
+  margin-inline-start: -12px;
   color: var(--ink-muted);
   font-size: var(--size-xs);
   font-weight: 700;
@@ -82,5 +88,12 @@
 
   .rr-strip-control {
     margin-inline-start: auto;
+  }
+
+  /* On a line of its own under the segments, at the right, so they do not move while saving. */
+  .rr-strip-status:not(:empty) {
+    flex-basis: 100%;
+    margin-inline-start: 0;
+    text-align: end;
   }
 }

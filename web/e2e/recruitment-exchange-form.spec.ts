@@ -227,6 +227,23 @@ async function expectCardsAndStripFit(page: Page, what: string) {
         ),
         column: (strip.closest('.rr-records') as HTMLElement).clientWidth / 16,
         settings: top('.rr-strip-setting'),
+        // From 40rem the students start on the title's line (flex 1 1 0; review of PR 715).
+        studentsBeside: cards.map((card) => {
+          const title = card.querySelector('.rr-exchange-card-title')?.getBoundingClientRect();
+          const first = card.querySelector('.rr-exchange-student')?.getBoundingClientRect();
+          return first && title
+            ? Math.abs(title.top + title.height / 2 - (first.top + first.height / 2)) < 4
+            : true;
+        }),
+        // No wider than the record cards beside it (50rem, rules §8).
+        beyond: cards.filter((card) => {
+          const right = Math.max(
+            ...[...(card.parentElement?.querySelectorAll('.rr-card') ?? [])].map(
+              (each) => each.getBoundingClientRect().right,
+            ),
+          );
+          return Number.isFinite(right) && card.getBoundingClientRect().right > right + 0.5;
+        }).length,
         // Under 40rem the button stays on the title's line; the students go under it.
         titleAndButton: cards.map((card) => {
           const title = card.querySelector('.rr-exchange-card-title')?.getBoundingClientRect();
@@ -240,6 +257,12 @@ async function expectCardsAndStripFit(page: Page, what: string) {
     expect.soft(found.wrapped, `${at}: one line each`).toEqual([]);
     expect.soft(found.outside, `${at}: nothing outside its card`).toEqual([]);
     expect.soft(found.titleAndButton, `${at}: the button on the title's line`).not.toContain(false);
+    expect.soft(found.beyond, `${at}: no card past the record cards`).toBe(0);
+    if (found.column >= 40) {
+      expect
+        .soft(found.studentsBeside, `${at}: the students on the title's line`)
+        .not.toContain(false);
+    }
     // Both settings on one line from 40rem of the records column, a line each under it (63.7a).
     expect
       .soft(new Set(found.settings).size, `${at}: the strip's lines`)
@@ -284,6 +307,30 @@ for (const scheme of ['light', 'dark'] as const) {
     await expectCardsAndStripFit(page, `two events ${scheme}`);
   });
 
+  test(`two New and 초회 students and the button keep one line from 40rem (85.3b, ${scheme})`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    if (scheme === 'dark') await applyDarkTheme(page);
+    await signUp(page, MEMBER_SUBJECT, '모집회원');
+    await serve(page, 500, 500, {
+      events: [EVENT_A, EVENT_A],
+      exchanged: [
+        { id: PICKUP, eventId: EVENT_A.id, isNew: true },
+        { id: OTHER, eventId: EVENT_A.id, isNew: true },
+        { id: PICKUP, eventId: EVENT_A.id, isNew: false },
+      ],
+    });
+    await page.goto('/me/recruitment');
+    const card = page.locator('.rr-exchange-card');
+    await expect(card).toHaveCount(1);
+    await expect(card.locator('.rr-exchange-name')).toHaveCount(3);
+    await expect(card.locator('.pickup-new')).toHaveCount(2);
+    await expect(card.locator('.first-mark')).toHaveCount(2);
+    await expect(card.getByRole('link', { name: '천장 교환', exact: true })).toBeVisible();
+    await expectCardsAndStripFit(page, `three students ${scheme}`);
+  });
+
   test(`with no exchange and one event the button stands alone under the event head, no box (85.3b, ${scheme})`, async ({
     page,
   }) => {
@@ -307,6 +354,43 @@ for (const scheme of ['light', 'dark'] as const) {
     }
   });
 }
+
+test('「바꾸는 중」 does not move the segments while the setting saves, at 320 and 390 (63.7a)', async ({
+  page,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  await serve(page, 150, 250);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/v1/me/recruitment/settings', async (route) => {
+    await held;
+    await route.fulfill({ json: { pityAuto: false } });
+  });
+  await page.goto('/me/recruitment');
+  const group = page.getByRole('group', { name: '천장 결과 자동 계산' });
+  const at = async (width: number) => {
+    await page.setViewportSize({ width, height: 900 });
+    return group.boundingBox();
+  };
+  const before = [await at(390), await at(320)];
+  await group.getByRole('button', { name: '끔' }).click();
+  await expect(page.getByText('바꾸는 중')).toBeVisible();
+  for (const [index, width] of [390, 320].entries()) {
+    const during = await at(width);
+    const was = before[index];
+    expect
+      .soft(
+        during && was && [Math.round(during.x - was.x), Math.round(during.y - was.y)],
+        `${width}: the segments stay`,
+      )
+      .toEqual([0, 0]);
+    expect.soft(await sideways(page), `${width}: no sideways scroll`).toBe(0);
+  }
+  release();
+  await expect(page.getByText('바꾸는 중')).toHaveCount(0);
+});
 
 const sideways = (page: Page) =>
   page.evaluate(() => {
