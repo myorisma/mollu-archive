@@ -175,6 +175,17 @@ describe('bonusRates (spec 7, 1)', () => {
     });
   });
 
+  it('counts a student not out in Korea in the highest rates of a 「예상」 list', () => {
+    const coming = { ...striker(50), releasedGlobal: false };
+    const { basis, rates } = bonusRates(
+      [currency(101, 1, { 1: 1000, 50: 4000 })],
+      [...students, coming],
+      null,
+    );
+    expect(basis).toBe('max');
+    expect(rates.get(101)).toBe(5000);
+  });
+
   it('skips a list student the student list lacks', () => {
     expect(
       bonusRates([currency(101, 1, { 1: 1000, 77: 5000 })], students, null).rates.get(101),

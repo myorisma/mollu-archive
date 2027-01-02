@@ -146,7 +146,10 @@ data class EventCurrencyResponse(
     val name: String?,
     /** The place in item ID order among the event's currencies, from 1. */
     val order: Int,
-    /** The list used: `global` when the item has one, else `jp` without students not out in Korea. */
+    /**
+     * The list used: `global` when the item has one, else `jp`, without students not out in Korea once a
+     * run has started in Korea (before that they stay; the student list's `releasedGlobal` marks them).
+     */
     val region: Region,
     /** `rerun` (EventBonusRerun) once a rerun has started in Korea and the item has a rerun list, else `first`. */
     val list: EventRunType,
@@ -331,6 +334,8 @@ class EventService(
             runs.any { run ->
                 run.runType == EventRunType.RERUN.code && run.globalStartsAt?.let { it.toInstant() <= now } == true
             }
+        // Before any Korean run (the 「예상」 lists) the Jp list keeps the students still to come.
+        val startedInKorea = runs.any { run -> run.globalStartsAt?.let { it.toInstant() <= now } == true }
         val releasedGlobal =
             dsl
                 .select(STUDENTS.ID)
@@ -367,7 +372,10 @@ class EventService(
                         if (global.isNotEmpty()) {
                             Region.GLOBAL to global
                         } else {
-                            Region.JP to inList.filter { it.region == Region.JP.code && it.studentId in releasedGlobal }
+                            Region.JP to
+                                inList.filter {
+                                    it.region == Region.JP.code && (!startedInKorea || it.studentId in releasedGlobal)
+                                }
                         }
                     EventCurrencyResponse(
                         itemId = currency.itemId!!,
