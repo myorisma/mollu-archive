@@ -26,6 +26,7 @@ import { GoHome } from '../components/Guards';
 import { EnglishWords, POSITIONS, RoleIcon } from '../components/mystudents/StudentFilters';
 import { useFace, usePicture } from '../components/StudentFace';
 import { ProfileTab, SchoolEmblem } from '../components/student/ProfileTab';
+import { RankingTab } from '../components/student/RankingTab';
 import { SkillTab, WeaponTab } from '../components/student/SkillTab';
 import { StatTab } from '../components/student/StatTab';
 import { ZoomFrame } from '../components/student/ZoomFrame';
@@ -106,6 +107,19 @@ function StudentDetailView({ id }: { id: number }) {
   const [part1, setPart1] = useState<HTMLDivElement | null>(null);
   const fits = usePart1Fits(part1, wide);
 
+  // Under 40rem the tab row scrolls sideways: the chosen tab fully in view, also on load (106.6).
+  // Only the row's own scrollLeft, as 보스 통계: scrollIntoView would move the page too.
+  const tabsShown = student !== null;
+  useEffect(() => {
+    const chosen = tabsShown ? document.getElementById(`sd-tab-${tab}`) : null;
+    const row = chosen?.parentElement;
+    if (!chosen || !row) return;
+    const shown = chosen.getBoundingClientRect();
+    const room = row.getBoundingClientRect();
+    if (shown.left < room.left) row.scrollLeft -= room.left - shown.left;
+    else if (shown.right > room.right) row.scrollLeft += shown.right - room.right;
+  }, [tabsShown, tab]);
+
   if (profile.failed instanceof ApiError && profile.failed.status === 404) {
     return <GoHome notice="missing" />;
   }
@@ -172,6 +186,7 @@ function StudentDetailView({ id }: { id: number }) {
                 <WeaponTab student={student} growth={growth} openStat={openStat} />
               )}
               {tab === 'profile' && <ProfileTab student={student} />}
+              {tab === 'raids' && <RankingTab studentId={student.id} />}
             </div>
           </div>
         </div>
