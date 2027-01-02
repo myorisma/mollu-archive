@@ -204,3 +204,28 @@ test('Back after a contents jump and a scroll keeps the place the reader left', 
   if (browserName !== 'chromium')
     expect(Math.abs((await page.evaluate(() => window.scrollY)) - left)).toBeLessThanOrEqual(2);
 });
+
+// A reload is the document's first POP too: it keeps the place the browser restores, not the #.
+test('a reload after a scroll past the # keeps the place, not the section', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/guides/recruitment#record');
+  await expect(page.locator('#record')).toBeFocused();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  // The page's own jump, seen as it is made, from the reloaded document's start.
+  await page.addInitScript(() => {
+    const jumps: string[] = [];
+    (window as unknown as { jumps: string[] }).jumps = jumps;
+    const scroll = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element, ...rest) {
+      jumps.push(this.id);
+      scroll.apply(this, rest);
+    };
+  });
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1, name: '모집 규칙 정리' })).toBeVisible();
+  // A frame or two for a jump that would come after the restore.
+  await page.evaluate(async () => {
+    for (let at = 0; at < 10; at++) await new Promise(requestAnimationFrame);
+  });
+  expect(await page.evaluate(() => (window as unknown as { jumps: string[] }).jumps)).toEqual([]);
+});

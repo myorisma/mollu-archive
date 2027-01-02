@@ -114,7 +114,7 @@ const drillSeason = (
 });
 
 const DRILL = {
-  drill: { dungeonType: 'shooting', artUrl: null, groundUrl: null },
+  drill: { dungeonType: 'shooting', artUrl: null as string | null, groundUrl: null },
   seasons: [
     {
       ...drillSeason(57, 'light', 'outdoor', '2027-01-06', '새'),
@@ -776,3 +776,43 @@ test('/bosses places the pictures of their own shape by 88.18, at 390, 1280, 144
     await expectFits(page, width, `bosses own-shape pictures ${width}`, { axe: false });
   }
 });
+
+// 52.3: the square-art head cards (종합전술시험, 세트의 분노) stay one 8.5rem block on a phone, with no
+// picture and with one that fails: 136px, not the 10rem floor of the other boss cards, and nothing
+// inside past the card's bottom.
+for (const picture of ['none', 'failed'] as const)
+  for (const [name, path] of [
+    ['종합전술시험', '/raids/drill/shooting'],
+    ['세트의 분노', '/raids/floor/set'],
+  ] as const)
+    test(`${name} at 390 with ${picture === 'none' ? 'no picture' : 'a failed picture'}: the head card 136px, nothing cut`, async ({
+      page,
+    }) => {
+      const url = picture === 'none' ? null : '/e2e-floor/gone.webp';
+      await serve(page, { ...DRILL, drill: { ...DRILL.drill, artUrl: url } });
+      await page.route('**/api/v1/multi-floor-raids/set', (route) =>
+        route.fulfill({
+          json: {
+            ...FLOOR,
+            boss: { ...FLOOR.boss, bossKey: 'set', name: '세트', portraitUrl: url },
+          },
+        }),
+      );
+      await page.route('**/e2e-floor/gone.webp', (route) => route.fulfill({ status: 404 }));
+      await page.setViewportSize({ width: 390, height: 900 });
+      await page.goto(path);
+      const card = main(page).locator('.raid-head .future-card');
+      await expect(card).toHaveClass(/\bis-square-art\b/);
+      await page.evaluate(() => document.fonts.ready);
+      const at = await card.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        return {
+          height: box.height,
+          over: [...element.querySelectorAll('*')]
+            .filter((each) => each.getBoundingClientRect().bottom > box.bottom + 0.5)
+            .map((each) => each.className),
+        };
+      });
+      expect(at.over, 'nothing inside the card past its bottom').toEqual([]);
+      expect(Math.abs(at.height - 136), `height ${at.height}px`).toBeLessThanOrEqual(0.5);
+    });

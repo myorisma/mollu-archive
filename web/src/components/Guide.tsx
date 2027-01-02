@@ -2,14 +2,14 @@ import { type CSSProperties, type ReactNode, useEffect } from 'react';
 import { useNavigationType } from 'react-router';
 import { ExternalIcon } from './icons';
 
+/** A guide page was drawn before in this document: a POP onto one again is Back or Forward. */
+let guideDrawn = false;
+
 /**
  * The "안내" template of the guide pages (direction.md 72.8): the title, a lead, a meta line, a
  * contents list and the article. From a 64rem container the contents sit in a left column beside
  * the article; under that they come first. The article is 40rem at most at every width.
  */
-/** A guide page was drawn before in this document: a POP onto one again is Back or Forward. */
-let guideDrawn = false;
-
 export function GuidePage({
   title,
   lead,
@@ -27,15 +27,20 @@ export function GuidePage({
   // An address opened with a section's # lands on that section and its focus, so Tab goes on from
   // there, as on a page drawn at once: the browser looked for it before the page was drawn. Back,
   // Forward keep the place the browser restores: a POP lands only on the page the document opened
-  // with. Not scrollY > 0 as MainStoryPage: Chromium restores after this runs, from 0, and the
-  // contents' plain # links leave no history key to tell by. The ids are plain ASCII.
+  // with, and not after a reload, which restores its place too. Not scrollY > 0 as MainStoryPage:
+  // Chromium restores after this runs, from 0, and the contents' plain # links leave no history key
+  // to tell by. The ids are plain ASCII.
   const navigationType = useNavigationType();
   // biome-ignore lint/correctness/useExhaustiveDependencies: on arrival only
   useEffect(() => {
     const id = window.location.hash.slice(1);
     const first = !guideDrawn;
     guideDrawn = true;
-    if (!id || (navigationType === 'POP' && !first)) return;
+    const entry = performance.getEntriesByType?.('navigation')[0] as
+      | PerformanceNavigationTiming
+      | undefined;
+    const reload = entry?.type === 'reload';
+    if (!id || (navigationType === 'POP' && (!first || reload))) return;
     const target = document.getElementById(id);
     target?.scrollIntoView?.();
     target?.focus({ preventScroll: true });

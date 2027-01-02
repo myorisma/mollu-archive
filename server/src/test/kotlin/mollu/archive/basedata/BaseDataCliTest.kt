@@ -6,9 +6,12 @@ import mollu.archive.assets.AssetKeys
 import mollu.archive.assets.AssetPrefixes
 import mollu.archive.assets.LocalFolderAssetStore
 import mollu.archive.assets.StudentArtKind
+import mollu.archive.assets.TestPng
 import mollu.archive.assets.TestWebp
+import mollu.archive.assets.UiIconKind
 import mollu.archive.jooq.tables.references.IMPORT_RUNS
 import mollu.archive.jooq.tables.references.STUDENTS
+import mollu.archive.jooq.tables.references.UI_ICONS
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.springframework.boot.web.server.context.WebServerApplicationContext
@@ -130,6 +133,28 @@ class BaseDataCliTest : BaseDataDbTest() {
                     AssetKeys.studentIcon(id, TestWebp.bytes(id)).substringAfterLast('/'),
                 ).writeBytes(TestWebp.bytes(id))
         }
+        // The command copies the terrain and type icons after the students: from saved files too, so
+        // the test sends no request. ui_icons is not emptied between tests: each row is put back as
+        // the migration left it, a SchaleDB address (another test points them at its stand-in).
+        val ui = listOf(UiIconKind.TERRAIN, UiIconKind.TYPE).flatMap { kind -> kind.codes.map { kind to it } }
+        for ((at, pair) in ui.withIndex()) {
+            val (kind, code) = pair
+            val bytes = TestPng.bytes(at)
+            saved
+                .resolve(kind.prefix)
+                .createDirectories()
+                .resolve(AssetKeys.uiIcon(kind.prefix, code, bytes).substringAfterLast('/'))
+                .writeBytes(bytes)
+            val file = "${kind.value.replaceFirstChar { it.uppercase() }}_${code.replaceFirstChar { it.uppercase() }}"
+            dsl
+                .update(UI_ICONS)
+                .set(UI_ICONS.SOURCE_URL, "${importProperties.schaledb.baseUrl}/images/ui/$file.png")
+                .setNull(UI_ICONS.STORAGE_KEY)
+                .setNull(UI_ICONS.COPIED_FROM)
+                .set(UI_ICONS.TAKEN_DOWN, false)
+                .where(UI_ICONS.KIND.eq(kind.value), UI_ICONS.CODE.eq(code))
+                .execute()
+        }
 
         val code =
             BaseDataCli.run(
@@ -137,10 +162,21 @@ class BaseDataCliTest : BaseDataDbTest() {
                 arrayOf(
                     "--mollu.assets.store=" + storeRoot.toUri(),
                     "--mollu.student-icons.source=" + saved.toUri(),
+                    "--mollu.ui-icons.source=" + saved.toUri(),
                 ),
             )
 
         assertEquals(0, code)
+        assertEquals(
+            ui.mapIndexed { at, (kind, code) -> AssetKeys.uiIcon(kind.prefix, code, TestPng.bytes(at)) }.sorted(),
+            dsl
+                .select(UI_ICONS.STORAGE_KEY)
+                .from(UI_ICONS)
+                .where(UI_ICONS.KIND.`in`(ui.map { it.first.value }))
+                .fetch(UI_ICONS.STORAGE_KEY)
+                .map { it!! }
+                .sorted(),
+        )
         val keys: Map<Int, String?> =
             dsl
                 .select(STUDENTS.ID, STUDENTS.IMAGE_KEY)
