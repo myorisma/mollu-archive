@@ -533,29 +533,32 @@ test('종합전술시험 at 390: a picked season with no 단계 shows the empty 
   ]);
 });
 
-for (const [years, endsAt] of [
-  ['one year', '2027-01-13T02:00:00Z'],
-  ['two years', '2028-01-05T02:00:00Z'],
+// 「예상」 stands beside the end date; across two years, where that part is too wide with it, beside
+// the start date.
+for (const [years, startsAt, endsAt, beside] of [
+  ['one year', '2027-01-06T02:00:00Z', '2027-01-13T02:00:00Z', 'end'],
+  ['two years', '2027-12-29T02:00:00Z', '2028-01-05T02:00:00Z', 'start'],
 ] as const)
-  test(`종합전술시험 at 320, ${years}: the range breaks only before 「~」, 「예상」 beside its end`, async ({
+  test(`종합전술시험 at 320, ${years}: the range breaks only before 「~」, 「예상」 beside its ${beside}`, async ({
     page,
   }) => {
     const [first, ...rest] = DRILL.seasons;
     await serve(page, {
       ...DRILL,
-      seasons: [{ ...first, kr: run('2027-01-06T02:00:00Z', endsAt, true) }, ...rest],
+      seasons: [{ ...first, kr: run(startsAt, endsAt, true) }, ...rest],
     } as typeof DRILL);
     await page.setViewportSize({ width: 320, height: 900 });
     await page.goto('/raids/drill/shooting');
     const dates = main(page).locator('.raid-facts .floor-drill-note').first();
     await expect(dates).toContainText('~');
     await page.evaluate(() => document.fonts.ready);
-    // The characters that start a new line inside the date range, and how far the 「예상」 tag's
-    // middle is from the middle of the range's last character.
-    const { starts, tagOff } = await dates.evaluate((element) => {
+    // The characters that start a new line inside the date range, how far the 「예상」 tag's middle
+    // is from the middle of the start's and of the end's characters, and how far the words and the
+    // tag run past the value cell.
+    const { starts, tagOff, past } = await dates.evaluate((element) => {
       const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
       const starts: string[] = [];
-      let last: DOMRect | null = null;
+      const boxes: DOMRect[] = [];
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         if (node.parentElement?.closest('.plate-tag')) continue;
         const text = node.textContent ?? '';
@@ -565,24 +568,24 @@ for (const [years, endsAt] of [
           range.setStart(node, at);
           range.setEnd(node, at + 1);
           const box = range.getBoundingClientRect();
+          const last = boxes.at(-1);
           if (last && box.top > last.top + 8) starts.push(text[at] as string);
-          last = box;
+          boxes.push(box);
         }
       }
       const tag = element.querySelector('.plate-tag')?.getBoundingClientRect();
-      const middle = (box?: DOMRect | null) => (box ? box.top + box.height / 2 : Number.NaN);
-      return { starts, tagOff: Math.abs(middle(tag) - middle(last)) };
+      const middle = (box?: DOMRect) => (box ? box.top + box.height / 2 : Number.NaN);
+      const right = (element.closest('dd') as HTMLElement).getBoundingClientRect().right;
+      return {
+        starts,
+        tagOff: {
+          start: Math.abs(middle(tag) - middle(boxes[0])),
+          end: Math.abs(middle(tag) - middle(boxes.at(-1))),
+        },
+        past: Math.max(...boxes.map((box) => box.right), tag?.right ?? Number.NaN) - right,
+      };
     });
-    expect(starts.filter((each) => each !== '~')).toEqual([]);
-    expect(tagOff, 'the tag on the end date line').toBeLessThan(8);
-    const sideways = await page.evaluate(() => {
-      window.scrollTo(9999, 0);
-      return window.scrollX;
-    });
-    expect(sideways).toBe(0);
-    const over = await dates.evaluate((element) => {
-      const cell = element.closest('dd') as HTMLElement;
-      return cell.scrollWidth - cell.clientWidth;
-    });
-    console.log(`drill 320 ${years}: the cell overflows by ${over}px`);
+    expect(starts).toEqual(['~']);
+    expect(tagOff[beside], `the tag on the ${beside} date line`).toBeLessThan(8);
+    expect(past, 'inside the value cell').toBeLessThanOrEqual(0.5);
   });

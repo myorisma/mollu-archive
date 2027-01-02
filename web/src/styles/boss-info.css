@@ -494,9 +494,15 @@
   font-weight: 700;
 }
 
-/* A date range breaks only before 「~」: each part, the tag with the last one, stays whole. */
+/* A date range breaks only before 「~」: each part, with the tag where it stands, stays whole. */
 .floor-drill-note > span {
   white-space: nowrap;
+}
+
+/* 2px off the space before the tag: 「2027.12.29 예상」 is 114.4px and the value cell 113px at 320
+   beside a scroll bar. */
+.floor-drill-note .plate-tag {
+  margin-inline-start: -2px;
 }
 
 .raid-facts .raid-muted.floor-drill-note {
