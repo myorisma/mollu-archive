@@ -142,7 +142,10 @@ function MissingBoss({ back }: { back: ReactNode }) {
   );
 }
 
-/** The boss page's tabs (88.16): 보상 only when the boss has rewards. */
+/**
+ * The boss page's tabs (88.16): 스킬·능력치 only when the boss has either, 보상 only when it has
+ * rewards (rules §12: a panel with nothing in it is not drawn).
+ */
 const TABS = [
   { value: 'skills', label: '스킬·능력치' },
   { value: 'seasons', label: '시즌' },
@@ -186,17 +189,21 @@ function BossView({
   const answer = rewards.rewards;
   // A load error keeps the tab, so its panel can ask again (rules §12).
   const withRewards = answer === 'failed' || (answer !== null && hasBossRewards(answer, rows));
-  const tabs = withRewards ? TABS : TABS.slice(0, 2);
+  const withSkills = skills.length > 0 || boss.stats.length > 0;
+  const tabs = TABS.filter(
+    (each) => (each.value !== 'skills' || withSkills) && (each.value !== 'rewards' || withRewards),
+  );
   const [tab, setTab] = useAddressTab(tabs);
   // A retry that answers with no rewards takes the tab and its panel away under the focus: the
   // focus goes to the first tab (rules §12).
   const hadRewards = useRef(withRewards);
+  const firstTab = tabs[0]?.value;
   useLayoutEffect(() => {
     const lost = hadRewards.current && !withRewards;
     hadRewards.current = withRewards;
     if (lost && (document.activeElement === null || document.activeElement === document.body))
-      document.getElementById('raid-tab-skills')?.focus();
-  }, [withRewards]);
+      document.getElementById(`raid-tab-${firstTab}`)?.focus();
+  }, [withRewards, firstTab]);
   const latest = featuredRow(rows);
   const cutSeason = japanNewestFirst(own).find((season) => ranking?.get(season.id)?.cut != null);
   const cut = cutSeason && ranking?.get(cutSeason.id);

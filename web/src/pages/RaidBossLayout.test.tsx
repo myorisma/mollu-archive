@@ -48,11 +48,14 @@ const ranking = (seasonId: number, cut: number | null) => ({
   importedAt: '2026-12-10T00:00:00Z',
 });
 
+/** One skill, so the 스킬·능력치 tab is there unless a test asks for none. */
+const SKILL: BossSkill = { name: '가짜 스킬', description: '가짜 설명', descriptions: [] };
+
 function serve({
   changes = {},
   rewards = () => Response.json(NO_REWARDS),
   rankings = [ranking(100, 105_048_626)],
-  skills = [],
+  skills = [SKILL],
 }: {
   changes?: Partial<Boss>;
   rewards?: () => Response | Promise<Response>;
@@ -198,8 +201,27 @@ describe('the tabs', () => {
     expect(document.activeElement).toBe(screen.getByRole('tab', { name: '스킬·능력치' }));
   });
 
+  it('leaves out 스킬·능력치 with neither, and opens on 시즌', async () => {
+    serve({ skills: [] });
+    const router = await open();
+    expect(screen.queryByRole('tab', { name: '스킬·능력치' })).toBeNull();
+    expect(screen.getByRole('tab', { name: '시즌' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('heading', { level: 2, name: '시즌' })).toBeTruthy();
+    expect(router.state.location.search).toBe('');
+    // 일본 서버 순위 keeps its place under the tab panel (88.13).
+    const panel = document.getElementById('raid-panel') as HTMLElement;
+    expect(panel.nextElementSibling?.classList.contains('rank-card')).toBe(true);
+  });
+
+  it('falls back to 시즌 for an old ?tab=skills with neither', async () => {
+    serve({ skills: [] });
+    await open('/raids/a?tab=skills');
+    expect(screen.queryByRole('tab', { name: '스킬·능력치' })).toBeNull();
+    expect(screen.getByRole('tab', { name: '시즌' }).getAttribute('aria-selected')).toBe('true');
+  });
+
   it('gives 보스 스킬 the whole panel when there are no 능력치', async () => {
-    serve({ skills: [{ name: '가짜 스킬', description: '가짜 설명', descriptions: [] }] });
+    serve({ skills: [SKILL] });
     await open();
     const skills = document.querySelector('.raid-skills') as HTMLElement;
     expect(skills.parentElement?.className).toBe('raid-panel');
@@ -217,7 +239,10 @@ describe('the tabs', () => {
       hpBars: null,
       details: null,
     };
-    serve({ changes: { stats: [{ difficulty: 'normal', level: 17, enemies: [enemy] }] } });
+    serve({
+      skills: [],
+      changes: { stats: [{ difficulty: 'normal', level: 17, enemies: [enemy] }] },
+    });
     await open();
     const stats = document.querySelector('.raid-stats') as HTMLElement;
     expect(stats.parentElement?.className).toBe('raid-panel');

@@ -417,7 +417,10 @@ function SeasonList({
 // 제약해제결전
 // -------------------------------------------------------------------------------------------------
 
-/** 제약해제결전 pages have the boss page's tabs, without 보상 (88.16). */
+/**
+ * 제약해제결전 pages have the boss page's tabs, without 보상 (88.16); 스킬·능력치 only with 구간
+ * (rules §12).
+ */
 const FLOOR_TABS = [
   { value: 'skills', label: '스킬·능력치' },
   { value: 'seasons', label: '시즌' },
@@ -445,7 +448,8 @@ function FloorView({ data }: { data: MultiFloorRaid }) {
   const skills = section?.skills ?? null;
   const withPictures = sections.some((each) => each.skills?.some((skill) => skill.iconUrl));
   const fromLine = attackFromLine(sections);
-  const [tab, setTab] = useAddressTab(FLOOR_TABS);
+  const tabs = sections.length > 0 ? FLOOR_TABS : FLOOR_TABS.slice(1);
+  const [tab, setTab] = useAddressTab(tabs);
   const card: RaidCard = {
     tone: 'boss',
     name: boss.name,
@@ -506,7 +510,7 @@ function FloorView({ data }: { data: MultiFloorRaid }) {
         }
       >
         <TabList
-          tabs={FLOOR_TABS}
+          tabs={tabs}
           tab={tab}
           onSelect={setTab}
           panelId="raid-panel"
