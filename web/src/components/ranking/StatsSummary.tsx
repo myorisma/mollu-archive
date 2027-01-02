@@ -32,6 +32,7 @@ import { portraitHref } from '../../studentDetail';
 import { copulaOf } from '../../tactic/particles';
 import { InlineHelp } from '../InlineHelp';
 import { LoadFailed } from '../LoadFailed';
+import { None } from '../raids/BossSeasons';
 import { DifficultyWord } from '../raids/BossStats';
 import { StudentChip } from '../StudentChip';
 import { StudentPortrait, StudentPortraits } from '../StudentPortrait';
@@ -810,7 +811,7 @@ function PastCuts({
     other === null ? null : <span className="stat-muted"> ({count(other)}위)</span>;
   const clears = (ranking: RankingSeason, difficulty: 'lunatic' | 'torment') => {
     const found = hasDifficulties(ranking) ? clearCount(ranking, null, difficulty) : null;
-    return found ? `${count(found.count)}명${found.atLeast ? ' 이상' : ''}` : '—';
+    return found ? `${count(found.count)}명${found.atLeast ? ' 이상' : ''}` : <None />;
   };
   const heads = grand
     ? ['시즌', `총합 · ${count(rank)}위`, ...armors.map((armor) => ARMOR_TYPE_LABELS[armor])]
@@ -839,19 +840,24 @@ function PastCuts({
             const cells: ReactNode[] = grand
               ? [
                   <>
-                    {row.ranking.cut == null ? '—' : count(row.ranking.cut)}
+                    {row.ranking.cut == null ? <None /> : count(row.ranking.cut)}
                     {rankMark(otherRank)}
                   </>,
                   ...armors.map((armor, at) => {
                     const cut = cuts[at];
-                    if (cut === undefined) return <span key={armor}>—</span>;
+                    if (cut === undefined)
+                      return (
+                        <span key={armor}>
+                          <None />
+                        </span>
+                      );
                     return cut === 'pending' ? (
                       <span key={armor} className="stat-muted">
                         준비 중
                       </span>
                     ) : (
                       <span key={armor}>
-                        {cut === null ? '—' : count(cut)}
+                        {cut === null ? <None /> : count(cut)}
                         {rankMark(otherRank)}
                       </span>
                     );
@@ -859,7 +865,7 @@ function PastCuts({
                 ]
               : [
                   <>
-                    {row.ranking.cut == null ? '—' : count(row.ranking.cut)}
+                    {row.ranking.cut == null ? <None /> : count(row.ranking.cut)}
                     {rankMark(otherRank)}
                   </>,
                   clears(row.ranking, 'lunatic'),

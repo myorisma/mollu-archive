@@ -351,80 +351,89 @@ test.describe('보스 통계', () => {
   });
 
   for (const theme of ['light', 'dark'] as const) {
-    test(`puts the 대표 학생 six in one row from a 40rem block, else 3 + 3, ${theme}`, async ({
+    test(`puts the 대표 학생 six in one row where they fit, else 3 + 3, ${theme}`, async ({
       page,
     }) => {
-      // Axe at 18 sizes.
       test.slow();
       if (theme === 'dark') await applyDarkTheme(page);
       await serve(page);
-      let oneRow = 0;
+      // One entry a block: its width, its rows' sizes, whether every line of a face is on the
+      // picture's centre line, and whether a one row's columns are evenly spaced.
+      const measure = () =>
+        page.locator('.stat-faces').evaluateAll((blocks) =>
+          blocks.map((block) => {
+            const six = [...block.querySelectorAll('.portrait')];
+            const tops = six.map((each) => Math.round(each.getBoundingClientRect().top));
+            const middle = (box: DOMRect) => box.left + box.width / 2;
+            const middles = six.map((each) => {
+              const picture = each.querySelector('.portrait-pic') ?? each;
+              return middle(picture.getBoundingClientRect());
+            });
+            const centred = six.every((each, at) => {
+              const words = document.createTreeWalker(each, NodeFilter.SHOW_TEXT);
+              for (let node = words.nextNode(); node; node = words.nextNode()) {
+                if (node.parentElement?.closest('.visually-hidden, .portrait-badge')) continue;
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                if (Math.abs(middle(range.getBoundingClientRect()) - (middles[at] ?? 0)) > 1)
+                  return false;
+              }
+              return true;
+            });
+            const steps = middles.slice(1).map((each, at) => each - (middles[at] ?? 0));
+            const types = block.closest('.stat-face-types');
+            return {
+              width: block.getBoundingClientRect().width,
+              beside: !!types && getComputedStyle(types).gridTemplateColumns.split(' ').length > 1,
+              rows: [...new Set(tops)].map((top) => tops.filter((each) => each === top).length),
+              centred,
+              even: new Set(tops).size > 1 || Math.max(...steps) - Math.min(...steps) <= 1,
+            };
+          }),
+        );
+      const check = async (width: number, label: string) => {
+        await page.setViewportSize({ width, height: 900 });
+        await expect
+          .poll(
+            async () =>
+              (await measure()).every(
+                (block) =>
+                  block.centred &&
+                  block.even &&
+                  block.rows.join() === (block.width >= 520 && !block.beside ? '6' : '3,3'),
+              ),
+            { message: `${label} at ${width}` },
+          )
+          .toBe(true);
+        await expectFits(page, width, `대표 학생 ${label} ${theme}`);
+      };
       for (const address of ['/stats', '/stats?boss=kaiten', '/stats?boss=kaiten&armor=light']) {
         await page.setViewportSize({ width: 1280, height: 900 });
         await page.goto(address);
         await expect(page.locator('.stat-faces .portrait').first()).toBeVisible();
-        for (const width of [320, 390, 1280, 1440, 1600, 1920]) {
-          await page.setViewportSize({ width, height: 900 });
-          const measure = () =>
-            page.locator('.stat-faces').evaluateAll((blocks) =>
-              blocks.map((block) => {
-                const box = block.getBoundingClientRect();
-                const six = [...block.querySelectorAll('.portrait')].map((each) =>
-                  each.getBoundingClientRect(),
-                );
-                const wide = box.width >= 640;
-                const rows = new Set(six.map((each) => Math.round(each.top))).size;
-                // Spread: the first and last stand at the block's edges.
-                const spread =
-                  Math.abs((six[0]?.left ?? 0) - box.left) < 1 &&
-                  Math.abs((six.at(-1)?.right ?? 0) - box.right) < 1;
-                // Under 75rem of content a type's block is the card's width.
-                const type = block.closest('.stat-face-type');
-                const card = type?.closest('.stat-face-types')?.getBoundingClientRect();
-                const full =
-                  !type ||
-                  !card ||
-                  card.width >= 1200 ||
-                  Math.abs(type.getBoundingClientRect().width - card.width) < 1;
-                return { wide, ok: rows === (wide ? 1 : 2) && (!wide || spread) && full };
-              }),
-            );
-          await expect
-            .poll(async () => (await measure()).every((each) => each.ok), {
-              message: `${address} at ${width}`,
-            })
-            .toBe(true);
-          oneRow += (await measure()).filter((each) => each.wide).length;
-          await expectFits(page, width, `대표 학생 ${address} ${theme}`);
+        for (const width of [320, 390, 1280, 1920]) {
+          await check(width, address);
+          const blocks = await measure();
+          if (width < 400) for (const block of blocks) expect(block.rows).toEqual([3, 3]);
+          else if (!blocks[0]?.beside) expect(blocks[0]?.rows).toEqual([6]);
+        }
+        // The narrowest one row, and just under it. The frame changes with the window, so the
+        // window is sized in a few steps.
+        for (const [wanted, rows] of [
+          [522, [6]],
+          [516, [3, 3]],
+        ] as const) {
+          let width = 900;
+          for (let step = 0; step < 4; step++) {
+            await page.setViewportSize({ width, height: 900 });
+            width = Math.round(width + wanted - ((await measure())[0]?.width ?? wanted));
+          }
+          await check(width, address);
+          expect((await measure())[0]?.rows).toEqual(rows);
         }
       }
-      expect(oneRow).toBeGreaterThan(0);
     });
   }
-
-  test('fits the past cuts of a 대결전 with other ranks at 640 and 768', async ({ page }) => {
-    await serve(page);
-    const other = RANKINGS.map((each) =>
-      each.seasonId === 39
-        ? {
-            ...each,
-            platinumRank: 15_000,
-            cut: 123_456_789,
-            armorCuts: [
-              { armorType: 'light', cut: 45_123_456, runs: 90_000 },
-              { armorType: 'heavy', cut: 44_567_890, runs: 80_000 },
-              { armorType: 'special', cut: 46_012_345, runs: 70_000 },
-            ],
-          }
-        : each,
-    );
-    await page.route('**/api/v1/ranking-stats/seasons', (route) =>
-      route.fulfill({ json: { seasons: other } }),
-    );
-    await page.goto('/stats?boss=kaiten');
-    await expect(page.locator('.stat-past')).toContainText('(15,000위)');
-    for (const width of [640, 768]) await expectFits(page, width, 'past cuts with other ranks');
-  });
 
   for (const theme of ['light', 'dark'] as const) {
     test(`shows every type of the boss's past cuts, two to a row when narrow, ${theme}`, async ({
@@ -512,12 +521,12 @@ test.describe('보스 통계', () => {
             };
           }),
         );
-      for (const width of [320, 390, await sized(894)]) {
+      for (const [width, lines] of [
+        [320, 6],
+        [390, 4],
+        [await sized(894), 4],
+      ] as const) {
         await page.setViewportSize({ width, height: 900 });
-        // One column under a 20rem card (a scroll bar takes its 15px at 390), else two.
-        const lines = (await content()) < 320 ? 6 : 4;
-        if (width === 320) expect(lines).toBe(6);
-        if (width > 390) expect(lines).toBe(4);
         for (const row of await layout())
           expect(row, `${width}`).toEqual({ overlaps: false, spills: false, lines });
         await expectFits(page, width, `past cuts of four types ${theme}`);

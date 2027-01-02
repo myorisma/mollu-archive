@@ -235,7 +235,9 @@
   }
 }
 
-/* 대표 학생: under a 40rem block 3 + 3, at most 22rem, centred; from 40rem one row, spread. */
+/* 대표 학생: six equal columns wherever the widest line fits in one: the portrait (80px) is wider
+   than the longest name (65px), 의상 (52px) and 「조력 100.0%」 (78px), so six of it and five 8px
+   gaps, 520px = 32.5rem. Under it 3 + 3, at most 22rem, centred. */
 .stat-faces {
   container: stat-faces / inline-size;
 }
@@ -248,12 +250,24 @@
   margin-inline: auto;
 }
 
-@container stat-faces (inline-size >= 40rem) {
+/* One centre line for the picture, the name, the share and 조력, each on one line. */
+.stat-faces .portrait {
+  text-align: center;
+  white-space: nowrap;
+}
+
+@container stat-faces (inline-size >= 32.5rem) {
   .stat-faces .portraits {
-    display: flex;
-    flex-wrap: nowrap;
-    justify-content: space-between;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     max-width: none;
+  }
+}
+
+/* Three type blocks side by side stay 3 + 3. */
+@container stat-card (inline-size >= 75rem) {
+  .stat-face-types .portraits {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-width: 22rem;
   }
 }
 
@@ -488,7 +502,7 @@
   }
 }
 
-@container stat-card (inline-size < 20rem) {
+@container stat-card (inline-size < 18rem) {
   .stat-past.is-grand tr {
     grid-template-columns: minmax(0, 1fr);
   }
