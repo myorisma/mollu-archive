@@ -164,11 +164,11 @@ class AccountApiTest : AccountDbTest() {
         val id = insertMember(TEST_ADMIN_SUBJECT, role = "admin")
         mockMvc.get("/api/v1/admin/settings") { with(admin(id)) }.andExpect {
             status { isOk() }
-            content { json("""{"signupOpen":false}""", JsonCompareMode.STRICT) }
+            content { json("""{"signupOpen":false,$ASSIST_DEFAULTS}""", JsonCompareMode.STRICT) }
         }
         setSignupOpen(true)
         mockMvc.get("/api/v1/admin/settings") { with(admin(id)) }.andExpect {
-            content { json("""{"signupOpen":true}""", JsonCompareMode.STRICT) }
+            content { json("""{"signupOpen":true,$ASSIST_DEFAULTS}""", JsonCompareMode.STRICT) }
         }
     }
 
@@ -499,3 +499,6 @@ class AccountApiTest : AccountDbTest() {
         assertEquals(1, sessionRows())
     }
 }
+
+/** The 조력자 찾기 numbers as V102 makes them. */
+private const val ASSIST_DEFAULTS = "\"assistLendMax\":10,\"assistSeekMax\":5,\"assistReportThreshold\":5"

@@ -225,6 +225,8 @@ const SEARCH_HEAD = /[\\/]search-head\.spec\.ts$/;
 const RANKING_SEARCH = /[\\/]ranking-search\.spec\.ts$/;
 /** 보스 통계's 요약 and 순위별 at 320 to 1920 (direction.md 88.17). */
 const BOSS_STATS = /[\\/]boss-stats\.spec\.ts$/;
+/** 설정's 조력자 찾기 numbers (assist board plan 14 R2). */
+const ADMIN_ASSIST = /[\\/]admin-assist-settings\.spec\.ts$/;
 
 export default defineConfig({
   testDir: './e2e',
@@ -302,6 +304,7 @@ export default defineConfig({
         SEARCH_HEAD,
         RANKING_SEARCH,
         BOSS_STATS,
+        ADMIN_ASSIST,
       ],
     },
     {

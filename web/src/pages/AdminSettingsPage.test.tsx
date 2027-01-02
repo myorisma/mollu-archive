@@ -28,12 +28,19 @@ import { doneToast } from '../testing/toasts';
 // The page's live region repeats the visible lines: queries look at the visible ones.
 configure({ defaultIgnore: 'script, style, .visually-hidden[aria-live]' });
 
-// 설정 (design standard 59.4; spec 11.3): the sign-up switch, saved on press, and the members whose
-// writing is suspended, each with 정지 풀기.
+// 설정 (design standard 59.4; spec 11.3): the sign-up switch, saved on press, the 조력자 찾기
+// numbers (assist board plan 14 R2), and the members whose writing is suspended, each with 정지 풀기.
 
 const SETTINGS = '/api/v1/admin/settings';
 const SUSPENDED = 'GET /api/v1/admin/users/suspended';
 const UNSUSPEND = (id: number) => `POST /api/v1/admin/users/${id}/unsuspend`;
+
+const SETTINGS_NOW = {
+  signupOpen: true,
+  assistLendMax: 10,
+  assistSeekMax: 5,
+  assistReportThreshold: 5,
+};
 
 const MEMBERS: SuspendedMember[] = [
   { id: 7, displayName: '도배선생', suspendedAt: '2026-12-14T03:00:00Z', reason: '스팸·도배' },
@@ -46,7 +53,7 @@ function serve(routes: Record<string, Answer> = {}) {
   return fakeServer({
     'GET /api/v1/me': () => Response.json(member({ role: 'admin' })),
     'GET /api/v1/icons': () => problem(404),
-    [`GET ${SETTINGS}`]: () => Response.json({ signupOpen: true }),
+    [`GET ${SETTINGS}`]: () => Response.json(SETTINGS_NOW),
     [`PUT ${SETTINGS}`]: (request) => Response.json(request.body),
     [SUSPENDED]: () => Response.json(MEMBERS),
     [UNSUSPEND(7)]: () => new Response(null, { status: 204 }),
@@ -216,7 +223,72 @@ describe('AdminSettingsPage', () => {
     expect(screen.queryByRole('switch')).toBeNull();
     expect(screen.getAllByRole('alert').map((each) => each.textContent)).toEqual([
       '설정을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 500)',
+      '설정을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 500)',
       '목록을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 500)',
     ]);
+  });
+
+  describe('조력자 찾기', () => {
+    const field = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
+    const save = () => screen.getByRole('button', { name: '저장' });
+    const puts = (server: ReturnType<typeof serve>) =>
+      server.sent.filter((each) => each.method === 'PUT');
+
+    it('shows the three numbers with their hints', async () => {
+      serve();
+      await open();
+      expect(screen.getByRole('heading', { level: 2, name: '조력자 찾기' })).toBeTruthy();
+      expect(field('빌려줘요 글 수').value).toBe('10');
+      expect(field('구해요 글 수').value).toBe('5');
+      expect(field('자동 숨김 신고 수').value).toBe('5');
+      expect(field('자동 숨김 신고 수').getAttribute('aria-describedby')).toBeTruthy();
+      expect(screen.getByText('이만큼의 회원이 신고하면 글이 목록에서 숨겨집니다.')).toBeTruthy();
+    });
+
+    it('saves the three numbers together, with a done toast, and leaves sign-up alone', async () => {
+      const server = serve({
+        [`PUT ${SETTINGS}`]: (request) =>
+          Response.json({ ...SETTINGS_NOW, ...(request.body as object) }),
+      });
+      await open();
+      fireEvent.change(field('빌려줘요 글 수'), { target: { value: ' 12 ' } });
+      fireEvent.change(field('자동 숨김 신고 수'), { target: { value: '3' } });
+      fireEvent.click(save());
+      await act(() => settle());
+      expect(puts(server).map((each) => each.body)).toEqual([
+        { assistLendMax: 12, assistSeekMax: 5, assistReportThreshold: 3 },
+      ]);
+      expect(puts(server)[0].headers.get('X-XSRF-TOKEN')).toBe('settings-token');
+      expect(field('빌려줘요 글 수').value).toBe('12');
+      expect(doneToast()).toBe('조력자 찾기 설정을 저장했습니다.');
+      expect(signupSwitch().getAttribute('aria-checked')).toBe('true');
+    });
+
+    it('sends nothing for a number outside 1 to 100, and says so at the field', async () => {
+      const server = serve();
+      await open();
+      fireEvent.change(field('구해요 글 수'), { target: { value: '101' } });
+      fireEvent.change(field('자동 숨김 신고 수'), { target: { value: '0' } });
+      fireEvent.click(save());
+      await act(() => settle());
+      expect(puts(server)).toHaveLength(0);
+      expect(field('구해요 글 수').getAttribute('aria-invalid')).toBe('true');
+      expect(field('자동 숨김 신고 수').getAttribute('aria-invalid')).toBe('true');
+      expect(field('빌려줘요 글 수').getAttribute('aria-invalid')).toBeNull();
+      expect(document.activeElement).toBe(field('구해요 글 수'));
+      expect(screen.getAllByText('1부터 100까지의 정수만 넣을 수 있습니다.')).toHaveLength(2);
+    });
+
+    it('keeps the typed numbers and says why when saving fails', async () => {
+      serve({ [`PUT ${SETTINGS}`]: () => problem(400, 'invalidAssistSettings') });
+      await open();
+      fireEvent.change(field('빌려줘요 글 수'), { target: { value: '12' } });
+      fireEvent.click(save());
+      await act(() => settle());
+      expect(field('빌려줘요 글 수').value).toBe('12');
+      const line = screen.getByRole('alert');
+      expect(line.closest('.toast.is-error')).not.toBeNull();
+      expect(line.textContent?.startsWith('저장하지 못했습니다.')).toBe(true);
+    });
   });
 });

@@ -117,8 +117,20 @@ class AppSettings(
     var signupOpen: Boolean,
     @Column(name = "updated_at", nullable = false)
     var updatedAt: Instant,
+    /** 조력자 찾기 (V102, assist board plan 14 R2): 빌려줘요 posts a member may have per server. */
+    @Column(name = "assist_lend_max", nullable = false)
+    var assistLendMax: Short,
+    /** The same for 구해요. */
+    @Column(name = "assist_seek_max", nullable = false)
+    var assistSeekMax: Short,
+    /** Members with a pending report that auto-hide a post. */
+    @Column(name = "assist_report_threshold", nullable = false)
+    var assistReportThreshold: Short,
 ) {
     companion object {
         const val ID: Short = 1
+
+        /** Each assist number is a whole number from 1 to this (the V102 check). */
+        const val ASSIST_MAX = 100
     }
 }
