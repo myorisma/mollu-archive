@@ -158,18 +158,45 @@ for (const width of [320, 390, 1280, 1440, 1920])
     // 「예정」 sits on the 장's head line.
     await expect(page.locator('.ms-head .plate-tag')).toHaveCount(5);
 
-    // From 40rem the two date columns line up on every row, 「한국 예상」 too, each on one line.
+    // From 40rem of list the two date columns sit side by side on one line, line up on every row,
+    // and each date fits its column, 「한국 예상」 too; under that they stack.
+    const dates = await page.locator('.ms-dates').evaluateAll((all) =>
+      all.map((ul) => {
+        const box = (li: Element | null) => {
+          if (!li) return null;
+          const range = document.createRange();
+          range.selectNodeContents(li);
+          const r = li.getBoundingClientRect();
+          return {
+            text: li.textContent,
+            top: Math.round(r.top),
+            left: Math.round(r.left),
+            fits: range.getBoundingClientRect().width <= r.width + 0.5,
+          };
+        };
+        return {
+          list: (ul.closest('.ms-rows') as HTMLElement).getBoundingClientRect().width,
+          kr: box(ul.querySelector('.is-kr')),
+          jp: box(ul.querySelector('.is-jp')),
+        };
+      }),
+    );
+    const rem = 16;
+    for (const { list, kr, jp } of dates) {
+      for (const each of [kr, jp]) if (each) expect(each.fits, each.text ?? '').toBe(true);
+      if (!kr || !jp) continue;
+      if (list >= 40 * rem) {
+        expect(kr.top, `${kr.text} ${jp.text}`).toBe(jp.top);
+        expect(jp.left).toBeGreaterThan(kr.left);
+      } else expect(jp.top).toBeGreaterThan(kr.top);
+    }
     if (width >= 1280) {
-      for (const column of ['.is-kr', '.is-jp']) {
-        const lefts = await page
-          .locator(`.ms-dates ${column}`)
-          .evaluateAll((all) => all.map((li) => Math.round(li.getBoundingClientRect().left)));
+      expect(dates.every(({ list }) => list >= 40 * rem)).toBe(true);
+      for (const column of ['kr', 'jp'] as const) {
+        const lefts = dates.flatMap((row) => (row[column] ? [row[column].left] : []));
         expect(new Set(lefts).size, column).toBe(1);
       }
-      const heights = await page
-        .locator('.ms-dates li')
-        .evaluateAll((all) => all.map((li) => Math.round(li.getBoundingClientRect().height)));
-      expect(new Set(heights).size).toBe(1);
+      expect(dates.some(({ kr }) => kr?.text?.startsWith('한국 예상'))).toBe(true);
     }
 
     await tabs.getByRole('radio', { name: '2부' }).focus();
@@ -265,7 +292,8 @@ test('at 320 a volume name too long for its line is smaller, then ends in … on
   expect(await sideways(page)).toBe(0);
 });
 
-// 91.3: a volume with no linked banner draws no plate; the rows stand level with its h3 from 60rem.
+// 91.3: a volume with no linked banner draws no plate; the rows stand level with its h3 from a
+// 61.5rem page box (1920). At 1280 with the side menu open (976px) the head sits over full-width rows.
 for (const width of [320, 390, 1280, 1920])
   test(`at ${width} a volume with no banner has no plate, its h3 first`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
@@ -276,11 +304,12 @@ for (const width of [320, 390, 1280, 1920])
     await expect(page.locator('.ms-banner')).toHaveCount(1);
     const bare = page.locator('.ms-volume').nth(1);
     await expect(bare.locator('.ms-volume-head > :first-child')).toHaveJSProperty('tagName', 'H3');
-    if (width >= 960) {
-      const h3 = await bare.locator('h3').boundingBox();
-      const rows = await bare.locator('.ms-rows').boundingBox();
-      expect(Math.abs((h3?.y ?? 0) - (rows?.y ?? -9))).toBeLessThanOrEqual(1);
-    }
+    const h3 = await bare.locator('h3').boundingBox();
+    const rows = await bare.locator('.ms-rows').boundingBox();
+    if (width === 1920) expect(Math.abs((h3?.y ?? 0) - (rows?.y ?? -9))).toBeLessThanOrEqual(1);
+    else expect(rows?.y ?? 0).toBeGreaterThan((h3?.y ?? 0) + (h3?.height ?? 0) - 1);
+    // From 1280 the rows keep their row form: at least 40rem wide.
+    if (width >= 1280) expect(rows?.width ?? 0).toBeGreaterThanOrEqual(640);
   });
 
 test('a linked banner shows the plate while it loads and when it fails', async ({ page }) => {

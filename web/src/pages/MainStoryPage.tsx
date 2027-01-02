@@ -72,6 +72,8 @@ export function MainStoryPage() {
 
   // Back from an event page puts the page where it was, once the rows are in.
   useScrollPlace(story !== null);
+  // The 부 shown before this move: Back or a typed hash to the other 부 still goes to its chapter.
+  const lastShown = useRef<number | null>(null);
 
   // Each jump (a new location key) scrolls to its item, the same one twice included, and takes the
   // focus there, so Tab and a screen reader go on from it; the focus scrolls nothing again (91.2).
@@ -80,7 +82,9 @@ export function MainStoryPage() {
   // written above (a replace) moves nothing, so the focus stays on the tab.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the key is the trigger, the type is read for it
   useEffect(() => {
-    if (navigationType === 'REPLACE' || (navigationType === 'POP' && window.scrollY > 0)) return;
+    const otherPart = lastShown.current !== null && lastShown.current !== shown;
+    if (navigationType === 'REPLACE') return;
+    if (navigationType === 'POP' && window.scrollY > 0 && !otherPart) return;
     if (landed) {
       const target = document.getElementById(landed);
       target?.scrollIntoView({ block: 'start' });
@@ -90,6 +94,10 @@ export function MainStoryPage() {
       heading.current?.focus();
     }
   }, [landed, location.key]);
+
+  useEffect(() => {
+    if (shown !== null) lastShown.current = shown;
+  });
 
   // The mark's ease starts again on each jump: the marked item is drawn anew under this key. A
   // replace is no jump, and drawing the item anew would drop the focus it was just given.
@@ -289,14 +297,27 @@ function ChapterBlock({
   const label = first.chapter === 0 ? '프롤로그' : `${first.chapter}장`;
   const found = rows.map((row) => row.chapterTitle).find(Boolean);
   const title = first.chapter === 0 && found === '프롤로그' ? null : found;
-  const original = rows.map((row) => row.chapterTitleOriginal).find(Boolean);
+  // The original only while Korea has none of the 장 (91.1).
+  const original = rows.some((row) => row.kr)
+    ? null
+    : rows.map((row) => row.chapterTitleOriginal).find(Boolean);
   const soon = rows.every((row) => chapterDates(row).soon);
   const head = (
     <>
       <p className="ms-head">
         <span className="ms-name">{label}</span>
-        {soon && <SoonTag />}
-        {title && <span className="ms-title">“{title}”</span>}
+        {soon && (
+          <>
+            {' '}
+            <SoonTag />
+          </>
+        )}
+        {title && (
+          <>
+            {' '}
+            <span className="ms-title">“{title}”</span>
+          </>
+        )}
       </p>
       {original && (
         <p className="ms-original" lang="ja">

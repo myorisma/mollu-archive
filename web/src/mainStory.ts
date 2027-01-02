@@ -24,8 +24,8 @@ export function mainStoryOpen(groups: readonly SiteNavGroup[] = SITE_NAV): boole
 }
 
 /**
- * 「1장 전반」: a chapter's number and half, as the page and the event page's link write it; empty for
- * a prologue, chapter 0, which has no 「장」 (91.2).
+ * 「1장 전반」: a chapter's number and half, as the event page's link writes it; empty for a prologue,
+ * chapter 0, which has no 「장」 (91.2).
  */
 export function chapterLabel(name: Pick<ChapterName, 'chapter' | 'half'>): string {
   if (name.chapter === 0) return '';

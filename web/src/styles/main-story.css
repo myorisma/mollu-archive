@@ -5,10 +5,16 @@
   max-width: none;
 }
 
-/* The 1부 2부 tabs, 24px above the first volume (91.4). */
+/* The 1부 2부 tabs, 24px above the first volume (91.4): two equal halves of the one plate. */
 .ms-tabs {
   width: min(100%, 16rem);
   margin-bottom: var(--space-5);
+}
+
+.ms-tabs > .toggle-segments {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  width: 100%;
 }
 
 /* Clear of the 56px top bar under 64rem, and of the window's top above. */
@@ -34,7 +40,7 @@
   white-space: nowrap;
 }
 
-/* No banner (91.3): the h3 starts the head, where a banner would, level with the rows from 60rem. */
+/* No banner (91.3): the h3 starts the head, where a banner would, level with the rows from 61.5rem. */
 .page .ms-volume-head h3:first-child {
   margin-top: 0;
 }
@@ -107,8 +113,9 @@
   border-radius: var(--radius-s);
 }
 
-/* A half's row keeps room for the landing mark's edge, with or without it, so nothing moves. */
-.ms-chapter > .ms-row {
+/* A half's row keeps room for the landing mark's edge, with or without it, so nothing moves. A
+   장 without halves is its one row, padded by the block alone (12px). */
+.ms-chapter > .ms-text ~ .ms-row {
   margin: 0 calc(-1 * var(--space-2));
   padding: var(--space-1) var(--space-2);
 }
@@ -131,9 +138,10 @@
   font-weight: 700;
 }
 
-/* 「3장」, 「예정」, then the title, which wraps between words and is never cut (91.1, 91.4). */
+/* 「3장」, 「예정」, then the title, which wraps between words and is never cut (91.1, 91.4). A space
+   parts them in the text too; with it, about 12px apart. */
 .ms-head > * + * {
-  margin-inline-start: 12px;
+  margin-inline-start: 8px;
 }
 
 .ms-head .plate-tag {
@@ -214,8 +222,9 @@
   }
 }
 
-/* From 60rem the volume head is a left column beside its rows (20rem; 24rem at 1920). */
-@container ms (inline-size >= 60rem) {
+/* From 61.5rem the volume head is a left column beside its rows (20rem; 24rem at 1920): 20rem, the
+   24px gap and the rows' 40rem (design, 2027-01-02). Under it the head sits over full-width rows. */
+@container ms (inline-size >= 61.5rem) {
   .ms-volume {
     display: grid;
     grid-template-columns: 20rem minmax(0, 1fr);

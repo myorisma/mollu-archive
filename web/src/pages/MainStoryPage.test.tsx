@@ -150,7 +150,7 @@ describe('메인 스토리 (direction.md 91, 91.4)', () => {
       'p1-Vol.1-시험-편-c2',
     ]);
     const [first, second] = rows();
-    expect(first.querySelector('.ms-head')?.textContent).toBe('1장“첫 장의 제목”');
+    expect(first.querySelector('.ms-head')?.textContent).toBe('1장 “첫 장의 제목”');
     expect(dates(first)).toEqual(['한국 2025.02.01', '일본 2024.08.01']);
     expect(first.className).toBe('ms-row has-art');
     expect(first.querySelector('.ms-art img')?.getAttribute('src')).toBe('/images/test-c1.webp');
@@ -199,7 +199,7 @@ describe('메인 스토리 (direction.md 91, 91.4)', () => {
 
     // Japan only: 예정 on the head line, the original, then 「한국 예상」 before the Japanese date.
     const head = soon.querySelector('.ms-head') as HTMLElement;
-    expect(head.textContent).toBe('1장예정“임시 제목”');
+    expect(head.textContent).toBe('1장 예정 “임시 제목”');
     expect(within(head).getByText('예정')).toBeTruthy();
     expect(soon.querySelector('.ms-original')?.textContent).toBe('仮のタイトル');
     expect(soon.querySelector('.ms-original')?.getAttribute('lang')).toBe('ja');
@@ -351,6 +351,70 @@ describe('메인 스토리 (direction.md 91, 91.4)', () => {
     fireEvent.error(first.querySelector('.ms-art img') as HTMLImageElement);
     expect(first.className).toBe('ms-row');
     expect(first.querySelector('.ms-art')).toBeNull();
+  });
+
+  it("writes a split 장's Japanese original only while Korea has none of it (91.1)", async () => {
+    const half = (changes: Partial<StoryChapter>) =>
+      chapter({ chapterTitle: '한국 제목', chapterTitleOriginal: '日本の題', ...changes });
+    const page = (second: Partial<StoryChapter>): MainStory => ({
+      parts: [
+        {
+          part: 1,
+          volumes: [
+            {
+              volume: 'Vol.1 시험 편',
+              chapters: [
+                half({ half: 'first', kr: null, jp: at('2024-08-01') }),
+                half({ half: 'second', ...second }),
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    // The 전반 out in Korea, the 후반 only in Japan: the Korean title alone.
+    stubFetch('admin', () => Response.json(page({ kr: null, jp: at('2024-09-01') })));
+    openPage();
+    await screen.findByRole('heading', { level: 2, name: '1부' });
+    expect(document.querySelector('.ms-original')?.textContent).toBe('日本の題');
+    cleanup();
+    stubFetch('admin', () =>
+      Response.json({
+        parts: [
+          {
+            part: 1,
+            volumes: [
+              {
+                volume: 'Vol.1 시험 편',
+                chapters: [
+                  half({ half: 'first' }),
+                  half({ half: 'second', kr: null, jp: at('2024-09-01') }),
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    openPage();
+    await screen.findByRole('heading', { level: 2, name: '1부' });
+    expect(document.querySelector('.ms-head')?.textContent).toBe('1장 “한국 제목”');
+    expect(document.querySelector('.ms-original')).toBeNull();
+  });
+
+  it('goes to the chapter of the other 부 on Back, even while scrolled', async () => {
+    stubFetch('admin', () => Response.json(STORY));
+    const router = openPage(`/stories/main#${encodeURIComponent('p2-Ex.-미래-편-c1')}`);
+    await waitFor(() => expect(document.activeElement?.id).toBe('p2-Ex.-미래-편-c1'));
+    await act(() => router.navigate(`/stories/main#${encodeURIComponent('p1-Vol.1-시험-편-c2')}`));
+    await waitFor(() => expect(document.activeElement?.id).toBe('p1-Vol.1-시험-편-c2'));
+    expect(scrolled).toHaveBeenCalledTimes(2);
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 1200 });
+    await act(() => router.navigate(-1));
+    await waitFor(() => expect(document.activeElement?.id).toBe('p2-Ex.-미래-편-c1'));
+    expect(scrolled).toHaveBeenCalledTimes(3);
+    expect(document.getElementById('p2-Ex.-미래-편-c1')?.dataset.landed).toBeDefined();
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
   });
 
   it('goes back to the top and the h1 when its menu item is pressed further down', async () => {
