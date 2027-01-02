@@ -295,8 +295,9 @@ const runText = (run: FloorDrillRun) =>
 
 /**
  * [run]'s dates in two whole parts, the second from 「~」, so a narrow line breaks only there. A
- * forecast's 「예상」 is in the last part, so the tag is never alone on a line; in a range across two
- * years that part with the tag is too wide at 320, so the tag is in the first.
+ * forecast's 「예상」 is in the last part, so the tag is never alone on a line. In a range across two
+ * years that part with the tag is too wide at 320: the tag is then in both parts, and the styles
+ * show the first part's in the narrow form and the last part's elsewhere.
  */
 function RunParts({ run }: { run: FloorDrillRun }) {
   const [from, to] = runText(run).split(' ~');
@@ -312,14 +313,15 @@ function RunParts({ run }: { run: FloorDrillRun }) {
     <>
       <span>
         {from}
-        {(to === undefined || twoYears) && tag}
+        {to === undefined && tag}
+        {twoYears && <span className="floor-drill-tag-start">{tag}</span>}
       </span>
       {to !== undefined && (
         <>
           {' '}
           <span>
             ~{to}
-            {!twoYears && tag}
+            {twoYears ? <span className="floor-drill-tag-end">{tag}</span> : tag}
           </span>
         </>
       )}

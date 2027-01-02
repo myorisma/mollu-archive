@@ -504,11 +504,24 @@
   margin-inline-start: 3px;
 }
 
+.floor-drill-tag-start {
+  display: none;
+}
+
 /* The narrow form, where the range takes two lines: 「2027.12.29 예상」 is 114.4px with the space
    alone and the value cell 113px at 320 beside a scroll bar. */
 @container raids (inline-size < 20.5rem) {
   .floor-drill-note .plate-tag {
     margin-inline-start: -2px;
+  }
+
+  /* Across two years the tag goes beside the start date. */
+  .floor-drill-tag-start {
+    display: inline;
+  }
+
+  .floor-drill-tag-end {
+    display: none;
   }
 }
 
