@@ -180,7 +180,8 @@
 }
 
 @media (forced-colors: active) {
-  .future-bar.is-open {
+  .future-bar.is-open,
+  .future-bar.is-open.is-forecast {
     background: none;
   }
 }
