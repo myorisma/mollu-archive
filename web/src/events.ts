@@ -93,7 +93,9 @@ function placeOf(
   const started = korean.map((period) => time(period.startsAt)).filter((start) => start <= now);
   if (started.length > 0) return { state: 'ran', sortsAt: Math.max(...started) };
   const opened = event.runs
-    .flatMap((run) => (run.runType === 'permanent' && run.global ? [time(run.global.startsAt)] : []))
+    .flatMap((run) =>
+      run.runType === 'permanent' && run.global ? [time(run.global.startsAt)] : [],
+    )
     .filter((start) => start <= now);
   if (opened.length > 0) return { state: 'ran', sortsAt: Math.max(...opened) };
   // Coming: a Korean start ahead, or a run seen only in Japan; the next of them sorts the card.
