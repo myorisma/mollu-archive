@@ -5,13 +5,14 @@ import { sameStudentOf } from './tactic/editor/rules';
 // rule it stands on (spec 7, rules 1–8). Pure, so the tests check it by hand.
 
 /**
- * Rate per currency, per 10,000, by item ID; [basis] names the tag over them; [party] is the
- * 균형 파티's student IDs in its order (direction.md 90.4), empty for the highest rates.
+ * Rate per currency, per 10,000, by item ID; [basis] names the tag over them; [party] is each
+ * currency's 내 최고 파티, its student IDs in order by item ID (direction.md 90.4), empty for the
+ * highest rates.
  */
 export type BonusRates = {
   basis: 'party' | 'max';
   rates: Map<number, number>;
-  party: readonly number[];
+  party: ReadonlyMap<number, readonly number[]>;
 };
 
 // Only default rewards: a first clear reward is given as written, with no bonus (user, 2026-12-27).
@@ -73,7 +74,8 @@ function party(
 
 /**
  * The rate of each currency (spec 7 「이벤트 보너스 적용」, 1): a member who owns a bonus student of
- * [currencies] gets the totals of the 균형 파티 (rules 5 and 6); a guest ([owned] null) or a member
+ * [currencies] gets, per currency, the total of their own best party for it (rules 2–4 and 6, from
+ * 2027-01-03), so one run may not give every rate at once; a guest ([owned] null) or a member
  * with none of them gets each currency's highest rate on its own, over every student of the list.
  */
 export function bonusRates(
@@ -111,16 +113,29 @@ export function bonusRates(
   });
   const mine = candidates.filter((each) => owned?.has(each.id));
   if (mine.length > 0) {
-    const balanced = party(mine, total, total, same);
+    // Only a student with a rate for the currency takes a slot (spec 7, from 2027-01-03).
+    const best = new Map(
+      currencies.map((c) => [
+        c.itemId,
+        party(
+          mine.filter((each) => each.bonus(c.itemId) > 0),
+          (each) => each.bonus(c.itemId),
+          (each) => total(each) - each.bonus(c.itemId),
+          same,
+        ),
+      ]),
+    );
     return {
       basis: 'party',
-      rates: new Map(currencies.map((c) => [c.itemId, sum(balanced, c.itemId)])),
-      party: balanced.map((each) => each.id),
+      rates: new Map([...best].map(([itemId, members]) => [itemId, sum(members, itemId)])),
+      party: new Map(
+        [...best].map(([itemId, members]) => [itemId, members.map((each) => each.id)]),
+      ),
     };
   }
   return {
     basis: 'max',
-    party: [],
+    party: new Map(),
     rates: new Map(
       currencies.map((c) => {
         const best = party(
@@ -135,7 +150,7 @@ export function bonusRates(
   };
 }
 
-/** The 균형 파티's six slots (90.4): 4 strikers, then 2 specials, null for an empty one. */
+/** A 내 최고 파티's six slots (90.4): 4 strikers, then 2 specials, null for an empty one. */
 export function partySlots<S extends Pick<Student, 'id' | 'role'>>(
   party: readonly number[],
   students: readonly S[],
