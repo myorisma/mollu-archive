@@ -68,6 +68,7 @@ export type ChallengeGuide = {
   run: 'first' | 'rerun';
   /** 2 to 4 short lines in our own words. */
   gimmick: string[];
+  /** None when the gimmick alone was written from the video (direction.md 90.8). */
   parties: GuideParty[];
   substitutes?: GuideSubstitute[];
   /** Up to 3: when something must be done, in our own words. */
@@ -453,7 +454,6 @@ export function guideListProblems(
     if (new Set(videoIds).size !== videoIds.length) problems.push(`${where}: a video twice`);
 
     const parties = guide.parties ?? [];
-    if (parties.length === 0) problems.push(`${where}: no 편성`);
     parties.forEach((party, p) => {
       const at = `${where} 편성 ${p}`;
       strangers(party, LEVEL_FIELDS.party, at);

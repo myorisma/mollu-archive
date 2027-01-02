@@ -187,6 +187,13 @@ describe('guideListProblems', () => {
     { id: 12, role: 'special' },
   ];
 
+  it('passes a guide with no 편성 (gimmick from the video alone, 90.8), still with 1 or 2 videos', () => {
+    expect(guideListProblems([written({ parties: [] })], students)).toEqual([]);
+    expect(guideListProblems([written({ parties: [], videos: [] })])).toEqual([
+      'guide 0 (801 1): not 1 or 2 videos',
+    ]);
+  });
+
   it('passes well-formed guides, with or without the students', () => {
     const guides = [
       written({}),
