@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import {
   type RecruitmentPeriodExchanges,
@@ -73,25 +73,16 @@ export function ExchangeCard({
 function ExchangeCardStudent({ tile, student }: { tile: ExchangeTile; student?: Student }) {
   const face = useFace(student?.collectionUrl ?? student?.imageUrl);
   const name = student?.name ?? '알 수 없는 학생';
-  const rim = KIND_TONES[tile.bannerType];
   return (
     <li className="rr-exchange-student">
-      <span
-        className="rr-exchange-pic"
-        style={
-          {
-            '--rim-top': `var(--rim-${rim}-top)`,
-            '--rim-foot': `var(--rim-${rim}-foot)`,
-          } as CSSProperties
-        }
-      >
+      <span className={`rr-exchange-pic is-rim-${KIND_TONES[tile.bannerType]}`}>
         <StudentFace face={face} size={40} className="rr-exchange-face" />
       </span>
       <span className="rr-exchange-name" title={name}>
         {name}
       </span>
       {(tile.isNew || tile.isFirst) && (
-        <span className="rr-exchange-badges">
+        <span className="rr-exchange-marks">
           {tile.isNew && (
             <>
               <NewSticker />

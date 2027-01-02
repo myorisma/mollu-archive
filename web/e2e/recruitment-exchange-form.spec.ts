@@ -278,8 +278,9 @@ for (const scheme of ['light', 'dark'] as const) {
       [EVENT_A.name, true, '천장 교환 1명', [NAMES[PICKUP]]],
       [EVENT_B.name, true, '천장 교환 1명', [NAMES[OTHER]]],
     ]);
-    // 600 points, two exchanges: no button.
-    await expect(page.getByRole('link', { name: '천장 교환', exact: true })).toHaveCount(0);
+    // 600 points, two exchanges: one more allowed, so the button stands on the first card only.
+    await expect(page.getByRole('link', { name: '천장 교환', exact: true })).toHaveCount(1);
+    await expect(cards.first().getByRole('link', { name: '천장 교환', exact: true })).toBeVisible();
     await expectCardsAndStripFit(page, `two events ${scheme}`);
   });
 

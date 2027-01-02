@@ -1393,8 +1393,8 @@ test('the list is tabbed in the order it is read: stacks, then the records with 
         (parts) => parts.findIndex((part) => document.activeElement?.closest(part)),
         PARTS,
       );
-      if (part >= 0) seen.push(part);
       if (await page.evaluate(() => document.activeElement?.closest('.rr-strip') != null)) strip++;
+      if (part >= 0) seen.push(part);
       // Past the last part: the focus has left the main content.
       else if (seen.length > 0) break;
     }
