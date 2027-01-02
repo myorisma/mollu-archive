@@ -205,8 +205,8 @@ const RANKING_CARD = /[\\/]ranking-card\.spec\.ts$/;
 const YEAR_DATES = /[\\/]year-dates\.spec\.ts$/;
 
 /**
- * 메인 스토리 (direction.md 91.1, 91.2): the jump's landing and focus with no scroll anchoring
- * (Safari), and the date lines with the 「비공식」 tag in their column, as WebKit's wider glyphs run.
+ * 메인 스토리 (direction.md 91.1, 91.4): the landing and focus with no scroll anchoring (Safari),
+ * the 부 tabs, and the two date columns on one line, as WebKit's wider glyphs run.
  */
 const MAIN_STORY = /[\\/]main-story\.spec\.ts$/;
 
