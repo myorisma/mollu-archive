@@ -1,0 +1,62 @@
+/* The fifth top tile, 모집 추천 (direction.md 106.1), in the open sidebar from 64rem: its wide row and its
+   short-window rules. After site-frame-wide.css, whose tile rules it adjusts. */
+@media (width >= 64rem) {
+  /*
+   * 모집 추천, the third top item, is one wide tile under 홈 | 미래시 (106.1 form B): the whole row,
+   * its drawing and word side by side, so the row keeps the tiles' 68px. Not in the rail, which has
+   * no grid.
+   */
+  .frame-side[data-nav="tiles"]:not([data-collapsed])
+    .frame-nav-group[data-group="top"]
+    li:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+
+  .frame-side[data-nav="tiles"]:not([data-collapsed])
+    .frame-nav-group[data-group="top"]
+    li:nth-child(3)
+    a {
+    flex-direction: row;
+    gap: 8px;
+    padding-block: 12px;
+  }
+
+  /* A short window (106.1, design pick 2027-01-02, option 1): the wide tile is 44px, its 20px
+     drawing and word side by side, the tile rows 4px apart, and the menu list keeps 1.5 rows at least, so a member's
+     sidebar at 1280×600 scrolls in its list alone. Not in the rail, and not at 29rem or less,
+     where the whole sidebar scrolls. */
+  @media (29rem < height < 45rem) {
+    .frame-side[data-nav="tiles"]:not([data-collapsed])
+      .frame-nav-group[data-group="top"]
+      li:nth-child(3)
+      a {
+      height: 2.75rem;
+      padding-block: 0;
+    }
+
+    .frame-side[data-nav="tiles"]:not([data-collapsed])
+      .frame-nav-group[data-group="top"]
+      li:nth-child(3)
+      .frame-nav-icon {
+      width: 20px;
+      height: 20px;
+    }
+
+    /* The tile rows 4px apart, not 8px (the columns keep 12px): a member's two-row name fits at 600. */
+    .frame-side[data-nav="tiles"]:not([data-collapsed]) .frame-nav-group[data-group="top"] ul {
+      row-gap: 4px;
+    }
+
+    /* With 4px between rows a beta tag 6px above its tile would lie 2px over the tile above (86.3):
+       it stands 2px above instead, 2px clear of the tile above, its 2px shadow just meeting it. */
+    .frame-side[data-nav="tiles"]:not([data-collapsed])
+      .frame-nav-group[data-group="top"]
+      .frame-beta {
+      inset-block-start: -2px;
+    }
+
+    .frame-side:not([data-collapsed]) .frame-nav-scroll {
+      min-height: calc(4.125rem + 8px);
+    }
+  }
+}

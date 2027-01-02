@@ -88,7 +88,7 @@ class RankingPickupsApiTest {
         dsl.execute("delete from ranking_raids where season_id in (select id from seasons where boss_key = 'pickapi')")
         dsl.execute("delete from seasons where boss_key = 'pickapi'")
         dsl.execute("delete from bosses where key = 'pickapi'")
-        dsl.execute("delete from schedule_entries where source_url like '%thread=9'")
+        dsl.execute("delete from schedule_entries where source_url like '%thread=9' or source_url like '%thread=19'")
     }
 
     @Test
