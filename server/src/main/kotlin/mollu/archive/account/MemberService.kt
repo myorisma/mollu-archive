@@ -5,6 +5,7 @@ import mollu.archive.jooq.tables.references.MEMBER_GAME_PROFILES
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.security.AuthClock
 import org.jooq.DSLContext
+import org.jooq.Field
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.ZoneOffset
@@ -90,14 +91,13 @@ class MemberService(
     ): MeResponse? {
         val user = users.findById(memberId).orElse(null) ?: return null
         val game = gameServer(server)
-        val stored = profile(memberId, game) ?: GameProfileResponse(game)
-        val next =
+        val column =
             when (field) {
-                "friendCode" -> stored.copy(friendCode = null)
-                "ingameNickname" -> stored.copy(ingameNickname = null)
+                "friendCode" -> MEMBER_GAME_PROFILES.FRIEND_CODE
+                "ingameNickname" -> MEMBER_GAME_PROFILES.INGAME_NICKNAME
                 else -> throw AccountException(AccountError.GAME_PROFILE_NOT_FOUND)
             }
-        write(memberId, next)
+        write(memberId, game, mapOf(column to null))
         return toResponse(user)
     }
 
@@ -127,16 +127,14 @@ class MemberService(
             }
         val nickname =
             request.ingameNickname?.let { cleared(it, Namecard::ingameNickname, AccountError.INVALID_INGAME_NICKNAME) }
-        val stored = profile(memberId, server) ?: GameProfileResponse(server)
-        write(
-            memberId,
-            GameProfileResponse(
-                server = server,
-                friendCode = if (request.friendCode != null) friendCode else stored.friendCode,
-                ingameNickname = if (request.ingameNickname != null) nickname else stored.ingameNickname,
-                autoAccept = request.autoAccept ?: stored.autoAccept,
-            ),
-        )
+        val t = MEMBER_GAME_PROFILES
+        val values =
+            buildMap<Field<*>, Any?> {
+                if (request.friendCode != null) put(t.FRIEND_CODE, friendCode)
+                if (request.ingameNickname != null) put(t.INGAME_NICKNAME, nickname)
+                request.autoAccept?.let { put(t.AUTO_ACCEPT, it) }
+            }
+        if (values.isNotEmpty()) write(memberId, server, values)
     }
 
     private fun profiles(memberId: Long): List<GameProfileResponse> =
@@ -147,36 +145,32 @@ class MemberService(
                 GameProfileResponse(GameServer.fromCode(it.server!!)!!, it.friendCode, it.ingameNickname, it.autoAccept)
             }.sortedBy { it.server.ordinal }
 
-    private fun profile(
-        memberId: Long,
-        server: GameServer,
-    ): GameProfileResponse? = profiles(memberId).firstOrNull { it.server == server }
-
-    /** Writes [profile] as the whole row of its server, or deletes the row when nothing is in it. */
+    /**
+     * Sets only [values] on the row of [server], so two saves of different fields never undo each
+     * other; a row left with nothing in it is deleted.
+     */
     private fun write(
         memberId: Long,
-        profile: GameProfileResponse,
+        server: GameServer,
+        values: Map<Field<*>, Any?>,
     ) {
         val t = MEMBER_GAME_PROFILES
-        if (profile.friendCode == null && profile.ingameNickname == null && profile.autoAccept == null) {
-            dsl.deleteFrom(t).where(t.USER_ID.eq(memberId).and(t.SERVER.eq(profile.server.code))).execute()
-            return
-        }
+        val key = t.USER_ID.eq(memberId).and(t.SERVER.eq(server.code))
         val at = clock.now().atOffset(ZoneOffset.UTC)
         dsl
             .insertInto(t)
             .set(t.USER_ID, memberId)
-            .set(t.SERVER, profile.server.code)
-            .set(t.FRIEND_CODE, profile.friendCode)
-            .set(t.INGAME_NICKNAME, profile.ingameNickname)
-            .set(t.AUTO_ACCEPT, profile.autoAccept)
+            .set(t.SERVER, server.code)
+            .set(values)
             .set(t.UPDATED_AT, at)
             .onConflict(t.USER_ID, t.SERVER)
             .doUpdate()
-            .set(t.FRIEND_CODE, profile.friendCode)
-            .set(t.INGAME_NICKNAME, profile.ingameNickname)
-            .set(t.AUTO_ACCEPT, profile.autoAccept)
+            .set(values)
             .set(t.UPDATED_AT, at)
+            .execute()
+        dsl
+            .deleteFrom(t)
+            .where(key, t.FRIEND_CODE.isNull, t.INGAME_NICKNAME.isNull, t.AUTO_ACCEPT.isNull)
             .execute()
     }
 

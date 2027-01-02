@@ -37,7 +37,7 @@ const CODES = {
 type CodeField = keyof typeof CODES;
 
 /** A code as the server stores it: no white space anywhere, uppercase. */
-export function codeOf(raw: string): string {
+function codeOf(raw: string): string {
   return raw.replace(/\s/g, '').toUpperCase();
 }
 

@@ -12,9 +12,8 @@ create table member_game_profiles (
   -- null: not said yet.
   auto_accept     boolean,
   updated_at      timestamptz not null,
-  primary key (user_id, server),
-  -- A profile with nothing in it is deleted, not kept.
-  check (friend_code is not null or ingame_nickname is not null or auto_accept is not null)
+  -- A profile with nothing left in it is deleted by the server after each write.
+  primary key (user_id, server)
 );
 
 alter table users add column profile_public boolean not null default false;
