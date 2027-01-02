@@ -2954,15 +2954,32 @@ test('at 390 the home band portraits are links in order, their rings inside the 
   const hrefs = await links.evaluateAll((all) => all.map((link) => link.getAttribute('href')));
   expect(hrefs.every((href) => /^\/students\/\d+$/.test(href ?? ''))).toBe(true);
 
+  // The band's scroll as it stands once it has stopped moving: the same scrollLeft over two frames.
+  // An arrow key scrolls with an animation in WebKit, which otherwise goes on after the checks
+  // below start and moves a just-focused link back out of view.
+  const settled = () =>
+    scroller.evaluate(
+      (el) =>
+        new Promise<boolean>((done) => {
+          const at = el.scrollLeft;
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => done(Math.abs(el.scrollLeft - at) < 0.5)),
+          );
+        }),
+    );
   await scroller.focus();
   await page.keyboard.press('ArrowRight');
   await expect.poll(() => scroller.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  await expect.poll(settled).toBe(true);
   await scroller.evaluate((el) => el.scrollTo({ left: 0 }));
+  await expect.poll(settled).toBe(true);
+  expect(await scroller.evaluate((el) => el.scrollLeft)).toBe(0);
   const seen: (string | null)[] = [];
   // WebKit's Tab skips links by default: there each link is focused in turn, the ring still checked.
   for (const [at] of hrefs.entries()) {
     if (browserName === 'webkit') await links.nth(at).focus();
     else await page.keyboard.press('Tab');
+    await expect.poll(settled).toBe(true);
     const m = await page.evaluate(() => {
       const link = document.activeElement as HTMLElement;
       const band = link.closest('.home-pickups-scroll') as HTMLElement;
