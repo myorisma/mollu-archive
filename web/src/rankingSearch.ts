@@ -2,29 +2,40 @@ import type {
   ArmorType,
   Difficulty,
   MemberSpec,
-  RankingMember,
   RankingParty,
   RankingSeason,
   RankingStudentSeason,
   Season,
 } from './api';
-import { japanSeasonName } from './components/raids/RankingCard';
+import { japanSeasonName } from './components/raids/rankingSeasons';
 import { ARMOR_TYPE_LABELS, DIFFICULTY_GAME_WORDS, seasonDates } from './labels';
 
-// 통계 검색 (`/stats`, direction.md 88.14; plan 2026-12-28-japan-ranking-stats 8): the pure parts,
-// so the tests check them by hand.
+// 보스 통계 (`/stats`, direction.md 88.14 and 88.17; plan 2026-12-28-japan-ranking-stats 8 and 11):
+// the pure parts, so the tests check them by hand.
 
 /** The page's address: dev's pick, as 88.14 names none and it must not read as a boss page. */
 export const STATS_PATH = '/stats';
 
-/** As in the tactic list: at most 10 to include, 20 to exclude (the API's limits). */
+/** The ranking API's limits: at most 10 to include, 20 to exclude. */
 export const PICK_LIMIT = { include: 10, exclude: 20 } as const;
 
 export type RankingGroup = RankingSeason['difficulties'][number];
 
-export type SearchView = 'compositions' | 'students';
+/** The tabs of 88.17: 요약 has no key in the address. */
+export type StatsTab = 'summary' | 'rank' | 'comps' | 'usage';
 
-/** What the address holds; null and empty mean "the page's own start" (88.14). */
+export const TABS: readonly { value: StatsTab; label: string }[] = [
+  { value: 'summary', label: '요약' },
+  { value: 'rank', label: '순위별' },
+  { value: 'comps', label: '많이 쓴 편성' },
+  { value: 'usage', label: '학생 사용률' },
+];
+
+/**
+ * What the address holds; null and empty mean "the page's own start" (88.14, 88.17). [armor] null
+ * is 종합 on 요약 and the first type elsewhere; [difficulty] null is 「플래티넘 안」 where the season
+ * has it, else the difficulty with the most clears.
+ */
 export type SearchState = {
   boss: string | null;
   season: number | null;
@@ -32,13 +43,14 @@ export type SearchState = {
   difficulty: Difficulty | null;
   include: number[];
   exclude: number[];
-  view: SearchView;
+  tab: StatsTab;
   page: number;
 };
 
 /** Lowest first, as the game counts them. */
 const DIFFICULTIES = Object.keys(DIFFICULTY_GAME_WORDS) as Difficulty[];
 const ARMORS = Object.keys(ARMOR_TYPE_LABELS) as ArmorType[];
+const TAB_KEYS: readonly StatsTab[] = ['rank', 'comps', 'usage'];
 
 const ids = (value: string | null, limit: number) =>
   [
@@ -57,6 +69,7 @@ export function readSearch(search: string): SearchState {
   const armor = query.get('armor') as ArmorType | null;
   const difficulty = query.get('difficulty') as Difficulty | null;
   const include = ids(query.get('include'), PICK_LIMIT.include);
+  const tab = tabOf(query);
   return {
     boss: query.get('boss') || null,
     season: Number.isSafeInteger(season) && season > 0 ? season : null,
@@ -64,9 +77,17 @@ export function readSearch(search: string): SearchState {
     difficulty: difficulty && DIFFICULTIES.includes(difficulty) ? difficulty : null,
     include,
     exclude: ids(query.get('exclude'), PICK_LIMIT.exclude).filter((id) => !include.includes(id)),
-    view: query.get('view') === 'students' ? 'students' : 'compositions',
-    page: Number.isSafeInteger(page) && page > 1 ? page : 1,
+    tab,
+    // Only 순위별 and 많이 쓴 편성 have pages; an old ?view=compositions&page=3 opens 요약.
+    page: (tab === 'rank' || tab === 'comps') && Number.isSafeInteger(page) && page > 1 ? page : 1,
   };
+}
+
+/** `?tab=rank|comps|usage`; the released `?view=students` opens 학생 사용률, any other 요약 (88.17). */
+function tabOf(query: URLSearchParams): StatsTab {
+  const tab = query.get('tab') as StatsTab | null;
+  if (tab && TAB_KEYS.includes(tab)) return tab;
+  return query.get('view') === 'students' ? 'usage' : 'summary';
 }
 
 export function searchAddress(state: SearchState): string {
@@ -77,19 +98,15 @@ export function searchAddress(state: SearchState): string {
   if (state.difficulty) query.set('difficulty', state.difficulty);
   if (state.include.length > 0) query.set('include', state.include.join(','));
   if (state.exclude.length > 0) query.set('exclude', state.exclude.join(','));
-  if (state.view === 'students') query.set('view', 'students');
+  if (state.tab !== 'summary') query.set('tab', state.tab);
   if (state.page > 1) query.set('page', String(state.page));
   const text = query.toString();
   return text ? `${STATS_PATH}?${text}` : STATS_PATH;
 }
 
-/** 「일본 시즌 93」, 「일본 대결전 시즌 40」 (88.13): the two contents number their seasons apart. */
-export const hasTeams = (ranking: RankingSeason) =>
-  ranking.difficulties.some((group) => group.teamClears > 0);
-
-/** [short] and [detail] are the Dropdown's narrow form (as the boss page's 점수 보상). */
+/** [short] and [detail] are the Dropdown's narrow form; [ranking] null: no ranking data (88.17). */
 export type SeasonChoice = {
-  ranking: RankingSeason;
+  ranking: RankingSeason | null;
   season: Season;
   label: string;
   short: string;
@@ -97,22 +114,35 @@ export type SeasonChoice = {
 };
 
 /**
- * The boss's seasons that have team data (88.14 「시즌」), newest Japanese start first as the API
- * answers: 「일본 시즌 93 · 2026.09.30 ~ 10.07」.
+ * The boss's Japanese seasons, newest Japanese start first, each with its ranking data or none
+ * (88.13 moved to 88.17: a season with a cut but no teams stays, plan 11): 「일본 시즌 93 ·
+ * 2026.09.30 ~ 10.07」.
  */
 export function seasonChoices(
   rankings: readonly RankingSeason[],
   seasons: readonly Season[],
   bossKey: string,
 ): SeasonChoice[] {
-  const byId = new Map(seasons.map((season) => [season.id, season]));
-  return rankings.flatMap((ranking) => {
-    const season = byId.get(ranking.seasonId);
-    if (!season?.jp || season.bossKey !== bossKey || !hasTeams(ranking)) return [];
-    const short = japanSeasonName(season);
-    const detail = seasonDates(season.jp);
-    return [{ ranking, season, label: `${short} · ${detail}`, short, detail }];
-  });
+  const byId = new Map(rankings.map((ranking) => [ranking.seasonId, ranking]));
+  return seasons
+    .filter((season) => season.bossKey === bossKey && season.jp)
+    .toSorted((a, b) => Date.parse(b.jp?.startsAt ?? '') - Date.parse(a.jp?.startsAt ?? ''))
+    .map((season) => {
+      const short = japanSeasonName(season);
+      const detail = season.jp ? seasonDates(season.jp) : '';
+      return {
+        ranking: byId.get(season.id) ?? null,
+        season,
+        label: `${short} · ${detail}`,
+        short,
+        detail,
+      };
+    });
+}
+
+/** The clears inside platinum with teams of one armour type ([armor] null for 총력전); 0: none. */
+export function platinumClears(ranking: RankingSeason, armor: ArmorType | null): number {
+  return ranking.platinumTeamClears.find((each) => (each.armorType ?? null) === armor)?.clears ?? 0;
 }
 
 /**
@@ -188,31 +218,6 @@ export function boardOf(
     strikers: students.filter((id) => role(id) === 'striker'),
     specials: students.filter((id) => role(id) === 'special'),
   };
-}
-
-/**
- * The fewest clear's party as a party with its opening order, for [openingOrder]; null unless every
- * member has its place (a file without the order, or a row stored before it was kept).
- */
-export function fewestOpening(members: readonly RankingMember[]): RankingParty | null {
-  const opening = members.map((member) => member.opening);
-  if (opening.some((place) => place == null)) return null;
-  return {
-    students: members.map((member) => member.studentId),
-    opening: opening as number[],
-    assists: [],
-    openingClears: 1,
-  };
-}
-
-/** The party's most common opening skill order (`opening`: each student's place in it), or null. */
-export function openingOrder(party: RankingParty): number[] | null {
-  const { opening } = party;
-  if (!opening || opening.length !== party.students.length) return null;
-  return party.students
-    .map((id, at) => ({ id, place: opening[at] }))
-    .toSorted((a, b) => a.place - b.place)
-    .map((each) => each.id);
 }
 
 /**

@@ -1,71 +1,24 @@
-/* 메인 스토리 (direction.md 91, 91.1): the jump row, the 부 headings, the volume heads and the chapter
-   rows. The page is the container its columns ask. */
+/* 메인 스토리 (direction.md 91 to 91.4): the 부 tabs, the volume heads and the chapter blocks. The
+   page is the container its volume columns ask; the list of rows, the one its rows ask. */
 .ms {
   container: ms / inline-size;
   max-width: none;
 }
 
-/* Anchor links in a wrapping row, 8px apart, not sticky (91.1 "Jump row"). */
-.ms-jumps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-bottom: var(--space-6);
+/* The 1부 2부 tabs, 24px above the first volume (91.4): two equal halves of the one plate. */
+.ms-tabs {
+  width: min(100%, 16rem);
+  margin-bottom: var(--space-5);
 }
 
-.ms-jumps a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
-  background: var(--paper);
-  color: var(--link);
-  font-size: var(--size-xs);
-  font-weight: 700;
-  text-decoration: none;
-  transition: background-color 120ms;
-}
-
-.ms-jumps a:hover {
-  background: color-mix(in srgb, var(--link) 10%, var(--paper));
-}
-
-/* One note under the jump row when a row has 「비공식」 (xs, --ink-muted). */
-.ms-unofficial-note {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin: calc(-1 * var(--space-4)) 0 var(--space-6);
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-}
-
-/* After its date on the same line, never wrapped. */
-.ms-unofficial {
-  margin-inline-start: 6px;
-  white-space: nowrap;
-}
-
-.ms-unofficial-note .ms-unofficial {
-  margin-inline-start: 0;
-}
-
-.ms-part + .ms-part {
-  margin-top: var(--space-7);
-}
-
-/* The 부 heading line keeps its padding with and without the mark, so nothing moves. */
-.page .ms-part-head {
-  margin: 0 -8px var(--space-4);
-  padding: 6px 8px;
-  border-radius: var(--radius-s);
+.ms-tabs > .toggle-segments {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  width: 100%;
 }
 
 /* Clear of the 56px top bar under 64rem, and of the window's top above. */
-.ms-part-head,
+.ms-chapter,
 .ms-row {
   scroll-margin-top: 5rem;
 }
@@ -87,7 +40,7 @@
   white-space: nowrap;
 }
 
-/* No banner (91.3): the h3 starts the head, where a banner would, level with the rows from 60rem. */
+/* No banner (91.3): the h3 starts the head, where a banner would, level with the rows from 61.5rem. */
 .page .ms-volume-head h3:first-child {
   margin-top: 0;
 }
@@ -136,13 +89,14 @@
 }
 
 .ms-rows {
+  container: ms-rows / inline-size;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* A text row (91.1): the words, then the dates, then the key art under them below 40rem. */
-.ms-row {
+/* One block per 장 (91.4): its head, then its rows, 8px apart. */
+.ms-chapter {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
@@ -151,7 +105,25 @@
   border-radius: var(--radius-s);
 }
 
+/* A row: one column under 40rem, the picture at the full width first, then the words, the dates. */
+.ms-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  border-radius: var(--radius-s);
+}
+
+/* A half's row keeps room for the landing mark's edge, with or without it, so nothing moves. A
+   장 without halves is its one row, padded by the block alone (12px). */
+.ms-chapter > .ms-text ~ .ms-row {
+  margin: 0 calc(-1 * var(--space-2));
+  padding: var(--space-1) var(--space-2);
+}
+
 .ms-text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -161,21 +133,31 @@
   margin: 0;
 }
 
-.ms-name-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-
 .ms-name {
   color: var(--ink);
   font-weight: 700;
 }
 
-/* Wraps between words, never cut (91.1). */
+/* 「3장」, 「예정」, then the title, which wraps between words and is never cut (91.1, 91.4). A space
+   parts them in the text too; with it, about 12px apart. */
+.ms-head > * + * {
+  margin-inline-start: 8px;
+}
+
+.ms-head .plate-tag {
+  vertical-align: middle;
+}
+
 .ms-title {
   word-break: keep-all;
+}
+
+/* 「전반 1~10화」 on one line (91.4). */
+.ms-half-line {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .ms-dates,
@@ -201,41 +183,56 @@
   color: var(--link-hover);
 }
 
-/* 16:9, 120px, whole; an empty box draws nothing. */
-.ms-art {
-  display: block;
-  width: 120px;
-}
-
-.ms-art:empty {
-  display: none;
-}
-
+/* The half's own picture at 16:9, cut to fill, on --fog while it loads (91.4). */
 .ms-art img {
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
   border-radius: var(--radius-s);
   background: var(--fog);
-  object-fit: contain;
+  object-fit: cover;
 }
 
-/* From 40rem: words | dates | the 120px picture column, kept empty without art so dates line up. */
-@container ms (inline-size >= 40rem) {
+/* Once it fails, the same box as the plate (91.3): nothing under it moves. */
+.ms-art.is-plate {
+  display: block;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-s);
+  background: linear-gradient(135deg, var(--mist), var(--fog));
+}
+
+/* From 40rem of list: picture | words | dates, centred; no picture column without one. The dates
+   are two fixed columns on one line, so they line up on every row (91.4). */
+@container ms-rows (inline-size >= 40rem) {
   .ms-row {
-    /* A fixed dates column, wide enough for 「한국 예상 2027.01.20」, so every row lines up. */
-    grid-template-columns: minmax(0, 1fr) 10.5rem 120px;
-    align-items: start;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
     gap: var(--space-4);
   }
 
-  .ms-art:empty {
-    display: block;
+  .ms-row.has-art {
+    grid-template-columns: 12.5rem minmax(0, 1fr) auto;
+  }
+
+  .ms-dates {
+    display: grid;
+    grid-template-columns: 9.5rem 7rem;
+    column-gap: var(--space-3);
+    white-space: nowrap;
+  }
+
+  .ms-dates .is-kr {
+    grid-column: 1;
+  }
+
+  .ms-dates .is-jp {
+    grid-column: 2;
   }
 }
 
-/* From 60rem the volume head is a left column beside its rows (20rem; 24rem at 1920). */
-@container ms (inline-size >= 60rem) {
+/* From 61.5rem the volume head is a left column beside its rows (20rem; 24rem at 1920): 20rem, the
+   24px gap and the rows' 40rem (design, 2027-01-02). Under it the head sits over full-width rows. */
+@container ms (inline-size >= 61.5rem) {
   .ms-volume {
     display: grid;
     grid-template-columns: 20rem minmax(0, 1fr);
@@ -276,10 +273,6 @@
 @media (forced-colors: active) {
   .ms [data-landed] {
     outline: 2px solid Highlight;
-  }
-
-  .ms-jumps a {
-    border-color: CanvasText;
   }
 }
 

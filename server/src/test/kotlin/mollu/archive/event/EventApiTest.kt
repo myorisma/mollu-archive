@@ -34,7 +34,7 @@ class EventApiTest {
     @BeforeEach
     fun data() {
         dsl.execute(
-            "truncate table game_events, event_pictures, event_currencies, operation_flags, students " +
+            "truncate table game_events, event_pictures, event_currencies, operation_flags, students, raid_pictures " +
                 "restart identity cascade",
         )
         event(901, "first", "2026-01-01T11:00", "2026-04-01T11:00", "테스트 이벤트")
@@ -108,6 +108,37 @@ class EventApiTest {
         assertNull(event.keyArtUrl)
         assertNull(event.keyArtFocusY)
         assertNull(list[0].name)
+    }
+
+    @Test
+    fun `a run end the source leaves out comes from the reviewed list`() {
+        // Event 854 as the import stores it: no Korean end; Japan with SchaleDB's far-off close, as an
+        // older import wrote it, which counts as empty too.
+        dsl.execute(
+            "insert into game_events (event_id, run_type, jp_starts_at, jp_ends_at, global_starts_at, name, " +
+                "created_at, updated_at) values (854, 'first', $T, $NO_END, $T, null, now(), now())",
+            ts("2026-01-20T11:00"),
+            ts("2026-05-26T11:00"),
+        )
+        // A far-off close on a run the list does not have: no end.
+        dsl.execute(
+            "insert into game_events (event_id, run_type, jp_starts_at, global_starts_at, global_ends_at, name, " +
+                "created_at, updated_at) values (908, 'first', $T, $T, $NO_END, null, now(), now())",
+            ts("2026-01-01T11:00"),
+            ts("2026-02-01T11:00"),
+        )
+
+        val byId = events.list(now).events.associateBy { it.eventId }
+        val run = byId.getValue(854).runs.single()
+
+        assertEquals(Instant.parse("2026-06-09T01:59:00Z"), run.global!!.endsAt)
+        assertEquals(Instant.parse("2026-01-29T01:59:00Z"), run.jp!!.endsAt)
+        assertEquals(run, events.detail(854, now).runs.single())
+        val farOff = byId.getValue(908).runs.single()
+        assertNull(farOff.global!!.endsAt)
+        // A source end, when there is one, is kept.
+        val sourced = byId.getValue(901).runs[0]
+        assertEquals(kst("2026-04-15T11:00"), sourced.global!!.endsAt)
     }
 
     @Test
@@ -220,6 +251,48 @@ class EventApiTest {
     }
 
     @Test
+    fun `treasures list each size with a recorded picture, by width then height, and no other event's`() {
+        treasure("901-3x2-board")
+        treasure("901-3x2-icon")
+        treasure("901-1x1-icon")
+        treasure("901-2x2-board", key = null)
+        treasure("901-2x1-board", takenDown = true)
+        treasure("9010-4x4-board")
+        treasure("903-1x2-board")
+
+        assertEquals(
+            listOf(
+                EventTreasureResponse(1, 1, null, "/images/events/treasure/901-1x1-icon-0123456789ab.webp"),
+                EventTreasureResponse(
+                    3,
+                    2,
+                    "/images/events/treasure/901-3x2-board-0123456789ab.webp",
+                    "/images/events/treasure/901-3x2-icon-0123456789ab.webp",
+                ),
+            ),
+            events.detail(901, now).treasures,
+        )
+        assertEquals(emptyList(), events.detail(904, now).treasures)
+        mockMvc.get("/api/v1/events/901").andExpect {
+            status { isOk() }
+            jsonPath("$.treasures[1].width") { value(3) }
+            jsonPath("$.treasures[1].height") { value(2) }
+            jsonPath("$.treasures.length()") { value(2) }
+        }
+    }
+
+    @Test
+    fun `treasure addresses go with their prefix taken down`() {
+        treasure("901-3x2-board")
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) " +
+                "values ('assets_taken_down', 'events/treasure/', 'test', now())",
+        )
+
+        assertEquals(listOf(EventTreasureResponse(3, 2, null, null)), events.detail(901, now).treasures)
+    }
+
+    @Test
     fun `anyone may read both, and an unknown or unopened event is 404 eventNotFound`() {
         mockMvc.get("/api/v1/events").andExpect {
             status { isOk() }
@@ -270,6 +343,20 @@ class EventApiTest {
             id,
             kind,
             "events/${kind.replace('_', '-')}/$id-0123456789ab.png",
+        )
+    }
+
+    private fun treasure(
+        name: String,
+        key: String? = "events/treasure/$name-0123456789ab.webp",
+        takenDown: Boolean = false,
+    ) {
+        dsl.execute(
+            "insert into raid_pictures (kind, name, storage_key, source_url, copied_from, taken_down, " +
+                "created_at, updated_at) values ('treasure', ?, ?, 'upload', 'upload', ?, now(), now())",
+            name,
+            key,
+            takenDown,
         )
     }
 
@@ -330,5 +417,8 @@ class EventApiTest {
 
     private companion object {
         const val T = "cast(? as timestamptz)"
+
+        /** SchaleDB's "no end" close as an older import stored it. */
+        const val NO_END = "cast('2099-12-31T15:00:00Z' as timestamptz)"
     }
 }

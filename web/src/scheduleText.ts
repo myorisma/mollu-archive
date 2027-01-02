@@ -67,7 +67,8 @@ export function scheduleErrors(error: ApiError): ScheduleError[] {
 
 /**
  * Where a refused field is, for a person: "/entries/2/studentIds/1" is "항목 3 · studentIds[1]",
- * "/sourceUrl" is "sourceUrl", the body itself "초안 전체".
+ * "/gift/rewards/0/amount" is "접속 선물 · rewards[0].amount", "/sourceUrl" is "sourceUrl", the body
+ * itself "초안 전체".
  */
 export function placeOf(path: string): string {
   if (path === '') return '초안 전체';
@@ -75,15 +76,20 @@ export function placeOf(path: string): string {
     .split('/')
     .slice(1)
     .map((part) => part.replaceAll('~1', '/').replaceAll('~0', '~'));
+  const fieldOf = (rest: string[]) =>
+    rest
+      .map((part, index) => (index === 0 ? part : /^\d+$/.test(part) ? `[${part}]` : `.${part}`))
+      .join('');
+  if (parts[0] === 'gift') {
+    const field = fieldOf(parts.slice(1));
+    return field ? `접속 선물 · ${field}` : '접속 선물';
+  }
   if (
     (parts[0] === 'entries' || parts[0] === 'coupons') &&
     parts.length >= 2 &&
     /^\d+$/.test(parts[1])
   ) {
-    const rest = parts.slice(2);
-    const field = rest
-      .map((part, index) => (index === 0 ? part : /^\d+$/.test(part) ? `[${part}]` : `.${part}`))
-      .join('');
+    const field = fieldOf(parts.slice(2));
     const item = `${parts[0] === 'coupons' ? '쿠폰' : '항목'} ${Number(parts[1]) + 1}`;
     return field ? `${item} · ${field}` : item;
   }

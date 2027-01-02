@@ -35,6 +35,7 @@
 @import "./styles/editor-layout.css";
 @import "./styles/list.css";
 @import "./styles/home.css";
+@import "./styles/home-offers.css";
 @import "./styles/home-pickups-next.css";
 @import "./styles/home-slot-date.css";
 @import "./styles/home-square-art.css";
@@ -68,11 +69,14 @@
 @import "./styles/recruitment-fields.css";
 @import "./styles/read-head.css";
 @import "./styles/raids.css";
+@import "./styles/boss-page.css";
 @import "./styles/boss-info.css";
+@import "./styles/floor-drill.css";
 @import "./styles/ranking.css";
 @import "./styles/boss-rewards.css";
 @import "./styles/coupons.css";
 @import "./styles/ranking-search.css";
+@import "./styles/boss-stats.css";
 @import "./styles/site-frame.css";
 @import "./styles/site-frame-wide.css";
 @import "./styles/late-additions.css";

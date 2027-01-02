@@ -130,9 +130,11 @@ describe('a refused press', () => {
     });
     fireEvent.click(within(card).getByRole('button', { name: '저장' }));
     await act(() => settle());
-    expect(within(card).getByRole('alert').textContent).toBe(
-      '글쓰기가 정지된 계정이라 이름을 바꿀 수 없습니다.',
-    );
+    // Not a wrong value: an error toast, and the field keeps what was typed (65.5).
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toBe('글쓰기가 정지된 계정이라 이름을 바꿀 수 없습니다.');
+    expect(alert.closest('.toast.is-error')).not.toBeNull();
+    expect(within(card).getByRole('textbox', { name: '닉네임' })).toHaveProperty('value', '새이름');
   });
 });
 

@@ -13,6 +13,7 @@ import mollu.archive.event.EnemySize
 import mollu.archive.event.EventStageMark
 import mollu.archive.event.RewardKind
 import mollu.archive.event.StageRewardType
+import mollu.archive.home.HomeOfferKind
 import mollu.archive.inquiry.InquiryKind
 import mollu.archive.inquiry.InquiryStatus
 import mollu.archive.jooq.tables.references.BOSSES
@@ -952,6 +953,35 @@ class BaseDataApiTest : BaseDataDbTest() {
         assertEquals(0, hidden.get("lobbyBackgrounds").size())
     }
 
+    @Test
+    fun `a boss carries its tall picture, null when missing or taken down`() {
+        dsl.execute(
+            """
+            insert into raid_pictures (kind, name, storage_key, taken_down, created_at, updated_at) values
+              ('boss-portrait', 'alpha', 'bosses/portrait/alpha-0123456789ab.webp', false, now(), now()),
+              ('boss-portrait', 'bravo', 'bosses/portrait/bravo-0123456789ab.webp', true, now(), now()),
+              ('boss-portrait', 'charlie', null, false, now(), now())
+            """.trimIndent(),
+        )
+
+        fun portraits() =
+            getJson("/api/v1/bosses").get("bosses").values().associate {
+                val url = it.get("portraitUrl")
+                it.get("key").stringValue() to (if (url.isNull) null else url.stringValue())
+            }
+
+        val shown = portraits()
+        assertEquals("/images/bosses/portrait/alpha-0123456789ab.webp", shown["alpha"])
+        assertEquals(null, shown["bravo"], "taken down")
+        assertEquals(null, shown["charlie"], "not filled")
+
+        // A flag on bosses/portrait/ hides them all.
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values ('assets_taken_down', 'bosses/portrait/', 'test', now())",
+        )
+        assertTrue(portraits().values.all { it == null }, portraits().toString())
+    }
+
     // -----------------------------------------------------------------------------------------
     // Seasons
     // -----------------------------------------------------------------------------------------
@@ -1161,6 +1191,8 @@ class BaseDataApiTest : BaseDataDbTest() {
                 listOf(ScheduleReason.entries.map { it.code }) +
                 // 쿠폰's reward kinds (design standard 89.7).
                 listOf(CouponRewardItem.entries.map { it.code }) +
+                // The home box 「쿠폰 · 접속 선물」 (design standard 105).
+                listOf(HomeOfferKind.entries.map { it.code }) +
                 // The report reasons (spec 11.4).
                 listOf(ReportReason.entries.map { it.code }) +
                 // 내 모집 기록 (spec 8, Step 11i).
@@ -1201,7 +1233,9 @@ class BaseDataApiTest : BaseDataDbTest() {
                     mollu.archive.basedata.RewardKind.entries,
                     RaidGrade.entries,
                 ).map { entries -> entries.map { it.code } } +
-                listOf(RankServer.entries.map { it.code })
+                listOf(RankServer.entries.map { it.code }) +
+                // 보스 통계's rank groups (japan ranking stats plan 11): `within` and `rankGroups[].within`.
+                listOf(listOf("platinum"), listOf("top1000", "platinum"))
         val enums = enums(document)
         assertTrue(enums.isNotEmpty())
         enums.forEach { assertTrue(it.filterNotNull() in codeLists, "not a list of codes: $it") }

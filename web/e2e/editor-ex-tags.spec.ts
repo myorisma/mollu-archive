@@ -127,7 +127,7 @@ test('puts an EX step tag in from the palette, and the read screen draws its tab
   expect(await seriousViolations(page), 'the editor').toEqual([]);
 
   await page.getByRole('button', { name: '저장', exact: true }).click();
-  await expect(page.getByText('저장했습니다.')).toBeVisible();
+  await expect(page.locator('.toasts').getByText('저장했습니다.', { exact: true })).toBeVisible();
 
   await page.goto(readPath(publicId));
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('태그 택틱');

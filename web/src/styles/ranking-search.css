@@ -1,4 +1,4 @@
-/* 통계 검색 /stats (direction.md 88.14): the filter box, the count row and its base line, the
+/* 보스 통계 /stats (direction.md 88.14): the filter box, the count row and its base line, the
    composition cards with their small boards, and 학생 사용률. */
 
 /* Under 40rem the first row's controls stack, each at its content width, 12px between plates. */
@@ -72,7 +72,8 @@
 
 /* A title, not a name: at 320 it may wrap. */
 .rank-item-place,
-.rank-item-clears {
+.rank-item-clears,
+.rank-item-title > span {
   white-space: nowrap;
 }
 
@@ -143,7 +144,6 @@
   --per-row: 1;
 
   display: grid;
-  /* minmax(0, …): an opened order row (about 284px) wraps instead of leaving the card at 320. */
   grid-template-columns: repeat(var(--per-row), minmax(0, max-content));
   gap: 6px 20px;
   margin: var(--space-2) 0 0;
@@ -154,9 +154,7 @@
 .rank-party {
   display: grid;
   grid-template-columns: 2.25rem minmax(0, auto);
-  grid-template-areas:
-    "label board"
-    ". open";
+  grid-template-areas: "label board";
   column-gap: var(--space-2);
   align-items: center;
   min-width: 0;
@@ -172,10 +170,6 @@
 
 .rank-board {
   grid-area: board;
-}
-
-.rank-party-open {
-  grid-area: open;
 }
 
 @container rank-item (inline-size >= 38rem) {
@@ -199,8 +193,7 @@
     grid-template-columns: auto;
     grid-template-areas:
       "label"
-      "board"
-      "open";
+      "board";
   }
 
   .rank-party-label {
@@ -239,37 +232,6 @@
 .rank-board .fcard-stars {
   scale: 1.7;
   transform-origin: bottom left;
-}
-
-.rank-opening {
-  margin-top: var(--space-1);
-}
-
-.rank-opening-head {
-  margin: 0;
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-/* The order as small cards, at the board's small card size: six with 4px gaps (about 274px) fit
-   beside the party label at 390, where 6px (284px) wrapped the sixth. */
-.rank-skill-row {
-  gap: 4px;
-}
-
-.rank-skill-row .fcard-mini {
-  --fc-w: 2.65rem;
-  --fc-h: 2.475rem;
-}
-
-/* With the board at its 0.4 zoom (under 20.5rem), the order's cards shrink as much. */
-@container rank-item (inline-size < 20.5rem) {
-  .rank-skill-row .fcard-mini {
-    --fc-w: 2.36rem;
-    --fc-h: 2.2rem;
-  }
 }
 
 .rank-assist-note {

@@ -50,7 +50,7 @@ export type EventVideo = ReturnType<typeof useEventVideo>;
 
 /**
  * One plate and, once pressed, the player in its place (90.8): nothing of YouTube before the press.
- * [picture] is what the plate shows under its 「▶ 참고 영상」 mark.
+ * [picture] is what the plate shows under its ▶ mark.
  */
 function Plate({
   playKey,
@@ -99,13 +99,13 @@ function Plate({
       onClick={(press) => play(playKey, press.currentTarget)}
     >
       {picture}
-      <span className="read-play" aria-hidden="true">
+      {/* The ▶ alone in its 36px plate (90.8, user 2027-01-02): the whole plate is the press. */}
+      <span className="read-play is-icon" aria-hidden="true">
         <PlayIcon />
-        참고 영상
       </span>
-      {/* The name, "참고 영상 재생: 한국 PV" (90.8), in words, not aria-label: an event with no
+      {/* The name, "영상 재생: 한국 PV" (90.8), in words, not aria-label: an event with no
           picture shows its name card in the plate, which aria-label would not match. */}
-      <span className="visually-hidden">참고 영상 재생: {name}</span>
+      <span className="visually-hidden">영상 재생: {name}</span>
     </button>
   );
 }

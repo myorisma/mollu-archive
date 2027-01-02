@@ -9,7 +9,7 @@ import {
   useState,
 } from 'react';
 import { useAccount } from '../account';
-import { deletePasskey, fetchMyPasskeys, type Passkey, renamePasskey } from '../api';
+import { ApiError, deletePasskey, fetchMyPasskeys, type Passkey, renamePasskey } from '../api';
 import { codeMessage, errorMessage, hasCode } from '../errorMessages';
 import { isUnauthenticated, type PasskeyOutcome, registerPasskey } from '../passkey';
 import { dateText } from '../tactic/format';
@@ -20,6 +20,7 @@ import { IgField } from './IgField';
 import { EditButton, InlineEdit } from './InlineEdit';
 import { LoadFailed } from './LoadFailed';
 import { KeyMark } from './LoginMarks';
+import type { SaveRefusal } from './Namecard';
 import { useToast } from './Toast';
 
 /**
@@ -119,7 +120,7 @@ export function PasskeySection() {
     return () => controller.abort();
   }, [load]);
 
-  async function rename(passkey: Passkey, draft: string): Promise<string | null> {
+  async function rename(passkey: Passkey, draft: string): Promise<SaveRefusal | null> {
     const label = draft.trim();
     if (label === passkey.label) return null;
     try {
@@ -132,7 +133,10 @@ export function PasskeySection() {
     } catch (error: unknown) {
       if (ended(error)) return null;
       if (hasCode(error, 'passkeyNotFound')) load();
-      return errorMessage(error, '패스키 이름을 수정하지 못했습니다.');
+      return {
+        text: errorMessage(error, '패스키 이름을 수정하지 못했습니다.'),
+        wrong: error instanceof ApiError && error.status === 400,
+      };
     }
   }
 

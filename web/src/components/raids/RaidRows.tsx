@@ -19,7 +19,7 @@ import { dateRangeText } from '../../tactic/format';
 import { useGameButton } from '../GameButton';
 import { BossArmorIcon } from '../GameIcons';
 import { KindWord } from '../KindWord';
-import { SoonTag, Tag } from '../Tag';
+import { ForecastTag, SoonTag, Tag } from '../Tag';
 import { DifficultyWord } from './BossStats';
 
 const GROUPS = [
@@ -124,7 +124,7 @@ function RaidRowView({ row, cut }: { row: RaidRow; cut: number | null }) {
         <span className="raid-date">
           <span className="raid-muted">한국</span>
           <span>{text(kr)}</span>
-          {kr.kind === 'forecast' && <span className="raid-muted">예상</span>}
+          {kr.kind === 'forecast' && <ForecastTag />}
         </span>
       </p>
       {jp && <p className="raid-jp raid-muted">일본 {text(jp)}</p>}

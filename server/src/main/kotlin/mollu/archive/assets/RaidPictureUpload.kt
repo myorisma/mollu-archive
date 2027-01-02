@@ -22,7 +22,8 @@ data class RaidPicture(
     /**
      * What is stored: PNG, but WebP for the pre-cropped 제약해제결전 background and JPEG for the drill
      * background, stored as the file it is (design standard 52.3), lossless WebP for a main story
-     * volume banner, and lossy WebP for a 제약해제결전 boss picture and a 전술 대회 map (banner WebP plan),
+     * volume banner, lossy WebP with sharp YUV for a treasure picture and a tall boss picture, and lossy WebP for a 제약해제결전 boss
+     * picture and a 전술 대회 map (banner WebP plan),
      * all converted from their PNG by the upload ([converted]).
      */
     val format: ImageFormat
@@ -42,6 +43,8 @@ data class RaidPicture(
         get() =
             when {
                 kind == RaidPictureKind.MAIN_VOLUME -> EventMainPicture::lossless
+                kind == RaidPictureKind.TREASURE -> EventMainPicture::icon
+                kind == RaidPictureKind.BOSS_PORTRAIT -> EventMainPicture::icon
                 kind == RaidPictureKind.MULTI_FLOOR_RAID && !isLobbyBg -> EventMainPicture::banner
                 kind == RaidPictureKind.ARENA_MAP -> EventMainPicture::banner
                 else -> null
@@ -88,7 +91,8 @@ data class RaidPicture(
  * the SHA-256 in the code and be at most 1 MB; a PNG holds no chunk but the picture and its colour
  * information, the WebP background starts with `RIFF…WEBP`. A main story volume banner is checked as
  * such a PNG, then stored as lossless WebP ([EventMainPicture.lossless]), a 제약해제결전 boss picture as
- * lossy WebP ([EventMainPicture.banner]); the SHA-256 in the code is the WebP's, which must be at most
+ * lossy WebP ([EventMainPicture.banner]), a treasure picture and a tall boss picture as lossy WebP with
+ * sharp YUV ([EventMainPicture.icon]); the SHA-256 in the code is the WebP's, which must be at most
  * 1 MB too. A bad or missing file stops before anything is written.
  * Nothing is ever removed here.
  */

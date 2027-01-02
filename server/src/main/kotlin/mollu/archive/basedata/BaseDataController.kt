@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse
 import mollu.archive.assets.AssetPrefixes
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
+import mollu.archive.assets.RaidPictureKind
 import mollu.archive.basedata.images.PortraitBox
 import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.BOSS_HP_BARS
@@ -13,6 +14,7 @@ import mollu.archive.jooq.tables.references.BOSS_LOBBY_BACKGROUNDS
 import mollu.archive.jooq.tables.references.BOSS_TERRAINS
 import mollu.archive.jooq.tables.references.ENEMY_STATS
 import mollu.archive.jooq.tables.references.RAID_ENEMIES
+import mollu.archive.jooq.tables.references.RAID_PICTURES
 import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.SEASON_ARMOR_TYPES
 import mollu.archive.jooq.tables.references.STUDENTS
@@ -240,7 +242,7 @@ class BaseDataController(
         description = "Every boss.",
         content = [MediaContent(schema = Schema(implementation = BossListResponse::class))],
     )
-    // Several statements (terrains, the takedown flags, lobby backgrounds, stats, then bosses): one snapshot, so
+    // Several statements (terrains, the takedown flags, lobby backgrounds, tall pictures, stats, then bosses): one snapshot, so
     // an import that commits in between cannot pair a boss with the wrong terrains. Read-only
     // REPEATABLE READ never fails to serialize.
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -254,7 +256,12 @@ class BaseDataController(
         val takenDown =
             AssetTakedown.takenDownOf(
                 dsl,
-                listOf(AssetPrefixes.BOSS_BANNER, AssetPrefixes.BOSS_INSANE, AssetPrefixes.BOSS_LOBBY_BG),
+                listOf(
+                    AssetPrefixes.BOSS_BANNER,
+                    AssetPrefixes.BOSS_INSANE,
+                    AssetPrefixes.BOSS_LOBBY_BG,
+                    AssetPrefixes.BOSS_PORTRAIT,
+                ),
             )
 
         fun shown(
@@ -272,6 +279,14 @@ class BaseDataController(
                         r.bossKey!! to BossLobbyBackground(code(r.terrain), it)
                     }
                 }.groupBy({ it.first }, { it.second })
+        // The boss page's tall pictures (spec 11.1 "Boss page tall pictures"), by boss key.
+        val portraits =
+            dsl
+                .select(RAID_PICTURES.NAME, RAID_PICTURES.STORAGE_KEY, RAID_PICTURES.TAKEN_DOWN)
+                .from(RAID_PICTURES)
+                .where(RAID_PICTURES.KIND.eq(RaidPictureKind.BOSS_PORTRAIT.value))
+                .fetch()
+                .associate { (name, key, down) -> name!! to shown(key, down!!, AssetPrefixes.BOSS_PORTRAIT) }
         val stats = bossStats()
         return BossListResponse(
             dsl
@@ -296,6 +311,7 @@ class BaseDataController(
                         bannerFace = PortraitFace.of(r.bannerFaceX, r.bannerFaceY, r.bannerScale),
                         insaneUrl = shown(r.insaneKey, r.insaneTakenDown!!, AssetPrefixes.BOSS_INSANE),
                         insaneFace = PortraitFace.of(r.insaneFaceX, r.insaneFaceY, r.insaneScale),
+                        portraitUrl = portraits[r.key],
                         lobbyBackgrounds = lobbyBackgrounds[r.key].orEmpty(),
                         stats = stats[r.externalId].orEmpty(),
                     )

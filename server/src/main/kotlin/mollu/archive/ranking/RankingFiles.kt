@@ -180,13 +180,6 @@ class RankingFiles(
         return query("select rank from f.complete_runs order by rank") { it.int(1, "rank") }.toIntArray()
     }
 
-    /** The file has the opening skill order: `mulligan` as numbers (old files have a BOOLEAN that is always false). */
-    fun hasOpening(armor: ArmorType?): Boolean =
-        query(
-            "select data_type from information_schema.columns where table_catalog = 'f' and table_schema = 'main' " +
-                "and table_name = '${studentsTable(armor)}' and column_name = 'mulligan'",
-        ) { it.text(1, "data type") }.singleOrNull().let { it != null && it != "BOOLEAN" }
-
     /** The rows of the runs table for [armor] (null: 총력전). */
     fun runCount(armor: ArmorType?): Long = cappedTable(runsTable(armor))
 
@@ -211,12 +204,12 @@ class RankingFiles(
             throw RaidRefusedException("$dbName table ${runsTable(armor)} has $runs rows, more than $maxRows")
         }
         if (runs != distinct) throw RaidRefusedException("$dbName table ${runsTable(armor)} has a runid twice")
-        val opening = hasOpening(armor)
         val score = if (armor == null) "c.point" else "c.\"${fileName(armor)}_point\""
+        // 대결전: the total as well, the score the season's rank goes by.
+        val total = if (armor == null) "" else ", c.point"
         val sql =
             "select c.rank, $score, cast(c.crunid as bigint), r.runid, " +
-                "s.sid, cast(s.build as varchar), s.slot, cast(s.assist as boolean), " +
-                (if (opening) "s.mulligan" else "null") +
+                "s.sid, cast(s.build as varchar), s.slot, cast(s.assist as boolean)$total" +
                 " from f.${runsTable(armor)} r join f.${studentsTable(armor)} s on s.runid = r.runid " +
                 "join f.complete_runs c on cast(c.crunid as bigint) = cast(r.crunid as bigint) " +
                 "order by c.rank, c.crunid, r.runid, s.slot"
@@ -225,6 +218,7 @@ class RankingFiles(
                 var current: Long? = null
                 var rank = 0
                 var points = 0
+                var totalPoints: Int? = null
                 val parties = mutableListOf<Party>()
                 var members = mutableListOf<Member>()
                 var run: Long? = null
@@ -238,7 +232,7 @@ class RankingFiles(
 
                 fun endClear() {
                     endParty()
-                    if (parties.isNotEmpty()) consume(Clear(rank, points, parties.toList()))
+                    if (parties.isNotEmpty()) consume(Clear(rank, points, parties.toList(), totalPoints))
                     parties.clear()
                 }
                 while (rows.next()) {
@@ -255,6 +249,7 @@ class RankingFiles(
                         inClear = 0
                         rank = rows.int(1, "rank")
                         points = rows.int(2, "point")
+                        totalPoints = if (armor == null) null else rows.int(9, "total point")
                         run = null
                     }
                     // One crafted clear could hold the whole table before the cap on sets is reached.
@@ -274,7 +269,6 @@ class RankingFiles(
                             build = Build.fromFile(rows.text(6, "build")),
                             slot = rows.int(7, "slot"),
                             assist = rows.bool(8, "assist"),
-                            opening = if (opening) rows.intOrNull(9, "mulligan") else null,
                         )
                 }
                 endClear()

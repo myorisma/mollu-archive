@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, use, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import type { Difficulty } from '../../api';
 import {
   barsText,
@@ -11,6 +12,7 @@ import {
 } from '../../bossStats';
 import { DIFFICULTY_GAME_WORDS, DIFFICULTY_LABELS } from '../../labels';
 import { TableScroll } from '../TableScroll';
+import { PairForm } from './BossShell';
 
 /**
  * A difficulty as static text (direction.md 100): the English word for the eye, the Korean word
@@ -46,10 +48,13 @@ function Unknown({ word }: { word: string }) {
 
 /**
  * Whether [element]'s content box is at least [rem] wide, followed as it changes. False until
- * measured, and where there is no ResizeObserver.
+ * measured, and where there is no ResizeObserver. Measured again at once when the pair beside
+ * 보스 스킬 stacks or unstacks ([PairForm]).
  */
 function useWiderThan(element: HTMLElement | null, rem: number): boolean {
   const [wide, setWide] = useState(false);
+  const { stacked, settled } = use(PairForm);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: [stacked] changes the width to measure
   useLayoutEffect(() => {
     if (!element || typeof ResizeObserver !== 'function') return;
     const root = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
@@ -63,10 +68,12 @@ function useWiderThan(element: HTMLElement | null, rem: number): boolean {
     };
     // Before the first paint, so a wide screen never draws the one table first.
     measure();
-    const observer = new ResizeObserver(measure);
+    const observer = new ResizeObserver(() => flushSync(measure));
     observer.observe(element);
     return () => observer.disconnect();
-  }, [element, rem]);
+  }, [element, rem, stacked]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: told once the form has changed
+  useLayoutEffect(() => settled(), [wide]);
   return wide;
 }
 
@@ -152,6 +159,8 @@ export function BossStats({
 function useNamesAbove(table: HTMLTableElement | null, bossColumn: boolean): boolean {
   const [above, setAbove] = useState(false);
   const need = useRef(0);
+  const { stacked, settled } = use(PairForm);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: [stacked] changes the box to measure
   useLayoutEffect(() => {
     const box = table?.parentElement;
     if (!bossColumn || !box || typeof ResizeObserver !== 'function') return;
@@ -162,12 +171,14 @@ function useNamesAbove(table: HTMLTableElement | null, bossColumn: boolean): boo
       } else if (above && box.clientWidth >= need.current) setAbove(false);
     };
     measure();
-    const observer = new ResizeObserver(measure);
+    const observer = new ResizeObserver(() => flushSync(measure));
     observer.observe(box);
     // The table too: it can grow without the box changing (the fonts loading).
     if (table) observer.observe(table);
     return () => observer.disconnect();
-  }, [table, bossColumn, above]);
+  }, [table, bossColumn, above, stacked]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: told once the form has changed
+  useLayoutEffect(() => settled(), [above]);
   // A measure taken in the fallback font is not the real one: measure again once the fonts load.
   useEffect(() => {
     let live = true;

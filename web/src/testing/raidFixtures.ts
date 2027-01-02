@@ -21,6 +21,7 @@ export const boss = (key: string, changes: Partial<Boss> = {}): Boss => ({
   bannerFace: { x: 50, y: 50, scale: 1 },
   insaneUrl: null,
   insaneFace: { x: 50, y: 50, scale: 1 },
+  portraitUrl: null,
   lobbyBackgrounds: [],
   stats: [],
   ...changes,

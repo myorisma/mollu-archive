@@ -1,19 +1,12 @@
-/* 순위 보상 and 점수 보상 on the boss page (88.8 to 88.10). After boss-info.css, whose container
-   raid-main these use. */
+/* 순위 보상 and 점수 보상 on the boss page (88.8 to 88.10), the 보상 tab (88.16). After boss-info.css. */
 
-/* One surface after 시즌, at most 50rem like the other cards until the right part reaches 52rem. */
+/* One surface, at most 50rem like the other cards until the tab panel reaches 52rem (raids.css). */
 .raid-rewards {
   --reward-hair: color-mix(in srgb, var(--ink) 12%, transparent);
 
   box-sizing: border-box;
   max-width: 50rem;
   margin-top: var(--space-6);
-}
-
-@container raid-main (inline-size >= 52rem) {
-  .raid-main > .raid-rewards {
-    max-width: none;
-  }
 }
 
 .page .raid-rewards h2 {

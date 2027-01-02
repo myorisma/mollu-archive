@@ -279,6 +279,11 @@ data class BossResponse(
      */
     val insaneUrl: String?,
     val insaneFace: PortraitFace,
+    /**
+     * The tall picture of the boss page's head card (spec 8, 11.1 "Boss page tall pictures"); null
+     * without one or taken down (the row or `bosses/portrait/`): the page then shows the banner.
+     */
+    val portraitUrl: String?,
     /** The lobby backgrounds that are shown, one per terrain at most. */
     val lobbyBackgrounds: List<BossLobbyBackground>,
     /**

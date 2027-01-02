@@ -14,6 +14,7 @@ import {
   settle,
   signupStatus,
 } from '../testing/fakeServer';
+import { doneToast } from '../testing/toasts';
 
 const goTo = vi.hoisted(() => vi.fn());
 vi.mock('../navigation', async (importOriginal) => ({
@@ -442,7 +443,8 @@ describe('step 2: 약관 동의', () => {
     expect(server.requests()).not.toContain('DELETE /api/v1/signup');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(address(router)).toBe('/');
-    expect(screen.getByText('탈퇴했습니다.')).toBeTruthy();
+    // A done toast (direction.md 65.5).
+    await waitFor(() => expect(doneToast()).toBe('탈퇴했습니다.'));
   });
 
   it('keeps a refused leave in the confirm, with the server line', async () => {

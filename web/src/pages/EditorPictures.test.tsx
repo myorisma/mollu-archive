@@ -83,7 +83,7 @@ async function openEditor() {
 }
 
 const card = (stepId: string) => document.getElementById(`card-${stepId}`) as HTMLElement;
-const openCard = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const openCard = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const slot = (stepId: string) => card(stepId).querySelectorAll<HTMLElement>('.picture-slot');
 const fileInput = (stepId: string) =>
   card(stepId).querySelector('input[type="file"]') as HTMLInputElement;
@@ -207,6 +207,8 @@ describe('the picture slot', () => {
     await choose('s1');
     expect(slot('s1')[0].classList).toContain('is-failed');
     expect(card('s1').textContent).toContain('읽을 수 없는 그림입니다.');
+    // A failure in this visit is announced (direction.md 32.10, from 2026-12-24).
+    expect(within(card('s1')).getByRole('alert').textContent).toContain('읽을 수 없는 그림입니다.');
   });
 
   it('removes the picture with 지우기, and the undo brings it back', async () => {
@@ -619,6 +621,8 @@ describe('a picture the server no longer has', () => {
 
 describe('a picture the worker gave up on (plan 5.1)', () => {
   const GIVEN_UP = '그림을 저장하지 못했습니다. 다시 골라 주세요.';
+  // The closed card's button says 「그림 실패」 after its band.
+  const GIVEN_UP_CARD = /^코스트 6\.5 ?그림 실패$/;
 
   /** The saved tactic has no picture; its draft names [id], which the edit answer lacks. */
   function draftNaming(id: string) {
@@ -634,13 +638,63 @@ describe('a picture the worker gave up on (plan 5.1)', () => {
     await openEditor();
     fireEvent.click(screen.getByRole('button', { name: '이어서 편집' }));
     await act(() => settle());
-    openCard('코스트 6.5');
+    openCard(GIVEN_UP_CARD);
 
     expect(slot('s1')).toHaveLength(1);
     expect(slot('s1')[0].classList).toContain('is-failed');
     expect(card('s1').textContent).toContain(GIVEN_UP);
     expect(within(card('s1')).getByRole('button', { name: '다시 고르기' })).toBeTruthy();
     expect(card('s1').textContent).not.toContain('지워진 그림이라');
+  });
+
+  it('says the reason as plain text, and the closed card shows 그림 실패 after its band (32.10)', async () => {
+    editServer({}, draftNaming('p_gaveup'));
+    await openEditor();
+    fireEvent.click(screen.getByRole('button', { name: '이어서 편집' }));
+    await act(() => settle());
+
+    // Closed: the soft warn tag right after the band, inside the card's button.
+    const band = card('s1').querySelector('.timing-band') as HTMLElement;
+    const tag = band.nextElementSibling as HTMLElement;
+    expect([...tag.classList]).toEqual(
+      expect.arrayContaining(['plate-tag', 'is-warn', 'is-soft', 'is-s']),
+    );
+    expect(tag.textContent).toBe('그림 실패');
+    expect(card('s2').querySelector('.plate-tag')).toBeNull();
+
+    openCard(GIVEN_UP_CARD);
+    expect(card('s1').textContent).toContain(GIVEN_UP);
+    expect(within(card('s1')).queryByRole('alert')).toBeNull();
+    expect(card('s1').querySelector('.plate-tag')).toBeNull();
+  });
+
+  it('keeps 그림 실패 through a save; a new pick takes it off, and so does 지우기 after it', async () => {
+    editServer(
+      { [UPLOAD]: () => uploaded('p_new'), [PUT]: () => answerSaved([], '임시저장 제목') },
+      draftNaming('p_gaveup'),
+    );
+    await openEditor();
+    fireEvent.click(screen.getByRole('button', { name: '이어서 편집' }));
+    await act(() => settle());
+    const tag = () => card('s1').querySelector('.plate-tag');
+    expect(tag()?.textContent).toBe('그림 실패');
+    // A save leaves it (design, 2027-01-02): only a new pick, a removal or a reopen ends it.
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await act(() => settle());
+    expect(tag()?.textContent).toBe('그림 실패');
+
+    openCard(GIVEN_UP_CARD);
+    await choose('s1');
+    openCard('코스트 6.5');
+    expect(card('s1').querySelector('.picture-thumb')).toBeTruthy();
+    expect(tag()).toBeNull();
+
+    openCard('코스트 6.5');
+    fireEvent.click(within(card('s1')).getByRole('button', { name: '지우기' }));
+    await act(() => settle());
+    openCard('코스트 6.5');
+    expect(card('s1').querySelector('.picture-thumb')).toBeNull();
+    expect(tag()).toBeNull();
   });
 
   it('is replaced by the next pick, and the save never sends the given-up ID', async () => {
@@ -651,7 +705,7 @@ describe('a picture the worker gave up on (plan 5.1)', () => {
     await openEditor();
     fireEvent.click(screen.getByRole('button', { name: '이어서 편집' }));
     await act(() => settle());
-    openCard('코스트 6.5');
+    openCard(GIVEN_UP_CARD);
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
     await act(() => settle());
     expect(lastSaved(server)[0]).not.toHaveProperty('picture');
@@ -671,7 +725,7 @@ describe('a picture the worker gave up on (plan 5.1)', () => {
 });
 
 describe('a picture the server no longer has, after an undo', () => {
-  it('comes off with the undo notice and [다시 실행] when the undo takes it off', async () => {
+  it('comes off with the undo toast and its [다시 실행] when the undo takes it off (65.5)', async () => {
     editServer({ [UPLOAD]: () => uploaded('p_new') }, tacticWith({}, []));
     await openEditor();
     openCard('코스트 6.5');
@@ -679,12 +733,87 @@ describe('a picture the server no longer has, after an undo', () => {
     fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
     await act(() => settle());
 
-    expect(card('s1').textContent).toContain('되돌리기로 이 카드의 그림이 빠졌습니다');
-    const note = card('s1').querySelector('.picture-note') as HTMLElement;
-    fireEvent.click(within(note).getByRole('button', { name: '다시 실행' }));
+    // The undo's own toast says it, with 다시 실행; the card has no line of its own.
+    expect(card('s1').querySelector('.picture-note')).toBeNull();
+    // Only that sentence: no "실행 취소: …" before it (design, PR 701).
+    const pill = document.querySelector('.toast:has(.toast-action)') as HTMLElement;
+    expect(pill.querySelector('.toast-text')?.textContent).toBe(
+      '되돌리기로 이 카드의 그림이 빠졌습니다',
+    );
+    fireEvent.click(within(pill).getByRole('button', { name: '다시 실행' }));
     await act(() => settle());
     expect(within(card('s1')).getByRole('img', { name: '카드 그림 · 6.5' })).toBeTruthy();
     expect(card('s1').querySelector('.picture-note')).toBeNull();
+  });
+
+  const undoToast = () => document.querySelector('.toast:has(.toast-action)');
+
+  it('takes its toast away when a save drops pictures from the cards', async () => {
+    editServer(
+      { [UPLOAD]: () => uploaded('p_new'), [PUT]: () => answerSaved(['p_kept'], '바뀐 제목') },
+      tacticWith({ s2: 'p_kept' }, ['p_kept']),
+    );
+    await openEditor();
+    fireEvent.change(screen.getByRole('textbox', { name: '택틱 제목' }), {
+      target: { value: '바뀐 제목' },
+    });
+    openCard('코스트 6.5');
+    await choose('s1');
+    fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
+    await act(() => settle());
+    expect(undoToast()).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await act(() => settle());
+    await waitFor(() => expect(undoToast()).toBeNull());
+  });
+
+  it('takes its toast away when a save deletes the picture the undo took off', async () => {
+    const server = editServer(
+      { [UPLOAD]: () => uploaded('p_new'), [PUT]: savedAnswer },
+      tacticWith({}, []),
+    );
+    await openEditor();
+    openCard('코스트 6.5');
+    await choose('s1');
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await act(() => settle());
+    expect(lastSaved(server)[0]).toMatchObject({ picture: { id: 'p_new' } });
+    fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
+    await act(() => settle());
+    expect(undoToast()).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await act(() => settle());
+    expect(lastSaved(server)[0]).not.toHaveProperty('picture');
+    await waitFor(() => expect(undoToast()).toBeNull());
+  });
+
+  it('takes its toast away when the content is replaced (버리기)', async () => {
+    const draft = { v: 2, tactic: { ...tacticWith({}, []).tactic, title: '임시저장 제목' } };
+    editServer(
+      {
+        [UPLOAD]: () => uploaded('p_new'),
+        'PUT /api/v1/tactics/T1/draft': () =>
+          Response.json({ revision: 4, draftSavedAt: '2026-11-28T02:00:00Z' }),
+        'DELETE /api/v1/tactics/T1/draft?*': () => Response.json({ revision: 5 }),
+      },
+      tacticWith({}, [], { draft, draftSavedAt: '2026-11-28T01:00:00Z' }),
+    );
+    await openEditor();
+    fireEvent.click(screen.getByRole('button', { name: '이어서 편집' }));
+    await act(() => settle());
+    openCard('코스트 6.5');
+    await choose('s1');
+    fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
+    await act(() => settle());
+    expect(undoToast()).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: '버리기' }));
+    const dialog = screen.getByRole('dialog', { name: '임시저장본을 버릴까요?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: '버리기' }));
+    await act(() => settle());
+    await waitFor(() => expect(undoToast()).toBeNull());
   });
 
   it('is dropped when the undo crosses the save that deleted it, with no [다시 실행]', async () => {
@@ -707,6 +836,26 @@ describe('a picture the server no longer has, after an undo', () => {
     await waitFor(() =>
       expect(within(card('s1')).getByRole('button', { name: /그림 등록/ })).toBeTruthy(),
     );
+  });
+});
+
+describe("a card brought back by the delete toast's 되돌리기 after a save", () => {
+  it('drops the picture that save deleted, so the next save never sends it', async () => {
+    const server = editServer({ [PUT]: savedAnswer }, tacticWith({ s1: 'p_live' }, ['p_live']));
+    await openEditor();
+    fireEvent.click(within(card('s1')).getByRole('button', { name: /카드 삭제$/ }));
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await act(() => settle());
+    expect(card('s1')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: '되돌리기' }));
+    await act(() => settle());
+    expect(card('s1').querySelector('.picture-note')?.textContent).toContain(
+      '저장한 뒤 지운 그림이라 되살릴 수 없어 이 카드에서 빠졌습니다',
+    );
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await act(() => settle());
+    expect(lastSaved(server)[0]).not.toHaveProperty('picture');
   });
 });
 

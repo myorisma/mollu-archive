@@ -141,7 +141,7 @@ test('퍼펙트 적용 fills and shuts a row, is saved, and is shown in the prev
   await preview.close();
 
   await save(page).click();
-  await expect(page.getByText('저장했습니다.')).toBeVisible();
+  await expect(page.locator('.toasts').getByText('저장했습니다.', { exact: true })).toBeVisible();
 
   // The editor opens with what was saved.
   await page.reload();
@@ -256,7 +256,7 @@ test('the star cell takes a press, a 전무 star at any star, a press again or D
 
   await starRadio(page, who, '전무 3').click();
   await save(page).click();
-  await expect(page.getByText('저장했습니다.')).toBeVisible();
+  await expect(page.locator('.toasts').getByText('저장했습니다.', { exact: true })).toBeVisible();
   await page.reload();
   await expect(titleBox(page)).toBeVisible();
   await expectStar(page, who, '전무 3');

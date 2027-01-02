@@ -1,17 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { onlyRule } from '../testing/styleRules';
 
-describe('the party notice (direction.md 29.4, 29.9)', () => {
-  it("gives 되돌리기 the lock's off look in the locked editor", () => {
-    const off = onlyRule('.editor-lock.is-locked .party-undo::before');
-    expect([off.get('background'), off.get('outline')]).toEqual([
-      'none',
-      '1.5px dashed var(--line-off)',
-    ]);
-    expect(onlyRule('.editor-lock.is-locked .party-undo').get('color')).toBe('var(--ink-muted)');
-  });
-});
-
 describe('the editor card side layout (direction.md 37.2, 37.4)', () => {
   const WIDE = ['@container steps (inline-size >= 70rem)'];
 

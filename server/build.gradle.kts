@@ -581,7 +581,8 @@ tasks.register<BootRun>("fillStoryPictures") {
 }
 
 // `mollu raid-pictures <kind> <folder> [store]`: uploads the 미래시 card pictures of one kind
-// (multi-floor-raid, drill-enemy, timeattack-rule, arena-map, main-volume) from a local folder (spec 11.1) into the
+// (multi-floor-raid, drill-enemy, timeattack-rule, arena-map, main-volume, treasure, boss-portrait) from a local folder
+// (spec 11.1) into the
 // asset store, storage/assets/ by default or s3://<bucket>/. No Spring context and no database.
 tasks.register<JavaExec>("uploadRaidPictures") {
     description =
@@ -590,8 +591,8 @@ tasks.register<JavaExec>("uploadRaidPictures") {
     mainClass = "mollu.archive.assets.RaidPictureUploadKt"
     classpath = sourceSets.main.get().runtimeClasspath
     workingDir = repoRoot.asFile
-    // The main story volume banners, the 제약해제결전 boss pictures and the arena maps are encoded as WebP
-    // through JNI libwebp.
+    // The main story volume banners, the 제약해제결전 boss pictures, the arena maps and the treasure pictures
+    // are encoded as WebP through JNI libwebp.
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     providers.gradleProperty("raidPictureKind").orNull?.let { args("--kind=$it") }
     providers.gradleProperty("raidPictureSource").orNull?.let { args("--source=$it") }

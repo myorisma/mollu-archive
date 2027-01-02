@@ -7,6 +7,7 @@ import {
   type Curve,
   canZoomIn,
   clampRange,
+  manDigits,
   manText,
   pointerAt,
   rankTick,
@@ -26,11 +27,13 @@ const season = (changes: Partial<RankingSeason>): RankingSeason => ({
   runs: 60_000,
   teamRuns: 0,
   teamsCompleteToRank: 0,
-  hasOpeningOrder: false,
   platinumRank: 20_000,
   cut: 39_000_000,
   difficulties: [],
   importedAt: '2026-12-28T00:00:00Z',
+  armorCuts: [],
+  platinumTeamClears: [],
+  top1000TeamClears: [],
   ...changes,
 });
 
@@ -73,6 +76,15 @@ describe('the words', () => {
     expect(manText(0)).toBe('0');
     expect(approxText(39_366_880)).toBe('약 3,937만 점');
     expect(approxText(9_999)).toBe('1만 점 미만');
+  });
+
+  it('writes a finer bar’s score with the digits its width needs (88.17 "Steps")', () => {
+    expect(manDigits(10_000)).toBe(0);
+    expect(manDigits(5_000)).toBe(1);
+    expect(manDigits(2_000)).toBe(1);
+    expect(manDigits(200)).toBe(2);
+    expect(manText(26_106_200, manDigits(200))).toBe('2,610.62만');
+    expect(manText(26_106_000, manDigits(2_000))).toBe('2,610.6만');
   });
 });
 

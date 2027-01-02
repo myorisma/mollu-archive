@@ -300,8 +300,10 @@ test('in forced colours the written mark keeps its words in CanvasText (103)', a
   await page.emulateMedia({ forcedColors: 'active' });
   await page.goto('/me/recruitment');
   const mark = page.locator('#record-1 .rr-stars .first-mark');
-  await expect(mark.locator('.first-mark-text')).toHaveCount(1);
-  const colours = await mark.evaluate((element) => {
+  // The words themselves, found again when evaluated: the mark can be drawn anew in between.
+  const words = mark.locator('.first-mark-text');
+  await expect(words).toBeVisible();
+  const colours = await words.evaluate((element) => {
     const system = (value: string) => {
       const probe = document.createElement('span');
       probe.style.color = value;
@@ -310,7 +312,7 @@ test('in forced colours the written mark keeps its words in CanvasText (103)', a
       probe.remove();
       return colour;
     };
-    const text = getComputedStyle(element.querySelector('.first-mark-text') as HTMLElement);
+    const text = getComputedStyle(element);
     return { words: text.color === system('CanvasText') };
   });
   expect(colours).toEqual({ words: true });

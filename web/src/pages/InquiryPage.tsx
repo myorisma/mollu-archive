@@ -15,7 +15,7 @@ import { IgField, IgTextArea } from '../components/IgField';
 import { LoadFailed } from '../components/LoadFailed';
 import { useLoginPopup } from '../components/LoginPopup';
 import { Tag } from '../components/Tag';
-import { useToast } from '../components/Toast';
+import { useFailureToast, useToast } from '../components/Toast';
 import { errorMessage } from '../errorMessages';
 import {
   BODY_MAX,
@@ -170,7 +170,8 @@ function sendFailure(error: unknown): string {
   if (error instanceof ApiError && error.status === 429 && (error.retryAfter ?? 0) > 60) {
     return '오늘은 더 보낼 수 없습니다. 내일 다시 보내 주세요.';
   }
-  return errorMessage(error, '보내지 못했습니다. 다시 시도해 주세요.');
+  // The lead only: each reason already says what to do next.
+  return errorMessage(error, '보내지 못했습니다.');
 }
 
 function MemberInquiry({
@@ -190,7 +191,8 @@ function MemberInquiry({
   const [url, setUrl] = useState(arrival.report ?? '');
   const [email, setEmail] = useState('');
   const [problems, setProblems] = useState<Problem[]>([]);
-  const [failure, setFailure] = useState<string | null>(null);
+  // A send that failed with no field to fix: an error toast (65.5), until the next press.
+  const failure = useFailureToast();
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState<MyInquiry[]>([]);
   const fields = {
@@ -215,7 +217,7 @@ function MemberInquiry({
 
   async function submit() {
     if (sending) return;
-    setFailure(null);
+    failure(null);
     const found = problemsOf({ kind, reason, body, url, email });
     if (found.length > 0) {
       refuse(found);
@@ -246,7 +248,7 @@ function MemberInquiry({
         ...new Set(refused.flatMap((each) => PROBLEM_OF_PATH[each.path] ?? [])),
       ] as Problem[];
       if (mapped.length > 0) refuse(mapped);
-      else setFailure(sendFailure(error));
+      else failure(sendFailure(error));
     } finally {
       setSending(false);
     }
@@ -392,11 +394,6 @@ function MemberInquiry({
           {fieldError('email')}
         </div>
         {from && <p className="inquiry-from">보낸 곳: {from}</p>}
-        {failure && (
-          <p role="alert" className="inline-error">
-            {failure}
-          </p>
-        )}
         <p>
           <button
             type="submit"

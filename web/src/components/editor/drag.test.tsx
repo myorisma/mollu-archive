@@ -11,6 +11,7 @@ import { editResponse, editServer } from '../../testing/editorFixtures';
 import { settle } from '../../testing/fakeServer';
 import { EXAMPLE } from '../../testing/tacticFixtures';
 import { tacticStore } from '../../testing/tacticStore';
+import { doneToast } from '../../testing/toasts';
 
 // Plan step 9, section 6, test 2: while something is carried the screen shows where it would land
 // and the document stays as it is; the drop makes one change, a cancel none, and no draft is sent
@@ -567,11 +568,8 @@ describe('the block tools', () => {
     });
 
     expect(shown()[0]).toBe('s1:b2');
-    // In the steps header's status line, and said once (direction.md 29.8, C13).
-    expect(document.querySelector('.steps-status')?.textContent).toBe('블록을 삭제했습니다.');
-    expect(document.querySelector('[aria-live="polite"].visually-hidden')?.textContent).toBe(
-      '블록을 삭제했습니다.',
-    );
+    // A done toast, said once through its live region (direction.md 29.8, C13, 65.5).
+    expect(doneToast()).toBe('블록을 삭제했습니다.');
     expect(document.activeElement).toBe(block('b2'));
     // No undo notice (direction.md 29.6): the document undo covers it.
     expect(screen.queryByRole('button', { name: '되돌리기' })).toBeNull();

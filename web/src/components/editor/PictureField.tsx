@@ -165,7 +165,7 @@ export function PictureField({ party, step }: { party: number; step: CardStep })
   // A failed upload on a registered card is a failed replace: the slot stays registered and its
   // reason shows under the row. Only a failed first upload gives the failed slot, and so does a
   // draft's picture the worker gave up on (plan 5.1), until the next pick.
-  const givenUp = upload.kind === 'idle' && !known && pictures.givenUp(step.id);
+  const givenUp = upload.kind === 'idle' && pictures.givenUp(step);
   const failedFirst = (upload.kind === 'failed' && !known) || givenUp;
   const failedReason = upload.kind === 'failed' ? upload.reason : GIVEN_UP_PICTURE;
   const failedReplace = upload.kind === 'failed' && known ? upload.reason : null;
@@ -240,7 +240,9 @@ export function PictureField({ party, step }: { party: number; step: CardStep })
             </button>
           </div>
         ) : failedFirst ? (
-          <p className="picture-reason" role="alert">
+          // Announced only for a failure in this visit; a given-up picture's reason, there on
+          // load, is plain text (direction.md 32.10, from 2026-12-24).
+          <p className="picture-reason" role={upload.kind === 'failed' ? 'alert' : undefined}>
             {failedReason}
           </p>
         ) : (
@@ -271,7 +273,7 @@ export function PictureField({ party, step }: { party: number; step: CardStep })
           관리자가 이 카드의 그림을 지웠습니다. 지운 이유: {removedReason}
         </p>
       )}
-      {note && <PictureNoteLine note={note} onRedo={pictures.redo} />}
+      {note && <PictureNoteLine note={note} />}
       <input
         ref={input}
         type="file"

@@ -102,7 +102,7 @@ describe('영상 (90.8)', () => {
   it('is absent for an event with no video, and every challenge says it has no guide', async () => {
     OFFICIAL_VIDEOS.push({ eventIds: [802], region: 'kr', kind: 'pv', videoId: 'aaaaaaaaaaa' });
     await openEvent();
-    expect(h2s()).toEqual(['보너스 학생', '스테이지']);
+    expect(h2s()).toEqual(['재화 보너스 학생', '스테이지']);
     expect(screen.getAllByText('아직 고른 공략 영상이 없어요.')).toHaveLength(3);
     expect(frames()).toHaveLength(0);
   });
@@ -114,7 +114,7 @@ describe('영상 (90.8)', () => {
       { eventIds: [800, 801], region: 'kr', kind: 'music', videoId: 'ccccccccccc' },
     );
     await openEvent();
-    expect(h2s()).toEqual(['영상', '보너스 학생', '스테이지']);
+    expect(h2s()).toEqual(['영상', '재화 보너스 학생', '스테이지']);
     const videos = screen.getByRole('region', { name: '영상' });
     expect(
       within(videos)
@@ -123,7 +123,7 @@ describe('영상 (90.8)', () => {
     ).toEqual(['한국', '일본']);
     const plates = within(videos).getAllByRole('button');
     expect(plates).toHaveLength(3);
-    ['참고 영상 재생: 한국 PV 1', '참고 영상 재생: 한국 PV 2', '참고 영상 재생: 한국 음악'].forEach(
+    ['영상 재생: 한국 PV 1', '영상 재생: 한국 PV 2', '영상 재생: 한국 음악'].forEach(
       (name, index) => {
         expect(within(videos).getByRole('button', { name })).toBe(plates[index]);
       },
@@ -147,7 +147,7 @@ describe('영상 (90.8)', () => {
     expect(frames()).toHaveLength(0);
     expect(document.body.innerHTML).not.toContain('youtube');
 
-    fireEvent.click(screen.getByRole('button', { name: '참고 영상 재생: 한국 PV' }));
+    fireEvent.click(screen.getByRole('button', { name: '영상 재생: 한국 PV' }));
     expect(frames().map((frame) => frame.src)).toEqual([
       'https://www.youtube-nocookie.com/embed/aaaaaaaaaaa?autoplay=1',
     ]);
@@ -155,21 +155,19 @@ describe('영상 (90.8)', () => {
     expect(screen.getByRole('link', { name: /YouTube에서 보기/ }).getAttribute('href')).toBe(
       'https://www.youtube.com/watch?v=aaaaaaaaaaa',
     );
-    expect(screen.queryByRole('button', { name: '참고 영상 재생: 한국 PV' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '영상 재생: 한국 PV' })).toBeNull();
 
     // Another press closes the first: its plate comes back, the new player takes the focus.
-    fireEvent.click(screen.getByRole('button', { name: '참고 영상 재생: 일본 PV' }));
+    fireEvent.click(screen.getByRole('button', { name: '영상 재생: 일본 PV' }));
     expect(frames().map((frame) => frame.src)).toEqual([
       'https://www.youtube-nocookie.com/embed/bbbbbbbbbbb?autoplay=1',
     ]);
     expect(document.activeElement).toBe(frames()[0]);
-    screen.getByRole('button', { name: '참고 영상 재생: 한국 PV' });
+    screen.getByRole('button', { name: '영상 재생: 한국 PV' });
 
     fireEvent.click(screen.getByRole('button', { name: '영상 닫기' }));
     expect(frames()).toHaveLength(0);
-    expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: '참고 영상 재생: 일본 PV' }),
-    );
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: '영상 재생: 일본 PV' }));
   });
 
   it('holds the place with a quiet panel while the player is small', async () => {
@@ -186,7 +184,7 @@ describe('영상 (90.8)', () => {
     );
     OFFICIAL_VIDEOS.push({ eventIds: [801], region: 'kr', kind: 'pv', videoId: 'aaaaaaaaaaa' });
     await openEvent();
-    fireEvent.click(screen.getByRole('button', { name: '참고 영상 재생: 한국 PV' }));
+    fireEvent.click(screen.getByRole('button', { name: '영상 재생: 한국 PV' }));
     act(() =>
       seen?.([{ isIntersecting: false, boundingClientRect: { bottom: -20 } as DOMRectReadOnly }]),
     );
@@ -219,9 +217,7 @@ describe('챌린지 guides (90.8)', () => {
     );
     expect(frames()).toHaveLength(0);
 
-    fireEvent.click(
-      within(second).getByRole('button', { name: '참고 영상 재생: 공략 영상 가짜 채널' }),
-    );
+    fireEvent.click(within(second).getByRole('button', { name: '영상 재생: 공략 영상 가짜 채널' }));
     expect(frames().map((frame) => frame.src)).toEqual([
       'https://www.youtube-nocookie.com/embed/ggggggggggg?autoplay=1',
     ]);
@@ -259,7 +255,7 @@ describe('the page stays put (review of code PR 603)', () => {
       { eventIds: [801], region: 'kr', kind: 'pv', videoId: 'bbbbbbbbbbb' },
     );
     await openEvent();
-    fireEvent.click(screen.getByRole('button', { name: '참고 영상 재생: 한국 PV 1' }));
+    fireEvent.click(screen.getByRole('button', { name: '영상 재생: 한국 PV 1' }));
     const slot = document.querySelector('.read-player-slot') as Element;
     const label = document.querySelector('.ev-video-label') as Element;
     const row = document.querySelector('.ev-stage') as Element;
@@ -284,8 +280,8 @@ describe('the page stays put (review of code PR 603)', () => {
       { eventIds: [801], region: 'kr', kind: 'pv', videoId: 'bbbbbbbbbbb' },
     );
     await openEvent();
-    fireEvent.click(screen.getByRole('button', { name: '참고 영상 재생: 한국 PV 1' }));
-    const second = screen.getByRole('button', { name: '참고 영상 재생: 한국 PV 2' });
+    fireEvent.click(screen.getByRole('button', { name: '영상 재생: 한국 PV 1' }));
+    const second = screen.getByRole('button', { name: '영상 재생: 한국 PV 2' });
     const place = second.closest('li') as Element;
     // PV 1's player closes above it: without a fix the pressed place jumps up by 200.
     fakeBoxes([[place, { top: 400 }, { top: 200 }]]);
@@ -313,13 +309,13 @@ describe('a guide on a run switch (review of code PR 603)', () => {
     } as unknown as EventDetail;
     GUIDE_VIDEOS.push({ eventId: 801, number: 1, videoId: 'ggggggggggg', channel: '가짜 채널' });
     await openEvent(detail);
-    fireEvent.click(screen.getByRole('button', { name: '참고 영상 재생: 공략 영상 가짜 채널' }));
+    fireEvent.click(screen.getByRole('button', { name: '영상 재생: 공략 영상 가짜 채널' }));
     expect(frames()).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: '원본' }));
     expect(frames()).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: '복각' }));
     expect(frames()).toHaveLength(0);
-    screen.getByRole('button', { name: '참고 영상 재생: 공략 영상 가짜 채널' });
+    screen.getByRole('button', { name: '영상 재생: 공략 영상 가짜 채널' });
   });
 });
 
@@ -334,7 +330,7 @@ describe('small points (review of code PR 603; design, 2026-12-27)', () => {
     } as unknown as EventDetail;
     GUIDE_VIDEOS.push({ eventId: 801, number: 'ex', videoId: 'ggggggggggg', channel: '가짜 채널' });
     await openEvent(detail);
-    const plates = screen.getAllByRole('button', { name: '참고 영상 재생: 공략 영상 가짜 채널' });
+    const plates = screen.getAllByRole('button', { name: '영상 재생: 공략 영상 가짜 채널' });
     expect(plates).toHaveLength(2);
     fireEvent.click(plates[0]);
     expect(frames()).toHaveLength(1);
@@ -343,8 +339,11 @@ describe('small points (review of code PR 603; design, 2026-12-27)', () => {
   it('shows the plain plate, not the name card, for an event with no picture', async () => {
     OFFICIAL_VIDEOS.push({ eventIds: [801], region: 'kr', kind: 'pv', videoId: 'aaaaaaaaaaa' });
     await openEvent({ ...DETAIL, bannerUrl: null, keyArtUrl: null });
-    const plate = screen.getByRole('button', { name: '참고 영상 재생: 한국 PV' });
+    const plate = screen.getByRole('button', { name: '영상 재생: 한국 PV' });
     expect(plate.querySelector('.ev-fallback')).toBeNull();
+    // The ▶ alone, no words on the plate (90.8, user 2027-01-02).
+    expect(plate.querySelector('.read-play.is-icon svg')).not.toBeNull();
+    expect(plate.querySelector('.read-play')?.textContent).toBe('');
     expect(plate.querySelector('img')).toBeNull();
     expect(plate.querySelector('.ev-art.is-plain')).not.toBeNull();
     // The head keeps its name card.

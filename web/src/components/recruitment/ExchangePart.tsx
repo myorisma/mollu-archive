@@ -194,7 +194,8 @@ export function ExchangePart({
           })}
         </ul>
       )}
-      <p className="hint rr-picks-status" aria-live="polite">
+      {/* Adds in a row show no line: the pick shows, the words are for screen readers (65.5). */}
+      <p className="visually-hidden rr-picks-status" aria-live="polite">
         {said}
       </p>
       {copies.length > cap && (

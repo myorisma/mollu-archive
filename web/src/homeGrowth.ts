@@ -1,4 +1,4 @@
-import { type RefObject, useLayoutEffect } from 'react';
+import { type RefObject, useLayoutEffect, useState } from 'react';
 
 /** The most a 전투 콘텐츠 card row grows (71.2): 3rem, so the boss picture is not cut too far. */
 const BATTLE_GROW_MAX = 48;
@@ -16,7 +16,7 @@ export function battleGrowth(stackHeight: number, leftHeight: number): number {
 const measuredWidths = new WeakMap<HTMLElement, number>();
 
 /**
- * Keeps [row]'s (the home battle row's) `--grow`, `data-grow` and `--left-h` (71.2a): measured with the growth
+ * Keeps [row]'s (the home battle row's) `--grow`, `data-grow`, `--left-h` and `--bottom-h` (71.2a, 79.6): measured with the growth
  * off and the left column at its own height (`data-measuring`), again whenever a side changes size.
  * The CSS uses them only side by side (from 60rem). While a 업데이트 소식 notice is open nothing is
  * measured and the left column keeps `--left-h`, its height with every notice closed, so no left
@@ -43,6 +43,7 @@ export function useBattleGrowth(
           delete element.dataset.grow;
           element.style.removeProperty('--grow');
           element.style.removeProperty('--left-h');
+          element.style.removeProperty('--bottom-h');
         }
         return;
       }
@@ -61,6 +62,11 @@ export function useBattleGrowth(
       } else element.style.removeProperty('--grow');
       // The height a notice opening keeps (71.2a, 79.6).
       element.style.setProperty('--left-h', `${left.getBoundingClientRect().height}px`);
+      // 이번 달 생일's and 공식 링크's shared height, kept too (79.6 from 2027-01-02).
+      const birthdays = element.querySelector<HTMLElement>('.home-birthdays');
+      if (birthdays)
+        element.style.setProperty('--bottom-h', `${birthdays.getBoundingClientRect().height}px`);
+      else element.style.removeProperty('--bottom-h');
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -71,4 +77,25 @@ export function useBattleGrowth(
     }
     return () => observer.disconnect();
   }, [row, ...drawn]);
+}
+
+/**
+ * Whether [row] (the home battle row) lays its two columns side by side, as its CSS decides (from
+ * 60rem, with both columns drawn): read from the grid's computed columns, so it never disagrees with
+ * the container query. Read before the paint and again whenever the row changes size.
+ */
+export function useSideBySide(row: RefObject<HTMLElement | null>): boolean {
+  const [sideBySide, setSideBySide] = useState(false);
+  useLayoutEffect(() => {
+    const element = row.current;
+    if (!element) return;
+    const read = () =>
+      setSideBySide(getComputedStyle(element).gridTemplateColumns.trim().split(/\s+/).length === 2);
+    read();
+    if (typeof ResizeObserver !== 'function') return;
+    const observer = new ResizeObserver(read);
+    observer.observe(element);
+    return () => observer.disconnect();
+  });
+  return sideBySide;
 }

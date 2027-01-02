@@ -13,10 +13,15 @@ export const COUPON_BOARD_URL = 'https://forum.nexon.com/bluearchive/board_list?
 
 const REWARD_WORDS = { pyroxene: '청휘석', credit: '크레딧' } as const;
 
+/** The words and the amount: "청휘석" and "×300", or our own label for `other` (89.2, 89.7). */
+export function rewardParts(reward: CouponReward): [string, string] {
+  const word = reward.item === 'other' ? (reward.label ?? '') : REWARD_WORDS[reward.item];
+  return [word, `×${reward.amount.toLocaleString('ko-KR')}`];
+}
+
 /** "청휘석 ×300", "크레딧 ×100,000", or our own label for `other` (89.2, 89.7). */
 export function rewardLabel(reward: CouponReward): string {
-  const word = reward.item === 'other' ? (reward.label ?? '') : REWARD_WORDS[reward.item];
-  return `${word} ×${reward.amount.toLocaleString('ko-KR')}`;
+  return rewardParts(reward).join(' ');
 }
 
 /**

@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router';
 import { useAccount } from '../account';
 import { type ForecastItem, fetchForecast, fetchHome, type Home } from '../api';
 import { LoginButton } from '../components/Guards';
+import { useToast } from '../components/Toast';
 import { asOfLabel, maintenanceLine } from '../forecast';
-import { useBattleGrowth } from '../homeGrowth';
+import { useBattleGrowth, useSideBySide } from '../homeGrowth';
 import {
   HOME_NOTICES,
   homeNoticeBackOf,
@@ -15,6 +16,7 @@ import {
 import { useArrivalFocus } from '../useArrivalFocus';
 import { useScrollPlace } from '../useScrollPlace';
 import { HomeBirthdays, HomeLinks, HomeMainStory, HomeNews, HomeUpdates } from './HomeMonth';
+import { HomeOffers } from './HomeOffers';
 import {
   HomeBattle,
   HomeCampaigns,
@@ -26,8 +28,8 @@ import {
 
 /**
  * `/` (direction.md 5.7 "홈", 50, 62, spec 7): a hidden h1, then 지금 진행 중 (the visible title
- * and the notice left on 2026-12-23; the notice stays in the footer): the maintenance line and the
- * event hero (62.2), then the panels in the order of 71.1: 픽업 학생; the battle row (전투 콘텐츠
+ * and the notice left on 2026-12-23; the notice stays in the footer): the maintenance line, the
+ * event hero (62.2) and 쿠폰 · 접속 선물 (105), then the panels in the order of 71.1: 픽업 학생; the battle row (전투 콘텐츠
  * and 전술 대회 left, 메인 스토리, 몰루 아카이브 소식 and 업데이트 소식 right, 71.2); the bottom
  * row (이번 달 생일 left, 공식 링크 right, on the battle row's two columns, 71.3). The open items
  * come from `GET /forecast`, 소식 from the bundled files, the rest from `GET /home`. 캠페인 waits
@@ -46,9 +48,9 @@ export function HomePage() {
   // The member page the 로그인 notice came from: signing in from it returns there (spec 7,
   // 2026-12-04). It leaves the entry with the notice, so after a refresh 로그인 returns home.
   const [back, setBack] = useState(() => homeNoticeBackOf(location.state));
-  // After leaving the service on 내 정보: "탈퇴했습니다." in place of the notices (direction.md
-  // 5.10b), shown once in the same way.
-  const [withdrawn, setWithdrawn] = useState(() => withdrawnOf(location.state));
+  // After leaving the service on 내 정보: "탈퇴했습니다." as a done toast (direction.md 5.10b,
+  // 65.5), shown once in the same way.
+  const toast = useToast();
   const { account, setWithdrawnShown } = useAccount();
   // `GET /home`, once: null while it loads; a failed answer leaves its blocks out (AI pick).
   const [home, setHome] = useState<Home | 'failed' | null>(null);
@@ -91,9 +93,11 @@ export function HomePage() {
     if (incoming !== null || left) {
       setNotice(incoming);
       setBack(homeNoticeBackOf(location.state));
-      setWithdrawn(left);
-      // Once is once: back to a member page later goes home without it.
-      if (left) setWithdrawnShown();
+      if (left) {
+        toast('done', WITHDRAWN_NOTICE);
+        // Once is once: back to a member page later goes home without it.
+        setWithdrawnShown();
+      }
       navigate(
         { pathname: location.pathname, search: location.search, hash: location.hash },
         { replace: true, state: null },
@@ -101,9 +105,8 @@ export function HomePage() {
     } else if (navigationType !== 'REPLACE') {
       setNotice(null);
       setBack(null);
-      setWithdrawn(false);
     }
-  }, [location, navigationType, navigate, setWithdrawnShown]);
+  }, [location, navigationType, navigate, setWithdrawnShown, toast]);
 
   const member = account.status === 'member';
   const shown = notice === 'login' && member ? null : notice;
@@ -111,11 +114,6 @@ export function HomePage() {
   return (
     <div className="home">
       <title>몰루 아카이브</title>
-      {withdrawn && (
-        <p role="status" className="done home-done">
-          {WITHDRAWN_NOTICE}
-        </p>
-      )}
       {shown && (
         <div className="home-alert">
           <p role="status" className="home-alert-line">
@@ -164,7 +162,28 @@ function HomeBody({
   const maintenance = items && maintenanceLine(items, now);
   // The left column grows with a taller right stack (71.2).
   const battleRow = useRef<HTMLDivElement>(null);
-  useBattleGrowth(battleRow, [items, home]);
+  // 이번 달 생일 follows the columns as seen (79.6 from 2027-01-02): side by side after the left
+  // column, in one column after the stack (71.1), so the reading order is the screen's in both.
+  const sideBySide = useSideBySide(battleRow);
+  // The panel is drawn anew in its other place: a 생일 link with the focus gets it back there, as
+  // the links and toggles that stay in place keep theirs. Which one is read as the change renders.
+  const lastSideBySide = useRef(sideBySide);
+  const focusedBirthday = useRef(-1);
+  if (lastSideBySide.current !== sideBySide) {
+    lastSideBySide.current = sideBySide;
+    focusedBirthday.current = [...document.querySelectorAll('.home-birthdays a')].indexOf(
+      document.activeElement as Element,
+    );
+  }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: run when the panel has moved
+  useLayoutEffect(() => {
+    const at = focusedBirthday.current;
+    focusedBirthday.current = -1;
+    const link = document.querySelectorAll<HTMLElement>('.home-birthdays a')[at];
+    link?.focus({ preventScroll: true });
+  }, [sideBySide]);
+  useBattleGrowth(battleRow, [items, home, sideBySide]);
+  const birthdays = home && <HomeBirthdays birthdays={home.birthdays} now={now} />;
   return (
     <>
       <section className="home-now" aria-labelledby="home-ongoing">
@@ -179,6 +198,8 @@ function HomeBody({
         )}
         {maintenance && <MaintenanceNote line={maintenance} />}
         {items && <HomeHeroes items={items} now={now} />}
+        {/* 쿠폰 · 접속 선물 (105): under the hero, above 픽업 학생, only while one is open. */}
+        {home && <HomeOffers offers={home.openOffers} total={home.openOffersTotal} />}
       </section>
       <div className="home-grid">
         {items && <HomePickups items={items} now={now} />}
@@ -195,16 +216,18 @@ function HomeBody({
               </div>
             </div>
           )}
+          {sideBySide && birthdays}
           {/* 몰루 아카이브 소식 is bundled: it stays when `GET /home` fails. */}
           <div className="home-stack">
             {home && <HomeMainStory story={home.mainStory} now={now} />}
             <HomeNews />
             {home && <HomeUpdates news={home.updateNews} />}
           </div>
-        </div>
-        <div className="home-bottom-row" aria-busy={homeLoading || undefined}>
-          {home && <HomeBirthdays birthdays={home.birthdays} now={now} />}
-          <HomeLinks marks={home?.officialMarks} />
+          {/* Side by side 공식 링크 ends the stack (79.6 from 2027-01-02). */}
+          <div className="home-bottom-row" aria-busy={homeLoading || undefined}>
+            {!sideBySide && birthdays}
+            <HomeLinks marks={home?.officialMarks} />
+          </div>
         </div>
       </div>
     </>

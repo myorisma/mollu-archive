@@ -43,7 +43,6 @@ import {
   type UpdateNotice,
   type UpdateNoticeRequest,
 } from '../api';
-import { Announcer, useAnnounce } from '../components/Announcer';
 import { Dialog } from '../components/Dialog';
 import { Choices } from '../components/editor/Choices';
 import { useGameButton } from '../components/GameButton';
@@ -51,6 +50,7 @@ import { IgField, IgTextArea } from '../components/IgField';
 import { ExternalIcon } from '../components/icons';
 import { SubmitButton } from '../components/SubmitButton';
 import { ServerTag } from '../components/Tag';
+import { useFailureToast, useToast } from '../components/Toast';
 import { rewardLabel } from '../coupons';
 import { errorMessage } from '../errorMessages';
 import { eventName, studentName } from '../forecast';
@@ -71,8 +71,11 @@ import { dateText } from '../tactic/format';
 import { useArrivalFocus } from '../useArrivalFocus';
 import { OfficialPictureBox } from './OfficialPictureBox';
 
-/** A refusal or a failure to show: the sentence, and the refused fields of a 400. */
-type Problem = { message: string; errors: ScheduleError[] };
+/**
+ * A refusal or a failure to show: the sentence, and the refused fields of a 400. [field]: a
+ * problem with the typed value itself, with no list: it stays on the page too.
+ */
+type Problem = { message: string; errors: ScheduleError[]; field?: true };
 
 function problemOf(error: unknown, failed: string): Problem {
   return {
@@ -138,12 +141,13 @@ function draftSource(text: string): string | undefined {
 }
 
 /**
- * The coupon draft text with [key] and [source] set on each coupon that has no `pictureKey` yet (공식 그림
- * 받기, official picture fetch plan, section 3): the text as it is when nothing changes or it is not a
- * draft object, null when the rewrite would not keep the text's own values (as [withPictureKeys]).
+ * The coupon draft text with [key] and [source] set on each coupon, and on the gift, that has no
+ * `pictureKey` yet (공식 그림 받기, official picture fetch plan, section 3; a gift's picture is the
+ * same kind, spec 11.1): the text as it is when nothing changes or it is not a draft object, null
+ * when the rewrite would not keep the text's own values (as [withPictureKeys]).
  */
 export function withCouponPicture(text: string, key: string, source: string): string | null {
-  let draft: { coupons?: unknown };
+  let draft: { coupons?: unknown; gift?: unknown };
   try {
     draft = JSON.parse(text);
   } catch {
@@ -152,7 +156,7 @@ export function withCouponPicture(text: string, key: string, source: string): st
   if (!Array.isArray(draft?.coupons)) return text;
   const exact = minified(text) === JSON.stringify(draft);
   let changed = false;
-  for (const coupon of draft.coupons) {
+  for (const coupon of [...draft.coupons, draft.gift]) {
     if (coupon === null || typeof coupon !== 'object' || coupon.pictureKey !== undefined) continue;
     coupon.pictureKey = key;
     coupon.pictureSourceUrl = source;
@@ -160,6 +164,12 @@ export function withCouponPicture(text: string, key: string, source: string): st
   }
   if (!changed) return text;
   return exact ? JSON.stringify(draft, null, 2) : null;
+}
+
+/** What a notice address holds, as the hint says it: 「쿠폰 2개와 접속 선물이」, 「접속 선물이」, 「쿠폰 2개가」. */
+function storedParts(coupons: number, gift: boolean): string {
+  if (!gift) return `쿠폰 ${coupons}개가`;
+  return coupons > 0 ? `쿠폰 ${coupons}개와 접속 선물이` : '접속 선물이';
 }
 
 /** A 전술 대회 anchor as the draft writes it (plan 2026-12-22 3.1). */
@@ -233,28 +243,26 @@ function minified(text: string): string {
  * pasted again. App.tsx lets only the admin reach it.
  */
 export function AdminSchedulePage() {
-  return (
-    <Announcer>
-      <SchedulePage />
-    </Announcer>
-  );
+  return <SchedulePage />;
 }
 
 /**
- * A done line: shown under its part, and said by the page's one live region when set, since a
- * status inserted already filled may not be heard.
+ * A part's problem (direction.md 65.5, from 2027-01-02): a list of places to fix, or a problem with
+ * the typed value, stays in its panel; a preview or save that failed otherwise is an error toast.
  */
-function useDoneLine(): [string | null, (text: string | null) => void] {
-  const announce = useAnnounce();
-  const [done, setDone] = useState<string | null>(null);
+function useProblem(): [Problem | null, (problem: Problem | null) => void] {
+  const failed = useFailureToast();
+  const [problem, setProblem] = useState<Problem | null>(null);
+  // The error toast goes at the next try, as the panel does.
   const set = useCallback(
-    (text: string | null) => {
-      setDone(text);
-      if (text !== null) announce(text);
+    (next: Problem | null) => {
+      const toasted = next !== null && next.errors.length === 0 && !next.field;
+      failed(toasted ? next.message : null);
+      setProblem(toasted ? null : next);
     },
-    [announce],
+    [failed],
   );
-  return [done, set];
+  return [problem, set];
 }
 
 const OFFICIAL_SCHEDULE_KINDS = ['key_art', 'main_chapter'] as const;
@@ -330,8 +338,8 @@ function DraftSection({
   const [text, setText] = useState('');
   const [preview, setPreview] = useState<{ text: string; answer: SchedulePreview } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<Problem | null>(null);
-  const [done, setDone] = useDoneLine();
+  const [problem, setProblem] = useProblem();
+  const toast = useToast();
   // Only the text the table shows may be saved: an edit after the preview asks for a new one.
   const ready = !busy && preview !== null && preview.text === text;
   // Both buttons stay on (51.4): 미리보기 with no draft focuses the field and says why; 저장
@@ -363,7 +371,6 @@ function DraftSection({
     setText(sent);
     setBusy(true);
     setProblem(null);
-    setDone(null);
     try {
       setPreview({ text: sent, answer: await previewSchedule(sent) });
     } catch (error) {
@@ -391,7 +398,8 @@ function DraftSection({
     try {
       const saved = await saveSchedule(text);
       const count = saved.notice.entries.length;
-      setDone(
+      toast(
+        'done',
         saved.replaced > 0
           ? `저장했습니다. 이 공지의 항목 ${saved.replaced}개를 새 항목 ${count}개로 바꿨습니다.`
           : `저장했습니다. 새 공지의 항목 ${count}개입니다.`,
@@ -426,7 +434,6 @@ function DraftSection({
             aria-describedby={emptyShown ? errorId : undefined}
             onChange={(event) => {
               setText(event.target.value);
-              setDone(null);
             }}
           />
           {emptyShown && (
@@ -464,7 +471,6 @@ function DraftSection({
         </p>
       </form>
       {problem && <ProblemPanel problem={problem} />}
-      {done && <p className="done">{done}</p>}
       {preview && (
         <NoticeTable
           notice={preview.answer.notice}
@@ -958,8 +964,8 @@ function CouponSection() {
   const [text, setText] = useState('');
   const [preview, setPreview] = useState<{ text: string; notice: CouponNotice } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<Problem | null>(null);
-  const [done, setDone] = useDoneLine();
+  const [problem, setProblem] = useProblem();
+  const toast = useToast();
   const ready = !busy && preview !== null && preview.text === text;
   const field = useRef<HTMLTextAreaElement>(null);
   const previewButton = useRef<HTMLButtonElement>(null);
@@ -996,24 +1002,32 @@ function CouponSection() {
       if (!key) return;
       const now = draftSource(text);
       if (now === undefined) {
-        setDone(`받은 그림 키를 넣을 초안이 없어요. 직접 넣어 주세요: ${key}`);
+        toast('lasting', `받은 그림 키를 넣을 초안이 없어요. 직접 넣어 주세요: ${key}`);
         return;
       }
       // Asked with no draft yet: the draft of the notice the picture is on.
       if (now !== (askedFor.current.get(request.id) ?? request.pageUrl)) {
-        setDone(`다른 공지의 초안이라 받은 그림 키를 넣지 않았어요. 직접 넣어 주세요: ${key}`);
+        toast(
+          'lasting',
+          `다른 공지의 초안이라 받은 그림 키를 넣지 않았어요. 직접 넣어 주세요: ${key}`,
+        );
         return;
       }
       const next = withCouponPicture(text, key, request.pageUrl);
-      if (next === null) setDone(`받은 그림 키를 초안에 넣지 못했어요. 직접 넣어 주세요: ${key}`);
+      if (next === null)
+        toast('error', `받은 그림 키를 초안에 넣지 못했어요. 직접 넣어 주세요: ${key}`);
       else if (next !== text) {
         setText(next);
-        setDone('받은 그림 키를 그림이 없는 쿠폰에 넣었어요. 미리보기를 다시 눌러 주세요.');
+        // It changed the draft on screen and asks for a new preview: it stays until 닫기 (65.4).
+        toast(
+          'lasting',
+          '받은 그림 키를 그림이 없는 쿠폰·접속 선물에 넣었어요. 미리보기를 다시 눌러 주세요.',
+        );
       } else {
-        setDone(`그림이 없는 쿠폰이 없어 받은 그림 키를 넣지 않았어요: ${key}`);
+        toast('lasting', `그림이 없는 쿠폰·접속 선물이 없어 받은 그림 키를 넣지 않았어요: ${key}`);
       }
     },
-    [text, setDone],
+    [text, toast],
   );
 
   function askDraft() {
@@ -1026,7 +1040,6 @@ function CouponSection() {
     const sent = text;
     setBusy(true);
     setProblem(null);
-    setDone(null);
     try {
       setPreview({ text: sent, notice: await previewCoupons(sent) });
     } catch (error) {
@@ -1054,10 +1067,16 @@ function CouponSection() {
     try {
       const answer = await saveCoupons(text);
       const count = answer.notice.coupons.length;
-      setDone(
-        answer.replaced > 0
-          ? `저장했습니다. 이 공지의 쿠폰 ${answer.replaced}개를 새 쿠폰 ${count}개로 바꿨습니다.`
-          : `저장했습니다. 새 공지의 쿠폰 ${count}개입니다.`,
+      const gift = answer.notice.gift ? ' 접속 선물도 저장했습니다.' : '';
+      toast(
+        'done',
+        count === 0 && answer.notice.gift
+          ? answer.replaced > 0
+            ? `접속 선물을 저장하고 이 공지의 쿠폰 ${answer.replaced}개를 지웠습니다.`
+            : '접속 선물을 저장했습니다.'
+          : (answer.replaced > 0
+              ? `저장했습니다. 이 공지의 쿠폰 ${answer.replaced}개를 새 쿠폰 ${count}개로 바꿨습니다.`
+              : `저장했습니다. 새 공지의 쿠폰 ${count}개입니다.`) + gift,
       );
       setText('');
       setPreview(null);
@@ -1089,7 +1108,6 @@ function CouponSection() {
             aria-describedby={emptyShown ? errorId : undefined}
             onChange={(event) => {
               setText(event.target.value);
-              setDone(null);
             }}
           />
           {emptyShown && (
@@ -1132,11 +1150,13 @@ function CouponSection() {
         onRequested={onPictureRequested}
         onDone={onPictureDone}
       />
-      {done && <p className="done">{done}</p>}
       {preview && stored && (
         <p className="hint error">
-          이 공지 주소로 저장한 쿠폰 {stored.coupons.length}개가 있습니다. 저장하면 모두 이 초안으로
-          바뀝니다.
+          이 공지 주소로 저장한 {storedParts(stored.coupons.length, Boolean(stored.gift))} 있습니다.
+          저장하면 모두 이 초안으로 바뀝니다.
+          {stored.gift &&
+            !preview.notice.gift &&
+            ' 이 초안에는 접속 선물이 없어 저장한 접속 선물은 지워집니다.'}
         </p>
       )}
       {preview && <CouponTable notice={preview.notice} caption="쿠폰 미리보기" />}
@@ -1205,7 +1225,43 @@ function CouponTable({ notice, caption }: { notice: CouponNotice; caption: strin
           ))}
         </tbody>
       </table>
+      {notice.gift && <GiftTable gift={notice.gift} />}
     </div>
+  );
+}
+
+/** The notice's 접속 선물 (spec 8 `/admin/coupons` gift): title, rewards, period and picture key. */
+function GiftTable({ gift }: { gift: NonNullable<CouponNotice['gift']> }) {
+  return (
+    <table className="schedule-table">
+      <caption>접속 선물</caption>
+      <thead>
+        <tr>
+          <th scope="col">제목</th>
+          <th scope="col">보상</th>
+          <th scope="col">기간</th>
+          <th scope="col">그림</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>{gift.title}</td>
+          <td>{gift.rewards.map(rewardLabel).join(', ')}</td>
+          <td>
+            <span className="coupon-time">{timeText(gift.startsAt)}</span>{' '}
+            <span className="coupon-time">~ {timeText(gift.endsAt)}</span>
+          </td>
+          <td className="coupon-picture-key">
+            {gift.pictureKey ?? (
+              <>
+                <span aria-hidden="true">—</span>
+                <span className="visually-hidden">없음</span>
+              </>
+            )}
+          </td>
+        </tr>
+      </tbody>
+    </table>
   );
 }
 
@@ -1220,7 +1276,7 @@ function SavedSection({
 }) {
   const titleId = useId();
   const [deleting, setDeleting] = useState<ScheduleNotice | null>(null);
-  const [done, setDone] = useDoneLine();
+  const toast = useToast();
   // The 이 공지 삭제 that opened the confirm, named because WebKit does not focus a clicked button.
   const deleteOpener = useRef<HTMLElement | null>(null);
 
@@ -1238,7 +1294,6 @@ function SavedSection({
           이 화면이 읽지 못한 항목이 {list.unreadable}개 있습니다. 서버 로그를 확인해 주세요.
         </p>
       )}
-      {done && <p className="done">{done}</p>}
       {list && list.notices.length === 0 && (
         <p className="schedule-empty">저장한 일정이 없습니다.</p>
       )}
@@ -1251,7 +1306,6 @@ function SavedSection({
               className="tool-button danger"
               onClick={(event) => {
                 deleteOpener.current = event.currentTarget;
-                setDone(null);
                 setDeleting(notice);
               }}
             >
@@ -1267,7 +1321,7 @@ function SavedSection({
           returnFocus={deleteOpener}
           onDeleted={async (message) => {
             setDeleting(null);
-            setDone(message);
+            toast('done', message);
             await onChanged();
           }}
         />
@@ -1441,7 +1495,8 @@ function BaselineRow({
   const [value, setValue] = useState(row.jpBackfillFrom ?? '');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [done, setDone] = useDoneLine();
+  const toast = useToast();
+  const failed = useFailureToast();
 
   // A new stored date replaces the field, set while rendering: an effect would also run once
   // after the first render, in a later task, and wipe a date typed before it.
@@ -1456,7 +1511,7 @@ function BaselineRow({
     if (busy) return;
     setBusy(true);
     setProblem(null);
-    setDone(null);
+    failed(null);
     const request: BaselinesRequest = { timeAttack: null, multiFloorRaid: null, pickup: null };
     for (const kind of all.kinds) {
       if (isBaselineKind(kind.kind))
@@ -1465,15 +1520,14 @@ function BaselineRow({
     request[BASELINE_FIELDS[row.kind]] = date;
     try {
       onSaved(await saveBaselines(request));
-      setDone(date === null ? '비웠습니다.' : '저장했습니다.');
+      toast('done', date === null ? '비웠습니다.' : '저장했습니다.');
     } catch (error) {
       const refused =
         error instanceof ApiError && error.status === 400
           ? scheduleErrors(error).map((entry) => REASON_MESSAGES[entry.reason])
           : [];
-      setProblem(
-        refused.length > 0 ? refused.join(' ') : errorMessage(error, '저장하지 못했습니다.'),
-      );
+      if (refused.length > 0) setProblem(refused.join(' '));
+      else failed(errorMessage(error, '저장하지 못했습니다.'));
     } finally {
       setBusy(false);
     }
@@ -1502,7 +1556,6 @@ function BaselineRow({
           onChange={(event) => {
             // A pasted day often brings a space or a line end along.
             setValue(event.target.value.trim());
-            setDone(null);
             setProblem(null);
           }}
         />
@@ -1526,7 +1579,6 @@ function BaselineRow({
             if (isDay(value)) void send(value);
             else {
               // Empty or not a day: the press stays on and goes to the field (51.4).
-              setDone(null);
               setProblem('날짜를 YYYY-MM-DD로 적어 주세요.');
               input.current?.focus();
             }
@@ -1550,7 +1602,6 @@ function BaselineRow({
           {problem}
         </p>
       )}
-      {done && <p className="hint">{done}</p>}
     </li>
   );
 }
@@ -1588,6 +1639,7 @@ function noticeProblemOf(
         ? `${failed} 이미 등록된 공지 주소입니다: ${same.noticeDate} ${same.title}. 고치려면 목록에서 수정을 눌러 주세요.`
         : errorMessage(error, failed),
       errors: [],
+      field: true,
     };
   }
   return problemOf(error, failed);
@@ -1615,8 +1667,8 @@ function UpdateNoticesSection() {
   const [form, setForm] = useState<UpdateNoticeRequest>(NO_NOTICE);
   const [editing, setEditing] = useState<UpdateNotice | null>(null);
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<Problem | null>(null);
-  const [done, setDone] = useDoneLine();
+  const [problem, setProblem] = useProblem();
+  const toast = useToast();
   const [deleting, setDeleting] = useState<UpdateNotice | null>(null);
   const deleteOpener = useRef<HTMLElement | null>(null);
   const firstField = useRef<HTMLInputElement>(null);
@@ -1637,7 +1689,6 @@ function UpdateNoticesSection() {
 
   function change(fields: Partial<UpdateNoticeRequest>) {
     setForm((current) => ({ ...current, ...fields }));
-    setDone(null);
   }
 
   function reset() {
@@ -1653,18 +1704,17 @@ function UpdateNoticesSection() {
     const request = { ...form, title: form.title.trim(), sourceUrl: form.sourceUrl.trim() };
     const local = noticeFormProblem(request);
     if (local !== null) {
-      setProblem({ message: local, errors: [] });
+      setProblem({ message: local, errors: [], field: true });
       firstField.current?.focus();
       return;
     }
     setBusy(true);
     setProblem(null);
-    setDone(null);
     const failed = '저장하지 못했습니다.';
     try {
       if (editing) await editUpdateNotice(editing.id, request);
       else await addUpdateNotice(request);
-      setDone(editing ? '수정했습니다.' : '추가했습니다.');
+      toast('done', editing ? '수정했습니다.' : '추가했습니다.');
       // After the list is back, so the button keeps saying what is being sent until then.
       await reload();
       reset();
@@ -1777,7 +1827,6 @@ function UpdateNoticesSection() {
           )}
         </div>
       )}
-      {done && <p className="done">{done}</p>}
       {loadError && (
         <p role="alert" className="error">
           {loadError}
@@ -1825,7 +1874,6 @@ function UpdateNoticesSection() {
                     sourceUrl: notice.sourceUrl,
                   });
                   setProblem(null);
-                  setDone(null);
                   firstField.current?.focus();
                 }}
               >
@@ -1836,7 +1884,6 @@ function UpdateNoticesSection() {
                 className="text-action text-action-danger"
                 onClick={(event) => {
                   deleteOpener.current = event.currentTarget;
-                  setDone(null);
                   setDeleting(notice);
                 }}
               >
@@ -1854,7 +1901,7 @@ function UpdateNoticesSection() {
           onDeleted={async (message) => {
             setDeleting(null);
             if (editing?.id === deleting.id) reset();
-            setDone(message);
+            toast('done', message);
             await reload();
           }}
         />

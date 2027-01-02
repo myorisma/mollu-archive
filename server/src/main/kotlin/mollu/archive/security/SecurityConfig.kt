@@ -114,6 +114,8 @@ class SecurityConfig {
                 authorize(HttpMethod.GET, "/api/v1/ranking-stats/seasons/*", permitAll)
                 authorize(HttpMethod.GET, "/api/v1/ranking-stats/seasons/*/compositions", permitAll)
                 authorize(HttpMethod.GET, "/api/v1/ranking-stats/seasons/*/students", permitAll)
+                authorize(HttpMethod.GET, "/api/v1/ranking-stats/seasons/*/armors/*", permitAll)
+                authorize(HttpMethod.GET, "/api/v1/ranking-stats/seasons/*/clears", permitAll)
                 authorize(HttpMethod.GET, "/api/v1/ranking-stats/students/*", permitAll)
                 // One event of the 이벤트 스토리 (spec 8, S-events): public, like the list.
                 authorize(HttpMethod.GET, "/api/v1/events/*", permitAll)
@@ -174,8 +176,9 @@ class SecurityConfig {
                 // 제안/문의 (spec 8, Step 11k): a member sends one and reads their own.
                 authorize(HttpMethod.POST, "/api/v1/inquiries", hasRole(MEMBER))
                 authorize(HttpMethod.GET, "/api/v1/me/inquiries", hasRole(MEMBER))
-                // 쿠폰 (spec 8, design standard 89): the open coupons for everyone, a member's own marks.
+                // 쿠폰 (spec 8, design standard 89): the open coupons and gifts for everyone, a member's own marks.
                 authorize(HttpMethod.GET, "/api/v1/coupons", permitAll)
+                authorize(HttpMethod.GET, "/api/v1/login-gifts", permitAll)
                 authorize(HttpMethod.PUT, "/api/v1/me/coupons/*", hasRole(MEMBER))
                 authorize(HttpMethod.DELETE, "/api/v1/me/coupons/*", hasRole(MEMBER))
                 authorize("/api/v1/admin/**", hasRole(ADMIN))

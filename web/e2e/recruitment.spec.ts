@@ -610,16 +610,14 @@ test('a saved record moves to another banner on 저장; another recorded banner 
     // Playwright will not click an aria-disabled control; Enter is the same press (63.5).
     await off.getByRole('radio').focus();
     await page.keyboard.press('Enter');
-    const line = main.getByText('이미 기록한 배너예요. 그 기록에서 고쳐 주세요.');
+    // A "!" toast says why (65.5).
+    const line = page.locator('.toast.is-refused .toast-text', {
+      hasText: '이미 기록한 배너예요. 그 기록에서 고쳐 주세요.',
+    });
     await expect(line).toBeVisible();
-    await expect(off.getByRole('radio')).toHaveAttribute(
-      'aria-describedby',
-      (await line.getAttribute('id')) ?? '',
-    );
     await expectFits(page, width, `move picker ${width}`);
 
     await main.locator('.rr-pick-row').filter({ hasText: '학생셋' }).click();
-    await expect(line).toHaveCount(0);
     await expect(main.getByRole('heading', { level: 1, name: '모집 기록 고치기' })).toBeVisible();
     await expect(main.getByRole('textbox', { name: '시작 스택' })).toHaveValue('7');
     // The period's 청휘석 counts the moved record once, here: 140 pulls as listed, not 210.
@@ -1950,7 +1948,7 @@ test('the New 학생을 내 학생에 help opens on screen at 390 and Esc closes
   await expect(bubble).toBeHidden();
 });
 
-test('바로 추가 brings the added notice and 되돌리기 to the top of the list (72.7)', async ({
+test('바로 추가 brings the added notice and 되돌리기 as an action toast (72.7, 65.5)', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -1978,13 +1976,14 @@ test('바로 추가 brings the added notice and 되돌리기 to the top of the l
     );
   });
   await page.reload();
-  const notice = page.getByRole('status').filter({ hasText: '내 학생에 추가했어요.' });
+  const notice = page.locator('.toast', { hasText: '내 학생에 추가했어요.' });
   await expect(notice).toBeVisible();
+  // The toast's action keeps its 44px press box at every width (65.4).
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     const height =
       (await notice.getByRole('button', { name: '되돌리기' }).boundingBox())?.height ?? 0;
-    expect.soft(Math.round(height), `되돌리기 at ${width}`).toBe(width < 640 ? 44 : 28);
+    expect.soft(Math.round(height), `되돌리기 at ${width}`).toBe(44);
   }
 });
 
@@ -2520,8 +2519,8 @@ test('New turned on for an exchange asks to add it to 내 학생 for the period,
     added: [{ studentId: MISAKI.id, updatedAt: '2026-12-26T00:00:00Z' }],
   });
   await corner.click();
-  const notice = block.locator('.rr-added');
-  await expect(notice).toContainText('내 학생에 추가했어요.');
+  const notice = page.locator('.toast', { hasText: '내 학생에 추가했어요.' });
+  await expect(notice).toBeVisible();
   await expect(ask).toHaveCount(0);
   await notice.getByRole('button', { name: '되돌리기' }).click();
   await expect(notice).toHaveCount(0);

@@ -4,10 +4,12 @@ import {
   chapterAnchor,
   chapterDates,
   chapterLabel,
-  latestChapter,
+  halfLine,
+  latestPart,
   mainStoryHref,
   mainStoryOpen,
   type StoryChapter,
+  shownPart,
   targetOf,
   volumeSpan,
 } from './mainStory';
@@ -49,13 +51,14 @@ describe('the main story anchors (direction.md 91.1)', () => {
     );
   });
 
-  it('finds the hash, a 부, or the 전반 of a chapter linked without its half', () => {
-    const ids = new Set(['p1', 'p2', 'p2-Vol.1-c3-first', 'p2-Vol.1-c3-second']);
+  it('finds the hash: a half, or the 장 of a chapter linked without its half (91.4)', () => {
+    const ids = new Set(['p2-Vol.1-c3', 'p2-Vol.1-c3-first', 'p2-Vol.1-c3-second']);
     expect(targetOf(ids, `#${encodeURIComponent('p2-Vol.1-c3-second')}`)).toBe(
       'p2-Vol.1-c3-second',
     );
-    expect(targetOf(ids, '#p2-Vol.1-c3')).toBe('p2-Vol.1-c3-first');
-    expect(targetOf(ids, '#p1')).toBe('p1');
+    expect(targetOf(ids, '#p2-Vol.1-c3')).toBe('p2-Vol.1-c3');
+    // No 부 heading is a target any more.
+    expect(targetOf(ids, '#p2')).toBeNull();
     expect(targetOf(ids, '#nothing')).toBeNull();
     expect(targetOf(ids, '')).toBeNull();
     // A broken escape is no target, not a crash.
@@ -63,60 +66,34 @@ describe('the main story anchors (direction.md 91.1)', () => {
   });
 });
 
-describe('the dates of a chapter row (direction.md 91.1, 102)', () => {
-  it('writes both servers, and a Japan-only chapter as 예정 with its forecast or 미정', () => {
+describe('the dates of a chapter row (direction.md 91.4, 102)', () => {
+  it('writes Korea then Japan, and a Japan-only chapter as 예정 with its forecast or 미정 first', () => {
     expect(chapterDates(chapter())).toEqual({
       soon: false,
-      lines: [{ text: '한국 2026.01.10' }, { text: '일본 2025.06.01' }],
+      korea: '한국 2026.01.10',
+      japan: '일본 2025.06.01',
     });
     expect(chapterDates(chapter({ kr: null, krForecast: at('2027-01-20') }))).toEqual({
       soon: true,
-      lines: [{ text: '일본 2025.06.01' }, { text: '한국 예상 2027.01.20' }],
+      korea: '한국 예상 2027.01.20',
+      japan: '일본 2025.06.01',
     });
     expect(chapterDates(chapter({ kr: null }))).toEqual({
       soon: true,
-      lines: [{ text: '일본 2025.06.01' }, { text: '한국 미정' }],
+      korea: '한국 미정',
+      japan: '일본 2025.06.01',
     });
     expect(chapterDates(chapter({ jp: null }))).toEqual({
       soon: false,
-      lines: [{ text: '한국 2026.01.10' }],
+      korea: '한국 2026.01.10',
+      japan: null,
     });
   });
 
-  it('marks a Japanese date no official notice gives, and only that line', () => {
-    expect(chapterDates(chapter({ jpDateUnofficial: true }))).toEqual({
-      soon: false,
-      lines: [{ text: '한국 2026.01.10' }, { text: '일본 2025.06.01', unofficial: true }],
-    });
-    // The flag without a Japanese date marks nothing.
-    expect(chapterDates(chapter({ jp: null, jpDateUnofficial: true })).lines).toEqual([
-      { text: '한국 2026.01.10' },
-    ]);
-  });
-
-  it('tags a Japanese span whose end is unofficial, never a Korean one (91.2)', () => {
-    const volume = (chapters: StoryChapter[]) => ({ volume: 'Vol.1', chapters });
-    const japan = (unofficial: [boolean, boolean, boolean]) =>
-      volume(
-        unofficial.map((each, i) =>
-          chapter({
-            chapter: i + 1,
-            kr: null,
-            jp: at(`2025-0${i + 6}-01`),
-            jpDateUnofficial: each,
-          }),
-        ),
-      );
-    expect(volumeSpan(japan([false, false, true]))).toEqual({
-      text: '일본 2025.06.01 ~ 08.01',
-      unofficial: true,
-    });
-    expect(volumeSpan(japan([true, false, false]))?.unofficial).toBe(true);
-    // Only the two ends count.
-    expect(volumeSpan(japan([false, true, false]))).toEqual({ text: '일본 2025.06.01 ~ 08.01' });
-    expect(volumeSpan(volume([chapter({ jpDateUnofficial: true })]))).toEqual({
-      text: '한국 2026.01.10',
-    });
+  it('writes a half with its episodes, or the half alone while they are not known (91.4)', () => {
+    expect(halfLine({ half: 'first', episodes: { from: 1, to: 10 } })).toBe('전반 1~10화');
+    expect(halfLine({ half: 'second', episodes: { from: 11, to: 25 } })).toBe('후반 11~25화');
+    expect(halfLine({ half: 'second', episodes: null })).toBe('후반');
   });
 
   it('spans a volume by its Korean dates, the end year only when it differs; Japan when only there', () => {
@@ -143,12 +120,13 @@ describe('the dates of a chapter row (direction.md 91.1, 102)', () => {
   });
 });
 
-describe('「최신 장으로」 (direction.md 91.1)', () => {
+describe('the 부 the page opens on (direction.md 91.4)', () => {
   const now = new Date('2026-12-28T00:00:00Z');
 
-  it('goes to the last chapter whose date has come, Korean or else Japanese', () => {
+  it('is the 부 of the last chapter whose date has come, Korean or else Japanese', () => {
     const page = story([
       [1, 'Vol.1', [chapter({ kr: at('2026-12-01') })]],
+      [1, 'Vol.2', [chapter({ kr: null, jp: at('2026-12-15') })]],
       [
         2,
         'Vol.1',
@@ -162,21 +140,32 @@ describe('「최신 장으로」 (direction.md 91.1)', () => {
         ],
       ],
     ]);
-    expect(latestChapter(page, now)).toBe('p2-Vol.1-c3');
+    expect(latestPart(page, now)).toBe(2);
     expect(
-      latestChapter(story([[1, 'Vol.1', [chapter({ kr: null, jp: at('2027-02-01') })]]]), now),
+      latestPart(story([[1, 'Vol.1', [chapter({ kr: null, jp: at('2027-02-01') })]]]), now),
     ).toBeNull();
   });
 
   it('takes the later one in story order when two share a day', () => {
     const page = story([
-      [
-        1,
-        'Vol.1',
-        [chapter({ kr: at('2026-01-10') }), chapter({ chapter: 2, kr: at('2026-01-10') })],
-      ],
+      [1, 'Vol.1', [chapter({ kr: at('2026-01-10') })]],
+      [2, 'Vol.1', [chapter({ kr: at('2026-01-10') })]],
     ]);
-    expect(latestChapter(page, now)).toBe('p1-Vol.1-c2');
+    expect(latestPart(page, now)).toBe(2);
+  });
+
+  it("opens the hash's 부, else ?part= when the page has it, else the newest, else the first", () => {
+    const page = story([
+      [1, 'Vol.1', [chapter({ kr: at('2026-01-10') })]],
+      [2, 'Vol.1', [chapter({ kr: at('2026-02-10') })]],
+    ]);
+    expect(shownPart(page, 1, '2', now)).toBe(1);
+    expect(shownPart(page, null, '1', now)).toBe(1);
+    expect(shownPart(page, null, '3', now)).toBe(2);
+    expect(shownPart(page, null, '1x', now)).toBe(2);
+    expect(shownPart(page, null, null, now)).toBe(2);
+    // Nothing out yet: the first 부.
+    expect(shownPart(page, null, null, new Date('2025-01-01T00:00:00Z'))).toBe(1);
   });
 });
 

@@ -102,6 +102,9 @@ const STUDENTS = [
 /** A made-up 30-character currency name, past the 390 page's 343px heading box. */
 const LONG_CURRENCY = '가짜 오컬트 연구회의 아주 오래된 고대 주문서의 조각들';
 
+/** A made-up currency name that fits a 320 page's row alone but not half of it (90.10). */
+const TAB_LONG = '가짜 기념 포토 카드 컬렉션';
+
 async function serve(page: Page, detail: unknown = DETAIL) {
   await page.clock.setFixedTime(new Date('2026-12-10T03:00:00Z'));
   await page.route('**/api/v1/events', (route) => route.fulfill({ json: { events: EVENTS } }));
@@ -236,18 +239,24 @@ for (const theme of THEMES) {
     await expect(page).toHaveURL('/stories/events/801');
     await expect(main(page).getByRole('heading', { level: 1 })).toBeFocused();
     await expect(main(page).locator('h1 + *')).toHaveText('beta');
-    // One h2 per block (90.8); name null: the currency h3s read 재화 1/2/3; "신규" nowhere, the rerun
-    // says 복각. 영상 comes from the web code's list, so it may be there.
+    // One h2 per block (90.8); name null: the currency tabs read 재화 1/2/3 (90.10), the chosen one's
+    // h3 alone; "신규" nowhere, the rerun says 복각, after its dates. 영상 comes from the web code's
+    // list, so it may be there.
     await expect(
       main(page)
         .getByRole('heading', { level: 2 })
         .filter({ hasNotText: /^영상$/ }),
-    ).toHaveText(['보너스 학생', '스테이지']);
-    await expect(
-      main(page).getByRole('region', { name: '보너스 학생' }).getByRole('heading', { level: 3 }),
-    ).toHaveText(['재화 1', '재화 2', '재화 3']);
+    ).toHaveText(['재화 보너스 학생', '스테이지']);
+    const bonus = main(page).getByRole('region', { name: '재화 보너스 학생' });
+    const tabs = bonus.getByRole('radiogroup', { name: '재화 보너스 학생' });
+    await expect(tabs.getByRole('radio')).toHaveCount(3);
+    await expect(tabs.locator('.segment')).toHaveText(['재화 1', '재화 2', '재화 3']);
+    await expect(tabs.getByRole('radio', { name: '재화 1' })).toBeChecked();
+    await expect(bonus.getByRole('heading', { level: 3 })).toHaveText(['재화 1']);
     await expect(main(page)).not.toContainText('신규');
-    await expect(main(page).locator('.ev-runs')).toContainText('복각');
+    await expect(main(page).locator('.ev-runs .ev-run').last()).toHaveText(
+      '2026.12.03 ~ 12.17복각',
+    );
     const first = main(page).getByRole('region', { name: '재화 1' });
     await expect(first.locator('.portrait')).toHaveCount(7);
     await expect(first.locator('.portrait').first()).toContainText('+20%');
@@ -326,9 +335,8 @@ for (const theme of THEMES) {
     page,
   }) => {
     expect(LONG_CURRENCY).toHaveLength(30);
-    const currencies = DETAIL.currencies.map((currency) =>
-      currency.order === 1 ? { ...currency, name: LONG_CURRENCY } : currency,
-    );
+    // One currency: its heading, no tabs (90.10).
+    const currencies = [{ ...DETAIL.currencies[0], name: LONG_CURRENCY }];
     await serve(page, { ...DETAIL, currencies });
     if (theme === 'dark') await applyDarkTheme(page);
     await page.goto('/stories/events/801');
@@ -355,6 +363,133 @@ for (const theme of THEMES) {
       expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
       await expectNamesOneLine(page, what);
     }
+  });
+
+  test(`four currencies are tabs, in as many rows as keep every name whole (${theme})`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    // Made up: four currencies, the last with a long name that fits a 320 row alone (90.10).
+    const currencies = ['가짜 타로 카드', '가짜 핫초코', '가짜 악보', TAB_LONG].map(
+      (name, index) => ({
+        ...DETAIL.currencies[0],
+        itemId: 80200 + index,
+        order: index + 1,
+        name,
+        students: DETAIL.currencies[0].students.slice(index),
+      }),
+    );
+    await serve(page, { ...DETAIL, currencies });
+    if (theme === 'dark') await applyDarkTheme(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/stories/events');
+    await main(page)
+      .getByRole('link', { name: /가짜 오컬트 연구회/ })
+      .first()
+      .click();
+    await expect(page).toHaveURL('/stories/events/801');
+    const bonus = main(page).getByRole('region', { name: '재화 보너스 학생' });
+    const tabs = bonus.getByRole('radiogroup', { name: '재화 보너스 학생' });
+    const radio = (name: string) => tabs.getByRole('radio', { name, exact: true });
+    await expect(tabs.locator('.segment')).toHaveText([
+      '가짜 타로 카드',
+      '가짜 핫초코',
+      '가짜 악보',
+      TAB_LONG,
+    ]);
+    await expect(bonus.locator('.ev-currency .portrait')).toHaveCount(7);
+
+    // Read from the section, which stays while a new row count redraws the tabs.
+    const measure = () =>
+      bonus.evaluate((section) => {
+        const place = section.querySelector('.ev-currency-tabs') as HTMLElement;
+        const names = [...place.querySelectorAll<HTMLElement>('.ev-currency-name')];
+        return {
+          perRow: [...place.querySelectorAll('.segments')].map(
+            (row) => row.querySelectorAll('.segment').length,
+          ),
+          cut: names
+            .filter((name) => name.scrollWidth > name.clientWidth)
+            .map((name) => name.textContent),
+          // Taller than one line of its words.
+          wrapped: names
+            .filter(
+              (name) =>
+                name.getBoundingClientRect().height >
+                parseFloat(getComputedStyle(name).fontSize) * 1.8,
+            )
+            .map((name) => name.textContent),
+        };
+      });
+    // The rows settle once the font is in: a new row count redraws the tabs and drops the focus.
+    await page.evaluate(() => document.fonts.ready);
+    await expect.poll(async () => (await measure()).perRow).toEqual([4]);
+    // The arrow keys move the choice, and the list follows.
+    await radio('가짜 타로 카드').focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(radio('가짜 악보')).toBeChecked();
+    await expect(bonus.getByRole('heading', { level: 3 })).toHaveText(['가짜 악보']);
+    await expect(bonus.locator('.ev-currency .portrait')).toHaveCount(5);
+
+    for (const width of [320, 390, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.evaluate(() => document.fonts.ready);
+      const what = `tabs ${theme} ${width}`;
+      // One row where every name fits; at 320 the long one needs a row of its own, so all rows are 1.
+      if (width !== 390)
+        await expect
+          .poll(async () => (await measure()).perRow, `${what}: rows`)
+          .toEqual(width >= 1440 ? [4] : [1, 1, 1, 1]);
+      const look = await measure();
+      expect.soft(look.cut, `${what}: no name cut`).toEqual([]);
+      expect.soft(look.wrapped, `${what}: no name wrapped`).toEqual([]);
+      expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
+      expect.soft(await seriousViolations(page), `${what}: axe`).toEqual([]);
+    }
+
+    // A guest: the login notice over the tabs, 16px apart (90.10).
+    const gap = await bonus.evaluate((section) => {
+      const notice = section.querySelector('.ev-party-notice') as HTMLElement;
+      const place = section.querySelector('.ev-currency-tabs') as HTMLElement;
+      return place.getBoundingClientRect().top - notice.getBoundingClientRect().bottom;
+    });
+    expect.soft(gap, 'notice to tabs').toBeCloseTo(16, 0);
+
+    // A new width redraws the rows; the focus stays on the chosen tab.
+    await page.setViewportSize({ width: 390, height: 900 });
+    await expect.poll(async () => (await measure()).perRow).toEqual([1, 1, 1, 1]);
+    await radio('가짜 악보').focus();
+    // The tabs scrolled out of view above (a short window, so the page scrolls): the redraw
+    // keeps the focus without a jump back to them.
+    await page.setViewportSize({ width: 390, height: 400 });
+    const scrolled = await tabs.evaluate((group) => {
+      window.scrollTo(0, group.getBoundingClientRect().bottom + window.scrollY + 40);
+      return { y: window.scrollY, out: group.getBoundingClientRect().bottom < 0 };
+    });
+    expect(scrolled.out, 'tabs out of view').toBe(true);
+    await page.setViewportSize({ width: 380, height: 400 });
+    await expect.poll(async () => (await measure()).perRow).toEqual([1, 1, 1, 1]);
+    await expect(radio('가짜 악보')).toBeFocused();
+    // The narrower page reflows a few pixels above; the tabs stay out of view.
+    const after = await tabs.evaluate((group) => ({
+      y: window.scrollY,
+      out: group.getBoundingClientRect().bottom < 0,
+    }));
+    expect(after.out, 'no jump back to the tabs').toBe(true);
+    expect(Math.abs(after.y - scrolled.y), 'no jump').toBeLessThan(40);
+
+    // Away to the list and Back: the chosen tab is kept.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    // A press on the part (the radio itself is drawn away under the plate).
+    await tabs.locator('.segment', { hasText: TAB_LONG }).click();
+    await expect(bonus.getByRole('heading', { level: 3 })).toHaveText([TAB_LONG]);
+    await page.locator('a[href="/stories/events"]:visible').first().click();
+    await expect(page).toHaveURL('/stories/events');
+    await page.goBack();
+    await expect(page).toHaveURL('/stories/events/801');
+    await expect(radio(TAB_LONG)).toBeChecked();
+    await expect(bonus.getByRole('heading', { level: 3 })).toHaveText([TAB_LONG]);
   });
 }
 

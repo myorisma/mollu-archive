@@ -497,15 +497,6 @@
   white-space: nowrap;
 }
 
-/* The line under the bar's controls when the browser blocked the preview window. */
-.preview-blocked {
-  flex-basis: 100%;
-  margin: 0;
-  color: var(--ink);
-  font-size: var(--size-xs);
-  font-weight: 700;
-}
-
 /* The preview window, once its editor is gone: the notice stays in sight while it scrolls. */
 .preview-closed {
   position: sticky;
@@ -514,7 +505,6 @@
 }
 
 .editor-notice,
-.editor-done,
 .editor-panel {
   margin: 0 0 var(--space-4);
 }

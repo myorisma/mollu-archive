@@ -339,7 +339,8 @@ export function StarPicks({
         </DragOverlay>
       </DragDropProvider>
       {picks.length >= 2 && <p className="hint rr-picks-drag">끌어서 옮깁니다.</p>}
-      <p className="hint rr-picks-status" aria-live="polite">
+      {/* Adds in a row show no line: the pick shows, the words are for screen readers (65.5). */}
+      <p className="visually-hidden rr-picks-status" aria-live="polite">
         {said}
       </p>
       <div ref={searchBox} className="rr-picker-box">

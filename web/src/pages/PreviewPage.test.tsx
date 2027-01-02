@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../App';
@@ -505,15 +505,18 @@ describe('the editor and its preview', () => {
     const editor = await openEditor(null);
     editor.press();
 
-    const link = screen.getByRole('link', { name: '새 탭에서 미리보기 열기' });
+    // A toast whose action is the link (65.4 "More actions").
+    const link = screen.getByRole('link', { name: '새 탭에서 미리보기 열기 (새 탭)' });
     expect(link.firstElementChild?.matches('svg.external-icon[aria-hidden="true"]')).toBe(true);
     expect(link.getAttribute('href')).toBe(editor.asked().address);
     expect(link.getAttribute('target')).toBe('_blank');
-    expect(screen.getByRole('alert').textContent).toMatch(/팝업 창을 막았습니다/);
+    expect(link.closest('.toast')?.textContent).toMatch(/^브라우저가 팝업 창을 막았습니다./);
 
     editor.windowOpen.mockReturnValue({ focus: vi.fn() });
     editor.press();
-    expect(screen.queryByRole('link', { name: '새 탭에서 미리보기 열기' })).toBeNull();
+    await waitFor(() =>
+      expect(screen.queryByRole('link', { name: /새 탭에서 미리보기 열기/ })).toBeNull(),
+    );
   });
 
   it('says that it closes, when the page goes and when the router leaves it', async () => {

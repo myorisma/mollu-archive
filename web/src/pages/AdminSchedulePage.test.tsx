@@ -30,6 +30,7 @@ import {
   setCsrfCookie,
 } from '../testing/fakeServer';
 import { item, sampleForecast } from '../testing/forecastFixtures';
+import { doneToast } from '../testing/toasts';
 import { anchorOptions, withAnchor, withCouponPicture, withTerrain } from './AdminSchedulePage';
 
 // The page's live region repeats the visible lines: queries look at the visible ones.
@@ -543,16 +544,13 @@ describe('AdminSchedulePage', () => {
     expect(dialog.textContent).toContain('항목 2개가 삭제되고 되돌릴 수 없습니다');
     fireEvent.click(within(dialog).getByRole('button', { name: '삭제' }));
 
-    expect(await screen.findByText('공지 2026-01-01의 항목 2개를 삭제했습니다.')).toBeTruthy();
-    // Said by the page's one live region, not a status inserted already filled.
-    await waitFor(() =>
-      expect(document.querySelector('[aria-live="polite"].visually-hidden')?.textContent).toBe(
-        '공지 2026-01-01의 항목 2개를 삭제했습니다.',
-      ),
-    );
+    // A done toast (65.5, from 2027-01-02), said by the toasts' one live region.
+    await waitFor(() => expect(doneToast()).toBe('공지 2026-01-01의 항목 2개를 삭제했습니다.'));
     expect(
-      screen.getByText('공지 2026-01-01의 항목 2개를 삭제했습니다.').closest('[role="status"]'),
-    ).toBe(null);
+      screen
+        .getByText('공지 2026-01-01의 항목 2개를 삭제했습니다.', { selector: '.toast-text' })
+        .closest('.toast'),
+    ).not.toBe(null);
     expect(await screen.findByText('저장한 일정이 없습니다.')).toBeTruthy();
     expect(server.requests()).toContain(
       `DELETE /api/v1/admin/schedule?${new URLSearchParams({ sourceUrl: URL_1 })}`,
@@ -872,7 +870,7 @@ describe('AdminSchedulePage update notices', () => {
     fireEvent.click(kr);
     expect(jp.checked).toBe(true);
     answer(Response.json({ ...STORED, region: 'jp' }, { status: 201 }));
-    expect(await within(section()).findByText('추가했습니다.')).toBeTruthy();
+    expect(await screen.findByText('추가했습니다.')).toBeTruthy();
     const idle = within(section()).getByRole('button', { name: '추가' });
     expect(
       [...idle.querySelectorAll('.notice-submit-words > span')].map((s) =>
@@ -907,7 +905,7 @@ describe('AdminSchedulePage update notices', () => {
     await waitFor(() => expect(lists).toBe(2));
     expect(within(section()).getByRole('button', { name: '저장하는 중' })).toBeTruthy();
     listBack(Response.json([{ ...STORED, title: '고친 제목' }]));
-    expect(await within(section()).findByText('수정했습니다.')).toBeTruthy();
+    expect(await screen.findByText('수정했습니다.', { selector: '.toast-text' })).toBeTruthy();
     expect(within(section()).getByRole('button', { name: '추가' })).toBeTruthy();
   });
 
@@ -937,7 +935,7 @@ describe('AdminSchedulePage update notices', () => {
 
     fill('가');
     add();
-    expect(await within(section()).findByText('추가했습니다.')).toBeTruthy();
+    expect(await screen.findByText('추가했습니다.')).toBeTruthy();
     fill('가'.repeat(200));
     add();
     await waitFor(() => expect(sent).toHaveLength(2));
@@ -1339,6 +1337,101 @@ describe('AdminSchedulePage 쿠폰', () => {
     ).toBeTruthy();
   });
 
+  it('names only the saved parts: a notice with a gift and no coupon reads 「접속 선물이」', async () => {
+    const gift = {
+      title: '시험 선물',
+      startsAt: '2026-01-01T10:00+09:00',
+      endsAt: '2026-01-08T23:59+09:00',
+      rewards: [{ item: 'pyroxene' as const, amount: 100 }],
+      pictureKey: null,
+      pictureSourceUrl: null,
+      pictureUrl: null,
+    };
+    serve({
+      'GET /api/v1/admin/coupons': () =>
+        Response.json({
+          notices: [{ ...COUPON_NOTICE, coupons: [], gift, savedAt: '2026-01-01T00:00:00Z' }],
+        }),
+      'POST /api/v1/admin/coupons/preview': () => Response.json(COUPON_NOTICE),
+    });
+    render(<App />);
+    await screen.findByRole('table', { name: '접속 선물' });
+    fireEvent.change(couponField(), { target: { value: COUPON_DRAFT } });
+    fireEvent.click(button('쿠폰 미리보기'));
+    expect(
+      await screen.findByText(
+        '이 공지 주소로 저장한 접속 선물이 있습니다. 저장하면 모두 이 초안으로 바뀝니다. 이 초안에는 접속 선물이 없어 저장한 접속 선물은 지워집니다.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('lists a saved gift, and says before a save that a draft without one removes it', async () => {
+    const gift = {
+      title: '시험 선물',
+      startsAt: '2026-01-01T10:00+09:00',
+      endsAt: '2026-01-08T23:59+09:00',
+      rewards: [{ item: 'pyroxene' as const, amount: 100 }],
+      pictureKey: null,
+      pictureSourceUrl: null,
+      pictureUrl: null,
+    };
+    serve({
+      'GET /api/v1/admin/coupons': () =>
+        Response.json({ notices: [{ ...COUPON_NOTICE, gift, savedAt: '2026-01-01T00:00:00Z' }] }),
+      'POST /api/v1/admin/coupons/preview': () => Response.json(COUPON_NOTICE),
+    });
+    render(<App />);
+    const table = await screen.findByRole('table', { name: '접속 선물' });
+    expect(
+      within(table)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    ).toEqual([
+      '시험 선물',
+      '청휘석 ×100',
+      '2026년 1월 1일 (목) 10:00 ~ 2026년 1월 8일 (목) 23:59',
+      '—없음',
+    ]);
+    fireEvent.change(couponField(), { target: { value: COUPON_DRAFT } });
+    fireEvent.click(button('쿠폰 미리보기'));
+    expect(
+      await screen.findByText(
+        '이 공지 주소로 저장한 쿠폰 1개와 접속 선물이 있습니다. 저장하면 모두 이 초안으로 바뀝니다. 이 초안에는 접속 선물이 없어 저장한 접속 선물은 지워집니다.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it.each([
+    [0, '접속 선물을 저장했습니다.'],
+    [2, '접속 선물을 저장하고 이 공지의 쿠폰 2개를 지웠습니다.'],
+  ])('words a save of a gift alone (replacing %i coupons)', async (replaced, words) => {
+    const notice: CouponNotice = {
+      ...COUPON_NOTICE,
+      coupons: [],
+      gift: {
+        title: '시험 선물',
+        startsAt: '2026-01-01T10:00+09:00',
+        endsAt: '2026-01-08T23:59+09:00',
+        rewards: [{ item: 'pyroxene', amount: 100 }],
+        pictureKey: null,
+        pictureSourceUrl: null,
+        pictureUrl: null,
+      },
+    };
+    serve({
+      'GET /api/v1/admin/coupons': () => Response.json({ notices: [] }),
+      'POST /api/v1/admin/coupons/preview': () => Response.json(notice),
+      'PUT /api/v1/admin/coupons': () => Response.json({ notice, replaced }),
+    });
+    render(<App />);
+    await screen.findByText('저장한 쿠폰이 없습니다.');
+    fireEvent.change(couponField(), { target: { value: COUPON_DRAFT } });
+    fireEvent.click(button('쿠폰 미리보기'));
+    await screen.findByRole('table', { name: '접속 선물' });
+    fireEvent.click(button('쿠폰 저장'));
+    expect(await screen.findByText(words)).toBeTruthy();
+  });
+
   it('shows a refused coupon draft with its fields, the taken code with its other notice', async () => {
     serve({
       'POST /api/v1/admin/coupons/preview': () =>
@@ -1412,6 +1505,16 @@ describe('공식 그림 받기', () => {
     expect(withCouponPicture('not json', KEY, PAGE)).toBe('not json');
     // A repeated field the rewrite would drop.
     expect(withCouponPicture('{"coupons":[{"code":"A","code":"B"}]}', KEY, PAGE)).toBeNull();
+  });
+
+  it('puts the done key into the gift too, when it has no picture (spec 11.1 접속 선물 pictures)', () => {
+    const draft = JSON.stringify({ coupons: [], gift: { title: '시험 선물' } });
+    expect(JSON.parse(withCouponPicture(draft, KEY, PAGE) ?? '')).toEqual({
+      coupons: [],
+      gift: { title: '시험 선물', pictureKey: KEY, pictureSourceUrl: PAGE },
+    });
+    const kept = JSON.stringify({ coupons: [], gift: { title: '시험 선물', pictureKey: 'k' } });
+    expect(withCouponPicture(kept, KEY, PAGE)).toBe(kept);
   });
 
   it('sends a coupon request and puts the done key into the coupon draft', async () => {
@@ -1529,7 +1632,7 @@ describe('공식 그림 받기', () => {
     });
     // The next poll (3 seconds) sees it done.
     list = [request({ state: 'done', storageKey: KEY })];
-    await within(box).findByText(new RegExp(`다른 공지의 초안이라.*${KEY}`), undefined, {
+    await screen.findByText(new RegExp(`다른 공지의 초안이라.*${KEY}`), undefined, {
       timeout: 5000,
     });
     expect(draftOf(box)).toEqual(other);
@@ -1663,7 +1766,7 @@ describe('공식 그림 받기', () => {
     list = [request({ id: 2 }), request({ id: 1, state: 'done', storageKey: KEY })];
     await waitFor(() => expect(draftOf(box).coupons[0].pictureKey).toBe(KEY), { timeout: 5000 });
     list = [request({ id: 2, state: 'done', storageKey: second }), list[1]];
-    await within(box).findByText(new RegExp(`넣지 않았어요.*${second}`), undefined, {
+    await screen.findByText(new RegExp(`넣지 않았어요.*${second}`), undefined, {
       timeout: 5000,
     });
   }, 15000);

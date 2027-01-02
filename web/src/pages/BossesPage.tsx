@@ -4,7 +4,7 @@ import { type ArmorType, type Boss, fetchDrills, fetchMultiFloorRaids, type Terr
 import { TerrainIcon, useIcons } from '../components/GameIcons';
 import { KindWord } from '../components/KindWord';
 import { Toggles } from '../components/list/FilterPanel';
-import { SoonTag, Tag } from '../components/Tag';
+import { ForecastTag, SoonTag, Tag } from '../components/Tag';
 import { BandArt } from '../components/tactic/ArtBand';
 import { drillPagePath, floorPagePath } from '../floorDrill';
 import {
@@ -233,10 +233,13 @@ function BossCard({ boss, latest }: { boss: Boss; latest?: RaidRow }) {
                 </Tag>
               )}
               {latest.state === 'soon' && <SoonTag size="s" />}
-              <span className="boss-card-date">
-                {dateRangeText(latest.startsAt, latest.endsAt)}
+              {/* One item of the wrapping line, so the tag never drops alone. */}
+              <span className="boss-card-when">
+                <span className="boss-card-date">
+                  {dateRangeText(latest.startsAt, latest.endsAt)}
+                </span>
+                {latest.forecast && <ForecastTag />}
               </span>
-              {latest.forecast && <span className="raid-muted">예상</span>}
             </p>
           )}
         </div>

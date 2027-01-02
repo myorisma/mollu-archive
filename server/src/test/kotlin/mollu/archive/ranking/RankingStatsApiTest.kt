@@ -50,7 +50,9 @@ class RankingStatsApiTest : AccountDbTest() {
             ga,
             cut = 104888897,
             curve = "[[1, 120000000], [20000, 104888897], [30000, 90000000]]",
-            scoreBars = """{"width": 10000, "bars": [[90000000, 10000], [104880000, 9999], [120000000, 1]]}""",
+            scoreBars =
+                """{"width": 10000, "bars": [[90000000, 10000], [104880000, 9999], [120000000, 1]],
+                    "near": {"width": 200000, "bars": [[104800000, 9999], [120000000, 1]]}}""",
         )
         difficulty(ta, null, "insane", 4, 3, "1, 4, 99996, 99999")
         difficulty(ta, null, "extreme", 8, 2, "5, 12, 49988, 49995")
@@ -105,7 +107,46 @@ class RankingStatsApiTest : AccountDbTest() {
                 "{\"id\": 301, \"build\": \"weapon2\", \"assist\": true}]]' as jsonb))",
             ta,
         )
-        // A row stored with the opening order: each member's place in it.
+        // The rows by rank (plan 11): S43 down to rank 1,000 and to its platinum rank 20,000 (set D {301, 306}
+        // three times, 301 own, 306 borrowed once), and a 대결전 armour type by its own scores.
+        partyCount(ta, null, 100, 1, 1)
+        partyCount(ta, null, 1_000, 1, 1)
+        partyCount(ta, null, 1_000, 2, 1)
+        partyCount(ta, null, 20_000, 1, 2)
+        partyCount(ta, null, 20_000, 2, 1)
+        partyCount(ga, "light", 20_000, 1, 5)
+        composition(
+            ta,
+            null,
+            null,
+            "{301, 306}",
+            """[{"students": [301], "assists": {}, "opening": null, "openingClears": 0},
+                {"students": [306], "assists": {"306": 1}, "opening": null, "openingClears": 0}]""",
+            clears = 3,
+            best = 1,
+            rankTo = 20_000,
+        )
+        usage(ta, null, null, 301, 1, 1, 0, """{"star5": 1}""", "{}", rankTo = 1_000)
+        usage(ta, null, null, 301, 3, 3, 0, """{"star5": 3}""", "{}", rankTo = 20_000)
+        usage(ta, null, null, 306, 3, 2, 1, """{"star5": 2}""", """{"star4": 1}""", rankTo = 20_000)
+        dsl.execute(
+            "insert into ranking_armor_scores (season_id, armor_type, runs, cut, curve, score_bars) values " +
+                "(?, 'light', 9, 39396720, '[[1, 40000000], [20000, 39396720]]', " +
+                "'{\"width\": 10000, \"bars\": [[39390000, 20000]], " +
+                "\"near\": {\"width\": 2000, \"bars\": [[39396000, 20000]]}}')",
+            ga,
+        )
+        page(
+            ta,
+            1,
+            1,
+            60,
+            """[[1, 99999, null, [[[301, "star5", false]], [[306, "star4", true]]]],
+                [60, 99000, null, [[[302, "weapon1", false]]]]]""",
+        )
+        page(ta, 2, 70, 90, """[[90, 98000, null, [[[303, "star3", false]]]]]""")
+        page(ga, 1, 2, 2, """[[2, 39000000, 104000000, [[[301, "weapon3", false]]]]]""", armor = "light")
+        // A row stored with the opening order, before it left the answers: it is not read.
         dsl.execute(
             "insert into ranking_fewest_weapon_clears (season_id, armor_type, difficulty, weapons, rank, score, " +
                 "parties) values (?, 'light', 'torment', 1, 3, 5000, " +
@@ -117,6 +158,7 @@ class RankingStatsApiTest : AccountDbTest() {
 
     @AfterEach
     fun cleanUp() {
+        dsl.execute("delete from schedule_observations where source_id like 'rankapi-%'")
         dsl.execute("delete from ranking_raids where season_id in (select id from seasons where boss_key = 'rankapi')")
         dsl.execute("delete from seasons where boss_key = 'rankapi'")
         dsl.execute("delete from bosses where key = 'rankapi'")
@@ -183,9 +225,10 @@ class RankingStatsApiTest : AccountDbTest() {
         parties: String,
         clears: Int,
         best: Int,
+        rankTo: Int? = null,
     ) = dsl.execute(
         "insert into ranking_compositions (season_id, armor_type, difficulty, students, parties, party_count, " +
-            "clears, best_rank) values (?, ?, ?, cast(? as int[]), cast(? as jsonb), ?, ?, ?)",
+            "clears, best_rank, rank_to) values (?, ?, ?, cast(? as int[]), cast(? as jsonb), ?, ?, ?, ?)",
         season,
         armor,
         difficulty,
@@ -194,6 +237,41 @@ class RankingStatsApiTest : AccountDbTest() {
         json.readTree(parties).size(),
         clears,
         best,
+        rankTo,
+    )
+
+    private fun partyCount(
+        season: Long,
+        armor: String?,
+        rankTo: Int,
+        parties: Int,
+        clears: Int,
+    ) = dsl.execute(
+        "insert into ranking_party_counts (season_id, armor_type, rank_to, parties, clears) values (?, ?, ?, ?, ?)",
+        season,
+        armor,
+        rankTo,
+        parties,
+        clears,
+    )
+
+    private fun page(
+        season: Long,
+        page: Int,
+        first: Int,
+        last: Int,
+        items: String,
+        armor: String? = null,
+    ) = dsl.execute(
+        "insert into ranking_clear_pages (season_id, armor_type, page, first_rank, last_rank, clears, items) " +
+            "values (?, ?, ?, ?, ?, ?, ?)",
+        season,
+        armor,
+        page,
+        first,
+        last,
+        json.readTree(items).size(),
+        items,
     )
 
     private fun usage(
@@ -206,9 +284,11 @@ class RankingStatsApiTest : AccountDbTest() {
         assist: Int,
         ownBuilds: String,
         assistBuilds: String,
+        rankTo: Int? = null,
     ) = dsl.execute(
         "insert into ranking_student_usage (season_id, armor_type, difficulty, student_id, clears, own_clears, " +
-            "assist_clears, own_builds, assist_builds) values (?, ?, ?, ?, ?, ?, ?, cast(? as jsonb), cast(? as jsonb))",
+            "assist_clears, own_builds, assist_builds, rank_to) values (?, ?, ?, ?, ?, ?, ?, cast(? as jsonb), " +
+            "cast(? as jsonb), ?)",
         season,
         armor,
         difficulty,
@@ -218,6 +298,7 @@ class RankingStatsApiTest : AccountDbTest() {
         assist,
         ownBuilds,
         assistBuilds,
+        rankTo,
     )
 
     private fun read(path: String): JsonNode =
@@ -281,7 +362,7 @@ class RankingStatsApiTest : AccountDbTest() {
     }
 
     @Test
-    fun `compositions come most clears first, with their 조력자 and opening order`() {
+    fun `compositions come most clears first, with their 조력자 and no opening order`() {
         val body = read("/api/v1/ranking-stats/seasons/$ta/compositions?difficulty=insane")
         assertEquals(2, body["totalCount"].intValue())
         assertEquals(1, body["totalPages"].intValue())
@@ -292,9 +373,8 @@ class RankingStatsApiTest : AccountDbTest() {
         assertEquals(listOf(301, 302), party["students"].values().map { it.intValue() })
         assertEquals(302, party["assists"][0]["studentId"].intValue())
         assertEquals(1, party["assists"][0]["clears"].intValue())
-        assertEquals(listOf(1, 2), party["opening"].values().map { it.intValue() })
-        assertEquals(2, party["openingClears"].intValue())
-        assertTrue(first["parties"][1]["opening"].isNull)
+        // Stored rows still hold it; the answer leaves it out (spec 8, 보스 통계).
+        assertEquals(setOf("students", "assists"), party.propertyNames().toSet())
         assertEquals(listOf(302, 304), second["parties"][0]["students"].values().map { it.intValue() })
         // Another bucket of the same season, and a 대결전 armour type.
         assertEquals(
@@ -330,10 +410,11 @@ class RankingStatsApiTest : AccountDbTest() {
     }
 
     @Test
-    fun `the fewest clear carries each member's place in the opening order when it was stored`() {
+    fun `the fewest clear leaves out the opening order a row stored before still holds`() {
         val path = "/api/v1/ranking-stats/seasons/$ga/students?armorType=light&difficulty=torment"
-        val fewest = read(path)["fewestWeapons"]
-        assertEquals(listOf(1, 0), fewest["parties"][0].values().map { it["opening"].intValue() })
+        val members = read(path)["fewestWeapons"]["parties"][0].values()
+        assertEquals(listOf(301, 302), members.map { it["studentId"].intValue() })
+        assertTrue(members.none { it.has("opening") })
     }
 
     @Test
@@ -350,8 +431,6 @@ class RankingStatsApiTest : AccountDbTest() {
         assertEquals(301, fewest["parties"][0][1]["studentId"].intValue())
         assertEquals("weapon2", fewest["parties"][0][1]["build"].stringValue())
         assertTrue(fewest["parties"][0][1]["assist"].booleanValue())
-        // A row stored before the opening order was kept has none.
-        assertTrue(fewest["parties"][0][1]["opening"].isNull)
         assertTrue(read("/api/v1/ranking-stats/seasons/$ta/students?difficulty=extreme")["fewestWeapons"].isNull)
     }
 
@@ -482,5 +561,252 @@ class RankingStatsApiTest : AccountDbTest() {
             2,
             read("/api/v1/ranking-stats/seasons/$ta/compositions?difficulty=insane")["totalCount"].intValue(),
         )
+    }
+
+    private fun ints(node: JsonNode) = node.values().map { it.intValue() }
+
+    @Test
+    fun `the seasons carry the cuts per armour type and the base of the platinum group`() {
+        val seasons =
+            read(
+                "/api/v1/ranking-stats/seasons",
+            )["seasons"].values().associateBy { it["seasonId"].longValue() }
+        val grand = seasons.getValue(ga)
+        assertEquals(
+            listOf(listOf("light", 9, 39396720)),
+            grand["armorCuts"].values().map {
+                listOf(
+                    it["armorType"].stringValue(),
+                    it["runs"].intValue(),
+                    it["cut"].intValue(),
+                )
+            },
+        )
+        assertEquals(
+            listOf("light" to 5),
+            grand["platinumTeamClears"].values().map {
+                it["armorType"].stringValue() to
+                    it["clears"].intValue()
+            },
+        )
+        val total = seasons.getValue(ta)
+        assertEquals(0, total["armorCuts"].size())
+        // Only the band of the platinum rank, 20,000: 2 + 1.
+        assertEquals(
+            listOf(null to 3),
+            total["platinumTeamClears"].values().map {
+                text(it["armorType"]) to
+                    it["clears"].intValue()
+            },
+        )
+    }
+
+    @Test
+    fun `one season has its clears by number of parties per band, and its finer bars near platinum`() {
+        val bands = read("/api/v1/ranking-stats/seasons/$ta")["rankPartyCounts"]
+        assertEquals(listOf(100, 1_000, 20_000), bands.values().map { it["rankTo"].intValue() })
+        val platinum = bands[2]
+        assertTrue(platinum["armorType"].isNull)
+        assertEquals(3, platinum["clears"].intValue())
+        assertEquals(
+            listOf(listOf(1, 2), listOf(2, 1)),
+            platinum["counts"].values().map { listOf(it["parties"].intValue(), it["clears"].intValue()) },
+        )
+        val near = read("/api/v1/ranking-stats/seasons/$ga")["scoreBars"]["near"]
+        assertEquals(200_000, near["width"].intValue())
+        assertEquals(listOf(listOf(104800000, 9999), listOf(120000000, 1)), near["bars"].values().map { ints(it) })
+        assertEquals(
+            listOf("light" to 20_000),
+            read("/api/v1/ranking-stats/seasons/$ga")["rankPartyCounts"].values().map {
+                it["armorType"].stringValue() to it["rankTo"].intValue()
+            },
+        )
+    }
+
+    @Test
+    fun `one armour type has its own cut, curve and bars, and a type or season without them is 404`() {
+        val light = read("/api/v1/ranking-stats/seasons/$ga/armors/light")
+        assertEquals("light", light["armorType"].stringValue())
+        assertEquals(listOf(9, 39396720), listOf(light["runs"].intValue(), light["cut"].intValue()))
+        assertEquals(listOf(listOf(1, 40000000), listOf(20000, 39396720)), light["curve"].values().map { ints(it) })
+        assertEquals(listOf(listOf(39390000, 20000)), light["scoreBars"]["bars"].values().map { ints(it) })
+        assertEquals(2000, light["scoreBars"]["near"]["width"].intValue())
+        mockMvc
+            .get(
+                "/api/v1/ranking-stats/seasons/$ga/armors/special",
+            ).andExpect { problem(404, "rankingArmorNotFound") }
+        mockMvc.get("/api/v1/ranking-stats/seasons/$ta/armors/light").andExpect { problem(404, "rankingArmorNotFound") }
+        mockMvc
+            .get(
+                "/api/v1/ranking-stats/seasons/999999/armors/light",
+            ).andExpect { problem(404, "rankingSeasonNotFound") }
+        mockMvc.get("/api/v1/ranking-stats/seasons/$ga/armors/paper").andExpect { problem(400, "invalidFilter") }
+    }
+
+    @Test
+    fun `the clears by rank come a page at a time, by page or by the rank on it`() {
+        fun clears(query: String) = read("/api/v1/ranking-stats/seasons/$ta/clears$query")
+        val first = clears("")
+        assertEquals(
+            listOf(1, 2, 3),
+            listOf(first["page"], first["totalPages"], first["totalCount"]).map { it.intValue() },
+        )
+        assertEquals(listOf(1, 60), first["items"].values().map { it["rank"].intValue() })
+        val borrowed = first["items"][0]["parties"][1][0]
+        assertEquals(
+            listOf<Any>(306, "star4", true),
+            listOf(
+                borrowed["studentId"].intValue(),
+                borrowed["build"].stringValue(),
+                borrowed["assist"].booleanValue(),
+            ),
+        )
+        assertEquals(99999, first["items"][0]["score"].intValue())
+        // A 총력전 has one score; a 대결전 clear has the type's score and the total.
+        assertTrue(first["items"][0]["totalScore"].isNull)
+        val light = read("/api/v1/ranking-stats/seasons/$ga/clears?armorType=light")["items"][0]
+        assertEquals(
+            listOf(2, 39000000, 104000000),
+            listOf("rank", "score", "totalScore").map { light[it].intValue() },
+        )
+        // A rank on a page, one between two pages, and one past the last.
+        for ((rank, page) in listOf(60 to 1, 65 to 2, 90 to 2, 999 to 2, 1 to 1)) {
+            assertEquals(page, clears("?rank=$rank")["page"].intValue(), "rank $rank")
+        }
+        assertEquals(listOf(90), clears("?page=2")["items"].values().map { it["rank"].intValue() })
+        assertEquals(0, clears("?page=3")["items"].size())
+        // No armour type is the 총력전 list, which a 대결전 has not.
+        val none = read("/api/v1/ranking-stats/seasons/$ga/clears?rank=5")
+        assertEquals(
+            listOf(0, 0, 0),
+            listOf(none["items"].size(), none["totalPages"].intValue(), none["totalCount"].intValue()),
+        )
+        for (query in listOf("page=1&rank=1", "rank=0", "page=x", "armorType=paper", "rank=1&rank=2")) {
+            mockMvc.get("/api/v1/ranking-stats/seasons/$ta/clears?$query").andExpect { problem(400, "invalidFilter") }
+        }
+        mockMvc.get("/api/v1/ranking-stats/seasons/999999/clears").andExpect { problem(404, "rankingSeasonNotFound") }
+    }
+
+    @Test
+    fun `within=platinum reads the platinum group in place of a difficulty, with its base and party counts`() {
+        val sets = read("/api/v1/ranking-stats/seasons/$ta/compositions?within=platinum")
+        assertEquals(1, sets["totalCount"].intValue())
+        assertEquals(
+            listOf(listOf(2, 3)),
+            sets["partyCounts"].values().map {
+                listOf(it["parties"].intValue(), it["clears"].intValue())
+            },
+        )
+        // The rows by difficulty keep their own, and the group does not leak into them.
+        assertEquals(
+            listOf(listOf(1, 1), listOf(2, 2)),
+            read("/api/v1/ranking-stats/seasons/$ta/compositions?difficulty=insane")["partyCounts"].values().map {
+                listOf(it["parties"].intValue(), it["clears"].intValue())
+            },
+        )
+        val usage = read("/api/v1/ranking-stats/seasons/$ta/students?within=platinum")
+        assertEquals(3, usage["clears"].intValue())
+        assertEquals(mapOf(301 to listOf(3, 3, 0), 306 to listOf(3, 2, 1)), counts(usage))
+        assertEquals(3, usage["students"][0]["ownBuilds"]["star5"].intValue())
+        assertTrue(usage["fewestWeapons"].isNull)
+        val filtered = read("/api/v1/ranking-stats/seasons/$ta/students?within=platinum&include=306")
+        assertEquals(mapOf(301 to listOf(3, 3, 0), 306 to listOf(3, 2, 1)), counts(filtered))
+        // A season without such rows gives an empty answer.
+        assertEquals(
+            0,
+            read("/api/v1/ranking-stats/seasons/$ga/students?armorType=light&within=platinum")["students"].size(),
+        )
+        for ((query, detail) in listOf(
+            "within=top1000" to "within is not valid.",
+            "within=platinum&difficulty=insane" to "within and difficulty are given together.",
+            "within=platinum&within=platinum" to "within is given more than once.",
+        )) {
+            for (path in listOf("compositions", "students")) {
+                mockMvc.get("/api/v1/ranking-stats/seasons/$ta/$path?$query").andExpect {
+                    problem(400, "invalidFilter")
+                    jsonPath("$.detail") { value(detail) }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `one student has the rank groups beside the seasons by difficulty`() {
+        val body = read("/api/v1/ranking-stats/students/301")
+        assertEquals(3, body["seasons"].size())
+        assertEquals(
+            listOf(listOf<Any?>(ta, null, "top1000", 1, 1, 0, 2), listOf<Any?>(ta, null, "platinum", 3, 3, 0, 3)),
+            body["rankGroups"].values().map {
+                listOf(
+                    it["seasonId"].longValue(),
+                    text(it["armorType"]),
+                    it["within"].stringValue(),
+                    it["clears"].intValue(),
+                    it["ownClears"].intValue(),
+                    it["assistClears"].intValue(),
+                    it["teamClears"].intValue(),
+                )
+            },
+        )
+        assertEquals(0, read("/api/v1/ranking-stats/students/305")["rankGroups"].size())
+    }
+
+    @Test
+    fun `one student's rows carry the builds, own and 조력자 apart`() {
+        val body = read("/api/v1/ranking-stats/students/301")
+        val insane = body["seasons"][1]
+        assertEquals(2, insane["ownBuilds"]["star5"].intValue())
+        assertEquals(2, insane["assistBuilds"]["weapon2"].intValue())
+        val platinum = read("/api/v1/ranking-stats/students/306")["rankGroups"][0]
+        assertEquals(2, platinum["ownBuilds"]["star5"].intValue())
+        assertEquals(1, platinum["assistBuilds"]["star4"].intValue())
+    }
+
+    @Test
+    fun `a student's start in Japan is the first run there, else the first stored season with the student`() {
+        // 301: a Japanese first pickup before its first stored season; 302: none, so S43's day; 305: neither.
+        dsl.execute(
+            "insert into schedule_observations (region, kind, source_id, starts_at, ends_at, details, observed_at) " +
+                "values ('jp', 'pickup', 'rankapi-301', '2020-01-01T15:30:00Z', '2020-01-08T02:00:00Z', " +
+                "cast('{\"studentIds\": [301], \"runType\": \"first\"}' as jsonb), now())",
+        )
+        assertEquals("2020-01-02", read("/api/v1/ranking-stats/students/301")["jpReleasedOn"].stringValue())
+        assertEquals("2022-12-07", read("/api/v1/ranking-stats/students/302")["jpReleasedOn"].stringValue())
+        assertTrue(read("/api/v1/ranking-stats/students/305")["jpReleasedOn"].isNull)
+    }
+
+    @Test
+    fun `a first stored season before the known first run in Japan wins, as nobody is used before they are out`() {
+        // 302 is first used in S43 (2022-12-07); its first pickup is recorded later.
+        dsl.execute(
+            "insert into schedule_observations (region, kind, source_id, starts_at, ends_at, details, observed_at) " +
+                "values ('jp', 'pickup', 'rankapi-302', '2023-06-01T02:00:00Z', '2023-06-08T02:00:00Z', " +
+                "cast('{\"studentIds\": [302], \"runType\": \"first\"}' as jsonb), now())",
+        )
+        assertEquals("2022-12-07", read("/api/v1/ranking-stats/students/302")["jpReleasedOn"].stringValue())
+    }
+
+    @Test
+    fun `the two 폼 of a student share the day, linked from either 폼`() {
+        // 302 names 305 as its other 폼; 305 names none and was never used.
+        dsl.execute("update students set linked_student_id = 305 where id = 302")
+        assertEquals("2022-12-07", read("/api/v1/ranking-stats/students/305")["jpReleasedOn"].stringValue())
+        dsl.execute(
+            "insert into schedule_observations (region, kind, source_id, starts_at, ends_at, details, observed_at) " +
+                "values ('jp', 'pickup', 'rankapi-305', '2022-01-05T02:00:00Z', '2022-01-12T02:00:00Z', " +
+                "cast('{\"studentIds\": [305], \"runType\": \"first\"}' as jsonb), now())",
+        )
+        assertEquals("2022-01-05", read("/api/v1/ranking-stats/students/302")["jpReleasedOn"].stringValue())
+    }
+
+    @Test
+    fun `the seasons carry the base of the group down to rank 1,000, empty where it is not stored`() {
+        val seasons =
+            read("/api/v1/ranking-stats/seasons")["seasons"].values().associateBy { it["seasonId"].longValue() }
+        assertEquals(
+            listOf(null to 2),
+            seasons.getValue(ta)["top1000TeamClears"].values().map { text(it["armorType"]) to it["clears"].intValue() },
+        )
+        assertEquals(0, seasons.getValue(ga)["top1000TeamClears"].size())
     }
 }

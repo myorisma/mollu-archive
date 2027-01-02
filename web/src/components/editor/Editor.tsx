@@ -1,4 +1,5 @@
 import {
+  use,
   useCallback,
   useEffect,
   useId,
@@ -7,6 +8,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 
 import { useAccount, useWriteSuspension } from '../../account';
@@ -16,6 +18,7 @@ import {
   fetchBossGimmicks,
   fetchTacticForEdit,
   type Gimmick,
+  type Member,
   type Season,
   type Student,
   type TacticContent,
@@ -33,6 +36,7 @@ import {
 import {
   addBlock,
   addParty,
+  handParties,
   newId,
   removeParty,
   SLOTS,
@@ -74,23 +78,18 @@ import { objectOf } from '../../tactic/particles';
 import { ConfirmDialog } from '../Dialog';
 import { useGameButton } from '../GameButton';
 import { useIcons } from '../GameIcons';
-import { ExternalIcon, ShareIcon } from '../icons';
+import { ShareIcon } from '../icons';
 import { PopupButton, usePopupWindow } from '../PopupButton';
 import { ShareDialog } from '../ShareDialog';
+import { SkipLink, SkipSlot } from '../SiteFrameParts';
 import { SuspensionNotice } from '../SuspensionNotice';
+import { useToast } from '../Toast';
 import { PartyTabs, partyPanelId, partyTabId } from '../tactic/PartyTabs';
 import { PictureRemovalNotice } from '../tactic/PictureRemovalNotice';
 import { blockWords } from './BlockTools';
 import { BossLine } from './BossLine';
 import { CoverPanel } from './CoverPanel';
-import {
-  type EditorApi,
-  EditorContext,
-  errorsAt,
-  FieldErrors,
-  type StatusTone,
-  type StepsStatus,
-} from './EditorContext';
+import { type EditorApi, EditorContext, errorsAt, FieldErrors } from './EditorContext';
 import { clearTimeFocus, startHpFocus } from './FixedDivider';
 import { specFocus } from './GrowthTable';
 import { LeaveGuard } from './LeaveGuard';
@@ -129,12 +128,11 @@ export function untitledHint(bossName: string | undefined): string {
 /** Why the editor is gone: the server says the tactic is not ours or gone. */
 export type EditorGone = 'notAuthor' | 'notFound';
 
+/**
+ * The answer of the last save that stays under the bar; the done ones and a failed one are toasts
+ * (65.5), a failed one until the next save or discard takes it away.
+ */
 type SaveResult =
-  | { kind: 'saved' }
-  /** "버리기" went through; [earlierSave]: a save of ours had landed unanswered before it. */
-  | { kind: 'discarded'; earlierSave: boolean }
-  /** "버리기" met someone else's write while the offer was open: the tactic was read again. */
-  | { kind: 'reread' }
   | { kind: 'rejected'; errors: FieldError[]; sent: TacticContent }
   /** Someone else's write met: [by] says whether they saved or only changed the draft. */
   | { kind: 'conflict'; by: ForeignWrite; reloadError?: string }
@@ -166,9 +164,6 @@ const CONFLICT_RELOAD = 'conflict-reload';
 
 /** The data-focus key of the panel that lists why a save was rejected. */
 const REJECTED_PANEL = 'rejected-panel';
-
-/** The data-focus key of the panel that says a save failed (no answer, or the server's 5xx). */
-const FAILED_PANEL = 'failed-panel';
 
 /** The key that focusLater gives for "the first error shown": the problems link's target. */
 const FIRST_ERROR = '@first-error';
@@ -258,11 +253,14 @@ function withoutGonePictures(
 export function Editor({
   data,
   videoUrl,
+  handed,
   onGone,
 }: {
   data: EditorData;
   /** A reference video from the new tactic screen, put in as an edit not saved yet (4.2). */
   videoUrl?: string;
+  /** A composition's parties from 보스 통계 (spec 11.2), put in as an edit not saved yet. */
+  handed?: Member[][];
   onGone: (why: EditorGone) => void;
 }) {
   const { account, setSessionEnded } = useAccount();
@@ -305,16 +303,20 @@ export function Editor({
   const [givenUp, setGivenUp] = useState(opening.givenUp);
   const [saved, setSaved] = useState(opening.saved);
   // The hand-over only on an editor that accepts edits: a locked one has none (spec 6.1).
-  const [edited, setEdited] = useState(() =>
-    videoUrl && !locks(opening.notice) && opening.edited.videoUrl == null
-      ? setCover(opening.edited, 'videoUrl', videoUrl)
-      : opening.edited,
-  );
+  const [edited, setEdited] = useState(() => {
+    if (locks(opening.notice)) return opening.edited;
+    const withVideo =
+      videoUrl && opening.edited.videoUrl == null
+        ? setCover(opening.edited, 'videoUrl', videoUrl)
+        : opening.edited;
+    return handed ? handParties(withVideo, handed) : withVideo;
+  });
   const [notice, setNotice] = useState<DraftNotice>(opening.notice);
   const locked = locks(notice);
   // The backstop of the lock, which does not depend on `inert`: edit() and the drop read it.
   const lockedRef = useRef(locked);
   lockedRef.current = locked;
+  const skipSlot = use(SkipSlot);
   /** A "버리기" is on its way: what a 409 check finds is the discard's to show. */
   const discarding = useRef(false);
   /**
@@ -327,7 +329,7 @@ export function Editor({
   const noticeRef = useRef<HTMLElement>(null);
   /** A press on the locked editor: the notice says what to do first. */
   const [hint, setHint] = useState(false);
-  /** Why the last "버리기" failed, as the notice says it; null while it did not. */
+  /** Why the last "버리기" failed, as its error toast says it (65.5); null while it did not. */
   const [discardError, setDiscardError] = useState<string | null>(null);
   /** The read after another writer's write failed: the notice offers only "다시 불러오기". */
   const [rereadError, setRereadError] = useState<string | null>(null);
@@ -338,6 +340,39 @@ export function Editor({
   const [chosen, setChosen] = useState<ReadonlyMap<number, string>>(() => new Map());
   const [chosenBlock, setChosenBlock] = useState<string | null>(null);
   const [result, setResult] = useState<SaveResult>(null);
+  const toast = useToast();
+  // A lasting toast tells about this editor: it goes when the editor closes (design, PR 688), and
+  // an answer that comes back after that raises none.
+  const lasting = useRef<(() => void)[]>([]);
+  const closed = useRef(false);
+  /** The undo's toast with 다시 실행 for a picture it took off: the next edit or undo takes it away. */
+  const pictureToast = useRef<(() => void) | null>(null);
+  const lastingToast = (text: string) => {
+    if (!closed.current) lasting.current.push(toast('lasting', text));
+  };
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
+      for (const dismiss of lasting.current) dismiss();
+      pictureToast.current?.();
+    };
+  }, []);
+  // A failed save and a failed 버리기 are error toasts (65.5 "From 2027-01-02"): each goes when
+  // the next try, a discard or a reload clears its state, as the panel and the line did.
+  const failedRetry = result?.kind === 'failed' ? (result.retryAfter ?? null) : undefined;
+  useEffect(() => {
+    if (failedRetry === undefined) return;
+    return toast(
+      'error',
+      failedRetry === null
+        ? '저장하지 못했습니다. 잠시 뒤 다시 저장해 주세요.'
+        : `저장하지 못했습니다. ${tooManyText(failedRetry)}`,
+    );
+  }, [failedRetry, toast]);
+  useEffect(() => {
+    if (discardError !== null) return toast('error', discardError);
+  }, [discardError, toast]);
   const [seasonCleared, setSeasonCleared] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const [focusKey, setFocusKey] = useState<string | null>(null);
@@ -371,6 +406,7 @@ export function Editor({
         setSaved(content);
         setSavedAt(at);
         setNotice(null);
+        setDiscardError(null);
       },
       // Before the snapshot stops saying "saving", so the bar never shows the saved edits as
       // unsaved for a render in between (direction.md 5.8).
@@ -484,7 +520,7 @@ export function Editor({
   }, [edited, data, seen, exTags, authorName, icons, known]);
   const previewChannel = usePreviewSender(preview);
   const previewAddress = previewPath(publicId, previewChannel);
-  const { open: openWindow, blocked: popupBlocked } = usePopupWindow();
+  const openWindow = usePopupWindow('새 탭에서 미리보기 열기');
 
   function openPreview() {
     openWindow(previewAddress, previewWindowName(previewChannel), PREVIEW_WINDOW);
@@ -523,7 +559,7 @@ export function Editor({
     element?.focus();
     // The panels of a refused write are far above the bar's buttons. Focusing scrolls only when the
     // focus moves, and in WebKit a button may have it still: a click there does not focus a button.
-    if ([CONFLICT_RELOAD, REJECTED_PANEL, FAILED_PANEL].includes(focusKey)) {
+    if ([CONFLICT_RELOAD, REJECTED_PANEL].includes(focusKey)) {
       element?.scrollIntoView?.({ block: 'nearest' });
     }
     // WebKit stops the focus scroll at the input's edge: its message below stays out of the window.
@@ -572,6 +608,9 @@ export function Editor({
     for (const id of gone) if (!dropped.includes(id)) deletedBySave.add(id);
     gone.push(...dropped);
     if (gone.length === 0) return;
+    // A picture the save deleted cannot come back: the undo's 다시 실행 goes.
+    pictureToast.current?.();
+    pictureToast.current = null;
     setKnown((map) => {
       const next = new Map(map);
       for (const id of gone) {
@@ -605,7 +644,9 @@ export function Editor({
     setRemovedAt(NO_REMOVED);
     setSavedAt(updatedAt);
     setNotice(null);
-    setResult({ kind: 'saved' });
+    setDiscardError(null);
+    setResult(null);
+    toast('done', '저장했습니다.');
   };
 
   // The undo history (direction.md 29.8): cleared when the content is replaced, kept on a save.
@@ -615,6 +656,9 @@ export function Editor({
   useEffect(() => {
     void generation;
     history.clear();
+    // The content was replaced: the undo's 다시 실행 has nothing left to put back.
+    pictureToast.current?.();
+    pictureToast.current = null;
     historyChanged();
   }, [generation, history, historyChanged]);
   /** Counts the visits to text fields: typing in one visit is one entry. */
@@ -628,12 +672,6 @@ export function Editor({
   }, []);
   const namesRef = useRef(names);
   namesRef.current = names;
-  /** The steps header's status line (direction.md 29.8). */
-  const [status, setStatus] = useState<StepsStatus | null>(null);
-  const showStatus = useCallback(
-    (text: string, tone: StatusTone = 'plain') => setStatus({ text, tone }),
-    [],
-  );
 
   const edit = useCallback(
     (
@@ -646,11 +684,9 @@ export function Editor({
       if (after === before) return;
       latestEdited.current = after;
       setEdited(after);
-      setStatus(null);
       setNotes(NO_NOTES);
-      setResult((now) =>
-        now?.kind === 'saved' || now?.kind === 'discarded' || now?.kind === 'reread' ? null : now,
-      );
+      pictureToast.current?.();
+      pictureToast.current = null;
       const named = namesRef.current;
       const found = describeEdit(before, after, {
         block: (block) => blockWords(block, named),
@@ -771,8 +807,6 @@ export function Editor({
     specFolded,
     setSpecFolded,
     locked,
-    showStatus,
-    status,
     history: {
       canUndo: history.canUndo,
       canRedo: history.canRedo,
@@ -792,7 +826,8 @@ export function Editor({
       note: (at, stepId) => notes.get(noteKey(at, stepId)),
       // While the saved content is shown under the offer, the draft's cards are not on screen.
       removedReason: (stepId) => removedAt.get(stepId),
-      givenUp: (stepId) => !showingOffer && givenUp.has(stepId),
+      givenUp: (step) =>
+        !showingOffer && givenUp.has(step.id) && !(step.picture && known.has(step.picture.id)),
       add: (id, picture) => setKnown((now) => new Map(now).set(id, picture)),
       picked: (stepId) => {
         setRemovedAt((now) => {
@@ -808,7 +843,6 @@ export function Editor({
           return next;
         });
       },
-      redo: () => redoPicture.current(),
     }),
     [publicId, known, notes, givenUp, removedAt, showingOffer],
   );
@@ -822,7 +856,7 @@ export function Editor({
 
   /**
    * 실행 취소 or 다시 실행 (direction.md 29.8): the content before or after the entry, then the
-   * party it touched, its step picked and in sight, and the status line saying what was undone.
+   * party it touched, its step picked and in sight, and a toast saying what was undone.
    */
   function travel(way: 'undo' | 'redo') {
     if (lockedRef.current) return;
@@ -840,21 +874,19 @@ export function Editor({
         deletedBySave.has(each.id) ? 'saved' : 'removed',
       ]),
     );
-    if (way === 'undo') {
-      for (const each of picturesTakenOff(entry.after, content)) {
-        const key = noteKey(each.party, each.stepId);
-        if (!lost.has(key)) lost.set(key, 'undo');
-      }
-    }
+    // A picture the undo took off is said by the undo's toast, with 다시 실행 (65.5 "From
+    // 2027-01-02"); the cards keep the other notes.
+    const takenOff =
+      way === 'undo' &&
+      picturesTakenOff(entry.after, content).some(
+        (each) => !lost.has(noteKey(each.party, each.stepId)),
+      );
     setNotes(lost.size > 0 ? lost : NO_NOTES);
     latestEdited.current = content;
     setEdited(content);
     // By the entry's own content: dropGonePictures may hand back a new object the map never saw.
     const keys = keysOfContent.get(way === 'undo' ? entry.before : entry.after);
     if (keys) setPartyKeys(keys);
-    setResult((now) =>
-      now?.kind === 'saved' || now?.kind === 'discarded' || now?.kind === 'reread' ? null : now,
-    );
     historyChanged();
     const list = content.document.parties;
     if (entry.party !== null && list.length > 0) {
@@ -866,10 +898,21 @@ export function Editor({
         setReveal({ stepId: step.id });
       }
     }
-    const text = `${way === 'undo' ? '실행 취소' : '다시 실행'}: ${entry.label}`;
-    setStatus({ text, tone: 'done' });
+    // What was undone is a toast (65.5), read through its live region. An undo that took a picture
+    // off says only that, with 다시 실행 (design, PR 701).
+    const done = `${way === 'undo' ? '실행 취소' : '다시 실행'}: ${entry.label}`;
+    pictureToast.current?.();
+    pictureToast.current = null;
+    if (takenOff) {
+      pictureToast.current = toast('done', PICTURE_NOTES.undo, {
+        label: '다시 실행',
+        redo: true,
+        run: () => redoPicture.current(),
+        source: 'picture',
+      });
+    } else toast('done', done);
     const said = new Set([...lost.values()].map((note) => PICTURE_NOTES[note]));
-    announce([text, ...said].join('. '));
+    if (said.size > 0) announce([...said].join('. '));
   }
 
   /**
@@ -880,11 +923,8 @@ export function Editor({
   function putEx(digit: number) {
     const slot = SLOTS[digit - 1];
     if (slot === undefined) return;
-    // Why nothing was added: shown in the status line and said by the live region (51.4).
-    const why = (text: string) => {
-      showStatus(text, 'error');
-      announce(text);
-    };
+    // Why nothing was added: a toast with the "!" mark, which its live region reads (51.4, 65.5).
+    const why = (text: string) => toast('refused', text);
     if (chosenCard?.kind !== 'card') {
       why('카드를 먼저 고르세요.');
       return;
@@ -903,8 +943,7 @@ export function Editor({
     edit((now) =>
       addBlock(now, shownParty, chosenCard.id, { type: 'ex', studentId: member.studentId }, id),
     );
-    announce(`${words} 블록을 추가했습니다.`);
-    showStatus(`${objectOf(words)} ${cardWords(chosenCard)} 끝에 추가했습니다.`, 'done');
+    toast('done', `${objectOf(words)} ${cardWords(chosenCard)} 끝에 추가했습니다.`);
     setReveal({ stepId: chosenCard.id, blockId: id });
   }
 
@@ -919,7 +958,11 @@ export function Editor({
     if (event.defaultPrevented || event.isComposing || event.key === 'Process') return;
     if (lockedRef.current || dragging.current) return;
     const target = event.target instanceof Element ? event.target : null;
-    const inEditor = target === document.body || (target && root.current?.contains(target));
+    // The toasts too, so Ctrl+Z on a toast's 되돌리기 undoes as well (65.4); the digits and Esc
+    // stay in the steps box and the palette, below.
+    const inEditor =
+      target === document.body ||
+      (target && (root.current?.contains(target) || target.closest('.toasts')));
     if (!target || !inEditor || target.closest('dialog') || isTextField(target)) return;
     const key = event.key.toLowerCase();
     if ((event.ctrlKey || event.metaKey) && !event.altKey) {
@@ -973,7 +1016,6 @@ export function Editor({
   }, [reveal]);
 
   function choose(index: number, stepId: string | null) {
-    setStatus(null);
     setChosen((now) => {
       const next = new Map(now);
       if (stepId === null) next.delete(index);
@@ -1019,7 +1061,6 @@ export function Editor({
         break;
       case 'failed':
         setResult({ kind: 'failed', retryAfter: outcome.retryAfter });
-        if (stillWaiting) focusLater(FAILED_PANEL);
         break;
       case 'ended':
         setSessionEnded();
@@ -1100,7 +1141,12 @@ export function Editor({
   async function rereadAfterConflict() {
     try {
       const next = applyFresh(await fetchTacticForEdit(publicId));
-      setResult({ kind: 'reread' });
+      // It changes what is on screen: a done toast that stays until 닫기 (65.4), and no earlier
+      // result line stays beside it.
+      setResult(null);
+      lastingToast(
+        '다른 곳에서 이 택틱이 바뀌어 임시저장본을 버리지 않았습니다. 바뀐 내용을 다시 불러왔습니다.',
+      );
       focusLater(locks(next.notice) ? DRAFT_NOTICE : 'save');
     } catch (error: unknown) {
       if (readEnded(error)) return;
@@ -1169,7 +1215,13 @@ export function Editor({
           setGivenUp(NO_STEPS);
           setSavedAt(outcome.savedAt);
           startOver();
-          setResult({ kind: 'discarded', earlierSave: outcome.earlierSave });
+          // The toast replaces the result line: a failed save line must not stay beside it.
+          setResult(null);
+          // A save of ours had landed unanswered before it: that changes what is on screen, so
+          // its toast stays until 닫기 (65.4).
+          if (outcome.earlierSave) {
+            lastingToast('앞서 누른 저장이 이미 반영되어 있었습니다. 저장된 내용을 불러왔습니다.');
+          } else toast('done', '임시저장본을 버렸습니다.');
           focusLater('save');
           break;
         case 'conflict':
@@ -1184,7 +1236,6 @@ export function Editor({
                 : tooManyText(outcome.retryAfter)
             }`,
           );
-          focusLater(DRAFT_NOTICE);
           break;
         case 'ended':
           setSessionEnded();
@@ -1208,10 +1259,8 @@ export function Editor({
 
   function addNewParty() {
     if (parties.length >= TACTIC_LIMITS.PARTIES) {
-      // On at the limit (51.4): the status line shows it, the live region says it, each press.
-      const text = `파티는 최대 ${TACTIC_LIMITS.PARTIES}개까지 만들 수 있습니다.`;
-      showStatus(text, 'error');
-      announce(text);
+      // On at the limit (51.4): a toast with the "!" mark says it, each press (65.5).
+      toast('refused', `파티는 최대 ${TACTIC_LIMITS.PARTIES}개까지 만들 수 있습니다.`);
       return;
     }
     edit(addParty);
@@ -1263,9 +1312,27 @@ export function Editor({
 
   // The time of a draft that holds the content as it is: what leaving would keep.
   const draftAt = draft.draft.kind === 'kept' ? draft.keptAt : null;
+  // "택틱 수정으로 건너뛰기" (direction.md 46): to the shown party's steps, after the frame's first
+  // link. Not while locked: the steps are inert then, so the focus could not land there.
+  const shownPanel = partyPanelId(shownParty);
+  const stepsSkip =
+    skipSlot && !locked && parties.length > 0
+      ? createPortal(
+          <SkipLink
+            href={'#' + shownPanel}
+            target={() =>
+              document.getElementById(shownPanel)?.querySelector<HTMLElement>('.steps-box') ?? null
+            }
+          >
+            택틱 수정으로 건너뛰기
+          </SkipLink>,
+          skipSlot,
+        )
+      : null;
 
   return (
     <EditorContext value={api}>
+      {stepsSkip}
       <div className="editor" ref={root}>
         <title>{`${edited.title.trim() || '(제목 없음)'} 편집 · 몰루 아카이브`}</title>
         <h1 className="visually-hidden">택틱 편집</h1>
@@ -1353,15 +1420,6 @@ export function Editor({
               </span>
             )}
           </div>
-          {/* In the bar, which stays in sight where the button was pressed. */}
-          {popupBlocked && (
-            <p role="alert" className="preview-blocked">
-              브라우저가 팝업 창을 막았습니다.{' '}
-              <a className="standalone-link" href={previewAddress} target="_blank" rel="noopener">
-                <ExternalIcon />새 탭에서 미리보기 열기
-              </a>
-            </p>
-          )}
         </div>
         <FieldErrors
           texts={errorsAt(errors, (field) => field.area === 'cover' && field.field === 'title')}
@@ -1381,7 +1439,6 @@ export function Editor({
             untouched={notice.kind === 'continuing' && edited === notice.draft}
             busy={noticeBusy}
             hint={hint}
-            failed={discardError}
             rereadError={rereadError}
             onContinue={continueDraft}
             onDiscard={(event) => {
@@ -1445,7 +1502,6 @@ export function Editor({
                       selected={shownParty}
                       onSelect={(index) => {
                         setParty(index);
-                        setStatus(null);
                         setChosenBlock(null);
                       }}
                       labelledBy="editor-parties"
@@ -1615,35 +1671,9 @@ function SaveResultView({
   const no = useGameButton('sub', { small: true });
   if (result === null) return null;
   switch (result.kind) {
-    case 'saved':
-      return (
-        <p role="status" className="done editor-done">
-          저장했습니다.
-        </p>
-      );
-    case 'discarded':
-      return (
-        <p role="status" className="done editor-done">
-          {result.earlierSave
-            ? '앞서 누른 저장이 이미 반영되어 있었습니다. 저장된 내용을 불러왔습니다.'
-            : '임시저장본을 버렸습니다.'}
-        </p>
-      );
-    case 'reread':
-      return (
-        <p role="status" className="done editor-done">
-          다른 곳에서 이 택틱이 바뀌어 임시저장본을 버리지 않았습니다. 바뀐 내용을 다시
-          불러왔습니다.
-        </p>
-      );
     case 'failed':
-      return (
-        <p role="alert" className="error editor-panel" tabIndex={-1} data-focus={FAILED_PANEL}>
-          {result.retryAfter === undefined
-            ? '저장하지 못했습니다. 잠시 뒤 다시 저장해 주세요.'
-            : `저장하지 못했습니다. ${tooManyText(result.retryAfter)}`}
-        </p>
-      );
+      // An error toast (65.5 "From 2027-01-02"), raised by the editor.
+      return null;
     case 'conflict':
       return (
         <div role="alert" className="error editor-panel conflict-panel">
@@ -1737,7 +1767,6 @@ function DraftNoticePanel({
   untouched,
   busy,
   hint,
-  failed,
   rereadError,
   onContinue,
   onDiscard,
@@ -1750,8 +1779,6 @@ function DraftNoticePanel({
   untouched: boolean;
   busy: boolean;
   hint: boolean;
-  /** The failed "버리기"'s sentence, or null. */
-  failed: string | null;
   rereadError: string | null;
   onContinue: () => void;
   onDiscard: (event: React.MouseEvent<HTMLButtonElement>) => void;
@@ -1788,11 +1815,6 @@ function DraftNoticePanel({
             ? '임시저장본을 버려야 편집할 수 있습니다. 저장된 내용은 미리보기로 볼 수 있습니다.'
             : '먼저 이어서 편집 또는 버리기를 선택해 주세요. 저장된 내용은 미리보기로 볼 수 있습니다.')}
       </p>
-      {failed !== null && (
-        <p role="alert" className="draft-error">
-          {failed}
-        </p>
-      )}
       {rereadError !== null && (
         <p role="alert" className="draft-error">
           {rereadError}

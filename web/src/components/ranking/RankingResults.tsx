@@ -1,25 +1,21 @@
-import { useId, useState } from 'react';
+import { Fragment, type ReactNode, useState } from 'react';
+import { Link } from 'react-router';
 import type {
+  ArmorType,
+  Member,
   MemberSpec,
+  RankingClear,
   RankingComposition,
   RankingFewestWeapons,
-  RankingParty,
   Season,
 } from '../../api';
 import { ARMOR_TYPE_LABELS } from '../../labels';
-import {
-  assistMark,
-  boardOf,
-  buildSpec,
-  buildWords,
-  fewestOpening,
-  openingOrder,
-  percent,
-} from '../../rankingSearch';
+import type { NewTacticState } from '../../pages/NewTacticPage';
+import { assistMark, boardOf, buildSpec, buildWords, percent } from '../../rankingSearch';
 import type { NamedStudent } from '../../tactic/names';
 import { objectOf } from '../../tactic/particles';
 import { RoleName } from '../GameIcons';
-import { MiniCard, PreviewCard } from '../tactic/FormationCard';
+import { PreviewCard } from '../tactic/FormationCard';
 
 const count = (value: number) => value.toLocaleString('ko-KR');
 
@@ -81,59 +77,7 @@ function Board({ members, names }: { members: BoardMember[]; names: ResultNames 
   );
 }
 
-/**
- * 「시작 스킬 순서 · 클리어의 86.9%」 and the order as small cards, under its party when opened. One
- * clear (the fewest card, [clears] null) says no share.
- */
-function Opening({
-  party,
-  clears,
-  names,
-}: {
-  party: RankingParty;
-  clears: number | null;
-  names: ResultNames;
-}) {
-  const headId = useId();
-  const order = openingOrder(party);
-  if (order === null) return null;
-  return (
-    <div className="rank-opening">
-      <p id={headId} className="rank-opening-head">
-        {clears === null
-          ? '시작 스킬 순서'
-          : `시작 스킬 순서 · 클리어의 ${percent(party.openingClears, clears)}`}
-      </p>
-      {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it */}
-      <ol className="skill-row rank-skill-row" role="list" aria-labelledby={headId}>
-        {order.map((id, at) => {
-          const student = names.student(id);
-          return (
-            // biome-ignore lint/suspicious/noArrayIndexKey: the order is the key
-            <li key={at} title={student.label}>
-              <MiniCard student={student} pick={at} />
-              <span className="visually-hidden">
-                {at + 1}번 {student.label}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-    </div>
-  );
-}
-
-function Parties({
-  parties,
-  open,
-  clears,
-  names,
-}: {
-  parties: { members: BoardMember[]; party?: RankingParty | null }[];
-  open: boolean;
-  clears: number | null;
-  names: ResultNames;
-}) {
+function Parties({ parties, names }: { parties: BoardMember[][]; names: ResultNames }) {
   return (
     // biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it
     <ol className="rank-parties" role="list">
@@ -141,12 +85,7 @@ function Parties({
         // biome-ignore lint/suspicious/noArrayIndexKey: parties have no other key
         <li key={at} className="rank-party">
           <span className="rank-party-label">{at + 1}파티</span>
-          <Board members={each.members} names={names} />
-          {open && each.party && (
-            <div className="rank-party-open">
-              <Opening party={each.party} clears={clears} names={names} />
-            </div>
-          )}
+          <Board members={each} names={names} />
         </li>
       ))}
     </ol>
@@ -168,33 +107,37 @@ function FoldButton({ open, name, onPress }: { open: boolean; name: string; onPr
   );
 }
 
-/** One set of parties that cleared (88.14 "편성 results"), folded at first. */
+/** A clear's parties as the foot's links take them: each member with whether it was borrowed. */
+export type HandedParty = { studentId: number; assist: boolean }[];
+
+/**
+ * One set of parties that cleared (88.14 "편성 results"), folded at first. Open, it says who was
+ * borrowed most and ends with [foot], the two tactic links (88.17 "Composition items").
+ */
 export function CompositionCard({
   place,
   composition,
   base,
   names,
+  foot,
 }: {
   place: number;
   composition: RankingComposition;
   /** The clears of the count row: the share's base. */
   base: number;
   names: ResultNames;
+  foot: (parties: HandedParty[]) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const mark = assistMark(composition.parties);
-  const hasOpening = composition.parties.some((party) => openingOrder(party) !== null);
   const borrowed = mark && mark.clears * 2 >= composition.clears ? mark : null;
   const parties = composition.parties.map((party, at) => {
     let marked = false;
-    return {
-      party,
-      members: party.students.map((id) => {
-        const assist = !marked && mark?.party === at && mark.studentId === id;
-        if (assist) marked = true;
-        return { id, assist };
-      }),
-    };
+    return party.students.map((id) => {
+      const assist = !marked && mark?.party === at && mark.studentId === id;
+      if (assist) marked = true;
+      return { id, assist };
+    });
   });
   return (
     <li className="surface rank-item">
@@ -205,16 +148,19 @@ export function CompositionCard({
           <span>{percent(composition.clears, base)}</span>
           <span>{composition.parties.length}파티</span>
         </span>
-        {(hasOpening || borrowed) && (
-          <FoldButton open={open} name={`${place}번 편성`} onPress={() => setOpen(!open)} />
-        )}
+        <FoldButton open={open} name={`${place}번 편성`} onPress={() => setOpen(!open)} />
       </div>
-      <Parties parties={parties} open={open} clears={composition.clears} names={names} />
-      {open && borrowed && (
-        <p className="filter-note rank-assist-note">
-          클리어의 {percent(borrowed.clears, composition.clears)}가{' '}
-          {objectOf(names.student(borrowed.studentId).name)} 조력자로 썼어요.
-        </p>
+      <Parties parties={parties} names={names} />
+      {open && (
+        <>
+          {borrowed && (
+            <p className="filter-note rank-assist-note">
+              클리어의 {percent(borrowed.clears, composition.clears)}가{' '}
+              {objectOf(names.student(borrowed.studentId).name)} 조력자로 썼어요.
+            </p>
+          )}
+          {foot(parties.map((party) => party.map(({ id, assist }) => ({ studentId: id, assist }))))}
+        </>
       )}
     </li>
   );
@@ -232,7 +178,7 @@ export function FewestCard({
 }: {
   fewest: RankingFewestWeapons;
   content: Season['content'];
-  armor: keyof typeof ARMOR_TYPE_LABELS | null;
+  armor: ArmorType | null;
   names: ResultNames;
 }) {
   const rank = `${count(fewest.rank)}위`;
@@ -241,17 +187,6 @@ export function FewestCard({
     content === 'grand_assault' && armor
       ? [`${rank} (합계)`, `${ARMOR_TYPE_LABELS[armor]} ${count(fewest.score)}점`]
       : [rank, `${count(fewest.score)}점`];
-  const [open, setOpen] = useState(false);
-  const parties = fewest.parties.map((party) => ({
-    // Each member's place in the opening order; none in a row stored before it was kept.
-    party: fewestOpening(party),
-    members: party.map((member) => ({
-      id: member.studentId,
-      assist: member.assist,
-      spec: buildSpec(member.build),
-      words: buildWords(member.build),
-    })),
-  }));
   return (
     <li className="surface rank-item is-fewest">
       <div className="rank-item-head">
@@ -262,15 +197,103 @@ export function FewestCard({
           </span>
           <span>{fewest.parties.length}파티</span>
         </span>
-        {parties.some((each) => each.party) && (
-          <FoldButton
-            open={open}
-            name="전용무기를 가장 적게 쓴 클리어"
-            onPress={() => setOpen(!open)}
-          />
-        )}
       </div>
-      <Parties parties={parties} open={open} clears={null} names={names} />
+      <Parties parties={fewest.parties.map(builtMembers)} names={names} />
     </li>
+  );
+}
+
+const builtMembers = (party: readonly { studentId: number; build: string; assist: boolean }[]) =>
+  party.map((member) => ({
+    id: member.studentId,
+    assist: member.assist,
+    spec: buildSpec(member.build),
+    words: buildWords(member.build),
+  }));
+
+/**
+ * One record of 순위별 (88.17 "순위별 tab"): 「n위 · 경장 N점 · 총점 N점 · n파티」 (총력전 「n위 · N점 · n파티」),
+ * the small boards with stars or 전용무기 and 「A」, and, open, the two tactic links.
+ */
+export function ClearCard({
+  clear,
+  armor,
+  names,
+  opened,
+  foot,
+}: {
+  clear: RankingClear;
+  armor: ArmorType | null;
+  names: ResultNames;
+  opened: boolean;
+  foot: (parties: HandedParty[]) => ReactNode;
+}) {
+  const [open, setOpen] = useState(opened);
+  const rank = `${count(clear.rank)}위`;
+  const score = `${armor ? `${ARMOR_TYPE_LABELS[armor]} ` : ''}${count(clear.score)}점`;
+  // Each part stays on one line with its 「·」 (105): on a phone the head breaks only after a 「·」.
+  const parts = [
+    rank,
+    score,
+    ...(clear.totalScore == null ? [] : [`총점 ${count(clear.totalScore)}점`]),
+  ];
+  return (
+    <li className="surface rank-item is-clear">
+      <div className="rank-item-head">
+        {/* One wrapping line, so 「n파티」 always reads after the last score part (88.17). */}
+        <span className="rank-item-line">
+          <span className="rank-item-title">
+            {parts.map((part, at) => (
+              <Fragment key={part}>
+                <span>
+                  {part}
+                  {at < parts.length - 1 && ' ·'}
+                </span>
+                {at < parts.length - 1 && ' '}
+              </Fragment>
+            ))}
+          </span>
+          <span className="rank-item-meta">
+            <span>{clear.parties.length}파티</span>
+          </span>
+        </span>
+        <FoldButton open={open} name={rank} onPress={() => setOpen(!open)} />
+      </div>
+      <Parties parties={clear.parties.map(builtMembers)} names={names} />
+      {open &&
+        foot(
+          clear.parties.map((party) =>
+            party.map(({ studentId, assist }) => ({ studentId, assist })),
+          ),
+        )}
+    </li>
+  );
+}
+
+/**
+ * The foot of an open record or composition (88.17 "순위별 tab"): 「이 편성 택틱 찾기 ›」 (none past
+ * 20 students) and 「이 편성으로 택틱 쓰기 ›」, which hands the parties over in the router's state.
+ */
+export function TacticLinks({
+  find,
+  write,
+  parties,
+}: {
+  find: string | null;
+  write: string;
+  parties: Member[][];
+}) {
+  const state: NewTacticState = { parties };
+  return (
+    <p className="rank-item-foot">
+      {find && (
+        <Link className="text-action" to={find}>
+          이 편성 택틱 찾기 ›
+        </Link>
+      )}
+      <Link className="text-action" to={write} state={state}>
+        이 편성으로 택틱 쓰기 ›
+      </Link>
+    </p>
   );
 }

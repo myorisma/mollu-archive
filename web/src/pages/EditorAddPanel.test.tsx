@@ -6,6 +6,7 @@ import type { TacticDocument } from '../api';
 import { EDIT_STUDENTS, editResponse, editServer } from '../testing/editorFixtures';
 import { settle } from '../testing/fakeServer';
 import { EXAMPLE } from '../testing/tacticFixtures';
+import { doneToast } from '../testing/toasts';
 
 // Plan 3.2c: the student add panel of the party board, which adds student after student, the
 // assist too, and moves its target with the arrows.
@@ -62,6 +63,8 @@ const box = (region: HTMLElement) =>
 const where = (region: HTMLElement) =>
   region.querySelector('.add-slot .visually-hidden')?.textContent;
 const said = (region: HTMLElement) => within(region).getByRole('status').textContent;
+/** The newest "!" toast's sentence: a refused press (direction.md 65.5). */
+const refused = () => document.querySelector('.toast.is-refused .toast-text')?.textContent;
 const type = (region: HTMLElement, text: string) =>
   fireEvent.change(box(region), { target: { value: text } });
 const press = (region: HTMLElement, key: string, options: Partial<KeyboardEvent> = {}) =>
@@ -130,9 +133,7 @@ describe('the student add panel', () => {
 
     // Full: the panel closes and the focus goes to the last card.
     expect(within(dialog).queryByRole('region', { name: '학생 편성' })).toBeNull();
-    expect(dialog.querySelector('.party-status')?.textContent).toBe(
-      '시험학생삼을 스페셜 2번에 편성했습니다. 여섯 자리가 다 찼습니다.',
-    );
+    expect(doneToast()).toBe('시험학생삼을 스페셜 2번에 편성했습니다. 여섯 자리가 다 찼습니다.');
     await waitFor(() =>
       expect(document.activeElement).toBe(
         within(dialog).getByRole('button', { name: '시험학생삼 빼기' }),
@@ -179,7 +180,7 @@ describe('the student add panel', () => {
       true,
     );
     press(region, 'Enter', { shiftKey: true });
-    expect(said(region)).toBe(why);
+    expect(refused()).toBe(why);
     expect(shownParty().queryByRole('button', { name: '시험학생삼 빼기' })).toBeNull();
     press(region, 'Enter');
     expect(said(region)).toBe('시험학생삼을 스페셜 1번에 편성했습니다. 다음 자리 스페셜 2번.');
@@ -197,7 +198,7 @@ describe('the student add panel', () => {
     expect(found.getAttribute('aria-disabled')).toBeNull();
     expect(found.textContent).toContain('1파티에 있습니다.');
     press(region, 'Enter');
-    expect(said(region)).toBe('1파티에 있습니다. 조력자로는 Shift+Enter로 편성합니다.');
+    expect(refused()).toBe('1파티에 있습니다. 조력자로는 Shift+Enter로 편성합니다.');
     press(region, 'Enter', { shiftKey: true });
     expect(said(region)).toBe(
       '시험학생이(수영복)을 스페셜 1번에 조력자로 편성했습니다. 다음 자리 스페셜 2번.',
@@ -307,11 +308,9 @@ describe('the student add panel', () => {
     );
     expect(where(panel())).toBe('스트라이커 2번');
 
-    fireEvent.click(shownParty().getByRole('button', { name: '되돌리기' }));
+    fireEvent.click(screen.getByRole('button', { name: '되돌리기' }));
     expect(shownParty().queryByRole('region', { name: '학생 편성' })).toBeNull();
-    expect(document.querySelector('.party-panel:not([hidden]) .party-status')?.textContent).toBe(
-      '시험학생사를 되돌렸습니다. 여섯 자리가 다 찼습니다.',
-    );
+    expect(doneToast()).toBe('시험학생사를 되돌렸습니다. 여섯 자리가 다 찼습니다.');
     await waitFor(() =>
       expect(document.activeElement).toBe(
         shownParty().getByRole('button', { name: '시험학생사 빼기' }),
@@ -355,11 +354,11 @@ describe('the student add panel', () => {
     type(panel(), '시험학생일');
     expect(row(panel(), 10009).getAttribute('aria-disabled')).toBe('true');
     expect(row(panel(), 10009).textContent).toContain('같은 학생의 다른 폼이 이 파티에 있습니다.');
-    // Enter on an off row places no one, and the status line says why.
+    // Enter on an off row places no one, and a "!" toast says why (65.5).
     press(panel(), 'Enter');
     press(panel(), 'ArrowDown');
     press(panel(), 'Enter');
-    expect(said(panel())).toBe('같은 학생의 다른 폼이 이 파티에 있습니다.');
+    expect(refused()).toBe('같은 학생의 다른 폼이 이 파티에 있습니다.');
     expect(row(panel(), 10009).getAttribute('aria-disabled')).toBe('true');
 
     // In another party as an own student: off, as the tactic has its assist already.

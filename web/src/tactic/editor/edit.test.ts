@@ -8,6 +8,7 @@ import {
   addDivider,
   addParty,
   clearMember,
+  handParties,
   moveBlock,
   moveParty,
   moveStartSkill,
@@ -802,5 +803,38 @@ describe('sameContent', () => {
     expect(sameContent([1, 2], [1, 2, 3])).toBe(false);
     expect(sameContent(0, null)).toBe(false);
     expect(sameContent('', null)).toBe(false);
+  });
+});
+
+describe('handParties', () => {
+  const empty = content({ document: { ...structuredClone(EXAMPLE), parties: [] } });
+  const handed = [
+    [
+      { slot: 'special1' as const, studentId: 20, assist: false },
+      { slot: 'striker1' as const, studentId: 1, assist: true },
+    ],
+    [],
+    [{ slot: 'striker1' as const, studentId: 2, assist: false }],
+  ];
+
+  it('puts a composition of 보스 통계 into a tactic with no member, in slot order and default names', () => {
+    const parties = handParties(empty, handed).document.parties;
+    expect(parties.map((party) => party.members.map((member) => member.slot))).toEqual([
+      ['striker1', 'special1'],
+      ['striker1'],
+    ]);
+    expect(
+      parties.every((party) => party.steps.length === 0 && party.startSkills.length === 0),
+    ).toBe(true);
+  });
+
+  it('never overwrites a tactic that already has members', () => {
+    const filled = content();
+    expect(handParties(filled, handed)).toBe(filled);
+  });
+
+  it('keeps to the party limit', () => {
+    const many = Array.from({ length: TACTIC_LIMITS.PARTIES + 2 }, () => handed[0]);
+    expect(handParties(empty, many).document.parties).toHaveLength(TACTIC_LIMITS.PARTIES);
   });
 });

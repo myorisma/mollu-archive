@@ -45,6 +45,8 @@ const box = (page: Page) => page.locator('.party-panel:not([hidden]) .steps-box'
 const head = (page: Page) => box(page).locator('.steps-head');
 const scroller = (page: Page) => box(page).locator('.steps-scroll');
 const status = (page: Page) => head(page).locator('.steps-status');
+// The results are toasts (direction.md 65.5): what their live region read last.
+const said = (page: Page) => page.locator('.toast-live');
 const card = (page: Page, n: number) =>
   box(page).getByRole('button', { name: `코스트 ${n / 2}`, exact: true });
 
@@ -81,18 +83,18 @@ test('scrolls the steps in their own box under a fixed header, and puts an EX wi
   await expect(blocks).toHaveCount(2);
   await expect(blocks.last()).toHaveAttribute('data-flash', '');
   await expect(blocks.last()).toBeInViewport();
-  await expect(status(page)).toContainText('10 카드 끝에 추가했습니다.');
+  await expect(said(page)).toContainText('10 카드 끝에 추가했습니다.');
   await expect(blocks.last()).not.toHaveAttribute('data-flash', '', { timeout: 3000 });
 
   // The key 3: the slot is empty, and nothing is added.
   await page.keyboard.press('3');
-  await expect(status(page)).toHaveText('스트라이커 3번 자리가 비어 있습니다.');
+  await expect(said(page)).toHaveText('스트라이커 3번 자리가 비어 있습니다.');
   await expect(blocks).toHaveCount(2);
 
   // Ctrl+Z takes it back, Ctrl+Shift+Z does it again.
   await page.keyboard.press('Control+z');
   await expect(blocks).toHaveCount(1);
-  await expect(status(page)).toContainText('실행 취소: EX');
+  await expect(said(page)).toContainText('실행 취소: EX');
   // On a fine pointer the icon is not drawn (direction.md 57.2), but it keeps its state.
   await expect(
     head(page).getByRole('button', { name: '실행 취소', includeHidden: true }),

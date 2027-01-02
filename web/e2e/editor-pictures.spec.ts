@@ -94,8 +94,17 @@ async function registerWithButton(page: Page): Promise<void> {
 }
 
 async function save(page: Page): Promise<void> {
-  await page.getByRole('button', { name: '저장', exact: true }).click();
-  await expect(page.getByText('저장했습니다.')).toBeVisible();
+  // Its own answer, not the toast alone: an earlier save's toast is still up for a while (PR 701),
+  // and would let the test read the row before this save reaches it.
+  await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PUT' &&
+        /^\/api\/v1\/tactics\/[^/]+$/.test(new URL(response.url()).pathname),
+    ),
+    page.getByRole('button', { name: '저장', exact: true }).click(),
+  ]);
+  await expect(page.locator('.toasts').getByText('저장했습니다.', { exact: true })).toBeVisible();
 }
 
 async function openDialog(page: Page): Promise<Locator> {

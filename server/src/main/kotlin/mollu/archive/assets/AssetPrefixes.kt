@@ -103,6 +103,13 @@ object AssetPrefixes {
     const val BOSS_LOBBY_BG = "bosses/lobby-bg/"
 
     /**
+     * The tall boss pictures of the boss page's head card (spec 11.1 "Boss page tall pictures"),
+     * `raid_pictures` kind `boss-portrait`, flat: `<boss key>-<hash>.webp`. Lossy WebP. Written only by
+     * the upload a person runs ([RaidPictureUpload]); the server role may only read and list them.
+     */
+    const val BOSS_PORTRAIT = "bosses/portrait/"
+
+    /**
      * The 미래시 event banners (spec 6.2 `event_pictures`, 11.1), one per SchaleDB event ID. WebP,
      * the older PNG files beside them (banner WebP plan).
      * Written only by the upload a person runs ([EventPictureUpload]); the server role may only read
@@ -156,6 +163,14 @@ object AssetPrefixes {
      * `local.asset_put_only_prefixes`).
      */
     const val STORY_MAIN_CHAPTER = "stories/main-chapter/"
+
+    /**
+     * The 보물찾기 treasure pictures (spec 11.1 "Exception: treasure names and pictures"),
+     * `raid_pictures` kind `treasure`, flat: `<event ID>-<width>x<height>-<board|icon>-<hash>.webp`. Lossy
+     * WebP. Written only by the upload a person runs ([RaidPictureUpload]); the server role may only
+     * read and list them.
+     */
+    const val TREASURE = "events/treasure/"
 
     /**
      * The 미래시 card pictures (spec 11.1 v1.185, design standard 52.3), `raid_pictures`: the
@@ -264,6 +279,7 @@ object AssetPrefixes {
             BOSS_BANNER to setOf("image/png", "image/webp"),
             BOSS_INSANE to setOf("image/png", "image/webp"),
             BOSS_LOBBY_BG to setOf("image/png", "image/webp"),
+            BOSS_PORTRAIT to setOf("image/webp"),
             EVENT_BANNER to setOf("image/png", "image/webp"),
             EVENT_ENTER to setOf("image/png", "image/webp"),
             EVENT_MAIN to setOf("image/webp"),
@@ -276,6 +292,7 @@ object AssetPrefixes {
             ARENA_MAP to setOf("image/png", "image/webp"),
             MAIN_VOLUME to setOf("image/webp"),
             STORY_MAIN_CHAPTER to setOf("image/webp"),
+            TREASURE to setOf("image/webp"),
             ENEMY_ICON to setOf("image/png", "image/webp"),
             RECRUITMENT_PICKUP to setOf("image/png", "image/jpeg", "image/webp"),
             UI_SCHOOL to setOf("image/png"),

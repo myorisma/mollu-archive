@@ -54,33 +54,6 @@ describe('the 성장 표 cells (direction.md 5.8 "성장 표")', () => {
   });
 });
 
-describe('the party notice (direction.md 29.4, 29.9)', () => {
-  it('is the --mist box with a 4px --sky-press bar, and a CanvasText border in forced colors', () => {
-    const box = onlyRule('.party-status');
-    expect([
-      box.get('background'),
-      box.get('border-left'),
-      box.get('border-radius'),
-      box.get('font-size'),
-    ]).toEqual(['var(--mist)', '4px solid var(--sky-press)', 'var(--radius-s)', 'var(--size-sm)']);
-    expect(onlyRule('.party-status.is-empty').get('border')).toBe('0');
-    const forced = onlyRule('.party-status:not(.is-empty)', ['@media (forced-colors: active)']);
-    expect(forced.get('border')).toBe('1px solid canvastext');
-  });
-
-  it('pins 되돌리기 at the right end, a compact white plate with a --line-strong edge', () => {
-    const undo = onlyRule('.party-status .party-undo');
-    expect([undo.get('margin-left'), undo.get('--ig-edge')]).toEqual([
-      'auto',
-      'var(--line-strong)',
-    ]);
-    // The family's compact size: a 44px press box (2.75rem), the one 36px plate (96).
-    expect(
-      onlyRule(':is(.ig-sub, .ig-ok, .ig-final, .ig-danger).is-compact').get('min-height'),
-    ).toBe('var(--control-hit)');
-  });
-});
-
 describe('the read spec table (direction.md 38.1)', () => {
   it('puts the star on no box, in either theme', () => {
     expect(SOURCE).not.toContain('--spec-star-ground');

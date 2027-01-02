@@ -36,7 +36,7 @@ import { LogoutButton } from './LogoutButton';
 import { MenuToggle } from './MenuToggle';
 import { NavList } from './NavList';
 import { onScrollAway, placeFlyout, useRailCurrentInView, useRailLabels } from './railFloats';
-import { SiteFooter, SiteLogoLink, SkipLink, useNarrowMenu } from './SiteFrameParts';
+import { SiteFooter, SiteLogoLink, SkipLink, SkipSlot, useNarrowMenu } from './SiteFrameParts';
 import { Tag } from './Tag';
 import { ThemeToggle } from './ThemeToggle';
 import { ToastProvider } from './Toast';
@@ -59,12 +59,14 @@ type Props = { path: string; children: ReactNode };
 
 export function SiteFrame({ path, children }: Props) {
   const { account } = useAccount();
-  // A failed logout of the foot's 로그아웃: a band under the account row (31.1 "Logout failure
-  // band"). For a member only: after a logout or an ended session the button is gone.
+  // A failed logout of the drawer's 로그아웃: a band under the account row (31.1 "Logout failure
+  // band"; the drawer is a modal, 65.4). From the sidebar it is an error toast (65.5). For a
+  // member only: after a logout or an ended session the button is gone.
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const menu = useNarrowMenu(path);
   const menuId = useId();
   const mainRef = useRef<HTMLElement>(null);
+  const [skipSlot, setSkipSlot] = useState<HTMLElement | null>(null);
   const groups = frameNavFor(viewerOf(account));
   // The 관리 "문의" badge: the count of 접수 inquiries, asked again on each screen (66.6).
   const inquiries = useInquiryCount(viewerOf(account) === 'admin', path);
@@ -121,106 +123,108 @@ export function SiteFrame({ path, children }: Props) {
 
   return (
     <div className="site site-frame" data-rail={rail || undefined}>
-      <SkipLink target={mainRef} />
-      {/* Below 64rem (31.3): the 56px top bar, the logo and the menu button, which opens the
+      <SkipLink target={() => mainRef.current} />
+      {/* The editor's second skip link, "택틱 수정으로 건너뛰기", goes here (direction.md 46). */}
+      {isEditorScreen(path) && <span ref={setSkipSlot} />}
+      {/* The toast stack comes right after the skip links, so an error toast's 닫기 is one or two
+          Tabs from the top, one more in the editor; it is drawn over the content as before
+          (direction.md 65.4). */}
+      <ToastProvider>
+        {/* Below 64rem (31.3): the 56px top bar, the logo and the menu button, which opens the
           drawer with this frame's menu and foot. */}
-      <header className="frame-bar frame-narrow">
-        <SiteLogoLink className="site-name frame-bar-logo" width={105} height={40} />
-        <MenuToggle
-          ref={menu.toggleRef}
-          controls={menuId}
-          expanded={drawerOpen}
-          onToggle={menu.toggle}
-        />
-      </header>
-      <FrameDrawer
-        id={menuId}
-        open={drawerOpen}
-        onClose={menu.closeByItem}
-        returnFocus={menu.toggleRef}
-        focusElsewhere={focusSidebar}
-        className={look.className}
-        nav={look['data-nav']}
-      >
-        <FrameNav
-          className="frame-drawer-nav"
-          groups={groups}
-          path={path}
-          fold={fold}
-          badges={badges}
-          onNavigate={menu.closeByItem}
-        />
-        <FrameFoot alert={alert} onLogoutError={setLogoutError} />
-      </FrameDrawer>
-      {/* From 64rem: the sidebar, the height of the screen, beside the page and the footer. A
+        <header className="frame-bar frame-narrow">
+          <SiteLogoLink className="site-name frame-bar-logo" width={105} height={40} />
+          <MenuToggle
+            ref={menu.toggleRef}
+            controls={menuId}
+            expanded={drawerOpen}
+            onToggle={menu.toggle}
+          />
+        </header>
+        <FrameDrawer
+          id={menuId}
+          open={drawerOpen}
+          onClose={menu.closeByItem}
+          returnFocus={menu.toggleRef}
+          focusElsewhere={focusSidebar}
+          className={look.className}
+          nav={look['data-nav']}
+        >
+          <FrameNav
+            className="frame-drawer-nav"
+            groups={groups}
+            path={path}
+            fold={fold}
+            badges={badges}
+            onNavigate={menu.closeByItem}
+          />
+          <FrameFoot alert={alert} onLogoutError={setLogoutError} />
+        </FrameDrawer>
+        {/* From 64rem: the sidebar, the height of the screen, beside the page and the footer. A
           landmark of its own, so the logo and the foot are inside one too (axe "region"); the
           rail is the same landmark. */}
-      <aside
-        ref={sideRef}
-        className={`frame-side ${look.className}`}
-        data-nav={look['data-nav']}
-        data-collapsed={rail || undefined}
-        aria-label="사이드 메뉴"
-      >
-        {/* The logo row: the logo alone, centred; in the rail the favicon mark alone (31.1, 31.2). */}
-        <div className="frame-logo-row">
-          <SiteLogoLink className="site-name frame-logo" width={160} height={61} />
-          {rail && (
-            <a className="frame-mark" href="/" aria-label="몰루 아카이브">
-              <img
-                className="frame-mark-light"
-                src="/favicon-light.svg"
-                alt=""
-                width={40}
-                height={40}
-              />
-              <img
-                className="frame-mark-dark"
-                src="/favicon-dark.svg"
-                alt=""
-                width={40}
-                height={40}
-              />
-            </a>
-          )}
-        </div>
-        <FrameNav
-          className="frame-side-nav"
-          groups={groups}
-          path={path}
-          fold={fold}
-          badges={badges}
-          flyout={rail ? flyout : undefined}
-          scrolls={sideOpen}
-          onNavigate={flyout.close}
-        />
-        <FrameFoot
-          alert={alert}
-          onLogoutError={setLogoutError}
-          flyout={rail ? flyout : undefined}
-          remembersRows={sideOpen}
+        <aside
+          ref={sideRef}
+          className={`frame-side ${look.className}`}
+          data-nav={look['data-nav']}
+          data-collapsed={rail || undefined}
+          aria-label="사이드 메뉴"
         >
-          {/* The collapse and expand button ends the foot, the sidebar's last stop: one element in
+          {/* The logo row: the logo alone, centred; in the rail the favicon mark alone (31.1, 31.2). */}
+          <div className="frame-logo-row">
+            <SiteLogoLink className="site-name frame-logo" width={160} height={61} />
+            {rail && (
+              <a className="frame-mark" href="/" aria-label="몰루 아카이브">
+                <img
+                  className="frame-mark-light"
+                  src="/favicon-light.svg"
+                  alt=""
+                  width={40}
+                  height={40}
+                />
+                <img
+                  className="frame-mark-dark"
+                  src="/favicon-dark.svg"
+                  alt=""
+                  width={40}
+                  height={40}
+                />
+              </a>
+            )}
+          </div>
+          <FrameNav
+            className="frame-side-nav"
+            groups={groups}
+            path={path}
+            fold={fold}
+            badges={badges}
+            flyout={rail ? flyout : undefined}
+            scrolls={sideOpen}
+            onNavigate={flyout.close}
+          />
+          <FrameFoot flyout={rail ? flyout : undefined} remembersRows={sideOpen}>
+            {/* The collapse and expand button ends the foot, the sidebar's last stop: one element in
               both states, so the focus stays on it (31.1 "Focus order", 31.2). */}
-          <button
-            type="button"
-            className="frame-collapse"
-            onClick={(event) => {
-              // WebKit gives a pressed button no focus, and the rail keeps the focused one in view.
-              if (!rail) event.currentTarget.focus();
-              chooseRail(!rail);
-            }}
-          >
-            <NavIcon d={PANEL} />
-            <span className="rail-tip">{rail ? '사이드 메뉴 펼치기' : '사이드 메뉴 접기'}</span>
-          </button>
-        </FrameFoot>
-      </aside>
-      <main id="main" ref={mainRef} className="page">
-        <ToastProvider>{children}</ToastProvider>
-        <DisplayNameResetNotice />
-      </main>
-      {footer && <SiteFooter />}
+            <button
+              type="button"
+              className="frame-collapse"
+              onClick={(event) => {
+                // WebKit gives a pressed button no focus, and the rail keeps the focused one in view.
+                if (!rail) event.currentTarget.focus();
+                chooseRail(!rail);
+              }}
+            >
+              <NavIcon d={PANEL} />
+              <span className="rail-tip">{rail ? '사이드 메뉴 펼치기' : '사이드 메뉴 접기'}</span>
+            </button>
+          </FrameFoot>
+        </aside>
+        <main id="main" ref={mainRef} className="page">
+          <SkipSlot value={skipSlot}>{children}</SkipSlot>
+          <DisplayNameResetNotice />
+        </main>
+        {footer && <SiteFooter />}
+      </ToastProvider>
     </div>
   );
 }
@@ -240,8 +244,6 @@ const MEGAPHONE = 'M3.5 8v4h2.5l6 3.5v-11L6 8z M14.5 7.5c1 .7 1.5 1.6 1.5 2.5s-.
 type Flyout = {
   isOpen: (id: string) => boolean;
   toggle: (id: string) => void;
-  /** Opens [id] whatever is open (the account's, when its logout fails). */
-  open: (id: string) => void;
   close: () => void;
 };
 
@@ -284,6 +286,8 @@ function useFlyout(path: string, rail: boolean, side: RefObject<HTMLElement | nu
       // that gave no focus): Esc in a field of the page is that field's.
       const focused = document.activeElement;
       if (focused && focused !== document.body && !owner.contains(focused)) return;
+      // Used here, so a listener after this one (the error toast's) leaves it.
+      event.preventDefault();
       owner.querySelector('button')?.focus();
       setOpenOn(null);
     };
@@ -308,7 +312,6 @@ function useFlyout(path: string, rail: boolean, side: RefObject<HTMLElement | nu
   return {
     isOpen: (id) => openId === id,
     toggle: (id) => setOpenOn(openId === id ? null : { id, path }),
-    open: (id) => setOpenOn({ id, path }),
     close: () => setOpenOn(null),
   };
 }
@@ -518,20 +521,21 @@ function InquiryItem({ path, onNavigate }: { path: string; onNavigate?: () => vo
 
 /**
  * The sidebar's foot (31.1 "Sidebar foot"), also the drawer's end: a member's "{이름} 선생님"
- * and 로그아웃 with the logout failure band under them, or a guest's blue 로그인, which opens the
+ * and 로그아웃, in the drawer with the logout failure band under them, or a guest's blue 로그인, which opens the
  * login popup (5.10a); while the account loads that place is empty but keeps its height, so the
  * answer moves nothing (31.1 "Account place, one height"). Then the mode button, and in
  * the sidebar the collapse button at the end of its row.
  */
 function FrameFoot({
-  alert,
+  alert = null,
   onLogoutError,
   flyout,
   remembersRows = false,
   children,
 }: {
-  alert: string | null;
-  onLogoutError: (message: string | null) => void;
+  /** In the drawer: the logout failure band's text, which [onLogoutError] sets; else a toast. */
+  alert?: string | null;
+  onLogoutError?: (message: string | null) => void;
   /** In the rail: the foot is icons (31.2). */
   flyout?: Flyout;
   /** In the open sidebar on screen: a plate of two rows is remembered (accountRows.ts). */
@@ -542,7 +546,7 @@ function FrameFoot({
   return (
     <div className="frame-foot">
       {flyout ? (
-        <RailFoot alert={alert} onLogoutError={onLogoutError} flyout={flyout} />
+        <RailFoot flyout={flyout} />
       ) : (
         <OpenFoot alert={alert} onLogoutError={onLogoutError} remembersRows={remembersRows} />
       )}
@@ -572,7 +576,7 @@ function OpenFoot({
   remembersRows,
 }: {
   alert: string | null;
-  onLogoutError: (message: string | null) => void;
+  onLogoutError?: (message: string | null) => void;
   remembersRows: boolean;
 }) {
   const { account } = useAccount();
@@ -621,32 +625,16 @@ function GuestPlace() {
 
 /**
  * The rail's foot (31.2): a member's person icon, whose flyout holds "{이름} 선생님" and 로그아웃
- * (with the logout failure band), or a guest's door, which opens the login popup directly; then the
+ * (a failure is an error toast, 65.5), or a guest's door, which opens the login popup directly; then the
  * mode button's icon. Each icon's name shows on hover and focus.
  */
-function RailFoot({
-  alert,
-  onLogoutError,
-  flyout,
-}: {
-  alert: string | null;
-  onLogoutError: (message: string | null) => void;
-  flyout: Flyout;
-}) {
+function RailFoot({ flyout }: { flyout: Flyout }) {
   const { account } = useAccount();
   const viewer = viewerOf(account);
   const openLogin = useLoginPopup();
   const door = useRef<HTMLButtonElement>(null);
   const panelId = useId();
   const open = flyout.isOpen('account');
-  // A failed logout is shown in the account's flyout, which may have closed while the request
-  // was out: it opens again with the band, once, when the failure comes (not on later screens,
-  // though the band stays until the next press), and the failure is read from outside it, as a
-  // closed flyout reads nothing.
-  const onError = (message: string | null) => {
-    onLogoutError(message);
-    if (message) flyout.open('account');
-  };
   return (
     <>
       <div className="frame-account-place">
@@ -665,13 +653,9 @@ function RailFoot({
             <div id={panelId} className="frame-flyout" hidden={!open}>
               <div className="frame-account">
                 <AccountName me={account.me} />
-                <LogoutButton className="link-button" onError={onError} />
+                <LogoutButton className="link-button" />
               </div>
-              {alert && <p className="frame-alert">{alert}</p>}
             </div>
-            <p role="alert" className="visually-hidden">
-              {alert}
-            </p>
           </div>
         )}
         {viewer === 'guest' && (

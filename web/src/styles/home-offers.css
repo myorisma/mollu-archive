@@ -1,0 +1,128 @@
+/* 쿠폰 · 접속 선물 (design standard 105): a home panel at 12px 16px, the h3 at md, a row per
+   coupon or gift with a hairline between. The box is the container its narrow form asks. */
+.home-offers {
+  container: home-offers / inline-size;
+  padding: var(--space-3) var(--space-4);
+}
+
+.home-offers > .home-panel-head h3 {
+  font-size: var(--size-md);
+}
+
+.home-offers-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-offer {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  align-items: center;
+  min-height: 36px;
+}
+
+.home-offer + .home-offer {
+  border-top: 1px solid var(--line);
+}
+
+.home-offer-label {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+/* One line: the code or title, the rewards and the end. */
+.home-offer-what {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-3);
+  min-width: 0;
+}
+
+.home-offer-code-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-1);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.home-offer-code,
+.home-offer-title {
+  color: var(--ink-deep);
+  font-size: var(--size-sm);
+  font-weight: 700;
+}
+
+/* A code on one line where a size step fits it; if not, the copy button goes under it, then the
+   code breaks where it must, every character shown (89.2; codes have no spaces). A title breaks
+   only between its words. */
+.home-offer-code {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.home-offer-title {
+  word-break: keep-all;
+}
+
+/* Breaking only between rewards, never inside one or the end date. */
+.home-offer-rewards {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 0.25em;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.home-offer-rewards,
+.home-offer-end {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.home-offer-reward,
+.home-offer-end {
+  white-space: nowrap;
+}
+
+/* One reward longer than the line (a 20-character label) shortens its words with "…", the whole
+   in its title (the parts' rule is in coupons.css). */
+.home-offer-reward {
+  display: inline-flex;
+  gap: 0.25em;
+  max-width: 100%;
+}
+
+/* Narrow: the code or title, the rewards and the end each on a line of their own. */
+@container home-offers (max-width: 39.99rem) {
+  .home-offer-what {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: var(--space-1) 0;
+  }
+}
+
+/* A code one size down by its length and the box's width, as 89.2 does by the card's: a long one
+   in the narrow form, a mid one from about a 390 window, every one at about 320. */
+@container home-offers (max-width: 39.99rem) {
+  .home-offer-code.is-long {
+    font-size: var(--size-xs);
+  }
+}
+
+@container home-offers (max-width: 23.99rem) {
+  .home-offer-code.is-mid {
+    font-size: var(--size-xs);
+  }
+}
+
+@container home-offers (max-width: 19.99rem) {
+  .home-offer-code {
+    font-size: var(--size-xs);
+  }
+}

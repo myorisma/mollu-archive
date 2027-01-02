@@ -1009,3 +1009,31 @@ test('a student with no full-body picture has no 크게 보기', async ({ page }
   await pageFrame(page).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+
+for (const width of [390, 320]) {
+  test(`the skill kind line with its cost and range on one line at ${width}`, async ({
+    page,
+  }, info) => {
+    const base = detailStudent(96_080, '가나');
+    // The longest of each: a two-figure cost, a four-figure range, 강화 with its ★2 mark.
+    const ranged = {
+      ...base,
+      skills: base.skills.map((skill) => ({
+        ...skill,
+        cost: skill.kind === 'ex' ? [10, 10, 10, 10, 10] : skill.cost,
+        range: 1250,
+      })),
+    };
+    await page.route('**/api/v1/students/96080', (route) => route.fulfill({ json: ranged }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/students/96080?tab=skill');
+    const lines = main(page).locator('.sd-skill-kind');
+    await expect(lines.nth(1)).toHaveText('EX 스킬코스트 10사거리 1250');
+    // No fact is broken and each line is one row; at 320 only 강화's ★2 mark may go under.
+    expect(await cutLines(lines.locator('span'))).toEqual([]);
+    const whole = width === 320 ? lines.filter({ hasNot: page.locator('.sd-skill-plus') }) : lines;
+    expect(await cutLines(whole)).toEqual([]);
+    expect(await sideways(page)).toBe(0);
+    await shot(page, info, `skill-range-${width}`);
+  });
+}

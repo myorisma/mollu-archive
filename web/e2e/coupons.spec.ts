@@ -63,6 +63,7 @@ const COUPONS = [
 async function serve(page: Page, coupons: unknown[] = COUPONS) {
   await page.clock.setFixedTime(new Date('2026-12-28T03:00:00Z'));
   await page.route('**/api/v1/coupons', (route) => route.fulfill({ json: coupons }));
+  await page.route('**/api/v1/login-gifts', (route) => route.fulfill({ json: [] }));
   await page.route('**/e2e-coupon/*.png', (route) =>
     route.fulfill({ contentType: 'image/png', body: PIXEL }),
   );
@@ -203,29 +204,46 @@ for (const width of [320, 390, 1440])
     expect(code.clipped).toBe(false);
   });
 
-test('rewards break only between rewards; one longer than the card ends in "…" with its title', async ({
+test('rewards break only between rewards; a label longer than the card ends in "…", its amount always whole', async ({
   page,
 }) => {
-  await serve(page);
-  await openCoupons(page, 320);
-  const card = cards(page).first();
-  const inner = await card.locator('.cp-body').evaluate((body) => {
-    const box = body.getBoundingClientRect();
-    return box.right - Number.parseFloat(getComputedStyle(body).paddingRight);
-  });
-  const rewards = card.locator('.cp-rewards > li');
-  for (const reward of await rewards.all()) {
-    // The card hides what runs past it, so each reward's own edge is held to the body's.
-    const right = await reward.evaluate((each) => each.getBoundingClientRect().right);
-    expect(right, 'inside the card body').toBeLessThanOrEqual(inner + 0.5);
-    const lines = await reward.evaluate((each) => {
-      const style = getComputedStyle(each);
-      const whole = each.scrollWidth <= each.clientWidth + 1;
-      const marked =
-        style.textOverflow === 'ellipsis' && each.getAttribute('title') === each.textContent;
-      return each.getClientRects().length === 1 && (whole || marked);
+  await serve(page, [
+    {
+      ...COUPONS[0],
+      rewards: [
+        { item: 'pyroxene', amount: 1200 },
+        { item: 'other', amount: 1_000_000, label: LONG_LABEL },
+      ],
+    },
+  ]);
+  for (const width of [320, 390, 1440]) {
+    await openCoupons(page, width);
+    const card = cards(page).first();
+    const inner = await card.locator('.cp-body').evaluate((body) => {
+      const box = body.getBoundingClientRect();
+      return box.right - Number.parseFloat(getComputedStyle(body).paddingRight);
     });
-    expect(lines).toBe(true);
+    for (const reward of await card.locator('.cp-rewards > li').all()) {
+      // The card hides what runs past it, so each reward's own edge is held to the body's.
+      const shown = await reward.evaluate((each, edge) => {
+        const word = each.querySelector('.reward-word') as HTMLElement;
+        const amount = each.querySelector('.reward-amount') as HTMLElement;
+        const style = getComputedStyle(word);
+        const rect = each.getBoundingClientRect();
+        return {
+          inside: rect.right <= edge + 0.5,
+          oneLine: new Set([...each.getClientRects()].map((r) => Math.round(r.top))).size === 1,
+          word:
+            word.scrollWidth <= word.clientWidth + 1 ||
+            (style.textOverflow === 'ellipsis' &&
+              each.getAttribute('title') === `${word.textContent} ${amount.textContent}`),
+          amount:
+            amount.scrollWidth <= amount.clientWidth + 1 &&
+            amount.getBoundingClientRect().right <= rect.right + 0.5,
+        };
+      }, inner);
+      expect(shown, `${width}`).toEqual({ inside: true, oneLine: true, word: true, amount: true });
+    }
   }
 });
 

@@ -29,8 +29,8 @@ const ALPHA: Boss = {
   battleSeconds: [],
 };
 
-function openNew() {
-  const router = createMemoryRouter(routes, { initialEntries: ['/tactics/new'] });
+function openNew(address = '/tactics/new') {
+  const router = createMemoryRouter(routes, { initialEntries: [address] });
   render(<App router={router} />);
   return router;
 }
@@ -205,6 +205,26 @@ describe('NewTacticPage', () => {
     expect(document.activeElement).toBe(video);
     expect(described(video)).toBe('http나 https로 시작하는 링크를 입력해 주세요.');
     expect(server.requests()).not.toContain('POST /api/v1/tactics');
+  });
+
+  it('fills the conditions 보스 통계 writes in the address, leaving out what does not fit', async () => {
+    fakeServer({
+      'GET /api/v1/me': () => Response.json(member()),
+      'GET /api/v1/bosses': () => Response.json({ bosses: [ALPHA] }),
+    });
+    openNew('/tactics/new?boss=alpha&content=total_assault&terrain=street&difficulty=insane');
+
+    await screen.findByRole('group', { name: '콘텐츠' });
+    expect(radio('콘텐츠', '총력전')).toHaveProperty('checked', true);
+    expect(radio('지형', '시가지')).toHaveProperty('checked', true);
+    expect(radio('난이도', 'INSANE인세인')).toHaveProperty('checked', true);
+    cleanup();
+
+    // LUNATIC is past the boss's INSANE: left out, the rest kept.
+    openNew('/tactics/new?boss=alpha&content=total_assault&terrain=street&difficulty=lunatic');
+    await screen.findByRole('group', { name: '콘텐츠' });
+    expect(radio('지형', '시가지')).toHaveProperty('checked', true);
+    expect(radio('난이도', 'LUNATIC루나틱')).toHaveProperty('checked', false);
   });
 
   it('shows the h1 "택틱" with the subtitle "보스 정보" and the document title', async () => {
@@ -430,5 +450,26 @@ describe('NewTacticPage', () => {
     const alert = screen.getByRole('alert');
     expect(alert.querySelectorAll('.error-line').length).toBe(2);
     expect(alert.textContent).toContain('수정할 곳이 있어');
+  });
+
+  it('says a failure with no list in an error toast (direction.md 65.5)', async () => {
+    editServer({
+      'GET /api/v1/bosses': () => Response.json({ bosses: [ALPHA] }),
+      'POST /api/v1/tactics': () => new Response('', { status: 502 }),
+    });
+    openNew();
+
+    await screen.findByRole('group', { name: '콘텐츠' });
+    pick('콘텐츠', '총력전');
+    pickBoss(document.body, '알파');
+    pick('지형', '야외');
+    pick('난이도', 'EXTREME익스트림');
+    fireEvent.click(create());
+    await settle();
+
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toMatch(/^택틱을 저장하지 못했습니다\. /);
+    expect(alert.closest('.toast.is-error')).not.toBeNull();
+    expect(document.querySelector('form .error')).toBeNull();
   });
 });

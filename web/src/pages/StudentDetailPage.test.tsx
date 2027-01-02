@@ -451,6 +451,16 @@ describe('능력치 (68.7)', () => {
 });
 
 describe('스킬 and 고유 무기 (68.7)', () => {
+  it('writes each skill range in its kind line, only where the API sends one', async () => {
+    serve();
+    await open('/students/101?tab=skill');
+    const lines = [...document.querySelectorAll('.sd-skill-kind')].map((line) => line.textContent);
+    // The EX: after its cost. The normal attack's range is already in its line below.
+    expect(lines[0]).toBe('일반 공격');
+    expect(lines[1]).toBe('EX 스킬코스트 3사거리 700');
+    expect(lines[2]).toBe('기본 스킬');
+  });
+
   it('follows the growth state set on 능력치 with a level stepper marked M at the top', async () => {
     serve();
     await open('/students/101?tab=skill');

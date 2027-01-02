@@ -3,10 +3,11 @@ import { expectFits } from './editor';
 import { serve } from './raids-data';
 import { applyDarkTheme } from './theme-attribute';
 
-// 일본 서버 순위 on the boss page and the cut's line on /raids (direction.md 88.13; plan 7), in
-// Chromium and WebKit, on made-up seasons, curves and score bars served by the test: 플래티넘 구간
-// (the score curve) and its zoom, 전체 (the rank curve) and its value line, a season with no score
-// bars, one with neither a cut nor bars, 표로 보기, and no sideways scroll at 320 to 1920.
+// The graphs of 보스 통계's 점수 분포 (direction.md 88.13, moved by 88.17; plan 7) and the cut's line
+// on /raids, in Chromium and WebKit, on made-up seasons, curves and score bars served by the test:
+// 플래티넘 구간 (the score curve) and its zoom, 전체 (the rank curve) and its value line, a season
+// with no score bars, one with neither a cut nor bars, 표로 보기, and no sideways scroll at 320 to
+// 1920. The other 요약 cards are not served here.
 
 type Point = [number, number];
 
@@ -51,7 +52,8 @@ const ranking = (seasonId: number, cut: number) => ({
   runs: 284_374,
   teamRuns: 20_000,
   teamsCompleteToRank: 20_000,
-  hasOpeningOrder: true,
+  armorCuts: [],
+  platinumTeamClears: [],
   platinumRank: 20_100,
   cut,
   difficulties: [
@@ -118,16 +120,24 @@ async function serveRanking(
 ) {
   const list = LIST.map((season) => ({ ...season, ...change }));
   await serve(page);
+  await page.route('**/api/v1/students', (route) =>
+    route.fulfill({ json: { anyReleasedOn: false, students: [] } }),
+  );
   await page.route('**/api/v1/ranking-stats/seasons', (route) =>
     route.fulfill({ json: { seasons: list } }),
   );
-  await page.route('**/api/v1/ranking-stats/seasons/*', (route) => {
+  await page.route(/\/api\/v1\/ranking-stats\/seasons\/\d+$/, (route) => {
     const id = Number(new URL(route.request().url()).pathname.split('/').at(-1));
     const season = list.find((each) => each.seasonId === id);
     const points = id === 201 ? GRAND_CURVE : CURVE;
     return season
       ? route.fulfill({
-          json: { season, curve: points, scoreBars: bars ? barsOf(points) : null },
+          json: {
+            season,
+            curve: points,
+            scoreBars: bars ? barsOf(points) : null,
+            rankPartyCounts: [],
+          },
         })
       : route.fulfill({
           status: 404,
@@ -137,7 +147,9 @@ async function serveRanking(
   });
 }
 
-const card = (page: Page) => page.locator('section.rank-card');
+/** The wide graph of 점수 분포: 총력전's, or 대결전 · 종합's. */
+const card = (page: Page) =>
+  page.locator('section[aria-labelledby="stat-graphs"] .stat-graph').first();
 const plot = (page: Page) => card(page).locator('.rank-plot');
 const read = (page: Page) => card(page).locator('.rank-read');
 const live = (page: Page) => card(page).locator('p.visually-hidden[aria-live]');
@@ -152,8 +164,7 @@ async function openCard(
 ) {
   await serveRanking(page, served);
   await page.setViewportSize({ width, height: 900 });
-  await page.goto(`/raids/${boss}`);
-  await expect(card(page).getByRole('heading', { level: 2 })).toHaveText('일본 서버 순위');
+  await page.goto(`/stats?boss=${boss}&season=${boss === 'kaiten' ? 201 : 121}`);
   await expect(plot(page).locator('svg path.rank-area').first()).toBeVisible();
   await plot(page).scrollIntoViewIfNeeded();
 }
@@ -176,21 +187,19 @@ async function drag(page: Page, from: number, to: number) {
   await page.mouse.up();
 }
 
-test('the card opens on the newest season with data, 플래티넘 구간 first', async ({ page }) => {
+test('the graph opens on 플래티넘 구간', async ({ page }) => {
   await openCard(page, 1280);
-  await expect(card(page).getByRole('combobox', { name: '시즌' })).toContainText('일본 시즌 22');
   await expect(button(page, '플래티넘 구간')).toHaveAttribute('aria-pressed', 'true');
   await expect(plot(page)).toHaveAttribute('role', 'group');
   await expect(plot(page)).toHaveAttribute(
     'aria-label',
     /^일본 시즌 22 점수 분포, 플래티넘 컷 20,100위/,
   );
-  await expect(card(page).getByRole('button', { name: /일본 서버 순위/ })).toBeVisible();
+  await expect(card(page).getByRole('button', { name: '점수 분포 도움말' })).toBeVisible();
   await expect(plot(page).locator('.rank-cut-dash')).toHaveCount(1);
   await expect(read(page)).toHaveText('누르거나 올려 두면 그 점수의 순위가 나와요.');
   // A sideways drag on the plot leaves its page alone (88.13 "One gesture").
   await expect(plot(page).locator('svg')).toHaveCSS('touch-action', 'pan-y pinch-zoom');
-  await expect(card(page).locator('.rank-past li')).toHaveCount(2);
 });
 
 test('플래티넘 구간: the keys read a score, Esc clears it, 「+」 and 「−」 zoom one step', async ({
@@ -330,16 +339,10 @@ test('전체: 「+」 stops at 100 ranks and 「−」 steps back to the whole',
   await expect(range(page)).toHaveCount(0);
 });
 
-test('a season with no score bars opens on 전체, and 플래티넘 구간 says so', async ({ page }) => {
+test('a season with no score bars opens on 전체, the one view it has', async ({ page }) => {
   await openCard(page, 390, 'drum', { bars: false });
-  await expect(button(page, '전체')).toHaveAttribute('aria-pressed', 'true');
-  await button(page, '플래티넘 구간').click();
-  const empty = card(page).locator('.list-empty');
-  await expect(empty.locator('.list-empty-title')).toHaveText('이 시즌은 점수 분포가 아직 없어요.');
-  await expect(empty.locator('.list-empty-hint')).toHaveText(
-    '「전체」를 누르면 이 시즌의 순위 곡선을 볼 수 있어요.',
-  );
-  await button(page, '전체').click();
+  await expect(plot(page)).toHaveAttribute('aria-label', /^일본 시즌 22 순위별 점수/);
+  await expect(button(page, '플래티넘 구간')).toHaveCount(0);
   await expect(plot(page).locator('svg path.rank-area').first()).toBeVisible();
 });
 
@@ -389,18 +392,8 @@ test('표로 보기 reads every band, with the cut by its line', async ({ page }
   await expect(plot(page)).toBeVisible();
 });
 
-test('a 대결전: the sum of three armours, 1위와 차이, the table marks and the axes', async ({
-  page,
-}) => {
+test('a 대결전 · 종합: the table marks and the axes', async ({ page }) => {
   await openCard(page, 1280, 'kaiten');
-  await expect(card(page).locator('.rank-base')).toHaveText('일본 서버 기준, 세 장갑 점수 합계');
-  const top = GRAND_CURVE[0]?.[1] ?? 0;
-  await expect(card(page).locator('.rank-numbers > div')).toHaveText([
-    `플래티넘 컷 (20,000위)${grandCut.toLocaleString('en-US')}점`,
-    `1위와 차이${(top - grandCut).toLocaleString('en-US')}점`,
-    '기록124,374개',
-    `1위${top.toLocaleString('en-US')}점`,
-  ]);
   // 전체 shows the drop and ends at the last rank, read in full past 100,000위.
   await button(page, '전체').click();
   await expect(plot(page).getByText('124,374위', { exact: true })).toBeVisible();
@@ -415,27 +408,6 @@ test('a 대결전: the sum of three armours, 1위와 차이, the table marks and
   ]);
   await expect(card(page).locator('.rank-table tr.is-cut')).toHaveCount(1);
 });
-
-for (const width of [320, 390]) {
-  test(`the 대결전 season name fits its box at ${width}`, async ({ page }) => {
-    await openCard(page, width, 'kaiten');
-    const box = card(page).getByRole('combobox', { name: '시즌' });
-    await expect(box).toContainText('일본 대결전 시즌 40');
-    // The shown words end before the chevron's room (the box's end padding).
-    const over = await box.evaluate((element) => {
-      const shown = [...element.querySelectorAll('.dropdown-line')].find(
-        (each) => getComputedStyle(each).display !== 'none',
-      ) as HTMLElement;
-      const words = document.createRange();
-      words.selectNodeContents(shown);
-      const end =
-        element.getBoundingClientRect().right -
-        Number.parseFloat(getComputedStyle(element).paddingRight);
-      return words.getBoundingClientRect().right - end;
-    });
-    expect(over).toBeLessThanOrEqual(0.5);
-  });
-}
 
 test('the season cards of /raids end with their own Japanese cut', async ({ page }) => {
   await serveRanking(page);
@@ -454,7 +426,7 @@ for (const theme of ['light', 'dark'] as const) {
     if (theme === 'dark') await applyDarkTheme(page);
     await openCard(page, 1280);
     for (const width of [320, 390, 1280, 1920]) {
-      await expectFits(page, width, `일본 서버 순위 ${width} ${theme}`);
+      await expectFits(page, width, `점수 분포 ${width} ${theme}`);
       // Every label is at least 12px, the 11px counts on the score axis aside (88.13), in both views.
       for (const view of ['전체', '플래티넘 구간']) {
         await button(page, view).click();

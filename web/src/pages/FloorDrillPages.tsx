@@ -4,6 +4,7 @@ import {
   type RefObject,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -22,8 +23,14 @@ import {
 } from '../api';
 import { useGameButton } from '../components/GameButton';
 import { TerrainIcon, useIcons } from '../components/GameIcons';
+import {
+  BossLayout,
+  HeadPicture,
+  SkillsAndStats,
+  useAddressTab,
+} from '../components/raids/BossShell';
 import { usePicture } from '../components/StudentFace';
-import { SoonTag, Tag } from '../components/Tag';
+import { ForecastTag, SoonTag, Tag } from '../components/Tag';
 import { TogglePlate } from '../components/TogglePlate';
 import {
   attackFromLine,
@@ -50,10 +57,9 @@ import { BOSSES_PATH, PAGE_SIZE } from '../raids';
 import { describeSkill } from '../studentDetail';
 import { dateRangeText, dateText } from '../tactic/format';
 import { useArrivalFocus, useArrivalFocusOnData } from '../useArrivalFocus';
-import { useFitsWindow } from '../useFitsWindow';
-import { RaidCardView } from './FuturePage';
+import { RuleTile } from './FuturePage';
 import { RaidsFailed } from './RaidsPage';
-import { TypeBadge } from './StudentDetailPage';
+import { TabList, TypeBadge } from './StudentDetailPage';
 
 type Answer<T> = { status: 'loaded'; data: T } | { status: 'missing' } | { status: 'failed' };
 
@@ -183,20 +189,6 @@ function TerrainList({ terrains }: { terrains: readonly Terrain[] }) {
   );
 }
 
-/** The page's two columns: the head card and the facts beside, sticky while they fit (88.3). */
-function Layout({ side, children }: { side: ReactNode; children: ReactNode }) {
-  const [element, setElement] = useState<HTMLDivElement | null>(null);
-  const fits = useFitsWindow(element, true);
-  return (
-    <div className="raid-boss">
-      <div ref={setElement} className={fits ? 'raid-side is-sticky' : 'raid-side'}>
-        {side}
-      </div>
-      <div className="raid-main">{children}</div>
-    </div>
-  );
-}
-
 /**
  * 「단계」 over the joined plate (88.15), all parts on one row; at 320 five parts (「100~124」) do not
  * fit, so they go in rows of three, as the 총력전 난이도 picker breaks into rows there (88.12).
@@ -293,6 +285,42 @@ function StepTable({
 const runText = (run: FloorDrillRun) =>
   dateRangeText(Date.parse(run.startsAt), run.endsAt ? Date.parse(run.endsAt) : null);
 
+/**
+ * [run]'s dates in two whole parts, the second from 「~」, so a narrow line breaks only there. A
+ * forecast's 「예상」 is in the last part, so the tag is never alone on a line. In a range across two
+ * years that part with the tag is too wide at 320: the tag is then in both parts, and the styles
+ * show the first part's in the narrow form and the last part's elsewhere.
+ */
+function RunParts({ run }: { run: FloorDrillRun }) {
+  const [from, to] = runText(run).split(' ~');
+  // The end has its year only when it differs from the start's.
+  const twoYears = /\d{4}/.test(to ?? '');
+  const tag = run.forecast && (
+    <>
+      {' '}
+      <ForecastTag />
+    </>
+  );
+  return (
+    <>
+      <span>
+        {from}
+        {to === undefined && tag}
+        {twoYears && <span className="floor-drill-at-start">{tag}</span>}
+      </span>
+      {to !== undefined && (
+        <>
+          {' '}
+          <span>
+            ~{to}
+            {twoYears ? <span className="floor-drill-at-end">{tag}</span> : tag}
+          </span>
+        </>
+      )}
+    </>
+  );
+}
+
 type ListSeason = PageSeason & { armorType: ArmorType; terrain: Terrain; id: string };
 
 /**
@@ -306,7 +334,7 @@ function SeasonList({
 }: {
   seasons: readonly ListSeason[];
   picked?: string;
-  onPick?: (id: string) => void;
+  onPick?: (id: string, row: HTMLElement) => void;
 }) {
   const at = picked ? seasons.findIndex((each) => each.id === picked) : -1;
   // A picked season past the first 20 opens the list far enough to show it (88.15).
@@ -371,7 +399,7 @@ function SeasonList({
               <span className="raid-dated-kr">
                 <span className="raid-dated-label">한국</span>
                 <span className="raid-dated-date">{season.kr ? runText(season.kr) : <None />}</span>
-                {season.kr?.forecast && <span className="raid-muted">예상</span>}
+                {season.kr?.forecast && <ForecastTag />}
               </span>
             </>
           );
@@ -388,7 +416,7 @@ function SeasonList({
                   type="button"
                   className="floor-drill-row"
                   aria-pressed={season.id === picked}
-                  onClick={() => pick(season.id)}
+                  onClick={(event) => pick(season.id, event.currentTarget)}
                 >
                   {cells}
                 </button>
@@ -425,7 +453,16 @@ function SeasonList({
 // 제약해제결전
 // -------------------------------------------------------------------------------------------------
 
-/** `/raids/floor/{bossKey}`, one 제약해제결전 boss (direction.md 88.15; beta). */
+/**
+ * 제약해제결전 pages have the boss page's tabs, without 보상 (88.16); 스킬·능력치 only with 구간
+ * (rules §12).
+ */
+const FLOOR_TABS = [
+  { value: 'skills', label: '스킬·능력치' },
+  { value: 'seasons', label: '시즌' },
+] as const;
+
+/** `/raids/floor/{bossKey}`, one 제약해제결전 boss (direction.md 88.15, 88.16; beta). */
 export function MultiFloorRaidPage({ bossKey }: { bossKey: string }) {
   const [reloads, setReloads] = useState(0);
   const answer = usePage((signal) => fetchMultiFloorRaid(bossKey, signal), bossKey, reloads);
@@ -447,6 +484,8 @@ function FloorView({ data }: { data: MultiFloorRaid }) {
   const skills = section?.skills ?? null;
   const withPictures = sections.some((each) => each.skills?.some((skill) => skill.iconUrl));
   const fromLine = attackFromLine(sections);
+  const tabs = sections.length > 0 ? FLOOR_TABS : FLOOR_TABS.slice(1);
+  const [tab, setTab] = useAddressTab(tabs);
   const card: RaidCard = {
     tone: 'boss',
     name: boss.name,
@@ -470,104 +509,137 @@ function FloorView({ data }: { data: MultiFloorRaid }) {
       <title>{`${boss.name} · 몰루 아카이브`}</title>
       <Back />
       <Title name={boss.name} heading={heading} />
-      <Layout
-        side={
-          <>
-            <div className="raid-head">
-              <RaidCardView card={card} />
-            </div>
-            <dl className="details raid-facts">
-              <dt>콘텐츠</dt>
-              <dd>
-                <span className="kind-word is-plain">제약해제결전</span>
-              </dd>
-              <dt>방어 타입</dt>
-              <dd>
-                <ul className="raid-inline">
-                  {boss.armorTypes.map((each) => (
-                    <ArmorBadge key={each} armor={each} />
-                  ))}
-                </ul>
-              </dd>
-              <dt>지형</dt>
-              <dd>
-                <TerrainList terrains={boss.terrains} />
-              </dd>
-              {top && (
-                <>
-                  <dt>공격 타입</dt>
-                  <dd>
-                    <AttackBadge attack={top.attackType} />
-                    {fromLine && <span className="raid-muted floor-drill-note">{fromLine}</span>}
-                  </dd>
-                </>
-              )}
-            </dl>
-          </>
+      <BossLayout
+        tall={false}
+        head={<HeadPicture card={card} />}
+        about={
+          <dl className="details raid-facts">
+            <dt>콘텐츠</dt>
+            <dd>
+              <span className="kind-word is-plain">제약해제결전</span>
+            </dd>
+            <dt>방어 타입</dt>
+            <dd>
+              <ul className="raid-inline">
+                {boss.armorTypes.map((each) => (
+                  <ArmorBadge key={each} armor={each} />
+                ))}
+              </ul>
+            </dd>
+            <dt>지형</dt>
+            <dd>
+              <TerrainList terrains={boss.terrains} />
+            </dd>
+            {top && (
+              <>
+                <dt>공격 타입</dt>
+                <dd>
+                  <AttackBadge attack={top.attackType} />
+                  <span className="raid-attack-hint">
+                    ({floorRange(top.fromFloor, top.toFloor)})
+                  </span>
+                  {fromLine && <span className="raid-muted floor-drill-note">{fromLine}</span>}
+                </dd>
+              </>
+            )}
+          </dl>
         }
       >
-        {section && (
-          <StepPicker
-            parts={sections.map((each, at) => ({
-              value: String(at),
-              label: `${each.fromFloor}~${each.toFloor}`,
-              heard: '단계',
-            }))}
-            value={String(picked)}
-            onChange={(value) => setChosen(Number(value))}
+        {/* With 시즌 alone, no tab row: the panel stands alone as on 종합전술시험 (88.16). */}
+        {tabs.length > 1 && (
+          <TabList
+            tabs={tabs}
+            tab={tab}
+            onSelect={setTab}
+            panelId="raid-panel"
+            label="보스 정보 탭"
+            idPrefix="raid-tab"
           />
         )}
-        {section && skills && skills.length > 0 && (
-          <section className={`surface raid-skills${withPictures ? '' : ' no-pictures'}`}>
-            <h2>보스 스킬</h2>
-            <p className="raid-basis">{floorRange(section.fromFloor, section.toFloor)} 기준</p>
-            <ul>
-              {skills.map((skill, at) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: by place; names may repeat.
-                <li key={at}>
-                  {withPictures && <Picture url={skill.iconUrl} tile />}
-                  <div className="raid-skill-body">
-                    <div className="raid-skill-name">
-                      <h3 title={skill.name}>{skill.name}</h3>
-                      {skill.kind && (
-                        <Tag tone="info" look="solid" size="s">
-                          {skill.kind === 'ex' ? 'EX' : '강화'}
-                        </Tag>
-                      )}
-                    </div>
-                    <p>{plainText(skill.description)}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-        {section && (
-          <StepTable
-            last="공격 타입"
-            picked={String(picked)}
-            rows={sections.map((each, at) => ({
-              key: String(at),
-              word: floorRange(each.fromFloor, each.toFloor),
-              level: levelRange(each.minLevel, each.maxLevel),
-              value: BOSS_ATTACK_LABELS[each.attackType],
-            }))}
-          />
-        )}
-        {data.seasons.length > 0 ? (
-          <SeasonList
-            seasons={data.seasons.map((each, at) => ({
-              ...each,
-              id: String(each.season ?? `n${at}`),
-            }))}
-          />
-        ) : (
-          <section className="raid-seasons">
-            <h2>시즌</h2>
-            <p className="raid-muted">이 보스의 시즌이 아직 없습니다.</p>
-          </section>
-        )}
-      </Layout>
+        <div
+          className="raid-panel"
+          {...(tabs.length > 1 && {
+            role: 'tabpanel',
+            id: 'raid-panel',
+            'aria-labelledby': `raid-tab-${tab}`,
+          })}
+        >
+          {tab === 'skills' && section && (
+            <StepPicker
+              parts={sections.map((each, at) => ({
+                value: String(at),
+                label: `${each.fromFloor}~${each.toFloor}`,
+                heard: '단계',
+              }))}
+              value={String(picked)}
+              onChange={(value) => setChosen(Number(value))}
+            />
+          )}
+          {tab === 'skills' && section && (
+            <SkillsAndStats
+              pick={picked}
+              skills={
+                skills &&
+                skills.length > 0 && (
+                  <section className={`surface raid-skills${withPictures ? '' : ' no-pictures'}`}>
+                    <h2>보스 스킬</h2>
+                    <p className="raid-basis">
+                      {floorRange(section.fromFloor, section.toFloor)} 기준
+                    </p>
+                    <ul>
+                      {skills.map((skill, at) => (
+                        // biome-ignore lint/suspicious/noArrayIndexKey: by place; names may repeat.
+                        <li key={at}>
+                          {withPictures && <Picture url={skill.iconUrl} tile />}
+                          <div className="raid-skill-body">
+                            <div className="raid-skill-name">
+                              <h3 title={skill.name}>{skill.name}</h3>
+                              {skill.kind && (
+                                <Tag tone="info" look="solid" size="s">
+                                  {skill.kind === 'ex' ? 'EX' : '강화'}
+                                </Tag>
+                              )}
+                            </div>
+                            <p>{plainText(skill.description)}</p>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )
+              }
+              stats={
+                sections.length > 0 && (
+                  <StepTable
+                    last="공격 타입"
+                    picked={String(picked)}
+                    rows={sections.map((each, at) => ({
+                      key: String(at),
+                      word: floorRange(each.fromFloor, each.toFloor),
+                      level: levelRange(each.minLevel, each.maxLevel),
+                      value: BOSS_ATTACK_LABELS[each.attackType],
+                    }))}
+                  />
+                )
+              }
+            />
+          )}
+          {tab === 'seasons' &&
+            (data.seasons.length > 0 ? (
+              <SeasonList
+                seasons={data.seasons.map((each, at) => ({
+                  ...each,
+                  id: String(each.season ?? `n${at}`),
+                }))}
+              />
+            ) : (
+              <section className="raid-seasons">
+                <h2>시즌</h2>
+                <p className="raid-muted">이 보스의 시즌이 아직 없습니다.</p>
+              </section>
+            ))}
+        </div>
+      </BossLayout>
     </div>
   );
 }
@@ -576,7 +648,7 @@ function FloorView({ data }: { data: MultiFloorRaid }) {
 // 종합전술시험
 // -------------------------------------------------------------------------------------------------
 
-/** `/raids/drill/{dungeonType}`, one 종합전술시험 kind (direction.md 88.15; beta). */
+/** `/raids/drill/{dungeonType}`, one 종합전술시험 kind (direction.md 88.15, 88.16: no tabs; beta). */
 export function DrillPage({ dungeonType }: { dungeonType: string }) {
   const [reloads, setReloads] = useState(0);
   const answer = usePage((signal) => fetchDrill(dungeonType, signal), dungeonType, reloads);
@@ -614,9 +686,21 @@ function DrillView({ data }: { data: Drill }) {
   const [chosen, setChosen] = useState<number | null>(null);
   const steps = season?.steps ?? [];
   const step = steps.find((each) => each.step === chosen) ?? steps.at(-1);
-  const pick = (id: string) => {
+  // The pressed row stays where it was: the facts beside the head card change height with the
+  // season (88.16), and WebKit has no scroll anchoring to make up for it.
+  const kept = useRef<{ row: HTMLElement; top: number } | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once the new season is drawn
+  useLayoutEffect(() => {
+    const keep = kept.current;
+    kept.current = null;
+    if (!keep) return;
+    const moved = keep.row.getBoundingClientRect().top - keep.top;
+    if (Math.abs(moved) >= 1) window.scrollBy(0, moved);
+  }, [season?.id]);
+  const pick = (id: string, row: HTMLElement) => {
     const next = seasons.find((each) => each.id === id);
     if (!next) return;
+    kept.current = { row, top: row.getBoundingClientRect().top };
     setPickedId(id);
     setAnnounce(
       next.steps.length === 0
@@ -653,11 +737,15 @@ function DrillView({ data }: { data: Drill }) {
       {season.kr ? (
         <span className="floor-drill-note">
           {' '}
-          {runText(season.kr)}
-          {season.kr.forecast && <span className="raid-muted"> 예상</span>}
+          <RunParts run={season.kr} />
         </span>
       ) : (
-        season.jp && <span className="floor-drill-note"> 일본 {runText(season.jp)}</span>
+        season.jp && (
+          <span className="floor-drill-note">
+            {' '}
+            일본 <RunParts run={season.jp} />
+          </span>
+        )
       )}
     </>
   );
@@ -669,104 +757,120 @@ function DrillView({ data }: { data: Drill }) {
       <p className="visually-hidden" aria-live="polite">
         {announce}
       </p>
-      <Layout
-        side={
-          <>
-            <div className="raid-head">
-              <RaidCardView card={card} />
-            </div>
-            <dl className="details raid-facts">
-              <dt>콘텐츠</dt>
-              <dd>
-                <span className="kind-word is-plain">종합전술시험</span>
-              </dd>
-              {season && (
-                <>
-                  <dt>보는 시즌</dt>
-                  <dd>{seasonCell}</dd>
-                  <dt>방어 타입</dt>
-                  <dd>
-                    <ul className="raid-inline">
-                      <ArmorBadge armor={season.armorType} />
-                    </ul>
-                  </dd>
-                  <dt>지형</dt>
-                  <dd>
-                    <TerrainList terrains={[season.terrain]} />
-                  </dd>
-                </>
-              )}
-              <dt>공격 타입</dt>
-              <dd>
-                <AttackBadge attack={season?.attackType ?? 'normal'} />
-              </dd>
-            </dl>
-          </>
+      <BossLayout
+        tall={false}
+        head={<HeadPicture card={card} />}
+        about={
+          <dl className="details raid-facts">
+            <dt>콘텐츠</dt>
+            <dd>
+              <span className="kind-word is-plain">종합전술시험</span>
+            </dd>
+            {season && (
+              <>
+                <dt>보는 시즌</dt>
+                <dd>{seasonCell}</dd>
+                <dt>방어 타입</dt>
+                <dd>
+                  <ul className="raid-inline">
+                    <ArmorBadge armor={season.armorType} />
+                  </ul>
+                </dd>
+                <dt>지형</dt>
+                <dd>
+                  <TerrainList terrains={[season.terrain]} />
+                </dd>
+              </>
+            )}
+            <dt>공격 타입</dt>
+            <dd>
+              <AttackBadge attack={season?.attackType ?? 'normal'} />
+            </dd>
+            {/* The card's rule icons, out of it (88.16), each named as there. */}
+            {card.rules.length > 0 && (
+              <>
+                <dt>규칙</dt>
+                <dd>
+                  <ul className="raid-inline">
+                    {card.rules.map((rule, at) => (
+                      // biome-ignore lint/suspicious/noArrayIndexKey: two rules may share a name, and the list never reorders.
+                      <li key={at}>
+                        <RuleTile name={rule.name} url={rule.iconUrl} />
+                      </li>
+                    ))}
+                  </ul>
+                </dd>
+              </>
+            )}
+          </dl>
         }
       >
-        {season && steps.length === 0 && (
-          // One box where picker, rules and table stand (88.15); no 「단계」 label over it.
-          <div className="list-empty floor-drill-empty">
-            <p className="list-empty-title">이 시즌은 단계 정보가 아직 없어요.</p>
-            {seasons.length > 1 && (
-              <p className="list-empty-hint">
-                시즌 목록에서 다른 시즌을 누르면 그 시즌의 규칙을 볼 수 있어요.
+        {/* No tabs (88.16), but the panel caps and columns all the same. */}
+        <div className="raid-panel">
+          {season && steps.length === 0 && (
+            // One box where picker, rules and table stand (88.15); no 「단계」 label over it.
+            <div className="list-empty floor-drill-empty">
+              <p className="list-empty-title">이 시즌은 단계 정보가 아직 없어요.</p>
+              {seasons.length > 1 && (
+                <p className="list-empty-hint">
+                  시즌 목록에서 다른 시즌을 누르면 그 시즌의 규칙을 볼 수 있어요.
+                </p>
+              )}
+            </div>
+          )}
+          {step && (
+            <StepPicker
+              parts={steps.map((each) => ({ value: String(each.step), label: `${each.step}단계` }))}
+              value={String(step.step)}
+              onChange={(value) => setChosen(Number(value))}
+            />
+          )}
+          {season && step && (
+            <section className="surface raid-skills">
+              <h2>시험 규칙</h2>
+              <p className="raid-basis">
+                {seasonWord(season)} · {step.step}단계 기준 · 지형과 방어 타입 말고
               </p>
-            )}
-          </div>
-        )}
-        {step && (
-          <StepPicker
-            parts={steps.map((each) => ({ value: String(each.step), label: `${each.step}단계` }))}
-            value={String(step.step)}
-            onChange={(value) => setChosen(Number(value))}
-          />
-        )}
-        {season && step && (
-          <section className="surface raid-skills">
-            <h2>시험 규칙</h2>
-            <p className="raid-basis">
-              {seasonWord(season)} · {step.step}단계 기준 · 지형과 방어 타입 말고
-            </p>
-            {step.rules.length > 0 ? (
-              <ul className="floor-drill-rules">
-                {step.rules.map((rule, at) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: by place; names may repeat.
-                  <li key={at}>
-                    <Picture url={rule.iconUrl} tile={false} />
-                    <div className="raid-skill-body">
-                      <h3>{rule.name}</h3>
-                      {rule.description && <p>{plainText(rule.description)}</p>}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="raid-muted">이 단계에는 지형과 방어 타입 말고 다른 규칙이 없어요.</p>
-            )}
-          </section>
-        )}
-        {step && (
-          <StepTable
-            last="제한 시간"
-            picked={String(step.step)}
-            rows={steps.map((each) => ({
-              key: String(each.step),
-              word: `${each.step}단계`,
-              level: String(each.level),
-              value: timeLimit(each.battleSeconds),
-            }))}
-          />
-        )}
-        {seasons.length > 0 ? (
-          <SeasonList seasons={seasons} picked={season?.id} onPick={pick} />
-        ) : (
-          <section className="raid-seasons">
-            <h2>시즌</h2>
-            <p className="raid-muted">이 시험의 시즌이 아직 없습니다.</p>
-          </section>
-        )}
-      </Layout>
+              {step.rules.length > 0 ? (
+                <ul className="floor-drill-rules">
+                  {step.rules.map((rule, at) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: by place; names may repeat.
+                    <li key={at}>
+                      <Picture url={rule.iconUrl} tile={false} />
+                      <div className="raid-skill-body">
+                        <h3>{rule.name}</h3>
+                        {rule.description && <p>{plainText(rule.description)}</p>}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="raid-muted">이 단계에는 지형과 방어 타입 말고 다른 규칙이 없어요.</p>
+              )}
+            </section>
+          )}
+          {step && (
+            <StepTable
+              last="제한 시간"
+              picked={String(step.step)}
+              rows={steps.map((each) => ({
+                key: String(each.step),
+                word: `${each.step}단계`,
+                level: String(each.level),
+                value: timeLimit(each.battleSeconds),
+              }))}
+            />
+          )}
+          {seasons.length > 0 ? (
+            <SeasonList seasons={seasons} picked={season?.id} onPick={pick} />
+          ) : (
+            <section className="raid-seasons">
+              <h2>시즌</h2>
+              <p className="raid-muted">이 시험의 시즌이 아직 없습니다.</p>
+            </section>
+          )}
+        </div>
+      </BossLayout>
     </div>
   );
 }

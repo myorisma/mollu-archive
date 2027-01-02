@@ -180,8 +180,8 @@ const NEWS_TAG = /[\\/]news-(update-tag|page)\.spec\.ts$/;
  */
 const EVENTS = /[\\/]event(s|-page|-videos)\.spec\.ts$/;
 
-/** 쿠폰 (direction.md 89): a code's line at 320 differs in WebKit, whose glyphs run wider. */
-const COUPONS = /[\\/]coupons\.spec\.ts$/;
+/** 쿠폰 and its 접속 선물 (direction.md 89, 89.11): a code's line at 320 differs in WebKit, whose glyphs run wider. */
+const COUPONS = /[\\/](coupons|login-gifts)\.spec\.ts$/;
 
 /** The 총력전·대결전 kind word (direction.md 88.7): one line in its ink, in WebKit too. */
 const KIND_WORD = /[\\/]kind-word\.spec\.ts$/;
@@ -198,24 +198,32 @@ const RAID_DATES = /[\\/]raid-dates\.spec\.ts$/;
 /** 순위 보상 and 점수 보상 (direction.md 88.8 to 88.10): names on one line at 320 and 390, Safari's phone widths. */
 const BOSS_REWARDS = /[\\/]boss-rewards\.spec\.ts$/;
 
-/** 일본 서버 순위 (direction.md 88.13): the drag zoom and the arrows in Safari too. */
-const RANKING_CARD = /[\\/]ranking-card\.spec\.ts$/;
+/** The boss page by content width (direction.md 88.16): the three forms in Safari too. */
+const BOSS_LAYOUT = /[\\/]boss-page-layout\.spec\.ts$/;
+
+/** 보스 통계's graphs (direction.md 88.13): the drag zoom and the arrows in Safari too. */
+const STATS_GRAPH = /[\\/]boss-stats-graph\.spec\.ts$/;
 
 /** A year on every date, one line each (direction.md 102): home, /raids and 미래시. */
 const YEAR_DATES = /[\\/]year-dates\.spec\.ts$/;
 
 /**
- * 메인 스토리 (direction.md 91.1, 91.2): the jump's landing and focus with no scroll anchoring
- * (Safari), and the date lines with the 「비공식」 tag in their column, as WebKit's wider glyphs run.
+ * 메인 스토리 (direction.md 91.1, 91.4): the landing and focus with no scroll anchoring (Safari),
+ * the 부 tabs, and the two date columns on one line, as WebKit's wider glyphs run.
  */
 const MAIN_STORY = /[\\/]main-story\.spec\.ts$/;
+
+/** 보물찾기 시뮬레이터 (direction.md 92.6): the dropdowns, placing by mouse, keys and touch, in WebKit too. */
+const TREASURE = /[\\/]treasure\.spec\.ts$/;
 
 /** The picture host blocked (the CDN cut-off): every fallback in place, in WebKit too. */
 const ASSET_HOST_DOWN = /[\\/]asset-host-down\.spec\.ts$/;
 /** The served title against the screen's own (plan 2026-12-31-search-opening, S2). */
 const SEARCH_HEAD = /[\\/]search-head\.spec\.ts$/;
-/** 통계 검색's party steps and 학생 사용률 halves (direction.md 88.14). */
+/** 보스 통계's party steps and 학생 사용률 halves (direction.md 88.14). */
 const RANKING_SEARCH = /[\\/]ranking-search\.spec\.ts$/;
+/** 보스 통계's 요약 and 순위별 at 320 to 1920 (direction.md 88.17). */
+const BOSS_STATS = /[\\/]boss-stats\.spec\.ts$/;
 
 export default defineConfig({
   testDir: './e2e',
@@ -281,15 +289,18 @@ export default defineConfig({
         EVENTS,
         BOSS_SKILLS,
         FLOOR_DRILL,
+        BOSS_LAYOUT,
         RAID_DATES,
         BOSS_REWARDS,
-        RANKING_CARD,
+        STATS_GRAPH,
         YEAR_DATES,
         MAIN_STORY,
+        TREASURE,
         TACTIC_BACK_AND_ROW,
         ASSET_HOST_DOWN,
         SEARCH_HEAD,
         RANKING_SEARCH,
+        BOSS_STATS,
       ],
     },
     {

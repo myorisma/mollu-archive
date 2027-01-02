@@ -100,6 +100,7 @@ export type ScheduleKind = ForecastItem['kind'];
 export type Home = components['schemas']['HomeResponse'];
 export type HomeBirthday = components['schemas']['HomeBirthday'];
 export type HomeCampaign = components['schemas']['HomeCampaign'];
+export type HomeOffer = components['schemas']['HomeOffer'];
 export type DungeonType = components['schemas']['ForecastTimeAttackResponse']['dungeonType'];
 export type CampaignArea = components['schemas']['CampaignEntry']['areas'][number];
 export type RecollectMode = components['schemas']['RecollectEntry']['mode'];
@@ -146,6 +147,7 @@ export type CouponReward = components['schemas']['CouponReward'];
 export type CouponNotice = components['schemas']['CouponNotice'];
 export type CouponSaved = components['schemas']['CouponSaveResponse'];
 export type CouponList = components['schemas']['CouponListResponse'];
+export type LoginGift = components['schemas']['LoginGiftItem'];
 // 공식 그림 받기 (official picture fetch plan, section 3).
 export type OfficialPictureRequestBody = components['schemas']['OfficialPictureRequestBody'];
 export type OfficialPictureRequest = components['schemas']['OfficialPictureRequestView'];
@@ -894,6 +896,11 @@ export function fetchCoupons(signal?: AbortSignal): Promise<Coupon[]> {
   return getJson<Coupon[]>('/api/v1/coupons', signal);
 }
 
+/** The 접속 선물 open now, soonest end first (spec 8 `GET /login-gifts`). */
+export function fetchLoginGifts(signal?: AbortSignal): Promise<LoginGift[]> {
+  return getJson<LoginGift[]>('/api/v1/login-gifts', signal);
+}
+
 /**
  * Marks the coupon redeemed ([redeemed]) or takes the mark off; either holds also when it did
  * already (204).
@@ -1393,6 +1400,7 @@ function rankingSearch(query: RankingQuery): string {
   const search = new URLSearchParams();
   if (query.armorType) search.set('armorType', query.armorType);
   if (query.difficulty) search.set('difficulty', query.difficulty);
+  if (query.within) search.set('within', query.within);
   for (const id of query.include ?? []) search.append('include', String(id));
   for (const id of query.exclude ?? []) search.append('exclude', String(id));
   if (query.page !== undefined) search.set('page', String(query.page));
@@ -1420,6 +1428,42 @@ export function fetchRankingStudents(
 ): Promise<RankingStudents> {
   return getJson<RankingStudents>(
     `/api/v1/ranking-stats/seasons/${seasonId}/students${rankingSearch(query)}`,
+    signal,
+  );
+}
+
+export type RankingArmor = components['schemas']['RankingArmorDetailResponse'];
+export type RankingClears = components['schemas']['RankingClearsResponse'];
+export type RankingClear = components['schemas']['RankingClear'];
+
+/**
+ * One armour type of a 대결전 season by its own scores: its cut, curve and bars (spec 8, 보스 통계).
+ * @throws ApiError 404 `rankingArmorNotFound`, `rankingSeasonNotFound`.
+ */
+export function fetchRankingArmor(
+  seasonId: number,
+  armorType: ArmorType,
+  signal?: AbortSignal,
+): Promise<RankingArmor> {
+  return getJson<RankingArmor>(
+    `/api/v1/ranking-stats/seasons/${seasonId}/armors/${armorType}`,
+    signal,
+  );
+}
+
+/** The clears by rank, 50 a page, by [page] or the page of [rank] (spec 8, 보스 통계). */
+export function fetchRankingClears(
+  seasonId: number,
+  query: { armorType?: ArmorType; page?: number; rank?: number },
+  signal?: AbortSignal,
+): Promise<RankingClears> {
+  const search = new URLSearchParams();
+  if (query.armorType) search.set('armorType', query.armorType);
+  if (query.page !== undefined) search.set('page', String(query.page));
+  if (query.rank !== undefined) search.set('rank', String(query.rank));
+  const text = search.toString();
+  return getJson<RankingClears>(
+    `/api/v1/ranking-stats/seasons/${seasonId}/clears${text ? `?${text}` : ''}`,
     signal,
   );
 }

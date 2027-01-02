@@ -288,14 +288,15 @@ for (const { who, name, least } of [
       });
     }
 
-    // At 600 everything fits and the list alone scrolls, until the logout failure band comes.
+    // At 600 everything fits and the list alone scrolls; a failed logout is a toast, no band.
     await page.setViewportSize({ width: 1280, height: 600 });
     await page.goto('/me/students');
     await expectAnswered(page, true);
     expect(await standing(page)).toMatchObject({ over: 0, covered: false, endShown: true });
     expect((await standing(page)).listScrolled).toBeGreaterThan(0);
     await placeOf(page).getByRole('button', { name: '로그아웃' }).click();
-    await expect(page.locator('.frame-side .frame-alert')).toBeVisible();
+    await expect(page.locator('.toast.is-error')).toBeVisible();
+    await expect(page.locator('.frame-side .frame-alert')).toHaveCount(0);
     await toEnd();
     expect(await standing(page)).toMatchObject({ covered: false, endShown: true });
   });
@@ -335,50 +336,6 @@ test('the wheel goes on from the list to the sidebar, and the page stays', async
     expect(await scrolls(), `at ${height}`).toEqual({ listLeft: 0, sideLeft: 0, page: 0 });
   }
 });
-
-for (const height of [600, 720]) {
-  test(`the logout failure band leaves the current page's row in view at ${height}`, async ({
-    page,
-  }) => {
-    await page.route('**/logout', (route) => route.fulfill({ status: 500 }));
-    await signUp(page, MEMBER_SUBJECT, '가나다라마바사아');
-    await expectAnswered(page, true);
-    await page.setViewportSize({ width: 1280, height });
-    const failLogout = async () => {
-      await placeOf(page).getByRole('button', { name: '로그아웃' }).click();
-      await expect(page.locator('.frame-side .frame-alert')).toBeVisible();
-    };
-    const row = () =>
-      listOf(page).evaluate((list) => {
-        const box = list.getBoundingClientRect();
-        const link = list.querySelector('[aria-current="page"]') as HTMLElement;
-        const { top, bottom } = link.getBoundingClientRect();
-        return { above: top - box.top, below: box.bottom - bottom, scroll: list.scrollTop };
-      });
-    await page.goto('/me/students');
-    await expectAnswered(page, true);
-    const before = await row();
-    await failLogout();
-    // 16px clear, less up to 1px: WebKit drops the fraction of a scrollTop that is set.
-    await expect.poll(async () => (await row()).below).toBeGreaterThanOrEqual(15);
-    expect((await row()).above).toBeGreaterThanOrEqual(15);
-    expect((await row()).scroll).toBeGreaterThan(before.scroll);
-
-    // Scrolled away by the person, it stays away.
-    await page.goto('/me/students');
-    await expectAnswered(page, true);
-    await listOf(page).evaluate((list) => {
-      list.scrollTop = 0;
-    });
-    expect((await row()).below).toBeLessThan(0);
-    await failLogout();
-    // Past the list's own answer to its new height, too.
-    await page.evaluate(
-      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-    );
-    expect((await row()).scroll).toBe(0);
-  });
-}
 
 // By press, so in WebKit too, whose Tab passes links by; the rest of the rail: rail.spec.ts.
 test("the rail's flyouts and labels stand whole beside its scroll box in a low window", async ({

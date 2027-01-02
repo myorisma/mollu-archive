@@ -94,6 +94,8 @@ function home(
     mainStory: story,
     officialMarks: { xBlackUrl: null, xWhiteUrl: null, youtubeUrl: null },
     campaigns,
+    openOffers: [],
+    openOffersTotal: 0,
   };
 }
 

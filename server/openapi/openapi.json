@@ -128,7 +128,7 @@
         } ],
         "responses" : {
           "204" : {
-            "description" : "The notice's coupons and their codes' marks are deleted."
+            "description" : "The notice's coupons, its gift and the coupons' marks are deleted."
           },
           "403" : {
             "content" : {
@@ -148,7 +148,7 @@
                 }
               }
             },
-            "description" : "`code`: `couponNoticeNotFound`. No coupon has that `sourceUrl`."
+            "description" : "`code`: `couponNoticeNotFound`. No coupon or gift has that `sourceUrl`."
           }
         },
         "tags" : [ "admin-coupon-controller" ]
@@ -164,7 +164,7 @@
                 }
               }
             },
-            "description" : "Every stored coupon, by notice."
+            "description" : "Every stored coupon and gift, by notice."
           },
           "403" : {
             "content" : {
@@ -200,7 +200,7 @@
                 }
               }
             },
-            "description" : "Saved: every coupon of the same `sourceUrl` was replaced; the marks of the codes it dropped are deleted."
+            "description" : "Saved: every coupon and the gift of the same `sourceUrl` were replaced (a draft without a gift removes a stored one); the marks of the codes it dropped are deleted."
           },
           "400" : {
             "content" : {
@@ -1917,7 +1917,7 @@
                 }
               }
             },
-            "description" : "This Korean month's birthdays, the latest three update notices per server, the latest main story chapter per region and the running and next campaigns."
+            "description" : "This Korean month's birthdays, the latest three update notices per server, the latest main story chapter per region, the running and next campaigns and the open coupons and gifts."
           }
         },
         "tags" : [ "home-controller" ]
@@ -1997,6 +1997,27 @@
           }
         },
         "tags" : [ "inquiry-controller" ]
+      }
+    },
+    "/api/v1/login-gifts" : {
+      "get" : {
+        "operationId" : "openGifts",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/LoginGiftItem"
+                  }
+                }
+              }
+            },
+            "description" : "The 접속 선물 open now, soonest end first. The same for everyone."
+          }
+        },
+        "tags" : [ "coupon-controller" ]
       }
     },
     "/api/v1/me" : {
@@ -3383,7 +3404,7 @@
             "items" : {
               "type" : "string"
             },
-            "maxItems" : 10
+            "maxItems" : 20
           }
         }, {
           "description" : "Student ids, repeated. None of them is in the tactic, in any slot.",
@@ -3611,6 +3632,133 @@
         "tags" : [ "ranking-stats-controller" ]
       }
     },
+    "/api/v1/ranking-stats/seasons/{seasonId}/armors/{armorType}" : {
+      "get" : {
+        "operationId" : "rankingArmor",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "seasonId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "armorType",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RankingArmorDetailResponse"
+                }
+              }
+            },
+            "description" : "One 대결전 armour type by its own scores: its cut, curve and score bars."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `invalidFilter`: `armorType` is not one we know. Without `code`: `seasonId` is not a number (Spring's problem+json)."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `rankingSeasonNotFound`, or `rankingArmorNotFound` when the type has no row."
+          }
+        },
+        "tags" : [ "ranking-stats-controller" ]
+      }
+    },
+    "/api/v1/ranking-stats/seasons/{seasonId}/clears" : {
+      "get" : {
+        "operationId" : "rankingClears",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "seasonId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "description" : "대결전 only; none is the 총력전 list.",
+          "in" : "query",
+          "name" : "armorType",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+          }
+        }, {
+          "description" : "From 1; not with `rank`.",
+          "in" : "query",
+          "name" : "page",
+          "schema" : {
+            "type" : "integer",
+            "default" : 1,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "The page that holds this rank or the next one stored; past the last, the last page.",
+          "in" : "query",
+          "name" : "rank",
+          "schema" : {
+            "type" : "integer",
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RankingClearsResponse"
+                }
+              }
+            },
+            "description" : "One page of 50 clears by rank, down to the platinum rank."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `invalidFilter`: a parameter is not valid or given twice, or `page` and `rank` together. Without `code`: `seasonId` is not a number (Spring's problem+json)."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `rankingSeasonNotFound`."
+          }
+        },
+        "tags" : [ "ranking-stats-controller" ]
+      }
+    },
     "/api/v1/ranking-stats/seasons/{seasonId}/compositions" : {
       "get" : {
         "operationId" : "rankingCompositions",
@@ -3637,6 +3785,14 @@
           "schema" : {
             "type" : "string",
             "enum" : [ "normal", "hard", "very_hard", "hardcore", "extreme", "insane", "torment", "lunatic" ]
+          }
+        }, {
+          "description" : "`platinum`: the clears down to the season's platinum rank, over all difficulties; not with `difficulty`.",
+          "in" : "query",
+          "name" : "within",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "platinum" ]
           }
         }, {
           "description" : "Student ids, repeated: every one is in the set, as the player's own or as the 조력자.",
@@ -3731,6 +3887,14 @@
           "schema" : {
             "type" : "string",
             "enum" : [ "normal", "hard", "very_hard", "hardcore", "extreme", "insane", "torment", "lunatic" ]
+          }
+        }, {
+          "description" : "`platinum`: the clears down to the season's platinum rank, over all difficulties; not with `difficulty`.",
+          "in" : "query",
+          "name" : "within",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "platinum" ]
           }
         }, {
           "description" : "Student ids, repeated: every one is in the set, as the player's own or as the 조력자.",
@@ -4214,7 +4378,7 @@
             "items" : {
               "type" : "string"
             },
-            "maxItems" : 10
+            "maxItems" : 20
           }
         }, {
           "description" : "Student ids, repeated. None of them is in the tactic, in any slot.",
@@ -5728,6 +5892,9 @@
           "name" : {
             "type" : "string"
           },
+          "portraitUrl" : {
+            "type" : [ "string", "null" ]
+          },
           "stats" : {
             "type" : "array",
             "items" : {
@@ -6049,6 +6216,13 @@
               "$ref" : "#/components/schemas/CouponInput"
             }
           },
+          "gift" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/GiftInput"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "noticeDate" : {
             "type" : "string",
             "format" : "date",
@@ -6142,6 +6316,13 @@
             "items" : {
               "$ref" : "#/components/schemas/CouponView"
             }
+          },
+          "gift" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/GiftView"
+            }, {
+              "type" : "null"
+            } ]
           },
           "noticeDate" : {
             "type" : "string",
@@ -6621,9 +6802,15 @@
             "items" : {
               "$ref" : "#/components/schemas/EventStageResponse"
             }
+          },
+          "treasures" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EventTreasureResponse"
+            }
           }
         },
-        "required" : [ "currencies", "eventId", "mainStoryChapters", "olderRuns", "pickups", "rerunDiffers", "runs", "stages" ]
+        "required" : [ "currencies", "eventId", "mainStoryChapters", "olderRuns", "pickups", "rerunDiffers", "runs", "stages", "treasures" ]
       },
       "EventEntry" : {
         "type" : "object",
@@ -6946,6 +7133,26 @@
           }
         },
         "required" : [ "armorTypes", "kind", "level", "number", "runs", "stageId", "terrain" ]
+      },
+      "EventTreasureResponse" : {
+        "type" : "object",
+        "properties" : {
+          "boardUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "height" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "iconUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "width" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "height", "width" ]
       },
       "ExBlock" : {
         "type" : "object",
@@ -7541,6 +7748,68 @@
           }
         }
       },
+      "GiftInput" : {
+        "type" : "object",
+        "properties" : {
+          "endsAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "pictureKey" : {
+            "type" : [ "string", "null" ]
+          },
+          "pictureSourceUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "rewards" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CouponReward"
+            }
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "example" : "2026-01-01T10:00+09:00"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "rewards", "startsAt", "title" ]
+      },
+      "GiftView" : {
+        "type" : "object",
+        "properties" : {
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "pictureKey" : {
+            "type" : [ "string", "null" ]
+          },
+          "pictureSourceUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "pictureUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "rewards" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CouponReward"
+            }
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "endsAt", "rewards", "startsAt", "title" ]
+      },
       "GimmickBlock" : {
         "type" : "object",
         "properties" : {
@@ -7783,6 +8052,32 @@
         },
         "required" : [ "chapter", "part", "startsAt", "volume" ]
       },
+      "HomeOffer" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : [ "string", "null" ]
+          },
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "coupon", "gift" ]
+          },
+          "rewards" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CouponReward"
+            }
+          },
+          "title" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "endsAt", "kind", "rewards" ]
+      },
       "HomeOfficialMarks" : {
         "type" : "object",
         "properties" : {
@@ -7818,11 +8113,21 @@
           "officialMarks" : {
             "$ref" : "#/components/schemas/HomeOfficialMarks"
           },
+          "openOffers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HomeOffer"
+            }
+          },
+          "openOffersTotal" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "updateNews" : {
             "$ref" : "#/components/schemas/HomeUpdateNews"
           }
         },
-        "required" : [ "birthdays", "campaigns", "mainStory", "officialMarks", "updateNews" ]
+        "required" : [ "birthdays", "campaigns", "mainStory", "officialMarks", "openOffers", "openOffersTotal", "updateNews" ]
       },
       "HomeStudentFace" : {
         "type" : "object",
@@ -8036,6 +8341,35 @@
         },
         "required" : [ "pictureId", "thumbUrl", "url" ]
       },
+      "LoginGiftItem" : {
+        "type" : "object",
+        "properties" : {
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "pictureUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "rewards" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CouponReward"
+            }
+          },
+          "sourceUrl" : {
+            "type" : "string"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "endsAt", "rewards", "sourceUrl", "startsAt", "title" ]
+      },
       "MainStoryChapterResponse" : {
         "type" : "object",
         "properties" : {
@@ -8048,6 +8382,13 @@
           },
           "chapterTitleOriginal" : {
             "type" : [ "string", "null" ]
+          },
+          "episodes" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/MainStoryEpisodesResponse"
+            }, {
+              "type" : "null"
+            } ]
           },
           "events" : {
             "type" : "array",
@@ -8065,9 +8406,6 @@
             }, {
               "type" : "null"
             } ]
-          },
-          "jpDateUnofficial" : {
-            "type" : [ "boolean", "null" ]
           },
           "kr" : {
             "oneOf" : [ {
@@ -8147,6 +8485,20 @@
           }
         },
         "required" : [ "chapter", "kind", "part", "startsAt", "volume" ]
+      },
+      "MainStoryEpisodesResponse" : {
+        "type" : "object",
+        "properties" : {
+          "from" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "to" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "from", "to" ]
       },
       "MainStoryEventResponse" : {
         "type" : "object",
@@ -9337,6 +9689,55 @@
         },
         "required" : [ "content", "grades", "server" ]
       },
+      "RankingArmorCut" : {
+        "type" : "object",
+        "properties" : {
+          "armorType" : {
+            "type" : "string",
+            "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+          },
+          "cut" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "runs" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "armorType", "runs" ]
+      },
+      "RankingArmorDetailResponse" : {
+        "type" : "object",
+        "properties" : {
+          "armorType" : {
+            "type" : "string",
+            "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+          },
+          "curve" : {
+            "type" : "array",
+            "items" : {
+              "type" : "array",
+              "items" : {
+                "type" : "integer",
+                "format" : "int32"
+              }
+            }
+          },
+          "cut" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "runs" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "scoreBars" : {
+            "$ref" : "#/components/schemas/RankingScoreBarsResponse"
+          }
+        },
+        "required" : [ "armorType", "curve", "runs", "scoreBars" ]
+      },
       "RankingAssist" : {
         "type" : "object",
         "properties" : {
@@ -9350,6 +9751,73 @@
           }
         },
         "required" : [ "clears", "studentId" ]
+      },
+      "RankingClear" : {
+        "type" : "object",
+        "properties" : {
+          "parties" : {
+            "type" : "array",
+            "items" : {
+              "type" : "array",
+              "items" : {
+                "$ref" : "#/components/schemas/RankingClearMember"
+              }
+            }
+          },
+          "rank" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "score" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalScore" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          }
+        },
+        "required" : [ "parties", "rank", "score" ]
+      },
+      "RankingClearMember" : {
+        "type" : "object",
+        "properties" : {
+          "assist" : {
+            "type" : "boolean"
+          },
+          "build" : {
+            "type" : "string"
+          },
+          "studentId" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "assist", "build", "studentId" ]
+      },
+      "RankingClearsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RankingClear"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "items", "page", "totalCount", "totalPages" ]
       },
       "RankingComposition" : {
         "type" : "object",
@@ -9384,6 +9852,12 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "partyCounts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RankingPartyCount"
+            }
+          },
           "totalCount" : {
             "type" : "integer",
             "format" : "int32"
@@ -9393,7 +9867,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "items", "page", "totalCount", "totalPages" ]
+        "required" : [ "items", "page", "partyCounts", "totalCount", "totalPages" ]
       },
       "RankingDifficulty" : {
         "type" : "object",
@@ -9469,10 +9943,6 @@
           "build" : {
             "type" : "string"
           },
-          "opening" : {
-            "type" : [ "integer", "null" ],
-            "format" : "int32"
-          },
           "studentId" : {
             "type" : "integer",
             "format" : "int32"
@@ -9480,37 +9950,7 @@
         },
         "required" : [ "assist", "build", "studentId" ]
       },
-      "RankingParty" : {
-        "type" : "object",
-        "properties" : {
-          "assists" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/RankingAssist"
-            }
-          },
-          "opening" : {
-            "type" : [ "array", "null" ],
-            "items" : {
-              "type" : "integer",
-              "format" : "int32"
-            }
-          },
-          "openingClears" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "students" : {
-            "type" : "array",
-            "items" : {
-              "type" : "integer",
-              "format" : "int32"
-            }
-          }
-        },
-        "required" : [ "assists", "openingClears", "students" ]
-      },
-      "RankingScoreBarsResponse" : {
+      "RankingNearBarsResponse" : {
         "type" : "object",
         "properties" : {
           "bars" : {
@@ -9530,9 +9970,99 @@
         },
         "required" : [ "bars", "width" ]
       },
+      "RankingParty" : {
+        "type" : "object",
+        "properties" : {
+          "assists" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RankingAssist"
+            }
+          },
+          "students" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          }
+        },
+        "required" : [ "assists", "students" ]
+      },
+      "RankingPartyCount" : {
+        "type" : "object",
+        "properties" : {
+          "clears" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "parties" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "clears", "parties" ]
+      },
+      "RankingRankPartyCount" : {
+        "type" : "object",
+        "properties" : {
+          "armorType" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "light", "heavy", "special", "elastic", "composite", null ]
+          },
+          "clears" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "counts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RankingPartyCount"
+            }
+          },
+          "rankTo" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "clears", "counts", "rankTo" ]
+      },
+      "RankingScoreBarsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "bars" : {
+            "type" : "array",
+            "items" : {
+              "type" : "array",
+              "items" : {
+                "type" : "integer",
+                "format" : "int32"
+              }
+            }
+          },
+          "near" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/RankingNearBarsResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "width" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "bars", "width" ]
+      },
       "RankingSeason" : {
         "type" : "object",
         "properties" : {
+          "armorCuts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RankingArmorCut"
+            }
+          },
           "content" : {
             "type" : "string",
             "enum" : [ "total_assault", "grand_assault" ]
@@ -9547,9 +10077,6 @@
               "$ref" : "#/components/schemas/RankingDifficulty"
             }
           },
-          "hasOpeningOrder" : {
-            "type" : "boolean"
-          },
           "importedAt" : {
             "type" : "string",
             "format" : "date-time"
@@ -9557,6 +10084,12 @@
           "platinumRank" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "platinumTeamClears" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RankingTeamClears"
+            }
           },
           "runs" : {
             "type" : "integer",
@@ -9576,9 +10109,15 @@
           "teamsCompleteToRank" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "top1000TeamClears" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RankingTeamClears"
+            }
           }
         },
-        "required" : [ "content", "difficulties", "hasOpeningOrder", "importedAt", "platinumRank", "runs", "seasonId", "source", "teamRuns", "teamsCompleteToRank" ]
+        "required" : [ "armorCuts", "content", "difficulties", "importedAt", "platinumRank", "platinumTeamClears", "runs", "seasonId", "source", "teamRuns", "teamsCompleteToRank", "top1000TeamClears" ]
       },
       "RankingSeasonDetailResponse" : {
         "type" : "object",
@@ -9593,6 +10132,12 @@
               }
             }
           },
+          "rankPartyCounts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RankingRankPartyCount"
+            }
+          },
           "scoreBars" : {
             "oneOf" : [ {
               "$ref" : "#/components/schemas/RankingScoreBarsResponse"
@@ -9604,7 +10149,7 @@
             "$ref" : "#/components/schemas/RankingSeason"
           }
         },
-        "required" : [ "curve", "season" ]
+        "required" : [ "curve", "rankPartyCounts", "season" ]
       },
       "RankingSeasonListResponse" : {
         "type" : "object",
@@ -9618,12 +10163,71 @@
         },
         "required" : [ "seasons" ]
       },
+      "RankingStudentRankGroup" : {
+        "type" : "object",
+        "properties" : {
+          "armorType" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "light", "heavy", "special", "elastic", "composite", null ]
+          },
+          "assistBuilds" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "assistClears" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "clears" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "content" : {
+            "type" : "string",
+            "enum" : [ "total_assault", "grand_assault" ]
+          },
+          "ownBuilds" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "ownClears" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seasonId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "teamClears" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "within" : {
+            "type" : "string",
+            "enum" : [ "top1000", "platinum" ]
+          }
+        },
+        "required" : [ "assistBuilds", "assistClears", "clears", "content", "ownBuilds", "ownClears", "seasonId", "teamClears", "within" ]
+      },
       "RankingStudentSeason" : {
         "type" : "object",
         "properties" : {
           "armorType" : {
             "type" : [ "string", "null" ],
             "enum" : [ "light", "heavy", "special", "elastic", "composite", null ]
+          },
+          "assistBuilds" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
           },
           "assistClears" : {
             "type" : "integer",
@@ -9641,6 +10245,13 @@
             "type" : [ "string", "null" ],
             "enum" : [ "normal", "hard", "very_hard", "hardcore", "extreme", "insane", "torment", "lunatic", null ]
           },
+          "ownBuilds" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
           "ownClears" : {
             "type" : "integer",
             "format" : "int32"
@@ -9654,11 +10265,22 @@
             "format" : "int32"
           }
         },
-        "required" : [ "assistClears", "clears", "content", "ownClears", "seasonId", "teamClears" ]
+        "required" : [ "assistBuilds", "assistClears", "clears", "content", "ownBuilds", "ownClears", "seasonId", "teamClears" ]
       },
       "RankingStudentSeasonsResponse" : {
         "type" : "object",
         "properties" : {
+          "jpReleasedOn" : {
+            "type" : [ "string", "null" ],
+            "format" : "date",
+            "description" : "The day from which the student's Japanese seasons count. Not a release date; never show it as one."
+          },
+          "rankGroups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RankingStudentRankGroup"
+            }
+          },
           "seasons" : {
             "type" : "array",
             "items" : {
@@ -9670,7 +10292,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "seasons", "studentId" ]
+        "required" : [ "rankGroups", "seasons", "studentId" ]
       },
       "RankingStudentUsage" : {
         "type" : "object",
@@ -9730,6 +10352,20 @@
           }
         },
         "required" : [ "clears", "students" ]
+      },
+      "RankingTeamClears" : {
+        "type" : "object",
+        "properties" : {
+          "armorType" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "light", "heavy", "special", "elastic", "composite", null ]
+          },
+          "clears" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "clears" ]
       },
       "RecollectEntry" : {
         "type" : "object",

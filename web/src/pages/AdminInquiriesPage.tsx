@@ -3,7 +3,7 @@ import { type AdminInquiry, fetchAdminInquiries, handleInquiry, type InquiryStat
 import { CopyButton, useCopyText } from '../components/CopyButton';
 import { useGameButton } from '../components/GameButton';
 import { Tag } from '../components/Tag';
-import { useToast } from '../components/Toast';
+import { useFailureToast, useToast } from '../components/Toast';
 import { TogglePlate } from '../components/TogglePlate';
 import { errorMessage } from '../errorMessages';
 import { kindName } from '../inquiry';
@@ -106,19 +106,20 @@ function InquirySection({ item, onHandled }: { item: AdminInquiry; onHandled: ()
   const email = useRef<HTMLSpanElement>(null);
   const copyText = useCopyText();
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const failed = useFailureToast();
   const done = useGameButton('sub', { small: true });
   const report = item.kind === 'content_report';
 
   async function handle() {
     if (busy) return;
     setBusy(true);
-    setFailure(null);
+    failed(null);
     try {
       await handleInquiry(item.id);
       onHandled();
     } catch (error: unknown) {
-      setFailure(errorMessage(error, '처리하지 못했습니다.'));
+      // A failure is an error toast (direction.md 65.5, from 2027-01-02).
+      failed(errorMessage(error, '처리하지 못했습니다.'));
       setBusy(false);
     }
   }
@@ -191,11 +192,6 @@ function InquirySection({ item, onHandled }: { item: AdminInquiry; onHandled: ()
           >
             처리 완료
           </button>
-        </p>
-      )}
-      {failure && (
-        <p role="alert" className="error">
-          {failure}
         </p>
       )}
     </section>

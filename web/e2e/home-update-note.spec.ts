@@ -130,6 +130,8 @@ function home(jp: 'three' | 'none' = 'three'): Home {
     mainStory: { kr: null, jp: null },
     officialMarks: { xBlackUrl: null, xWhiteUrl: null, youtubeUrl: null },
     campaigns: [],
+    openOffers: [],
+    openOffersTotal: 0,
   };
 }
 
@@ -505,4 +507,214 @@ for (const width of [1920, 1440]) {
       expect(opened.leftLast).toBeLessThanOrEqual(closed.leftLast);
     });
   }
+}
+
+// User 2027-01-02 ("홈에서 소식열면 영역이 벌어지면서 공백이 생겨", then "생일을 왼쪽 칸 바로 아래에
+// 붙이기"; design 79.6 from 2027-01-02): side by side, 이번 달 생일 sits 24px under the left column and
+// 공식 링크 24px under 업데이트 소식. A notice opening grows the right stack only: every left panel,
+// 생일 included, keeps its top and height, and 공식 링크 follows the stack. With every notice closed
+// both start on one line, equally high, as before; closing again puts everything back. In one column
+// the order stays the left column, the stack, 이번 달 생일, 공식 링크.
+const BIRTHDAYS: Home['birthdays'] = Array.from({ length: 8 }, (_, index) => ({
+  id: 20001 + index,
+  name: `가짜학생${index + 1}`,
+  month: 12,
+  day: index + 10,
+  collectionUrl: `/images/students/collection/${20001 + index}.webp`,
+  imageUrl: `/images/students/icon/${20001 + index}.webp`,
+}));
+
+/** The tops and heights of the home panels, the page scroll added. */
+function panels(page: Page) {
+  return page.evaluate(() => {
+    const box = (element: Element | null) => {
+      const at = element?.getBoundingClientRect() as DOMRect;
+      return {
+        top: Math.round((at.top + window.scrollY) * 10) / 10,
+        bottom: Math.round((at.bottom + window.scrollY) * 10) / 10,
+        height: Math.round(at.height * 10) / 10,
+        left: Math.round(at.left * 10) / 10,
+      };
+    };
+    const one = (selector: string) => box(document.querySelector(selector));
+    return {
+      leftPanels: [...document.querySelectorAll('.home-left .home-panel, .home-birthdays')].map(
+        (each) => `${each.className.split(' ').at(-1)} ${JSON.stringify(box(each))}`,
+      ),
+      left: one('.home-left'),
+      stack: one('.home-stack'),
+      updates: one('.home-updates'),
+      birthdays: one('.home-birthdays'),
+      links: one('.home-links'),
+    };
+  });
+}
+
+/** The viewport width whose home content (the grid) is [content] px wide, read at 1440. */
+async function viewportFor(page: Page, content: number): Promise<number> {
+  const grid = await page
+    .locator('.home-grid')
+    .evaluate((element) => element.getBoundingClientRect().width);
+  return Math.round(1440 - grid + content);
+}
+
+const near = (a: number, b: number, what: string) =>
+  expect(Math.abs(a - b), `${what}: ${a} vs ${b}`).toBeLessThanOrEqual(0.5);
+
+for (const [width, theme] of [
+  [1280, 'light'],
+  ['content 1300', 'light'],
+  [1440, 'light'],
+  [1440, 'dark'],
+  [1920, 'light'],
+  [1920, 'dark'],
+  [2560, 'light'],
+] as const) {
+  for (const [notice, index] of [
+    ['the newest notice', 0],
+    ['a one-item notice', 1],
+  ] as const) {
+    test(`79.6 at ${width} in ${theme}: opening ${notice} moves nothing on the left, 생일 included`, async ({
+      page,
+    }) => {
+      if (theme === 'dark') await applyDarkTheme(page);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await open(page, { ...home(), birthdays: BIRTHDAYS });
+      if (typeof width === 'number') await page.setViewportSize({ width, height: 900 });
+      else {
+        await page.setViewportSize({ width: await viewportFor(page, 1300), height: 900 });
+        await expect
+          .poll(() =>
+            page.locator('.home-grid').evaluate((grid) => grid.getBoundingClientRect().width),
+          )
+          .toBe(1300);
+      }
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+      const closed = await panels(page);
+      near(closed.birthdays.top, closed.links.top, 'closed: 생일 and 링크 on one line');
+      near(closed.birthdays.height, closed.links.height, 'closed: equally high');
+      near(closed.birthdays.top - closed.left.bottom, 24, 'closed: 생일 under the left column');
+      near(closed.links.top - closed.stack.bottom, 24, 'closed: 링크 under the stack');
+      near(closed.left.bottom, closed.stack.bottom, 'closed: the columns end together');
+      const toggle = page
+        .getByRole('region', { name: /^한국\s?서버$/ })
+        .locator('.home-note-toggle')
+        .nth(index);
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      const opened = await panels(page);
+      expect(opened.leftPanels, 'open: the left panels and 생일 keep their places').toEqual(
+        closed.leftPanels,
+      );
+      if (index === 1) {
+        // The one-item notice fits in the room the stack had under 일본 (review of PR 694): nothing
+        // moves, 공식 링크 included.
+        near(opened.stack.bottom, closed.stack.bottom, 'open: the stack keeps its end');
+        near(opened.links.top, closed.links.top, 'open: 링크 stays');
+      } else {
+        expect(opened.stack.bottom, 'open: the stack grew').toBeGreaterThan(closed.stack.bottom);
+      }
+      near(opened.links.top - opened.updates.bottom, 24, 'open: 링크 right under 업데이트 소식');
+      near(opened.links.height, closed.links.height, 'open: 링크 keeps its height');
+      expect(opened.links.left).toBeGreaterThan(opened.birthdays.left);
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      expect(await panels(page), 'closed again').toEqual(closed);
+    });
+  }
+}
+
+for (const width of [390, 1024]) {
+  test(`79.6 at ${width}: one column keeps the order left column, stack, 생일, 링크`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, { ...home(), birthdays: BIRTHDAYS });
+    for (const state of ['closed', 'open']) {
+      if (state === 'open') await page.locator('.home-note-toggle').first().click();
+      const at = await panels(page);
+      near(at.stack.top - at.left.bottom, 24, `${state}: stack under the left column`);
+      near(at.birthdays.top - at.stack.bottom, 24, `${state}: 생일 under the stack`);
+      near(at.links.top - at.birthdays.bottom, 24, `${state}: 링크 under 생일`);
+    }
+    // The tab order follows: every 생일 link comes after the stack's and before 공식 링크's.
+    const order = await page.evaluate(() => {
+      const all = [...document.querySelectorAll('main a, main button')];
+      const last = (selector: string) =>
+        Math.max(...[...document.querySelectorAll(selector)].map((each) => all.indexOf(each)));
+      const first = (selector: string) =>
+        Math.min(...[...document.querySelectorAll(selector)].map((each) => all.indexOf(each)));
+      return {
+        stackLast: last('.home-stack a, .home-stack button'),
+        birthdaysFirst: first('.home-birthdays a'),
+        birthdaysLast: last('.home-birthdays a'),
+        linksFirst: first('.home-links a'),
+      };
+    });
+    expect(order.birthdaysFirst).toBeGreaterThan(order.stackLast);
+    expect(order.linksFirst).toBeGreaterThan(order.birthdaysLast);
+  });
+}
+
+// 79.6 from 2027-01-02: side by side the reading order follows the columns as seen (전투 콘텐츠, 전술
+// 대회, 생일, then the stack down to 공식 링크); with no 생일 panel 공식 링크 still ends the stack.
+test('79.6 at 1440: the reading order follows the columns, 생일 before the stack', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, { ...home(), birthdays: BIRTHDAYS });
+  const order = await page.evaluate(() => {
+    const all = [...document.querySelectorAll('main a, main button')];
+    const at = (selector: string) =>
+      [...document.querySelectorAll(selector)].map((each) => all.indexOf(each));
+    return {
+      left: Math.max(...at('.home-left a, .home-left button')),
+      birthdays: at('.home-birthdays a'),
+      stack: Math.min(...at('.home-stack a, .home-stack button')),
+      links: Math.min(...at('.home-links a')),
+    };
+  });
+  expect(Math.min(...order.birthdays)).toBeGreaterThan(order.left);
+  expect(Math.max(...order.birthdays)).toBeLessThan(order.stack);
+  expect(order.links).toBeGreaterThan(order.stack);
+});
+
+// 이번 달 생일 is drawn in its other place when the width crosses 60rem (79.6): a 생일 link with the
+// keyboard focus keeps it there, as the other panels' links and toggles do.
+test('79.6: a focused 생일 link keeps the focus when the width crosses 60rem', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, { ...home(), birthdays: BIRTHDAYS });
+  const third = page.locator('.home-birthdays a').nth(2);
+  await third.focus();
+  const name = await third.textContent();
+  for (const width of [900, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page.locator('.home-birthdays a').nth(2)).toBeFocused();
+    expect(await page.evaluate(() => document.activeElement?.textContent)).toBe(name);
+  }
+});
+
+for (const width of [1440, 1920]) {
+  test(`79.6 at ${width} with no 생일: 공식 링크 ends the stack, closed and open`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, home());
+    const closed = await page.evaluate(() => {
+      const box = (selector: string) =>
+        document.querySelector(selector)?.getBoundingClientRect() as DOMRect;
+      return { left: box('.home-left'), stack: box('.home-stack'), links: box('.home-links') };
+    });
+    expect(closed.links.left).toBeGreaterThan(closed.left.right);
+    near(closed.links.top - closed.stack.bottom, 24, 'closed: 링크 under the stack');
+    near(closed.left.bottom, closed.stack.bottom, 'closed: the columns end together');
+    await page.locator('.home-note-toggle').first().click();
+    const opened = await page.evaluate(() => {
+      const box = (selector: string) =>
+        document.querySelector(selector)?.getBoundingClientRect() as DOMRect;
+      return { left: box('.home-left'), stack: box('.home-stack'), links: box('.home-links') };
+    });
+    near(opened.links.top - opened.stack.bottom, 24, 'open: 링크 under the stack');
+    near(opened.left.height, closed.left.height, 'open: the left column keeps its height');
+  });
 }
