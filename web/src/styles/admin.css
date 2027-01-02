@@ -154,6 +154,11 @@
   margin: 0;
 }
 
+/* 조력자 찾기: a number of up to three digits needs no full-width field. */
+.ig-field.assist-number {
+  width: 8rem;
+}
+
 .suspended-list {
   display: grid;
   gap: var(--space-3);
