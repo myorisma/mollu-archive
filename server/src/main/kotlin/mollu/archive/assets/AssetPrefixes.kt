@@ -103,6 +103,13 @@ object AssetPrefixes {
     const val BOSS_LOBBY_BG = "bosses/lobby-bg/"
 
     /**
+     * The tall boss pictures of the boss page's head card (spec 11.1 "Boss page tall pictures"),
+     * `raid_pictures` kind `boss-portrait`, flat: `<boss key>-<hash>.webp`. Lossy WebP. Written only by
+     * the upload a person runs ([RaidPictureUpload]); the server role may only read and list them.
+     */
+    const val BOSS_PORTRAIT = "bosses/portrait/"
+
+    /**
      * The 미래시 event banners (spec 6.2 `event_pictures`, 11.1), one per SchaleDB event ID. WebP,
      * the older PNG files beside them (banner WebP plan).
      * Written only by the upload a person runs ([EventPictureUpload]); the server role may only read
@@ -272,6 +279,7 @@ object AssetPrefixes {
             BOSS_BANNER to setOf("image/png", "image/webp"),
             BOSS_INSANE to setOf("image/png", "image/webp"),
             BOSS_LOBBY_BG to setOf("image/png", "image/webp"),
+            BOSS_PORTRAIT to setOf("image/webp"),
             EVENT_BANNER to setOf("image/png", "image/webp"),
             EVENT_ENTER to setOf("image/png", "image/webp"),
             EVENT_MAIN to setOf("image/webp"),

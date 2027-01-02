@@ -3,8 +3,8 @@ package mollu.archive.assets
 import org.springframework.util.unit.DataSize
 
 /**
- * The kinds of `raid_pictures` (V37, V46, V98) and the prefix each is stored under (spec 11.1 v1.185,
- * v1.209, treasure pictures). [value] is the `kind` column and the upload command's argument
+ * The kinds of `raid_pictures` (V37, V46, V98, V100) and the prefix each is stored under (spec 11.1 v1.185,
+ * v1.209, treasure pictures, boss page tall pictures). [value] is the `kind` column and the upload command's argument
  * (`mollu raid-pictures <kind>`).
  */
 enum class RaidPictureKind(
@@ -36,6 +36,12 @@ enum class RaidPictureKind(
      * as lossy WebP with sharp YUV at its own size.
      */
     TREASURE("treasure", AssetPrefixes.TREASURE, "Treasure picture"),
+
+    /**
+     * A tall boss picture of the boss page's head card (spec 11.1 "Boss page tall pictures"), by boss
+     * key: uploaded as `<boss key>.png` (the crop made before) and stored as lossy WebP with sharp YUV.
+     */
+    BOSS_PORTRAIT("boss-portrait", AssetPrefixes.BOSS_PORTRAIT, "Boss tall picture"),
     ;
 
     /** Every picture of this kind the code knows ([RaidPictureHashes]). */
@@ -48,6 +54,7 @@ enum class RaidPictureKind(
                 ARENA_MAP -> RaidPictureHashes.ARENA_MAP
                 MAIN_VOLUME -> RaidPictureHashes.MAIN_VOLUME
                 TREASURE -> RaidPictureHashes.TREASURE
+                BOSS_PORTRAIT -> RaidPictureHashes.BOSS_PORTRAIT
             }.map { (name, sha256) -> RaidPicture(this, name, sha256) }
 
     companion object {
