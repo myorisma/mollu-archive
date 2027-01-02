@@ -40,7 +40,7 @@ LogsDirectory=mollu-copy
 LogsDirectoryMode=0750
 Environment=LOGGING_FILE_NAME=/var/log/mollu-copy/raid-pictures.log
 ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/mollu/current.jar fill-raid-pictures
-# Four lists and one read per picture (about 80) of the bucket.
+# Six lists and one read per picture (about 140) of the bucket.
 TimeoutStartSec=5min
 NoNewPrivileges=yes
 PrivateTmp=yes

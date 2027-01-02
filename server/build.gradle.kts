@@ -591,8 +591,8 @@ tasks.register<JavaExec>("uploadRaidPictures") {
     mainClass = "mollu.archive.assets.RaidPictureUploadKt"
     classpath = sourceSets.main.get().runtimeClasspath
     workingDir = repoRoot.asFile
-    // The main story volume banners, the 제약해제결전 boss pictures and the arena maps are encoded as WebP
-    // through JNI libwebp.
+    // The main story volume banners, the 제약해제결전 boss pictures, the arena maps and the treasure pictures
+    // are encoded as WebP through JNI libwebp.
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     providers.gradleProperty("raidPictureKind").orNull?.let { args("--kind=$it") }
     providers.gradleProperty("raidPictureSource").orNull?.let { args("--source=$it") }
