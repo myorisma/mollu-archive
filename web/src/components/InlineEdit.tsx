@@ -112,6 +112,7 @@ export function InlineEdit({
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (sending) return;
+    failedToast(null);
     const refused = check(draft);
     if (refused !== null) {
       setError(refused);
@@ -119,7 +120,6 @@ export function InlineEdit({
       return;
     }
     setSending(true);
-    failedToast(null);
     const failed = await save(draft);
     setSending(false);
     if (failed === null) {

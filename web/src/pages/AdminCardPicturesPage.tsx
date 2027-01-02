@@ -79,6 +79,7 @@ function CardPicturesBody() {
     }
     setFinding(true);
     setError(null);
+    removeFailed(null);
     try {
       const answer = await findCardPictureByAddress(url);
       setFound(answer);

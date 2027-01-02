@@ -557,7 +557,11 @@ export function AddedNotice({ added }: { added: AddedStudent[] }) {
         run: () => void undo(),
         source: 'recruitment-added',
       });
+    // The failure goes at the next 되돌리기, as the others do (65.5).
+    let failed: (() => void) | null = null;
     async function undo() {
+      failed?.();
+      failed = null;
       try {
         const now = await fetchMyStudents();
         const unchanged = added.filter((each) =>
@@ -567,7 +571,7 @@ export function AddedNotice({ added }: { added: AddedStudent[] }) {
         );
         for (const each of unchanged) await removeMyStudent(each.studentId);
       } catch (error) {
-        toast('error', `되돌리지 못했습니다.${httpText(error)}`);
+        failed = toast('error', `되돌리지 못했습니다.${httpText(error)}`);
         raise();
         return;
       }

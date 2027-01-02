@@ -2019,6 +2019,21 @@ describe('EditorPage with the automatic draft', () => {
     expect(store.row.draft).toEqual(DRAFTED.draft);
   });
 
+  it('takes a failed "버리기" away once a save that works empties the draft', async () => {
+    const store = serveStore(DRAFTED);
+    await openEditor();
+    await press('이어서 편집');
+    store.troubles.push(500);
+    await confirmDiscard();
+    expect(document.querySelector('.toast.is-error')).not.toBeNull();
+
+    fireEvent.click(saveButton());
+    await flush();
+    expect(store.row.draft).toBeNull();
+    expect(toastTexts()).toContain('저장했습니다.');
+    await waitFor(() => expect(document.querySelector('.toast.is-error')).toBeNull());
+  });
+
   it('says how long to wait when "버리기" is over the write limits', async () => {
     const store = serveStore(DRAFTED);
     await openEditor();

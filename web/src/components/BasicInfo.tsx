@@ -246,6 +246,7 @@ function SettingField({
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (sending) return;
+    failedToast(null);
     if (same(shown)) {
       reset();
       // 저장, which may hold the focus, goes.
@@ -259,7 +260,6 @@ function SettingField({
       return;
     }
     setSending(true);
-    failedToast(null);
     const failed = await save(shown);
     setSending(false);
     if (failed !== null) {

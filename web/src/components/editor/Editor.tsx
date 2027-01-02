@@ -394,6 +394,7 @@ export function Editor({
         setSaved(content);
         setSavedAt(at);
         setNotice(null);
+        setDiscardError(null);
       },
       // Before the snapshot stops saying "saving", so the bar never shows the saved edits as
       // unsaved for a render in between (direction.md 5.8).
@@ -595,6 +596,9 @@ export function Editor({
     for (const id of gone) if (!dropped.includes(id)) deletedBySave.add(id);
     gone.push(...dropped);
     if (gone.length === 0) return;
+    // A picture the save deleted cannot come back: the undo's 다시 실행 goes.
+    pictureToast.current?.();
+    pictureToast.current = null;
     setKnown((map) => {
       const next = new Map(map);
       for (const id of gone) {
@@ -617,8 +621,6 @@ export function Editor({
     }
     // The removed pictures the server dropped come off the cards too, as on load (plan 3.1).
     if (dropped.length > 0) {
-      pictureToast.current?.();
-      pictureToast.current = null;
       const off = dropGonePictures(latestEdited.current, (id) => !dropped.includes(id));
       if (off.content !== latestEdited.current) replaceEdited(off.content);
       const lost = new Map(
@@ -630,6 +632,7 @@ export function Editor({
     setRemovedAt(NO_REMOVED);
     setSavedAt(updatedAt);
     setNotice(null);
+    setDiscardError(null);
     setResult(null);
     toast('done', '저장했습니다.');
   };

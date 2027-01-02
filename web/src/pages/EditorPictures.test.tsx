@@ -714,6 +714,27 @@ describe('a picture the server no longer has, after an undo', () => {
     await waitFor(() => expect(undoToast()).toBeNull());
   });
 
+  it('takes its toast away when a save deletes the picture the undo took off', async () => {
+    const server = editServer(
+      { [UPLOAD]: () => uploaded('p_new'), [PUT]: savedAnswer },
+      tacticWith({}, []),
+    );
+    await openEditor();
+    openCard('코스트 6.5');
+    await choose('s1');
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await act(() => settle());
+    expect(lastSaved(server)[0]).toMatchObject({ picture: { id: 'p_new' } });
+    fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
+    await act(() => settle());
+    expect(undoToast()).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await act(() => settle());
+    expect(lastSaved(server)[0]).not.toHaveProperty('picture');
+    await waitFor(() => expect(undoToast()).toBeNull());
+  });
+
   it('takes its toast away when the content is replaced (버리기)', async () => {
     const draft = { v: 2, tactic: { ...tacticWith({}, []).tactic, title: '임시저장 제목' } };
     editServer(

@@ -21,6 +21,7 @@ import {
   notLoggedIn,
   problem,
   setCsrfCookie,
+  settle,
 } from '../testing/fakeServer';
 import { useArrivalFocus } from '../useArrivalFocus';
 import { LogoutButton } from './LogoutButton';
@@ -346,25 +347,25 @@ describe('the folding groups (direction.md 31.1)', () => {
   });
 });
 
-describe('the rail (direction.md 31.2)', () => {
-  /** Makes window.matchMedia answer as a window [width] px wide would (1rem = 16px). */
-  function screenIs(width: number) {
-    vi.stubGlobal(
-      'matchMedia',
-      vi.fn((query: string) => {
-        const rule = /^\(width (<|>=) (\d+)rem\)$/.exec(query);
-        if (!rule) throw new Error(`Cannot read the media query ${query}`);
-        const edge = Number(rule[2]) * 16;
-        return {
-          matches: rule[1] === '<' ? width < edge : width >= edge,
-          media: query,
-          addEventListener: () => {},
-          removeEventListener: () => {},
-        };
-      }),
-    );
-  }
+/** Makes window.matchMedia answer as a window [width] px wide would (1rem = 16px). */
+function screenIs(width: number) {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => {
+      const rule = /^\(width (<|>=) (\d+)rem\)$/.exec(query);
+      if (!rule) throw new Error(`Cannot read the media query ${query}`);
+      const edge = Number(rule[2]) * 16;
+      return {
+        matches: rule[1] === '<' ? width < edge : width >= edge,
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      };
+    }),
+  );
+}
 
+describe('the rail (direction.md 31.2)', () => {
   const frame = () => document.querySelector('.site-frame') as HTMLElement;
   const collapse = (side: HTMLElement, name: string) => within(side).getByRole('button', { name });
 
@@ -904,6 +905,33 @@ describe('the logout failure band and the account (direction.md 31.1, 5.1)', () 
     expect(foot.querySelector('.frame-alert')).toBeNull();
     // The failed logout's toast went with the member, too.
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+
+  it('keeps the error toast while the sidebar folds to the rail and opens again', async () => {
+    screenIs(1280);
+    const foot = renderMember('/terms', <p>본문</p>, () => problem(500));
+    fireEvent.click(await within(foot).findByRole('button', { name: '로그아웃' }));
+    await screen.findByRole('alert');
+    const side = document.querySelector('.frame-side') as HTMLElement;
+
+    fireEvent.click(within(side).getByRole('button', { name: '사이드 메뉴 접기' }));
+    expect(side.hasAttribute('data-collapsed')).toBe(true);
+    fireEvent.click(within(side).getByRole('button', { name: '사이드 메뉴 펼치기' }));
+    await act(() => settle());
+    expect(screen.getByRole('alert').closest('.toast.is-error')).not.toBeNull();
+  });
+
+  it('raises no toast for a logout that fails after the session ended', async () => {
+    const held = heldAnswer();
+    const foot = renderMember('/terms', <SessionEndingScreen />, held.answer);
+    fireEvent.click(await within(foot).findByRole('button', { name: '로그아웃' }));
+    fireEvent.click(screen.getByRole('button', { name: '세션 끝내기' }));
+    expect(await within(foot).findByRole('button', { name: '로그인' })).toBeTruthy();
+    await act(async () => {
+      held.release(problem(500));
+      await settle();
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it("shows a failed logout of the page as an error toast, not in the foot's band", async () => {

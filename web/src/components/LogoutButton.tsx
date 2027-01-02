@@ -28,7 +28,7 @@ export function LogoutButton({ className, onError }: Props) {
   const report =
     onError ??
     ((message: string | null) =>
-      holdLogoutFailure(message === null ? null : toast('error', message)));
+      holdLogoutFailure(message === null ? null : () => toast('error', message)));
 
   async function onClick(event: MouseEvent<HTMLButtonElement>) {
     if (sending) return;
