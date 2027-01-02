@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import type { EventDetail } from '../api';
-import { GUIDE_VIDEOS, OFFICIAL_VIDEOS } from '../eventVideos';
+import { OFFICIAL_VIDEOS } from '../eventVideos';
 import { notLoggedIn, openAt } from '../testing/fakeServer';
 
 // 영상 and the 챌린지 guides on the event page (direction.md 90.8, 90.9; rework plan 7.4), with
@@ -77,11 +77,10 @@ const h2s = () =>
 const frames = () => [...document.querySelectorAll('iframe')];
 
 // The lists as entered, kept aside: each test puts in its own made-up videos.
-const entered = { official: [...OFFICIAL_VIDEOS], guides: [...GUIDE_VIDEOS] };
+const entered = { official: [...OFFICIAL_VIDEOS] };
 
 beforeEach(() => {
   OFFICIAL_VIDEOS.length = 0;
-  GUIDE_VIDEOS.length = 0;
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-12-10T03:00:00Z'));
 });
@@ -94,7 +93,6 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   OFFICIAL_VIDEOS.splice(0, Infinity, ...entered.official);
-  GUIDE_VIDEOS.splice(0, Infinity, ...entered.guides);
   openAt('/');
 });
 

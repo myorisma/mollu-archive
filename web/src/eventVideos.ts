@@ -1,4 +1,3 @@
-import type { EventStage } from './events';
 import { sameStudentOf } from './tactic/editor/rules';
 
 // The videos of an event page (rework plan 7.4; direction.md 90.8): checked by hand and entered
@@ -15,16 +14,6 @@ export type OfficialVideo = {
   videoId: string;
   /** Our own words, only where the kind does not tell two apart; never the YouTube title. */
   title?: string;
-};
-
-/** A guide video of one challenge, picked by hand: it shows that challenge's clear. */
-export type GuideVideo = {
-  eventId: number;
-  /** The challenge's number, or 'ex' for its Ex challenge. */
-  number: number | 'ex';
-  videoId: string;
-  /** The uploader's channel name, shown beside 「공략 영상」 as credit. */
-  channel: string;
 };
 
 /** A video a written guide was made from (rework plan 10.1). */
@@ -240,9 +229,6 @@ export const OFFICIAL_VIDEOS: OfficialVideo[] = [
   { eventIds: [801], region: 'kr', kind: 'pv', videoId: 'FtqmjnJhzGQ' },
 ];
 
-/** Newest event first. */
-export const GUIDE_VIDEOS: GuideVideo[] = [];
-
 const KIND_WORD: Record<OfficialVideo['kind'], string> = {
   pv: 'PV',
   character_song: '캐릭터 송',
@@ -281,16 +267,6 @@ export function eventVideoHalves(
   return { kr: half('kr'), jp: half('jp') };
 }
 
-/** The guide videos of a challenge: a numbered one by its number, the Ex one by 'ex'; none for 필드. */
-export function challengeGuides(
-  eventId: number,
-  stage: Pick<EventStage, 'mark' | 'number'>,
-  list: readonly GuideVideo[] = GUIDE_VIDEOS,
-): GuideVideo[] {
-  const number = stage.mark === 'ex' ? 'ex' : stage.mark ? null : stage.number;
-  return list.filter((guide) => guide.eventId === eventId && guide.number === number);
-}
-
 /** The address 「YouTube에서 보기」 opens. */
 export const watchUrl = (videoId: string) => `https://www.youtube.com/watch?v=${videoId}`;
 
@@ -306,10 +282,7 @@ const eventIdOk = (id: unknown) =>
  * and regions, well-formed video IDs, no video twice, event IDs of events, not of reruns, and no two
  * labels alike in one region of an event.
  */
-export function videoListProblems(
-  official: readonly OfficialVideo[],
-  guides: readonly GuideVideo[],
-): string[] {
+export function videoListProblems(official: readonly OfficialVideo[]): string[] {
   const problems: string[] = [];
   const seen = new Set<string>();
   const once = (key: string, where: string) => {
@@ -341,20 +314,6 @@ export function videoListProblems(
         problems.push(`event ${eventId} ${region}: label ${label} twice`);
     }
   }
-  guides.forEach((guide, index) => {
-    const where = `guide ${index} (${guide.videoId})`;
-    const extra = Object.keys(guide).filter(
-      (key) => !['eventId', 'number', 'videoId', 'channel'].includes(key),
-    );
-    if (extra.length > 0) problems.push(`${where}: unknown field ${extra.join(', ')}`);
-    if (!eventIdOk(guide.eventId)) problems.push(`${where}: not an event ID`);
-    if (guide.number !== 'ex' && !(Number.isInteger(guide.number) && guide.number > 0))
-      problems.push(`${where}: not a challenge number`);
-    if (!VIDEO_ID.test(guide.videoId)) problems.push(`${where}: not a video ID`);
-    if (typeof guide.channel !== 'string' || !guide.channel.trim())
-      problems.push(`${where}: no channel`);
-    once(`guide ${guide.eventId} ${guide.number} ${guide.videoId}`, where);
-  });
   return problems;
 }
 

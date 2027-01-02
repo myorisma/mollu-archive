@@ -19,7 +19,6 @@ import {
   stageNumberName,
   stageStartRun,
 } from '../events';
-import type { ChallengeGuide } from '../eventVideos';
 import { challengeGuideOf } from '../guides';
 import { STAGE_ARMOR_LABELS, TERRAIN_LABELS } from '../labels';
 import { TacticNames } from '../tactic/names';
@@ -350,6 +349,7 @@ export function EventStages({
   const chosenStage = stages.find((stage) => stage.stageId === chosen) ?? null;
   const guideOf = (stage: EventStage) =>
     challengeGuideOf(event.eventId, stage, run, !event.rerunDiffers);
+  const chosenGuide = chosenStage && guideOf(chosenStage);
   const row = (stage: EventStage): StageRow =>
     run === 'rerun' && stage.rerun ? { ...stage, ...stage.rerun } : stage;
 
@@ -422,9 +422,9 @@ export function EventStages({
           bonus={bonus}
           guide={
             chosenStage &&
-            guideOf(chosenStage) && (
+            chosenGuide && (
               <ChallengeGuideBlock
-                guide={guideOf(chosenStage) as ChallengeGuide}
+                guide={chosenGuide}
                 stageId={chosenStage.stageId}
                 place={place}
                 students={students}
