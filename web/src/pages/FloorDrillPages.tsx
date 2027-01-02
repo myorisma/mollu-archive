@@ -4,6 +4,7 @@ import {
   type RefObject,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -297,7 +298,7 @@ function SeasonList({
 }: {
   seasons: readonly ListSeason[];
   picked?: string;
-  onPick?: (id: string) => void;
+  onPick?: (id: string, row: HTMLElement) => void;
 }) {
   const at = picked ? seasons.findIndex((each) => each.id === picked) : -1;
   // A picked season past the first 20 opens the list far enough to show it (88.15).
@@ -379,7 +380,7 @@ function SeasonList({
                   type="button"
                   className="floor-drill-row"
                   aria-pressed={season.id === picked}
-                  onClick={() => pick(season.id)}
+                  onClick={(event) => pick(season.id, event.currentTarget)}
                 >
                   {cells}
                 </button>
@@ -638,9 +639,21 @@ function DrillView({ data }: { data: Drill }) {
   const [chosen, setChosen] = useState<number | null>(null);
   const steps = season?.steps ?? [];
   const step = steps.find((each) => each.step === chosen) ?? steps.at(-1);
-  const pick = (id: string) => {
+  // The pressed row stays where it was: the facts beside the head card change height with the
+  // season (88.16), and WebKit has no scroll anchoring to make up for it.
+  const kept = useRef<{ row: HTMLElement; top: number } | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once the new season is drawn
+  useLayoutEffect(() => {
+    const keep = kept.current;
+    kept.current = null;
+    if (!keep) return;
+    const moved = keep.row.getBoundingClientRect().top - keep.top;
+    if (Math.abs(moved) >= 1) window.scrollBy(0, moved);
+  }, [season?.id]);
+  const pick = (id: string, row: HTMLElement) => {
     const next = seasons.find((each) => each.id === id);
     if (!next) return;
+    kept.current = { row, top: row.getBoundingClientRect().top };
     setPickedId(id);
     setAnnounce(
       next.steps.length === 0

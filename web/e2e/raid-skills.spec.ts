@@ -47,16 +47,20 @@ for (const width of [390, 1280]) {
     await page.evaluate(() => document.fonts.ready);
 
     const placed = await items(page);
-    expect(new Set(placed.map((each) => each.left)).size, 'one column').toBe(1);
+    // Stacked under 능력치 (its table would scroll beside them), the skills take two columns
+    // from a 52rem panel; otherwise one.
+    const stacked = await main(page).locator('.raid-pair.is-stacked').count();
+    expect(new Set(placed.map((each) => each.left)).size, 'columns').toBe(stacked ? 2 : 1);
     expect(
       placed.every((each) => each.oneLine),
       'names on one line',
     ).toBe(true);
     // 시즌 in its own tab (88.16).
     await expect(main(page).locator('.raid-seasons')).toHaveCount(0);
-    // A card is at most 50rem in the one-column form (rules §8): at 1280 the content is about 60rem.
+    // A card is at most 50rem in one column (rules §8); stacked in a 52rem panel the skills take
+    // its width in their two columns (88.16).
     const skillsWidth = (await section(page).boundingBox())?.width ?? 0;
-    expect(skillsWidth, '보스 스킬 at most 50rem').toBeLessThanOrEqual(800);
+    if (!stacked) expect(skillsWidth, '보스 스킬 at most 50rem').toBeLessThanOrEqual(800);
     await expectFits(page, width, `boss skills ${width}`);
   });
 }
