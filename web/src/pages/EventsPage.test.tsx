@@ -89,11 +89,11 @@ afterEach(() => {
   openAt('/');
 });
 
-const section = (name: string) => screen.getByRole('region', { name });
-const cards = (name: string) => within(section(name)).getAllByRole('listitem');
+const list = () => screen.getByRole('list', { name: '이벤트 스토리' });
+const cards = () => within(list()).getAllByRole('listitem');
 
 describe('the list (90.1)', () => {
-  it('shows its title with the beta tag, and the cards in three sections', async () => {
+  it('shows its title with the beta tag, and the cards in one list, 예정 first', async () => {
     openAt('/stories/events');
     const events = [
       RUNNING,
@@ -108,51 +108,39 @@ describe('the list (90.1)', () => {
     const h1 = await within(main).findByRole('heading', { level: 1, name: '이벤트 스토리' });
     expect(h1.nextElementSibling?.textContent).toBe('beta');
     expect(document.title).toBe('이벤트 스토리 · 몰루 아카이브');
-    await screen.findByRole('region', { name: '진행 중' });
-    expect(
-      within(main)
-        .getAllByRole('heading', { level: 2 })
-        .map((h) => h.textContent),
-    ).toEqual(['진행 중', '예정', '지난 이벤트']);
+    await screen.findByRole('list', { name: '이벤트 스토리' });
+    // One list (user, 2027-01-03): no section headings, no page help.
+    expect(within(main).queryAllByRole('heading', { level: 2 })).toEqual([]);
+    expect(within(main).queryByRole('button', { name: '이벤트 스토리 도움말' })).toBeNull();
 
-    // The lone running card keeps its layout: its name on two lines, a link to its page, no date.
-    const now = cards('진행 중');
-    expect(now).toHaveLength(1);
-    expect(section('진행 중').querySelector('.ev-grid.is-lone')).not.toBeNull();
-    expect([...now[0].querySelectorAll('.ev-line')].map((line) => line.textContent)).toEqual([
+    const text = (card: HTMLElement) => card.querySelector('.ev-card-text')?.textContent;
+    // Not in Korea yet, first: only the 예정 tag, no Japan date; the fallback card for no picture.
+    const [soon, running] = cards();
+    expect(text(soon)).toBe('가짜 원정예정');
+    expect(soon.querySelector('.ev-fallback')?.getAttribute('aria-hidden')).toBe('true');
+    // The running event is the first after 예정, an ordinary card: its name on two lines, no tag.
+    expect([...running.querySelectorAll('.ev-line')].map((line) => line.textContent)).toEqual([
       '가짜 축제',
       '~첫눈의 약속~',
     ]);
-    expect(now[0].textContent).toBe('가짜 축제~첫눈의 약속~');
-    expect(within(now[0]).getByRole('link').getAttribute('href')).toBe('/stories/events/801');
+    expect(running.textContent).toBe('가짜 축제~첫눈의 약속~');
+    expect(within(running).getByRole('link').getAttribute('href')).toBe('/stories/events/801');
 
-    // Not in Korea yet: only the 예정 tag, no Japan date; the fallback card stands in for no picture.
-    const soon = cards('예정')[0];
-    expect(soon.querySelector('.ev-card-text')?.textContent).toBe('가짜 원정예정');
-    expect(soon.querySelector('.ev-fallback')?.getAttribute('aria-hidden')).toBe('true');
-
-    // 지난 이벤트: 12, then 더 보기 adds the rest. No date, 복각, 예상 or 신규 on any card.
-    // Permanently open: in 지난 이벤트 by its last run (2025-03), with 상시 개방.
-    expect(cards('지난 이벤트')).toHaveLength(12);
-    const text = (card: HTMLElement) => card.querySelector('.ev-card-text')?.textContent;
-    expect(text(cards('지난 이벤트')[0])).toBe('가짜 상설상시 개방');
-    expect(text(cards('지난 이벤트')[1])).toBe('지난 가짜 이벤트 13');
-    const sections = [...main.querySelectorAll('.ev-section')].map((each) => each.textContent);
+    // 12, then 더 보기 adds the rest. No date, 복각, 예상 or 신규 on any card.
+    // Permanently open: by its last run (2025-03), with 상시 개방.
+    expect(cards()).toHaveLength(12);
+    expect(text(cards()[2])).toBe('가짜 상설상시 개방');
+    expect(text(cards()[3])).toBe('지난 가짜 이벤트 13');
     for (const word of ['복각', '예상', '신규', '월', '일본'])
-      expect(sections.join('')).not.toContain(word);
+      expect(list().textContent).not.toContain(word);
 
-    // The page help names no source (90.1).
-    fireEvent.click(within(main).getByRole('button', { name: '이벤트 스토리 도움말' }));
-    expect(within(main).getByRole('note').textContent).toBe(
-      '한국 서버 목록이 없는 재화는 일본 서버 목록에서 한국에 나온 학생만 보여 줘요.',
-    );
     await act(async () => {
       fireEvent.click(within(main).getByRole('button', { name: '더 보기' }));
     });
-    expect(cards('지난 이벤트')).toHaveLength(14);
+    expect(cards()).toHaveLength(16);
     expect(within(main).queryByRole('button', { name: '더 보기' })).toBeNull();
     // The button is gone: the focus goes to the first card it brought (59.1), not to the body.
-    expect(document.activeElement).toBe(within(cards('지난 이벤트')[12]).getByRole('link'));
+    expect(document.activeElement).toBe(within(cards()[12]).getByRole('link'));
     // The foot link is a 44px text action, to the newest preset event's simulator (92.2).
     const treasure = within(main).getByRole('link', { name: '보물찾기 시뮬레이터' });
     expect(treasure.classList.contains('text-action')).toBe(true);
@@ -169,8 +157,8 @@ describe('the list (90.1)', () => {
     ];
     stubFetch({ '/api/v1/events': () => Response.json({ events }) });
     render(<App />);
-    await screen.findByRole('region', { name: '지난 이벤트' });
-    const [both, keyArtOnly, neither] = cards('지난 이벤트');
+    await screen.findByRole('list', { name: '이벤트 스토리' });
+    const [both, keyArtOnly, neither] = cards();
     const picture = (card: HTMLElement) => card.querySelector('img')?.getAttribute('src');
     expect(picture(both)).toBe('/images/events/banner/703.webp');
     expect(picture(keyArtOnly)).toBe(keyArtUrl);
@@ -190,8 +178,8 @@ describe('the list (90.1)', () => {
     ];
     stubFetch({ '/api/v1/events': () => Response.json({ events }) });
     render(<App />);
-    await screen.findByRole('region', { name: '지난 이벤트' });
-    const [focused, plain, banner] = cards('지난 이벤트').map(
+    await screen.findByRole('list', { name: '이벤트 스토리' });
+    const [focused, plain, banner] = cards().map(
       (card) => card.querySelector('.ev-art') as HTMLElement,
     );
     const focus = (art: HTMLElement) =>
@@ -228,7 +216,7 @@ describe('the list (90.1)', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
     });
-    expect(await screen.findByRole('region', { name: '진행 중' })).toBeTruthy();
+    expect(await screen.findByRole('list', { name: '이벤트 스토리' })).toBeTruthy();
     // The pressed button is gone: the focus is on the h1, not the body.
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
   });

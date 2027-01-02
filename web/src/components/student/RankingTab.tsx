@@ -1,4 +1,12 @@
-import { type CSSProperties, Fragment, useEffect, useMemo, useState } from 'react';
+import {
+  type CSSProperties,
+  Fragment,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   type Boss,
   fetchBosses,
@@ -209,6 +217,20 @@ function SeasonTable({
   bosses: ReadonlyMap<string, string>;
 }) {
   const [open, setOpen] = useState<string | null>(null);
+  // The pressed 육성 stays under the finger when a panel above it folds (scrolled back by the shift).
+  const pressed = useRef<{ button: HTMLElement; top: number } | null>(null);
+  const toggle = (key: string | null, button: HTMLElement) => {
+    pressed.current = { button, top: button.getBoundingClientRect().top };
+    setOpen(key);
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each new open is the trigger
+  useLayoutEffect(() => {
+    const was = pressed.current;
+    pressed.current = null;
+    if (!was) return;
+    const shift = was.button.getBoundingClientRect().top - was.top;
+    if (shift !== 0) window.scrollBy(0, shift);
+  }, [open]);
   return (
     <section className="sr-seasons" aria-labelledby="sr-seasons-title">
       <h2 id="sr-seasons-title">시즌별</h2>
@@ -233,7 +255,7 @@ function SeasonTable({
             entry={entry}
             boss={bosses.get(entry.season.bossKey) ?? ''}
             open={open}
-            setOpen={setOpen}
+            toggle={toggle}
           />
         ))}
       </table>
@@ -245,12 +267,12 @@ function SeasonRows({
   entry,
   boss,
   open,
-  setOpen,
+  toggle,
 }: {
   entry: SeasonEntry;
   boss: string;
   open: string | null;
-  setOpen: (key: string | null) => void;
+  toggle: (key: string | null, button: HTMLElement) => void;
 }) {
   const { season } = entry;
   const kind = CONTENT_LABELS[season.content];
@@ -327,7 +349,7 @@ function SeasonRows({
                     className="text-action sr-grow-button"
                     aria-expanded={isOpen}
                     aria-controls={panelId}
-                    onClick={() => setOpen(isOpen ? null : key)}
+                    onClick={(event) => toggle(isOpen ? null : key, event.currentTarget)}
                   >
                     {isOpen ? '접기 ⌃' : '육성 ⌄'}
                   </button>
