@@ -62,7 +62,10 @@ class PickupFiguresTest {
             season(
                 1,
                 "2026-05-01",
-                bases = mapOf(tormentUp to mapOf(ArmorType.LIGHT to 100, ArmorType.HEAVY to 50, ArmorType.SPECIAL to 10)),
+                bases =
+                    mapOf(
+                        tormentUp to mapOf(ArmorType.LIGHT to 100, ArmorType.HEAVY to 50, ArmorType.SPECIAL to 10),
+                    ),
             )
         val usage =
             mapOf(
@@ -101,7 +104,8 @@ class PickupFiguresTest {
         assertEquals((0.3 + 0.4) / 2, rerun.coming!!.ownRate, 1e-9)
 
         // A first run has the coming range alone; without a Japanese run the last year alone.
-        val first = figures(seasons, usage, released = "2026-05-20", jpStartsAt = kst("2026-05-20T11:00"), firstRun = true)
+        val first =
+            figures(seasons, usage, released = "2026-05-20", jpStartsAt = kst("2026-05-20T11:00"), firstRun = true)
         assertNull(first.lastYear)
         assertEquals(2, first.coming!!.seasons)
         val unpaired = figures(seasons, usage, released = "2026-05-20", jpStartsAt = null, firstRun = true)
@@ -122,7 +126,13 @@ class PickupFiguresTest {
         val both = setOf(top, platinum)
         // Teams stop before rank 1,000: no rows ever, which holds nothing back.
         val short = season(1, "2026-05-01", bases = mapOf(tormentUp to mapOf(null to 10)), expected = emptySet())
-        val read = season(2, "2026-06-01", bases = mapOf(top to mapOf(null to 5), platinum to mapOf(null to 9)), expected = both)
+        val read =
+            season(
+                2,
+                "2026-06-01",
+                bases = mapOf(top to mapOf(null to 5), platinum to mapOf(null to 9)),
+                expected = both,
+            )
         // Before the last year: not looked at.
         val old = season(3, "2025-06-01", bases = emptyMap(), expected = both)
 
@@ -137,8 +147,14 @@ class PickupFiguresTest {
             PickupFigures(listOf(short, read, notYet), emptyMap(), from).storedGroups(),
         )
         // With no rows at all (the rank tables empty) only the difficulty groups.
-        assertEquals(listOf(PickupGroup.LUNATIC, tormentUp), PickupFigures(listOf(notYet), emptyMap(), from).storedGroups())
-        assertEquals(listOf(PickupGroup.LUNATIC, tormentUp), PickupFigures(emptyList(), emptyMap(), from).storedGroups())
+        assertEquals(
+            listOf(PickupGroup.LUNATIC, tormentUp),
+            PickupFigures(listOf(notYet), emptyMap(), from).storedGroups(),
+        )
+        assertEquals(
+            listOf(PickupGroup.LUNATIC, tormentUp),
+            PickupFigures(emptyList(), emptyMap(), from).storedGroups(),
+        )
     }
 
     @Test

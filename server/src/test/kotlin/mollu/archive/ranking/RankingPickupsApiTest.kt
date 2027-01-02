@@ -46,8 +46,9 @@ class RankingPickupsApiTest {
         )
         // Event lag: Japan 08-01 → Korea 11-09, 100 days.
         dsl.execute(
-            "insert into game_events (event_id, run_type, jp_starts_at, jp_ends_at, global_starts_at, global_ends_at, " +
-                "name, created_at, updated_at) values (900, 'first', $T, $T, $T, $T, null, now(), now())",
+            "insert into game_events (event_id, run_type, jp_starts_at, jp_ends_at, " +
+                "global_starts_at, global_ends_at, name, created_at, updated_at) " +
+                "values (900, 'first', $T, $T, $T, $T, null, now(), now())",
             ts("2026-08-01T11:00"),
             ts("2026-08-15T11:00"),
             ts("2026-11-09T11:00"),
@@ -69,8 +70,8 @@ class RankingPickupsApiTest {
         krPickup("""{"studentIds": [802], "runType": "first"}""")
         dsl.execute(
             "insert into bosses (key, external_id, origin, name, supports_total_assault, supports_grand_assault, " +
-                "armor_type, created_at, updated_at) values ('pickapi', null, 'manual', '모집API보스', true, true, " +
-                "'heavy', now(), now())",
+                "armor_type, created_at, updated_at) values ('pickapi', null, 'manual', '모집API보스', " +
+                "true, true, 'heavy', now(), now())",
         )
         val s1 = season("total_assault", "2026-10-07T11:00")
         val s2 = season("grand_assault", "2026-09-01T11:00")
@@ -107,7 +108,10 @@ class RankingPickupsApiTest {
         assertEquals(listOf(PickupGroup.LUNATIC, PickupGroup.TORMENT_UP), answer.storedGroups)
         assertEquals(kst("2026-10-14T11:00"), answer.recordsUntil)
         val run = answer.pickups.single()
-        assertEquals(listOf(PickupRunKind.PICKUP, PickupRunState.RUNNING, false), listOf(run.kind, run.state, run.forecast))
+        assertEquals(
+            listOf(PickupRunKind.PICKUP, PickupRunState.RUNNING, false),
+            listOf(run.kind, run.state, run.forecast),
+        )
         assertNull(run.event)
         val (rerun, first) = run.students
         assertEquals(kst("2026-09-30T11:00"), rerun.jpStartsAt)
@@ -146,7 +150,11 @@ class RankingPickupsApiTest {
         }
         val answer = service.pickups(now)
         assertNull(answer.recordsUntil)
-        val student = answer.pickups.single().students.first()
+        val student =
+            answer.pickups
+                .single()
+                .students
+                .first()
         assertEquals(4, student.groups.size)
         assertEquals(setOf(PickupVerdict.NO_DATA), student.groups.map { it.verdict }.toSet())
     }
@@ -209,8 +217,9 @@ class RankingPickupsApiTest {
         leftOut: String? = null,
     ) = dsl.execute(
         "insert into ranking_raids (season_id, source, manifest_entry, db_sha256, runs_sha256, runs, team_runs, " +
-            "teams_complete_to_rank, has_opening_order, teams_left_out, platinum_rank, cut, curve, first_imported_at, " +
-            "imported_at) values (?, 'plana', '{}', repeat('a', 64), repeat('b', 64), 30000, 30000, ?, true, ?, " +
+            "teams_complete_to_rank, has_opening_order, teams_left_out, platinum_rank, cut, curve, " +
+            "first_imported_at, imported_at) " +
+            "values (?, 'plana', '{}', repeat('a', 64), repeat('b', 64), 30000, 30000, ?, true, ?, " +
             "12000, null, '[]', '2026-12-28T00:00:00Z', '2026-12-28T01:00:00Z')",
         season,
         completeTo,
@@ -223,7 +232,8 @@ class RankingPickupsApiTest {
         difficulty: String,
         teamClears: Int,
     ) = dsl.execute(
-        "insert into ranking_difficulties (season_id, armor_type, difficulty, runs, team_clears) values (?, ?, ?, ?, ?)",
+        "insert into ranking_difficulties (season_id, armor_type, difficulty, runs, team_clears) " +
+            "values (?, ?, ?, ?, ?)",
         season,
         armor,
         difficulty,

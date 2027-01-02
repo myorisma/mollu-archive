@@ -208,8 +208,9 @@ internal class PickupFigures(
 
     fun storedGroups(): List<PickupGroup> =
         PickupGroup.entries.filter { group ->
-            group == PickupGroup.LUNATIC || group == PickupGroup.TORMENT_UP ||
-                lastYear.any { group in it.bases } && lastYear.all { group !in it.expected || group in it.bases }
+            group == PickupGroup.LUNATIC ||
+                group == PickupGroup.TORMENT_UP ||
+                (lastYear.any { group in it.bases } && lastYear.all { group !in it.expected || group in it.bases })
         }
 
     fun of(
@@ -228,7 +229,12 @@ internal class PickupFigures(
             val year = terms { it.startDay >= lastYearFrom }
             val coming = jpStartsAt?.let { start -> terms { it.startsAt >= start } }
             val seasonCount = year.map { it.season }.distinct().size
-            val half = year.filter { it.use.own * 2L >= it.base }.map { it.season }.distinct().size
+            val half =
+                year
+                    .filter { it.use.own * 2L >= it.base }
+                    .map { it.season }
+                    .distinct()
+                    .size
             val best =
                 year
                     .sortedByDescending { it.season.startsAt }
@@ -332,7 +338,7 @@ class RankingPickupsService(
             students: List<ForecastStudentResponse>,
             jpStartsAt: (ForecastStudentResponse) -> Instant?,
         ) {
-            if (endsAt != null && endsAt <= now || students.isEmpty()) return
+            if ((endsAt != null && endsAt <= now) || students.isEmpty()) return
             val forecastRun = state == ForecastState.FORECAST
             runs +=
                 PickupRun(
@@ -384,8 +390,10 @@ class RankingPickupsService(
 
                 ScheduleKind.RECOLLECT -> {
                     val jp = item.jpStartsAt ?: result.runJapanStarts[start]
+                    val encore = item.recollect?.mode == RecollectMode.ENCORE
+                    val kind = if (encore) PickupRunKind.ENCORE else PickupRunKind.RECOLLECT
                     add(
-                        if (item.recollect?.mode == RecollectMode.ENCORE) PickupRunKind.ENCORE else PickupRunKind.RECOLLECT,
+                        kind,
                         item.state,
                         start,
                         item.endsAt,
@@ -419,8 +427,10 @@ class RankingPickupsService(
                 ).from(r)
                 .join(SEASONS)
                 .on(SEASONS.ID.eq(r.SEASON_ID))
-                .where(SEASONS.ENDS_AT.le(now.atOffset(ZoneOffset.UTC)), SEASONS.STARTS_AT.ge(from.atOffset(ZoneOffset.UTC)))
-                .fetch()
+                .where(
+                    SEASONS.ENDS_AT.le(now.atOffset(ZoneOffset.UTC)),
+                    SEASONS.STARTS_AT.ge(from.atOffset(ZoneOffset.UTC)),
+                ).fetch()
         val ids = rows.map { it.value1()!! }
         val p = RANKING_PARTY_COUNTS
         // (season, rank) to each armour type's clears with teams down to that rank.
@@ -463,7 +473,8 @@ class RankingPickupsService(
                     PickupGroup.PLATINUM to toRank[id to platinum].orEmpty(),
                     PickupGroup.LUNATIC to if (totalAssault) lunatic else emptyMap(),
                     PickupGroup.TORMENT_UP to tormentUp,
-                ).mapValues { (_, types) -> types.filterValues { c -> c > 0 } }.filterValues { types -> types.isNotEmpty() }
+                ).mapValues { (_, types) -> types.filterValues { c -> c > 0 } }
+                    .filterValues { types -> types.isNotEmpty() }
             val completeTo = if (it.value7() == null) it.value6()!! else 0
             PickupSeason(
                 id = id,
@@ -489,8 +500,16 @@ class RankingPickupsService(
         val byId = seasons.associateBy { it.id }
         val usage = mutableMapOf<PickupUseKey, PickupUse>()
         dsl
-            .select(u.STUDENT_ID, u.SEASON_ID, u.ARMOR_TYPE, u.DIFFICULTY, u.RANK_TO, u.CLEARS, u.OWN_CLEARS, u.ASSIST_CLEARS)
-            .from(u)
+            .select(
+                u.STUDENT_ID,
+                u.SEASON_ID,
+                u.ARMOR_TYPE,
+                u.DIFFICULTY,
+                u.RANK_TO,
+                u.CLEARS,
+                u.OWN_CLEARS,
+                u.ASSIST_CLEARS,
+            ).from(u)
             .where(
                 u.STUDENT_ID.`in`(studentIds),
                 u.SEASON_ID.`in`(byId.keys),
@@ -501,14 +520,20 @@ class RankingPickupsService(
                 val rank = row.get(u.RANK_TO)
                 val groups =
                     when {
-                        rank != null ->
+                        rank != null -> {
                             listOfNotNull(
                                 PickupGroup.TOP1000.takeIf { rank == RankTally.TOP_GROUP },
                                 PickupGroup.PLATINUM.takeIf { rank == byId[season]?.platinumRank },
                             )
-                        row.get(u.DIFFICULTY) == Difficulty.LUNATIC.code ->
+                        }
+
+                        row.get(u.DIFFICULTY) == Difficulty.LUNATIC.code -> {
                             listOf(PickupGroup.LUNATIC, PickupGroup.TORMENT_UP)
-                        else -> listOf(PickupGroup.TORMENT_UP)
+                        }
+
+                        else -> {
+                            listOf(PickupGroup.TORMENT_UP)
+                        }
                     }
                 val use = PickupUse(row.get(u.CLEARS)!!, row.get(u.OWN_CLEARS)!!, row.get(u.ASSIST_CLEARS)!!)
                 val armor = row.get(u.ARMOR_TYPE)?.let { ArmorType.fromCode(it) }
@@ -549,8 +574,8 @@ class RankingPickupsController(
     @ApiResponse(
         responseCode = "200",
         description =
-            "모집 추천: the students of the coming and running Korean pickups and runs, with the figures of the four " +
-                "groups in Japan's seasons.",
+            "모집 추천: the students of the coming and running Korean pickups and runs, with the figures of " +
+                "the four groups in Japan's seasons.",
         content = [MediaContent(schema = Schema(implementation = PickupsResponse::class))],
     )
     fun rankingPickups(): PickupsResponse = service.pickups(Instant.now())
