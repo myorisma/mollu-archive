@@ -1,5 +1,5 @@
 import { Fragment, type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import type { EventDetail, EventStageArmor, Student } from '../api';
 import { StageArmorIcon, TerrainIcon } from '../components/GameIcons';
 import { useLoginPopup } from '../components/LoginPopup';
@@ -16,11 +16,14 @@ import {
   fullPeriodLabel,
   type PickupPanel,
   pickupPanels,
+  type StageTab,
   stageBox,
   stageGoal,
   stageNumberName,
   stageStartRun,
+  stageTab,
 } from '../events';
+import { challengeGuides } from '../eventVideos';
 import { studentName } from '../forecast';
 import { ROLE_LABELS, STAGE_ARMOR_LABELS, TERRAIN_LABELS } from '../labels';
 import { detailHref } from '../studentDetail';
@@ -33,6 +36,7 @@ import {
 } from './EventStageDetails';
 import { ChallengeGuides, type EventVideo } from './EventVideos';
 import { PickupPortraits } from './FuturePage';
+import { TabList } from './StudentDetailPage';
 
 // The event page's blocks of direction.md 90.4, 90.8 and 90.9: the rate tags, the party, 픽업 학생
 // and 스테이지.
@@ -319,12 +323,13 @@ const shownPlace = (body: HTMLElement | null) =>
 
 /**
  * 스테이지 (90.8, 90.9): h2, with 원본 | 복각 at its right on an event whose rerun differs; then
- * h3 퀘스트 and h3 챌린지 with their counts as the picker. A 퀘스트 is a row; a 챌린지 a card with
- * an h4, its ★ time at the head end when it has one, and its guide videos (or the "none yet"
- * line). Each row is a press (`aria-pressed`) over its whole box; the chosen stage's details
- * stand beside the picker from 60rem of content and under the chosen row below that. Both places
- * are drawn and the stylesheet shows one, so they share the press state here. The h2 stays with
- * one line when the event has no stage data.
+ * the tabs 퀘스트 | 챌린지 with their counts (`?stage`, see `stageTab`) over the picker, or the
+ * h3s 퀘스트 and 챌린지 with their counts when the event has one kind only. A 퀘스트 is a row; a
+ * 챌린지 a card with an h4, its ★ time at the head end when it has one, and its guide videos (or
+ * the "none yet" line). Each row is a press (`aria-pressed`) over its whole box; the chosen
+ * stage's details stand beside the picker from 60rem of content and under the chosen row below
+ * that. Both places are drawn and the stylesheet shows one, so they share the press state here.
+ * The h2 stays with one line when the event has no stage data.
  */
 export function EventStages({
   event,
@@ -355,6 +360,13 @@ export function EventStages({
     : event.stages;
   const quests = stages.filter((stage) => stage.kind === 'quest');
   const challenges = stages.filter((stage) => stage.kind === 'challenge');
+  const [query, setQuery] = useSearchParams();
+  const location = useLocation();
+  const tab = stageTab(
+    query,
+    { quests: quests.length, challenges: challenges.length },
+    challenges.some((stage) => challengeGuides(event.eventId, stage).length > 0),
+  );
   const chosenStage = stages.find((stage) => stage.stageId === chosen) ?? null;
   const row = (stage: EventStage): StageRow =>
     run === 'rerun' && stage.rerun ? { ...stage, ...stage.rerun } : stage;
@@ -459,78 +471,131 @@ export function EventStages({
           />
         )}
       </div>
+      {tab && (
+        <TabList<StageTab>
+          tabs={[
+            {
+              value: 'quest',
+              label: (
+                <>
+                  퀘스트 <span className="ev-count">{quests.length}개</span>
+                </>
+              ),
+            },
+            {
+              value: 'challenge',
+              label: (
+                <>
+                  챌린지 <span className="ev-count">{challenges.length}개</span>
+                </>
+              ),
+            },
+          ]}
+          tab={tab}
+          // With replace, as 학생 상세's tabs; the entry's state stays. A stage of the other tab
+          // is put down, as on a run switch.
+          onSelect={(next) => {
+            if (next === tab) return;
+            setQuery({ stage: next }, { replace: true, state: location.state });
+            choose(null);
+          }}
+          panelId="ev-stage-panel"
+          label="스테이지 종류"
+          idPrefix="ev-stage-tab"
+        />
+      )}
       {stages.length === 0 ? (
         <p className="ev-none is-lone">이 이벤트의 스테이지 정보가 아직 없어요.</p>
       ) : (
         <div className="ev-stages-body" ref={body}>
-          <div className="ev-halves">
-            <div className="ev-half">
-              <h3>
-                퀘스트 <span className="ev-count">{quests.length}개</span>
-              </h3>
-              {quests.length === 0 ? (
-                <p className="ev-none">퀘스트가 없는 이벤트예요.</p>
-              ) : (
-                <ol className="ev-stage-list">
-                  {quests.map((stage) => (
-                    <li key={stage.stageId} className={`ev-stage${chosenClass(stage)}`}>
-                      <span className="ev-stage-no" aria-hidden="true">
-                        {stageBox(stage)}
-                      </span>
-                      <p {...nameProps(stage, 'ev-stage-name')}>
-                        <button type="button" {...pick(stage)}>
-                          {stage.name ?? stageNumberName(stage)}
-                        </button>
-                      </p>
-                      <StageFacts stage={row(stage)} />
-                      {stage.stageId === chosen && details('under')}
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </div>
-            <div className="ev-half">
-              <h3>
-                챌린지 <span className="ev-count">{challenges.length}개</span>
-              </h3>
-              {challenges.length === 0 ? (
-                <p className="ev-none">챌린지가 없는 이벤트예요.</p>
-              ) : (
-                <ol className="ev-challenges">
-                  {challenges.map((stage) => {
-                    const values = row(stage);
-                    return (
-                      <li key={stage.stageId} className={`ev-challenge${chosenClass(stage)}`}>
-                        <div className="ev-challenge-head">
-                          <span className="ev-stage-no" aria-hidden="true">
-                            {stageBox(stage)}
-                          </span>
-                          <h4 {...nameProps(stage, 'ev-stage-title')}>
-                            <button type="button" {...pick(stage)}>
-                              {stage.name ?? stageNumberName(stage)}
-                            </button>
-                          </h4>
-                          {values.starSeconds != null && (
-                            <p className="ev-head-star">
-                              <span className="visually-hidden">별 조건: </span>
-                              <span aria-hidden="true">★&nbsp;</span>
-                              {values.starSeconds}초
-                            </p>
-                          )}
-                          <StageFacts stage={values} />
-                        </div>
-                        <ChallengeGuides
-                          eventId={event.eventId}
-                          stage={stage}
-                          eventVideo={eventVideo}
-                        />
+          <div
+            className="ev-halves"
+            {...(tab && {
+              role: 'tabpanel',
+              id: 'ev-stage-panel',
+              'aria-labelledby': `ev-stage-tab-${tab}`,
+            })}
+          >
+            {tab !== 'challenge' && (
+              <div className="ev-half">
+                {/* With the tabs, the open tab's word for screen readers alone, as the currency tabs. */}
+                {tab ? (
+                  <h3 className="visually-hidden">퀘스트</h3>
+                ) : (
+                  <h3>
+                    퀘스트 <span className="ev-count">{quests.length}개</span>
+                  </h3>
+                )}
+                {quests.length === 0 ? (
+                  <p className="ev-none">퀘스트가 없는 이벤트예요.</p>
+                ) : (
+                  <ol className="ev-stage-list">
+                    {quests.map((stage) => (
+                      <li key={stage.stageId} className={`ev-stage${chosenClass(stage)}`}>
+                        <span className="ev-stage-no" aria-hidden="true">
+                          {stageBox(stage)}
+                        </span>
+                        <p {...nameProps(stage, 'ev-stage-name')}>
+                          <button type="button" {...pick(stage)}>
+                            {stage.name ?? stageNumberName(stage)}
+                          </button>
+                        </p>
+                        <StageFacts stage={row(stage)} />
                         {stage.stageId === chosen && details('under')}
                       </li>
-                    );
-                  })}
-                </ol>
-              )}
-            </div>
+                    ))}
+                  </ol>
+                )}
+              </div>
+            )}
+            {tab !== 'quest' && (
+              <div className="ev-half">
+                {tab ? (
+                  <h3 className="visually-hidden">챌린지</h3>
+                ) : (
+                  <h3>
+                    챌린지 <span className="ev-count">{challenges.length}개</span>
+                  </h3>
+                )}
+                {challenges.length === 0 ? (
+                  <p className="ev-none">챌린지가 없는 이벤트예요.</p>
+                ) : (
+                  <ol className="ev-challenges">
+                    {challenges.map((stage) => {
+                      const values = row(stage);
+                      return (
+                        <li key={stage.stageId} className={`ev-challenge${chosenClass(stage)}`}>
+                          <div className="ev-challenge-head">
+                            <span className="ev-stage-no" aria-hidden="true">
+                              {stageBox(stage)}
+                            </span>
+                            <h4 {...nameProps(stage, 'ev-stage-title')}>
+                              <button type="button" {...pick(stage)}>
+                                {stage.name ?? stageNumberName(stage)}
+                              </button>
+                            </h4>
+                            {values.starSeconds != null && (
+                              <p className="ev-head-star">
+                                <span className="visually-hidden">별 조건: </span>
+                                <span aria-hidden="true">★&nbsp;</span>
+                                {values.starSeconds}초
+                              </p>
+                            )}
+                            <StageFacts stage={values} />
+                          </div>
+                          <ChallengeGuides
+                            eventId={event.eventId}
+                            stage={stage}
+                            eventVideo={eventVideo}
+                          />
+                          {stage.stageId === chosen && details('under')}
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
+              </div>
+            )}
           </div>
           <div
             ref={side}

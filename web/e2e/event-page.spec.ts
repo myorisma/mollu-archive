@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { GUIDE_VIDEOS } from '../src/eventVideos';
 import { expectNamesOneLine, seriousViolations } from './editor';
 import { applyDarkTheme } from './theme-attribute';
 
@@ -138,7 +139,7 @@ for (const theme of THEMES) {
   test(`the event page's pickups, rates and stages fit at each width (${theme})`, async ({
     page,
   }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(180_000);
     await serve(page);
     if (theme === 'dark') await applyDarkTheme(page);
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -149,11 +150,10 @@ for (const theme of THEMES) {
     await expect(
       main.getByRole('heading', { level: 2 }).filter({ hasNotText: /^영상$/ }),
     ).toHaveText(['픽업 학생', '재화 보너스 학생', '스테이지']);
-    await expect(main.getByRole('heading', { level: 4 })).toHaveText([
-      LONG_STAGE,
-      '가짜 챌린지',
-      '챌린지 3',
-    ]);
+    const stageTabs = main.getByRole('tablist', { name: '스테이지 종류' });
+    const questTab = stageTabs.getByRole('tab', { name: '퀘스트 12개' });
+    const challengeTab = stageTabs.getByRole('tab', { name: '챌린지 3개' });
+    await expect(questTab).toHaveAttribute('aria-selected', 'true');
     const pickups = main.getByRole('region', { name: '픽업 학생' });
     await expect(pickups.locator('.ev-pickup-line')).toHaveText([
       '2024.03.05 ~ 03.19',
@@ -170,6 +170,13 @@ for (const theme of THEMES) {
     await expect(main.locator('.ev-stage-name.is-number')).toHaveText(['퀘스트 7']);
     // The ★ time only at a 챌린지 head with one (90.8), never on a 퀘스트.
     await expect(main.locator('.ev-stage-list')).not.toContainText('★');
+    await challengeTab.click();
+    await expect(challengeTab).toHaveAttribute('aria-selected', 'true');
+    await expect(main.getByRole('heading', { level: 4 })).toHaveText([
+      LONG_STAGE,
+      '가짜 챌린지',
+      '챌린지 3',
+    ]);
     await expect(main.locator('.ev-head-star')).toHaveText([
       '별 조건: ★ 180초',
       '별 조건: ★ 240초',
@@ -178,9 +185,21 @@ for (const theme of THEMES) {
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 });
       const what = `event page ${theme} ${width}`;
+      // Each tab's panel holds: 챌린지 here, then 퀘스트.
       expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
       expect.soft(await seriousViolations(page), `${what}: axe`).toEqual([]);
       await expectNamesOneLine(page, what);
+      // The ★ sits on the long 챌린지 name line, in one line, inside the card.
+      expect.soft(await starPlace(page), `${what}: ★ at the head end`).toEqual({
+        sameLine: true,
+        oneLine: true,
+        inside: true,
+      });
+      await questTab.click();
+      await expect(questTab).toHaveAttribute('aria-selected', 'true');
+      expect.soft(await sideways(page), `${what} 퀘스트: no sideways scroll`).toBe(0);
+      expect.soft(await seriousViolations(page), `${what} 퀘스트: axe`).toEqual([]);
+      await expectNamesOneLine(page, `${what} 퀘스트`);
       // Two columns from 60rem of content (1280 with the sidebar), one under it.
       const wide = width >= 1280 ? 2 : 1;
       expect.soft(await columns(page, '.ev-head-text'), `${what}: head columns`).toBe(wide);
@@ -189,12 +208,8 @@ for (const theme of THEMES) {
       expect.soft(await columns(page, '.ev-stages-body'), `${what}: picker and details`).toBe(wide);
       // A long stage name keeps one line with "…" and its title.
       await expect.soft(main.locator('.ev-stage-name').nth(3)).toHaveAttribute('title', LONG_STAGE);
-      // The ★ sits on the long 챌린지 name line, in one line, inside the card.
-      expect.soft(await starPlace(page), `${what}: ★ at the head end`).toEqual({
-        sameLine: true,
-        oneLine: true,
-        inside: true,
-      });
+      await challengeTab.click();
+      await expect(challengeTab).toHaveAttribute('aria-selected', 'true');
     }
   });
 }
@@ -308,7 +323,7 @@ test('the Ex card keeps its ★ at the head end with the name cut before it; a �
   await page.route('**/api/v1/events/*', (route) =>
     route.fulfill({ json: { ...DETAIL, stages: [...DETAIL.stages, ex, field] } }),
   );
-  await page.goto('/stories/events/801');
+  await page.goto('/stories/events/801?stage=challenge');
   const cards = page.locator('.ev-challenge');
   const exCard = cards.nth(-2);
   const fieldCard = cards.last();
@@ -373,14 +388,22 @@ test('under a 40rem list the 도전과제 goal starts its own line, with no side
   const main = page.getByRole('main');
   await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
   // The loading state has an h1 too; wait for the stages before measuring them.
-  await expect(main.locator('.ev-challenge').first()).toBeVisible();
-  for (const width of [320, 390]) {
-    await page.setViewportSize({ width, height: 900 });
-    const what = `stages ${width}`;
-    // 퀘스트 1 has one armour type and a goal; 챌린지 1 has a goal of seconds and turns.
-    expect.soft(await goalOwnLine(page, '.ev-stage'), `${what}: 퀘스트 goal`).toBe(true);
-    expect.soft(await goalOwnLine(page, '.ev-challenge'), `${what}: 챌린지 goal`).toBe(true);
-    expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
+  await expect(main.locator('.ev-stage').first()).toBeVisible();
+  // 퀘스트 1 has one armour type and a goal; 챌린지 1 has a goal of seconds and turns.
+  for (const [kind, selector] of [
+    ['퀘스트', '.ev-stage'],
+    ['챌린지', '.ev-challenge'],
+  ]) {
+    const tab = main.getByRole('tab', { name: new RegExp(`^${kind}`) });
+    await tab.click();
+    // The switch goes through the router, a moment after the press.
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const what = `stages ${width}`;
+      expect.soft(await goalOwnLine(page, selector), `${what}: ${kind} goal`).toBe(true);
+      expect.soft(await sideways(page), `${what} ${kind}: no sideways scroll`).toBe(0);
+    }
   }
 });
 
@@ -396,7 +419,7 @@ test('a 챌린지 with four armour types fits at 320 and 390: two fact lines and
   await page.route('**/api/v1/events/*', (route) =>
     route.fulfill({ json: { ...DETAIL, stages: [...DETAIL.stages, four] } }),
   );
-  await page.goto('/stories/events/801');
+  await page.goto('/stories/events/801?stage=challenge');
   const card = page.locator('.ev-challenge').last();
   await expect(card).toContainText('일반');
   for (const width of [320, 390]) {
@@ -615,6 +638,7 @@ for (const theme of THEMES) {
     }
     // A chosen 챌린지 with its name taken down: its quiet words read on the chosen fill (axe).
     await page.setViewportSize({ width: 390, height: 900 });
+    await stages.getByRole('tab', { name: '챌린지 3개' }).click();
     await stages.getByRole('button', { name: '챌린지 3', exact: true }).click();
     await expect(stages.locator('.ev-challenge.is-chosen')).toHaveCount(1);
     expect.soft(await seriousViolations(page), `chosen 챌린지 ${theme}: axe`).toEqual([]);
@@ -659,6 +683,129 @@ test('원본 | 복각 shows only when the rerun differs and opens on the latest 
       expect.soft(box?.width, `switch ${width}: ${name} press width`).toBeGreaterThanOrEqual(44);
     }
   }
+});
+
+// 퀘스트 | 챌린지 (90.9, 2027-01-03): the student page's tabs under the h2 스테이지, the count in
+// each label; `?stage` with replace; 챌린지 first when a challenge has a guide.
+test('the stage tabs move by arrows, Home and End, and put ?stage in place of the entry', async ({
+  page,
+}) => {
+  await serve(page);
+  await page.goto('/');
+  await page.goto('/stories/events/801');
+  const stages = page.getByRole('region', { name: '스테이지', exact: true });
+  const list = stages.getByRole('tablist', { name: '스테이지 종류' });
+  const quest = list.getByRole('tab', { name: '퀘스트 12개' });
+  const challenge = list.getByRole('tab', { name: '챌린지 3개' });
+  // No guide for the made-up event: 퀘스트 first, and no ?stage until a press.
+  await expect(quest).toHaveAttribute('aria-selected', 'true');
+  await expect(stages.getByRole('tabpanel', { name: '퀘스트 12개' })).toBeVisible();
+  await expect(stages.getByRole('heading', { level: 3 })).toHaveText(['퀘스트']);
+  expect(new URL(page.url()).search).toBe('');
+  const entries = await page.evaluate(() => history.length);
+  await quest.focus();
+  for (const [key, shown] of [
+    ['ArrowRight', challenge],
+    ['ArrowRight', quest],
+    ['ArrowLeft', challenge],
+    ['Home', quest],
+    ['End', challenge],
+  ] as const) {
+    await page.keyboard.press(key);
+    await expect(shown, key).toBeFocused();
+    await expect(shown, key).toHaveAttribute('aria-selected', 'true');
+  }
+  await expect(stages.locator('.ev-challenge')).toHaveCount(3);
+  await expect(stages.locator('.ev-stage')).toHaveCount(0);
+  expect(new URL(page.url()).search).toBe('?stage=challenge');
+  expect(await page.evaluate(() => history.length), 'no entry added').toBe(entries);
+  // Opened again from its address, the page keeps the tab; back leaves the page.
+  await page.reload();
+  await expect(challenge).toHaveAttribute('aria-selected', 'true');
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test('an event with one kind of stage has no tabs: its h3 with the count stays', async ({
+  page,
+}) => {
+  await serve(page, { ...DETAIL, stages: DETAIL.stages.filter((each) => each.kind === 'quest') });
+  await page.goto('/stories/events/801?stage=challenge');
+  const stages = page.getByRole('region', { name: '스테이지', exact: true });
+  await expect(stages.locator('.ev-stage')).toHaveCount(12);
+  await expect(stages.getByRole('tablist')).toHaveCount(0);
+  await expect(stages.getByRole('heading', { level: 3 })).toHaveText(['퀘스트 12개', '챌린지 0개']);
+});
+
+test('the stage tab labels stay whole on one line at 320', async ({ page }) => {
+  // Two-digit counts on both tabs, the longest labels an event has.
+  const many = Array.from({ length: 12 }, (_, index) => stage('challenge', index + 1, null));
+  await serve(page, { ...DETAIL, stages: [...DETAIL.stages.slice(0, 12), ...many] });
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto('/stories/events/801');
+  const tabs = page.getByRole('tablist', { name: '스테이지 종류' }).getByRole('tab');
+  await expect(tabs).toHaveText(['퀘스트 12개', '챌린지 12개']);
+  await page.evaluate(() => document.fonts.ready);
+  const broken = await tabs.evaluateAll((all) =>
+    all
+      .filter((tab) => {
+        // Every text node (the word, the number and 「개」) is one line box, all side by side: the
+        // sizes differ, so their tops do; their middles do not.
+        const walker = document.createTreeWalker(tab, NodeFilter.SHOW_TEXT);
+        const middles: number[] = [];
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          if (!node.textContent?.trim()) continue;
+          const text = document.createRange();
+          text.selectNodeContents(node);
+          const rects = [...text.getClientRects()].filter((r) => r.width > 0);
+          middles.push(rects.length === 1 ? rects[0].top + rects[0].height / 2 : Number.NaN);
+        }
+        const oneLine =
+          middles.length >= 3 && middles.every((middle) => Math.abs(middle - middles[0]) < 4);
+        const room = tab.parentElement?.getBoundingClientRect();
+        const box = tab.getBoundingClientRect();
+        return !oneLine || !room || box.right > room.right + 0.5;
+      })
+      .map((tab) => tab.textContent),
+  );
+  expect(broken, 'labels on one line, inside the row').toEqual([]);
+  // The count 4px after the word.
+  const gap = await tabs.first().evaluate((tab) => {
+    const count = tab.querySelector('.ev-count') as HTMLElement;
+    const word = document.createRange();
+    word.setStart(tab.firstChild as Node, 0);
+    word.setEnd(tab.firstChild as Node, '퀘스트'.length);
+    return Math.round(count.getBoundingClientRect().left - word.getBoundingClientRect().right);
+  });
+  expect(gap).toBe(4);
+  expect(await sideways(page), 'no sideways scroll').toBe(0);
+});
+
+// The guide list lives in the web code: the test takes a challenge of it, when one is entered.
+const GUIDE = GUIDE_VIDEOS[0];
+test('an event with a challenge guide opens on 챌린지', async ({ page }) => {
+  test.skip(!GUIDE, 'no guide video entered yet (the rule is unit-tested with a made-up guide)');
+  const guided = stage('challenge', GUIDE.number === 'ex' ? 1 : GUIDE.number, '가짜 챌린지', {
+    mark: GUIDE.number === 'ex' ? 'ex' : null,
+  });
+  await serve(page, {
+    ...DETAIL,
+    eventId: GUIDE.eventId,
+    stages: [...DETAIL.stages.slice(0, 12), guided],
+  });
+  await page.goto(`/stories/events/${GUIDE.eventId}`);
+  const list = page.getByRole('tablist', { name: '스테이지 종류' });
+  await expect(list.getByRole('tab', { name: '챌린지 1개' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(page.locator('.ev-guide-plate').first()).toBeVisible();
+  // ?stage still wins over the default.
+  await page.goto(`/stories/events/${GUIDE.eventId}?stage=quest`);
+  await expect(list.getByRole('tab', { name: '퀘스트 12개' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
 });
 
 test('in forced colours the chosen row keeps a 2px edge and the details their border', async ({

@@ -366,6 +366,23 @@ export function stageStartRun(event: Pick<EventDetail, 'runs'>, now: Date): 'fir
   return started[0]?.runType === 'rerun' ? 'rerun' : 'first';
 }
 
+export type StageTab = 'quest' | 'challenge';
+
+/**
+ * The 스테이지 tab shown (90.9, 2027-01-03): `?stage` when it names one, else 챌린지 when a challenge
+ * has a guide ([guided]) and 퀘스트 otherwise; null (no tabs) when the event has one kind only.
+ */
+export function stageTab(
+  query: URLSearchParams,
+  counts: { quests: number; challenges: number },
+  guided: boolean,
+): StageTab | null {
+  if (counts.quests === 0 || counts.challenges === 0) return null;
+  const asked = query.get('stage');
+  if (asked === 'quest' || asked === 'challenge') return asked;
+  return guided ? 'challenge' : 'quest';
+}
+
 const AMOUNT = new Intl.NumberFormat('ko-KR');
 
 /**
