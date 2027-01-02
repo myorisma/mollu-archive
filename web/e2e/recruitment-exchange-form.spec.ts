@@ -392,6 +392,44 @@ for (const scheme of ['light', 'dark'] as const) {
     expect(await sideways(page)).toBe(0);
   });
 
+  test(`the period heading, its line and the top card end on the record cards' right edge (design, ${scheme})`, async ({
+    page,
+  }) => {
+    if (scheme === 'dark') await applyDarkTheme(page);
+    await signUp(page, MEMBER_SUBJECT, '모집회원');
+    // Two records under one event, and an exchange with no event: the card at the period's top.
+    await serve(page, 500, 500, {
+      events: [EVENT_A, EVENT_A],
+      exchanged: [{ id: LONG_A, eventId: null, isNew: true }],
+    });
+    await page.goto('/me/recruitment');
+    await expect(page.locator('.rr-period > .rr-exchange-card')).toHaveCount(1);
+    for (const width of [1280, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.evaluate(() => document.fonts.ready);
+      const rights = await page.locator('.rr-period').evaluate((period) => {
+        const right = (element: Element | null) =>
+          element ? Math.round(element.getBoundingClientRect().right) : -1;
+        const head = period.querySelector('.rr-period-head') as HTMLElement;
+        // The dotted rule is the heading's ::after; the words after it end the line.
+        const line = [...head.children].map(right);
+        return {
+          head: right(head),
+          line: Math.max(...line),
+          card: right(period.querySelector(':scope > .rr-exchange-card')),
+          records: Math.max(...[...period.querySelectorAll('.rr-card')].map(right)),
+        };
+      });
+      for (const [part, at] of Object.entries(rights)) {
+        expect
+          .soft(Math.abs(at - rights.records), `${width}: ${part} ends with the records`)
+          .toBeLessThanOrEqual(1);
+      }
+    }
+    await page.setViewportSize({ width: 320, height: 900 });
+    expect(await sideways(page)).toBe(0);
+  });
+
   test(`at 320 the period's top card with a long name fits, "…" only when wider (85.3b, ${scheme})`, async ({
     page,
   }) => {

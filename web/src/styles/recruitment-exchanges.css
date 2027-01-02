@@ -236,6 +236,21 @@
   }
 }
 
+/* The period's right end (design, after PR 715): the heading and the card at the period's top end
+   on the record cards' right edge. In one column that is 50rem past the cards' 26px indent (12px
+   margin, 12px padding, 2px line); from 100rem the cards fill the grid, and so do these. */
+@container rr (inline-size < 100rem) {
+  .rr-period > .rr-exchange-card {
+    max-width: calc(50rem + 26px);
+  }
+}
+
+@container rr (inline-size >= 100rem) {
+  .rr-period-head {
+    max-width: none;
+  }
+}
+
 /* No exchange yet: the button alone, no box, where the card would stand. */
 .rr-exchange-alone {
   grid-column: 1 / -1;
