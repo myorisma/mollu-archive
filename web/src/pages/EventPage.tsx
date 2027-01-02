@@ -24,7 +24,7 @@ import { GoHome } from '../components/Guards';
 import { tableSaved } from '../components/mystudents/tableEdits';
 import { usePicture } from '../components/StudentFace';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
-import { RunTag, Tag } from '../components/Tag';
+import { ForecastTag, RunTag, SoonTag, Tag } from '../components/Tag';
 import { TogglePlate } from '../components/TogglePlate';
 import { bonusRates } from '../eventBonus';
 import {
@@ -118,7 +118,18 @@ function CurrencyLists({
                   imageUrl={student.imageUrl}
                   size="list"
                   missing={student.missing}
-                  caption={<BonusTag bonusBp={student.bonusBp} />}
+                  caption={
+                    <>
+                      {/* Under the name, never on the face; in colour on a grey 미보유 card too. */}
+                      {student.coming && (
+                        <span className="ev-soon">
+                          <span className="visually-hidden">출시 </span>
+                          <SoonTag size="s" />
+                        </span>
+                      )}
+                      <BonusTag bonusBp={student.bonusBp} />
+                    </>
+                  }
                 />
               </Fragment>
             ))}
@@ -348,6 +359,10 @@ export function EventPage({ eventId }: { eventId: string }) {
       },
     );
   };
+  // A forecast list until a run has started in Korea (90.3); `jp` alone is no forecast.
+  const forecast = !event.runs.some(
+    (run) => run.global && Date.parse(run.global.startsAt) <= Date.now(),
+  );
   const bonus: StageBonus | null =
     // Without the student list no student has a role, so no rate could be worked out.
     currencies.length === 0 || students.length === 0
@@ -357,10 +372,7 @@ export function EventPage({ eventId }: { eventId: string }) {
           mine,
           rates: mine === 'ready' ? bonusRates(currencies, students, owned) : null,
           guest: mine === 'ready' && owned === null,
-          // A forecast list until a run has started in Korea (90.3); `jp` alone is no forecast.
-          forecast: !event.runs.some(
-            (run) => run.global && Date.parse(run.global.startsAt) <= Date.now(),
-          ),
+          forecast,
           retry: readMine,
         };
   return (
@@ -427,7 +439,11 @@ export function EventPage({ eventId }: { eventId: string }) {
       <EventVideos event={event} eventVideo={eventVideo} />
       {/* One h2, a currency per h3 (90.8) or per tab (90.10), and the 균형 파티 (90.4). */}
       <section className="ev-block is-first" aria-labelledby="ev-bonus-head">
-        <h2 id="ev-bonus-head">재화 보너스 학생</h2>
+        {/* 「예상」 once, beside the h2 and outside its name, while no run has started in Korea. */}
+        <div className="ev-block-head">
+          <h2 id="ev-bonus-head">재화 보너스 학생</h2>
+          {forecast && <ForecastTag />}
+        </div>
         {/* Without the student list there are no rates: one failed box, guest and member alike
             (no login notice), and 다시 불러오기 reads the page again. */}
         {currencies.length > 0 && students.length === 0 && (
