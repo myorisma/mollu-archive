@@ -305,8 +305,10 @@
   margin-top: var(--space-1);
 }
 
+/* 보스 통계 gives a graph its type colour (88.17 "Colours"): --rank-tone draws the curve above the
+   cut and --rank-ground the ground there; unset, the 88.13 colours. */
 .rank-ground {
-  fill: color-mix(in srgb, var(--sky) 22%, transparent);
+  fill: var(--rank-ground, color-mix(in srgb, var(--sky) 22%, transparent));
 }
 
 .rank-area {
@@ -317,8 +319,8 @@
 }
 
 .rank-area.is-plat {
-  fill: color-mix(in srgb, var(--link) 38%, transparent);
-  stroke: var(--link);
+  fill: color-mix(in srgb, var(--rank-tone, var(--link)) 38%, transparent);
+  stroke: var(--rank-tone, var(--link));
   stroke-width: 2;
 }
 

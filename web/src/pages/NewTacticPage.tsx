@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { useAccount } from '../account';
-import { ApiError, type Boss, createTactic, fetchBosses } from '../api';
+import { ApiError, type Boss, createTactic, fetchBosses, type Member } from '../api';
 import { BossConditionsFields } from '../components/editor/BossConditionsFields';
 import { focusMissing } from '../components/focusMissing';
 import { VisitorGuide } from '../components/Guards';
@@ -9,7 +9,12 @@ import { IgField } from '../components/IgField';
 import { LoadFailed } from '../components/LoadFailed';
 import { SubmitButton } from '../components/SubmitButton';
 import { errorMessage, hasCode } from '../errorMessages';
-import { type ConditionsDraft, completeConditions } from '../tactic/editor/conditions';
+import {
+  type ConditionsDraft,
+  completeConditions,
+  conditionsFromSearch,
+  fitConditions,
+} from '../tactic/editor/conditions';
 import { readVideoUrl } from '../tactic/editor/cover';
 import { reasonText } from '../tactic/editor/reasons';
 import { TACTIC_LIMITS, textLength } from '../tactic/limits';
@@ -22,7 +27,7 @@ const SITE = '몰루 아카이브';
  * here. `POST /tactics` takes the five boss conditions only (spec 8), so the editor puts the
  * video in as an edit not saved yet, and the first save sends it (plan step 8, section 4.2).
  */
-export type NewTacticState = { videoUrl?: string };
+export type NewTacticState = { videoUrl?: string; parties?: Member[][] };
 
 /**
  * `/tactics/new`, the 보스 정보 screen (plan step 8, section 4.2; direction.md 5.8, 27; spec 4.1):
@@ -61,6 +66,11 @@ type Bosses =
 function NewTacticForm() {
   const { setSessionEnded } = useAccount();
   const navigate = useNavigate();
+  const location = useLocation();
+  // A composition of 보스 통계 hands over its conditions in the address and, for a member, its
+  // parties in the router's state (spec 11.2 "From a composition to tactics").
+  const [asked] = useState(() => conditionsFromSearch(location.search));
+  const [handed] = useState(() => (location.state as NewTacticState | null)?.parties);
   const hintId = useId();
   const saveNoteId = useId();
   const nameId = useId();
@@ -79,7 +89,10 @@ function NewTacticForm() {
   useEffect(() => {
     const controller = new AbortController();
     fetchBosses(controller.signal)
-      .then((list) => setBosses({ status: 'loaded', bosses: list.bosses }))
+      .then((list) => {
+        setBosses({ status: 'loaded', bosses: list.bosses });
+        setDraft((now) => (Object.keys(now).length > 0 ? now : fitConditions(asked, list.bosses)));
+      })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) setBosses({ status: 'failed', error, retrying: false });
       });
@@ -117,7 +130,10 @@ function NewTacticForm() {
     try {
       // An empty name is left out: the server names the tactic after the boss (spec 8).
       const made = await createTactic(title === '' ? conditions : { ...conditions, title });
-      const state: NewTacticState = videoUrl ? { videoUrl } : {};
+      const state: NewTacticState = {
+        ...(videoUrl ? { videoUrl } : {}),
+        ...(handed ? { parties: handed } : {}),
+      };
       navigate(`/tactics/${encodeURIComponent(made.publicId)}/edit`, { state });
     } catch (error: unknown) {
       setSending(false);

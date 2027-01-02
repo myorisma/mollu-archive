@@ -85,6 +85,7 @@ function MemberEditor({ publicId }: { publicId: string }) {
   // The new tactic screen hands the video over in the router state (plan 4.2). Keep it once and
   // clear the state when the editor is open, or a reload or going back would put it in again.
   const [videoUrl] = useState(() => (location.state as NewTacticState | null)?.videoUrl);
+  const [parties] = useState(() => (location.state as NewTacticState | null)?.parties);
   const [state, setState] = useState<State>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const loaded = state.status === 'loaded';
@@ -148,6 +149,7 @@ function MemberEditor({ publicId }: { publicId: string }) {
         <Editor
           data={state.data}
           videoUrl={videoUrl}
+          handed={parties}
           onGone={(why) => setState({ status: 'gone', why })}
         />
       );

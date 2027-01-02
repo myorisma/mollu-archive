@@ -142,6 +142,26 @@ function renumbered(parties: readonly Party[], from: readonly number[]): Party[]
   );
 }
 
+/**
+ * The parties a composition of 보스 통계 hands over (spec 11.2 "From a composition to tactics"), each
+ * with its default name, no steps and no start order; only into a tactic with no member yet, so an
+ * edited one is never overwritten. Nothing past [TACTIC_LIMITS.PARTIES]; an empty party is left out.
+ */
+export function handParties(content: TacticContent, parties: readonly Member[][]): TacticContent {
+  const handed = parties.filter((members) => members.length > 0).slice(0, TACTIC_LIMITS.PARTIES);
+  if (handed.length === 0 || content.document.parties.some((party) => party.members.length > 0))
+    return content;
+  return withDocumentParties(
+    content,
+    handed.map((members, at) => ({
+      name: defaultPartyName(at),
+      members: bySlot(members),
+      startSkills: [],
+      steps: [],
+    })),
+  );
+}
+
 /** Removes the party with its steps and blocks; the default names after it move up. */
 export function removeParty(content: TacticContent, index: number): TacticContent {
   const { parties } = content.document;

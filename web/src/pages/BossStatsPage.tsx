@@ -1,15 +1,17 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router';
 import {
   type ArmorType,
   type Boss,
   type Difficulty,
   fetchBosses,
+  fetchRankingClears,
   fetchRankingCompositions,
   fetchRankingSeasons,
   fetchRankingStudents,
   fetchSeasons,
   fetchStudents,
+  type RankingClears,
   type RankingCompositions,
   type RankingQuery,
   type RankingSeason,
@@ -22,15 +24,19 @@ import { Dropdown } from '../components/Dropdown';
 import { StudentPicker } from '../components/editor/StudentPicker';
 import { useGameButton } from '../components/GameButton';
 import { BossArmorIcon } from '../components/GameIcons';
-import { Segments } from '../components/list/FilterPanel';
+import { IgField } from '../components/IgField';
 import { Pager } from '../components/Pager';
 import { ResetButton } from '../components/ResetButton';
 import { DifficultyWord } from '../components/raids/BossStats';
 import {
+  ClearCard,
   CompositionCard,
   FewestCard,
+  type HandedParty,
   type ResultNames,
+  TacticLinks,
 } from '../components/ranking/RankingResults';
+import { StatsSummary, type SummaryBase } from '../components/ranking/StatsSummary';
 import { Failed, StudentUsage } from '../components/ranking/StudentUsage';
 import { StudentChip } from '../components/StudentChip';
 import { Tag } from '../components/Tag';
@@ -39,20 +45,25 @@ import { ARMOR_TYPE_LABELS, DIFFICULTY_GAME_WORDS, TYPE_COLORS } from '../labels
 import {
   baseLine,
   difficultyChoices,
-  hasTeams,
   PICK_LIMIT,
+  platinumClears,
   type RankingGroup,
   readSearch,
   type SearchState,
-  type SearchView,
   type SeasonChoice,
+  type StatsTab,
   searchAddress,
   seasonChoices,
+  TABS,
 } from '../rankingSearch';
+import { difficultyAt, handedParties, newTacticHref, tacticSearchHref } from '../rankingStats';
 import { TacticNames } from '../tactic/names';
 import { useArrivalFocus } from '../useArrivalFocus';
+import { TabList } from './StudentDetailPage';
 
 const SITE = '몰루 아카이브';
+const PANEL_ID = 'stats-panel';
+const PLATINUM = 'platinum';
 
 type Base = {
   rankings: RankingSeason[];
@@ -61,37 +72,11 @@ type Base = {
   students: Student[];
   names: TacticNames;
   role: Map<number, Student['role']>;
-};
-
-/**
- * One answer with the query it belongs to: usage and, in the 편성 view, one page of compositions.
- * The screen draws one whole answer and swaps only when every part of the next one is in.
- */
-type Answer = { key: string } & (
-  | {
-      status: 'loaded';
-      usage: RankingStudents;
-      sets: RankingCompositions | null;
-      shown: Shown;
-    }
-  | { status: 'failed'; filtered: boolean }
-);
-
-/** What an answer was asked with, for its base line, armour type and pager. */
-type Shown = {
-  state: SearchState;
-  choice: SeasonChoice;
-  armor: ArmorType | null;
-  group: RankingGroup | null;
-  filtered: boolean;
+  byId: Map<number, Student>;
 };
 
 const byName = (a: Student, b: Student) => a.name.localeCompare(b.name, 'ko') || a.id - b.id;
-
-const VIEWS: { value: SearchView; label: string }[] = [
-  { value: 'compositions', label: '편성' },
-  { value: 'students', label: '학생 사용률' },
-];
+const number = (value: number) => value.toLocaleString('ko-KR');
 
 /** What the address resolves to against the data: each control's start where it names none. */
 type Resolved = {
@@ -100,8 +85,13 @@ type Resolved = {
   choices: SeasonChoice[];
   choice: SeasonChoice | null;
   armors: ArmorType[];
+  /** null: 종합 (요약 of a 대결전) or a 총력전. */
   armor: ArmorType | null;
   difficulties: Difficulty[];
+  /** 「플래티넘 안」 is there for this type (spec 8 `platinumTeamClears`). */
+  canPlatinum: boolean;
+  /** Counting inside platinum; else [group]. */
+  platinum: boolean;
   group: RankingGroup | null;
 };
 
@@ -109,22 +99,37 @@ function resolve(state: SearchState, base: Base): Resolved {
   const raidBosses = new Set(base.seasons.map((season) => season.bossKey));
   const bosses = base.bosses.filter((boss) => raidBosses.has(boss.key));
   const seasonOf = new Map(base.seasons.map((season) => [season.id, season]));
-  const newest = base.rankings.find((ranking) => hasTeams(ranking));
+  const newest = base.rankings[0];
   const asked = bosses.find((boss) => boss.key === state.boss)?.key;
   const bossKey =
     asked ?? (newest && seasonOf.get(newest.seasonId)?.bossKey) ?? bosses[0]?.key ?? null;
   const choices = bossKey ? seasonChoices(base.rankings, base.seasons, bossKey) : [];
-  const choice = choices.find((each) => each.season.id === state.season) ?? choices[0] ?? null;
+  const choice =
+    choices.find((each) => each.season.id === state.season) ??
+    choices.find((each) => each.ranking !== null) ??
+    choices[0] ??
+    null;
   const armors =
     choice?.season.content === 'grand_assault'
       ? choice.season.armorTypes.map((each) => each.armorType)
       : [];
-  const armor = (state.armor && armors.includes(state.armor) ? state.armor : armors[0]) ?? null;
-  const picked = choice ? difficultyChoices(choice.ranking, armor) : null;
-  const group =
-    picked?.groups.find((each) => each.difficulty && each.difficulty === state.difficulty) ??
-    picked?.start ??
-    null;
+  // 종합 only on 요약; the other tabs count one type, the first when none is picked (88.17).
+  const armor =
+    state.armor && armors.includes(state.armor)
+      ? state.armor
+      : state.tab === 'summary'
+        ? null
+        : (armors[0] ?? null);
+  const ranking = choice?.ranking ?? null;
+  const picked = ranking ? difficultyChoices(ranking, armor) : null;
+  const canPlatinum =
+    ranking !== null &&
+    (armors.length === 0 || armor !== null) &&
+    platinumClears(ranking, armor) > 0;
+  const asks = picked?.groups.find(
+    (each) => each.difficulty && each.difficulty === state.difficulty,
+  );
+  const platinum = !asks && canPlatinum;
   return {
     bosses,
     bossKey,
@@ -133,16 +138,18 @@ function resolve(state: SearchState, base: Base): Resolved {
     armors,
     armor,
     difficulties: picked?.options ?? [],
-    group,
+    canPlatinum,
+    platinum,
+    group: asks ?? (platinum ? null : (picked?.start ?? null)),
   };
 }
 
 /**
- * `/stats`, 통계 검색 (spec 11.2 "Plana Stats"; direction.md 88.14; beta): pick a boss, a season and
- * a difficulty, students to include and to leave out, and see the compositions that cleared in
- * Japan or the students they used. Everything is in the address, so back and reload keep it.
+ * `/stats`, 보스 통계 (spec 11.2 "Plana Stats"; direction.md 88.14, 88.17; beta): a boss's Japanese
+ * seasons by their cut, graphs and figures (요약), the records by rank (순위별), and the compositions
+ * and students that cleared (많이 쓴 편성, 학생 사용률). Everything is in the address.
  */
-export function RankingSearchPage() {
+export function BossStatsPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const navigationType = useNavigationType();
@@ -171,6 +178,7 @@ export function RankingSearchPage() {
           students: sorted,
           names: new TacticNames(sorted, []),
           role: new Map(sorted.map((student) => [student.id, student.role])),
+          byId: new Map(sorted.map((student) => [student.id, student])),
         });
       })
       .catch(() => {
@@ -212,14 +220,14 @@ export function RankingSearchPage() {
     }
   }, [location.key]);
 
+  const tabLabel = TABS.find((each) => each.value === state.tab)?.label ?? '요약';
+  const pageWord = state.page === 1 ? '' : ` ${state.page}페이지`;
   return (
-    <div className="list-page rank-page">
-      <title>
-        {state.page === 1 ? `통계 검색 · ${SITE}` : `통계 검색 ${state.page}페이지 · ${SITE}`}
-      </title>
+    <div className="list-page rank-page stats-page">
+      <title>{`보스 통계${state.tab === 'summary' ? '' : ` · ${tabLabel}`}${pageWord} · ${SITE}`}</title>
       <div className="raid-title">
         <h1 ref={heading} tabIndex={-1}>
-          통계 검색
+          보스 통계
         </h1>
         <Tag tone="info" look="soft" size="s">
           beta
@@ -244,21 +252,46 @@ export function RankingSearchPage() {
               <p className="list-empty-hint">시즌이 끝나고 며칠 뒤에 올라와요.</p>
             </div>
           ) : (
-            <Results
-              state={state}
-              resolved={resolved as Resolved & { choice: SeasonChoice }}
-              base={ready}
-              go={go}
-              addressOf={(page) => searchAddress(shownState({ page }))}
-              paged={paged}
-              focusHeading={focusHeading}
-            />
+            <>
+              <TabList<StatsTab>
+                tabs={TABS}
+                tab={state.tab}
+                onSelect={(tab) => go({ tab })}
+                panelId={PANEL_ID}
+                label="보스 통계 탭"
+                idPrefix="stats-tab"
+              />
+              <div
+                id={PANEL_ID}
+                role="tabpanel"
+                aria-labelledby={`stats-tab-${state.tab}`}
+                className="stats-panel"
+              >
+                {resolved.choice.ranking === null ? (
+                  <div className="list-empty">
+                    <p className="list-empty-title">이 시즌은 순위 자료가 없습니다.</p>
+                  </div>
+                ) : (
+                  <Panel
+                    state={state}
+                    resolved={resolved as Resolved & { choice: Ranked }}
+                    base={ready}
+                    go={go}
+                    addressOf={(page) => searchAddress(shownState({ page }))}
+                    paged={paged}
+                    focusHeading={focusHeading}
+                  />
+                )}
+              </div>
+            </>
           )}
         </>
       )}
     </div>
   );
 }
+
+type Ranked = SeasonChoice & { ranking: RankingSeason };
 
 function Filters({
   state,
@@ -278,6 +311,19 @@ function Filters({
   const picks = state.include.length + state.exclude.length;
   const [open, setOpen] = useState(picks > 0);
   const { choice } = resolved;
+  // 순위별 runs by rank over every difficulty; 요약 has neither (88.17 "Filters per tab").
+  const counted = state.tab === 'comps' || state.tab === 'usage';
+  const whole = state.tab === 'summary';
+  const armorParts = [
+    ...(whole ? [{ value: 'all' as const, label: '종합', className: 'stats-armor-all' }] : []),
+    ...resolved.armors.map((value) => ({
+      value,
+      label: ARMOR_TYPE_LABELS[value],
+      icon: <BossArmorIcon armorType={value} size={20} />,
+      type: TYPE_COLORS[value],
+    })),
+  ];
+  type DifficultyValue = Difficulty | typeof PLATINUM;
   return (
     <section className="filter surface rank-filter" aria-label="통계 조건">
       <div className="filter-row">
@@ -306,69 +352,75 @@ function Filters({
           />
         )}
         {resolved.armors.length > 0 && (
-          <span className="segment-field">
+          <span className="segment-field stats-armors">
             <span id={armorLabelId} className="filter-label">
               방어 타입
             </span>
-            {/* One is always pressed: nothing is counted over all three (88.14). */}
             <TogglePlate
               radio={armorLabelId}
               role="radiogroup"
               aria-labelledby={armorLabelId}
-              parts={resolved.armors.map((value) => ({
-                value,
-                label: ARMOR_TYPE_LABELS[value],
-                icon: <BossArmorIcon armorType={value} size={20} />,
-                type: TYPE_COLORS[value],
-              }))}
-              isOn={(value) => value === resolved.armor}
-              onPress={(armor) => {
+              parts={armorParts}
+              isOn={(value) =>
+                value === 'all' ? resolved.armor === null : value === resolved.armor
+              }
+              onPress={(value) => {
+                const armor = value === 'all' ? null : value;
                 if (armor !== resolved.armor) go({ armor, difficulty: null });
               }}
             />
           </span>
         )}
-        {resolved.difficulties.length > 0 && (
-          <Dropdown
+        {counted && (resolved.canPlatinum || resolved.difficulties.length > 0) && (
+          <Dropdown<DifficultyValue>
             label="난이도"
-            value={resolved.group?.difficulty ?? null}
-            options={resolved.difficulties.map((value) => ({
-              value,
-              label: DIFFICULTY_GAME_WORDS[value],
-              drawn: <DifficultyWord difficulty={value} control />,
-            }))}
-            onChange={(difficulty) => go({ difficulty })}
+            value={resolved.platinum ? PLATINUM : (resolved.group?.difficulty ?? null)}
+            options={[
+              ...(resolved.canPlatinum
+                ? [{ value: PLATINUM as DifficultyValue, label: '플래티넘 안' }]
+                : []),
+              ...resolved.difficulties.map((value) => ({
+                value: value as DifficultyValue,
+                label: DIFFICULTY_GAME_WORDS[value],
+                drawn: <DifficultyWord difficulty={value} control />,
+              })),
+            ]}
+            onChange={(value) => go({ difficulty: value === PLATINUM ? null : value })}
           />
         )}
       </div>
-      <div className="filter-detail-bar">
-        <button
-          ref={toggleRef}
-          type="button"
-          {...toggleLook}
-          aria-expanded={open}
-          aria-controls={detailId}
-          onClick={() => setOpen(!open)}
-        >
-          <span className="filter-detail-chevron" aria-hidden="true" />
-          상세 조건
-          {picks > 0 && <span className="filter-detail-count"> · {picks}개 선택</span>}
-        </button>
-        <hr className="filter-sep" />
-        {picks > 0 && (
-          <ResetButton
-            label="조건 초기화"
-            onReset={() => {
-              go({ include: [], exclude: [] });
-              toggleRef.current?.focus();
-            }}
-          />
-        )}
-      </div>
-      <div id={detailId} className="filter-detail" hidden={!open}>
-        <PickRow kind="include" state={state} base={base} go={go} />
-        <PickRow kind="exclude" state={state} base={base} go={go} />
-      </div>
+      {counted && (
+        <>
+          <div className="filter-detail-bar">
+            <button
+              ref={toggleRef}
+              type="button"
+              {...toggleLook}
+              aria-expanded={open}
+              aria-controls={detailId}
+              onClick={() => setOpen(!open)}
+            >
+              <span className="filter-detail-chevron" aria-hidden="true" />
+              상세 조건
+              {picks > 0 && <span className="filter-detail-count"> · {picks}개 선택</span>}
+            </button>
+            <hr className="filter-sep" />
+            {picks > 0 && (
+              <ResetButton
+                label="조건 초기화"
+                onReset={() => {
+                  go({ include: [], exclude: [] });
+                  toggleRef.current?.focus();
+                }}
+              />
+            )}
+          </div>
+          <div id={detailId} className="filter-detail" hidden={!open}>
+            <PickRow kind="include" state={state} base={base} go={go} />
+            <PickRow kind="exclude" state={state} base={base} go={go} />
+          </div>
+        </>
+      )}
     </section>
   );
 }
@@ -489,6 +541,142 @@ function PickRow({
   );
 }
 
+type PanelProps = {
+  state: SearchState;
+  resolved: Resolved & { choice: Ranked };
+  base: Base;
+  go: (next: Partial<SearchState>) => void;
+  addressOf: (page: number) => string;
+  paged: boolean;
+  focusHeading: () => void;
+};
+
+/** The query of the counted tabs and 요약's cards: 플래티넘 안 or the group (spec 8). */
+function countedQuery(resolved: Resolved, state: SearchState): Omit<RankingQuery, 'page'> {
+  return {
+    armorType: resolved.armor ?? undefined,
+    ...(resolved.platinum
+      ? { within: 'platinum' as const }
+      : { difficulty: resolved.group?.difficulty ?? undefined }),
+    include: state.include,
+    exclude: state.exclude,
+  };
+}
+
+/** The base line over the counted lists and 요약's cards (88.17 "Base"). */
+function BaseLine({
+  resolved,
+  filtered,
+}: {
+  resolved: Resolved & { choice: Ranked };
+  filtered: boolean;
+}) {
+  const { ranking } = resolved.choice;
+  if (resolved.platinum) {
+    const clears = platinumClears(ranking, resolved.armor);
+    return (
+      <>
+        {resolved.armor && `${ARMOR_TYPE_LABELS[resolved.armor]} · `}플래티넘 안 ·{' '}
+        {number(ranking.platinumRank)}위까지 · {number(clears)}개 기준
+        {filtered ? ' 중 조건에 맞는 클리어' : ''}
+      </>
+    );
+  }
+  if (!resolved.group) return null;
+  const line = baseLine(ranking, resolved.group, resolved.armor, filtered);
+  return (
+    <>
+      일본 서버, {line.armor && `${line.armor} `}
+      {line.difficulty && (
+        <>
+          <DifficultyWord difficulty={line.difficulty} />{' '}
+        </>
+      )}
+      {line.rest}
+    </>
+  );
+}
+
+function Panel(props: PanelProps) {
+  const { state, resolved, base, go } = props;
+  const { choice, armor } = resolved;
+  const names: ResultNames = {
+    student: (id) => base.names.student(id),
+    role: (id) => base.role.get(id) ?? 'striker',
+  };
+  /** The two links under an open record or composition; [rank] and [score] find its difficulty. */
+  const footFor = (at: { rank: number; score: number } | null) => (parties: HandedParty[]) => {
+    const difficulty = at
+      ? difficultyAt(choice.ranking, armor, at.rank, at.score)
+      : resolved.platinum
+        ? null
+        : (resolved.group?.difficulty ?? null);
+    return (
+      <TacticLinks
+        find={tacticSearchHref(
+          choice.season.bossKey,
+          parties.flatMap((party) => party.map((member) => member.studentId)),
+        )}
+        write={newTacticHref({
+          bossKey: choice.season.bossKey,
+          content: choice.season.content,
+          terrain: choice.season.terrain,
+          armorType: armor,
+          difficulty,
+        })}
+        parties={handedParties(parties, names.role)}
+      />
+    );
+  };
+  if (state.tab === 'rank') return <RankPanel {...props} names={names} footFor={footFor} />;
+  if (state.tab === 'comps' || state.tab === 'usage')
+    return <Results {...props} names={names} foot={footFor(null)} />;
+  const summaryBase: SummaryBase | null =
+    choice.season.content === 'grand_assault' && armor === null
+      ? null
+      : resolved.platinum || resolved.group
+        ? {
+            query: countedQuery(resolved, { ...state, include: [], exclude: [] }),
+            line: <BaseLine resolved={resolved} filtered={false} />,
+            clears: resolved.platinum
+              ? platinumClears(choice.ranking, armor)
+              : (resolved.group?.teamClears ?? 0),
+            platinum: resolved.platinum,
+          }
+        : null;
+  return (
+    <StatsSummary
+      choice={choice}
+      choices={resolved.choices}
+      armor={armor}
+      base={summaryBase}
+      names={names}
+      students={base.byId}
+      foot={footFor(null)}
+      seeAll={(tab) =>
+        go({ tab, difficulty: resolved.platinum ? null : (resolved.group?.difficulty ?? null) })
+      }
+      openSeason={(season) => go({ season, difficulty: null })}
+    />
+  );
+}
+
+/**
+ * One answer with the query it belongs to: usage and, on 많이 쓴 편성, one page of compositions.
+ * The screen draws one whole answer and swaps only when every part of the next one is in.
+ */
+type Answer = { key: string } & (
+  | {
+      status: 'loaded';
+      usage: RankingStudents;
+      sets: RankingCompositions | null;
+      filtered: boolean;
+      /** What it was asked with, for its base line while a next answer loads. */
+      shown: PanelProps['resolved'];
+    }
+  | { status: 'failed'; filtered: boolean }
+);
+
 function Results({
   state,
   resolved,
@@ -497,26 +685,15 @@ function Results({
   addressOf,
   paged,
   focusHeading,
-}: {
-  state: SearchState;
-  resolved: Resolved & { choice: SeasonChoice };
-  base: Base;
-  go: (next: Partial<SearchState>) => void;
-  addressOf: (page: number) => string;
-  paged: boolean;
-  focusHeading: () => void;
-}) {
+  names,
+  foot,
+}: PanelProps & { names: ResultNames; foot: (parties: HandedParty[]) => ReactNode }) {
   const navigate = useNavigate();
-  const { choice, armor, group } = resolved;
+  const { choice } = resolved;
   const seasonId = choice.season.id;
-  const query: Omit<RankingQuery, 'page'> = {
-    armorType: armor ?? undefined,
-    difficulty: group?.difficulty ?? undefined,
-    include: state.include,
-    exclude: state.exclude,
-  };
+  const query = countedQuery(resolved, state);
   const filtered = state.include.length + state.exclude.length > 0;
-  const compositions = state.view === 'compositions';
+  const compositions = state.tab === 'comps';
   const usageKey = `${seasonId} ${JSON.stringify(query)}`;
   const key = `${usageKey} ${compositions ? state.page : 'students'}`;
   const [answer, setAnswer] = useState<Answer | null>(null);
@@ -529,7 +706,6 @@ function Results({
     const controller = new AbortController();
     const { signal } = controller;
     const kept = usageKept.current?.key === usageKey ? usageKept.current.data : null;
-    const shown: Shown = { state, choice, armor, group, filtered };
     Promise.all([
       kept ?? fetchRankingStudents(seasonId, query, signal),
       compositions
@@ -538,7 +714,7 @@ function Results({
     ])
       .then(([usage, sets]) => {
         usageKept.current = { key: usageKey, data: usage };
-        setAnswer({ key, status: 'loaded', usage, sets, shown });
+        setAnswer({ key, status: 'loaded', usage, sets, filtered, shown: resolved });
       })
       .catch(() => {
         if (!signal.aborted) setAnswer({ key, status: 'failed', filtered });
@@ -554,10 +730,6 @@ function Results({
     if (last !== null && state.page > last) navigate(addressOf(last), { replace: true });
   }, [last, state.page]);
 
-  const names: ResultNames = {
-    student: (id) => base.names.student(id),
-    role: (id) => base.role.get(id) ?? 'striker',
-  };
   const reload = () => {
     usageKept.current = null;
     setAnswer(null);
@@ -579,39 +751,20 @@ function Results({
     return <p className="rank-loading is-results">불러오는 중</p>;
   }
 
-  const { usage, sets, shown } = answer;
-  const line = shown.group
-    ? baseLine(shown.choice.ranking, shown.group, shown.armor, shown.filtered)
-    : null;
+  const { usage, sets } = answer;
   const empty = usage.clears === 0;
   return (
     <div className="rank-results" aria-busy={busy || undefined}>
-      <div className="list-bar">
-        <p className="list-count" role="status">
-          클리어 {usage.clears.toLocaleString('ko-KR')}개
-        </p>
-        <Segments
-          label="보기"
-          value={state.view}
-          options={VIEWS}
-          onChange={(view) => go({ view, page: 1 })}
-        />
-      </div>
-      {line && (
-        <p className="filter-note rank-search-base">
-          일본 서버, {line.armor && `${line.armor} `}
-          {line.difficulty && (
-            <>
-              <DifficultyWord difficulty={line.difficulty} />{' '}
-            </>
-          )}
-          {line.rest}
-        </p>
-      )}
+      <p className="list-count" role="status">
+        클리어 {usage.clears.toLocaleString('ko-KR')}개
+      </p>
+      <p className="filter-note rank-search-base">
+        <BaseLine resolved={answer.shown} filtered={answer.filtered} />
+      </p>
       {empty ? (
         <div className="list-empty">
           <p className="list-empty-title">조건에 맞는 클리어가 없어요</p>
-          {shown.filtered && (
+          {answer.filtered && (
             <>
               <p className="list-empty-hint">포함 학생을 줄이거나 제외 학생을 빼 보세요.</p>
               <p>
@@ -626,13 +779,11 @@ function Results({
         <>
           {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it */}
           <ol className="rank-items" role="list">
-            {!shown.filtered && sets.page === 1 && usage.fewestWeapons && (
+            {!answer.filtered && sets.page === 1 && usage.fewestWeapons && (
               <FewestCard
-                // A new answer closes it, as the composition cards.
-                key={`${answer.key}-fewest`}
                 fewest={usage.fewestWeapons}
-                content={shown.choice.season.content}
-                armor={shown.armor}
+                content={answer.shown.choice.season.content}
+                armor={answer.shown.armor}
                 names={names}
               />
             )}
@@ -644,6 +795,7 @@ function Results({
                 composition={composition}
                 base={usage.clears}
                 names={names}
+                foot={foot}
               />
             ))}
           </ol>
@@ -665,6 +817,141 @@ function Results({
           seasons={base.seasons}
           bosses={base.bosses}
         />
+      )}
+    </div>
+  );
+}
+
+/**
+ * 순위별 (88.17 "순위별 tab"): the records from 1위 to the platinum rank, 50 a page, the first open;
+ * 「순위로 가기」 opens the page with that rank.
+ */
+function RankPanel({
+  state,
+  resolved,
+  go,
+  addressOf,
+  paged,
+  focusHeading,
+  names,
+  footFor,
+}: PanelProps & {
+  names: ResultNames;
+  footFor: (at: { rank: number; score: number }) => (parties: HandedParty[]) => ReactNode;
+}) {
+  const navigate = useNavigate();
+  const { choice, armor } = resolved;
+  const seasonId = choice.season.id;
+  const key = `${seasonId} ${armor} ${state.page}`;
+  const [answer, setAnswer] = useState<{ key: string; value: RankingClears | 'failed' } | null>(
+    null,
+  );
+  const [loads, setLoads] = useState(0);
+  const fieldId = useId();
+  const [rankText, setRankText] = useState('');
+  const [jumping, setJumping] = useState(false);
+  const goLook = useGameButton('sub', { small: true });
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the key names the query; loads asks again
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchRankingClears(
+      seasonId,
+      { armorType: armor ?? undefined, page: state.page },
+      controller.signal,
+    )
+      .then((value) => setAnswer({ key, value }))
+      .catch(() => {
+        if (!controller.signal.aborted) setAnswer({ key, value: 'failed' });
+      });
+    return () => controller.abort();
+  }, [key, loads]);
+
+  const current = answer?.key === key && answer.value !== 'failed' ? answer.value : null;
+  const last = current ? Math.max(current.totalPages, 1) : null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the address follows the answer
+  useEffect(() => {
+    if (last !== null && state.page > last) navigate(addressOf(last), { replace: true });
+  }, [last, state.page]);
+
+  const jump = (event: FormEvent) => {
+    event.preventDefault();
+    const rank = Number(rankText);
+    if (!Number.isInteger(rank) || rank < 1) return;
+    setJumping(true);
+    fetchRankingClears(seasonId, { armorType: armor ?? undefined, rank })
+      .then((found) => go({ page: found.page }))
+      .catch(() => setAnswer({ key, value: 'failed' }))
+      .finally(() => setJumping(false));
+  };
+
+  const platinum = number(choice.ranking.platinumRank);
+  const note = armor
+    ? `${ARMOR_TYPE_LABELS[armor]} · 1위부터 ${platinum}위까지, 한 쪽에 50개. 순위는 총점 순위라 ${ARMOR_TYPE_LABELS[armor]} 점수가 순서대로 줄지 않을 수 있습니다.`
+    : `1위부터 ${platinum}위까지, 한 쪽에 50개.`;
+  const busy = answer?.key !== key;
+  if (answer?.value === 'failed' && !busy) {
+    return (
+      <Failed
+        reload={() => {
+          setAnswer(null);
+          setLoads((count) => count + 1);
+          focusHeading();
+        }}
+      />
+    );
+  }
+  return (
+    <div className="rank-results" aria-busy={busy || undefined}>
+      <div className="stats-rank-bar">
+        <p className="filter-note">{note}</p>
+        <form className="stats-rank-jump" onSubmit={jump}>
+          <label htmlFor={fieldId} className="filter-label">
+            순위로 가기
+          </label>
+          <IgField
+            id={fieldId}
+            className="stats-rank-field"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            value={rankText}
+            onChange={(event) => setRankText(event.target.value.replace(/[^0-9]/g, ''))}
+          />
+          <button type="submit" {...goLook} disabled={jumping}>
+            이동
+          </button>
+        </form>
+      </div>
+      {!current ? (
+        <p className="rank-loading is-results">불러오는 중</p>
+      ) : current.items.length === 0 ? (
+        <div className="list-empty">
+          <p className="list-empty-title">이 시즌은 순위 자료가 없습니다.</p>
+        </div>
+      ) : (
+        <>
+          {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it */}
+          <ol className="rank-items" role="list">
+            {current.items.map((clear, at) => (
+              <ClearCard
+                key={`${answer?.key}-${clear.rank}`}
+                clear={clear}
+                armor={armor}
+                names={names}
+                opened={at === 0}
+                foot={footFor({ rank: clear.rank, score: clear.score })}
+              />
+            ))}
+          </ol>
+          {current.totalPages > 1 && (
+            <Pager page={current.page} totalPages={current.totalPages} addressOf={addressOf} />
+          )}
+          <p className="visually-hidden" aria-live="polite">
+            {paged && current.totalPages > 1
+              ? `${current.totalPages}페이지 가운데 ${current.page}페이지입니다.`
+              : ''}
+          </p>
+        </>
       )}
     </div>
   );

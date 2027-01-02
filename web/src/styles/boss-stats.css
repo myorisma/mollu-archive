@@ -1,0 +1,508 @@
+/* 보스 통계 /stats (direction.md 88.17): the tabs' panel, 요약's cards, graphs and figures, and the
+   순위별 bar. 88.14's filter box, composition items and usage list stay in ranking-search.css. */
+
+.stats-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+/* 「종합」 of the type buttons, in --link (88.17 "Type buttons"). */
+.stats-armor-all {
+  --part-word: var(--link);
+  --part-fill: var(--link);
+}
+
+/* On a phone the type buttons share one row. */
+@media (width < 40rem) {
+  .stats-armors,
+  .stats-armors .toggle-segments {
+    width: 100%;
+  }
+
+  .stats-armors .segment {
+    padding-inline: 6px;
+  }
+}
+
+.stat-card {
+  container: stat-card / inline-size;
+  min-width: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-m);
+}
+
+.stat-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.stat-card-head > h2 {
+  margin: 0;
+  font-size: var(--size-md);
+}
+
+.stat-card-head > .rank-base {
+  margin: 0;
+}
+
+.stat-muted {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 500;
+}
+
+.stat-pending {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-sm);
+  font-weight: 700;
+}
+
+.stat-later {
+  margin: var(--space-1) 0 0;
+}
+
+/* A type's name with its dot in the type colour. */
+.stat-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-deep);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.stat-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--stat-tone);
+}
+
+/* 시즌 요약 (대결전 · 종합): the total cut as the lead cell, then one cell per type. */
+.stat-cuts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  gap: var(--space-4);
+}
+
+@container stat-card (inline-size < 40rem) {
+  .stat-cuts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.stat-cell-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 0 0 var(--space-2);
+  color: var(--ink-deep);
+  font-size: var(--size-sm);
+  font-weight: 700;
+}
+
+.stat-cut {
+  display: grid;
+  margin: 0;
+}
+
+.stat-cut-rank {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.stat-cut-score,
+.stat-score {
+  color: var(--ink-deep);
+  font-size: var(--size-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-type-cuts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stat-type-cut {
+  display: grid;
+  gap: 2px;
+}
+
+.stat-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-4) 0 0;
+  color: var(--ink);
+  font-size: var(--size-xs);
+}
+
+/* 총력전's four cells of one size. */
+.stat-cells {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.stat-cell > dd {
+  margin: 0;
+}
+
+@container stat-card (inline-size < 40rem) {
+  .stat-cells {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 점수 분포: the wide graph, then the three type graphs side by side from 75rem of content. */
+.stat-graph-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 0;
+  font-size: var(--size-sm);
+}
+
+.stat-type-graphs,
+.stat-face-types {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.stat-face-types {
+  margin-top: 0;
+}
+
+@container stat-card (inline-size >= 75rem) {
+  .stat-type-graphs,
+  .stat-face-types {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* The graph measures its own width, as the boss card did (88.13). */
+.stat-graph {
+  container: rank-card / inline-size;
+}
+
+.stat-type-graph.is-small {
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+
+/* A pair of cards: two columns from 75rem of content, one height (88.17 "one type"). */
+.stat-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+/* The pair's query needs a box of its own: the panel's width. */
+.stats-panel {
+  container: stats-panel / inline-size;
+}
+
+@container stats-panel (inline-size >= 75rem) {
+  .stat-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 대표 학생: 3 + 3, at most 22rem, centred in the card. */
+.stat-faces .portraits {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  justify-items: center;
+  max-width: 22rem;
+  margin-inline: auto;
+}
+
+.stat-face-share {
+  display: block;
+  color: var(--ink-deep);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-face-assist {
+  display: block;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 순위별 파티 수: a row per band, spread over the card's height; the legend under them. */
+.stat-pair > .stat-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.stat-bands {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.stat-band-rows {
+  display: grid;
+  flex: 1;
+  grid-template-columns: max-content minmax(4rem, 1fr) max-content;
+  align-content: space-evenly;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stat-band {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.stat-band-label {
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stat-band-bar {
+  display: flex;
+  height: 12px;
+  overflow: hidden;
+  border-radius: var(--radius-s);
+}
+
+.stat-band-part.is-1,
+.stat-band-key.is-1 {
+  background: var(--link);
+}
+
+.stat-band-part.is-2,
+.stat-band-key.is-2 {
+  background: var(--ink-deep);
+}
+
+.stat-band-part.is-3,
+.stat-band-key.is-3 {
+  background: color-mix(in srgb, var(--ink-muted) 60%, transparent);
+}
+
+.stat-band-shares {
+  display: flex;
+  gap: var(--space-2);
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stat-band-none {
+  grid-column: 2 / -1;
+  font-size: var(--size-xs);
+}
+
+.stat-band-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-3) 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.stat-band-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stat-band-key {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+/* Under 40rem the three shares go under the bar, so the band label stays on one line. */
+@container stat-card (inline-size < 26rem) {
+  .stat-band-rows {
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+
+  .stat-band-shares {
+    grid-column: 2;
+  }
+}
+
+.stat-more {
+  margin: var(--space-3) 0 0;
+  text-align: end;
+}
+
+.stat-usage-rows .rank-usage-row {
+  cursor: default;
+}
+
+.stat-usage-rows .rank-usage-row:hover {
+  background: none;
+}
+
+/* The past cuts: a table; under 40rem one card per season with label:value pairs. */
+.stat-past {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-past th,
+.stat-past td {
+  padding: var(--space-2);
+  border-top: 1px solid var(--line);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.stat-past thead th {
+  border-top: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.stat-past tbody tr {
+  cursor: pointer;
+}
+
+.stat-past tbody tr:hover {
+  background: var(--fog);
+}
+
+.stat-past tbody tr.is-current {
+  background: color-mix(in srgb, var(--sky) 16%, transparent);
+}
+
+.stat-past-season {
+  font-weight: 700;
+}
+
+@media (width < 40rem) {
+  .stat-past thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .stat-past,
+  .stat-past tbody,
+  .stat-past tr,
+  .stat-past th,
+  .stat-past td {
+    display: block;
+  }
+
+  .stat-past tr {
+    padding: var(--space-2) 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .stat-past th,
+  .stat-past td {
+    padding: 2px var(--space-2);
+    border: 0;
+    white-space: normal;
+  }
+
+  .stat-past td::before {
+    content: attr(data-l) " ";
+    color: var(--ink-muted);
+    font-size: var(--size-xs);
+    font-weight: 700;
+  }
+}
+
+/* 순위별: the note and 「순위로 가기」 on one bar. */
+.stats-rank-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.stats-rank-bar > .filter-note {
+  flex: 1 1 20rem;
+  margin: 0;
+}
+
+.stats-rank-jump {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.stats-rank-field {
+  width: 7rem;
+}
+
+.rank-item.is-clear .rank-item-head {
+  grid-template-columns: auto 1fr auto;
+}
+
+.rank-item.is-clear .rank-item-toggle {
+  grid-column: 3;
+}
+
+.rank-item-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-2) 0 0;
+}
+
+@media (forced-colors: active) {
+  .stat-dot,
+  .stat-band-part,
+  .stat-band-key {
+    background: CanvasText;
+  }
+}
+
+/* The tabs: under 40rem one row that scrolls sideways inside itself, as 68.6. */
+@media (width < 40rem) {
+  .stats-page .sd-tabs {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .stats-page .sd-tab {
+    flex: none;
+    min-width: 0;
+  }
+}

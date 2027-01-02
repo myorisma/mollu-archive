@@ -301,7 +301,7 @@ function Numbers({ season, curve }: { season: RankingSeason; curve: Curve }) {
 }
 
 /** 표로 보기 (88.13): the bands of a 총력전, or rank marks where there are none (대결전). */
-function RankTable({ season, curve }: { season: RankingSeason; curve: Curve }) {
+export function RankTable({ season, curve }: { season: RankingSeason; curve: Curve }) {
   const list = season.content === 'total_assault' ? bands(season) : [];
   const cutRank = season.platinumRank;
   const hasCut = season.cut != null;

@@ -1,0 +1,269 @@
+import { expect, test } from '@playwright/test';
+import { serve } from './boss-stats-data';
+import { expectFits, seriousViolations } from './editor';
+import { applyDarkTheme } from './theme-attribute';
+
+// 보스 통계 (/stats, direction.md 88.17), in Chromium and WebKit, on made-up seasons served by the
+// test: 요약 of a 총력전, of a 대결전 · 종합 and of one type, 순위별 with its tactic links and
+// 순위로 가기, a season before the re-read, one without data, and the released links, at 320, 390,
+// 1280 and 1920 with no sideways scroll.
+
+const WIDTHS = [320, 390, 1280, 1920];
+
+test.describe('보스 통계', () => {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`shows a 총력전's 요약 at every width, ${theme}`, async ({ page }) => {
+      if (theme === 'dark') await applyDarkTheme(page);
+      await serve(page);
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.goto('/stats');
+      await expect(page.getByRole('heading', { level: 1, name: '보스 통계' })).toBeVisible();
+      await expect(page).toHaveTitle('보스 통계 · 몰루 아카이브');
+      await expect(page.getByRole('tab', { name: '요약' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+      // 요약 has neither 난이도 nor 상세 조건 (88.17 "Filters per tab").
+      await expect(page.getByRole('combobox', { name: '난이도' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /상세 조건/ })).toHaveCount(0);
+      const cells = page.locator('.stat-cell');
+      await expect(cells).toHaveCount(4);
+      await expect(cells.nth(0)).toContainText('LUNATIC');
+      await expect(cells.nth(0)).toContainText('822명');
+      await expect(cells.nth(1)).toContainText('플래티넘 컷 · 20,000위');
+      await expect(cells.nth(1)).toContainText('39,366,880');
+      await expect(cells.nth(2)).toContainText('20,247명');
+      await expect(cells.nth(3)).toContainText('284,374개');
+      // 88.13's graph moved here with its switch and zoom.
+      const graphs = page.locator('.stat-graph');
+      await expect(graphs).toHaveCount(1);
+      await expect(graphs.locator('.rank-controls')).toBeVisible();
+      await expect(page.locator('.stat-faces .portrait')).toHaveCount(6);
+      await expect(page.locator('.stat-band')).toHaveCount(8);
+      await expect(page.locator('.stat-band').first()).toContainText('100위');
+      await expect(page.getByRole('heading', { name: '플래티넘 안 많이 쓴 편성' })).toBeVisible();
+      await expect(page.locator('.stat-card:has(#stat-comps) .rank-item')).toHaveCount(3);
+      await expect(page.locator('.stat-usage-rows > li')).toHaveCount(6);
+      const past = page.locator('.stat-past tbody tr');
+      await expect(past).toHaveCount(2);
+      await expect(past.first()).toHaveClass(/is-current/);
+      // The older season was ranked to 15,000: its cut names it.
+      await expect(past.nth(1)).toContainText('(15,000위)');
+      for (const width of WIDTHS) await expectFits(page, width, `총력전 요약 ${theme}`);
+      expect(await seriousViolations(page)).toEqual([]);
+    });
+  }
+
+  test('shows a 대결전 · 종합 with its type cuts, four graphs and three sets of six', async ({
+    page,
+  }) => {
+    await serve(page);
+    await page.setViewportSize({ width: 1920, height: 1000 });
+    await page.goto('/stats?boss=kaiten');
+    const types = page.getByRole('radiogroup', { name: '방어 타입' });
+    await expect(types.getByRole('radio', { name: '종합' })).toBeChecked();
+    await expect(page.locator('.stat-card-head .rank-base').first()).toHaveText(
+      '일본 서버 · 대결전 시즌 40',
+    );
+    await expect(page.locator('.stat-cut-score')).toHaveText('104,888,897');
+    await expect(page.locator('.stat-type-cut')).toHaveText([
+      /경장\s*35,123,456/,
+      /중장\s*34,567,890/,
+      /특수\s*36,012,345/,
+    ]);
+    const facts = page.locator('.stat-facts');
+    await expect(facts).toContainText('기록 226,636개');
+    await expect(facts).toContainText('경장 20,000명 이상 · 중장 12,000명');
+    await expect(facts).toContainText('특수는 INSANE');
+    await expect(facts).toContainText('대결전에는 LUNATIC');
+    // One wide graph and three small ones; the small ones have no switch or zoom.
+    await expect(page.locator('.stat-graph')).toHaveCount(4);
+    await expect(page.locator('.stat-type-graph.is-small .rank-controls')).toHaveCount(3);
+    for (const controls of await page.locator('.stat-type-graph.is-small .rank-controls').all())
+      await expect(controls).toBeHidden();
+    await expect(page.locator('.stat-type-graph.is-small').first()).toContainText(
+      '그 타입을 한 기록 90,000개',
+    );
+    // Their cut label is the short one, and always there.
+    await expect(page.locator('.stat-type-graph.is-small').first()).toContainText('컷 20,000위');
+    await expect(page.locator('.stat-face-type')).toHaveCount(3);
+    await expect(page.locator('.stat-face-type').first().locator('.portrait')).toHaveCount(6);
+    // Side by side at 1920; one column at 390.
+    const tops = async () =>
+      page
+        .locator('.stat-type-graph.is-small')
+        .evaluateAll((all) => all.map((each) => Math.round(each.getBoundingClientRect().top)));
+    expect(new Set(await tops()).size).toBe(1);
+    await page.setViewportSize({ width: 390, height: 900 });
+    expect(new Set(await tops()).size).toBe(3);
+    // The type buttons share one row on a phone.
+    const parts = await types
+      .locator('.segment')
+      .evaluateAll((all) => all.map((each) => Math.round(each.getBoundingClientRect().top)));
+    expect(new Set(parts).size).toBe(1);
+    await expect(page.locator('.stat-past thead th')).toHaveCount(5);
+    for (const width of WIDTHS) await expectFits(page, width, '대결전 종합');
+  });
+
+  test('shows one type, and opens 많이 쓴 편성 on 플래티넘 안 of that type', async ({ page }) => {
+    await serve(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/stats?boss=kaiten');
+    await page
+      .getByRole('radiogroup', { name: '방어 타입' })
+      .locator('label', { hasText: '특수' })
+      .click();
+    await expect(page).toHaveURL(/armor=special/);
+    await expect(page.locator('.stat-graph')).toHaveCount(1);
+    await expect(page.locator('.stat-graph .rank-controls')).toBeVisible();
+    await expect(page.locator('.stat-pair')).toHaveCount(2);
+    await expect(page.locator('.stat-band')).toHaveCount(8);
+    for (const width of WIDTHS) await expectFits(page, width, '대결전 one type');
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.getByRole('button', { name: '많이 쓴 편성 모두 보기 ›' }).click();
+    await expect(page).toHaveURL(/armor=special.*tab=comps/);
+    await expect(page.getByRole('tab', { name: '많이 쓴 편성' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    // No 종합 on the counted tabs; the type stays.
+    const types = page.getByRole('radiogroup', { name: '방어 타입' });
+    await expect(types.getByRole('radio', { name: '종합' })).toHaveCount(0);
+    await expect(types.getByRole('radio', { name: '특수' })).toBeChecked();
+    await expect(page.getByRole('combobox', { name: '난이도' })).toContainText('플래티넘 안');
+    await expect(page.locator('.rank-search-base')).toHaveText(
+      '특수 · 플래티넘 안 · 20,000위까지 · 19,500개 기준',
+    );
+    // From 종합, a counted tab presses the first type.
+    await page.getByRole('tab', { name: '요약' }).click();
+    await types.locator('label', { hasText: '종합' }).click();
+    await page.getByRole('tab', { name: '학생 사용률' }).click();
+    await expect(types.getByRole('radio', { name: '경장' })).toBeChecked();
+  });
+
+  test('lists the records by rank, the first open with its tactic links', async ({ page }) => {
+    await serve(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/stats?tab=rank');
+    await expect(page).toHaveTitle('보스 통계 · 순위별 · 몰루 아카이브');
+    // 순위별 shows 보스, 시즌 and the types only.
+    await expect(page.getByRole('combobox', { name: '난이도' })).toHaveCount(0);
+    await expect(page.locator('.stats-rank-bar .filter-note')).toHaveText(
+      '1위부터 20,000위까지, 한 쪽에 50개.',
+    );
+    const rows = page.locator('.rank-item.is-clear');
+    await expect(rows).toHaveCount(50);
+    await expect(rows.first().locator('.rank-item-title')).toHaveText('1위 · 39,999,900점');
+    await expect(rows.first()).toContainText('2파티');
+    // A rank with no record is left out.
+    await expect(page.locator('.rank-item-title', { hasText: /^7위/ })).toHaveCount(0);
+    await expect(rows.first().locator('li[title="쇼쿠호 미사키, 조력자, 5성"]')).toHaveCount(1);
+    await expect(
+      rows.first().locator('li[title="스나오오카미 시로코(라이딩), 전용무기 2"]'),
+    ).toHaveCount(1);
+    const find = rows.first().getByRole('link', { name: '이 편성 택틱 찾기 ›' });
+    await expect(find).toHaveAttribute(
+      'href',
+      '/tactics?boss=binah&include=10&include=11&include=12&include=13&include=20&include=21&include=14&include=22',
+    );
+    const write = rows.first().getByRole('link', { name: '이 편성으로 택틱 쓰기 ›' });
+    await expect(write).toHaveAttribute(
+      'href',
+      '/tactics/new?boss=binah&content=total_assault&terrain=street&difficulty=lunatic',
+    );
+    await expect(rows.nth(1).locator('.rank-item-foot')).toHaveCount(0);
+    for (const width of WIDTHS) await expectFits(page, width, '순위별');
+    await page.setViewportSize({ width: 1280, height: 900 });
+    // 순위로 가기: 120위 is on the third page.
+    await page.getByLabel('순위로 가기').fill('120');
+    await page.getByRole('button', { name: '이동' }).click();
+    await expect(page).toHaveURL(/tab=rank&page=3/);
+    await expect(rows.first().locator('.rank-item-title')).toHaveText(/^102위/);
+  });
+
+  test("names the type in a 대결전's 순위별 note", async ({ page }) => {
+    await serve(page);
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.goto('/stats?boss=kaiten&tab=rank');
+    await expect(page.locator('.stats-rank-bar .filter-note')).toHaveText(
+      '경장 · 1위부터 20,000위까지, 한 쪽에 50개. 순위는 총점 순위라 경장 점수가 순서대로 줄지 않을 수 있습니다.',
+    );
+    await expect(page.locator('.rank-item-title').first()).toHaveText('1위 · 경장 39,999,900점');
+    await expectFits(page, 390, '대결전 순위별');
+  });
+
+  test('says 자료 준비 중 for a season before the re-read', async ({ page }) => {
+    await serve(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/stats?boss=kaiten&season=39');
+    await expect(page.locator('.stat-type-cut')).toHaveText([
+      /자료 준비 중/,
+      /자료 준비 중/,
+      /자료 준비 중/,
+    ]);
+    await expect(page.locator('.stat-cut-types')).toContainText('다음 자료 갱신 뒤에 보입니다.');
+    await expect(page.locator('.stat-face-type').first()).toContainText('자료 준비 중');
+    // The 종합 graph shows as now; the type graphs wait.
+    await expect(page.locator('.stat-graph')).toHaveCount(1);
+    await expect(page.locator('.stat-type-graph.is-small').first()).toContainText('자료 준비 중');
+    // One type: the bands are not read yet either, and the cards count the most clears.
+    await page
+      .getByRole('radiogroup', { name: '방어 타입' })
+      .locator('label', { hasText: '경장' })
+      .click();
+    await expect(page.locator('.stat-band-none').first()).toHaveText('자료 준비 중');
+    await expect(page.getByRole('heading', { name: '많이 쓴 편성', exact: true })).toBeVisible();
+    await page.getByRole('tab', { name: '많이 쓴 편성' }).click();
+    const difficulty = page.getByRole('combobox', { name: '난이도' });
+    await expect(difficulty).toContainText('TORMENT');
+    await difficulty.click();
+    await expect(page.getByRole('option', { name: '플래티넘 안' })).toHaveCount(0);
+    for (const width of WIDTHS) await expectFits(page, width, 'before the re-read');
+  });
+
+  test('says 자료 없음 for a band a season cannot reach', async ({ page }) => {
+    await serve(page);
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.goto('/stats?season=92');
+    await expect(page.locator('.stat-band').last()).toContainText('자료 없음');
+    await expect(page.locator('.stat-cell').nth(1)).toContainText('15,000위');
+    // Band labels stay on one line at 390.
+    const heights = await page
+      .locator('.stat-band-label')
+      .evaluateAll((all) => all.map((each) => each.getBoundingClientRect().height));
+    expect(Math.max(...heights)).toBeLessThan(24);
+  });
+
+  test('keeps the filters and tabs over a season without data', async ({ page }) => {
+    await serve(page);
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/stats?boss=hod');
+      await expect(page.locator('.list-empty')).toHaveText('이 시즌은 순위 자료가 없습니다.');
+      await expect(page.getByRole('tablist', { name: '보스 통계 탭' })).toBeVisible();
+      await expectFits(page, width, 'no data');
+    }
+  });
+
+  test('opens the released links on their tabs', async ({ page }) => {
+    await serve(page);
+    await page.goto('/stats?view=students');
+    await expect(page.getByRole('tab', { name: '학생 사용률' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await page.goto('/stats?view=compositions');
+    await expect(page.getByRole('tab', { name: '요약' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('opens a season from the past cuts', async ({ page }) => {
+    await serve(page);
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.goto('/stats');
+    await page.locator('.stat-past tbody tr').nth(1).getByRole('button').click();
+    await expect(page).toHaveURL(/season=92/);
+    await expect(page.locator('.stat-past tbody tr').nth(1)).toHaveClass(/is-current/);
+    // On a phone each season is a card of label:value pairs.
+    await expect(page.locator('.stat-past thead')).not.toBeInViewport();
+  });
+});

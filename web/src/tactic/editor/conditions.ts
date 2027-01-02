@@ -75,6 +75,29 @@ export function fitConditions(draft: ConditionsDraft, bosses: readonly Boss[]): 
   return next;
 }
 
+/**
+ * The conditions a link writes in the address (보스 통계's 「이 편성으로 택틱 쓰기」, spec 11.2), as
+ * the tactic list names them; what is not one of the choices is left out. [fitConditions] then
+ * drops what does not fit the boss.
+ */
+export function conditionsFromSearch(search: string): ConditionsDraft {
+  const query = new URLSearchParams(search);
+  const one = <T extends string>(choices: readonly T[], name: string) => {
+    const value = query.get(name) as T | null;
+    return value && choices.includes(value) ? value : undefined;
+  };
+  const draft: ConditionsDraft = {
+    bossKey: query.get('boss') || undefined,
+    content: one(CONTENTS, 'content'),
+    terrain: one(TERRAINS, 'terrain'),
+    armorType: one(ARMOR_TYPES, 'armorType'),
+    difficulty: one(DIFFICULTIES, 'difficulty'),
+  };
+  return Object.fromEntries(
+    Object.entries(draft).filter(([, value]) => value !== undefined),
+  ) as ConditionsDraft;
+}
+
 /** The five conditions when all are there, else null. */
 export function completeConditions(draft: ConditionsDraft): BossConditions | null {
   const { bossKey, content, terrain, armorType, difficulty } = draft;

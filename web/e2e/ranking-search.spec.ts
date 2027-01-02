@@ -3,9 +3,10 @@ import { expectFits, seriousViolations } from './editor';
 import { STUDENTS, serve } from './ranking-data';
 import { applyDarkTheme } from './theme-attribute';
 
-// 통계 검색 (/stats, direction.md 88.14), in Chromium and WebKit: made-up Japan ranking data with
-// names as long as the real ones. The party steps by width, 펼치기 and 접기, the fewest card, a
-// 대결전's 방어 타입, 학생 사용률 side by side and alone, and the states.
+// 보스 통계's 많이 쓴 편성 and 학생 사용률 tabs (/stats, direction.md 88.14 and 88.17), in Chromium
+// and WebKit: made-up Japan ranking data with names as long as the real ones, of seasons not read
+// again (no 플래티넘 안). The party steps by width, 펼치기 and 접기, the fewest card, a 대결전's 방어
+// 타입, 학생 사용률 side by side and alone, and the states. 요약 and 순위별: boss-stats.spec.ts.
 
 /** The left edges of the first card's party boards, rounded: how many share a row. */
 async function boardRows(page: Page) {
@@ -27,14 +28,14 @@ async function boardRows(page: Page) {
 
 const perRow = (rows: { top: number }[]) => rows.filter((row) => row.top === rows[0]?.top).length;
 
-test.describe('통계 검색', () => {
+test.describe('보스 통계 · 많이 쓴 편성 and 학생 사용률', () => {
   for (const theme of ['light', 'dark'] as const) {
     test(`fits every width, ${theme}`, async ({ page }) => {
       if (theme === 'dark') await applyDarkTheme(page);
       await serve(page);
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto('/stats');
-      await expect(page.getByRole('heading', { level: 1, name: '통계 검색' })).toBeVisible();
+      await page.goto('/stats?tab=comps');
+      await expect(page.getByRole('heading', { level: 1, name: '보스 통계' })).toBeVisible();
       await expect(page.locator('.rank-item').first()).toContainText(
         '전용무기를 가장 적게 쓴 클리어',
       );
@@ -47,7 +48,7 @@ test.describe('통계 검색', () => {
   test('shows the parties per row by the card’s width', async ({ page }) => {
     await serve(page);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/stats');
+    await page.goto('/stats?tab=comps');
     await expect(page.locator('.rank-item').nth(1)).toBeVisible();
     // 1440: three a row with labels at the left; the fourth party starts a new row.
     let rows = await boardRows(page);
@@ -73,7 +74,7 @@ test.describe('통계 검색', () => {
   test('opens and folds a composition, names every small card', async ({ page }) => {
     await serve(page);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/stats');
+    await page.goto('/stats?tab=comps');
     const first = page.locator('.rank-item:not(.is-fewest)').first();
     await expect(first).toContainText('클리어 4,385개');
     await expect(first).toContainText('21.7%');
@@ -89,19 +90,16 @@ test.describe('통계 검색', () => {
     await open.click();
     const fold = first.getByRole('button', { name: '1번 편성 접기' });
     await expect(fold).toHaveAttribute('aria-expanded', 'true');
-    // Each party's opened line stays under its own party.
-    const parties = first.locator('.rank-party');
-    for (let at = 0; at < 4; at++) {
-      await expect(parties.nth(at).locator('.rank-opening-head')).toHaveText(
-        '시작 스킬 순서 · 클리어의 86.7%',
-      );
-    }
+    // No 시작 스킬 순서 (88.17); the open item ends with the two tactic links.
+    await expect(first).not.toContainText('시작 스킬 순서');
+    await expect(first.getByRole('link', { name: '이 편성 택틱 찾기 ›' })).toBeVisible();
+    await expect(first.getByRole('link', { name: '이 편성으로 택틱 쓰기 ›' })).toBeVisible();
     await expect(first.locator('.rank-assist-note')).toHaveText(
       '클리어의 68.4%가 하루카(드레스)를 조력자로 썼어요.',
     );
     await expect(first.locator('li[title="하루카(드레스), 조력자"]')).toHaveCount(1);
     await fold.click();
-    await expect(first.locator('.rank-opening')).toHaveCount(0);
+    await expect(first.locator('.rank-item-foot')).toHaveCount(0);
     // The fewest card's names carry the build.
     const fewest = page.locator('.rank-item.is-fewest');
     await expect(fewest).toContainText('6,738위, 39,937,440점');
@@ -114,74 +112,10 @@ test.describe('통계 검색', () => {
     expect(star?.width ?? 0).toBeLessThanOrEqual(22);
   });
 
-  test('opens the fewest clear’s opening order, with no share of clears', async ({ page }) => {
+  test('shows no 펼치기 on the fewest clear', async ({ page }) => {
     await serve(page);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/stats');
-    const fewest = page.locator('.rank-item.is-fewest');
-    const open = fewest.getByRole('button', { name: '전용무기를 가장 적게 쓴 클리어 펼치기' });
-    await expect(open).toHaveAttribute('aria-expanded', 'false');
-    await open.click();
-    await expect(
-      fewest.getByRole('button', { name: '전용무기를 가장 적게 쓴 클리어 접기' }),
-    ).toHaveAttribute('aria-expanded', 'true');
-    // One clear: the head names no share.
-    await expect(fewest.locator('.rank-opening-head')).toHaveText([
-      '시작 스킬 순서',
-      '시작 스킬 순서',
-    ]);
-    const first = fewest.locator('.rank-party').first().locator('.rank-skill-row li');
-    await expect(first).toHaveCount(6);
-    await expect(first.first()).toHaveAttribute('title', '쇼쿠호 미사키');
-    for (const width of [390, 320]) await expectFits(page, width, 'the opened fewest card');
-  });
-
-  test('draws the fewest order row as a composition’s, at 390 and 320, and closes it on a new answer', async ({
-    page,
-  }) => {
-    await serve(page);
-    await page.setViewportSize({ width: 390, height: 900 });
-    await page.goto('/stats');
-    await page.getByRole('button', { name: '전용무기를 가장 적게 쓴 클리어 펼치기' }).click();
-    await page.getByRole('button', { name: '1번 편성 펼치기', exact: true }).click();
-    // Each card's first party: six students in both.
-    const row = (card: string) =>
-      page
-        .locator(`.rank-item${card}`)
-        .first()
-        .locator('.rank-party')
-        .first()
-        .locator('.rank-skill-row');
-    const shape = (card: string) =>
-      row(card).evaluate((ol) => {
-        const cards = [...ol.children].map((li) => li.getBoundingClientRect());
-        return {
-          cards: cards.length,
-          width: Math.round(cards[0].width * 10) / 10,
-          lines: new Set(cards.map((box) => Math.round(box.top))).size,
-        };
-      });
-    for (const width of [390, 320]) {
-      await page.setViewportSize({ width, height: 900 });
-      const composition = await shape(':not(.is-fewest)');
-      expect(composition.cards).toBe(6);
-      expect(await shape('.is-fewest'), `the same order row at ${width}`).toEqual(composition);
-    }
-    await page.setViewportSize({ width: 390, height: 900 });
-    expect((await shape('.is-fewest')).lines, 'six on one line at 390').toBe(1);
-    // Another 난이도 closes it again, as the composition cards.
-    await page.getByRole('combobox', { name: '난이도' }).click();
-    await page.getByRole('option', { name: 'LUNATIC' }).click();
-    await expect(page.locator('.list-count')).toHaveText('클리어 822개');
-    await expect(
-      page.getByRole('button', { name: '전용무기를 가장 적게 쓴 클리어 펼치기' }),
-    ).toHaveAttribute('aria-expanded', 'false');
-  });
-
-  test('shows no 펼치기 on a fewest clear stored without the order', async ({ page }) => {
-    await serve(page);
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/stats?boss=kaiten');
+    await page.goto('/stats?boss=kaiten&tab=comps');
     const fewest = page.locator('.rank-item.is-fewest');
     await expect(fewest).toContainText('전용무기를 가장 적게 쓴 클리어');
     await expect(fewest.getByRole('button')).toHaveCount(0);
@@ -190,7 +124,7 @@ test.describe('통계 검색', () => {
   test('keeps one 방어 타입 pressed in a 대결전', async ({ page }) => {
     await serve(page);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/stats?boss=kaiten');
+    await page.goto('/stats?boss=kaiten&tab=comps');
     const types = page.getByRole('radiogroup', { name: '방어 타입' });
     await expect(types.getByRole('radio', { name: '경장' })).toBeChecked();
     await expect(page.locator('.rank-search-base')).toHaveText(
@@ -210,7 +144,7 @@ test.describe('통계 검색', () => {
   test('opens one student beside the list from 64rem, alone under it', async ({ page }) => {
     await serve(page);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/stats?view=students');
+    await page.goto('/stats?tab=usage');
     const rows = page.locator('.rank-usage-row');
     await expect(rows).toHaveCount(20);
     await expect(rows.first()).toHaveAttribute('aria-current', 'true');
@@ -240,20 +174,22 @@ test.describe('통계 검색', () => {
   test('shows the states', async ({ page }) => {
     await serve(page);
     await page.setViewportSize({ width: 1440, height: 900 });
+    // A season without ranking data: one dotted box, the filters and tabs kept (88.17).
     await page.goto('/stats?boss=hod');
-    await expect(page.locator('.list-empty')).toContainText('아직 집계된 시즌이 없어요');
+    await expect(page.locator('.list-empty')).toContainText('이 시즌은 순위 자료가 없습니다.');
+    await expect(page.getByRole('tab', { name: '요약' })).toBeVisible();
     await expect(page.locator('.list-count')).toHaveCount(0);
 
-    await page.goto('/stats?include=19');
+    await page.goto('/stats?tab=comps&include=19');
     await expect(page.locator('.list-empty')).toContainText('조건에 맞는 클리어가 없어요');
     await page.getByRole('button', { name: '조건 초기화' }).last().click();
-    await expect(page).toHaveURL(/\/stats\?boss=binah&season=93$/);
+    await expect(page).toHaveURL(/\/stats\?boss=binah&season=93&tab=comps$/);
     await expect(page.locator('.rank-item').first()).toBeVisible();
   });
 
   test('says when the statistics fail', async ({ page }) => {
     await serve(page, { failStats: true });
-    await page.goto('/stats');
+    await page.goto('/stats?tab=comps');
     await expect(page.getByRole('alert')).toHaveText('통계를 불러오지 못했어요.');
     await expect(page.getByRole('button', { name: '다시 불러오기' })).toBeVisible();
   });
@@ -272,7 +208,7 @@ test.describe('통계 검색', () => {
       },
     );
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/stats');
+    await page.goto('/stats?tab=comps');
     const first = page.locator('.rank-item:not(.is-fewest)').first();
     await expect(first).toContainText('21.7%');
     await page.getByRole('combobox', { name: '난이도' }).click();
@@ -291,33 +227,33 @@ test.describe('통계 검색', () => {
   test('writes the boss and season it shows into the address', async ({ page }) => {
     await serve(page);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/stats');
+    await page.goto('/stats?tab=comps');
     await page.getByRole('link', { name: '2 페이지', exact: true }).click();
     await expect(page).toHaveURL(/boss=binah&season=93.*page=2/);
-    await page.goto('/stats?season=93');
-    await page.locator('label', { hasText: '학생 사용률' }).click();
-    await expect(page).toHaveURL(/boss=binah&season=93.*view=students/);
+    await page.goto('/stats?season=93&tab=comps');
+    await page.getByRole('tab', { name: '학생 사용률' }).click();
+    await expect(page).toHaveURL(/boss=binah&season=93.*tab=usage/);
   });
 
   test('goes to the last page past it, and says the page after a pager link', async ({ page }) => {
     await serve(page);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/stats?page=999');
+    await page.goto('/stats?tab=comps&page=999');
     await expect(page).toHaveURL(/page=222/);
     await expect(page.locator('.rank-item').first()).toContainText('4421');
     const pager = page.getByRole('navigation', { name: '페이지 이동' });
     await expect(pager.locator('.pager-num')).toHaveText(['1', '…', '220', '221', '222']);
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await pager.getByRole('link', { name: '220 페이지' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: '통계 검색' })).toBeFocused();
+    await expect(page.getByRole('heading', { level: 1, name: '보스 통계' })).toBeFocused();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-    await expect(page).toHaveTitle('통계 검색 220페이지 · 몰루 아카이브');
+    await expect(page).toHaveTitle('보스 통계 · 많이 쓴 편성 220페이지 · 몰루 아카이브');
     await expect(page.getByText('222페이지 가운데 220페이지입니다.')).toBeAttached();
   });
 
   test('keeps the pager one line of 44px boxes at every width', async ({ page }) => {
     await serve(page);
-    await page.goto('/stats?page=100');
+    await page.goto('/stats?tab=comps&page=100');
     const pager = page.getByRole('navigation', { name: '페이지 이동' });
     await expect(pager).toBeVisible();
     for (const width of [320, 390, 640, 1440]) {
@@ -363,7 +299,7 @@ test.describe('통계 검색', () => {
   test('keeps an opened card inside itself at 320 and 360', async ({ page }) => {
     await serve(page);
     await page.setViewportSize({ width: 360, height: 800 });
-    await page.goto('/stats');
+    await page.goto('/stats?tab=comps');
     const first = page.locator('.rank-item:not(.is-fewest)').first();
     await first.getByRole('button', { name: '1번 편성 펼치기' }).click();
     for (const width of [360, 320]) {
@@ -371,7 +307,7 @@ test.describe('통계 검색', () => {
       await expectFits(page, width, 'an opened card');
       const spill = await first.evaluate((card) => {
         const edge = card.getBoundingClientRect().right;
-        return [...card.querySelectorAll('.rank-opening *')].some(
+        return [...card.querySelectorAll('.rank-item-foot *')].some(
           (each) => each.getBoundingClientRect().right > edge + 0.5,
         );
       });
@@ -382,14 +318,14 @@ test.describe('통계 검색', () => {
   test('fits a 대결전 at 320 and 390', async ({ page }) => {
     await serve(page);
     await page.setViewportSize({ width: 390, height: 800 });
-    await page.goto('/stats?boss=kaiten');
+    await page.goto('/stats?boss=kaiten&tab=comps');
     await expect(page.locator('.rank-item').nth(1)).toBeVisible();
     for (const width of [390, 320]) await expectFits(page, width, 'a 대결전');
   });
 
   test('draws each bar from one start, as long as its share', async ({ page }) => {
     await serve(page);
-    await page.goto('/stats?view=students');
+    await page.goto('/stats?tab=usage');
     const rows = page.locator('.rank-usage-row');
     await page.getByRole('button', { name: '더 보기' }).click();
     for (const width of [1440, 390]) {
@@ -414,7 +350,7 @@ test.describe('통계 검색', () => {
   }) => {
     await serve(page);
     await page.setViewportSize({ width: 390, height: 800 });
-    await page.goto('/stats?view=students');
+    await page.goto('/stats?tab=usage');
     const rows = page.locator('.rank-usage-row');
     await rows.nth(5).click();
     const back = page.getByRole('button', { name: '‹ 학생 사용률' });
@@ -425,7 +361,7 @@ test.describe('통계 검색', () => {
     await rows.nth(3).click();
     await expect(back).toBeVisible();
     await page.goBack();
-    await expect(page).toHaveURL(/view=students/);
+    await expect(page).toHaveURL(/tab=usage/);
     await expect(rows).toHaveCount(20);
     await expect(back).toHaveCount(0);
   });
@@ -433,7 +369,7 @@ test.describe('통계 검색', () => {
   test('keeps a long 대결전 name clear of the shares at 320', async ({ page }) => {
     await serve(page);
     await page.setViewportSize({ width: 320, height: 800 });
-    await page.goto('/stats?view=students');
+    await page.goto('/stats?tab=usage');
     await page.locator('.rank-usage-row').first().click();
     const row = page.locator('.rank-season-row').first();
     await expect(row).toContainText('일본 대결전 시즌 40');
@@ -473,7 +409,7 @@ test.describe('통계 검색', () => {
         }),
       );
       await page.setViewportSize({ width: 320, height: 800 });
-      await page.goto('/stats?view=students');
+      await page.goto('/stats?tab=usage');
       await page.locator('.rank-usage-row').first().click();
       const row = page.locator('.rank-season-row').first();
       await expect(row.locator('.rank-season-share')).toContainText(share);
@@ -507,7 +443,7 @@ test.describe('통계 검색', () => {
   }) => {
     await serve(page);
     await page.setViewportSize({ width: 390, height: 800 });
-    await page.goto('/stats?view=students');
+    await page.goto('/stats?tab=usage');
     const rows = page.locator('.rank-usage-row');
     await rows.nth(5).scrollIntoViewIfNeeded();
     await rows.nth(5).click();
@@ -524,7 +460,7 @@ test.describe('통계 검색', () => {
   test('keeps the open student on screen beside a long list from 64rem', async ({ page }) => {
     await serve(page);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/stats?view=students');
+    await page.goto('/stats?tab=usage');
     const rows = page.locator('.rank-usage-row');
     await rows.nth(19).scrollIntoViewIfNeeded();
     const place = await page.evaluate(() => window.scrollY);
@@ -555,7 +491,7 @@ test.describe('통계 검색', () => {
       route.fulfill({ json: { studentId: 10, seasons } }),
     );
     await page.setViewportSize({ width: 1440, height: 500 });
-    await page.goto('/stats?view=students');
+    await page.goto('/stats?tab=usage');
     const panel = page.locator('.rank-student');
     await expect(panel.locator('.rank-season-row')).toHaveCount(12);
     await expect(panel).toHaveAttribute('tabindex', '0');
@@ -572,12 +508,12 @@ test.describe('통계 검색', () => {
 
   test('takes the focus to the heading after 다시 불러오기 and 조건 초기화', async ({ page }) => {
     await serve(page, { failStats: true });
-    await page.goto('/stats');
+    await page.goto('/stats?tab=comps');
     await page.getByRole('button', { name: '다시 불러오기' }).click();
-    const heading = page.getByRole('heading', { level: 1, name: '통계 검색' });
+    const heading = page.getByRole('heading', { level: 1, name: '보스 통계' });
     await expect(heading).toBeFocused();
     await serve(page);
-    await page.goto('/stats?include=19');
+    await page.goto('/stats?tab=comps&include=19');
     await page.locator('.list-empty').getByRole('button', { name: '조건 초기화' }).click();
     await expect(heading).toBeFocused();
   });

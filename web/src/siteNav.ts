@@ -82,9 +82,9 @@ export const SITE_NAV: readonly SiteNavGroup[] = [
         beta: true,
       },
       {
-        // Japan's ranking data (direction.md 88.14), after 보스 정보 and before 택틱.
+        // 보스 통계, Japan's ranking data (direction.md 88.17), after 보스 정보 and before 택틱.
         href: '/stats',
-        label: '통계 검색',
+        label: '보스 통계',
         // A magnifier over three bars.
         icon: 'M3.5 16.5v-4 M7 16.5v-7 M10.5 16.5v-5 M13.5 9.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M15.7 8.2l2.3 2.3',
         beta: true,

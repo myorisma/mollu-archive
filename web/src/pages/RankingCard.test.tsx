@@ -26,7 +26,6 @@ const ranking = (seasonId: number, changes: Partial<RankingSeason> = {}): Rankin
   runs: 284_374,
   teamRuns: 20_000,
   teamsCompleteToRank: 20_000,
-  hasOpeningOrder: true,
   platinumRank: 20_000,
   cut: 39_366_880,
   difficulties: [

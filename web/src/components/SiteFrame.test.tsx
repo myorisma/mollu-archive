@@ -65,7 +65,7 @@ const lists = (nav: HTMLElement) =>
   });
 
 const TOP = [null, '홈', '미래시', '학생부', '쿠폰'];
-const RAIDS = ['전투', '시즌 정보', '보스 정보', '통계 검색', '택틱'];
+const RAIDS = ['전투', '시즌 정보', '보스 정보', '보스 통계', '택틱'];
 const STORY = ['스토리', '메인 스토리', '이벤트 스토리'];
 const OFFICE = [
   '나의 집무실',
