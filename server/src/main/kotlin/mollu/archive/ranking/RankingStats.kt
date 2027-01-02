@@ -742,7 +742,6 @@ class RankingStatsService(
                         teamClears = it.get(d.TEAM_CLEARS) ?: 0,
                     )
                 }
-        val r = RANKING_RAIDS
         val p = RANKING_PARTY_COUNTS
         val base =
             DSL.field(
@@ -815,11 +814,15 @@ class RankingStatsService(
                 }
         val a = RANKING_ARMOR_SCORES
         val armorCuts =
+            // Not the curves and bars: this list is read by every raid card.
             dsl
-                .selectFrom(a)
+                .select(a.SEASON_ID, a.ARMOR_TYPE, a.RUNS, a.CUT)
+                .from(a)
                 .where(a.SEASON_ID.`in`(DSL.select(r.SEASON_ID).from(r).where(condition)))
                 .fetch()
-                .groupBy({ it.seasonId!! }) { RankingArmorCut(ArmorType.fromCode(it.armorType!!)!!, it.runs!!, it.cut) }
+                .groupBy({ it.value1()!! }) {
+                    RankingArmorCut(ArmorType.fromCode(it.value2()!!)!!, it.value3()!!, it.value4())
+                }
         val p = RANKING_PARTY_COUNTS
         val platinumClears =
             dsl
