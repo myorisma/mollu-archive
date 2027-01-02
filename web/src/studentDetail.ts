@@ -28,6 +28,7 @@ export const TABS = [
   { value: 'skill', label: '스킬' },
   { value: 'weapon', label: '고유 무기' },
   { value: 'profile', label: '프로필' },
+  { value: 'raids', label: '총력전·대결전' },
 ] as const;
 
 export type Tab = (typeof TABS)[number]['value'];

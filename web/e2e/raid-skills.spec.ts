@@ -283,3 +283,43 @@ for (const width of [1280, 1920])
         'frames beside',
       ).toEqual([]);
     });
+
+// A 난이도 pick that reflows the pair raises no page error: the pair and 능력치 measure again
+// without leaving a ResizeObserver notice undelivered ("ResizeObserver loop completed …").
+test('at 1920 picks on a pair with long skills raise no page error', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  // The loop notice is an error event on the window, not an uncaught exception: told by a console line.
+  page.on('console', (message) => {
+    if (message.text().startsWith('window error: ')) errors.push(message.text());
+  });
+  await page.addInitScript(() =>
+    window.addEventListener('error', (event) => console.error(`window error: ${event.message}`)),
+  );
+  const long = (difficulty: string, at: number) => ({
+    name: `가짜 긴 스킬 ${difficulty} ${at + 1}`,
+    description:
+      '가짜 설명입니다. 줄이 길어 여러 줄로 이어집니다. 가짜 설명입니다. 줄이 길어 여러 줄로 이어집니다.',
+    kind: null,
+    descriptions: [{ difficulty, description: '이 난이도에만 있는 가짜 설명이 길게 이어집니다.' }],
+    iconUrl: null,
+  });
+  const skills = [
+    ...(SKILLS as typeof SKILLS),
+    ...Array.from({ length: 12 }, (_, at) => long('insane', at)),
+    ...Array.from({ length: 30 }, (_, at) => long('lunatic', at)),
+  ];
+  await serve(page, skills as unknown as typeof SKILLS);
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  await page.goto('/raids/drum');
+  await expect(main(page).locator('.raid-pair')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const picker = main(page).getByRole('radiogroup', { name: '난이도' });
+  for (const pick of ['NORMAL', 'LUNATIC', 'HARD', 'INSANE', 'NORMAL', 'TORMENT', 'LUNATIC']) {
+    await picker.getByText(pick, { exact: true }).click();
+    await page.evaluate(async () => {
+      for (let at = 0; at < 5; at++) await new Promise(requestAnimationFrame);
+    });
+  }
+  expect(errors, 'page errors').toEqual([]);
+});

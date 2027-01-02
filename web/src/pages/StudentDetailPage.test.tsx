@@ -294,6 +294,7 @@ describe('tabs (68.6)', () => {
       '스킬',
       '고유 무기',
       '프로필',
+      '총력전·대결전',
     ]);
     expect(tab('능력치').getAttribute('aria-selected')).toBe('true');
     await click(tab('프로필'));
@@ -317,7 +318,7 @@ describe('tabs (68.6)', () => {
     await open('/students/101');
     fireEvent.keyDown(tab('능력치'), { key: 'ArrowLeft' });
     await act(() => settle());
-    expect(tab('프로필').getAttribute('aria-selected')).toBe('true');
+    expect(tab('총력전·대결전').getAttribute('aria-selected')).toBe('true');
   });
 });
 
@@ -728,6 +729,7 @@ describe('wide screen (user 2026-12-22)', () => {
       '스킬',
       '고유 무기',
       '프로필',
+      '총력전·대결전',
     ]);
     expect(tab('스킬').getAttribute('aria-selected')).toBe('true');
     expect(screen.getByRole('heading', { name: '능력치' })).toBeTruthy();
