@@ -389,13 +389,14 @@ function ChapterRow({
   return (
     <div
       id={id}
-      className={art.src ? 'ms-row has-art' : 'ms-row'}
+      className={row.pictureUrl ? 'ms-row has-art' : 'ms-row'}
       tabIndex={id ? -1 : undefined}
       data-landed={landed ? '' : undefined}
     >
-      {art.src && (
-        <span className="ms-art">
-          <img src={art.src} alt="" loading="lazy" onError={art.fail} />
+      {/* A picture that fails keeps its room as the plate, so nothing under it moves (91.3). */}
+      {row.pictureUrl && (
+        <span className={art.src ? 'ms-art' : 'ms-art is-plate'}>
+          {art.src && <img src={art.src} alt="" loading="lazy" onError={art.fail} />}
         </span>
       )}
       <div className="ms-text">{children}</div>

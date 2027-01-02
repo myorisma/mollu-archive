@@ -193,6 +193,14 @@
   object-fit: cover;
 }
 
+/* Once it fails, the same box as the plate (91.3): nothing under it moves. */
+.ms-art.is-plate {
+  display: block;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-s);
+  background: linear-gradient(135deg, var(--mist), var(--fog));
+}
+
 /* From 40rem of list: picture | words | dates, centred; no picture column without one. The dates
    are two fixed columns on one line, so they line up on every row (91.4). */
 @container ms-rows (inline-size >= 40rem) {

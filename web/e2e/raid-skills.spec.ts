@@ -143,6 +143,8 @@ test('at 1920 skills far taller than 능력치 stack under it, and a pick with f
 });
 
 // A pick with no skills leaves 능력치 alone; a pick with few skills after it goes beside again.
+// It holds because BossShell's reconsider, run on that pick, measures the pair just taken off the
+// page (a detached copy, height 0), finds it not tall and unstacks (review of PR 709).
 test('at 1920 a pick with few skills goes beside after a pick with none', async ({ page }) => {
   const only = (difficulty: string, name: string) => ({
     name,

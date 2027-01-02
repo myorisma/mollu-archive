@@ -218,10 +218,12 @@
 }
 
 /* The narrow card's banner band grows with its width, so the card grows with it (future.css):
-   10rem would cut its last line at the 30rem card of the wide layout (design, 2027-01-02). */
+   10rem would cut its last line at the 30rem card of the wide layout. 10rem stays its floor, so a
+   phone's card is as high as before (design, 2027-01-02). */
 @container card-column (inline-size < 34rem) {
   .raid-head .future-card {
     --card-h: auto;
+    min-height: 10rem;
   }
 }
 

@@ -347,6 +347,35 @@ test('a linked banner shows the plate while it loads and when it fails', async (
   await expect(page.locator('.ms-banner img')).toHaveCount(0);
 });
 
+// A picture above the landed half that fails after the jump keeps its room as the plate (91.3):
+// the landed row stays where the jump put it.
+test('a picture that fails after the jump moves no row under it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await serve(page, 'admin');
+  let fail = () => {};
+  const failed = new Promise<void>((resolve) => {
+    fail = resolve;
+  });
+  await page.route('**/favicon-32.png', async (route) => {
+    await failed;
+    await route.abort();
+  });
+  await page.goto(
+    `/stories/main#${encodeURIComponent('p2-Vol.1-아주-길게-지은-가짜-이름의-시험-편-c1-second')}`,
+  );
+  const landed = page.locator('[data-landed]');
+  await expect(landed).toBeFocused();
+  const top = () => landed.evaluate((row) => Math.round(row.getBoundingClientRect().top));
+  const before = await top();
+  fail();
+  await expect(page.locator('.ms-art img')).toHaveCount(0);
+  await page.evaluate(async () => {
+    for (let at = 0; at < 5; at++) await new Promise(requestAnimationFrame);
+  });
+  expect(await top()).toBe(before);
+  await expect(page.locator('.ms-art.is-plate')).toHaveCount(1);
+});
+
 test('a prologue row reads 「프롤로그」, and a home link lands on it with the mark', async ({
   page,
 }) => {

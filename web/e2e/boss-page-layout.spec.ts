@@ -284,8 +284,9 @@ const ICON = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><re
 // With neither picture the head card is the card of 52.1. In the narrow form (a column under
 // 34rem) its banner band grows with the card's width, so the card grows too: at the 30rem card of
 // the wide layout (from about 1750) no terrain, armour or attack word or icon goes below its
-// bottom (qa of PR 704), with the words alone and with the icons.
-for (const width of [1280, 1750, 1920, 2560])
+// bottom (qa of PR 704), with the words alone and with the icons. 10rem is its floor: a phone's
+// card stays 160px (design, 2027-01-02).
+for (const width of [320, 390, 1280, 1750, 1920, 2560])
   for (const icons of [false, true])
     test(`at ${width} the head card of 52.1 holds its last line whole${icons ? ', with icons' : ''}`, async ({
       page,
@@ -329,6 +330,13 @@ for (const width of [1280, 1750, 1920, 2560])
       expect(at.below, 'words below the card').toEqual([]);
       // Not scrollHeight: the words' navy fade (a ::before) runs 2rem past the card, which clips it.
       expect(at.over, 'nothing inside the card past its bottom').toEqual([]);
+      // A phone card keeps the 10rem floor: 160px in Chromium; WebKit's lines need 163.5 at 390,
+      // which 10rem alone would cut.
+      if (width <= 390)
+        expect(
+          (await card.boundingBox())?.height ?? 0,
+          'a phone card 160px at least',
+        ).toBeGreaterThanOrEqual(159);
       if (width === 1920) {
         // The left column still fits the window, so it stays sticky.
         const side = page.locator('.raid-side');
