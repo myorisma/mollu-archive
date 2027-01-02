@@ -42,7 +42,7 @@ import { ownedMap } from '../myStudents';
 import { presetOf } from '../treasurePresets';
 import { useArrivalFocusOnData } from '../useArrivalFocus';
 import { useEntryState, useScrollPlace } from '../useScrollPlace';
-import { BalancedParty, BonusTag, EventPickups, EventStages, PartyNotice } from './EventPageBlocks';
+import { BestParty, BonusTag, EventPickups, EventStages, PartyNotice } from './EventPageBlocks';
 import type { StageBonus } from './EventStageDetails';
 import { EventArt, EventsFailed } from './EventsPage';
 import { EventVideos, useEventVideo } from './EventVideos';
@@ -74,10 +74,12 @@ function CurrencyLists({
   currencies,
   students,
   owned,
+  bonus,
 }: {
   currencies: EventCurrency[];
   students: Student[];
   owned: ReadonlyMap<number, MyStudent> | null;
+  bonus: StageBonus | null;
 }) {
   const [chosen, choose] = useEntryState<number | null>('ev-currency', null);
   const tabbed = currencies.length > 1;
@@ -104,6 +106,8 @@ function CurrencyLists({
             {!tabbed && <CurrencyPicture url={currency.pictureUrl} />}
             <span className="ev-currency-name">{currencyTitle(currency)}</span>
           </h3>
+          {/* A member's best party for this currency, under its h3 or inside its tab (90.4). */}
+          {bonus && <BestParty bonus={bonus} currency={currency} students={students} />}
           <StudentPortraits>
             {bonusRows(bonusStudents(currency, students), owned).map((student) => (
               <Fragment key={student.id}>
@@ -221,8 +225,8 @@ type Answer =
 
 /**
  * `/stories/events/{eventId}`, one event (direction.md 90.2, 90.3; beta): the picture, the name and
- * a line per run, 픽업 학생 (90.8), then 영상 (90.9), 보너스 학생 with one section per currency and a member's
- * 균형 파티 (90.4), then 스테이지. An unknown or unreadable
+ * a line per run, 픽업 학생 (90.8), then 영상 (90.9), 보너스 학생 with one section per currency, each with a
+ * member's 내 최고 파티 (90.4), then 스테이지. An unknown or unreadable
  * ID is the site's not-found answer (home with its notice). The student list gives the names and
  * pictures; without it each student is "학생 {ID}" with the drawn shape. An event with a 보물찾기
  * preset links its simulator under the head. For a member, 내 학생 marks the not-owned students
@@ -425,7 +429,7 @@ export function EventPage({ eventId }: { eventId: string }) {
         </div>
       </div>
       <EventVideos event={event} eventVideo={eventVideo} />
-      {/* One h2, a currency per h3 (90.8) or per tab (90.10), and the 균형 파티 (90.4). */}
+      {/* One h2, a currency per h3 (90.8) or per tab (90.10), each with its 내 최고 파티 (90.4). */}
       <section className="ev-block is-first" aria-labelledby="ev-bonus-head">
         <h2 id="ev-bonus-head">재화 보너스 학생</h2>
         {/* Without the student list there are no rates: one failed box, guest and member alike
@@ -462,12 +466,10 @@ export function EventPage({ eventId }: { eventId: string }) {
             }}
           />
         )}
-        {/* The party is about every currency: above the tabs or the one list (90.10). */}
-        {bonus && <BalancedParty bonus={bonus} students={students} />}
         {currencies.length === 0 ? (
           <p className="ev-none">이 이벤트는 보너스 학생 정보가 없습니다.</p>
         ) : (
-          <CurrencyLists currencies={currencies} students={students} owned={owned} />
+          <CurrencyLists currencies={currencies} students={students} owned={owned} bonus={bonus} />
         )}
       </section>
       <EventStages event={event} bonus={bonus} eventVideo={eventVideo} />

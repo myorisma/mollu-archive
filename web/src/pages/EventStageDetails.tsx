@@ -192,6 +192,10 @@ function RunDetails({
   const hasCheck =
     bonus !== null && run.rewards.some((reward) => isBonusReward(reward, currencyIds));
   const rates = bonus?.rates ?? null;
+  // Two or more currencies raised here need a party each: one run may not give them all (spec 7).
+  const bonusItems = new Set(
+    run.rewards.filter((reward) => isBonusReward(reward, currencyIds)).map((each) => each.itemId),
+  );
   // aria-disabled does not stop a native box: while 내 학생 is not ready the press only asks why.
   const bonusOn = state.bonusOn && rates !== null;
   return (
@@ -288,7 +292,7 @@ function RunDetails({
             <span className="ev-rates-basis">
               {bonus.forecast && <ForecastTag />}
               <Tag tone="muted" look="soft" size="s">
-                {rates.basis === 'party' ? '균형 파티 기준' : '최대 배율 기준'}
+                {rates.basis === 'party' ? '재화별 최고 파티 기준' : '최대 배율 기준'}
               </Tag>
             </span>
             {bonus.currencies.map((currency) => (
@@ -300,10 +304,13 @@ function RunDetails({
               </span>
             ))}
           </p>
+          {bonusItems.size > 1 && (
+            <p className="ev-rates-note">재화마다 파티가 달라 한 번에 모두 얻을 수는 없어요.</p>
+          )}
           {bonus.guest && (
             <p className="ev-bonus-login">
               <button type="button" className="text-action" onClick={() => openLogin()}>
-                로그인하면 내 균형 파티로 계산해요
+                로그인하면 내 학생으로 계산해요
               </button>
             </p>
           )}

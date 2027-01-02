@@ -151,11 +151,6 @@
   margin-top: var(--space-4);
 }
 
-/* Under 균형 파티, which stands above the tabs (90.10): the blocks' 32px. */
-.ev-party + .ev-currency-tabs {
-  margin-top: var(--space-6);
-}
-
 .ev-currency-tabs .segments.is-plate > .segment {
   min-width: 0;
   gap: var(--space-2);
