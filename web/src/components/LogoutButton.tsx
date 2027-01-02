@@ -1,4 +1,4 @@
-import { type MouseEvent, useRef, useState } from 'react';
+import { type MouseEvent, useState } from 'react';
 import { useAccount } from '../account';
 import { errorMessage } from '../errorMessages';
 import { useToast } from './Toast';
@@ -21,16 +21,14 @@ type Props = {
  * that a failure leaves the focus on it. A failure is an error toast (65.5), until the next press.
  */
 export function LogoutButton({ className, onError }: Props) {
-  const { logOut, mayLogOut } = useAccount();
+  const { logOut, mayLogOut, holdLogoutFailure } = useAccount();
   const [sending, setSending] = useState(false);
   const toast = useToast();
-  const failed = useRef<(() => void) | null>(null);
+  // The failure goes at the next press, or once the person is no longer a member (account.tsx).
   const report =
     onError ??
-    ((message: string | null) => {
-      failed.current?.();
-      failed.current = message === null ? null : toast('error', message);
-    });
+    ((message: string | null) =>
+      holdLogoutFailure(message === null ? null : toast('error', message)));
 
   async function onClick(event: MouseEvent<HTMLButtonElement>) {
     if (sending) return;

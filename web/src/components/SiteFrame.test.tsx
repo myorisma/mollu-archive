@@ -902,6 +902,8 @@ describe('the logout failure band and the account (direction.md 31.1, 5.1)', () 
 
     expect(await within(foot).findByRole('button', { name: '로그인' })).toBeTruthy();
     expect(foot.querySelector('.frame-alert')).toBeNull();
+    // The failed logout's toast went with the member, too.
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
 
   it("shows a failed logout of the page as an error toast, not in the foot's band", async () => {

@@ -50,7 +50,7 @@ import { IgField, IgTextArea } from '../components/IgField';
 import { ExternalIcon } from '../components/icons';
 import { SubmitButton } from '../components/SubmitButton';
 import { ServerTag } from '../components/Tag';
-import { useToast } from '../components/Toast';
+import { useFailureToast, useToast } from '../components/Toast';
 import { rewardLabel } from '../coupons';
 import { errorMessage } from '../errorMessages';
 import { eventName, studentName } from '../forecast';
@@ -71,8 +71,10 @@ import { dateText } from '../tactic/format';
 import { useArrivalFocus } from '../useArrivalFocus';
 import { OfficialPictureBox } from './OfficialPictureBox';
 
-/** A refusal or a failure to show: the sentence, and the refused fields of a 400. */
-/** [field]: a problem with the typed value itself, with no list: it stays on the page too. */
+/**
+ * A refusal or a failure to show: the sentence, and the refused fields of a 400. [field]: a
+ * problem with the typed value itself, with no list: it stays on the page too.
+ */
 type Problem = { message: string; errors: ScheduleError[]; field?: true };
 
 function problemOf(error: unknown, failed: string): Problem {
@@ -249,16 +251,16 @@ export function AdminSchedulePage() {
  * the typed value, stays in its panel; a preview or save that failed otherwise is an error toast.
  */
 function useProblem(): [Problem | null, (problem: Problem | null) => void] {
-  const toast = useToast();
+  const failed = useFailureToast();
   const [problem, setProblem] = useState<Problem | null>(null);
+  // The error toast goes at the next try, as the panel does.
   const set = useCallback(
     (next: Problem | null) => {
-      if (next !== null && next.errors.length === 0 && !next.field) {
-        setProblem(null);
-        toast('error', next.message);
-      } else setProblem(next);
+      const toasted = next !== null && next.errors.length === 0 && !next.field;
+      failed(toasted ? next.message : null);
+      setProblem(toasted ? null : next);
     },
-    [toast],
+    [failed],
   );
   return [problem, set];
 }
@@ -1494,6 +1496,7 @@ function BaselineRow({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const toast = useToast();
+  const failed = useFailureToast();
 
   // A new stored date replaces the field, set while rendering: an effect would also run once
   // after the first render, in a later task, and wipe a date typed before it.
@@ -1508,6 +1511,7 @@ function BaselineRow({
     if (busy) return;
     setBusy(true);
     setProblem(null);
+    failed(null);
     const request: BaselinesRequest = { timeAttack: null, multiFloorRaid: null, pickup: null };
     for (const kind of all.kinds) {
       if (isBaselineKind(kind.kind))
@@ -1523,7 +1527,7 @@ function BaselineRow({
           ? scheduleErrors(error).map((entry) => REASON_MESSAGES[entry.reason])
           : [];
       if (refused.length > 0) setProblem(refused.join(' '));
-      else toast('error', errorMessage(error, '저장하지 못했습니다.'));
+      else failed(errorMessage(error, '저장하지 못했습니다.'));
     } finally {
       setBusy(false);
     }

@@ -1,7 +1,15 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { doneToast } from '../testing/toasts';
-import { doneTime, type ShowToast, shownOrder, stacked, ToastProvider, useToast } from './Toast';
+import {
+  doneTime,
+  type ShowToast,
+  shownOrder,
+  stacked,
+  ToastProvider,
+  useFailureToast,
+  useToast,
+} from './Toast';
 
 afterEach(() => {
   cleanup();
@@ -435,5 +443,28 @@ describe('the action toast (direction.md 65.4)', () => {
       const id = screen.getByRole('button', { name }).getAttribute('aria-describedby') ?? '';
       expect(document.getElementById(id)?.textContent).toBe('3명을 채웠습니다.');
     }
+  });
+});
+
+let fail: (text: string | null) => void = () => {};
+function Failing() {
+  fail = useFailureToast();
+  return null;
+}
+
+describe('useFailureToast', () => {
+  it('replaces the last failure with the next, and null only takes it away', async () => {
+    render(
+      <ToastProvider>
+        <Failing />
+      </ToastProvider>,
+    );
+    act(() => fail('처음 실패'));
+    expect(screen.getByText('처음 실패')).toBeTruthy();
+    act(() => fail('다음 실패'));
+    await waitFor(() => expect(screen.queryByText('처음 실패')).toBeNull());
+    expect(screen.getByText('다음 실패')).toBeTruthy();
+    act(() => fail(null));
+    await waitFor(() => expect(document.querySelector('.toast')).toBeNull());
   });
 });

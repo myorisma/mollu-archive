@@ -60,6 +60,22 @@ export function useToast(): ShowToast {
   return show;
 }
 
+/**
+ * An error toast that the next try takes away, as the line it replaced went on the next press
+ * (65.5 "From 2027-01-02"): a sentence replaces the last one, null only takes it away.
+ */
+export function useFailureToast(): (text: string | null) => void {
+  const toast = useToast();
+  const last = useRef<(() => void) | null>(null);
+  return useCallback(
+    (text: string | null) => {
+      last.current?.();
+      last.current = text === null ? null : toast('error', text);
+    },
+    [toast],
+  );
+}
+
 /** A done toast stays 4 s, 1 s more for every 20 characters over 20, at most 6 s (65.4). */
 export function doneTime(text: string): number {
   return Math.min(6000, 4000 + Math.floor(Math.max(0, text.length - 20) / 20) * 1000);

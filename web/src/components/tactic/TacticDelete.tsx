@@ -6,7 +6,7 @@ import type { MyTacticsState } from '../../pages/MyTacticsPage';
 import { Dialog } from '../Dialog';
 import { useGameButton } from '../GameButton';
 import { useLoginPopup } from '../LoginPopup';
-import { useToast } from '../Toast';
+import { useFailureToast } from '../Toast';
 import { shownTitle } from './TacticHead';
 
 /** The dialog's line after the title (direction.md 29.7, "2 짧게"). */
@@ -40,8 +40,7 @@ export function TacticDelete({ publicId, title }: { publicId: string; title: str
   const openLogin = useLoginPopup();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const toast = useToast();
-  const failed = useRef<(() => void) | null>(null);
+  const failed = useFailureToast();
   const opener = useRef<HTMLButtonElement>(null);
   // It removes something real: the red ig-danger, 취소 the white ig-sub (direction.md 5.2).
   const yes = useGameButton('danger', { small: true });
@@ -70,7 +69,7 @@ export function TacticDelete({ publicId, title }: { publicId: string; title: str
         openLogin({ hint: deleteLogin(true), returnFocus: opener });
         return;
       }
-      failed.current = toast('error', DELETE_FAILED);
+      failed(DELETE_FAILED);
     }
   }
 
@@ -87,8 +86,7 @@ export function TacticDelete({ publicId, title }: { publicId: string; title: str
         aria-label="택틱 삭제"
         aria-haspopup="dialog"
         onClick={() => {
-          failed.current?.();
-          failed.current = null;
+          failed(null);
           if (account.status === 'visitor') {
             openLogin({ hint: deleteLogin(account.sessionEnded === true), returnFocus: opener });
             return;

@@ -15,7 +15,7 @@ import { IgField, IgTextArea } from '../components/IgField';
 import { LoadFailed } from '../components/LoadFailed';
 import { useLoginPopup } from '../components/LoginPopup';
 import { Tag } from '../components/Tag';
-import { useToast } from '../components/Toast';
+import { useFailureToast, useToast } from '../components/Toast';
 import { errorMessage } from '../errorMessages';
 import {
   BODY_MAX,
@@ -191,7 +191,7 @@ function MemberInquiry({
   const [email, setEmail] = useState('');
   const [problems, setProblems] = useState<Problem[]>([]);
   // A send that failed with no field to fix: an error toast (65.5), until the next press.
-  const failure = useRef<(() => void) | null>(null);
+  const failure = useFailureToast();
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState<MyInquiry[]>([]);
   const fields = {
@@ -216,8 +216,7 @@ function MemberInquiry({
 
   async function submit() {
     if (sending) return;
-    failure.current?.();
-    failure.current = null;
+    failure(null);
     const found = problemsOf({ kind, reason, body, url, email });
     if (found.length > 0) {
       refuse(found);
@@ -248,7 +247,7 @@ function MemberInquiry({
         ...new Set(refused.flatMap((each) => PROBLEM_OF_PATH[each.path] ?? [])),
       ] as Problem[];
       if (mapped.length > 0) refuse(mapped);
-      else failure.current = toast('error', sendFailure(error));
+      else failure(sendFailure(error));
     } finally {
       setSending(false);
     }

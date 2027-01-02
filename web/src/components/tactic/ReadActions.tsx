@@ -20,7 +20,7 @@ import { FlagIcon, ForkIcon, HeartIcon, PencilIcon, PopupWindowIcon, ShareIcon }
 import { useLoginPopup } from '../LoginPopup';
 import { NEW_WINDOW, usePopupWindow } from '../PopupButton';
 import { ShareDialog } from '../ShareDialog';
-import { useToast } from '../Toast';
+import { useFailureToast } from '../Toast';
 import { AdminTacticTools } from './AdminTacticTools';
 import { shownTitle } from './TacticHead';
 
@@ -78,12 +78,7 @@ export function useReadActions({
   const [askFailure, setAskFailure] = useState<string | null>(null);
   /** The server said the tactic is hidden now, after the screen opened (403 `tacticHidden`). */
   const [hiddenSince, setHiddenSince] = useState(false);
-  const toast = useToast();
-  const failure = useRef<(() => void) | null>(null);
-  const setFailure = (text: string | null) => {
-    failure.current?.();
-    failure.current = text === null ? null : toast('error', text);
-  };
+  const setFailure = useFailureToast();
   const openLogin = useLoginPopup();
   const [sharing, setSharing] = useState(false);
   const openWindow = usePopupWindow('새 탭에서 팝업 창 열기');

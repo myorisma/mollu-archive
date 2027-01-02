@@ -121,6 +121,11 @@ a.toast-action {
   text-decoration: none;
 }
 
+/* The action's gap spaces the icon: the external icon's own margin would double it. */
+.toast-action .external-icon {
+  margin-inline-end: 0;
+}
+
 .toast-action + .toast-close {
   margin-inline-start: calc(-1 * var(--space-2));
 }

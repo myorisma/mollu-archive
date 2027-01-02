@@ -1,4 +1,13 @@
-import { act, cleanup, configure, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  configure,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import type { SuspendedMember } from '../api';
@@ -125,6 +134,23 @@ describe('AdminSettingsPage', () => {
     const line = screen.getByRole('alert');
     expect(line.closest('.toast.is-error')).not.toBeNull();
     expect(line.textContent).toBe('바꾸지 못했습니다. 권한이 없습니다.');
+  });
+
+  it('takes the failure toast away at the next press, which works', async () => {
+    let fail = true;
+    serve({
+      [`PUT ${SETTINGS}`]: (request) =>
+        fail ? problem(403, 'forbidden') : Response.json(request.body),
+    });
+    await open();
+    fireEvent.click(signupSwitch());
+    await act(() => settle());
+    expect(screen.getByRole('alert')).toBeTruthy();
+    fail = false;
+    fireEvent.click(signupSwitch());
+    await act(() => settle());
+    expect(signupSwitch().getAttribute('aria-checked')).toBe('false');
+    await waitFor(() => expect(document.querySelector('.toast.is-error')).toBeNull());
   });
 
   it('lists the suspended members, newest first, with the day and the reason', async () => {

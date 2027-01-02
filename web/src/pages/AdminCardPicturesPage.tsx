@@ -9,7 +9,7 @@ import { Announcer, useAnnounce } from '../components/Announcer';
 import { Dialog } from '../components/Dialog';
 import { useGameButton } from '../components/GameButton';
 import { IgField } from '../components/IgField';
-import { useToast } from '../components/Toast';
+import { useFailureToast, useToast } from '../components/Toast';
 import { errorMessage } from '../errorMessages';
 import { useArrivalFocus } from '../useArrivalFocus';
 
@@ -50,6 +50,7 @@ export function AdminCardPicturesPage() {
 function CardPicturesBody() {
   const announce = useAnnounce();
   const toast = useToast();
+  const removeFailed = useFailureToast();
   // It removes something real: the red ig-danger, 취소 the white ig-sub (direction.md 5.2).
   const yes = useGameButton('danger', { small: true });
   const no = useGameButton('sub', { small: true });
@@ -97,14 +98,14 @@ function CardPicturesBody() {
   async function onRemove() {
     if (removing || !found) return;
     setRemoving(true);
+    removeFailed(null);
     try {
       const { removed } = await removeCardPicture(found.pictureId);
       setFound(null);
       setAddress('');
       toast('done', `${removed}장을 지웠습니다. CDN에서 사라지기까지 몇 분 걸릴 수 있습니다.`);
     } catch (failure) {
-      toast(
-        'error',
+      removeFailed(
         failure instanceof ApiError && failure.code === 'pictureNotFound'
           ? '이미 지워진 그림입니다.'
           : '지우지 못했습니다. 다시 시도해 주세요.',

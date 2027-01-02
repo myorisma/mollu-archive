@@ -14,7 +14,7 @@ import { TacticNames } from '../tactic/names';
 import { StudentPicker } from './editor/StudentPicker';
 import { NamecardDialog } from './NamecardDialog';
 import { useFace } from './StudentFace';
-import { useToast } from './Toast';
+import { useFailureToast, useToast } from './Toast';
 
 const byName = (a: Student, b: Student) => a.name.localeCompare(b.name, 'ko') || a.id - b.id;
 
@@ -80,6 +80,7 @@ export function Namecard({ me }: { me: Me }) {
   const send = useSaveMe();
   const [students, setStudents] = useState<Students | null>(null);
   const [studentsFailed, setStudentsFailed] = useState(false);
+  const pressFailed = useFailureToast();
   const [decorating, setDecorating] = useState(false);
   const decorate = useRef<HTMLButtonElement>(null);
 
@@ -94,15 +95,16 @@ export function Namecard({ me }: { me: Me }) {
         const loaded = { list, names: new TacticNames(list, []) };
         setStudents(loaded);
         setStudentsFailed(false);
+        pressFailed(null);
         return loaded;
       } catch {
         if (signal?.aborted) return null;
         if (signal) setStudentsFailed(true);
-        else toast('error', STUDENTS_FAILED);
+        else pressFailed(STUDENTS_FAILED);
         return null;
       }
     },
-    [toast],
+    [pressFailed],
   );
 
   useEffect(() => {

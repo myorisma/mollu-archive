@@ -8,7 +8,7 @@ import { VisitorGuide } from '../components/Guards';
 import { IgField } from '../components/IgField';
 import { LoadFailed } from '../components/LoadFailed';
 import { SubmitButton } from '../components/SubmitButton';
-import { useToast } from '../components/Toast';
+import { useFailureToast } from '../components/Toast';
 import { errorMessage, hasCode } from '../errorMessages';
 import { type ConditionsDraft, completeConditions } from '../tactic/editor/conditions';
 import { readVideoUrl } from '../tactic/editor/cover';
@@ -76,8 +76,7 @@ function NewTacticForm() {
   const [sending, setSending] = useState(false);
   /** The server's list of places to fix; a failure without one is an error toast (65.5). */
   const [failure, setFailure] = useState<string[] | null>(null);
-  const toast = useToast();
-  const failed = useRef<(() => void) | null>(null);
+  const failed = useFailureToast();
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: attempt asks for the same list again
   useEffect(() => {
@@ -118,8 +117,7 @@ function NewTacticForm() {
     }
     setSending(true);
     setFailure(null);
-    failed.current?.();
-    failed.current = null;
+    failed(null);
     try {
       // An empty name is left out: the server names the tactic after the boss (spec 8).
       const made = await createTactic(title === '' ? conditions : { ...conditions, title });
@@ -135,7 +133,7 @@ function NewTacticForm() {
         setFailure([errorMessage(error), ...error.errors.map((each) => reasonText(each.reason))]);
         return;
       }
-      failed.current = toast('error', errorMessage(error, '택틱을 저장하지 못했습니다.'));
+      failed(errorMessage(error, '택틱을 저장하지 못했습니다.'));
     }
   }
 

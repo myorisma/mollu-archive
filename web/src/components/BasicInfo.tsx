@@ -15,7 +15,7 @@ import { codeMessage } from '../errorMessages';
 import { CopyButton, useCopyText } from './CopyButton';
 import { IgField } from './IgField';
 import { type SaveMe, type SaveRefusal, useSaveMe } from './Namecard';
-import { useToast } from './Toast';
+import { useFailureToast } from './Toast';
 
 /** The code rules of spec 6.2, as the server checks them; the placeholder is the format (65.1). */
 const CODES = {
@@ -174,8 +174,7 @@ function SettingField({
   const [draft, setDraft] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const toast = useToast();
-  const failedToast = useRef<(() => void) | null>(null);
+  const failedToast = useFailureToast();
   const [focus, setFocus] = useState<'field' | 'select' | null>(null);
   const composing = useRef(false);
   const caret = useRef<{
@@ -241,6 +240,7 @@ function SettingField({
     if (sending) return;
     setDraft(null);
     setProblem(null);
+    failedToast(null);
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -259,13 +259,13 @@ function SettingField({
       return;
     }
     setSending(true);
-    failedToast.current?.();
-    failedToast.current = null;
+    failedToast(null);
     const failed = await save(shown);
     setSending(false);
     if (failed !== null) {
-      if (failed.wrong) setProblem(failed.text);
-      else failedToast.current = toast('error', failed.text);
+      // The other kind of failure goes: a field error, or the toast.
+      setProblem(failed.wrong ? failed.text : null);
+      failedToast(failed.wrong ? null : failed.text);
       focusHere();
       return;
     }

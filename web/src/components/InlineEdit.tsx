@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { IgField } from './IgField';
 import type { SaveRefusal } from './Namecard';
-import { useToast } from './Toast';
+import { useFailureToast } from './Toast';
 
 /** What the view gets to open the field: the element the focus comes back to, and the opener. */
 export type Opener = { ref: RefObject<HTMLButtonElement | null>; open: () => void };
@@ -76,8 +76,7 @@ export function InlineEdit({
   const [draft, setDraft] = useState(value);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const toast = useToast();
-  const failedToast = useRef<(() => void) | null>(null);
+  const failedToast = useFailureToast();
   // Where the focus goes after the next draw: the field when it opens, the opener when it closes.
   const [focus, setFocus] = useState<'field' | 'opener' | null>(null);
 
@@ -106,6 +105,7 @@ export function InlineEdit({
     if (sending) return;
     toggle(false);
     setError(null);
+    failedToast(null);
     setFocus('opener');
   }
 
@@ -119,8 +119,7 @@ export function InlineEdit({
       return;
     }
     setSending(true);
-    failedToast.current?.();
-    failedToast.current = null;
+    failedToast(null);
     const failed = await save(draft);
     setSending(false);
     if (failed === null) {
@@ -128,8 +127,9 @@ export function InlineEdit({
       setFocus('opener');
       return;
     }
-    if (failed.wrong) setError(failed.text);
-    else failedToast.current = toast('error', failed.text);
+    // The other kind of failure goes: a field error, or the toast.
+    setError(failed.wrong ? failed.text : null);
+    failedToast(failed.wrong ? null : failed.text);
     field.current?.focus();
   }
 

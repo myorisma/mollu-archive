@@ -617,6 +617,8 @@ export function Editor({
     }
     // The removed pictures the server dropped come off the cards too, as on load (plan 3.1).
     if (dropped.length > 0) {
+      pictureToast.current?.();
+      pictureToast.current = null;
       const off = dropGonePictures(latestEdited.current, (id) => !dropped.includes(id));
       if (off.content !== latestEdited.current) replaceEdited(off.content);
       const lost = new Map(
@@ -639,6 +641,9 @@ export function Editor({
   useEffect(() => {
     void generation;
     history.clear();
+    // The content was replaced: the undo's 다시 실행 has nothing left to put back.
+    pictureToast.current?.();
+    pictureToast.current = null;
     historyChanged();
   }, [generation, history, historyChanged]);
   /** Counts the visits to text fields: typing in one visit is one entry. */
@@ -877,12 +882,13 @@ export function Editor({
         setReveal({ stepId: step.id });
       }
     }
-    // What was undone is a toast (65.5), read through its live region; a lost picture is said too.
+    // What was undone is a toast (65.5), read through its live region. An undo that took a picture
+    // off says only that, with 다시 실행 (design, PR 701).
     const done = `${way === 'undo' ? '실행 취소' : '다시 실행'}: ${entry.label}`;
     pictureToast.current?.();
     pictureToast.current = null;
     if (takenOff) {
-      pictureToast.current = toast('done', `${done}. ${PICTURE_NOTES.undo}`, {
+      pictureToast.current = toast('done', PICTURE_NOTES.undo, {
         label: '다시 실행',
         redo: true,
         run: () => redoPicture.current(),

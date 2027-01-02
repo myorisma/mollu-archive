@@ -681,12 +681,64 @@ describe('a picture the server no longer has, after an undo', () => {
 
     // The undo's own toast says it, with 다시 실행; the card has no line of its own.
     expect(card('s1').querySelector('.picture-note')).toBeNull();
+    // Only that sentence: no "실행 취소: …" before it (design, PR 701).
     const pill = document.querySelector('.toast:has(.toast-action)') as HTMLElement;
-    expect(pill.textContent).toContain('되돌리기로 이 카드의 그림이 빠졌습니다');
+    expect(pill.querySelector('.toast-text')?.textContent).toBe(
+      '되돌리기로 이 카드의 그림이 빠졌습니다',
+    );
     fireEvent.click(within(pill).getByRole('button', { name: '다시 실행' }));
     await act(() => settle());
     expect(within(card('s1')).getByRole('img', { name: '카드 그림 · 6.5' })).toBeTruthy();
     expect(card('s1').querySelector('.picture-note')).toBeNull();
+  });
+
+  const undoToast = () => document.querySelector('.toast:has(.toast-action)');
+
+  it('takes its toast away when a save drops pictures from the cards', async () => {
+    editServer(
+      { [UPLOAD]: () => uploaded('p_new'), [PUT]: () => answerSaved(['p_kept'], '바뀐 제목') },
+      tacticWith({ s2: 'p_kept' }, ['p_kept']),
+    );
+    await openEditor();
+    fireEvent.change(screen.getByRole('textbox', { name: '택틱 제목' }), {
+      target: { value: '바뀐 제목' },
+    });
+    openCard('코스트 6.5');
+    await choose('s1');
+    fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
+    await act(() => settle());
+    expect(undoToast()).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await act(() => settle());
+    await waitFor(() => expect(undoToast()).toBeNull());
+  });
+
+  it('takes its toast away when the content is replaced (버리기)', async () => {
+    const draft = { v: 2, tactic: { ...tacticWith({}, []).tactic, title: '임시저장 제목' } };
+    editServer(
+      {
+        [UPLOAD]: () => uploaded('p_new'),
+        'PUT /api/v1/tactics/T1/draft': () =>
+          Response.json({ revision: 4, draftSavedAt: '2026-11-28T02:00:00Z' }),
+        'DELETE /api/v1/tactics/T1/draft?*': () => Response.json({ revision: 5 }),
+      },
+      tacticWith({}, [], { draft, draftSavedAt: '2026-11-28T01:00:00Z' }),
+    );
+    await openEditor();
+    fireEvent.click(screen.getByRole('button', { name: '이어서 편집' }));
+    await act(() => settle());
+    openCard('코스트 6.5');
+    await choose('s1');
+    fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
+    await act(() => settle());
+    expect(undoToast()).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: '버리기' }));
+    const dialog = screen.getByRole('dialog', { name: '임시저장본을 버릴까요?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: '버리기' }));
+    await act(() => settle());
+    await waitFor(() => expect(undoToast()).toBeNull());
   });
 
   it('is dropped when the undo crosses the save that deleted it, with no [다시 실행]', async () => {

@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { PopupWindowIcon } from './icons';
 import { useToast } from './Toast';
 
@@ -32,6 +32,8 @@ export function usePopupWindow(linkWords: string) {
   const toast = useToast();
   const shown = useRef<Window | null>(null);
   const blocked = useRef<(() => void) | null>(null);
+  // The toast tells about this screen's window: it goes with the screen.
+  useEffect(() => () => blocked.current?.(), []);
   function open(url: string, name: string, features: string) {
     if (shown.current && !shown.current.closed) {
       shown.current.focus();

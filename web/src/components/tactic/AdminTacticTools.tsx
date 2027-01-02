@@ -4,7 +4,7 @@ import { errorMessage } from '../../errorMessages';
 import { towards } from '../../tactic/particles';
 import { useGameButton } from '../GameButton';
 import { ReasonDialog } from '../ReasonDialog';
-import { useToast } from '../Toast';
+import { useFailureToast, useToast } from '../Toast';
 
 /**
  * The admin's row on a tactic they did not write (direction.md 66.6; spec 11.4): "숨기기" or
@@ -30,6 +30,7 @@ export function AdminTacticTools({
   onHiddenChanged: (hidden: boolean) => void;
 }) {
   const toast = useToast();
+  const unhideFailed = useFailureToast();
   const [asking, setAsking] = useState<'hide' | 'suspend' | 'rename' | null>(null);
   const [busy, setBusy] = useState(false);
   // 숨기기 and 숨김 풀기 take each other's place: one ref, and after a change the focus goes to the
@@ -49,12 +50,13 @@ export function AdminTacticTools({
   async function unhide() {
     if (busy) return;
     setBusy(true);
+    unhideFailed(null);
     try {
       await unhideTactic(publicId);
       onHiddenChanged(false);
       toast('done', '숨김을 풀었습니다.');
     } catch (error: unknown) {
-      toast('error', errorMessage(error, '숨김을 풀지 못했습니다.'));
+      unhideFailed(errorMessage(error, '숨김을 풀지 못했습니다.'));
     } finally {
       setBusy(false);
     }

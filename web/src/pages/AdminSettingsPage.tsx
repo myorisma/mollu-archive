@@ -7,7 +7,7 @@ import {
   type SuspendedMember,
   unsuspendMember,
 } from '../api';
-import { useToast } from '../components/Toast';
+import { useFailureToast, useToast } from '../components/Toast';
 import { errorMessage } from '../errorMessages';
 import { dateText } from '../tactic/format';
 import { useArrivalFocus } from '../useArrivalFocus';
@@ -48,7 +48,7 @@ function SignupSection() {
   const labelId = useId();
   const [settings, setSettings] = useState<Loaded<AdminSettings>>({ status: 'loading' });
   const [sending, setSending] = useState(false);
-  const toast = useToast();
+  const failed = useFailureToast();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -63,10 +63,11 @@ function SignupSection() {
   async function toggle(open: boolean) {
     if (sending) return;
     setSending(true);
+    failed(null);
     try {
       setSettings({ status: 'loaded', value: await changeAdminSettings({ signupOpen: !open }) });
     } catch (failure) {
-      toast('error', errorMessage(failure, '바꾸지 못했습니다.'));
+      failed(errorMessage(failure, '바꾸지 못했습니다.'));
     } finally {
       setSending(false);
     }
@@ -119,6 +120,7 @@ function SuspendedSection() {
   const [members, setMembers] = useState<Loaded<SuspendedMember[]>>({ status: 'loading' });
   const [lifting, setLifting] = useState<number | null>(null);
   const toast = useToast();
+  const failed = useFailureToast();
   const sectionHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -134,6 +136,7 @@ function SuspendedSection() {
   async function lift(member: SuspendedMember) {
     if (lifting !== null) return;
     setLifting(member.id);
+    failed(null);
     try {
       await unsuspendMember(member.id);
       setMembers((now) =>
@@ -146,7 +149,7 @@ function SuspendedSection() {
       sectionHeading.current?.focus();
       toast('done', `${member.displayName} 선생님의 정지를 풀었습니다.`);
     } catch (failure) {
-      toast('error', errorMessage(failure, '정지를 풀지 못했습니다.'));
+      failed(errorMessage(failure, '정지를 풀지 못했습니다.'));
     } finally {
       setLifting(null);
     }
