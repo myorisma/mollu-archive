@@ -1204,7 +1204,9 @@ class BaseDataApiTest : BaseDataDbTest() {
                     mollu.archive.basedata.RewardKind.entries,
                     RaidGrade.entries,
                 ).map { entries -> entries.map { it.code } } +
-                listOf(RankServer.entries.map { it.code })
+                listOf(RankServer.entries.map { it.code }) +
+                // 보스 통계's rank groups (japan ranking stats plan 11): `within` and `rankGroups[].within`.
+                listOf(listOf("platinum"), listOf("top1000", "platinum"))
         val enums = enums(document)
         assertTrue(enums.isNotEmpty())
         enums.forEach { assertTrue(it.filterNotNull() in codeLists, "not a list of codes: $it") }

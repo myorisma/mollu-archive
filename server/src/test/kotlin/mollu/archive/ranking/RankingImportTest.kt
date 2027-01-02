@@ -294,6 +294,8 @@ class RankingImportTest {
         assertEquals(0, dsl.fetchCount(dsl.selectFrom("ranking_student_usage").where("season_id = ?", seasonId)))
         assertEquals(0, dsl.fetchCount(dsl.selectFrom("ranking_fewest_weapon_clears").where("season_id = ?", seasonId)))
         assertEquals(2, dsl.fetchCount(dsl.selectFrom("ranking_difficulties").where("season_id = ?", seasonId)))
+        // The clears by rank are left out with the sets.
+        assertEquals(0, dsl.fetchCount(dsl.selectFrom("ranking_clear_pages").where("season_id = ?", seasonId)))
     }
 
     @Test
@@ -764,8 +766,292 @@ class RankingImportTest {
         }
     }
 
+    // Every run of 10,050 has teams: 102 on odd ranks and 101 on even ones; below rank 100 a second party
+    // with 105 borrowed.
+    private val everyRun =
+        """
+        insert into complete_runs select crunid, point, rank from all_runs;
+        insert into runs select rank, crunid from all_runs;
+        insert into students select case when rank % 2 = 0 then 101 else 102 end, 'five', 90, 0, false, rank, false
+          from all_runs;
+        insert into runs select rank + 100000, crunid from all_runs where rank > 100;
+        insert into students select 105, 'UE40', 90, 0, true, rank + 100000, false from all_runs where rank > 100;
+        """.trimIndent()
+
+    @Test
+    fun `a 총력전 raid stores its rows by rank down to the platinum rank, in one pass`() {
+        val (db, runs) = totalAssault("by-rank", everyRun, runs = 10_050)
+        val seasonId = import.import(raid(Content.TOTAL_ASSAULT, "S43", "2022-12-07"), db, runs)
+
+        // Every band to the platinum rank of 2022-12-07 (10,000), none past the last run.
+        val bands =
+            dsl
+                .fetch(
+                    "select rank_to, parties::int, clears from ranking_party_counts " +
+                        "where season_id = ? and armor_type is null order by rank_to, parties",
+                    seasonId,
+                ).map { it.intoList() }
+        assertEquals(
+            listOf<List<Any?>>(
+                listOf(100, 1, 100),
+                listOf(500, 1, 100),
+                listOf(500, 2, 400),
+            ),
+            bands.take(3),
+        )
+        assertEquals(listOf(10_000, 2, 9_900), bands.last())
+        assertEquals(setOf(100, 500, 1_000, 2_000, 5_000, 10_000), bands.map { it[0] }.toSet())
+
+        // The platinum group of the sets has no difficulty; the rows by difficulty have no rank_to.
+        assertEquals(
+            listOf<List<Any?>>(listOf(null, 10_000, 4), listOf("extreme", null, 4), listOf("insane", null, 2)),
+            dsl
+                .fetch(
+                    "select difficulty, rank_to, count(*)::int from ranking_compositions where season_id = ? " +
+                        "group by 1, 2 order by 1 nulls first",
+                    seasonId,
+                ).map { it.intoList() },
+        )
+        assertEquals(
+            listOf<List<Any?>>(listOf(1_000, 500, 0, 900), listOf(10_000, 5_000, 0, 9_900)),
+            dsl
+                .fetch(
+                    "select rank_to, (select clears from ranking_student_usage x where x.season_id = u.season_id " +
+                        "and x.rank_to = u.rank_to and x.student_id = 101), own_clears, assist_clears " +
+                        "from ranking_student_usage u where season_id = ? and student_id = 105 " +
+                        "and rank_to is not null order by rank_to",
+                    seasonId,
+                ).map { it.intoList() },
+        )
+        assertEquals(
+            0,
+            dsl.fetchCount(
+                dsl.selectFrom("ranking_fewest_weapon_clears").where("season_id = ? and difficulty is null", seasonId),
+            ),
+        )
+
+        // The clears to the platinum rank, 50 a page.
+        val pages =
+            dsl.fetch(
+                "select page, first_rank, last_rank, clears::int, items from ranking_clear_pages where season_id = ? order by page",
+                seasonId,
+            )
+        assertEquals(200, pages.size)
+        assertEquals(listOf<Any?>(1, 1, 50, 50), pages.first().intoList().take(4))
+        assertEquals(listOf<Any?>(200, 9_951, 10_000, 50), pages.last().intoList().take(4))
+        assertTrue(
+            pages
+                .first()
+                .get("items")
+                .toString()
+                .startsWith("""[[1,99999,[[[102,"star5",false]]]],"""),
+        )
+        assertTrue(
+            pages
+                .last()
+                .get("items")
+                .toString()
+                .endsWith("""[10000,40000,[[[101,"star5",false]],[[105,"weapon2",true]]]]]"""),
+        )
+
+        // The cut is 40,000, 59,999 points under 1위: finer bars of 1,000 points, over the whole shorter file.
+        val bars = dsl.fetchValue("select score_bars::text from ranking_raids where season_id = ?", seasonId)
+        val near = json.readTree(bars.toString())["near"]
+        assertEquals(1_000, near["width"].intValue())
+        assertEquals(10_050, near["bars"].values().sumOf { it[1].intValue() })
+        assertEquals(0, dsl.fetchCount(dsl.selectFrom("ranking_armor_scores").where("season_id = ?", seasonId)))
+    }
+
+    @Test
+    fun `a 대결전 raid stores a cut, a curve and score bars per armour type, without the zeros`() {
+        val (db, runs) =
+            grandAssault(
+                "per-type",
+                "insert into combined_difficulty_stats values (['Insane', 'Torment'], 2, 0, 0, 0), " +
+                    "(['Insane', 'Insane'], 2, 0, 0, 0), " +
+                    "(['Extreme', 'Insane'], 1, 0, 0, 0), (['Extreme', 'None'], 1, 0, 0, 0)",
+            )
+        val seasonId = import.import(raid(Content.GRAND_ASSAULT, "S40", "2026-12-16", tops), db, runs)
+        assertEquals(
+            listOf<List<Any?>>(
+                listOf("light", 5, null, "[[1,900],[2,890],[3,500],[4,490],[5,480]]", BARS.format(5)),
+                listOf("special", 6, null, "[[1,400],[2,400],[3,400],[4,400],[5,100],[6,100]]", BARS.format(6)),
+            ),
+            dsl
+                .fetch(
+                    "select armor_type, runs, cut, curve::text, score_bars::text from ranking_armor_scores " +
+                        "where season_id = ? order by armor_type",
+                    seasonId,
+                ).map { row -> row.intoList().map { if (it is String) it.replace(" ", "") else it } },
+        )
+        // The pages of each type, by the season's rank, with that type's score.
+        assertEquals(
+            listOf<List<Any?>>(
+                listOf(
+                    "light",
+                    """[[1,900,[[[101,"weapon1",false],[102,"star5",true]]]],[3,500,[[[101,"weapon1",false]]]]]""",
+                ),
+                listOf("special", """[[2,400,[[[103,"weapon4",false]]]]]"""),
+            ),
+            dsl
+                .fetch(
+                    "select armor_type, items from ranking_clear_pages where season_id = ? order by armor_type",
+                    seasonId,
+                ).map { it.intoList() },
+        )
+    }
+
+    @Test
+    fun `a 대결전 raid stores its bands, rank groups and pages under each armour type`() {
+        // 1,200 ranks, every one with teams in both types. Light: 101 alone; Special: 103, and on even
+        // ranks a second party with 104. The counts fail their checks, so the rows have no difficulty.
+        val db = dir.resolve("ga-by-rank.db")
+        val parquet = dir.resolve("ga-by-rank.parquet")
+        duck(db) {
+            execute(
+                "create table all_runs as select (r * 7)::UBIGINT crunid, (3000000 - 2 * r)::UINTEGER point, " +
+                    "r::UINTEGER rank, (1000000 - r)::INTEGER Special_point, (2000000 - r)::INTEGER Light_point " +
+                    "from range(1, 1201) t(r)",
+            )
+            execute("create table complete_runs as select * from all_runs")
+            execute(
+                "create table combined_difficulty_stats (difficulties VARCHAR[], run_count UINTEGER, " +
+                    "avg_total_points DOUBLE, min_total_points UINTEGER, max_total_points UINTEGER)",
+            )
+            execute("insert into combined_difficulty_stats values (['Insane', 'Torment'], 1, 0, 0, 0)")
+            for (armor in listOf("Light", "Special")) {
+                execute("create table runs_$armor (runid UINTEGER, crunid UBIGINT)")
+                execute(
+                    "create table students_$armor (sid INTEGER, build ENUM('one', 'two', 'three', 'four', " +
+                        "'five', 'UE30', 'UE40', 'UE50', 'UE60'), " +
+                        "level UTINYINT, slot UTINYINT, assist BOOLEAN, runid UINTEGER, mulligan UTINYINT)",
+                )
+                execute("insert into runs_$armor select rank, crunid from all_runs")
+            }
+            execute("insert into students_Light select 101, 'five', 90, 0, false, rank, 0 from all_runs")
+            execute("insert into students_Special select 103, 'five', 90, 0, false, rank, 0 from all_runs")
+            execute("insert into runs_Special select rank + 10000, crunid from all_runs where rank % 2 = 0")
+            execute(
+                "insert into students_Special select 104, 'four', 90, 0, false, rank + 10000, 0 " +
+                    "from all_runs where rank % 2 = 0",
+            )
+            execute("copy (select * from all_runs order by rank) to '${sql(parquet)}' (format parquet)")
+            execute("drop table all_runs")
+        }
+        val seasonId =
+            import.import(
+                raid(Content.GRAND_ASSAULT, "S40", "2026-12-16", tops),
+                RankingDownload(db, null, null),
+                RankingDownload(parquet, null, null),
+            )
+
+        assertEquals(
+            1_200,
+            dsl.fetchValue("select teams_complete_to_rank from ranking_raids where season_id = ?", seasonId),
+        )
+        assertEquals(
+            listOf<List<Any?>>(
+                listOf("light", 100, 1, 100),
+                listOf("light", 500, 1, 500),
+                listOf("light", 1_000, 1, 1_000),
+                listOf("special", 100, 1, 50),
+                listOf("special", 100, 2, 50),
+                listOf("special", 500, 1, 250),
+                listOf("special", 500, 2, 250),
+                listOf("special", 1_000, 1, 500),
+                listOf("special", 1_000, 2, 500),
+            ),
+            dsl
+                .fetch(
+                    "select armor_type, rank_to, parties::int, clears from ranking_party_counts " +
+                        "where season_id = ? order by 1, 2, 3",
+                    seasonId,
+                ).map { it.intoList() },
+        )
+        // The usage to rank 1,000 per type; no platinum group, as the teams stop before rank 20,000.
+        assertEquals(
+            listOf<List<Any?>>(
+                listOf("light", 101, 1_000),
+                listOf("special", 103, 1_000),
+                listOf("special", 104, 500),
+            ),
+            dsl
+                .fetch(
+                    "select armor_type, student_id, clears from ranking_student_usage " +
+                        "where season_id = ? and rank_to = 1000 order by 1, 2",
+                    seasonId,
+                ).map { it.intoList() },
+        )
+        assertEquals(
+            0,
+            dsl.fetchValue(
+                "select count(*)::int from ranking_compositions where season_id = ? and rank_to is not null",
+                seasonId,
+            ),
+        )
+        assertEquals(
+            listOf<List<Any?>>(listOf("light", 24, 1_200), listOf("special", 24, 1_200)),
+            dsl
+                .fetch(
+                    "select armor_type, count(*)::int, sum(clears)::int from ranking_clear_pages " +
+                        "where season_id = ? group by 1 order by 1",
+                    seasonId,
+                ).map { it.intoList() },
+        )
+    }
+
+    @Test
+    fun `an armour type's curve keeps both sides of its difficulty borders, and every place under 100 runs`() {
+        // A straight line of 1,000 runs: without borders the curve needs nothing between its ends.
+        val line = IntArray(1_000) { 1_000_000 - it }
+        val bands =
+            ArmorBands(
+                ArmorType.LIGHT,
+                listOf(
+                    Band(Difficulty.TORMENT, 300, 999_701, 1_000_000),
+                    Band(Difficulty.INSANE, 700, 999_001, 999_700),
+                ),
+                0,
+            )
+
+        fun ranks(bands: ArmorBands?) =
+            import
+                .armorScore("line", ArmorType.LIGHT, line, bands, 500)!!
+                .curve
+                .map { it[0] }
+                .toSet()
+        assertTrue(ranks(bands).containsAll(listOf(300, 301, 500, 501)))
+        val plain = ranks(null)
+        assertTrue(plain.containsAll(listOf(500, 501)))
+        assertFalse(300 in plain || 301 in plain)
+
+        // Under 100 runs, every place; no cut above the last one.
+        val few = import.armorScore("few", ArmorType.LIGHT, IntArray(50) { 5_000 - it * 7 }, bands, 500)!!
+        assertEquals((1..50).toList(), few.curve.map { it[0] })
+        assertNull(few.cut)
+    }
+
+    @Test
+    fun `an armour type whose curve passes its limits gets no row and a log line`(output: CapturedOutput) {
+        // A step of 1,000 points every two places: a point at every place, past the 20,000 allowed.
+        val stairs = IntArray(50_000) { 100_000_000 - it / 2 * 1_000 }
+        assertNull(import.armorScore("stairs", ArmorType.LIGHT, stairs, null, 20_000))
+        assertTrue(
+            output.all.lines().any {
+                " WARN " in it &&
+                    "stairs: armour type light has no cut or graph of its own: the curve needs more than" in it
+            },
+        )
+        val zeros = intArrayOf(300, 200, 0, 0)
+        val kept = import.armorScore("zeros", ArmorType.SPECIAL, zeros, null, 2)!!
+        assertEquals(listOf(2, 200), listOf(kept.runs, kept.cut))
+    }
+
     private companion object {
         val STUDENTS = listOf(101, 102, 103, 104, 105, 106)
+
+        /** One bar of 10,000 points from 0, with a count of clears. */
+        const val BARS = """{"bars":[[0,%d]],"width":10000}"""
 
         /** Marks the seasons this test writes. */
         const val OURS = "cast('{\"rankingTest\": true}' as jsonb)"

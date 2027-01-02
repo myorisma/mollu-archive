@@ -4,9 +4,12 @@ import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
 import mollu.archive.basedata.Terrain
+import mollu.archive.jooq.tables.references.RANKING_ARMOR_SCORES
+import mollu.archive.jooq.tables.references.RANKING_CLEAR_PAGES
 import mollu.archive.jooq.tables.references.RANKING_COMPOSITIONS
 import mollu.archive.jooq.tables.references.RANKING_DIFFICULTIES
 import mollu.archive.jooq.tables.references.RANKING_FEWEST_WEAPON_CLEARS
+import mollu.archive.jooq.tables.references.RANKING_PARTY_COUNTS
 import mollu.archive.jooq.tables.references.RANKING_RAIDS
 import mollu.archive.jooq.tables.references.RANKING_STUDENT_USAGE
 import mollu.archive.jooq.tables.references.SEASONS
@@ -42,6 +45,15 @@ data class DifficultyRow(
     val scoreTo: Int?,
 )
 
+/** One 대결전 armour type by its own scores, without the zeros (plan 11). */
+class ArmorScoreRow(
+    val armor: ArmorType,
+    val runs: Int,
+    val cut: Int?,
+    val curve: List<IntArray>,
+    val scoreBars: RankingScoreBars,
+)
+
 /** What one raid's files give, before it is written. */
 class RaidData(
     val runs: Int,
@@ -56,6 +68,10 @@ class RaidData(
     val scoreBars: RankingScoreBars,
     val difficulties: List<DifficultyRow>,
     val buckets: Map<Bucket, BucketTally>,
+    /** 대결전: one per armour type whose curve keeps the limits. */
+    val armorScores: List<ArmorScoreRow> = emptyList(),
+    /** The rows by rank; null when the team tables are left out. */
+    val byRank: RankTally? = null,
 )
 
 /**
@@ -193,6 +209,7 @@ class RankingImport(
         val borders = mutableListOf(platinum)
         val armors: List<ArmorType?>
         val difficultyOf: (ArmorType?, Clear) -> Difficulty?
+        var armorScores = emptyList<ArmorScoreRow>()
         if (raid.content == Content.TOTAL_ASSAULT) {
             armors = listOf(null)
             val stats = files.difficultyStats()?.takeIf { coversEveryRun(it, scores) }
@@ -225,11 +242,12 @@ class RankingImport(
                 val manifest = raid.topDifficulties.keys.map { it.code }
                 throw RaidRefusedException("armour types ${armors.map { it.code }} are not the manifest's $manifest")
             }
-            val bands = grandAssaultBands(name, raid, files, armors)
+            val sortedScores = armors.associateWith { files.armorScores(it) }
+            val bands = grandAssaultBands(name, raid, files, armors, sortedScores)
             armors.forEach { armor ->
                 val own = bands?.getValue(armor)
                 if (own == null) {
-                    val sorted = files.armorScores(armor)
+                    val sorted = sortedScores.getValue(armor)
                     difficulties +=
                         DifficultyRow(
                             Bucket(armor, null),
@@ -249,6 +267,8 @@ class RankingImport(
                 }
             }
             difficultyOf = { armor, clear -> bands?.getValue(armor!!)?.difficultyOf(clear.score) }
+            armorScores =
+                armors.mapNotNull { armorScore(name, it, sortedScores.getValue(it), bands?.get(it), platinum) }
         }
 
         val teamArmors = armors.filter { files.hasTeams(it) }
@@ -279,6 +299,8 @@ class RankingImport(
         var teamBreak: String? = null
         var sets = 0
         var seen = 0
+        // The clears come in rank order, so the rows by rank are counted in the same pass (plan 11).
+        val byRank = RankTally(platinum, completeTo)
         // A team table that breaks leaves the teams out, not the raid: the cut and the curve come from the
         // parquet (plan 8). Unknown students still refuse the raid, to be fetched again (plan 4).
         try {
@@ -313,6 +335,8 @@ class RankingImport(
                     val before = tally.compositions.size
                     tally.add(clear)
                     sets += tally.compositions.size - before
+                    // The sets of the platinum group count towards the same limit (plan 11 "Memory").
+                    sets += byRank.add(armor, clear)
                     // The tallies live on the heap: past this many sets of parties the file is not one we know.
                     if (sets > MAX_SETS) throw RaidRefusedException("more than $MAX_SETS sets of parties")
                 }
@@ -386,9 +410,53 @@ class RankingImport(
             platinumRank = platinum,
             cut = RankingCurve.cut(scores, platinum),
             curve = RankingCurve.points(scores, borders, platinum),
-            scoreBars = RankingScoreBars.of(scores),
+            scoreBars = RankingScoreBars.of(scores, platinum),
             difficulties = difficulties,
             buckets = kept,
+            armorScores = armorScores,
+            // The same clears as the sets, or none (plan 11).
+            byRank = byRank.takeIf { leftOutReason == null },
+        )
+    }
+
+    /**
+     * One 대결전 armour type by its own scores without the zeros (plan 11): the cut at the season's
+     * platinum rank in that order, the curve with both sides of the cut and of the type's difficulty
+     * borders, and the score bars. Null, and a log line, when the curve passes its limits: the raid and
+     * the other types are kept.
+     */
+    internal fun armorScore(
+        name: String,
+        armor: ArmorType,
+        sortedScores: IntArray,
+        bands: ArmorBands?,
+        platinum: Int,
+    ): ArmorScoreRow? {
+        val played = sortedScores.copyOf(sortedScores.count { it > 0 })
+        val borders = mutableListOf(platinum)
+        bands
+            ?.bands
+            ?.runningFold(0) { at, band -> at + band.runs }
+            ?.drop(1)
+            ?.let { borders += it }
+        val curve =
+            try {
+                RankingCurve.points(played, borders, platinum)
+            } catch (e: RaidRefusedException) {
+                log.warn(
+                    "Ranking raid {}: armour type {} has no cut or graph of its own: {}",
+                    name,
+                    armor.code,
+                    e.message,
+                )
+                return null
+            }
+        return ArmorScoreRow(
+            armor,
+            played.size,
+            RankingCurve.cut(played, platinum),
+            curve,
+            RankingScoreBars.of(played, platinum),
         )
     }
 
@@ -427,6 +495,7 @@ class RankingImport(
         raid: ManifestRaid,
         files: RankingFiles,
         armors: List<ArmorType>,
+        sortedScores: Map<ArmorType, IntArray>,
     ): Map<ArmorType, ArmorBands>? {
         val counts = files.combinedCounts(armors)
         if (counts == null) {
@@ -439,7 +508,7 @@ class RankingImport(
                 val result =
                     RankingBands.derive(
                         armor,
-                        files.armorScores(armor),
+                        sortedScores.getValue(armor),
                         counts.getValue(armor),
                         raid.topDifficulties[armor],
                     )
@@ -525,9 +594,16 @@ class RankingImport(
                     },
                 ).execute()
 
-            for ((bucket, tally) in data.buckets) {
-                val armor = bucket.armor?.code
-                val difficulty = bucket.difficulty?.code
+            // The rank groups have no difficulty (plan 11); the rows by difficulty have no rank_to.
+            val rows =
+                data.buckets.map { (bucket, tally) -> Triple(bucket.armor, bucket.difficulty?.code, null) to tally } +
+                    data.byRank?.groupTallies.orEmpty().map { (key, tally) ->
+                        Triple(key.first, null, key.second) to
+                            tally
+                    }
+            for ((key, tally) in rows) {
+                val (group, difficulty, rankTo) = key
+                val armor = group?.code
                 tally.compositions.values.chunked(BATCH).forEach { chunk ->
                     tx
                         .batchInsert(
@@ -541,6 +617,7 @@ class RankingImport(
                                     partyCount = set.parties.size.toShort()
                                     clears = set.clears
                                     bestRank = set.bestRank
+                                    this.rankTo = rankTo
                                 }
                             },
                         ).execute()
@@ -560,10 +637,12 @@ class RankingImport(
                                     JSON.valueOf(json.writeValueAsString(usage.ownBuilds.mapKeys { it.key.code }))
                                 assistBuilds =
                                     JSON.valueOf(json.writeValueAsString(usage.assistBuilds.mapKeys { it.key.code }))
+                                this.rankTo = rankTo
                             }
                         },
                     ).execute()
-                tally.fewest?.let { fewest ->
+                // Not kept for the rank groups: nobody asked for it (plan 11).
+                tally.fewest?.takeIf { rankTo == null }?.let { fewest ->
                     tx
                         .insertInto(RANKING_FEWEST_WEAPON_CLEARS)
                         .set(RANKING_FEWEST_WEAPON_CLEARS.SEASON_ID, seasonId)
@@ -589,6 +668,53 @@ class RankingImport(
                                     },
                                 ),
                             ),
+                        ).execute()
+                }
+            }
+
+            tx
+                .batchInsert(
+                    data.armorScores.map { row ->
+                        tx.newRecord(RANKING_ARMOR_SCORES).apply {
+                            this.seasonId = seasonId
+                            armorType = row.armor.code
+                            this.runs = row.runs
+                            cut = row.cut
+                            curve = JSON.valueOf(json.writeValueAsString(row.curve))
+                            scoreBars = JSON.valueOf(json.writeValueAsString(row.scoreBars))
+                        }
+                    },
+                ).execute()
+            val byRank = data.byRank ?: return@transaction
+            tx
+                .batchInsert(
+                    byRank.partyCounts.flatMap { (key, counts) ->
+                        counts.map { (parties, clears) ->
+                            tx.newRecord(RANKING_PARTY_COUNTS).apply {
+                                this.seasonId = seasonId
+                                armorType = key.first?.code
+                                rankTo = key.second
+                                this.parties = parties.toShort()
+                                this.clears = clears
+                            }
+                        }
+                    },
+                ).execute()
+            for ((armor, pages) in byRank.pages()) {
+                pages.withIndex().chunked(BATCH).forEach { chunk ->
+                    tx
+                        .batchInsert(
+                            chunk.map { (index, page) ->
+                                tx.newRecord(RANKING_CLEAR_PAGES).apply {
+                                    this.seasonId = seasonId
+                                    armorType = armor?.code
+                                    this.page = index + 1
+                                    firstRank = page.firstRank
+                                    lastRank = page.lastRank
+                                    clears = page.clears.toShort()
+                                    items = page.items
+                                }
+                            },
                         ).execute()
                 }
             }
@@ -662,7 +788,10 @@ class RankingImport(
          * -Xmx200m (QA; in a test alone they passed with 150m). Above it the raid is stored without its teams
          * (plan 4). Those figures were for 30,000 sets with the tallies of before; the tallies in arrays
          * hold such 30,000 sets in 34 MB after a collection, against 103 MB before (RankingTeamsTest),
-         * so twice as many still hold less than the 30,000 did.
+         * so twice as many still hold less than the 30,000 did. Beside the tallies, the pages of clears
+         * down to the platinum rank are held as text until the write (plan 11): one character a byte,
+         * 8 MB for a 총력전 of 20,000 clears and 13 MB for a 대결전 of three types (S93, S40). The
+         * largest sample then peaked at 195 MB under the test JVM heap.
          */
         const val MAX_SETS = 60_000
 

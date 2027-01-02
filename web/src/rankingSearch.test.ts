@@ -59,6 +59,8 @@ const ranking = (seasonId: number, changes: Partial<RankingSeason> = {}): Rankin
   ],
   hasOpeningOrder: true,
   importedAt: '2026-12-28T00:00:00Z',
+  armorCuts: [],
+  platinumTeamClears: [],
   platinumRank: 20_000,
   runs: 284_374,
   source: 'plana',
