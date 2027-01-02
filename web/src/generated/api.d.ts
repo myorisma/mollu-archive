@@ -1060,6 +1060,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ranking-stats/seasons/{seasonId}/armors/{armorType}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["rankingArmor"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ranking-stats/seasons/{seasonId}/clears": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["rankingClears"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ranking-stats/seasons/{seasonId}/compositions": {
         parameters: {
             query?: never;
@@ -2999,11 +3031,51 @@ export interface components {
             /** @enum {string} */
             server: "kr" | "jp";
         };
+        RankingArmorCut: {
+            /** @enum {string} */
+            armorType: "light" | "heavy" | "special" | "elastic" | "composite";
+            /** Format: int32 */
+            cut?: number | null;
+            /** Format: int32 */
+            runs: number;
+        };
+        RankingArmorDetailResponse: {
+            /** @enum {string} */
+            armorType: "light" | "heavy" | "special" | "elastic" | "composite";
+            curve: number[][];
+            /** Format: int32 */
+            cut?: number | null;
+            /** Format: int32 */
+            runs: number;
+            scoreBars: components["schemas"]["RankingScoreBarsResponse"];
+        };
         RankingAssist: {
             /** Format: int32 */
             clears: number;
             /** Format: int32 */
             studentId: number;
+        };
+        RankingClear: {
+            parties: components["schemas"]["RankingClearMember"][][];
+            /** Format: int32 */
+            rank: number;
+            /** Format: int32 */
+            score: number;
+        };
+        RankingClearMember: {
+            assist: boolean;
+            build: string;
+            /** Format: int32 */
+            studentId: number;
+        };
+        RankingClearsResponse: {
+            items: components["schemas"]["RankingClear"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            totalPages: number;
         };
         RankingComposition: {
             /** Format: int32 */
@@ -3016,6 +3088,7 @@ export interface components {
             items: components["schemas"]["RankingComposition"][];
             /** Format: int32 */
             page: number;
+            partyCounts: components["schemas"]["RankingPartyCount"][];
             /** Format: int32 */
             totalCount: number;
             /** Format: int32 */
@@ -3056,6 +3129,11 @@ export interface components {
             /** Format: int32 */
             studentId: number;
         };
+        RankingNearBarsResponse: {
+            bars: number[][];
+            /** Format: int32 */
+            width: number;
+        };
         RankingParty: {
             assists: components["schemas"]["RankingAssist"][];
             opening?: number[] | null;
@@ -3063,12 +3141,29 @@ export interface components {
             openingClears: number;
             students: number[];
         };
+        RankingPartyCount: {
+            /** Format: int32 */
+            clears: number;
+            /** Format: int32 */
+            parties: number;
+        };
+        RankingRankPartyCount: {
+            /** @enum {string|null} */
+            armorType?: "light" | "heavy" | "special" | "elastic" | "composite" | null;
+            /** Format: int32 */
+            clears: number;
+            counts: components["schemas"]["RankingPartyCount"][];
+            /** Format: int32 */
+            rankTo: number;
+        };
         RankingScoreBarsResponse: {
             bars: number[][];
+            near?: components["schemas"]["RankingNearBarsResponse"] | null;
             /** Format: int32 */
             width: number;
         };
         RankingSeason: {
+            armorCuts: components["schemas"]["RankingArmorCut"][];
             /** @enum {string} */
             content: "total_assault" | "grand_assault";
             /** Format: int32 */
@@ -3079,6 +3174,7 @@ export interface components {
             importedAt: string;
             /** Format: int32 */
             platinumRank: number;
+            platinumTeamClears: components["schemas"]["RankingTeamClears"][];
             /** Format: int32 */
             runs: number;
             /** Format: int64 */
@@ -3091,11 +3187,30 @@ export interface components {
         };
         RankingSeasonDetailResponse: {
             curve: number[][];
+            rankPartyCounts: components["schemas"]["RankingRankPartyCount"][];
             scoreBars?: components["schemas"]["RankingScoreBarsResponse"] | null;
             season: components["schemas"]["RankingSeason"];
         };
         RankingSeasonListResponse: {
             seasons: components["schemas"]["RankingSeason"][];
+        };
+        RankingStudentRankGroup: {
+            /** @enum {string|null} */
+            armorType?: "light" | "heavy" | "special" | "elastic" | "composite" | null;
+            /** Format: int32 */
+            assistClears: number;
+            /** Format: int32 */
+            clears: number;
+            /** @enum {string} */
+            content: "total_assault" | "grand_assault";
+            /** Format: int32 */
+            ownClears: number;
+            /** Format: int64 */
+            seasonId: number;
+            /** Format: int32 */
+            teamClears: number;
+            /** @enum {string} */
+            within: "top1000" | "platinum";
         };
         RankingStudentSeason: {
             /** @enum {string|null} */
@@ -3116,6 +3231,7 @@ export interface components {
             teamClears: number;
         };
         RankingStudentSeasonsResponse: {
+            rankGroups: components["schemas"]["RankingStudentRankGroup"][];
             seasons: components["schemas"]["RankingStudentSeason"][];
             /** Format: int32 */
             studentId: number;
@@ -3141,6 +3257,12 @@ export interface components {
             clears: number;
             fewestWeapons?: components["schemas"]["RankingFewestWeapons"] | null;
             students: components["schemas"]["RankingStudentUsage"][];
+        };
+        RankingTeamClears: {
+            /** @enum {string|null} */
+            armorType?: "light" | "heavy" | "special" | "elastic" | "composite" | null;
+            /** Format: int32 */
+            clears: number;
         };
         RecollectEntry: {
             afterMaintenance?: boolean | null;
@@ -7594,6 +7716,94 @@ export interface operations {
             };
         };
     };
+    rankingArmor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seasonId: number;
+                armorType: "light" | "heavy" | "special" | "elastic" | "composite";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One 대결전 armour type by its own scores: its cut, curve and score bars. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RankingArmorDetailResponse"];
+                };
+            };
+            /** @description `code`: `invalidFilter`: `armorType` is not one we know. Without `code`: `seasonId` is not a number (Spring's problem+json). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `rankingSeasonNotFound`, or `rankingArmorNotFound` when the type has no row. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    rankingClears: {
+        parameters: {
+            query?: {
+                /** @description 대결전 only; none is the 총력전 list. */
+                armorType?: "light" | "heavy" | "special" | "elastic" | "composite";
+                /** @description From 1; not with `rank`. */
+                page?: number;
+                /** @description The page that holds this rank or the next one stored; past the last, the last page. */
+                rank?: number;
+            };
+            header?: never;
+            path: {
+                seasonId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of 50 clears by rank, down to the platinum rank. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RankingClearsResponse"];
+                };
+            };
+            /** @description `code`: `invalidFilter`: a parameter is not valid or given twice, or `page` and `rank` together. Without `code`: `seasonId` is not a number (Spring's problem+json). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `rankingSeasonNotFound`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     rankingCompositions: {
         parameters: {
             query?: {
@@ -7601,6 +7811,8 @@ export interface operations {
                 armorType?: "light" | "heavy" | "special" | "elastic" | "composite";
                 /** @description None is the bucket whose difficulty is not known. */
                 difficulty?: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
+                /** @description `platinum`: the clears down to the season's platinum rank, over all difficulties; not with `difficulty`. */
+                within?: "platinum";
                 /** @description Student ids, repeated: every one is in the set, as the player's own or as the 조력자. */
                 include?: number[];
                 /** @description Student ids, repeated: none of them is in the set. */
@@ -7652,6 +7864,8 @@ export interface operations {
                 armorType?: "light" | "heavy" | "special" | "elastic" | "composite";
                 /** @description None is the bucket whose difficulty is not known. */
                 difficulty?: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
+                /** @description `platinum`: the clears down to the season's platinum rank, over all difficulties; not with `difficulty`. */
+                within?: "platinum";
                 /** @description Student ids, repeated: every one is in the set, as the player's own or as the 조력자. */
                 include?: number[];
                 /** @description Student ids, repeated: none of them is in the set. */
