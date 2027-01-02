@@ -179,7 +179,7 @@ const NEWS_TAG = /[\\/]news-(update-tag|page)\.spec\.ts$/;
  * its stage panel (90.9), whose kept row place matters where there is no scroll anchoring (Safari),
  * and its small video player (90.8).
  */
-const EVENTS = /[\\/]event(s|-page|-videos)\.spec\.ts$/;
+const EVENTS = /[\\/]event(s|-page|-videos|-guide)\.spec\.ts$/;
 
 /** 쿠폰 and its 접속 선물 (direction.md 89, 89.11): a code's line at 320 differs in WebKit, whose glyphs run wider. */
 const COUPONS = /[\\/](coupons|login-gifts)\.spec\.ts$/;
