@@ -50,14 +50,6 @@
   font-weight: 700;
 }
 
-/* An error right after its button (my info's logout, LogoutButton): rose text, no panel, which
-   would put a box beside the button. */
-.inline-error {
-  margin-inline-start: var(--space-3);
-  color: var(--error);
-  font-weight: 700;
-}
-
 /* Done ("표시 이름을 바꿨습니다."): mist, with a check mark before the text. */
 .done {
   display: flex;

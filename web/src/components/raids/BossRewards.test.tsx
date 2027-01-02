@@ -126,7 +126,7 @@ function serve(
 }
 
 async function open() {
-  render(<App router={createMemoryRouter(routes, { initialEntries: ['/raids/a'] })} />);
+  render(<App router={createMemoryRouter(routes, { initialEntries: ['/raids/a?tab=rewards'] })} />);
   await screen.findByRole('heading', { level: 1, name: '가짜 보스' });
   await act(() => settle());
 }
@@ -277,6 +277,8 @@ describe('the rewards section', () => {
   it('is not drawn with no rewards, nor for a boss the server does not know', async () => {
     serve(() => Response.json({ rankRewards: [], trophies: [], scoreRewards: [] }));
     await open();
+    // No 보상 tab (88.16); this boss has no 스킬·능력치 either, so 시즌 stands alone, no tab row.
+    expect(screen.queryByRole('tablist')).toBeNull();
     expect(screen.getByRole('heading', { level: 2, name: '시즌' })).toBeTruthy();
     expect(screen.queryByRole('heading', { level: 2, name: '순위 보상' })).toBeNull();
     cleanup();

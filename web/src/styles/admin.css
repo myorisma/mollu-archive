@@ -154,10 +154,6 @@
   margin: 0;
 }
 
-.admin-settings .admin-actions > .inline-error {
-  margin-inline-start: 0;
-}
-
 .suspended-list {
   display: grid;
   gap: var(--space-3);
@@ -233,11 +229,6 @@
   overflow-wrap: anywhere;
   color: var(--ink-muted);
   font-size: var(--size-xs);
-}
-
-.suspended-row > .inline-error {
-  flex-basis: 100%;
-  margin-inline-start: 0;
 }
 
 .schedule-draft > .ig-field-input {

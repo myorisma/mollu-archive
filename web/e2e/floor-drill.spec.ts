@@ -279,7 +279,7 @@ test('제약해제결전: 20 seasons then 더 보기, and a season with no numbe
 }) => {
   await serve(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/raids/floor/fake');
+  await page.goto('/raids/floor/fake?tab=seasons');
   const rows = main(page).locator('.raid-dated-row');
   await expect(rows).toHaveCount(20);
   await expect(main(page).locator('.raid-count')).toHaveText('20 / 25');
@@ -388,8 +388,10 @@ test('종합전술시험 with one season: no hint, no button rows', async ({ pag
   await expect(main(page).locator('.floor-drill-hint')).toHaveCount(0);
   await expect(main(page).locator('.floor-drill-row')).toHaveCount(0);
   await expect(main(page).locator('.raid-dated-row.is-picked')).toHaveCount(0);
-  // A rule with no picture is the empty shape on the head card, not a bare white tile.
-  const tile = main(page).locator('.future-rule');
+  // A rule with no picture is the empty shape on the head card, not a bare white tile. Without a
+  // picture the head card is 52.1's whole, so the rule also stands in the facts' 「규칙」 row (88.16).
+  await expect(main(page).locator('.raid-facts .future-rule')).toHaveCount(1);
+  const tile = main(page).locator('.raid-head .future-rule');
   await expect(tile).toHaveCount(1);
   await expect(tile).toHaveClass(/is-empty/);
   expect(await tile.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe(
@@ -641,3 +643,26 @@ for (const [width, years, startsAt, endsAt] of [
     expect(Math.abs(gap - 6), `gap ${gap}px`).toBeLessThanOrEqual(1);
     expect(past, 'inside the value cell').toBeLessThanOrEqual(0.5);
   });
+
+// direction.md 88.16: 제약해제결전 in the two tabs, 종합전술시험 without; neither has 「보스 통계 ›」.
+test('제약해제결전 has the 스킬·능력치 | 시즌 tabs, 종합전술시험 none, and neither links to 보스 통계', async ({
+  page,
+}) => {
+  await serve(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/raids/floor/fake');
+  const tabs = main(page).getByRole('tablist', { name: '보스 정보 탭' }).getByRole('tab');
+  await expect(tabs).toHaveText(['스킬·능력치', '시즌']);
+  await expect(main(page).locator('.raid-seasons')).toHaveCount(0);
+  await tabs.nth(1).click();
+  await expect(page).toHaveURL(/\/raids\/floor\/fake\?tab=seasons$/);
+  await expect(main(page).locator('.raid-dated-row').first()).toBeVisible();
+  await expect(main(page).getByRole('link', { name: '보스 통계 ›' })).toHaveCount(0);
+
+  await page.goto('/raids/drill/shooting');
+  await expect(main(page).getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(main(page).getByRole('tablist')).toHaveCount(0);
+  await expect(main(page).locator('.raid-seasons')).toBeVisible();
+  await expect(main(page).getByRole('link', { name: '보스 통계 ›' })).toHaveCount(0);
+  await expectFits(page, 1440, '종합전술시험 without tabs', { axe: false });
+});

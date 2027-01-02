@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useId, useRef, useState } from 'react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 import {
   fetchRecruitmentBanners,
   type RecruitmentBanner,
@@ -18,6 +18,7 @@ import {
 import { Dropdown } from '../Dropdown';
 import { IgField } from '../IgField';
 import { LoadFailed } from '../LoadFailed';
+import { useToast } from '../Toast';
 import { ChipFace, Dotted, EventLine, ScopeLabel, scopeClass } from './RecordParts';
 
 const SEARCH_DELAY_MS = 300;
@@ -59,9 +60,7 @@ export function BannerPicker({
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
   const list = useRef<HTMLDivElement>(null);
-  // An off row was pressed: the line under the list says why, until another row is picked.
-  const [refused, setRefused] = useState(false);
-  const refusedId = useId();
+  const toast = useToast();
 
   useEffect(() => {
     const timer = setTimeout(() => setSearched(query.trim()), SEARCH_DELAY_MS);
@@ -143,11 +142,11 @@ export function BannerPicker({
                   banner={banner}
                   checked={banner.id === chosen}
                   off={off}
-                  describedBy={off && refused ? refusedId : undefined}
                   faceUrl={students.get(banner.pickups[0]?.id ?? -1)?.imageUrl}
                   onPick={() => {
-                    setRefused(off);
-                    if (!off) onPick(banner);
+                    // A refused press is a toast with the "!" (65.5).
+                    if (off) toast('refused', '이미 기록한 배너예요. 그 기록에서 고쳐 주세요.');
+                    else onPick(banner);
                   }}
                   arrowed={arrowed}
                 />
@@ -161,10 +160,6 @@ export function BannerPicker({
           {error}
         </p>
       )}
-      {/* There from the start and filled on the press, so it is read out (design, PR 607). */}
-      <p id={refusedId} className="hint rr-refused" role="status">
-        {refused ? '이미 기록한 배너예요. 그 기록에서 고쳐 주세요.' : ''}
-      </p>
       {!loading && !failed && periods.length === 0 && (
         <p className="hint">찾는 배너가 없어요. 이름을 줄여서 찾아보세요.</p>
       )}
@@ -204,7 +199,6 @@ function PickRow({
   banner,
   checked,
   off,
-  describedBy,
   faceUrl,
   onPick,
   arrowed,
@@ -213,7 +207,6 @@ function PickRow({
   checked: boolean;
   /** Off (rules.md 2): still reached by the keys, and a press only says why. */
   off: boolean;
-  describedBy: string | undefined;
   faceUrl: string | null | undefined;
   onPick: () => void;
   arrowed: RefObject<boolean>;
@@ -228,7 +221,6 @@ function PickRow({
         name="banner"
         checked={checked}
         aria-disabled={off || undefined}
-        aria-describedby={describedBy}
         // The check follows the chosen banner only; a pick is a click, Space or Enter.
         onChange={() => {}}
         onKeyDown={(event) => {

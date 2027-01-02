@@ -1267,9 +1267,11 @@ describe('EditorPage', () => {
     typeTitle('새 제목');
     fireEvent.click(saveButton());
     await settle();
-    const panel = screen.getByText('저장하지 못했습니다. 잠시 뒤 다시 저장해 주세요.');
-    // The panel is far above a scrolled "저장": the focus goes to it.
-    await waitFor(() => expect(document.activeElement).toBe(panel));
+    const failed = screen.getByText('저장하지 못했습니다. 잠시 뒤 다시 저장해 주세요.');
+    // An error toast (65.5 "From 2027-01-02"), no panel; the focus is not moved to it.
+    expect(failed.closest('.toast.is-error')).not.toBeNull();
+    expect(document.querySelector('.editor-panel')).toBeNull();
+    expect(document.activeElement?.closest('.toast')).toBeNull();
     expect(screen.getByText('저장하지 않은 편집 내용이 있습니다')).toBeTruthy();
   });
 
@@ -2007,12 +2009,29 @@ describe('EditorPage with the automatic draft', () => {
     await openEditor();
     store.troubles.push(500);
     await confirmDiscard();
-    expect(within(notice() as HTMLElement).getByRole('alert').textContent).toBe(
+    // An error toast (65.5), not a line in the notice.
+    expect(document.querySelector('.toast.is-error .toast-text')?.textContent).toBe(
       '임시저장본을 버리지 못했습니다. 잠시 뒤 다시 눌러 주세요.',
     );
+    expect(within(notice() as HTMLElement).queryByRole('alert')).toBeNull();
     expect(noticeText()).toMatch(OFFER);
     expect(titleBox().hasAttribute('inert')).toBe(true);
     expect(store.row.draft).toEqual(DRAFTED.draft);
+  });
+
+  it('takes a failed "버리기" away once a save that works empties the draft', async () => {
+    const store = serveStore(DRAFTED);
+    await openEditor();
+    await press('이어서 편집');
+    store.troubles.push(500);
+    await confirmDiscard();
+    expect(document.querySelector('.toast.is-error')).not.toBeNull();
+
+    fireEvent.click(saveButton());
+    await flush();
+    expect(store.row.draft).toBeNull();
+    expect(toastTexts()).toContain('저장했습니다.');
+    await waitFor(() => expect(document.querySelector('.toast.is-error')).toBeNull());
   });
 
   it('says how long to wait when "버리기" is over the write limits', async () => {
@@ -2020,7 +2039,7 @@ describe('EditorPage with the automatic draft', () => {
     await openEditor();
     store.troubles.push({ status: 429, code: 'tooManyRequests', retryAfter: 90 });
     await confirmDiscard();
-    expect(within(notice() as HTMLElement).getByRole('alert').textContent).toBe(
+    expect(document.querySelector('.toast.is-error .toast-text')?.textContent).toBe(
       '임시저장본을 버리지 못했습니다. 요청이 많습니다. 2분 뒤에 다시 해 주세요.',
     );
     expect(store.row.draft).toEqual(DRAFTED.draft);
@@ -2061,7 +2080,7 @@ describe('EditorPage with the automatic draft', () => {
     expect(doneToast()).toBe(
       '앞서 누른 저장이 이미 반영되어 있었습니다. 저장된 내용을 불러왔습니다.',
     );
-    expect(screen.queryByText(/저장하지 못했습니다/)).toBeNull();
+    await waitFor(() => expect(screen.queryByText(/저장하지 못했습니다/)).toBeNull());
   });
 
   it('raises no lasting toast when the editor was left before 버리기 came back', async () => {
@@ -3539,7 +3558,9 @@ describe('EditorPage: the 단축키 list', () => {
       '열린 카드 닫기',
       '실행 취소',
       '다시 실행 (Ctrl+Y도 됨)',
+      '고른 카드에 그림 붙여넣기',
     ]);
+    expect(shown.querySelectorAll('dt')[4]?.textContent).toBe('Ctrl+V');
 
     // Esc closes it and the focus is back on the button.
     fireEvent.keyDown(button, { key: 'Escape' });
@@ -3571,6 +3592,66 @@ describe('EditorPage: the 단축키 list', () => {
     // The new card is the chosen one: the hint says so, and nothing else is in the line.
     expect(line.textContent).toBe('위 버튼은 고른 카드 바로 뒤에 넣습니다.');
     expect(doneToast()).toMatch(/^카드를 .*추가했습니다\.$/);
+  });
+});
+
+describe('EditorPage: the second skip link (direction.md 46)', () => {
+  const stepsSkip = () => screen.queryByRole('link', { name: '택틱 수정으로 건너뛰기' });
+
+  it('comes right after 본문으로 건너뛰기 and moves the focus to the shown steps, keeping the address', async () => {
+    serveExample();
+    const router = await openEditor();
+    const links = [...document.querySelectorAll('a')].map((each) => each.textContent);
+    expect(links.slice(0, 2)).toEqual(['본문으로 건너뛰기', '택틱 수정으로 건너뛰기']);
+
+    const skip = stepsSkip() as HTMLElement;
+    expect(skip.classList).toContain('skip-link');
+    const steps = document.querySelector('.party-panel:not([hidden]) .steps-box') as HTMLElement;
+    expect(steps.hasAttribute('tabindex')).toBe(false);
+    expect(fireEvent.click(skip)).toBe(false);
+    expect(document.activeElement).toBe(steps);
+    expect(router.state.location.pathname).toBe('/tactics/T1/edit');
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    fireEvent.blur(steps);
+    expect(steps.hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('goes to the party shown now, after a party switch', async () => {
+    serveExample();
+    await openEditor();
+    fireEvent.click(screen.getByRole('button', { name: '+ 파티 추가' }));
+    await act(() => settle());
+    const shown = () => document.querySelector('.party-panel:not([hidden])') as HTMLElement;
+    const [first, second] = [...document.querySelectorAll<HTMLElement>('.party-panel')];
+    expect(shown()).toBe(second);
+    fireEvent.click(stepsSkip() as HTMLElement);
+    expect(document.activeElement).toBe(second.querySelector('.steps-box'));
+    expect(stepsSkip()?.getAttribute('href')).toBe(`#${second.id}`);
+
+    fireEvent.click(screen.getAllByRole('tab')[0]);
+    expect(shown()).toBe(first);
+    fireEvent.click(stepsSkip() as HTMLElement);
+    expect(document.activeElement).toBe(first.querySelector('.steps-box'));
+    expect(stepsSkip()?.getAttribute('href')).toBe(`#${first.id}`);
+  });
+
+  it('is not drawn while the draft notice locks the editor, and comes back when it ends', async () => {
+    const saved = editResponse(EXAMPLE);
+    editServer(
+      {},
+      editResponse(EXAMPLE, {
+        draft: { v: 2, tactic: { ...saved.tactic, title: '임시저장 제목' } },
+        draftSavedAt: '2026-11-28T01:00:00Z',
+      }),
+    );
+    await openEditor();
+    expect(screen.getByRole('link', { name: '본문으로 건너뛰기' })).toBeTruthy();
+    expect(stepsSkip()).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: '이어서 편집' }));
+    await act(() => settle());
+    expect(stepsSkip()).toBeTruthy();
   });
 });
 

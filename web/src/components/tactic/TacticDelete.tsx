@@ -6,13 +6,14 @@ import type { MyTacticsState } from '../../pages/MyTacticsPage';
 import { Dialog } from '../Dialog';
 import { useGameButton } from '../GameButton';
 import { useLoginPopup } from '../LoginPopup';
+import { useFailureToast } from '../Toast';
 import { shownTitle } from './TacticHead';
 
 /** The dialog's line after the title (direction.md 29.7, "2 짧게"). */
 export const DELETE_TEXT =
   '삭제하면 내 택틱에서 사라지고 링크로도 볼 수 없습니다. 되돌릴 수 없습니다.';
 
-/** The line under the button when the delete failed for any reason but 401 or 404. */
+/** The error toast when the delete failed for any reason but 401 or 404 (65.5). */
 export const DELETE_FAILED = '택틱을 삭제하지 못했습니다.';
 
 /** The login popup's words: after the session ended, the first line says so. */
@@ -30,7 +31,7 @@ const deleteLogin = (ended: boolean) =>
  * "택틱을 삭제했습니다." in place of this history entry, so back does not return to a page that is
  * gone. A 401 opens the login popup, and so does every later press while the viewer is a visitor
  * (as the row's asksLogin): no DELETE is sent that is bound to fail. Anything else closes the
- * dialog and says so under the button.
+ * dialog and says so in an error toast (65.5 "From 2027-01-02"), until the next press.
  * The delete takes no revision (spec 8): the read screen holds no unsaved edits.
  */
 export function TacticDelete({ publicId, title }: { publicId: string; title: string }) {
@@ -39,7 +40,7 @@ export function TacticDelete({ publicId, title }: { publicId: string; title: str
   const openLogin = useLoginPopup();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const failed = useFailureToast();
   const opener = useRef<HTMLButtonElement>(null);
   // It removes something real: the red ig-danger, 취소 the white ig-sub (direction.md 5.2).
   const yes = useGameButton('danger', { small: true });
@@ -68,7 +69,7 @@ export function TacticDelete({ publicId, title }: { publicId: string; title: str
         openLogin({ hint: deleteLogin(true), returnFocus: opener });
         return;
       }
-      setFailed(true);
+      failed(DELETE_FAILED);
     }
   }
 
@@ -85,7 +86,7 @@ export function TacticDelete({ publicId, title }: { publicId: string; title: str
         aria-label="택틱 삭제"
         aria-haspopup="dialog"
         onClick={() => {
-          setFailed(false);
+          failed(null);
           if (account.status === 'visitor') {
             openLogin({ hint: deleteLogin(account.sessionEnded === true), returnFocus: opener });
             return;
@@ -95,11 +96,6 @@ export function TacticDelete({ publicId, title }: { publicId: string; title: str
       >
         삭제
       </button>
-      {failed && (
-        <p role="alert" className="read-delete-failure">
-          {DELETE_FAILED}
-        </p>
-      )}
       {open && (
         <Dialog
           title="택틱을 삭제할까요?"

@@ -1,0 +1,332 @@
+/* The boss page's layout (88.3, 88.16): the three forms, the head picture, 최근 시즌 | 플래티넘 컷,
+   the tabs and the 스킬·능력치 panel. Out of raids.css for its size (2.6); imported right after it. */
+
+/* The boss page (88.3, 88.16) ------------------------------------------------------------------- */
+
+.raid-back {
+  margin: 0 0 var(--space-3) -12px;
+}
+
+/* Three forms by the content width, not the window (88.16), so the side menu can change the form.
+   Phone, under 40rem: one column: the head card, the facts, the links, 최근 시즌 and 플래티넘 컷
+   (stacked), then the tabs. */
+.raid-side,
+.raid-main {
+  min-width: 0;
+}
+
+.raid-side {
+  display: flex;
+  flex-direction: column;
+}
+
+/* A card is at most 50rem (rules §8). */
+.raid-side > * {
+  max-width: 50rem;
+}
+
+.raid-main {
+  margin-top: var(--space-5);
+}
+
+.raid-main > .sd-tabs:first-child {
+  margin-top: 0;
+}
+
+/* The head card's own width drives 52.1's stacking. The tall picture is 17rem, centred. */
+.raid-head {
+  container: card-column / inline-size;
+}
+
+.raid-boss.has-tall .raid-head {
+  align-self: center;
+  width: min(17rem, 100%);
+}
+
+/* Band, 40rem to 88rem: the card at the left, the facts and links beside; 최근 시즌 | 플래티넘 컷
+   under both, or, with the tall picture from 60rem, beside the card under the facts; then the tabs
+   across. The card is 26rem, 18rem under 60rem. */
+@container raids (40rem <= inline-size < 88rem) {
+  .raid-side {
+    display: grid;
+    grid-template-columns: 26rem minmax(0, 1fr);
+    grid-template-areas:
+      "head about"
+      "glance glance";
+    column-gap: var(--space-5);
+    align-items: start;
+  }
+
+  .raid-boss.has-tall .raid-head {
+    align-self: start;
+    width: auto;
+  }
+
+  .raid-head {
+    grid-area: head;
+  }
+
+  .raid-about {
+    grid-area: about;
+  }
+
+  /* The two cards run the full width of their area, past the 50rem cap (88.16). */
+  .raid-glance {
+    grid-area: glance;
+    max-width: none;
+  }
+
+  .raid-about > .raid-facts:first-child {
+    margin-top: 0;
+  }
+}
+
+@container raids (40rem <= inline-size < 60rem) {
+  .raid-side {
+    grid-template-columns: 18rem minmax(0, 1fr);
+  }
+}
+
+@container raids (60rem <= inline-size < 88rem) {
+  .raid-boss.has-tall .raid-side {
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      "head about"
+      "head glance";
+  }
+}
+
+/* Wide, 88rem and up: a left column (24rem with the tall picture, 30rem with today's) beside the
+   tabs. It sticks only while it fits the window (as 68.10), else it scrolls with the page. */
+@container raids (inline-size >= 88rem) {
+  .raid-boss {
+    display: grid;
+    grid-template-columns: 30rem minmax(0, 1fr);
+    gap: var(--space-6);
+    align-items: start;
+  }
+
+  .raid-boss.has-tall {
+    grid-template-columns: 24rem minmax(0, 1fr);
+  }
+
+  /* The column is a flex column: the card takes its full width, as the other parts. */
+  .raid-boss.has-tall .raid-head {
+    align-self: stretch;
+    width: auto;
+  }
+
+  .raid-main {
+    margin-top: 0;
+  }
+
+  .raid-side.is-sticky {
+    position: sticky;
+    top: var(--space-4);
+  }
+
+  /* 188px with 160px inside, two in the 24rem column (88.16); after the base rule below. */
+  .raid-side .raid-glance-card {
+    padding: 12px 14px;
+  }
+}
+
+/* The head card's picture (88.16): the tall picture alone, no text, scrim, ground, border or
+   shadow, at 720 / 580, contained; today's picture whole at its own ratio on its ground (at least
+   1.6 for square art). */
+.raid-picture > img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.raid-picture.is-tall {
+  aspect-ratio: 720 / 580;
+  background: var(--raid-tall) center / contain no-repeat;
+}
+
+.raid-picture.is-square > img {
+  height: 100%;
+  object-fit: contain;
+}
+
+.raid-picture:not(.is-tall) {
+  overflow: hidden;
+  border-radius: var(--radius-m);
+  background:
+    var(--raid-ground, none) center / cover no-repeat,
+    var(--fog);
+}
+
+.raid-picture.is-square {
+  aspect-ratio: 1.6;
+}
+
+/* Today's picture while it loads: a 2:1 box (about a boss banner), so the parts under it keep their
+   place; the picture then sets the height. */
+.raid-picture.is-loading:not(.is-square) {
+  aspect-ratio: 2;
+}
+
+/* 「이 보스 택틱 보기」 and 「보스 통계 ›」 on one line; they wrap between the two, never inside one. */
+.raid-boss-links {
+  display: flex;
+  flex-wrap: wrap;
+  margin: var(--space-2) 0 0 -12px;
+}
+
+.raid-boss-links > a {
+  white-space: nowrap;
+}
+
+/* 최근 시즌 and 플래티넘 컷 (88.16): stacked on a phone; from 40rem a wrapping row, each card at least
+   its content's width, so a long date puts them one per row. A line never wraps. */
+.raid-glance {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+@container raids (inline-size >= 40rem) {
+  .raid-glance {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .raid-glance-card {
+    flex: 1 1 0;
+    min-width: max-content;
+  }
+}
+
+.raid-glance-card {
+  box-sizing: border-box;
+  padding: 12px 16px;
+  border-radius: var(--radius-m);
+  background: var(--fog);
+}
+
+.raid-glance-card > p {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.raid-glance-label,
+.raid-glance-note {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.raid-glance-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: var(--space-1) !important;
+  font-size: var(--size-sm);
+}
+
+.raid-glance-head > b {
+  color: var(--ink-deep);
+}
+
+.raid-glance-date {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--space-1) !important;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.raid-glance-date > span:first-child {
+  color: var(--ink-muted);
+}
+
+.raid-glance-cut {
+  margin-top: var(--space-1) !important;
+  color: var(--ink-deep);
+  font-size: var(--size-lg);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The tabs (88.16, the site's tab row): under 40rem one row that scrolls sideways, as 68.6. */
+@container raids (inline-size < 40rem) {
+  .raids .sd-tabs {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .raids .sd-tab {
+    flex: none;
+    min-width: 0;
+  }
+}
+
+/* A tab's panel, and a drill page's parts in one column (88.15): each part at most 50rem until the
+   panel reaches 52rem. 스킬·능력치 puts 보스 스킬 | 능력치 in two columns from there, unless the
+   skills are much taller (is-stacked: 능력치 first, 88.16). */
+.raid-panel {
+  container: raid-panel / inline-size;
+}
+
+.raid-panel > :first-child {
+  margin-top: 0;
+}
+
+.raid-panel > *,
+.raid-pair > * {
+  max-width: 50rem;
+}
+
+.raid-panel > .raid-pair {
+  margin-top: 0;
+}
+
+.raid-pair.is-stacked {
+  display: flex;
+  flex-direction: column;
+}
+
+.raid-pair.is-stacked > .raid-stats {
+  order: -1;
+}
+
+@container raid-panel (inline-size >= 52rem) {
+  .raid-panel > :not(.raid-picker),
+  .raid-pair > * {
+    max-width: none;
+  }
+
+  .raid-pair:not(.is-stacked) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--space-5);
+    align-items: start;
+  }
+
+  .raid-panel > .raid-skills ul,
+  .raid-pair.is-stacked > .raid-skills ul {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  /* The second column's first item has no hairline above it either (88.6). */
+  .raid-panel > .raid-skills li:nth-child(2),
+  .raid-pair.is-stacked > .raid-skills li:nth-child(2) {
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+
+/* The 공격 타입 chip's range (88.16): 「(인세인 이상)」, on 제약해제결전 the 구간. */
+.raid-attack-hint {
+  margin-inline-start: 6px;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}

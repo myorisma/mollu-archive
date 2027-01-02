@@ -30,6 +30,7 @@ import {
   setCsrfCookie,
 } from '../testing/fakeServer';
 import { item, sampleForecast } from '../testing/forecastFixtures';
+import { doneToast } from '../testing/toasts';
 import { anchorOptions, withAnchor, withCouponPicture, withTerrain } from './AdminSchedulePage';
 
 // The page's live region repeats the visible lines: queries look at the visible ones.
@@ -543,16 +544,13 @@ describe('AdminSchedulePage', () => {
     expect(dialog.textContent).toContain('항목 2개가 삭제되고 되돌릴 수 없습니다');
     fireEvent.click(within(dialog).getByRole('button', { name: '삭제' }));
 
-    expect(await screen.findByText('공지 2026-01-01의 항목 2개를 삭제했습니다.')).toBeTruthy();
-    // Said by the page's one live region, not a status inserted already filled.
-    await waitFor(() =>
-      expect(document.querySelector('[aria-live="polite"].visually-hidden')?.textContent).toBe(
-        '공지 2026-01-01의 항목 2개를 삭제했습니다.',
-      ),
-    );
+    // A done toast (65.5, from 2027-01-02), said by the toasts' one live region.
+    await waitFor(() => expect(doneToast()).toBe('공지 2026-01-01의 항목 2개를 삭제했습니다.'));
     expect(
-      screen.getByText('공지 2026-01-01의 항목 2개를 삭제했습니다.').closest('[role="status"]'),
-    ).toBe(null);
+      screen
+        .getByText('공지 2026-01-01의 항목 2개를 삭제했습니다.', { selector: '.toast-text' })
+        .closest('.toast'),
+    ).not.toBe(null);
     expect(await screen.findByText('저장한 일정이 없습니다.')).toBeTruthy();
     expect(server.requests()).toContain(
       `DELETE /api/v1/admin/schedule?${new URLSearchParams({ sourceUrl: URL_1 })}`,
@@ -872,7 +870,7 @@ describe('AdminSchedulePage update notices', () => {
     fireEvent.click(kr);
     expect(jp.checked).toBe(true);
     answer(Response.json({ ...STORED, region: 'jp' }, { status: 201 }));
-    expect(await within(section()).findByText('추가했습니다.')).toBeTruthy();
+    expect(await screen.findByText('추가했습니다.')).toBeTruthy();
     const idle = within(section()).getByRole('button', { name: '추가' });
     expect(
       [...idle.querySelectorAll('.notice-submit-words > span')].map((s) =>
@@ -907,7 +905,7 @@ describe('AdminSchedulePage update notices', () => {
     await waitFor(() => expect(lists).toBe(2));
     expect(within(section()).getByRole('button', { name: '저장하는 중' })).toBeTruthy();
     listBack(Response.json([{ ...STORED, title: '고친 제목' }]));
-    expect(await within(section()).findByText('수정했습니다.')).toBeTruthy();
+    expect(await screen.findByText('수정했습니다.', { selector: '.toast-text' })).toBeTruthy();
     expect(within(section()).getByRole('button', { name: '추가' })).toBeTruthy();
   });
 
@@ -937,7 +935,7 @@ describe('AdminSchedulePage update notices', () => {
 
     fill('가');
     add();
-    expect(await within(section()).findByText('추가했습니다.')).toBeTruthy();
+    expect(await screen.findByText('추가했습니다.')).toBeTruthy();
     fill('가'.repeat(200));
     add();
     await waitFor(() => expect(sent).toHaveLength(2));
@@ -1634,7 +1632,7 @@ describe('공식 그림 받기', () => {
     });
     // The next poll (3 seconds) sees it done.
     list = [request({ state: 'done', storageKey: KEY })];
-    await within(box).findByText(new RegExp(`다른 공지의 초안이라.*${KEY}`), undefined, {
+    await screen.findByText(new RegExp(`다른 공지의 초안이라.*${KEY}`), undefined, {
       timeout: 5000,
     });
     expect(draftOf(box)).toEqual(other);
@@ -1768,7 +1766,7 @@ describe('공식 그림 받기', () => {
     list = [request({ id: 2 }), request({ id: 1, state: 'done', storageKey: KEY })];
     await waitFor(() => expect(draftOf(box).coupons[0].pictureKey).toBe(KEY), { timeout: 5000 });
     list = [request({ id: 2, state: 'done', storageKey: second }), list[1]];
-    await within(box).findByText(new RegExp(`넣지 않았어요.*${second}`), undefined, {
+    await screen.findByText(new RegExp(`넣지 않았어요.*${second}`), undefined, {
       timeout: 5000,
     });
   }, 15000);

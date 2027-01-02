@@ -992,11 +992,6 @@
   color: var(--ink-muted);
 }
 
-/* The off row's reason, a status from the start: empty, it takes no grid gap. */
-.rr-refused:empty {
-  position: absolute;
-}
-
 .rr-more {
   margin: 0;
   text-align: center;
@@ -1813,10 +1808,6 @@
   margin-inline-start: -12px;
 }
 
-.rr-added {
-  margin: 0 0 var(--space-4);
-}
-
 /* The picker (94.1): the tactic editor's search under the chosen list, then the key line. */
 .rr-picker-box {
   margin-top: var(--space-3);
@@ -1824,16 +1815,9 @@
   border-top: 1px solid var(--line);
 }
 
-/* The last change under the tiles (94.1); empty, it takes no room. */
-.rr-picks-status,
-.rr-banner-said,
+/* The drag hint under the tiles (94.1). */
 .rr-picks-drag {
   margin: var(--space-2) 0 0;
-}
-
-.rr-picks-status:empty,
-.rr-banner-said:empty {
-  margin: 0;
 }
 
 /* "이 배너 픽업" at a found row's end. */

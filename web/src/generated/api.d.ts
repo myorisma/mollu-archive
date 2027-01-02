@@ -1625,6 +1625,7 @@ export interface components {
             /** @enum {string|null} */
             maxDifficultyJp?: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic" | null;
             name: string;
+            portraitUrl?: string | null;
             stats: components["schemas"]["BossDifficultyStats"][];
             /** @enum {string|null} */
             subArmorType?: "light" | "heavy" | "special" | "elastic" | "composite" | null;

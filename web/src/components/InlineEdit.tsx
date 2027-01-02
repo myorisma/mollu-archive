@@ -8,6 +8,8 @@ import {
   useState,
 } from 'react';
 import { IgField } from './IgField';
+import type { SaveRefusal } from './Namecard';
+import { useFailureToast } from './Toast';
 
 /** What the view gets to open the field: the element the focus comes back to, and the opener. */
 export type Opener = { ref: RefObject<HTMLButtonElement | null>; open: () => void };
@@ -37,7 +39,9 @@ export function EditButton({ label, opener }: { label: string; opener: Opener })
  * The field opens with its text selected; Enter saves, Escape cancels; 취소 or Escape gives the
  * focus back to the opener. 저장 is never off (51.4): a press with a value [check] refuses keeps
  * the field open with the reason under it, joined by `aria-describedby`, and so does a refusal
- * [save] answers. Once saved the view comes back and the opener has the focus again.
+ * [save] answers. A save that failed for another reason (the server, the network) keeps it open
+ * too, with an error toast (65.5). Once saved the view comes back and the opener has the focus
+ * again.
  */
 export function InlineEdit({
   label,
@@ -56,8 +60,8 @@ export function InlineEdit({
   view: (opener: Opener) => ReactNode;
   /** The reason a value cannot be saved, or null. Checked before anything is sent. */
   check: (draft: string) => string | null;
-  /** Sends the value: null once it is saved, else what to say under the field. */
-  save: (draft: string) => Promise<string | null>;
+  /** Sends the value: null once it is saved, else why not. */
+  save: (draft: string) => Promise<SaveRefusal | null>;
   /** The line under the field (the nickname's rule and count). */
   hint?: (draft: string) => ReactNode;
   className?: string;
@@ -72,6 +76,7 @@ export function InlineEdit({
   const [draft, setDraft] = useState(value);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const failedToast = useFailureToast();
   // Where the focus goes after the next draw: the field when it opens, the opener when it closes.
   const [focus, setFocus] = useState<'field' | 'opener' | null>(null);
 
@@ -100,12 +105,14 @@ export function InlineEdit({
     if (sending) return;
     toggle(false);
     setError(null);
+    failedToast(null);
     setFocus('opener');
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (sending) return;
+    failedToast(null);
     const refused = check(draft);
     if (refused !== null) {
       setError(refused);
@@ -120,7 +127,9 @@ export function InlineEdit({
       setFocus('opener');
       return;
     }
-    setError(failed);
+    // The other kind of failure goes: a field error, or the toast.
+    setError(failed.wrong ? failed.text : null);
+    failedToast(failed.wrong ? null : failed.text);
     field.current?.focus();
   }
 
