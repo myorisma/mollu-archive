@@ -750,7 +750,9 @@ function Records({
         const card = (key: number | null) => {
           const spot = spots?.get(key);
           return (
-            spot && <ExchangeCard key="exchange" spot={spot} period={whole} students={data.students} />
+            spot && (
+              <ExchangeCard key="exchange" spot={spot} period={whole} students={data.students} />
+            )
           );
         };
         return (

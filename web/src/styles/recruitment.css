@@ -117,7 +117,6 @@
   .rr-list-columns > .rr-stats {
     grid-area: stats;
   }
-
 }
 
 /* From 40rem to under 64rem (63.3, user 2026-12-22): 모집 스택 and 통계 share one row, half each,
@@ -151,7 +150,6 @@
   .rr-list-columns:not(.is-empty) > .rr-records {
     grid-area: records;
   }
-
 }
 
 @container rr (inline-size >= 84rem) {
@@ -2164,4 +2162,3 @@
 .rr-ask .hint {
   margin: 0;
 }
-

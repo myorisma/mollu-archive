@@ -1103,14 +1103,16 @@ describe('the list, 통계 and the setting (63.3, 63.7)', () => {
     const strip = screen.getByRole('group', { name: '기록 설정' });
     expect(strip.previousElementSibling?.className).toBe('rr-records-head');
     expect(strip.nextElementSibling?.className).toBe('rr-period');
-    expect(
-      [...strip.querySelectorAll('.rr-strip-name')].map((name) => name.textContent),
-    ).toEqual(['천장 결과 자동 계산', 'New 학생을 내 학생에']);
+    expect([...strip.querySelectorAll('.rr-strip-name')].map((name) => name.textContent)).toEqual([
+      '천장 결과 자동 계산',
+      'New 학생을 내 학생에',
+    ]);
     expect(within(strip).getByRole('group', { name: 'New 학생을 내 학생에' })).toBeTruthy();
     await click(within(strip).getByRole('button', { name: '천장 결과 자동 계산 도움말' }));
     expect(within(strip).getByRole('note').textContent).toBe(
       '끄면 기록마다 그냥 나옴·반천장·천장을 직접 고릅니다.',
     );
+    await click(within(strip).getByRole('button', { name: '천장 결과 자동 계산 도움말' }));
     await click(within(strip).getByRole('button', { name: 'New 학생을 내 학생에 도움말' }));
     expect(within(strip).getByRole('note').textContent).toBe(
       '저장할 때 내 학생에 없던 New 학생을 추가할지 정해요.',
@@ -2390,7 +2392,9 @@ describe('the old-rule period block (direction.md 78.1, plan 12.1)', () => {
       endStack: null,
     });
 
-  const oldPeriod = () => document.querySelectorAll<HTMLElement>('.rr-period')[1];
+  // The old period comes last, also when a search leaves out the newer one.
+  const oldPeriod = () =>
+    [...document.querySelectorAll<HTMLElement>('.rr-period')].at(-1) as HTMLElement;
   const row = () => within(oldPeriod()).getByRole('group', { name: /천장 교환/ });
   const cards = () => [...oldPeriod().querySelectorAll<HTMLElement>('.rr-exchange-card')];
   const namesIn = (card: HTMLElement) =>
@@ -2516,9 +2520,9 @@ describe('the old-rule period block (direction.md 78.1, plan 12.1)', () => {
               students: [
                 { ...KOTONE, eventId: 6 },
                 { ...LONG, eventId: 5 },
-                { ...KOTONE, id: 8, name: '학생8', eventId: null },
+                { ...KOTONE, eventId: null },
                 // An event with no group in the period goes to the top.
-                { ...KOTONE, id: 9, name: '학생9', eventId: 99 },
+                { ...LONG, eventId: 99 },
               ],
             }),
             [inEvent(30, EVENT_A), inEvent(31, EVENT_B)],
@@ -2527,7 +2531,7 @@ describe('the old-rule period block (direction.md 78.1, plan 12.1)', () => {
     });
     await open('/me/recruitment');
     expect(cards().map((card) => [placeOf(card), namesIn(card)])).toEqual([
-      ['rr-period', ['학생8', '학생9']],
+      ['rr-period', ['코토네', '학생가(수영복)']],
       ['시험 이벤트', ['학생가(수영복)']],
       ['다른 이벤트', ['코토네']],
     ]);

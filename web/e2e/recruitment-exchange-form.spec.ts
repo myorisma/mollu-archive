@@ -205,12 +205,19 @@ async function expectCardsAndStripFit(page: Page, what: string) {
       const inside = (inner: Element, outer: Element) => {
         const a = inner.getBoundingClientRect();
         const b = outer.getBoundingClientRect();
-        return a.left >= b.left - 0.5 && a.right <= b.right + 0.5 && a.top >= b.top - 0.5 && a.bottom <= b.bottom + 0.5;
+        return (
+          a.left >= b.left - 0.5 &&
+          a.right <= b.right + 0.5 &&
+          a.top >= b.top - 0.5 &&
+          a.bottom <= b.bottom + 0.5
+        );
       };
       const cards = [...document.querySelectorAll('.rr-exchange-card')];
       const strip = document.querySelector('.rr-strip') as HTMLElement;
       const top = (selector: string) =>
-        [...strip.querySelectorAll(selector)].map((each) => Math.round(each.getBoundingClientRect().top));
+        [...strip.querySelectorAll(selector)].map((each) =>
+          Math.round(each.getBoundingClientRect().top),
+        );
       return {
         wrapped: words.filter((each) => lines(each) > 1).map((each) => each.textContent),
         outside: cards.flatMap((card) =>
@@ -224,7 +231,9 @@ async function expectCardsAndStripFit(page: Page, what: string) {
         titleAndButton: cards.map((card) => {
           const title = card.querySelector('.rr-exchange-card-title')?.getBoundingClientRect();
           const button = card.querySelector('.ig-sub')?.getBoundingClientRect();
-          return button && title ? Math.abs(title.top + title.height / 2 - (button.top + button.height / 2)) < 4 : true;
+          return button && title
+            ? Math.abs(title.top + title.height / 2 - (button.top + button.height / 2)) < 4
+            : true;
         }),
       };
     });
@@ -232,7 +241,9 @@ async function expectCardsAndStripFit(page: Page, what: string) {
     expect.soft(found.outside, `${at}: nothing outside its card`).toEqual([]);
     expect.soft(found.titleAndButton, `${at}: the button on the title's line`).not.toContain(false);
     // Both settings on one line from 40rem of the records column, a line each under it (63.7a).
-    expect.soft(new Set(found.settings).size, `${at}: the strip's lines`).toBe(found.column >= 40 ? 1 : 2);
+    expect
+      .soft(new Set(found.settings).size, `${at}: the strip's lines`)
+      .toBe(found.column >= 40 ? 1 : 2);
   }
 }
 

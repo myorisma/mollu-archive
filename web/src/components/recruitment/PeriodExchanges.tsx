@@ -50,6 +50,7 @@ export function ExchangeCard({
   );
   if (spot.tiles.length === 0) return link ? <div className="rr-exchange-alone">{link}</div> : null;
   return (
+    // biome-ignore lint/a11y/useSemanticElements: a card of students and a link, not form fields
     <div className="rr-exchange-card" role="group" aria-labelledby={labelId}>
       <p id={labelId} className="rr-exchange-card-title">
         천장 교환 {spot.tiles.length}명
@@ -77,7 +78,12 @@ function ExchangeCardStudent({ tile, student }: { tile: ExchangeTile; student?: 
     <li className="rr-exchange-student">
       <span
         className="rr-exchange-pic"
-        style={{ '--rim-top': `var(--rim-${rim}-top)`, '--rim-foot': `var(--rim-${rim}-foot)` } as CSSProperties}
+        style={
+          {
+            '--rim-top': `var(--rim-${rim}-top)`,
+            '--rim-foot': `var(--rim-${rim}-foot)`,
+          } as CSSProperties
+        }
       >
         <StudentFace face={face} size={40} className="rr-exchange-face" />
       </span>
@@ -225,71 +231,71 @@ export function PeriodExchanges({
             <span className="rr-exchange-count">{tiles.length}명</span>
           </p>
           <ul className="rr-exchange-list">
-              {tiles.map((tile, index) => {
-                const student = students.get(tile.id);
-                const name = student?.name ?? '알 수 없는 학생';
-                return (
-                  <StudentPortrait
-                    // biome-ignore lint/suspicious/noArrayIndexKey: the same student may be exchanged twice
-                    key={index}
-                    name={name}
-                    collectionUrl={student?.collectionUrl}
-                    imageUrl={student?.imageUrl}
-                    size="list"
-                    rim={KIND_TONES[tile.bannerType]}
-                    sticker={
-                      <>
-                        {/* New on the student's first exchange (12.1): its own toggle, as the form's corner. */}
-                        {firstOf(index) && (
-                          <button
-                            type="button"
-                            className={`rr-new-corner${tile.isNew ? ' is-on' : ''}`}
-                            aria-label={`${name} New 표시`}
-                            aria-pressed={tile.isNew}
-                            onClick={() =>
-                              save(
-                                entries.map((each, at) =>
-                                  at === index ? { ...each, isNew: !tile.isNew } : each,
-                                ),
-                              )
-                            }
-                          >
-                            {tile.isNew ? (
-                              <NewSticker />
-                            ) : (
-                              <span className="rr-new-slot" aria-hidden="true">
-                                New
-                              </span>
-                            )}
-                          </button>
-                        )}
-                        {tile.isFirst && <FirstMark />}
+            {tiles.map((tile, index) => {
+              const student = students.get(tile.id);
+              const name = student?.name ?? '알 수 없는 학생';
+              return (
+                <StudentPortrait
+                  // biome-ignore lint/suspicious/noArrayIndexKey: the same student may be exchanged twice
+                  key={index}
+                  name={name}
+                  collectionUrl={student?.collectionUrl}
+                  imageUrl={student?.imageUrl}
+                  size="list"
+                  rim={KIND_TONES[tile.bannerType]}
+                  sticker={
+                    <>
+                      {/* New on the student's first exchange (12.1): its own toggle, as the form's corner. */}
+                      {firstOf(index) && (
                         <button
-                            type="button"
-                            className="rr-exchange-remove"
-                            aria-label={`${name} 교환 지우기`}
-                            onClick={(event) =>
-                              save(
-                                entries.filter((_, at) => at !== index),
-                                { at: index, period: event.currentTarget.closest('.rr-period') },
-                              )
-                            }
-                          >
-                            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-                              <path
-                                d="M2.5 2.5l7 7M9.5 2.5l-7 7"
-                                stroke="currentColor"
-                                strokeWidth="2"
-                                strokeLinecap="round"
-                              />
-                            </svg>
-                          </button>
-                      </>
-                    }
-                  />
-                );
-              })}
-            </ul>
+                          type="button"
+                          className={`rr-new-corner${tile.isNew ? ' is-on' : ''}`}
+                          aria-label={`${name} New 표시`}
+                          aria-pressed={tile.isNew}
+                          onClick={() =>
+                            save(
+                              entries.map((each, at) =>
+                                at === index ? { ...each, isNew: !tile.isNew } : each,
+                              ),
+                            )
+                          }
+                        >
+                          {tile.isNew ? (
+                            <NewSticker />
+                          ) : (
+                            <span className="rr-new-slot" aria-hidden="true">
+                              New
+                            </span>
+                          )}
+                        </button>
+                      )}
+                      {tile.isFirst && <FirstMark />}
+                      <button
+                        type="button"
+                        className="rr-exchange-remove"
+                        aria-label={`${name} 교환 지우기`}
+                        onClick={(event) =>
+                          save(
+                            entries.filter((_, at) => at !== index),
+                            { at: index, period: event.currentTarget.closest('.rr-period') },
+                          )
+                        }
+                      >
+                        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+                          <path
+                            d="M2.5 2.5l7 7M9.5 2.5l-7 7"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                          />
+                        </svg>
+                      </button>
+                    </>
+                  }
+                />
+              );
+            })}
+          </ul>
         </div>
       )}
       {block.checkNeeded && <ExchangeCheck />}
