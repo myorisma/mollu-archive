@@ -329,8 +329,9 @@ function CardHead({ id, title, base }: { id: string; title: string; base?: React
 }
 
 function TypeName({ armor }: { armor: ArmorType | null }) {
+  const tone = { '--stat-tone': `var(${TONE(armor)})` } as CSSProperties;
   return (
-    <span className="stat-type" style={{ '--stat-tone': `var(${TONE(armor)})` } as CSSProperties}>
+    <span className="stat-type" style={tone}>
       <span className="stat-dot" aria-hidden="true" />
       {armor ? ARMOR_TYPE_LABELS[armor] : '종합'}
     </span>
@@ -535,13 +536,16 @@ function Bands({ bands }: { bands: PartyBand[] }) {
             {band.state === 'shown' ? (
               <>
                 <span className="stat-band-bar" aria-hidden="true">
-                  {band.widths.map((width, at) => (
-                    <span
-                      key={BAND_PARTS[at]}
-                      className={`stat-band-part is-${at + 1}`}
-                      style={{ width: `${width}%` }}
-                    />
-                  ))}
+                  {band.widths.map((width, at) => {
+                    const part = { '--part': `${width}%` } as CSSProperties;
+                    return (
+                      <span
+                        key={BAND_PARTS[at]}
+                        className={`stat-band-part is-${at + 1}`}
+                        style={part}
+                      />
+                    );
+                  })}
                 </span>
                 <span className="stat-band-shares">
                   {band.shares.map((share, at) => (
@@ -660,15 +664,13 @@ function TopUsage({
               {answer.students.slice(0, 6).map((usage) => {
                 const student = names.student(usage.studentId);
                 const share = percent(usage.clears, answer.clears);
+                const bar = { '--share': share } as CSSProperties;
                 return (
                   <li key={usage.studentId} className="rank-usage-row">
                     <span className="rank-usage-who">
                       <StudentChip student={student} tacticRole={student.role} />
                     </span>
-                    <span
-                      className="rank-usage-bar"
-                      style={{ '--share': share } as CSSProperties}
-                    />
+                    <span className="rank-usage-bar" style={bar} />
                     <span className="rank-usage-share">{share}</span>
                     <span />
                   </li>

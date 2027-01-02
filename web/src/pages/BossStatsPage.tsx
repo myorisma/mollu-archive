@@ -598,7 +598,13 @@ function BaseLine({
 }
 
 function Panel(props: PanelProps) {
-  const { state, resolved, base, go } = props;
+  const { state, base, go } = props;
+  // 요약 has no 난이도: its cards count 플래티넘 안 or the most clears, whatever another tab left in
+  // the address (88.17).
+  const resolved =
+    state.tab === 'summary'
+      ? (resolve({ ...state, difficulty: null }, base) as PanelProps['resolved'])
+      : props.resolved;
   const { choice, armor } = resolved;
   const names: ResultNames = {
     student: (id) => base.names.student(id),
@@ -653,9 +659,7 @@ function Panel(props: PanelProps) {
       names={names}
       students={base.byId}
       foot={footFor(null)}
-      seeAll={(tab) =>
-        go({ tab, difficulty: resolved.platinum ? null : (resolved.group?.difficulty ?? null) })
-      }
+      seeAll={(tab) => go({ tab, difficulty: null })}
       openSeason={(season) => go({ season, difficulty: null })}
     />
   );
@@ -877,7 +881,7 @@ function RankPanel({
   const jump = (event: FormEvent) => {
     event.preventDefault();
     const rank = Number(rankText);
-    if (!Number.isInteger(rank) || rank < 1) return;
+    if (jumping || !Number.isInteger(rank) || rank < 1) return;
     setJumping(true);
     fetchRankingClears(seasonId, { armorType: armor ?? undefined, rank })
       .then((found) => go({ page: found.page }))
@@ -917,7 +921,7 @@ function RankPanel({
             value={rankText}
             onChange={(event) => setRankText(event.target.value.replace(/[^0-9]/g, ''))}
           />
-          <button type="submit" {...goLook} disabled={jumping}>
+          <button type="submit" {...goLook} aria-disabled={jumping || undefined}>
             이동
           </button>
         </form>

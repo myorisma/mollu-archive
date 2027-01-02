@@ -80,7 +80,7 @@
 .stat-dot {
   width: 10px;
   height: 10px;
-  border-radius: 50%;
+  border-radius: var(--radius-s);
   background: var(--stat-tone);
 }
 
@@ -247,7 +247,7 @@
 .stat-face-assist {
   display: block;
   color: var(--ink-muted);
-  font-size: var(--size-2xs);
+  font-size: var(--size-xs);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -297,6 +297,10 @@
   border-radius: var(--radius-s);
 }
 
+.stat-band-part {
+  width: var(--part);
+}
+
 .stat-band-part.is-1,
 .stat-band-key.is-1 {
   background: var(--link);
@@ -344,7 +348,7 @@
 .stat-band-key {
   width: 10px;
   height: 10px;
-  border-radius: 2px;
+  border-radius: var(--radius-s);
 }
 
 /* Under 40rem the three shares go under the bar, so the band label stays on one line. */

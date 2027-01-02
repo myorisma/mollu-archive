@@ -9,6 +9,7 @@ import type {
 } from './api';
 import { DIFFICULTY_GAME_WORDS } from './labels';
 import { percent, type SeasonChoice } from './rankingSearch';
+import { INCLUDE_LIMIT } from './tactic/listFilter';
 
 // 보스 통계's figures (direction.md 88.17; plan 2026-12-28-japan-ranking-stats 11): the pure parts.
 
@@ -141,13 +142,10 @@ export function difficultyAt(
   return group?.difficulty ?? null;
 }
 
-/** The list's `include` takes 20 students (spec 11.2 "From a composition to tactics"). */
-export const TACTIC_INCLUDE_LIMIT = 20;
-
 /** 「이 편성 택틱 찾기 ›」: the tactic list of the boss with every student; null past 20 students. */
 export function tacticSearchHref(bossKey: string, students: readonly number[]): string | null {
   const ids = [...new Set(students)];
-  if (ids.length > TACTIC_INCLUDE_LIMIT) return null;
+  if (ids.length > INCLUDE_LIMIT) return null;
   const query = new URLSearchParams({ boss: bossKey });
   for (const id of ids) query.append('include', String(id));
   return `/tactics?${query}`;

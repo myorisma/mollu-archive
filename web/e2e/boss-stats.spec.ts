@@ -141,6 +141,16 @@ test.describe('보스 통계', () => {
     await expect(types.getByRole('radio', { name: '경장' })).toBeChecked();
   });
 
+  test('counts 요약 inside platinum whatever difficulty another tab left', async ({ page }) => {
+    await serve(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/stats?boss=kaiten&armor=light&difficulty=torment');
+    await expect(page.getByRole('heading', { name: '플래티넘 안 많이 쓴 편성' })).toBeVisible();
+    await page.getByRole('button', { name: '학생 사용률 모두 보기 ›' }).click();
+    await expect(page).not.toHaveURL(/difficulty=/);
+    await expect(page.getByRole('combobox', { name: '난이도' })).toContainText('플래티넘 안');
+  });
+
   test('lists the records by rank, the first open with its tactic links', async ({ page }) => {
     await serve(page);
     await page.setViewportSize({ width: 1280, height: 900 });
