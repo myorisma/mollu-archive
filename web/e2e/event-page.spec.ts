@@ -694,7 +694,7 @@ test('the stage tabs move by arrows, Home and End, and put ?stage in place of th
   // No guide for the made-up event: 퀘스트 first, and no ?stage until a press.
   await expect(quest).toHaveAttribute('aria-selected', 'true');
   await expect(stages.getByRole('tabpanel', { name: '퀘스트12개' })).toBeVisible();
-  await expect(stages.getByRole('heading', { level: 3 })).toHaveCount(0);
+  await expect(stages.getByRole('heading', { level: 3 })).toHaveText(['퀘스트']);
   expect(new URL(page.url()).search).toBe('');
   const entries = await page.evaluate(() => history.length);
   await quest.focus();

@@ -769,8 +769,7 @@ describe('the event page (90.2, 90.3)', () => {
     });
     render(<App />);
     const region = await screen.findByRole('region', { name: '스테이지' });
-    // Both kinds: the tabs with their counts, no h3; 퀘스트 first, as no challenge has a guide.
-    expect(within(region).queryAllByRole('heading', { level: 3 })).toEqual([]);
+    // Both kinds: the tabs with their counts; 퀘스트 first, as no challenge has a guide.
     expect(
       within(region)
         .getAllByRole('tab')
@@ -1569,6 +1568,13 @@ describe('the stage details (90.9)', () => {
         ['챌린지1개', 'true'],
       ]);
       const panel = within(region).getByRole('tabpanel', { name: '챌린지1개' });
+      // The panel's h3 names the open tab, for screen readers alone.
+      const h3s = within(region).getAllByRole('heading', { level: 3 });
+      expect(h3s.map((h) => [h.textContent, h.className])).toEqual([['챌린지', 'visually-hidden']]);
+      expect(panel.contains(h3s[0])).toBe(true);
+      fireEvent.click(within(region).getByRole('tab', { name: '퀘스트1개' }));
+      expect(within(region).getByRole('heading', { level: 3 }).textContent).toBe('퀘스트');
+      fireEvent.click(within(region).getByRole('tab', { name: '챌린지1개' }));
       expect(panel.querySelectorAll('.ev-challenge').length).toBe(1);
       expect(panel.querySelector('.ev-stage')).toBeNull();
     });

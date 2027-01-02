@@ -518,7 +518,10 @@ export function EventStages({
           >
             {tab !== 'challenge' && (
               <div className="ev-half">
-                {!tab && (
+                {/* With the tabs, the open tab's word for screen readers alone, as the currency tabs. */}
+                {tab ? (
+                  <h3 className="visually-hidden">퀘스트</h3>
+                ) : (
                   <h3>
                     퀘스트 <span className="ev-count">{quests.length}개</span>
                   </h3>
@@ -547,7 +550,9 @@ export function EventStages({
             )}
             {tab !== 'quest' && (
               <div className="ev-half">
-                {!tab && (
+                {tab ? (
+                  <h3 className="visually-hidden">챌린지</h3>
+                ) : (
                   <h3>
                     챌린지 <span className="ev-count">{challenges.length}개</span>
                   </h3>
