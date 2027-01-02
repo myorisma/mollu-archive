@@ -1,0 +1,242 @@
+[
+  {
+    "eventId": 866,
+    "number": 1,
+    "run": "first",
+    "gimmick": [
+      "교실이 더러울수록 이쿠미가 강해져요.",
+      "이쿠미에게 군중제어를 걸면 시간이 쌓여요. 모두 7초가 되면 마미가 와서 교실을 청소해요.",
+      "청소가 되면 이쿠미가 잠시 약해져요. 강한 EX 스킬은 이때 쓰세요.",
+      "이쿠미는 특수장갑이라 신비 속성 공격이 잘 통해요."
+    ],
+    "parties": [
+      {
+        "slots": [
+          { "studentId": 13009, "role": "군중제어" },
+          { "studentId": 10135, "role": "강화" },
+          { "studentId": 10134, "role": "공격" },
+          null,
+          { "studentId": 20041, "role": "츠바키의 스킬 복사" },
+          { "studentId": 20060, "role": "강화" }
+        ],
+        "videoId": "hbRpEd0CxOY",
+        "note": "아리스(무장)는 전무 4, 리오는 전무 3이고, 나머지는 전무 1~2예요."
+      },
+      {
+        "slots": [
+          { "studentId": 10134, "role": "공격" },
+          { "studentId": 10123 },
+          { "studentId": 13009 },
+          { "studentId": 10011 },
+          { "studentId": 20041 },
+          { "studentId": 20060 }
+        ],
+        "videoId": "Kjt3OQj33wI",
+        "note": "츠바키는 전무 4, 아리스(무장)는 전무 3이고, 슌은 3성이에요."
+      }
+    ],
+    "moments": [
+      "첫 번째 편성은 이부키(수영복)로 아리스(무장)와 케이를 강화한 다음 츠바키의 EX 스킬을 쓰세요.",
+      "리오로 츠바키의 스킬을 복사해서 한 번 더 쓰면 군중제어 시간이 차요.",
+      "이어서 케이, 아리스(무장) 순서로 EX 스킬을 쓰세요."
+    ],
+    "videos": [
+      {
+        "videoId": "hbRpEd0CxOY",
+        "channel": "ましめでぃ",
+        "language": "ja",
+        "server": "jp",
+        "title": "【簡易解説 & TLあり】Challenge 1〜EX 全攻略まとめ ENGAGE! トリニティ・フォレストに潜む謎【ブルアカ】",
+        "start": 0
+      },
+      {
+        "videoId": "Kjt3OQj33wI",
+        "channel": "ヴァッシュTV",
+        "language": "ja",
+        "server": "jp",
+        "title": "【ブルアカ】トリニティ園芸部イベ チャレンジ攻略 全ステージ解説 すぐやろう！ (ENGAGE！)【ブルーアーカイブ】",
+        "start": 135
+      }
+    ],
+    "checkedOn": "2027-01-03"
+  },
+  {
+    "eventId": 866,
+    "number": 2,
+    "run": "first",
+    "gimmick": [
+      "특별한 기믹 없이 학생들과 싸우는 전투예요.",
+      "이쿠미가 특수장갑이라 신비 속성 공격이 잘 통해요. 진동 속성인 하나코(수영복)로도 클리어할 수 있어요."
+    ],
+    "parties": [
+      {
+        "slots": [
+          { "studentId": 10074, "role": "공격" },
+          { "studentId": 10123 },
+          { "studentId": 13009 },
+          { "studentId": 10011 },
+          { "studentId": 20041 },
+          { "studentId": 20060 }
+        ],
+        "videoId": "Kjt3OQj33wI",
+        "note": "대미지는 거의 하나코(수영복)가 냈어요. 츠바키는 전무 4, 하나코(수영복)는 전무 3이고, 슌은 3성이에요."
+      },
+      {
+        "slots": [
+          { "studentId": 13009 },
+          { "studentId": 10135, "role": "강화" },
+          { "studentId": 10134, "role": "공격" },
+          { "studentId": 10111, "role": "공격" },
+          { "studentId": 20041 },
+          { "studentId": 20060, "role": "강화" }
+        ],
+        "videoId": "hbRpEd0CxOY",
+        "note": "아리스(무장)와 네루(교복)가 전무 4예요."
+      }
+    ],
+    "moments": [
+      "두 번째 편성은 이부키(수영복), 케이, 이부키(수영복) 순서로 강화하고 리오의 EX 스킬을 아리스(무장)에게 쓰세요.",
+      "이어서 아리스(무장), 네루(교복) 순서로 EX 스킬을 쓰세요."
+    ],
+    "videos": [
+      {
+        "videoId": "Kjt3OQj33wI",
+        "channel": "ヴァッシュTV",
+        "language": "ja",
+        "server": "jp",
+        "title": "【ブルアカ】トリニティ園芸部イベ チャレンジ攻略 全ステージ解説 すぐやろう！ (ENGAGE！)【ブルーアーカイブ】",
+        "start": 339
+      },
+      {
+        "videoId": "hbRpEd0CxOY",
+        "channel": "ましめでぃ",
+        "language": "ja",
+        "server": "jp",
+        "title": "【簡易解説 & TLあり】Challenge 1〜EX 全攻略まとめ ENGAGE! トリニティ・フォレストに潜む謎【ブルアカ】",
+        "start": 52
+      }
+    ],
+    "checkedOn": "2027-01-03"
+  },
+  {
+    "eventId": 866,
+    "number": 3,
+    "run": "first",
+    "gimmick": [
+      "상자에서 나온 네로는 체력이 0이 되면 더 공격할 수 없게 되고, 왼쪽 아래의 게이지가 차요.",
+      "그 네로의 체력을 끝까지 회복시키면 다시 나와서 공격할 수 있어요.",
+      "쓰러뜨리고 회복시키기를 되풀이해서 게이지를 끝까지 채우면 끝나요.",
+      "그래서 범위 공격 학생과 범위 회복 학생이 함께 필요해요. 적은 경장갑이에요."
+    ],
+    "parties": [
+      {
+        "slots": [
+          { "studentId": 10000, "role": "범위 공격" },
+          { "studentId": 10017 },
+          { "studentId": 10011 },
+          { "studentId": 10020, "role": "범위 회복" },
+          { "studentId": 20041, "role": "아루나 코하루의 스킬 복사" },
+          { "studentId": 20060, "role": "강화" }
+        ],
+        "videoId": "hbRpEd0CxOY",
+        "note": "아루와 코하루는 전무 4, 리오는 전무 3, 이부키(수영복)는 전무 2, 체리노와 슌은 전무 1이에요."
+      },
+      {
+        "slots": [
+          { "studentId": 10074, "role": "범위 공격" },
+          { "studentId": 10123 },
+          { "studentId": 13009 },
+          { "studentId": 10020, "role": "범위 회복" },
+          { "studentId": 20041 },
+          { "studentId": 20060 }
+        ],
+        "videoId": "Kjt3OQj33wI",
+        "note": "츠바키와 코하루는 전무 4, 하나코(수영복)는 전무 3이에요."
+      }
+    ],
+    "moments": [
+      "공격할 수 있는 네로가 없으면 코하루의 EX 스킬로 회복시키세요.",
+      "네로가 다시 나오면 아루나 하나코(수영복)의 EX 스킬로 한꺼번에 공격하세요."
+    ],
+    "videos": [
+      {
+        "videoId": "hbRpEd0CxOY",
+        "channel": "ましめでぃ",
+        "language": "ja",
+        "server": "jp",
+        "title": "【簡易解説 & TLあり】Challenge 1〜EX 全攻略まとめ ENGAGE! トリニティ・フォレストに潜む謎【ブルアカ】",
+        "start": 111
+      },
+      {
+        "videoId": "Kjt3OQj33wI",
+        "channel": "ヴァッシュTV",
+        "language": "ja",
+        "server": "jp",
+        "title": "【ブルアカ】トリニティ園芸部イベ チャレンジ攻略 全ステージ解説 すぐやろう！ (ENGAGE！)【ブルーアーカイブ】",
+        "start": 423
+      }
+    ],
+    "checkedOn": "2027-01-03"
+  },
+  {
+    "eventId": 866,
+    "number": "ex",
+    "run": "first",
+    "gimmick": [
+      "지형에 맞는 학생은 강해지고, 맞지 않는 학생은 약해져요. 선실로 들어가면 지형이 실내로 바뀌어요.",
+      "트라이던트 부원이 강한 조준 사격을 준비하면 군중제어로 막으세요.",
+      "자애의 괴도가 붙인 카드는 시간이 지나면 폭발해요. 대상의 체력을 끝까지 회복시키면 카드가 사라져요.",
+      "자애의 괴도에게 군중제어를 건 시간이 모두 10초가 되면 받는 대미지가 늘어나요."
+    ],
+    "parties": [
+      {
+        "slots": [
+          { "studentId": 10020, "role": "회복" },
+          { "studentId": 10086, "role": "선실 안 공격" },
+          { "studentId": 13009, "role": "군중제어" },
+          { "studentId": 10100, "role": "선실 밖 공격" },
+          { "studentId": 20060, "role": "강화" },
+          { "studentId": 20039, "role": "강화" }
+        ],
+        "videoId": "Kjt3OQj33wI",
+        "note": "코하루와 츠바키는 전무 4, 히나(드레스)는 전무 3, 나머지는 전무 2예요."
+      },
+      {
+        "slots": [
+          { "studentId": 10086, "role": "선실 안 공격" },
+          { "studentId": 13009, "role": "군중제어" },
+          { "studentId": 10099, "role": "선실 밖 공격" },
+          { "studentId": 10123, "role": "강화" },
+          { "studentId": 20041 },
+          { "studentId": 20060, "role": "강화" }
+        ],
+        "videoId": "hbRpEd0CxOY",
+        "note": "회복 학생 없이 빠르게 끝내는 편성이에요. 히나(드레스)는 전무 4, 리오는 전무 3, 나머지는 전무 2예요."
+      }
+    ],
+    "moments": [
+      "첫 번째 편성은 적에게 STOP 표시가 나오면 츠바키의 EX 스킬을 쓰고, 이어서 코하루로 회복하세요.",
+      "키사키의 EX 스킬은 선실에 들어가기 직전에 쓰세요.",
+      "선실 안에서는 두 편성 모두 강화 스킬을 먼저 쓰고 히나(드레스)의 EX 스킬로 공격하세요."
+    ],
+    "videos": [
+      {
+        "videoId": "Kjt3OQj33wI",
+        "channel": "ヴァッシュTV",
+        "language": "ja",
+        "server": "jp",
+        "title": "【ブルアカ】トリニティ園芸部イベ チャレンジ攻略 全ステージ解説 すぐやろう！ (ENGAGE！)【ブルーアーカイブ】",
+        "start": 675
+      },
+      {
+        "videoId": "hbRpEd0CxOY",
+        "channel": "ましめでぃ",
+        "language": "ja",
+        "server": "jp",
+        "title": "【簡易解説 & TLあり】Challenge 1〜EX 全攻略まとめ ENGAGE! トリニティ・フォレストに潜む謎【ブルアカ】",
+        "start": 297
+      }
+    ],
+    "checkedOn": "2027-01-03"
+  }
+]

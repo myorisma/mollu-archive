@@ -1,0 +1,230 @@
+[
+  {
+    "eventId": 865,
+    "number": 1,
+    "run": "first",
+    "gimmick": [
+      "약한 적이 계속 몰려와요. 범위 공격으로 한꺼번에 쓰러뜨리세요.",
+      "적이 탄력장갑이라 진동 속성 공격이 잘 통해요.",
+      "마나미가 아군으로 함께 싸워요. 체력이 줄면 회복해 주세요."
+    ],
+    "parties": [
+      {
+        "slots": [
+          { "studentId": 10074, "role": "범위 공격" },
+          { "studentId": 10147, "role": "회복(다른 회복 학생도 가능)" },
+          null,
+          null,
+          { "studentId": 20041, "role": "하나코(수영복)의 스킬 복사" },
+          { "studentId": 20060, "role": "강화" }
+        ],
+        "videoId": "EEl1ydifhVs",
+        "note": "하나코(수영복)는 전무 3, 리오와 이부키(수영복)는 전무 2, 사츠키(수영복)는 전무 1이에요."
+      }
+    ],
+    "moments": [
+      "시작하면 이부키(수영복)의 EX 스킬을 하나코(수영복)와 사츠키(수영복)에게 쓰세요.",
+      "이어서 리오, 이부키(수영복)로 강화하면서 하나코(수영복)의 EX 스킬을 되풀이하세요.",
+      "사츠키(수영복)의 EX 스킬은 마나미에게 쓰세요."
+    ],
+    "videos": [
+      {
+        "videoId": "EEl1ydifhVs",
+        "channel": "スマブラろこ",
+        "language": "ja",
+        "server": "jp",
+        "title": "【音声字幕解説】Challenge 簡単安め☆3 イベントチャレンジ&EX 踊らされし芸術 ～象牙の塔と招かれざる客～【ブルアカ】",
+        "start": 0
+      },
+      {
+        "videoId": "jsawNPZyc8I",
+        "channel": "ネムシ",
+        "language": "ja",
+        "server": "jp",
+        "title": "【ブルアカ】踊らされし芸術 〜象牙の塔と招かれざる客～ チャレンジ & EX 星3 ミッションクリア Challenge",
+        "start": 4
+      }
+    ],
+    "checkedOn": "2027-01-03"
+  },
+  {
+    "eventId": 865,
+    "number": 2,
+    "run": "first",
+    "gimmick": [
+      "특별한 기믹 없이 학생들과 싸우는 전투예요.",
+      "마나미의 공격이 꽤 강해서 탱커가 있으면 편해요.",
+      "적이 특수장갑이라 신비 속성의 강한 단일 공격이 가장 빨라요. 진동 속성인 하나코(수영복)로도 클리어할 수 있어요."
+    ],
+    "parties": [
+      {
+        "slots": [
+          { "studentId": 10074, "role": "공격" },
+          { "studentId": 10147, "role": "회복" },
+          { "studentId": 13009, "role": "탱커" },
+          null,
+          { "studentId": 20041, "role": "하나코(수영복)의 스킬 복사" },
+          { "studentId": 20060, "role": "강화" }
+        ],
+        "videoId": "EEl1ydifhVs",
+        "note": "하나코(수영복)와 츠바키는 전무 3, 리오와 이부키(수영복)는 전무 2, 사츠키(수영복)는 전무 1이에요."
+      },
+      {
+        "slots": [
+          { "studentId": 13009 },
+          { "studentId": 10134, "role": "공격" },
+          { "studentId": 10135, "role": "강화" },
+          { "studentId": 10110, "role": "강화" },
+          { "studentId": 20048, "role": "강화" },
+          { "studentId": 20041, "role": "아리스(무장)의 스킬 복사" }
+        ],
+        "videoId": "jsawNPZyc8I",
+        "note": "아리스(무장)와 나기사(수영복)가 전무 4예요."
+      }
+    ],
+    "moments": [
+      "첫 번째 편성은 이부키(수영복)로 먼저 강화하고, 코스트가 모이면 리오, 이부키(수영복), 하나코(수영복) 순서로 EX 스킬을 쓰세요.",
+      "마나미만 남으면 강화 스킬을 다시 쓰고 하나코(수영복)의 EX 스킬을 이어서 쓰세요.",
+      "두 번째 편성은 세이아, 나기사(수영복), 케이, 리오로 강화하고 아리스(무장)의 EX 스킬을 두 번 쓰세요."
+    ],
+    "videos": [
+      {
+        "videoId": "EEl1ydifhVs",
+        "channel": "スマブラろこ",
+        "language": "ja",
+        "server": "jp",
+        "title": "【音声字幕解説】Challenge 簡単安め☆3 イベントチャレンジ&EX 踊らされし芸術 ～象牙の塔と招かれざる客～【ブルアカ】",
+        "start": 121
+      },
+      {
+        "videoId": "jsawNPZyc8I",
+        "channel": "ネムシ",
+        "language": "ja",
+        "server": "jp",
+        "title": "【ブルアカ】踊らされし芸術 〜象牙の塔と招かれざる客～ チャレンジ & EX 星3 ミッションクリア Challenge",
+        "start": 124
+      }
+    ],
+    "checkedOn": "2027-01-03"
+  },
+  {
+    "eventId": 865,
+    "number": 3,
+    "run": "first",
+    "gimmick": [
+      "적은 브로커 혼자예요. 일반 대미지는 크게 줄고, 약점 속성 대미지는 크게 늘어요. 탄력장갑이니 진동 속성으로 공격하세요.",
+      "한 번에 큰 대미지를 줄 때마다 받는 대미지가 늘어나요. 다섯 번까지 쌓여요.",
+      "브로커가 EX 스킬로 총을 난사할 때 처음 맞는 EX 스킬은 대미지가 훨씬 커요."
+    ],
+    "parties": [
+      {
+        "slots": [
+          { "studentId": 10122, "role": "공격" },
+          { "studentId": 10147, "role": "회복" },
+          { "studentId": 13009, "role": "탱커" },
+          null,
+          { "studentId": 20041, "role": "미카(수영복)의 스킬 복사" },
+          { "studentId": 20060, "role": "강화" }
+        ],
+        "videoId": "EEl1ydifhVs",
+        "note": "츠바키는 전무 3, 미카(수영복), 리오, 이부키(수영복)는 전무 2, 사츠키(수영복)는 전무 1이에요."
+      },
+      {
+        "slots": [
+          { "studentId": 10122, "role": "공격" },
+          { "studentId": 10085, "role": "강화" },
+          { "studentId": 10105 },
+          { "studentId": 10140 },
+          { "studentId": 20039, "role": "강화" },
+          { "studentId": 20048, "role": "강화" }
+        ],
+        "videoId": "jsawNPZyc8I",
+        "note": "더 빨리 끝나는 편성이에요. 미카(수영복), 키사키, 나기사(수영복)가 전무 4예요."
+      }
+    ],
+    "moments": [
+      "첫 번째 편성은 코스트가 10까지 모이면 이부키(수영복), 미카(수영복), 리오 순서로 EX 스킬을 쓰세요.",
+      "이어서 미카(수영복)의 EX 스킬을 복사한 것까지 세 번 쓰고, 연사 상태를 끝내세요.",
+      "사츠키(수영복)로 츠바키를 회복하고, 코스트를 모아 같은 순서를 되풀이하세요."
+    ],
+    "videos": [
+      {
+        "videoId": "EEl1ydifhVs",
+        "channel": "スマブラろこ",
+        "language": "ja",
+        "server": "jp",
+        "title": "【音声字幕解説】Challenge 簡単安め☆3 イベントチャレンジ&EX 踊らされし芸術 ～象牙の塔と招かれざる客～【ブルアカ】",
+        "start": 222
+      },
+      {
+        "videoId": "jsawNPZyc8I",
+        "channel": "ネムシ",
+        "language": "ja",
+        "server": "jp",
+        "title": "【ブルアカ】踊らされし芸術 〜象牙の塔と招かれざる客～ チャレンジ & EX 星3 ミッションクリア Challenge",
+        "start": 213
+      }
+    ],
+    "checkedOn": "2027-01-03"
+  },
+  {
+    "eventId": 865,
+    "number": "ex",
+    "run": "first",
+    "gimmick": [
+      "적이 EX 스킬을 쓰면 대상 학생에게 표식이 남아요. 표식이 쌓일수록 받는 대미지가 커져요.",
+      "공격 학생이 EX 스킬을 쓰면 다른 학생의 표식이 사라지고, 스킬을 쓴 학생에게 표식이 남아요.",
+      "그래서 공격 학생을 두 명 데려가서 EX 스킬을 번갈아 쓰세요. 한 명에게 두 개만 쌓여도 위험해요.",
+      "적이 탄력장갑이라 진동 속성 공격이 잘 통해요."
+    ],
+    "parties": [
+      {
+        "slots": [
+          { "studentId": 10122, "role": "공격" },
+          { "studentId": 10147, "role": "회복" },
+          { "studentId": 13009, "role": "탱커" },
+          { "studentId": 10074, "role": "공격" },
+          { "studentId": 20041, "role": "공격 학생의 스킬 복사" },
+          { "studentId": 20060, "role": "강화" }
+        ],
+        "videoId": "EEl1ydifhVs",
+        "note": "하나코(수영복)와 츠바키는 전무 3, 미카(수영복), 리오, 이부키(수영복)는 전무 2, 사츠키(수영복)는 전무 1이에요."
+      },
+      {
+        "slots": [
+          { "studentId": 10074, "role": "공격" },
+          { "studentId": 10122, "role": "공격" },
+          { "studentId": 10020, "role": "회복" },
+          { "studentId": 10139, "role": "약화 효과 해제" },
+          { "studentId": 20060, "role": "강화" },
+          { "studentId": 20041 }
+        ],
+        "videoId": "jsawNPZyc8I",
+        "note": "하나코(수영복)와 미카(수영복)는 전무 4, 코하루와 리오는 전무 3이고, 니코는 4성이에요."
+      }
+    ],
+    "moments": [
+      "시작하면 이부키(수영복)의 EX 스킬을 미카(수영복)와 하나코(수영복)에게 쓰세요.",
+      "하나코(수영복)와 미카(수영복)의 EX 스킬을 번갈아 쓰세요."
+    ],
+    "videos": [
+      {
+        "videoId": "EEl1ydifhVs",
+        "channel": "スマブラろこ",
+        "language": "ja",
+        "server": "jp",
+        "title": "【音声字幕解説】Challenge 簡単安め☆3 イベントチャレンジ&EX 踊らされし芸術 ～象牙の塔と招かれざる客～【ブルアカ】",
+        "start": 375
+      },
+      {
+        "videoId": "jsawNPZyc8I",
+        "channel": "ネムシ",
+        "language": "ja",
+        "server": "jp",
+        "title": "【ブルアカ】踊らされし芸術 〜象牙の塔と招かれざる客～ チャレンジ & EX 星3 ミッションクリア Challenge",
+        "start": 346
+      }
+    ],
+    "checkedOn": "2027-01-03"
+  }
+]

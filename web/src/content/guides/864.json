@@ -1,0 +1,227 @@
+[
+  {
+    "eventId": 864,
+    "number": 1,
+    "run": "first",
+    "gimmick": [
+      "편성이 정해져 있는 스테이지예요.",
+      "적의 공격이 강하고 화면 밖에서도 날아와요. 에리나의 EX 스킬로 보호막을 자주 써 주세요.",
+      "아군의 빨간 전차가 부서지지 않게 지키세요."
+    ],
+    "parties": [
+      {
+        "slots": [
+          { "studentId": 10151, "role": "공격" },
+          { "studentId": 10153, "role": "공격" },
+          null,
+          null,
+          { "studentId": 20062, "role": "보호막" },
+          { "studentId": 20063 }
+        ],
+        "videoId": "iHxaRuDm8XI"
+      }
+    ],
+    "moments": [
+      "시작하면 에리나의 EX 스킬부터 쓰고, 이어서 안나의 EX 스킬을 쓰세요.",
+      "적 전차를 한 대씩 집중해서 부수세요. 한 대가 줄면 받는 대미지도 줄어요."
+    ],
+    "videos": [
+      {
+        "videoId": "iHxaRuDm8XI",
+        "channel": "おもちチャンネル",
+        "language": "ja",
+        "server": "jp",
+        "title": "【Start Your Engines！ ～183号よ永遠に！～】チャレンジクエスト攻略解説【ブルーアーカイブ】",
+        "start": 0
+      },
+      {
+        "videoId": "Hf5ErZ_wZh0",
+        "channel": "Triver",
+        "language": "ja",
+        "server": "jp",
+        "title": "【ブルアカ】チャレンジ 星3 ミッションクリア Challenge Start Your Engines! ～183号よ永遠に！～【ブルーアーカイブ】",
+        "start": 0
+      }
+    ],
+    "checkedOn": "2027-01-03"
+  },
+  {
+    "eventId": 864,
+    "number": 2,
+    "run": "first",
+    "gimmick": [
+      "특별한 기믹 없이 학생들과 싸우는 전투예요.",
+      "적이 특수장갑이라 신비 속성 공격이 잘 통해요. 진동 속성인 하나코(수영복)로도 클리어할 수 있어요.",
+      "싸움이 시작되기 전에 이동하는 시간이 길어서 코스트가 모여요. 그동안 강화 스킬을 먼저 쓰세요."
+    ],
+    "parties": [
+      {
+        "slots": [
+          { "studentId": 10134, "role": "공격" },
+          { "studentId": 10140 },
+          { "studentId": 10085, "role": "강화" },
+          { "studentId": 10123, "role": "강화" },
+          { "studentId": 20053 },
+          { "studentId": 20048, "role": "강화" }
+        ],
+        "videoId": "iHxaRuDm8XI",
+        "note": "아리스(무장)는 전무 4이고, 나머지는 전무 1~2예요."
+      },
+      {
+        "slots": [
+          { "studentId": 10074, "role": "공격" },
+          { "studentId": 10145 },
+          { "studentId": 10098 },
+          { "studentId": 10089 },
+          { "studentId": 20039 },
+          { "studentId": 20041 }
+        ],
+        "videoId": "Hf5ErZ_wZh0",
+        "note": "하나코(수영복), 호시노(무장), 키사키, 리오가 전무 4예요."
+      }
+    ],
+    "moments": [
+      "첫 번째 편성은 나기사(수영복), 하레(캠핑), 세이아(수영복) 순서로 EX 스킬을 쓰고 아리스(무장)의 EX 스킬로 끝내세요.",
+      "두 번째 편성은 키사키(수영복)부터 강화 스킬을 쓰고, 하나코(수영복)의 EX 스킬을 두 번 쓰세요."
+    ],
+    "videos": [
+      {
+        "videoId": "iHxaRuDm8XI",
+        "channel": "おもちチャンネル",
+        "language": "ja",
+        "server": "jp",
+        "title": "【Start Your Engines！ ～183号よ永遠に！～】チャレンジクエスト攻略解説【ブルーアーカイブ】",
+        "start": 110
+      },
+      {
+        "videoId": "Hf5ErZ_wZh0",
+        "channel": "Triver",
+        "language": "ja",
+        "server": "jp",
+        "title": "【ブルアカ】チャレンジ 星3 ミッションクリア Challenge Start Your Engines! ～183号よ永遠に！～【ブルーアーカイブ】",
+        "start": 91
+      }
+    ],
+    "checkedOn": "2027-01-03"
+  },
+  {
+    "eventId": 864,
+    "number": 3,
+    "run": "first",
+    "gimmick": [
+      "적이 계속 몰려오고 보스 전차가 세 번 나와요. 세 번째 보스까지 부수면 끝나요.",
+      "라나처럼 탈것을 쓰는 학생은 여기서 공격력이 크게 올라요. 탈것의 EX 스킬을 쓰면 강한 폭격도 떨어지니 자주 쓰세요.",
+      "적이 모두 경장갑이라 폭발 속성 공격이 잘 통해요. 하나코(수영복)로 적을 한꺼번에 쓰러뜨리는 방법도 있어요."
+    ],
+    "parties": [
+      {
+        "slots": [
+          { "studentId": 10145 },
+          { "studentId": 10098 },
+          { "studentId": 10105, "role": "회복" },
+          { "studentId": 10153 },
+          { "studentId": 20039 },
+          { "studentId": 26017, "role": "범위 공격" }
+        ],
+        "videoId": "Hf5ErZ_wZh0",
+        "note": "라나는 2성이에요. 호시노(무장)와 키사키는 전무 4, 나머지는 전무 2예요."
+      },
+      {
+        "slots": [
+          { "studentId": 10086, "role": "보스 공격" },
+          { "studentId": 10045 },
+          { "studentId": 10074, "role": "범위 공격" },
+          { "studentId": 10105, "role": "회복" },
+          { "studentId": 20060 },
+          { "studentId": 20041 }
+        ],
+        "videoId": "iHxaRuDm8XI",
+        "note": "라나 없이 클리어한 편성이에요. 히나(드레스), 하나코(수영복), 리오가 전무 4예요."
+      }
+    ],
+    "moments": [
+      "첫 번째 편성은 라나의 EX 스킬을 되풀이해서 쓰고, 남은 적은 다른 학생으로 쓰러뜨리세요.",
+      "두 번째 편성은 하나코(수영복)를 강화해서 EX 스킬을 계속 쓰고, 보스가 나오면 히나(드레스)로 공격하세요.",
+      "리오로 하나코(수영복)의 스킬을 복사했다면, 원래 스킬 카드가 돌아온 뒤에 복사한 카드부터 쓰세요."
+    ],
+    "videos": [
+      {
+        "videoId": "Hf5ErZ_wZh0",
+        "channel": "Triver",
+        "language": "ja",
+        "server": "jp",
+        "title": "【ブルアカ】チャレンジ 星3 ミッションクリア Challenge Start Your Engines! ～183号よ永遠に！～【ブルーアーカイブ】",
+        "start": 130
+      },
+      {
+        "videoId": "iHxaRuDm8XI",
+        "channel": "おもちチャンネル",
+        "language": "ja",
+        "server": "jp",
+        "title": "【Start Your Engines！ ～183号よ永遠に！～】チャレンジクエスト攻略解説【ブルーアーカイブ】",
+        "start": 156
+      }
+    ],
+    "checkedOn": "2027-01-03"
+  },
+  {
+    "eventId": 864,
+    "number": "ex",
+    "run": "first",
+    "gimmick": [
+      "함께 싸우는 체리노(온천)를 지키는 스테이지예요.",
+      "탄력장갑 적을 먼저 쓰러뜨리세요. 경장갑 적은 체리노(온천)가 쓰러뜨려요.",
+      "적의 공격이 체리노(온천)에게 몰리니 회복할 수 있는 학생을 꼭 데려가세요."
+    ],
+    "parties": [
+      {
+        "slots": [
+          { "studentId": 10105, "role": "회복" },
+          { "studentId": 10045 },
+          { "studentId": 10074, "role": "범위 공격" },
+          null,
+          { "studentId": 20053 },
+          { "studentId": 20041 }
+        ],
+        "videoId": "iHxaRuDm8XI",
+        "note": "한 자리를 비우고 클리어했어요. 하나코(수영복)와 리오는 전무 4, 마리(아이돌)와 호시노(수영복)는 전무 3이에요."
+      },
+      {
+        "slots": [
+          { "studentId": 10145 },
+          { "studentId": 10098 },
+          { "studentId": 10105, "role": "회복" },
+          { "studentId": 10074, "role": "범위 공격" },
+          { "studentId": 20039 },
+          { "studentId": 20048 }
+        ],
+        "videoId": "Hf5ErZ_wZh0",
+        "note": "호시노(무장), 하나코(수영복), 키사키, 나기사(수영복)가 전무 4예요."
+      }
+    ],
+    "moments": [
+      "하나코(수영복)의 EX 스킬로 탄력장갑 적을 계속 쓰러뜨리세요.",
+      "보스 마리나가 나와도 체리노(온천)에게 맡기고 몰려오는 적부터 쓰러뜨리세요.",
+      "마리나는 체력이 거의 없는 채로 잠시 버텨요. 시간이 조금 더 걸린다고 생각하세요."
+    ],
+    "videos": [
+      {
+        "videoId": "iHxaRuDm8XI",
+        "channel": "おもちチャンネル",
+        "language": "ja",
+        "server": "jp",
+        "title": "【Start Your Engines！ ～183号よ永遠に！～】チャレンジクエスト攻略解説【ブルーアーカイブ】",
+        "start": 297
+      },
+      {
+        "videoId": "Hf5ErZ_wZh0",
+        "channel": "Triver",
+        "language": "ja",
+        "server": "jp",
+        "title": "【ブルアカ】チャレンジ 星3 ミッションクリア Challenge Start Your Engines! ～183号よ永遠に！～【ブルーアーカイブ】",
+        "start": 245
+      }
+    ],
+    "checkedOn": "2027-01-03"
+  }
+]
