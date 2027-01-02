@@ -1221,7 +1221,7 @@
                 }
               }
             },
-            "description" : "`code`: `invalidSettings`: `signupOpen` is left out or null."
+            "description" : "`code`: `invalidSettings`: no setting is given; `invalidAssistSettings`: an assist number is not a whole number from 1 to 100. Nothing is saved."
           },
           "403" : {
             "content" : {
@@ -5540,6 +5540,18 @@
       "AdminSettingsRequest" : {
         "type" : "object",
         "properties" : {
+          "assistLendMax" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "assistReportThreshold" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "assistSeekMax" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
           "signupOpen" : {
             "type" : [ "boolean", "null" ]
           }
@@ -5548,11 +5560,23 @@
       "AdminSettingsResponse" : {
         "type" : "object",
         "properties" : {
+          "assistLendMax" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "assistReportThreshold" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "assistSeekMax" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "signupOpen" : {
             "type" : "boolean"
           }
         },
-        "required" : [ "signupOpen" ]
+        "required" : [ "assistLendMax", "assistReportThreshold", "assistSeekMax", "signupOpen" ]
       },
       "AutoTiming" : {
         "type" : "object",

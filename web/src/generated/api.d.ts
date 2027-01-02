@@ -1492,9 +1492,21 @@ export interface components {
             tactics: components["schemas"]["AdminReportedTactic"][];
         };
         AdminSettingsRequest: {
+            /** Format: int32 */
+            assistLendMax?: number | null;
+            /** Format: int32 */
+            assistReportThreshold?: number | null;
+            /** Format: int32 */
+            assistSeekMax?: number | null;
             signupOpen?: boolean | null;
         };
         AdminSettingsResponse: {
+            /** Format: int32 */
+            assistLendMax: number;
+            /** Format: int32 */
+            assistReportThreshold: number;
+            /** Format: int32 */
+            assistSeekMax: number;
             signupOpen: boolean;
         };
         AutoTiming: {
@@ -5638,7 +5650,7 @@ export interface operations {
                     "application/json": components["schemas"]["AdminSettingsResponse"];
                 };
             };
-            /** @description `code`: `invalidSettings`: `signupOpen` is left out or null. */
+            /** @description `code`: `invalidSettings`: no setting is given; `invalidAssistSettings`: an assist number is not a whole number from 1 to 100. Nothing is saved. */
             400: {
                 headers: {
                     [name: string]: unknown;
