@@ -1,7 +1,8 @@
 # Managed by infra/server/install.sh. Records the 미래시 card pictures (spec 6.2 raid_pictures, 11.1):
 # the 제약해제결전 bosses and background (multi-floor-raids/), the drill enemies (enemies/drill/) and
-# rule icons (ui/timeattack-rules/), the 전술 대회 maps (ui/arena-maps/) and the main story volume banners
-# (stories/main-volume/). It downloads nothing: a
+# rule icons (ui/timeattack-rules/), the 전술 대회 maps (ui/arena-maps/), the main story volume banners
+# (stories/main-volume/), the 보물찾기 treasure pictures (events/treasure/) and the boss page's tall boss
+# pictures (bosses/portrait/). It downloads nothing: a
 # person uploads the files from a local folder first (mollu raid-pictures <kind> <folder>
 # s3://<bucket>/, the private operations guide), and this unit lists each prefix in the asset bucket,
 # checks each object and writes its row. It needs no other row, so it may run before or after
@@ -11,7 +12,8 @@
 #
 # Exit codes: 0 done (a name without a picture is left as it is), 2 some picture was wrong (two
 # objects for one name, a name not in the code, not a picture of its format (PNG; the
-# 제약해제결전 bosses and background, the 전술 대회 maps and the volume banners: WebP), the key or the SHA-256 does not match
+# 제약해제결전 bosses and background, the 전술 대회 maps, the volume banners, the treasure pictures and the tall
+# boss pictures: WebP), the key or the SHA-256 does not match
 # the content), 1 the run failed (taken down, the store cannot be read).
 [Unit]
 Description=mollu-archive future schedule card picture fill

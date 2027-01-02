@@ -81,6 +81,7 @@
     "components/StudentPortrait.tsx": 2,
     "components/editor/PictureField.tsx": 3,
     "components/editor/PicturesContext.tsx": 1,
+    "components/raids/BossShell.tsx": 1,
     "components/recruitment/FirstMark.tsx": 1,
     "components/recruitment/RecordCard.tsx": 3,
     "components/recruitment/RecordParts.tsx": 2,

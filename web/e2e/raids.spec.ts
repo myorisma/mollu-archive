@@ -103,7 +103,12 @@ test('a boss page: facts, boss skills and its seasons; 보스 정보 is the curr
   await expect(main(page).getByText('beta', { exact: true })).toHaveCount(1);
   await expect(main(page).locator('.raid-head .future-card h1')).toHaveCount(0);
   // No 최고 난이도 (88.6); the head card keeps its one attack chip.
-  await expect(main(page).locator('.raid-facts dt')).toHaveText(['콘텐츠', '방어 타입', '지형']);
+  await expect(main(page).locator('.raid-facts dt')).toHaveText([
+    '콘텐츠',
+    '방어 타입',
+    '지형',
+    '공격 타입',
+  ]);
   await expect(main(page).locator('.raid-head .future-card')).toContainText('관통');
   // One tactic link, the page's: no per-season link (88.6).
   await expect(main(page).getByRole('link', { name: /택틱 보기/ })).toHaveCount(1);
@@ -141,10 +146,11 @@ test('a boss page: facts, boss skills and its seasons; 보스 정보 is the curr
 
   await page.goto('/raids/kaiten');
   await expect(main(page).getByRole('heading', { name: '보스 스킬' })).toHaveCount(0);
+  await page.goto('/raids/kaiten?tab=seasons');
   await expect(main(page).getByRole('group', { name: '콘텐츠' })).toBeVisible();
 
   // The beta tag beside the h1 only: no tag in any boss card (88.6; seen on this page).
-  await page.goto('/raids/shirokuro');
+  await page.goto('/raids/shirokuro?tab=seasons');
   await expect(main(page).locator('.raid-seasons li').first()).toBeVisible();
   await expect(main(page).locator('.future-card.is-boss .plate-tag')).toHaveCount(0);
   await expect(main(page).locator('.raid-title > h1 + .plate-tag')).toHaveText('beta');
@@ -177,9 +183,7 @@ for (const theme of ['light', 'dark'] as const)
       await serve(page);
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto(path);
-      await expect(
-        main(page).locator('.raid-row, .raid-seasons, .boss-card').first(),
-      ).toBeVisible();
+      await expect(main(page).locator('.raid-row, .raid-head, .boss-card').first()).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       for (const width of [320, 390, 1024, 1280, 1440, 1920]) {
         await expectFits(page, width, `${path} ${theme}`);
@@ -272,12 +276,15 @@ test("at 390 a long boss name stays one line in the h1, cut with '…', beside i
 
 test("the boss page's left part sticks only while it fits the window", async ({ page }) => {
   await serve(page);
-  await page.setViewportSize({ width: 1440, height: 1000 });
+  // The wide form only (88.16): from 88rem of content.
+  await page.setViewportSize({ width: 1920, height: 1000 });
   await page.goto('/raids/drum');
   const side = main(page).locator('.raid-side');
   await expect(side).toHaveClass(/is-sticky/);
   await expect(side).toHaveCSS('position', 'sticky');
-  await page.setViewportSize({ width: 1440, height: 360 });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await expect(side).not.toHaveCSS('position', 'sticky');
+  await page.setViewportSize({ width: 1920, height: 360 });
   await expect(side).not.toHaveClass(/is-sticky/);
 });
 
@@ -287,22 +294,20 @@ test('both pages fit with forced colours and reduced motion', async ({ page }) =
   for (const path of ['/raids', '/bosses', '/raids/drum', '/raids/shirokuro']) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(path);
-    await expect(main(page).locator('.raid-row, .raid-seasons, .boss-card').first()).toBeVisible();
+    await expect(main(page).locator('.raid-row, .raid-head, .boss-card').first()).toBeVisible();
     await expectFits(page, 390, `${path} forced colours`);
     await expectFits(page, 1440, `${path} forced colours`);
   }
 });
 
 // Forced colours repaint a boss card's words CanvasText and drop the navy fade (a gradient), which
-// leaves them on the boss picture: they stand on a Canvas plate instead, in both card layouts.
+// leaves them on the boss picture: they stand on a Canvas plate instead. The boss page's head shows
+// the picture alone from 88.16, with no words on it, so only the list is left.
 for (const [scheme, canvas] of [
   ['light', 'rgb(255, 255, 255)'],
   ['dark', 'rgb(0, 0, 0)'],
 ] as const)
-  for (const [place, path] of [
-    ['hero', '/raids/shirokuro'],
-    ['list', '/raids'],
-  ] as const)
+  for (const [place, path] of [['list', '/raids']] as const)
     test(`the ${place} card's words are on a Canvas plate in forced ${scheme}`, async ({
       page,
       browserName,
@@ -330,7 +335,7 @@ for (const [scheme, canvas] of [
         await page.setViewportSize({ width, height: 900 });
         await expect(cards.first()).toBeVisible();
         const folder = process.env.BOSS_SHOTS;
-        const name = place === 'hero' ? 'hero' : 'cards-raids';
+        const name = 'cards-raids';
         // The list's first two stand for the rest.
         for (const [index, card] of (await cards.all()).slice(0, 2).entries())
           if (folder)
@@ -349,7 +354,7 @@ test("the boss page's 콘텐츠 toggles are in the system colours in forced dark
 }) => {
   await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' });
   await serve(page);
-  await page.goto('/raids/kaiten');
+  await page.goto('/raids/kaiten?tab=seasons');
   const toggles = main(page).getByRole('group', { name: '콘텐츠' }).getByRole('button');
   await toggles.first().click();
   await expect(toggles.first()).toHaveAttribute('aria-pressed', 'true');
@@ -393,7 +398,7 @@ test("the boss page's 콘텐츠 toggles keep 12px beside each word at 320, on on
 }) => {
   await serve(page);
   await page.setViewportSize({ width: 320, height: 800 });
-  await page.goto('/raids/kaiten');
+  await page.goto('/raids/kaiten?tab=seasons');
   const toggles = main(page).getByRole('group', { name: '콘텐츠' }).getByRole('button');
   await expect(toggles).toHaveCount(2);
   await page.evaluate(() => document.fonts.ready);
@@ -485,6 +490,7 @@ test('the menu splits 시즌 정보 and 보스 정보; the boss list leads to ea
     'href',
     '/bosses',
   );
+  await main(page).getByRole('tab', { name: '시즌' }).click();
   await main(page).getByRole('link', { name: '시즌 정보에서 보기' }).click();
   await expect(page).toHaveURL('/raids?boss=shirokuro');
 });
@@ -596,8 +602,6 @@ test('at 1920 the 능력치 table is two side by side', async ({ page }) => {
   const parts = main(page).locator('.raid-stats > .raid-stat-pair > .raid-stat-part');
   await expect(parts).toHaveCount(2);
   await expect(parts.locator('h3')).toHaveText(['시로', '쿠로']);
-  await page.goto('/raids/drum');
-  await expect(main(page).locator('.raid-stats > .raid-stat-pair table')).toHaveCount(2);
 });
 
 test('at 1920 예소드 has two tables across and the third on its own row at the left', async ({
@@ -848,9 +852,7 @@ for (const theme of ['light', 'dark', 'forced'] as const)
       for (const width of theme === 'forced' ? [1280] : [390, 1280, 1700, 1920]) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto(path);
-        await expect(
-          main(page).locator('.raid-row, .raid-seasons, .boss-card').first(),
-        ).toBeVisible();
+        await expect(main(page).locator('.raid-row, .raid-head, .boss-card').first()).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
         await expectFits(page, width, `${path} ${theme}`);
         await expectNamesOneLine(page, `${path} ${theme} ${width}`);

@@ -18,6 +18,8 @@ package mollu.archive.assets
  *   of the lossless WebP the upload makes; a `main_story` entry names one by its `pictureKey` (v1.219).
  * - [TREASURE]: the 보물찾기 treasure pictures by `<event ID>-<width>x<height>-<board|icon>`, by the
  *   SHA-256 of the lossy WebP the upload makes.
+ * - [BOSS_PORTRAIT]: the boss page's tall boss pictures by boss key (spec 11.1 "Boss page tall pictures"), by
+ *   the SHA-256 of the lossy WebP the upload makes from the cropped PNG.
  */
 object RaidPictureHashes {
     val MULTI_FLOOR_RAID: Map<String, String> =
@@ -189,4 +191,22 @@ object RaidPictureHashes {
 
     // The pins come with the upload of the approved pictures; until then nothing is accepted.
     val TREASURE: Map<String, String> = emptyMap()
+
+    val BOSS_PORTRAIT: Map<String, String> =
+        mapOf(
+            "binah" to "221461508137b827319b2316d311cd15d6d47adc13b2971c59dd2f298e70fd55",
+            "chesed" to "739e582c84ae29ceb46de0e0e862fd8a9bd1df069a0958a66768f1df843cb051",
+            "shirokuro" to "d082a505f05966a67bb0417fb9523b8279cd0284307ad85a256fdf45bbaed537",
+            "hieronymus" to "db406a0780342daf2147a859e3d8d596bff347e8f0078a61e1d72923d8ed8845",
+            "kaiten" to "25eb49fab594af1edd1e7d68fe5b5dce27903b77ee43c8e52a10b0069cc9e185",
+            "perorodzilla" to "22b4fa60d8c4eb2f2786cdc98b65e53ab74e967d613177365052edcd80021654",
+            "hod" to "ad6eb68ad63f90830b3444f0b4439351d70f595bb6556d285c7850086b2ee0ca",
+            "goz" to "5ee0c8c28dffa8ec46502efb6788e83ad42b3566db22aa75624505d25a320c18",
+            "gregorius" to "70a040cf9a5c1e5a44b644da0d4b03beeddf40c55754d3ca1ca2582ba6d8a372",
+            "hovercraft" to "8997439313b46fd84723d6d5e5cf50f7312c553ba59c3108bc3fb8e16c9dc4b1",
+            "kurokage" to "62891e0766bfdf48e6f93c507ac3805a1f984766e025f39f1e22b5e15f0e863b",
+            "geburah" to "dde73b648c24b2d8a6b78b177ecde2e4dc4c38152316ff744197a6179a3a671b",
+            "yesod" to "e1ace4421e62ae97ba8c6600624dec7273a51ae4c4a6d02a9bba3fedade2671c",
+            "drumbarka" to "cae5d0c369a5d0ca9d3e7218dc7848a6415479cd7e9f4d9be69e5a84393b0efb",
+        )
 }

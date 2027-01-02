@@ -220,7 +220,7 @@ describe('/raids/{key}', () => {
     expect(screen.queryByText('최고 난이도')).toBeNull();
     expect(
       [...document.querySelectorAll('.raid-facts dt')].map((each) => each.textContent),
-    ).toEqual(['콘텐츠', '방어 타입', '지형']);
+    ).toEqual(['콘텐츠', '방어 타입', '지형', '공격 타입']);
     // The h1 and the beta tag in a title row; the head card has neither, and keeps its one attack
     // chip (88.6).
     const h1 = screen.getByRole('heading', { level: 1 });
@@ -251,6 +251,8 @@ describe('/raids/{key}', () => {
         .getAllByRole('link', { name: /택틱 보기/ })
         .map((each) => [each.textContent, each.getAttribute('href')]),
     ).toEqual([['이 보스 택틱 보기', '/tactics?boss=drum']]);
+    // The seasons in their tab (88.16).
+    fireEvent.click(screen.getByRole('tab', { name: '시즌' }));
     expect(document.querySelectorAll('.raid-seasons ol > li')).toHaveLength(20);
     expect(screen.queryByRole('link', { name: '보스 정보' })).toBeNull();
     // Both contents: only one here, so no toggle.
@@ -260,7 +262,7 @@ describe('/raids/{key}', () => {
   // direction.md 88.7: the 콘텐츠 line and the dated rows show the kind word with its strip piece.
   it('names the contents and each dated row with the kind word and its piece, not a tag', async () => {
     serve();
-    await open('/raids/drum', '드럼통 게');
+    await open('/raids/drum?tab=seasons', '드럼통 게');
     const contents = document.querySelector('.raid-facts dd') as HTMLElement;
     expect(
       [...contents.querySelectorAll('.kind-word')].map((each) => [
@@ -288,7 +290,7 @@ describe('/raids/{key}', () => {
     await open('/raids/drum', '드럼통 게');
     expect(screen.queryByRole('heading', { name: '보스 스킬' })).toBeNull();
     expect(screen.queryByText('가짜 스킬 하나')).toBeNull();
-    expect(screen.getByRole('heading', { level: 2, name: '시즌' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: '시즌' })).toBeTruthy();
   });
 
   it('says an unknown boss is missing and stays at its address', async () => {

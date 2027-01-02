@@ -251,6 +251,27 @@ class RaidPictureFillTest : BaseDataDbTest() {
     }
 
     @Test
+    fun `a tall boss picture goes up flat under bosses portrait as lossy WebP, and the fill records it`() {
+        val pictures = folder(RaidPictureKind.BOSS_PORTRAIT, "binah")
+        assertEquals("binah.png", pictures.single().fileName)
+
+        assertEquals(0, upload(RaidPictureKind.BOSS_PORTRAIT, pictures), lines.toString())
+
+        val key = store.list(AssetPrefixes.BOSS_PORTRAIT).single()
+        assertTrue(Regex("^bosses/portrait/binah-[0-9a-f]{12}\\.webp$").matches(key), key)
+        val stored = store.read(key)!!
+        assertEquals("RIFF", String(stored, 0, 4))
+        assertEquals("WEBP", String(stored, 8, 4))
+
+        val result = filler.run(store) { if (it == RaidPictureKind.BOSS_PORTRAIT) pictures else emptyList() }
+
+        assertEquals(0, result.exitCode, result.toString())
+        assertEquals(1, result.filled(RaidPictureKind.BOSS_PORTRAIT))
+        assertEquals(key, row(RaidPictureKind.BOSS_PORTRAIT, "binah")!!.storageKey)
+        assertEquals(RaidPictureKind.BOSS_PORTRAIT, RaidPictureKind.of("boss-portrait"))
+    }
+
+    @Test
     fun `the drill ground goes up as the JPEG it is, next to the drill enemies`() {
         val drills = folder(RaidPictureKind.DRILL_ENEMY, "escort", RaidPictureKind.DRILL_GROUND)
         assertEquals(0, upload(RaidPictureKind.DRILL_ENEMY, drills), lines.toString())
@@ -389,7 +410,7 @@ class RaidPictureFillTest : BaseDataDbTest() {
     @Test
     fun `every pinned picture is a distinct file, and the rule icons and maps are the ones the cards use`() {
         val all = RaidPictureKind.entries.flatMap { it.pictures }
-        assertEquals(listOf(4, 5, 57, 14, 7, 0), RaidPictureKind.entries.map { it.pictures.size })
+        assertEquals(listOf(4, 5, 57, 14, 7, 0, 14), RaidPictureKind.entries.map { it.pictures.size })
         assertEquals(all.size, all.map { it.sha256 }.toSet().size)
         assertTrue(all.all { it.sha256.matches(Regex("[0-9a-f]{64}")) })
         assertEquals(
@@ -409,6 +430,25 @@ class RaidPictureFillTest : BaseDataDbTest() {
         assertEquals(
             setOf("vol-4", "vol-5", "vol-6", "part2-prologue", "part2-vol-1", "part2-vol-2", "part2-vol-3"),
             RaidPictureHashes.MAIN_VOLUME.keys,
+        )
+        assertEquals(
+            setOf(
+                "binah",
+                "chesed",
+                "shirokuro",
+                "hieronymus",
+                "kaiten",
+                "perorodzilla",
+                "hod",
+                "goz",
+                "gregorius",
+                "hovercraft",
+                "kurokage",
+                "geburah",
+                "yesod",
+                "drumbarka",
+            ),
+            RaidPictureHashes.BOSS_PORTRAIT.keys,
         )
     }
 }

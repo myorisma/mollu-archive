@@ -4,8 +4,8 @@ import { SKILLS, serve } from './raids-data';
 
 // 보스 스킬 on the boss page (spec 11.1 "Exception: boss skill text"; direction.md 88.6), in
 // Chromium and WebKit: the made-up skills in place of 기믹, name on one line and the text below,
-// one column at 390 and 1280 and two from 52rem of the right part (1920), and no section while the
-// text is taken down. The skills are made up and served by the test.
+// one column at 390 and 1280, beside 능력치 from a 52rem tab panel (1920; 88.16), and no section
+// while the text is taken down. The skills are made up and served by the test.
 
 const main = (page: Page) => page.getByRole('main');
 const section = (page: Page) => main(page).locator('section.raid-skills');
@@ -52,9 +52,8 @@ for (const width of [390, 1280]) {
       placed.every((each) => each.oneLine),
       'names on one line',
     ).toBe(true);
-    const skillsTop = (await section(page).boundingBox())?.y ?? 0;
-    const seasonsTop = (await main(page).locator('.raid-seasons').boundingBox())?.y ?? 0;
-    expect(skillsTop, '보스 스킬 above 시즌').toBeLessThan(seasonsTop);
+    // 시즌 in its own tab (88.16).
+    await expect(main(page).locator('.raid-seasons')).toHaveCount(0);
     // A card is at most 50rem in the one-column form (rules §8): at 1280 the content is about 60rem.
     const skillsWidth = (await section(page).boundingBox())?.width ?? 0;
     expect(skillsWidth, '보스 스킬 at most 50rem').toBeLessThanOrEqual(800);
@@ -62,21 +61,27 @@ for (const width of [390, 1280]) {
   });
 }
 
-test('from 52rem of the right part (1920) the skills run in two columns', async ({ page }) => {
+test('from a 52rem tab panel (1920) 보스 스킬 and 능력치 stand side by side', async ({ page }) => {
   await serve(page);
   await page.setViewportSize({ width: 1920, height: 1000 });
   await page.goto('/raids/drum');
   await expect(section(page).locator('li')).toHaveCount(SKILLS.length);
+  await expect(main(page).locator('.raid-pair')).not.toHaveClass(/is-stacked/);
+  const skills = await section(page).boundingBox();
+  const stats = await main(page).locator('.raid-pair > .raid-stats').boundingBox();
+  expect(Math.round(stats?.y ?? 0), 'one row').toBe(Math.round(skills?.y ?? 0));
+  expect(stats?.x ?? 0, '능력치 at the right').toBeGreaterThan(
+    (skills?.x ?? 0) + (skills?.width ?? 0),
+  );
   const placed = await items(page);
-  expect(new Set(placed.map((each) => each.left)).size, 'two columns').toBe(2);
-  expect(placed[0]?.top, 'the first two share a row').toBe(placed[1]?.top);
+  expect(new Set(placed.map((each) => each.left)).size, 'the skills in one column').toBe(1);
 });
 
 test('while the text is taken down there is no 보스 스킬 section', async ({ page }) => {
   await serve(page, null);
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto('/raids/drum');
-  await expect(main(page).getByRole('heading', { level: 2, name: '시즌' })).toBeVisible();
+  await expect(main(page).getByRole('tab', { name: '시즌' })).toBeVisible();
   await expect(section(page)).toHaveCount(0);
   await expect(main(page)).not.toContainText(SKILLS[0]?.name ?? '');
 });

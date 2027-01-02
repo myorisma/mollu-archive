@@ -126,7 +126,7 @@ function serve(
 }
 
 async function open() {
-  render(<App router={createMemoryRouter(routes, { initialEntries: ['/raids/a'] })} />);
+  render(<App router={createMemoryRouter(routes, { initialEntries: ['/raids/a?tab=rewards'] })} />);
   await screen.findByRole('heading', { level: 1, name: '가짜 보스' });
   await act(() => settle());
 }
@@ -277,7 +277,11 @@ describe('the rewards section', () => {
   it('is not drawn with no rewards, nor for a boss the server does not know', async () => {
     serve(() => Response.json({ rankRewards: [], trophies: [], scoreRewards: [] }));
     await open();
-    expect(screen.getByRole('heading', { level: 2, name: '시즌' })).toBeTruthy();
+    // No 보상 tab (88.16): the address falls back to the first tab.
+    expect(screen.getByRole('tab', { name: '스킬·능력치' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    expect(screen.queryByRole('tab', { name: '보상' })).toBeNull();
     expect(screen.queryByRole('heading', { level: 2, name: '순위 보상' })).toBeNull();
     cleanup();
     serve(() => problem(404));

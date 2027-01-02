@@ -796,17 +796,24 @@ function Costume({
 
 // Tabs (68.6) ----------------------------------------------------------------------------------
 
-/** The WAI-ARIA tabs (as `PartyTabs`): arrows, Home and End move and choose. */
-function TabList({
+/**
+ * The WAI-ARIA tabs (as `PartyTabs`): arrows, Home and End move and choose. Also the boss page's
+ * (direction.md 88.16), with its own [label] and [idPrefix].
+ */
+export function TabList<T extends string>({
   tabs: shown,
   tab,
   onSelect,
   panelId,
+  label = '학생 정보 탭',
+  idPrefix = 'sd-tab',
 }: {
-  tabs: readonly (typeof TABS)[number][];
-  tab: Tab;
-  onSelect: (tab: Tab) => void;
+  tabs: readonly { value: T; label: string }[];
+  tab: T;
+  onSelect: (tab: T) => void;
   panelId: string;
+  label?: string;
+  idPrefix?: string;
 }) {
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const selected = shown.findIndex((each) => each.value === tab);
@@ -832,7 +839,7 @@ function TabList({
     tabs.current[next]?.focus();
   }
   return (
-    <div className="sd-tabs" role="tablist" aria-label="학생 정보 탭" onKeyDown={onKeyDown}>
+    <div className="sd-tabs" role="tablist" aria-label={label} onKeyDown={onKeyDown}>
       {shown.map((each, index) => (
         <button
           key={each.value}
@@ -841,7 +848,7 @@ function TabList({
           }}
           type="button"
           role="tab"
-          id={`sd-tab-${each.value}`}
+          id={`${idPrefix}-${each.value}`}
           className="sd-tab"
           aria-selected={index === selected}
           aria-controls={panelId}

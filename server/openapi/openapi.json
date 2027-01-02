@@ -5749,6 +5749,9 @@
           "name" : {
             "type" : "string"
           },
+          "portraitUrl" : {
+            "type" : [ "string", "null" ]
+          },
           "stats" : {
             "type" : "array",
             "items" : {
