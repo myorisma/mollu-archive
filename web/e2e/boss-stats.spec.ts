@@ -203,6 +203,20 @@ test.describe('보스 통계', () => {
       '1위 · 경장 39,999,900점 · 총점 104,999,700점',
     );
     await expectFits(page, 390, '대결전 순위별');
+    // At 320 the head wraps, and a wrapped line never starts with 「·」 (105).
+    await page.setViewportSize({ width: 320, height: 900 });
+    const parts = page.locator('.rank-item-title').first().locator(':scope > span');
+    const tops = await parts.evaluateAll((each) =>
+      each.map((part) => Math.round(part.getBoundingClientRect().top)),
+    );
+    expect(new Set(tops).size).toBeGreaterThan(1);
+    // Each part that starts a line follows a part ending in 「·」, and none starts with one.
+    const texts = await parts.allTextContents();
+    for (let at = 1; at < texts.length; at++) {
+      expect(texts[at]?.trim().startsWith('·')).toBe(false);
+      if ((tops[at] as number) > (tops[at - 1] as number))
+        expect(texts[at - 1]?.trim().endsWith('·')).toBe(true);
+    }
   });
 
   test('says 자료 준비 중 for a season before the re-read', async ({ page }) => {

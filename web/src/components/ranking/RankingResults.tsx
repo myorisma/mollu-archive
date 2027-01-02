@@ -231,7 +231,7 @@ export function ClearCard({
   const [open, setOpen] = useState(opened);
   const rank = `${count(clear.rank)}위`;
   const score = `${armor ? `${ARMOR_TYPE_LABELS[armor]} ` : ''}${count(clear.score)}점`;
-  // Each part stays on one line; on a phone the head breaks only between them.
+  // Each part stays on one line with its 「·」 (105): on a phone the head breaks only after a 「·」.
   const parts = [
     rank,
     score,
@@ -243,8 +243,11 @@ export function ClearCard({
         <span className="rank-item-title">
           {parts.map((part, at) => (
             <Fragment key={part}>
-              {at > 0 && ' · '}
-              <span>{part}</span>
+              <span>
+                {part}
+                {at < parts.length - 1 && ' ·'}
+              </span>
+              {at < parts.length - 1 && ' '}
             </Fragment>
           ))}
         </span>
