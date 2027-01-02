@@ -3,8 +3,9 @@ package mollu.archive.assets
 import org.springframework.util.unit.DataSize
 
 /**
- * The kinds of `raid_pictures` (V37, V46) and the prefix each is stored under (spec 11.1 v1.185, v1.209). [value]
- * is the `kind` column and the upload command's argument (`mollu raid-pictures <kind>`).
+ * The kinds of `raid_pictures` (V37, V46, V98) and the prefix each is stored under (spec 11.1 v1.185,
+ * v1.209, treasure pictures). [value] is the `kind` column and the upload command's argument
+ * (`mollu raid-pictures <kind>`).
  */
 enum class RaidPictureKind(
     val value: String,
@@ -28,6 +29,13 @@ enum class RaidPictureKind(
      * and stored as lossless WebP at its own size.
      */
     MAIN_VOLUME("main-volume", AssetPrefixes.MAIN_VOLUME, "Main story volume picture"),
+
+    /**
+     * A 보물찾기 treasure picture (spec 11.1 "Exception: treasure names and pictures"), by
+     * `<event ID>-<width>x<height>-<board|icon>` ([TREASURE_NAME]): uploaded as `<name>.png` and stored
+     * as lossy WebP with sharp YUV at its own size.
+     */
+    TREASURE("treasure", AssetPrefixes.TREASURE, "Treasure picture"),
     ;
 
     /** Every picture of this kind the code knows ([RaidPictureHashes]). */
@@ -39,6 +47,7 @@ enum class RaidPictureKind(
                 TIMEATTACK_RULE -> RaidPictureHashes.TIMEATTACK_RULE
                 ARENA_MAP -> RaidPictureHashes.ARENA_MAP
                 MAIN_VOLUME -> RaidPictureHashes.MAIN_VOLUME
+                TREASURE -> RaidPictureHashes.TREASURE
             }.map { (name, sha256) -> RaidPicture(this, name, sha256) }
 
     companion object {
@@ -48,6 +57,9 @@ enum class RaidPictureKind(
         const val DRILL_GROUND = "ground"
         const val ARENA_OBSCURED = "obscured"
         const val ARENA_TILE = "contents_image_arena"
+
+        /** A [TREASURE] name: event ID, width, height and which picture (the board's or the list's). */
+        val TREASURE_NAME = Regex("^([0-9]{1,9})-([0-9]{1,3})x([0-9]{1,3})-(board|icon)$")
 
         /** The largest picture accepted (spec 11.1: each file at most 1 MB). */
         val MAX_BYTES: DataSize = DataSize.ofMegabytes(1)

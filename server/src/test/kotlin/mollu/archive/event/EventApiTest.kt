@@ -34,7 +34,7 @@ class EventApiTest {
     @BeforeEach
     fun data() {
         dsl.execute(
-            "truncate table game_events, event_pictures, event_currencies, operation_flags, students " +
+            "truncate table game_events, event_pictures, event_currencies, operation_flags, students, raid_pictures " +
                 "restart identity cascade",
         )
         event(901, "first", "2026-01-01T11:00", "2026-04-01T11:00", "테스트 이벤트")
@@ -251,6 +251,48 @@ class EventApiTest {
     }
 
     @Test
+    fun `treasures list each size with a recorded picture, by width then height, and no other event's`() {
+        treasure("901-3x2-board")
+        treasure("901-3x2-icon")
+        treasure("901-1x1-icon")
+        treasure("901-2x2-board", key = null)
+        treasure("901-2x1-board", takenDown = true)
+        treasure("9010-4x4-board")
+        treasure("903-1x2-board")
+
+        assertEquals(
+            listOf(
+                EventTreasureResponse(1, 1, null, "/images/events/treasure/901-1x1-icon-0123456789ab.webp"),
+                EventTreasureResponse(
+                    3,
+                    2,
+                    "/images/events/treasure/901-3x2-board-0123456789ab.webp",
+                    "/images/events/treasure/901-3x2-icon-0123456789ab.webp",
+                ),
+            ),
+            events.detail(901, now).treasures,
+        )
+        assertEquals(emptyList(), events.detail(904, now).treasures)
+        mockMvc.get("/api/v1/events/901").andExpect {
+            status { isOk() }
+            jsonPath("$.treasures[1].width") { value(3) }
+            jsonPath("$.treasures[1].height") { value(2) }
+            jsonPath("$.treasures.length()") { value(2) }
+        }
+    }
+
+    @Test
+    fun `treasure addresses go with their prefix taken down`() {
+        treasure("901-3x2-board")
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) " +
+                "values ('assets_taken_down', 'events/treasure/', 'test', now())",
+        )
+
+        assertEquals(listOf(EventTreasureResponse(3, 2, null, null)), events.detail(901, now).treasures)
+    }
+
+    @Test
     fun `anyone may read both, and an unknown or unopened event is 404 eventNotFound`() {
         mockMvc.get("/api/v1/events").andExpect {
             status { isOk() }
@@ -301,6 +343,20 @@ class EventApiTest {
             id,
             kind,
             "events/${kind.replace('_', '-')}/$id-0123456789ab.png",
+        )
+    }
+
+    private fun treasure(
+        name: String,
+        key: String? = "events/treasure/$name-0123456789ab.webp",
+        takenDown: Boolean = false,
+    ) {
+        dsl.execute(
+            "insert into raid_pictures (kind, name, storage_key, source_url, copied_from, taken_down, " +
+                "created_at, updated_at) values ('treasure', ?, ?, 'upload', 'upload', ?, now(), now())",
+            name,
+            key,
+            takenDown,
         )
     }
 

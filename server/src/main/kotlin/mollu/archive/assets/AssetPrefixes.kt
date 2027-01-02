@@ -158,6 +158,14 @@ object AssetPrefixes {
     const val STORY_MAIN_CHAPTER = "stories/main-chapter/"
 
     /**
+     * The 보물찾기 treasure pictures (spec 11.1 "Exception: treasure names and pictures"),
+     * `raid_pictures` kind `treasure`, flat: `<event ID>-<width>x<height>-<board|icon>-<hash>.webp`. Lossy
+     * WebP. Written only by the upload a person runs ([RaidPictureUpload]); the server role may only
+     * read and list them.
+     */
+    const val TREASURE = "events/treasure/"
+
+    /**
      * The 미래시 card pictures (spec 11.1 v1.185, design standard 52.3), `raid_pictures`: the
      * 제약해제결전 boss pictures by `PathName` stem and their one background (pre-cropped WebP), the
      * drill enemy pictures by type, the drill rule icons by icon key, and the 전술 대회 maps. PNG
@@ -276,6 +284,7 @@ object AssetPrefixes {
             ARENA_MAP to setOf("image/png", "image/webp"),
             MAIN_VOLUME to setOf("image/webp"),
             STORY_MAIN_CHAPTER to setOf("image/webp"),
+            TREASURE to setOf("image/webp"),
             ENEMY_ICON to setOf("image/png", "image/webp"),
             RECRUITMENT_PICKUP to setOf("image/png", "image/jpeg", "image/webp"),
             UI_SCHOOL to setOf("image/png"),

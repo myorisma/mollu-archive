@@ -1927,6 +1927,7 @@ export interface components {
             rerunDiffers: boolean;
             runs: components["schemas"]["EventRunResponse"][];
             stages: components["schemas"]["EventStageResponse"][];
+            treasures: components["schemas"]["EventTreasureResponse"][];
         };
         EventEntry: {
             afterMaintenance?: boolean | null;
@@ -2051,6 +2052,14 @@ export interface components {
             terrain: "street" | "outdoor" | "indoor";
             /** Format: int32 */
             turns?: number | null;
+        };
+        EventTreasureResponse: {
+            boardUrl?: string | null;
+            /** Format: int32 */
+            height: number;
+            iconUrl?: string | null;
+            /** Format: int32 */
+            width: number;
         };
         ExBlock: {
             /** Format: int64 */
