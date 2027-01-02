@@ -570,4 +570,30 @@
     gap: 8px;
     padding-block: 12px;
   }
+
+  /* A short window (106.1, design pick 2027-01-02, option 1): the wide tile is 44px, its 20px
+     drawing and word side by side, and the menu list keeps 1.5 rows at least, so a member's
+     sidebar at 1280×600 scrolls in its list alone. Not in the rail, and not at 29rem or less,
+     where the whole sidebar scrolls. */
+  @media (29rem < height < 45rem) {
+    .frame-side[data-nav="tiles"]:not([data-collapsed])
+      .frame-nav-group[data-group="top"]
+      li:nth-child(3)
+      a {
+      height: 2.75rem;
+      padding-block: 0;
+    }
+
+    .frame-side[data-nav="tiles"]:not([data-collapsed])
+      .frame-nav-group[data-group="top"]
+      li:nth-child(3)
+      .frame-nav-icon {
+      width: 20px;
+      height: 20px;
+    }
+
+    .frame-side:not([data-collapsed]) .frame-nav-scroll {
+      min-height: calc(4.125rem + 8px);
+    }
+  }
 }

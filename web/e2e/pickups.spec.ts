@@ -258,3 +258,33 @@ for (const theme of ['light', 'dark'] as const) {
     }
   });
 }
+
+// A short window (106.1, design pick 2027-01-02): the wide tile is 44px with its word on one line,
+// and at 600 only the menu list scrolls, the logo, the tiles and the foot staying.
+for (const theme of ['light', 'dark'] as const) {
+  for (const height of [600, 466]) {
+    test(`in ${theme} at 1280×${height} the wide tile is 44px and the sidebar stays`, async ({
+      page,
+    }) => {
+      if (theme === 'dark') await applyDarkTheme(page);
+      await serve(page);
+      await page.setViewportSize({ width: 1280, height });
+      await page.goto('/pickups');
+      await page.evaluate(() => document.fonts.ready);
+      const side = page.getByRole('complementary', { name: '사이드 메뉴' });
+      const tile = side.getByRole('link', { name: '모집 추천' });
+      expect((await tile.boundingBox())?.height).toBe(44);
+      const lines = await tile.locator('.frame-word').evaluate((word) => {
+        const range = document.createRange();
+        range.selectNodeContents(word);
+        return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+      });
+      expect(lines).toBe(1);
+      // At 466 the sidebar may scroll as one, as before the fifth tile (sidebar-place.spec "least").
+      if (height < 600) return;
+      await side.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+      expect(await side.evaluate((element) => element.scrollTop)).toBe(0);
+      await expect(side.locator('.frame-nav-list')).toHaveCSS('overflow-y', 'auto');
+    });
+  }
+}
