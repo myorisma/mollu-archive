@@ -204,6 +204,15 @@ export function BossStatsPage() {
   };
   const focusHeading = () => heading.current?.focus();
 
+  // Under 40rem the tab row scrolls inside itself (68.6): keep the chosen tab in view, also on load.
+  const tabsShown = Boolean(ready && resolved?.choice);
+  useEffect(() => {
+    if (tabsShown)
+      document
+        .getElementById(`stats-tab-${state.tab}`)
+        ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [tabsShown, state.tab]);
+
   // A pager link (PUSH) takes the focus to the heading and says the page, as the 택틱 목록.
   const [paged, setPaged] = useState(false);
   const shownPage = useRef(state.page);

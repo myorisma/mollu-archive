@@ -119,9 +119,11 @@
   font-weight: 700;
 }
 
+/* A number never breaks (rules); the cells give way instead. */
 .stat-cut-score,
 .stat-score {
   color: var(--ink-deep);
+  white-space: nowrap;
   font-size: var(--size-xl);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -353,6 +355,10 @@
 
 /* Under 40rem the three shares go under the bar, so the band label stays on one line. */
 @container stat-card (inline-size < 26rem) {
+  .stat-cells {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .stat-band-rows {
     grid-template-columns: max-content minmax(0, 1fr);
   }

@@ -231,6 +231,42 @@ test.describe('보스 통계', () => {
     for (const width of WIDTHS) await expectFits(page, width, 'before the re-read');
   });
 
+  test('keeps each number of the 시즌 요약 on one line at 320', async ({ page }) => {
+    await serve(page);
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.goto('/stats');
+    const scores = page.locator('.stat-cells .stat-score');
+    await expect(scores).toHaveCount(4);
+    await expect(scores.nth(1)).toHaveText('39,366,880');
+    // One line: the box is less than two font sizes tall.
+    const oneLine = await scores.evaluateAll((all) =>
+      all.map(
+        (each) =>
+          each.getBoundingClientRect().height <
+          Number.parseFloat(getComputedStyle(each).fontSize) * 1.9,
+      ),
+    );
+    expect(oneLine).toEqual([true, true, true, true]);
+  });
+
+  test('shows the chosen tab at 320', async ({ page }) => {
+    await serve(page);
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.goto('/stats?tab=usage');
+    const tab = page.getByRole('tab', { name: '학생 사용률' });
+    await expect(tab).toBeVisible();
+    // Whole inside the tab row, which scrolls by itself.
+    await expect
+      .poll(() =>
+        tab.evaluate((each) => {
+          const box = each.getBoundingClientRect();
+          const row = (each.parentElement as HTMLElement).getBoundingClientRect();
+          return box.left >= row.left - 1 && box.right <= row.right + 1;
+        }),
+      )
+      .toBe(true);
+  });
+
   test('says 자료 준비 중 on 순위별 before the re-read, with no note and no 순위로 가기', async ({
     page,
   }) => {

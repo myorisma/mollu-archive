@@ -203,7 +203,7 @@ function GrandWhole({
         <CardHead
           id="stat-faces"
           title="타입별 대표 학생"
-          base={`총점 ${count(ranking.platinumRank)}위 안에서 출전률 높은 6명 · 조력 포함`}
+          base={`총점 ${count(ranking.platinumRank)}위 안에서 출전율 높은 6명 · 조력 포함`}
         />
         <div className="stat-face-types">
           {armors.map((armor) => (
@@ -274,7 +274,7 @@ function OneBase(props: SummaryProps & DetailProps) {
           <CardHead
             id="stat-faces"
             title="대표 학생"
-            base={`${grand ? '총점 ' : ''}${count(ranking.platinumRank)}위 안 · ${grand ? '그 타입 ' : ''}출전률 높은 6명`}
+            base={`${grand ? '총점 ' : ''}${count(ranking.platinumRank)}위 안 · ${grand ? '그 타입 ' : ''}출전율 높은 6명`}
           />
           <Faces season={season} ranking={ranking} armor={armor} students={students} />
         </section>
