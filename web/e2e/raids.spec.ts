@@ -914,3 +914,19 @@ for (const width of [1280, 390]) {
     }
   });
 }
+
+test('/bosses at 390: the 예상 tag of a long card line does not drop to a line of its own', async ({
+  page,
+}) => {
+  await serve(page);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/bosses');
+  const card = main(page).locator('.boss-card').filter({ hasText: '시로&쿠로' });
+  await expect(card.getByText('예상')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const middle = (box: { y: number; height: number } | null) =>
+    (box?.y ?? 0) + (box?.height ?? 0) / 2;
+  const date = await card.locator('.boss-card-date').boundingBox();
+  const tag = await card.getByText('예상').boundingBox();
+  expect(Math.abs(middle(tag) - middle(date)), 'the tag on the date line').toBeLessThan(8);
+});

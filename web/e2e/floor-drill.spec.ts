@@ -532,3 +532,37 @@ test('종합전술시험 at 390: a picked season with no 단계 shows the empty 
     '이 시즌은 단계 정보가 아직 없어요.',
   ]);
 });
+
+test('종합전술시험 at 320: the 보는 시즌 date range breaks only before 「~」', async ({ page }) => {
+  const [first, ...rest] = DRILL.seasons;
+  await serve(page, {
+    ...DRILL,
+    seasons: [{ ...first, kr: run('2027-01-06T02:00:00Z', '2027-01-13T02:00:00Z', true) }, ...rest],
+  } as typeof DRILL);
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto('/raids/drill/shooting');
+  const dates = main(page).locator('.raid-facts .floor-drill-note').first();
+  await expect(dates).toContainText('~');
+  await page.evaluate(() => document.fonts.ready);
+  // The characters that start a new line inside the date range (the 「예상」 tag left out).
+  const starts = await dates.evaluate((element) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const found: string[] = [];
+    let top: number | null = null;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node.parentElement !== element && node.parentElement?.closest('.plate-tag')) continue;
+      const text = node.textContent ?? '';
+      for (let at = 0; at < text.length; at++) {
+        if (text[at] === ' ') continue;
+        const range = document.createRange();
+        range.setStart(node, at);
+        range.setEnd(node, at + 1);
+        const box = range.getBoundingClientRect();
+        if (top !== null && box.top > top + 8) found.push(text[at] as string);
+        top = box.top;
+      }
+    }
+    return found;
+  });
+  expect(starts.filter((each) => each !== '~')).toEqual([]);
+});

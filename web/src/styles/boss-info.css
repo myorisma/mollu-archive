@@ -445,6 +445,12 @@
   white-space: nowrap;
 }
 
+.boss-card-when {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .boss-card-label,
 .boss-card-date {
   color: var(--ink-muted);
@@ -486,6 +492,11 @@
   margin-top: var(--space-1);
   font-size: var(--size-xs);
   font-weight: 700;
+}
+
+/* A date range breaks only before 「~」: each part, and the tag, stays whole. */
+.floor-drill-note > span {
+  white-space: nowrap;
 }
 
 .raid-facts .raid-muted.floor-drill-note {

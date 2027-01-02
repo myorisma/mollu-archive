@@ -293,6 +293,22 @@ function StepTable({
 const runText = (run: FloorDrillRun) =>
   dateRangeText(Date.parse(run.startsAt), run.endsAt ? Date.parse(run.endsAt) : null);
 
+/** [run]'s dates in two whole parts, the second from 「~」, so a narrow line breaks only there. */
+function RunParts({ run }: { run: FloorDrillRun }) {
+  const [from, to] = runText(run).split(' ~');
+  return (
+    <>
+      <span>{from}</span>
+      {to !== undefined && (
+        <>
+          {' '}
+          <span>~{to}</span>
+        </>
+      )}
+    </>
+  );
+}
+
 type ListSeason = PageSeason & { armorType: ArmorType; terrain: Terrain; id: string };
 
 /**
@@ -653,7 +669,7 @@ function DrillView({ data }: { data: Drill }) {
       {season.kr ? (
         <span className="floor-drill-note">
           {' '}
-          {runText(season.kr)}
+          <RunParts run={season.kr} />
           {season.kr.forecast && (
             <>
               {' '}
@@ -662,7 +678,12 @@ function DrillView({ data }: { data: Drill }) {
           )}
         </span>
       ) : (
-        season.jp && <span className="floor-drill-note"> 일본 {runText(season.jp)}</span>
+        season.jp && (
+          <span className="floor-drill-note">
+            {' '}
+            일본 <RunParts run={season.jp} />
+          </span>
+        )
       )}
     </>
   );

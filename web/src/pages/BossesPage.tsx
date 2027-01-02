@@ -233,10 +233,13 @@ function BossCard({ boss, latest }: { boss: Boss; latest?: RaidRow }) {
                 </Tag>
               )}
               {latest.state === 'soon' && <SoonTag size="s" />}
-              <span className="boss-card-date">
-                {dateRangeText(latest.startsAt, latest.endsAt)}
+              {/* One item of the wrapping line, so the tag never drops alone. */}
+              <span className="boss-card-when">
+                <span className="boss-card-date">
+                  {dateRangeText(latest.startsAt, latest.endsAt)}
+                </span>
+                {latest.forecast && <ForecastTag />}
               </span>
-              {latest.forecast && <ForecastTag />}
             </p>
           )}
         </div>
