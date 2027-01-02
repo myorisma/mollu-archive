@@ -452,20 +452,40 @@ for (const theme of THEMES) {
     await expect.poll(async () => (await measure()).perRow).toEqual([1, 1, 1, 1]);
     await radio('가짜 악보').focus();
     // The tabs scrolled out of view above (a short window, so the page scrolls): the redraw
-    // keeps the focus without a jump back to them.
+    // keeps the focus without a jump back to them. Measured on the tabs' place, which stays: the
+    // redraw replaces the radio group, and a replaced group measures 0 (WebKit caught it so).
+    const place = bonus.locator('.ev-currency-tabs');
     await page.setViewportSize({ width: 390, height: 400 });
-    const scrolled = await tabs.evaluate((group) => {
-      window.scrollTo(0, group.getBoundingClientRect().bottom + window.scrollY + 40);
-      return { y: window.scrollY, out: group.getBoundingClientRect().bottom < 0 };
+    const scrolled = await place.evaluate((element) => {
+      window.scrollTo(0, element.getBoundingClientRect().bottom + window.scrollY + 40);
+      return { y: window.scrollY, out: element.getBoundingClientRect().bottom < 0 };
     });
     expect(scrolled.out, 'tabs out of view').toBe(true);
+    // The radio focused now, marked, so the wait below sees the redraw's new one.
+    await radio('가짜 악보').evaluate((input) => input.setAttribute('data-before-redraw', ''));
     await page.setViewportSize({ width: 380, height: 400 });
+    // The new width redraws the tabs; the focus comes back to the new 가짜 악보 radio. Without
+    // this wait the checks could run before the redraw (it comes some frames after the resize).
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const focused = document.activeElement;
+            return (
+              focused instanceof HTMLInputElement &&
+              focused.checked &&
+              !focused.hasAttribute('data-before-redraw')
+            );
+          }),
+        'the redrawn tab has the focus',
+      )
+      .toBe(true);
     await expect.poll(async () => (await measure()).perRow).toEqual([1, 1, 1, 1]);
     await expect(radio('가짜 악보')).toBeFocused();
     // The narrower page reflows a few pixels above; the tabs stay out of view.
-    const after = await tabs.evaluate((group) => ({
+    const after = await place.evaluate((element) => ({
       y: window.scrollY,
-      out: group.getBoundingClientRect().bottom < 0,
+      out: element.getBoundingClientRect().bottom < 0,
     }));
     expect(after.out, 'no jump back to the tabs').toBe(true);
     expect(Math.abs(after.y - scrolled.y), 'no jump').toBeLessThan(40);
