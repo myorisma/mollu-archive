@@ -121,12 +121,6 @@ export function MainStoryPage() {
         ) : (
           <>
             <JumpRow story={story} />
-            {hasUnofficial(story) && (
-              <p className="ms-unofficial-note">
-                <UnofficialTag />
-                공식 공지에 없는 일본 날짜예요.
-              </p>
-            )}
             {story.parts.map((part) => (
               <section key={part.part} className="ms-part" aria-labelledby={partAnchor(part.part)}>
                 <h2
@@ -177,28 +171,6 @@ function anchorsOf(story: MainStory): string[] {
       ),
     ),
   ]);
-}
-
-function hasUnofficial(story: MainStory): boolean {
-  return story.parts.some((part) =>
-    part.volumes.some((volume) =>
-      volume.chapters.some((chapter: StoryChapter) => chapter.jpDateUnofficial && chapter.jp),
-    ),
-  );
-}
-
-/**
- * 「비공식」 after a Japanese date no official notice gives (91.2): the shared tag, read as 「비공식
- * 날짜」 by its hidden word, 6px after the date on the same line.
- */
-function UnofficialTag() {
-  return (
-    <span className="ms-unofficial">
-      <Tag tone="muted" look="soft" size="s">
-        비공식<span className="visually-hidden"> 날짜</span>
-      </Tag>
-    </span>
-  );
 }
 
 /** 「1부」, 「2부」 … and 「최신 장으로」 (91.1): anchor links in a wrapping row, not sticky. */
@@ -253,12 +225,7 @@ function VolumeHead({ volume }: { volume: MainStory['parts'][number]['volumes'][
           {volume.volumeOriginal}
         </p>
       )}
-      {span && (
-        <p className="ms-span">
-          {span.text}
-          {span.unofficial && <UnofficialTag />}
-        </p>
-      )}
+      {span && <p className="ms-span">{span.text}</p>}
     </div>
   );
 }
@@ -317,10 +284,7 @@ function ChapterRow({
       </div>
       <ul className="ms-dates">
         {dates.lines.map((line) => (
-          <li key={line.text}>
-            {line.text}
-            {line.unofficial && <UnofficialTag />}
-          </li>
+          <li key={line.text}>{line.text}</li>
         ))}
       </ul>
       <span className="ms-art">

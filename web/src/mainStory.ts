@@ -8,11 +8,11 @@ import { dateRangeText, dateText } from './tactic/format';
 
 export const MAIN_STORY_PATH = '/stories/main';
 
-/** A chapter as the page reads it; `jpDateUnofficial` is true for a Japanese date no official notice gives. */
+/** A chapter as the page reads it. */
 export type StoryChapter = MainStoryChapter;
 
-/** A date line of a row; [unofficial] for a Japanese date no official notice gives (비공식). */
-export type DateLine = { text: string; unofficial?: true };
+/** A date line of a row. */
+export type DateLine = { text: string };
 
 /**
  * Whether the page is open to everyone: its menu item is not 준비 중. It was held until the past
@@ -70,11 +70,7 @@ export function targetOf(ids: ReadonlySet<string>, hash: string): string | null 
 export function chapterDates(chapter: StoryChapter): { soon: boolean; lines: DateLine[] } {
   const lines: DateLine[] = [];
   if (chapter.kr) lines.push({ text: `한국 ${dateText(chapter.kr.startsAt)}` });
-  if (chapter.jp)
-    lines.push({
-      text: `일본 ${dateText(chapter.jp.startsAt)}`,
-      ...(chapter.jpDateUnofficial ? { unofficial: true as const } : {}),
-    });
+  if (chapter.jp) lines.push({ text: `일본 ${dateText(chapter.jp.startsAt)}` });
   const soon = !chapter.kr && !!chapter.jp;
   if (soon)
     lines.push({
@@ -85,8 +81,7 @@ export function chapterDates(chapter: StoryChapter): { soon: boolean; lines: Dat
 
 /**
  * A volume's span (91.1): 「한국 2025.01.23 ~ 2026.03.10」 of its Korean dates; 「일본 …」 when it
- * has none, [unofficial] when either end is a Japanese date no official notice gives (91.2); no
- * forecast.
+ * has none; no forecast.
  */
 export function volumeSpan(volume: MainStoryVolume): DateLine | null {
   for (const [server, name] of [
@@ -96,16 +91,13 @@ export function volumeSpan(volume: MainStoryVolume): DateLine | null {
     const dated = volume.chapters
       .flatMap((chapter) => {
         const date = chapter[server];
-        return date ? [{ at: date.startsAt, unofficial: chapter.jpDateUnofficial }] : [];
+        return date ? [date.startsAt] : [];
       })
-      .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+      .sort((a, b) => Date.parse(a) - Date.parse(b));
     const first = dated.at(0);
     const last = dated.at(-1);
     if (!first || !last) continue;
-    const text = `${name} ${dateRangeText(first.at, last.at)}`;
-    return server === 'jp' && (first.unofficial || last.unofficial)
-      ? { text, unofficial: true }
-      : { text };
+    return { text: `${name} ${dateRangeText(first, last)}` };
   }
   return null;
 }
