@@ -9,11 +9,10 @@ import {
   type PickupRunStudent,
   type RankingPickups,
 } from '../api';
-import { useIcons } from '../components/GameIcons';
 import { HelpButton } from '../components/HelpButton';
 import { LoadFailed } from '../components/LoadFailed';
 import { DifficultyWord } from '../components/raids/BossStats';
-import { useFace } from '../components/StudentFace';
+import { NewSticker } from '../components/recruitment/StarPicks';
 import { PortraitPicture } from '../components/StudentPortrait';
 import { Tag } from '../components/Tag';
 import { TogglePlate } from '../components/TogglePlate';
@@ -356,8 +355,6 @@ function StudentNameLine({ name }: { name: string }) {
 
 /** The picture alone, 64px, with its band and the NEW sticker for a first run (106.3, 55.3). */
 function PickupFace({ student, candidate }: { student: PickupRunStudent; candidate: boolean }) {
-  const gacha = useIcons()?.gacha;
-  const sticker = useFace(gacha?.new);
   const rim = rimOf(student.student.kind);
   const band = pickupBand(student.student, candidate);
   return (
@@ -371,13 +368,7 @@ function PickupFace({ student, candidate }: { student: PickupRunStudent; candida
           <span>{band}</span>
         </span>
       )}
-      {!candidate &&
-        isNewPickup(student.student) &&
-        (sticker.src ? (
-          <img className="pickup-new" src={sticker.src} alt="" onError={sticker.fail} />
-        ) : (
-          <span className="pickup-new is-text slant">New</span>
-        ))}
+      {!candidate && isNewPickup(student.student) && <NewSticker />}
     </span>
   );
 }
