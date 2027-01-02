@@ -91,10 +91,15 @@ export function TreasurePage({ preset }: { preset: TreasurePreset }) {
   const [tickets, setTickets] = useState('');
   const [marks, setMarks] = useState<Map<number, 'empty' | 'hit'>>(new Map());
   const [placed, setPlaced] = useState<Placed[]>([]);
-  const [chosen, setChosen] = useState<Chosen>(null);
   const [turned, setTurned] = useState(false);
   /** What the last turn or refused placement said, for the live line; any other step clears it. */
   const [note, setNote] = useState('');
+  const [chosen, pick] = useState<Chosen>(null);
+  /** A new choice, a let-go included, clears the note, so the same words are read again. */
+  function setChosen(next: Chosen) {
+    pick(next);
+    setNote('');
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -300,7 +305,7 @@ export function TreasurePage({ preset }: { preset: TreasurePreset }) {
               setPlaced((old) => old.filter((o) => o !== p));
               setNote('');
             }}
-            onRefuse={() => setNote('놓을 수 없는 자리입니다')}
+            onRefuse={(r, c) => setNote(`${place(r, c)}에는 놓을 수 없습니다`)}
             onTurn={turn}
             onLetGo={() => setChosen(null)}
           />
@@ -411,15 +416,26 @@ const boxStyle = (r: number, c: number, w: number, h: number) =>
 function FitName({ name }: { name: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [step, setStep] = useState(0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: every step and name measures again
+  /** Bumped by a new width or the font arriving: measures again from the full size. */
+  const [pass, setPass] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: every step, pass and name measures again
   useLayoutEffect(() => {
     const el = ref.current;
     if (el && step < 2 && el.scrollWidth > el.clientWidth) setStep(step + 1);
-  }, [step, name]);
+  }, [step, pass, name]);
   useEffect(() => {
-    const again = () => setStep(0);
+    let live = true;
+    const again = () => {
+      if (!live) return;
+      setStep(0);
+      setPass((n) => n + 1);
+    };
     window.addEventListener('resize', again);
-    return () => window.removeEventListener('resize', again);
+    document.fonts?.ready.then(again);
+    return () => {
+      live = false;
+      window.removeEventListener('resize', again);
+    };
   }, []);
   return (
     <span
@@ -530,7 +546,7 @@ function Board({
   onMark: (i: number, mark: 'empty' | 'hit' | null) => void;
   onPlace: (p: Placed) => void;
   onTakeOff: (p: Placed) => void;
-  onRefuse: () => void;
+  onRefuse: (r: number, c: number) => void;
   onTurn: () => void;
   onLetGo: () => void;
 }) {
@@ -562,20 +578,27 @@ function Board({
   }
 
   // R turns the chosen treasure and Escape lets it go, wherever the focus is (92.6), not inside a
-  // field or a list. R by its key too: with a Korean input source the letter is ㄱ.
+  // field, a list or a dialog, nor when something else took the key. R is the letter r or ㄱ, or the
+  // R key when the layout writes no Latin letter there (a Korean input source says "Process"; a
+  // Dvorak layout's p is not R). A held R turns once.
   const holding = chosen !== null;
   useEffect(() => {
     if (!holding) return;
     function onKey(e: globalThis.KeyboardEvent) {
       const target = e.target;
-      const r = e.key === 'r' || e.key === 'R' || e.code === 'KeyR';
+      const r =
+        e.key === 'r' ||
+        e.key === 'R' ||
+        e.key === 'ㄱ' ||
+        (e.code === 'KeyR' && !/^[a-z]$/i.test(e.key));
       if (!r && e.key !== 'Escape') return;
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
       if (
         target instanceof Element &&
-        target.closest('input, textarea, [role="combobox"], [role="listbox"]')
+        target.closest('input, textarea, dialog, [role="combobox"], [role="listbox"]')
       )
         return;
+      if (r && e.repeat) return;
       e.preventDefault();
       if (r) onTurn();
       else {
@@ -611,7 +634,7 @@ function Board({
     const r = Math.floor(anchor / cols);
     const c = anchor % cols;
     if (!fits(r, c, shape.w, shape.h)) {
-      onRefuse();
+      onRefuse(r, c);
       return;
     }
     onPlace({ item: item.index, r, c, turned });

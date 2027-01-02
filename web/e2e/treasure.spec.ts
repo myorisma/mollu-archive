@@ -208,6 +208,25 @@ test('the event list shows every name whole, and a pick opens that event on roun
   await expect(page.getByRole('combobox', { name: '회차' })).toContainText('1회차');
 });
 
+test('a name that fitted measures again at a new width: opened at 390, then 320', async ({
+  page,
+}) => {
+  await fakeEvents(page, { names: { 847: REAL_LENGTH } });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await open(page);
+  const name = page.getByRole('combobox', { name: '이벤트' }).locator('.tr-fit');
+  await expect(name).toHaveText(REAL_LENGTH);
+  await page.setViewportSize({ width: 320, height: 800 });
+  // Stepped down, or cut with its title; never clipped as it was.
+  await expect(name).toHaveClass(/\bis-small\b/);
+  const shown = await name.evaluate(
+    (el) =>
+      el.scrollWidth <= el.clientWidth ||
+      (el.classList.contains('is-cut') && (el as HTMLElement).title === el.textContent),
+  );
+  expect(shown).toBe(true);
+});
+
 for (const width of [320, 360]) {
   test(`at ${width}, a long event name stays one line in its room, in the box and the list`, async ({
     page,
@@ -391,6 +410,8 @@ test.describe('on touch', () => {
     await expect(page.locator('.tr-placed')).toHaveCount(2);
     // Let go and chosen again, it starts without the old preview.
     await tile(page, /라이플 물총/).tap();
+    await cell(page, /^3줄 5칸,/).tap();
+    await expect(page.locator('.tr-ghost')).toBeVisible();
     await tile(page, /라이플 물총/).tap();
     await tile(page, /라이플 물총/).tap();
     await expect(page.locator('.tr-ghost')).toHaveCount(0);

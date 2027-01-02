@@ -171,10 +171,10 @@ describe('TreasurePage', () => {
     expect(screen.getByRole('status').textContent).toContain('2×1 보물, 세로');
     // Standing, it does not fit from the last row: nothing is placed, and the line says so.
     fireEvent.click(cell(/^2줄 3칸/));
-    expect(screen.getByRole('status').textContent).toContain('놓을 수 없는 자리입니다');
+    expect(screen.getByRole('status').textContent).toContain('2줄 3칸에는 놓을 수 없습니다');
     fireEvent.click(cell(/^1줄 3칸/));
     expect(cell('2줄 3칸, 2×1 보물, 2칸, 1줄 3칸부터 세로')).toBeTruthy();
-    expect(screen.getByRole('status').textContent).not.toContain('놓을 수 없는');
+    expect(screen.getByRole('status').textContent).not.toContain('놓을 수 없습니다');
     fireEvent.click(cell(/^1줄 3칸/));
     // ↻ turns it back: now it lies flat from 1줄 2칸.
     fireEvent.click(screen.getByRole('button', { name: '2×1 보물 돌리기' }));
@@ -186,6 +186,33 @@ describe('TreasurePage', () => {
     expect(tile.getAttribute('aria-pressed')).toBe('true');
     fireEvent.keyDown(tile, { key: 'Escape' });
     expect(tile.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('leaves R and Escape to others: a dialog, a key taken first, a held R, a letter of another layout', () => {
+    stubEvent();
+    renderPage(PRESETS[2]);
+    const tile = screen.getByRole('button', { name: '2×1 보물 남은 1/1개' });
+    const live = () => screen.getByRole('status').textContent;
+    fireEvent.click(tile);
+    fireEvent.keyDown(window, { key: 'r', repeat: true });
+    fireEvent.keyDown(window, { key: 'p', code: 'KeyR' });
+    const taken = new KeyboardEvent('keydown', { key: 'r', bubbles: true, cancelable: true });
+    taken.preventDefault();
+    window.dispatchEvent(taken);
+    const dialog = document.createElement('dialog');
+    const inside = document.createElement('button');
+    dialog.append(inside);
+    document.body.append(dialog);
+    fireEvent.keyDown(inside, { key: 'r' });
+    fireEvent.keyDown(inside, { key: 'Escape' });
+    expect(live()).not.toContain('세로');
+    expect(tile.getAttribute('aria-pressed')).toBe('true');
+    dialog.remove();
+    // The same words after a new choice are said again: the choice clears the note.
+    fireEvent.keyDown(window, { key: 'r' });
+    expect(live()).toContain('2×1 보물, 세로');
+    fireEvent.click(tile);
+    expect(live()).not.toContain('세로');
   });
 
   it('marks 「모양 모름」 cells as ?', () => {
