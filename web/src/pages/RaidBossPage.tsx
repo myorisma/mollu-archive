@@ -69,8 +69,8 @@ export function RaidBossPage({ bossKey }: { bossKey: string }) {
   const [reloads, setReloads] = useState(0);
   const answer = useRaidData(reloads);
   const [skills, setSkills] = useState<BossSkill[] | 'failed' | null>(null);
-  // Asked with the page. Only an address that opens on 보상 waits for it; elsewhere the tab joins the
-  // row when the answer comes (88.16).
+  // Asked with the page. Only an address that opens on 보상, or 시즌 alone (below), waits for it;
+  // elsewhere the tab joins the row when the answer comes (88.16).
   const rewards = useBossRewards(bossKey);
   const opensOnRewards = new URLSearchParams(useLocation().search).get('tab') === 'rewards';
 
@@ -92,6 +92,13 @@ export function RaidBossPage({ bossKey }: { bossKey: string }) {
     return () => controller.abort();
   }, [bossKey, reloads]);
 
+  // With no skills and no 능력치, 시즌 would stand alone and the whole tab row would come above it
+  // with 보상 (rules §12 "nothing jumps"): that page waits for 보상 too.
+  const seasonsAlone =
+    answer?.status === 'loaded' &&
+    Array.isArray(skills) &&
+    skills.length === 0 &&
+    answer.data.bosses.find((each) => each.key === bossKey)?.stats.length === 0;
   const retry = () => setReloads((n) => n + 1);
   const back = (
     <p className="raid-back">
@@ -103,7 +110,7 @@ export function RaidBossPage({ bossKey }: { bossKey: string }) {
   if (
     answer === null ||
     (answer.status === 'loaded' &&
-      (skills === null || (opensOnRewards && rewards.rewards === null)))
+      (skills === null || ((opensOnRewards || seasonsAlone) && rewards.rewards === null)))
   )
     return (
       <div className="raids">

@@ -172,6 +172,11 @@ describe('TreasurePage', () => {
     // Standing, it does not fit from the last row: nothing is placed, and the line says so.
     fireEvent.click(cell(/^2줄 3칸/));
     expect(screen.getByRole('status').textContent).toContain('2줄 3칸에는 놓을 수 없습니다');
+    // The same refusal again writes the line anew, so a screen reader says it again.
+    const said = screen.getByRole('status').firstChild;
+    fireEvent.click(cell(/^2줄 3칸/));
+    expect(screen.getByRole('status').textContent).toContain('2줄 3칸에는 놓을 수 없습니다');
+    expect(screen.getByRole('status').firstChild).not.toBe(said);
     fireEvent.click(cell(/^1줄 3칸/));
     expect(cell('2줄 3칸, 2×1 보물, 2칸, 1줄 3칸부터 세로')).toBeTruthy();
     expect(screen.getByRole('status').textContent).not.toContain('놓을 수 없습니다');
@@ -205,7 +210,12 @@ describe('TreasurePage', () => {
     document.body.append(dialog);
     fireEvent.keyDown(inside, { key: 'r' });
     fireEvent.keyDown(inside, { key: 'Escape' });
-    expect(live()).not.toContain('세로');
+    // An open dialog takes the keys also when the focus is on the page behind it (body).
+    dialog.setAttribute('open', '');
+    fireEvent.keyDown(document.body, { key: 'r' });
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    // Two broken guards would turn it twice, back to 가로: neither word may be said.
+    expect(live()).not.toMatch(/가로|세로/);
     expect(tile.getAttribute('aria-pressed')).toBe('true');
     dialog.remove();
     // The same words after a new choice are said again: the choice clears the note.

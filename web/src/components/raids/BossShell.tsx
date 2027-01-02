@@ -1,11 +1,14 @@
 import {
   type CSSProperties,
+  createContext,
   type ReactNode,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router';
 import type { RaidCard } from '../../forecast';
 import { RaidCardView } from '../../pages/FuturePage';
@@ -112,6 +115,13 @@ export function useAddressTab<T extends string>(
 }
 
 /**
+ * The pair's form for 능력치 inside it: whether it stands stacked, so that 능력치 measures its own
+ * form again in the same commit, and [settled], which 능력치 calls once its form has changed, so that
+ * the pair is judged again before the frame is drawn. No frame shows the other form.
+ */
+export const PairForm = createContext({ stacked: false, settled: () => {} });
+
+/**
  * 보스 스킬 | 능력치 in the 스킬·능력치 tab (88.16): two columns when the panel is 52rem or wider (the
  * CSS); when the skills are taller than 2.5 times the 능력치 card, 능력치 comes first and the two
  * stack; they stack too when a 능력치 table would scroll in its half (88.12 keeps them unscrolled
@@ -133,6 +143,11 @@ export function SkillsAndStats({
   const [stackedAt, setStackedAt] = useState<number | null>(null);
   // Why the pair stacked: a table that scrolls beside does so for every pick; tall skills may not.
   const why = useRef<'scroll' | 'tall' | null>(null);
+  const judgeNow = useRef(() => {});
+  const form = useMemo(
+    () => ({ stacked: stackedAt !== null, settled: () => judgeNow.current() }),
+    [stackedAt],
+  );
   // A pick, or the fonts once loaded, keep a stacked pair stacked unless its skills would fit
   // beside: judged on a hidden copy of the pair in the side-by-side form, so that form never
   // flashes. (A pair side by side is judged again by the observer as its parts change size.)
@@ -172,7 +187,8 @@ export function SkillsAndStats({
     let live = true;
     document.fonts?.ready.then(() => {
       if (!live) return;
-      if (why.current === 'scroll') setStackedAt(null);
+      // At once, so that 능력치 settles and the pair is judged again before the next frame is drawn.
+      if (why.current === 'scroll') flushSync(() => setStackedAt(null));
       else reconsider.current();
     });
     return () => {
@@ -203,18 +219,25 @@ export function SkillsAndStats({
         setStackedAt(width);
       }
     };
-    const observer = new ResizeObserver(judge);
+    // Drawn before the frame: a stack set in a later task would let the side-by-side form show.
+    const observer = new ResizeObserver(() => flushSync(judge));
     observer.observe(pair);
     for (const child of pair.children) observer.observe(child);
+    judgeNow.current = judge;
     judge();
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      judgeNow.current = () => {};
+    };
   }, [pair, stackedAt]);
   if (!skills) return stats;
   if (!stats) return skills;
   return (
     <div ref={setPair} className={stackedAt === null ? 'raid-pair' : 'raid-pair is-stacked'}>
-      {skills}
-      {stats}
+      <PairForm value={form}>
+        {skills}
+        {stats}
+      </PairForm>
     </div>
   );
 }

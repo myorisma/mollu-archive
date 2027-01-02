@@ -142,6 +142,35 @@ test('at 1920 skills far taller than 능력치 stack under it, and a pick with f
   await expect(pair).not.toHaveClass(/is-stacked/);
 });
 
+// A pick with no skills leaves 능력치 alone; a pick with few skills after it goes beside again.
+// It holds because BossShell's reconsider, run on that pick, measures the pair just taken off the
+// page (a detached copy, height 0), finds it not tall and unstacks (review of PR 709).
+test('at 1920 a pick with few skills goes beside after a pick with none', async ({ page }) => {
+  const only = (difficulty: string, name: string) => ({
+    name,
+    description: '가짜 설명입니다. 줄이 길어 두 줄로 이어질 수도 있습니다.',
+    kind: null,
+    descriptions: [{ difficulty, description: '이 난이도에만 있는 가짜 설명입니다.' }],
+    iconUrl: null,
+  });
+  const skills = [
+    only('normal', '가짜 노멀 스킬'),
+    ...Array.from({ length: 40 }, (_, at) => only('lunatic', `가짜 루나틱 스킬 ${at + 1}`)),
+  ];
+  await serve(page, skills as unknown as typeof SKILLS);
+  // Short enough that the page scrolls on every pick: the pair's width stays the same.
+  await page.setViewportSize({ width: 1920, height: 500 });
+  await page.goto('/raids/drum');
+  const pair = main(page).locator('.raid-pair');
+  await expect(pair).toHaveClass(/is-stacked/);
+  const picker = main(page).getByRole('radiogroup', { name: '난이도' });
+  await picker.getByText('HARD', { exact: true }).click();
+  await expect(section(page)).toHaveCount(0);
+  await picker.getByText('NORMAL').click();
+  await expect(section(page).locator('li')).toHaveCount(1);
+  await expect(pair).not.toHaveClass(/is-stacked/);
+});
+
 // A pick on a stacked pair never paints the side-by-side form first (qa of PR 703): sampled on
 // every frame from before the click until well after it. At 1920 the skills stay too tall on
 // INSANE; at 1280 a 능력치 table would scroll beside them on any pick.
@@ -173,23 +202,84 @@ for (const [width, count, pick] of [
       for (let at = 0; at < 20; at++) await new Promise(requestAnimationFrame);
     });
     await expect(pair).toHaveClass(/is-stacked/);
-    await page.evaluate(() => {
+    // Sampled until 60 frames after the frame that first shows the pick checked, however slow the
+    // click is to land.
+    await page.evaluate((pick) => {
       const frames: string[] = [];
-      (window as unknown as { frames_: string[] }).frames_ = frames;
+      const shared = window as unknown as { frames_: string[]; after_: number };
+      shared.frames_ = frames;
+      shared.after_ = 0;
+      const picked = () =>
+        document
+          .querySelector('main .raid-picker input:checked')
+          ?.closest('label')
+          ?.textContent?.startsWith(pick);
       const tick = () => {
         frames.push(document.querySelector('main .raid-pair')?.className ?? 'none');
-        if (frames.length < 90) requestAnimationFrame(tick);
+        if (shared.after_ > 0 || picked()) shared.after_ += 1;
+        if (shared.after_ < 60) requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
-    });
+    }, pick);
     await main(page).getByRole('radiogroup', { name: '난이도' }).getByText(pick).click();
     await expect(main(page).getByRole('radio', { name: new RegExp(pick) })).toBeChecked();
     await expect
-      .poll(() => page.evaluate(() => (window as unknown as { frames_: string[] }).frames_.length))
-      .toBe(90);
+      .poll(() => page.evaluate(() => (window as unknown as { after_: number }).after_))
+      .toBe(60);
     const frames = await page.evaluate(() => (window as unknown as { frames_: string[] }).frames_);
     expect(
       frames.filter((each) => !each.includes('is-stacked')),
       'frames beside',
     ).toEqual([]);
   });
+
+// A pair stacked because a 능력치 table would scroll beside is stacked on every drawn frame of a
+// cold load, from the first, also when the fonts come late and the pair is judged again (qa of
+// PR 703).
+for (const width of [1280, 1920])
+  for (const late of [0, 1500])
+    test(`at ${width} a pair a table stacks draws no frame beside on a cold load${late ? ', fonts late' : ''}`, async ({
+      page,
+    }) => {
+      await serve(page);
+      await page.route('**/api/v1/bosses/yesod/skills', (route) =>
+        route.fulfill({ json: { skills: SKILLS } }),
+      );
+      if (late)
+        await page.route('**/*.woff', async (route) => {
+          await new Promise((resolve) => setTimeout(resolve, late));
+          await route.continue();
+        });
+      await page.addInitScript(() => {
+        // Read after each frame is drawn: a message posted in the frame runs after its paint.
+        const shared = window as unknown as { frames_: string[] };
+        shared.frames_ = [];
+        const channel = new MessageChannel();
+        channel.port1.onmessage = () => {
+          const pair = document.querySelector('main .raid-pair');
+          if (pair) shared.frames_.push(pair.className);
+        };
+        const tick = () => {
+          channel.port2.postMessage(null);
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      });
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/raids/yesod');
+      const pair = main(page).locator('.raid-pair');
+      await expect(pair).toHaveClass(/is-stacked/);
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        for (let at = 0; at < 30; at++) await new Promise(requestAnimationFrame);
+      });
+      await expect(pair).toHaveClass(/is-stacked/);
+      const frames = await page.evaluate(
+        () => (window as unknown as { frames_: string[] }).frames_,
+      );
+      expect(frames.length).toBeGreaterThan(0);
+      expect(
+        frames.filter((each) => !each.includes('is-stacked')),
+        'frames beside',
+      ).toEqual([]);
+    });

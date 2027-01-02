@@ -343,14 +343,16 @@ describe('메인 스토리 (direction.md 91, 91.4)', () => {
     expect(box.querySelector('.ms-banner img')).toBeNull();
   });
 
-  it('drops a chapter picture that fails to load, box and all', async () => {
+  it('keeps the room of a chapter picture that fails to load, as the plate (91.3)', async () => {
     stubFetch('admin', () => Response.json(STORY));
     openPage('/stories/main?part=1');
     await screen.findByRole('heading', { level: 2, name: '1부' });
     const [first] = rows();
     fireEvent.error(first.querySelector('.ms-art img') as HTMLImageElement);
-    expect(first.className).toBe('ms-row');
-    expect(first.querySelector('.ms-art')).toBeNull();
+    // Nothing under it moves: the box stays, with the plate and no picture.
+    expect(first.className).toBe('ms-row has-art');
+    expect(first.querySelector('.ms-art')?.className).toBe('ms-art is-plate');
+    expect(first.querySelector('.ms-art img')).toBeNull();
   });
 
   it("writes a split 장's Japanese original only while Korea has none of it (91.1)", async () => {
@@ -372,12 +374,13 @@ describe('메인 스토리 (direction.md 91, 91.4)', () => {
         },
       ],
     });
-    // The 전반 out in Korea, the 후반 only in Japan: the Korean title alone.
+    // Both halves only in Japan: the Japanese original under the title.
     stubFetch('admin', () => Response.json(page({ kr: null, jp: at('2024-09-01') })));
     openPage();
     await screen.findByRole('heading', { level: 2, name: '1부' });
     expect(document.querySelector('.ms-original')?.textContent).toBe('日本の題');
     cleanup();
+    // The 전반 out in Korea, the 후반 only in Japan: the Korean title alone.
     stubFetch('admin', () =>
       Response.json({
         parts: [

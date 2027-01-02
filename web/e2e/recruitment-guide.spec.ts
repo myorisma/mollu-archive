@@ -150,3 +150,57 @@ test('the official links open in a new tab; the contents move to their section',
   await expect(page).toHaveURL(/#mileage$/);
   await expect(page.locator('#mileage')).toBeInViewport();
 });
+
+// A shared link with a section's # opens at that section, as a page the browser draws at once.
+for (const width of [390, 1440])
+  test(`at ${width} an address with a section's # opens at that section`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/guides/recruitment#record');
+    await expect(page.getByRole('heading', { level: 1, name: '모집 규칙 정리' })).toBeAttached();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await expect(page.locator('#record-title')).toBeInViewport();
+    // The focus too, so Tab goes on from the section.
+    await expect(page.locator('#record')).toBeFocused();
+  });
+
+// Back to a place the reader scrolled past the # keeps that place, not the section.
+test('Back after a contents jump and a scroll keeps the place the reader left', async ({
+  page,
+  browserName,
+}) => {
+  await openAt(page, 1280);
+  await page
+    .getByRole('navigation', { name: '목차' })
+    .getByRole('link', { name: '모집 마일리지' })
+    .click();
+  await expect(page).toHaveURL(/#mileage$/);
+  await page.locator('#links').scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const left = await page.evaluate(() => window.scrollY);
+  await page
+    .getByRole('navigation', { name: '사이트' })
+    .getByRole('link', { name: '미래시' })
+    .click();
+  await expect(page).not.toHaveURL(/guides/);
+  // The page's own jump, seen as it is made: Chromium puts this Back at the # itself.
+  await page.evaluate(() => {
+    const jumps: string[] = [];
+    (window as unknown as { jumps: string[] }).jumps = jumps;
+    const scroll = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element, ...rest) {
+      jumps.push(this.id);
+      scroll.apply(this, rest);
+    };
+  });
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 1, name: '모집 규칙 정리' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  // A frame or two for a jump that would come after the restore.
+  await page.evaluate(async () => {
+    for (let at = 0; at < 10; at++) await new Promise(requestAnimationFrame);
+  });
+  expect(await page.evaluate(() => (window as unknown as { jumps: string[] }).jumps)).toEqual([]);
+  // Chromium restores the place it saved at the # (its own choice, not the page's).
+  if (browserName !== 'chromium')
+    expect(Math.abs((await page.evaluate(() => window.scrollY)) - left)).toBeLessThanOrEqual(2);
+});

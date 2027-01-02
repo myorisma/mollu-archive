@@ -113,6 +113,14 @@ for (const width of WIDTHS) {
     await expect(main.locator('.raid-row').first()).toBeVisible();
     // Each part on one line: on a narrow card the 예상 tag goes whole under the date (PR 689).
     await expectDatesOneLine(main.locator('.raid-date > *'), `raids ${width}`);
+    // 「한국」 and its date share the line; only the tag may go under.
+    const lines = await main.locator('.raid-date').evaluateAll((all) =>
+      all.map((date) => {
+        const [word, day] = [...date.children].map((each) => each.getBoundingClientRect());
+        return !!word && !!day && day.top < word.bottom && word.top < day.bottom;
+      }),
+    );
+    expect(lines.every(Boolean), 'one line with 한국').toBe(true);
     for (const date of await main.locator('.raid-date').allTextContents())
       expect(date).toMatch(/^한국\d{4}\.\d{2}\.\d{2} ~ (\d{4}\.)?\d{2}\.\d{2}/);
     for (const date of await expectDatesOneLine(main.locator('.raid-jp'), `raids jp ${width}`))

@@ -1,4 +1,5 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { type CSSProperties, type ReactNode, useEffect } from 'react';
+import { useNavigationType } from 'react-router';
 import { ExternalIcon } from './icons';
 
 /**
@@ -6,6 +7,9 @@ import { ExternalIcon } from './icons';
  * contents list and the article. From a 64rem container the contents sit in a left column beside
  * the article; under that they come first. The article is 40rem at most at every width.
  */
+/** A guide page was drawn before in this document: a POP onto one again is Back or Forward. */
+let guideDrawn = false;
+
 export function GuidePage({
   title,
   lead,
@@ -20,6 +24,22 @@ export function GuidePage({
   contents: readonly { id: string; title: string }[];
   children: ReactNode;
 }) {
+  // An address opened with a section's # lands on that section and its focus, so Tab goes on from
+  // there, as on a page drawn at once: the browser looked for it before the page was drawn. Back,
+  // Forward keep the place the browser restores: a POP lands only on the page the document opened
+  // with. Not scrollY > 0 as MainStoryPage: Chromium restores after this runs, from 0, and the
+  // contents' plain # links leave no history key to tell by. The ids are plain ASCII.
+  const navigationType = useNavigationType();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on arrival only
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    const first = !guideDrawn;
+    guideDrawn = true;
+    if (!id || (navigationType === 'POP' && !first)) return;
+    const target = document.getElementById(id);
+    target?.scrollIntoView?.();
+    target?.focus({ preventScroll: true });
+  }, []);
   return (
     <div className="guide">
       <div className="guide-in">
@@ -54,7 +74,7 @@ export function GuideSection({
   children: ReactNode;
 }) {
   return (
-    <section id={id} className="guide-section" aria-labelledby={`${id}-title`}>
+    <section id={id} className="guide-section" aria-labelledby={`${id}-title`} tabIndex={-1}>
       <h2 id={`${id}-title`}>{title}</h2>
       {children}
     </section>

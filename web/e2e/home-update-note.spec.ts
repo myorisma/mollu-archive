@@ -679,6 +679,21 @@ test('79.6 at 1440: the reading order follows the columns, 생일 before the sta
   expect(order.links).toBeGreaterThan(order.stack);
 });
 
+// 이번 달 생일 is drawn in its other place when the width crosses 60rem (79.6): a 생일 link with the
+// keyboard focus keeps it there, as the other panels' links and toggles do.
+test('79.6: a focused 생일 link keeps the focus when the width crosses 60rem', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, { ...home(), birthdays: BIRTHDAYS });
+  const third = page.locator('.home-birthdays a').nth(2);
+  await third.focus();
+  const name = await third.textContent();
+  for (const width of [900, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page.locator('.home-birthdays a').nth(2)).toBeFocused();
+    expect(await page.evaluate(() => document.activeElement?.textContent)).toBe(name);
+  }
+});
+
 for (const width of [1440, 1920]) {
   test(`79.6 at ${width} with no 생일: 공식 링크 ends the stack, closed and open`, async ({
     page,

@@ -141,6 +141,12 @@ for (const width of [320, 390, 1280, 1440, 1920])
     await expect(page.locator('.ms-row')).toHaveCount(22);
     expect(await sideways(page)).toBe(0);
     await expect(page.locator('.ms').getByText(/비공식/)).toHaveCount(0);
+    // The two tabs are equal halves of the plate (91.4).
+    const halves = await tabs
+      .locator('label')
+      .evaluateAll((all) => all.map((label) => label.getBoundingClientRect().width));
+    expect(halves).toHaveLength(2);
+    expect(Math.abs(halves[0] - halves[1])).toBeLessThan(0.5);
 
     // The range line stays on one line.
     const range = page.locator('.ms-half-line').first();
@@ -159,7 +165,11 @@ for (const width of [320, 390, 1280, 1440, 1920])
     await expect(page.locator('.ms-head .plate-tag')).toHaveCount(5);
 
     // From 40rem of list the two date columns sit side by side on one line, line up on every row,
-    // and each date fits its column, 「한국 예상」 too; under that they stack.
+    // and each date fits its column, 「한국 예상」 too; under that they stack. Measured in the
+    // page's font, not the fallback drawn before it loads.
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
     const dates = await page.locator('.ms-dates').evaluateAll((all) =>
       all.map((ul) => {
         const box = (li: Element | null) => {
@@ -335,6 +345,35 @@ test('a linked banner shows the plate while it loads and when it fails', async (
   await page.reload();
   await expect(page.locator('.ms-banner')).toHaveClass('ms-banner is-plate');
   await expect(page.locator('.ms-banner img')).toHaveCount(0);
+});
+
+// A picture above the landed half that fails after the jump keeps its room as the plate (91.3):
+// the landed row stays where the jump put it.
+test('a picture that fails after the jump moves no row under it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await serve(page, 'admin');
+  let fail = () => {};
+  const failed = new Promise<void>((resolve) => {
+    fail = resolve;
+  });
+  await page.route('**/favicon-32.png', async (route) => {
+    await failed;
+    await route.abort();
+  });
+  await page.goto(
+    `/stories/main#${encodeURIComponent('p2-Vol.1-아주-길게-지은-가짜-이름의-시험-편-c1-second')}`,
+  );
+  const landed = page.locator('[data-landed]');
+  await expect(landed).toBeFocused();
+  const top = () => landed.evaluate((row) => Math.round(row.getBoundingClientRect().top));
+  const before = await top();
+  fail();
+  await expect(page.locator('.ms-art img')).toHaveCount(0);
+  await page.evaluate(async () => {
+    for (let at = 0; at < 5; at++) await new Promise(requestAnimationFrame);
+  });
+  expect(await top()).toBe(before);
+  await expect(page.locator('.ms-art.is-plate')).toHaveCount(1);
 });
 
 test('a prologue row reads 「프롤로그」, and a home link lands on it with the mark', async ({

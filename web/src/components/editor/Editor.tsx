@@ -826,7 +826,8 @@ export function Editor({
       note: (at, stepId) => notes.get(noteKey(at, stepId)),
       // While the saved content is shown under the offer, the draft's cards are not on screen.
       removedReason: (stepId) => removedAt.get(stepId),
-      givenUp: (stepId) => !showingOffer && givenUp.has(stepId),
+      givenUp: (step) =>
+        !showingOffer && givenUp.has(step.id) && !(step.picture && known.has(step.picture.id)),
       add: (id, picture) => setKnown((now) => new Map(now).set(id, picture)),
       picked: (stepId) => {
         setRemovedAt((now) => {

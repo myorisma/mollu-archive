@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router';
 import { useAccount } from '../account';
 import { type ForecastItem, fetchForecast, fetchHome, type Home } from '../api';
@@ -165,6 +165,23 @@ function HomeBody({
   // 이번 달 생일 follows the columns as seen (79.6 from 2027-01-02): side by side after the left
   // column, in one column after the stack (71.1), so the reading order is the screen's in both.
   const sideBySide = useSideBySide(battleRow);
+  // The panel is drawn anew in its other place: a 생일 link with the focus gets it back there, as
+  // the links and toggles that stay in place keep theirs. Which one is read as the change renders.
+  const lastSideBySide = useRef(sideBySide);
+  const focusedBirthday = useRef(-1);
+  if (lastSideBySide.current !== sideBySide) {
+    lastSideBySide.current = sideBySide;
+    focusedBirthday.current = [...document.querySelectorAll('.home-birthdays a')].indexOf(
+      document.activeElement as Element,
+    );
+  }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: run when the panel has moved
+  useLayoutEffect(() => {
+    const at = focusedBirthday.current;
+    focusedBirthday.current = -1;
+    const link = document.querySelectorAll<HTMLElement>('.home-birthdays a')[at];
+    link?.focus({ preventScroll: true });
+  }, [sideBySide]);
   useBattleGrowth(battleRow, [items, home, sideBySide]);
   const birthdays = home && <HomeBirthdays birthdays={home.birthdays} now={now} />;
   return (
